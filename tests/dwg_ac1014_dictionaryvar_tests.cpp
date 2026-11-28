@@ -231,6 +231,48 @@ bool noncanonicalXRecordBooleanRawFallback() {
     return true;
 }
 
+bool typedXRecordWriteGuard() {
+    const std::vector<DRW_Variant> valid{
+        {310, std::vector<std::uint8_t>{0x12u, 0x34u}}, {10, DRW_Coord(1, 2, 3)},
+        {40, 1.25}, {90, std::int32_t{-123}}, {160, std::int64_t{-123456789}},
+        {160, std::int32_t{-7}}, {330, std::uint64_t{0x1234u}}, {330, std::int32_t{42}}};
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021}) {
+        for (const bool ordered : {false, true}) {
+            for (const auto& value : valid) {
+                XRecord model;
+                auto& values = ordered ? model.m_dataEntries : model.m_values;
+                values.emplace_back(value.code(), UTF8STRING("wrong type"));
+                dwgBufferW body, handles;
+                body.putRawChar8(0xa5u); handles.putRawChar8(0x5au);
+                const auto before = body.data(), handlesBefore = handles.data();
+                const auto bodyBits = body.bitCount(), handleBits = handles.bitCount();
+                if (model.encodeDwg(version, &body, nullptr, &handles)
+                    || body.data() != before || handles.data() != handlesBefore
+                    || body.bitCount() != bodyBits || handles.bitCount() != handleBits) return false;
+                values.clear(); values.push_back(value);
+                if (!model.encodeDwg(version, &body, nullptr, &handles)
+                    || body.data() == before || handles.data() == handlesBefore) return false;
+                if (value.type() == DRW_Variant::INTEGER && (value.code() == 160 || value.code() == 330)) {
+                    dwgBuffer readback(body.data().data(), body.data().size(), nullptr);
+                    const auto wanted = static_cast<std::uint64_t>(static_cast<std::int64_t>(value.i_val()));
+                    if (readback.getRawChar8() != 0xa5u || readback.getBitLong() != 10
+                        || readback.getRawShort16() != value.code() || readback.getRawLong64() != wanted
+                        || !readback.isGood()) return false;
+                }
+            }
+            XRecord negativeHandle;
+            auto& values = ordered ? negativeHandle.m_dataEntries : negativeHandle.m_values;
+            values.emplace_back(330, std::int32_t{-1});
+            dwgBufferW body;
+            body.putRawChar8(0xa5u);
+            const auto before = body.data();
+            if (negativeHandle.encodeDwg(version, &body, nullptr, nullptr) || body.data() != before)
+                return false;
+        }
+    }
+    return true;
+}
+
 bool sharedLegacyFrameControl() {
     using namespace dx_legacy_dwg_wire;
     const auto bytesFor = [](DRW::Version version, std::uint32_t end,
@@ -1340,7 +1382,7 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)

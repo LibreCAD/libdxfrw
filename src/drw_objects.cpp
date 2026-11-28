@@ -12524,6 +12524,7 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
             if (!supportedCode)
                 return false;
             if (xRecordCodeIsBinary(code)) {
+                if (v.type() != DRW_Variant::BINARY) return false;
                 const std::vector<std::uint8_t>* raw = v.binary();
                 if (raw == nullptr || raw->empty()) {
                     data.putRawShort16(static_cast<std::uint16_t>(code));
@@ -12544,12 +12545,17 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
             }
             data.putRawShort16(static_cast<std::uint16_t>(code));
             if (xRecordCodeIsHandle(code)) {
-                data.putRawLong64(static_cast<std::uint64_t>(v.i64_val()));
+                if (v.type() == DRW_Variant::INTEGER64)
+                    data.putRawLong64(static_cast<std::uint64_t>(v.i64_val()));
+                else if (v.type() == DRW_Variant::INTEGER && v.i_val() >= 0)
+                    data.putRawLong64(static_cast<std::uint64_t>(v.i_val()));
+                else return false;
             } else if (xRecordCodeIsString(code)) {
                 if (v.type() != DRW_Variant::STRING || v.content.s == nullptr)
                     return false;
                 return writeXRecordText(version, &data, *v.content.s, *buf);
             } else if (xRecordCodeIsPoint3D(code)) {
+                if (v.type() != DRW_Variant::COORD) return false;
                 DRW_Coord *c = v.coord();
                 if (c == nullptr || !std::isfinite(c->x)
                     || !std::isfinite(c->y) || !std::isfinite(c->z))
@@ -12558,6 +12564,7 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
                 data.putRawDouble(c->y);
                 data.putRawDouble(c->z);
             } else if (xRecordCodeIsDouble(code)) {
+                if (v.type() != DRW_Variant::DOUBLE) return false;
                 const double value = v.d_val();
                 if (!std::isfinite(value))
                     return false;
@@ -12574,9 +12581,14 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
                     return false;
                 data.putRawShort16(static_cast<std::uint16_t>(v.i_val()));
             } else if (xRecordCodeIsInt32(code)) {
+                if (v.type() != DRW_Variant::INTEGER) return false;
                 data.putRawLong32(static_cast<std::uint32_t>(v.i_val()));
             } else if (code >= 160 && code <= 169) {
-                data.putRawLong64(static_cast<std::uint64_t>(v.i64_val()));
+                if (v.type() == DRW_Variant::INTEGER64)
+                    data.putRawLong64(static_cast<std::uint64_t>(v.i64_val()));
+                else if (v.type() == DRW_Variant::INTEGER)
+                    data.putRawLong64(static_cast<std::uint64_t>(static_cast<std::int64_t>(v.i_val())));
+                else return false;
             } else {
                 // Unhandled — emit zero bytes so the size still matches.  The
                 // parser logs the same case and bails out.
