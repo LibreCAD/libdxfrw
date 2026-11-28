@@ -112,7 +112,7 @@ below is still open, and its linked evidence defines the present boundary.
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
    the HEADER suffix and partial output is not whole-file proof. For the local
-   [53-patch FreeCAD draft](docs/research/p8-freecad-composed-leaf-insert-overflow-2026-11-28.json),
+   [54-patch FreeCAD draft](docs/research/p8-freecad-nested-composed-overflow-2026-11-28.json),
    preserve named child-layer visibility and color through block composition;
    the [nested 3DFACE test](docs/research/p8-freecad-nested-3dface-units-2026-11-28.json) checks tilted, reflected transforms in
    millimetres and inches against independent ezdxf matrices in both import
@@ -125,7 +125,8 @@ below is still open, and its linked evidence defines the present boundary.
    checks nested direct-leaf arrays atomically and reports the original source
    handle; empty rejected-child buckets no longer bypass their parent guard. A
    cached bound also checks drawing INSERTs of a parent with direct leaf children.
-   For deeper geometry, compute normalized bounds bottom-up before composition,
+   A second pre-composition pass checks nested INSERTs of those one-level
+   composed blocks. For deeper geometry, compute normalized bounds bottom-up before composition,
    memoizing completed acyclic blocks and bounding depth, edges and aggregate
    memory. Keep missing, cyclic, over-limit and annotation-only paths explicitly
    unqualified. Evaluate every member of each source array before rejecting any,
