@@ -99,6 +99,7 @@ EXTRA_PATCHES = {
         "freecad-p8-composed-leaf-insert-overflow-2026-11-28.patch",
         "freecad-p8-nested-composed-overflow-2026-11-28.patch",
         "freecad-p8-bounded-block-graph-overflow-2026-11-28.patch",
+        "freecad-p8-graph-3dface-units-2026-11-28.patch",
     ),
 }
 

@@ -76,6 +76,7 @@ EXTRA_TESTS = {
         "test_composed_insert_overflow_and_array_atomic",
         "test_deep_nested_insert_overflow_and_retry",
         "test_graph_nested_insert_overflow_and_retry",
+        "test_graph_nested_3dface_tilted_scaled_units",
         "test_insert_unit_overflow_then_valid",
         "test_nested_insert_invalid_transform_then_valid",
     ),

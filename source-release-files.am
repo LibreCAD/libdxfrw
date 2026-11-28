@@ -71,6 +71,7 @@ EXTRA_DIST = \
     docs/patches/freecad-p8-direct-insert-overflow-preflight-2026-11-28.patch \
     docs/patches/freecad-p8-empty-nested-insert-buckets-2026-11-28.patch \
     docs/patches/freecad-p8-frozen-layer-initial-visibility-2026-11-16.patch \
+    docs/patches/freecad-p8-graph-3dface-units-2026-11-28.patch \
     docs/patches/freecad-p8-insert-normal-units-2026-11-28.patch \
     docs/patches/freecad-p8-insert-normal-validation-2026-11-28.patch \
     docs/patches/freecad-p8-insert-ocs-2026-11-28.patch \

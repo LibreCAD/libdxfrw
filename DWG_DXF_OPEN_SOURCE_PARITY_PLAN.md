@@ -112,11 +112,12 @@ below is still open, and its linked evidence defines the present boundary.
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
    the HEADER suffix and partial output is not whole-file proof. For the local
-   [55-patch FreeCAD draft](docs/research/p8-freecad-bounded-block-graph-overflow-2026-11-28.json),
+   [56-patch FreeCAD draft](docs/research/p8-freecad-graph-3dface-units-2026-11-28.json),
    preserve named child-layer visibility and color through block composition;
    the [nested 3DFACE test](docs/research/p8-freecad-nested-3dface-units-2026-11-28.json) checks tilted, reflected transforms in
    millimetres and inches against independent ezdxf matrices in both import
-   modes. The latest importer change rejects malformed, repeated, overflowed or
+   modes; a three-level control also matches independently composed matrices.
+   The latest importer change rejects malformed, repeated, overflowed or
    singular INSERT transforms with same-file retry; requalify this changed
    candidate on Linux and Windows. The [finite-scale overflow control](docs/research/p8-freecad-insert-scale-overflow-2026-11-28.json) exposed
    infinite/NaN line geometry in both modes. The latest direct-block guard caches
