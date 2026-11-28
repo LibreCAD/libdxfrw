@@ -94,5 +94,5 @@
     "The consumer PR remains draft and depends on codec PR #106. These checks do not prove final codec/consumer input identity or native editing, rendering and producer behavior.",
     "Requalify affected integration profiles after candidates are frozen; no support claim is promoted."
   ],
-  "changeSincePreviousReceipt": "The one new consumer commit changes model-layout tab selection to use an unambiguous imported model layout handle and adds tab tests. Native activation, margins and save/reopen remain to be checked on final inputs."
+  "changeSincePreviousReceipt": "The one new consumer commit changes model-layout tab selection to use an unambiguous imported model layout handle and adds tab tests. The selected native profile switched tabs, saved and reopened; see p8d-librecad-model-layout-tabs-reopen-2026-11-28. Margins and broader profiles remain to be checked on final inputs."
 }

@@ -107,9 +107,12 @@ below is still open, and its linked evidence defines the present boundary.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [current
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
-   passed selected hosted builds and focused lanes; its new model-layout tab
-   selection needs native activation, margins and save/reopen checks after
-   candidate freeze. Finish the native GUI,
+   passed selected hosted builds and focused lanes. Its [model-layout tab
+   selection](docs/research/p8d-librecad-model-layout-tabs-2026-11-28.json)
+   passed one native tab-switch and save control; the [saved file also
+   reopened](docs/research/p8d-librecad-model-layout-tabs-reopen-2026-11-28.json)
+   with both tabs working. Check margins and other profiles on final inputs.
+   Finish the native GUI,
    Linux/Windows, package and FreeCAD handoff gates. The [selected
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
