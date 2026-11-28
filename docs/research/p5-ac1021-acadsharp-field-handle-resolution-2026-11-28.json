@@ -73,5 +73,10 @@
       "Run the resulting probe against the hash-matched local AC1021 source, capturing the two stdout logs in scratch.",
       "Run the checker with --source, --oda-dxf, --baseline-log and --patched-log. The existing ODA ASCII derivative must have the recorded hash; neither source nor derivative belongs in the repository."
     ]
+  },
+  "relatedPeerStringControl": {
+    "observation": "ACadSharp PR 1291 proposes treating R2007+ counted byte arrays shorter than the two-byte terminator as empty and changes the peer writer for null/empty strings. Its reader reads a bit-long byte count and body bytes for these CadValues.",
+    "scope": "The proposal was reviewed but not applied or tested here; its round-trip tests are peer self-consistency, not authority for the selected AutoCAD source.",
+    "next": "If a FIELD schema becomes admissible, distinguish a complete empty UTF-16 value from odd-length, truncated and missing-terminator records; prove boundary, refusal, rollback and retry rather than normalizing ambiguous malformed bytes."
   }
 }
