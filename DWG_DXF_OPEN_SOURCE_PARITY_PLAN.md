@@ -77,50 +77,33 @@ below is still open, and its linked evidence defines the present boundary.
    larger bounded captures, retaining atomic refusal and retry. Qualify
    gradients, additional colors, tilted/elevated planes, native edits,
    rendering and independent producers. Reuse the [binary layout profile](docs/research/p8d-librecad3-checked-binary-replay-2026-11-26.json).
-7. **AC1012 and legacy source semantics.** Qualify the remaining HEADER,
-   graph, output and native semantics of the [generated pair with its 32-frame
-   census](docs/research/p6-ac1012-pair-object-census-2026-11-27.json) and
-   [expanded bounded partial-output and physical-timestamp check](docs/research/p6-ac1012-header-output-duplicate-guards-2026-11-28.json), and the
-   [ODA-generated pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json).
-   The [shared HEADER envelope audit](docs/research/p6-ac1012-pair-header-envelope-2026-11-28.json) and [complete selected-pair HEADER wire walk](docs/research/p6-ac1012-pair-header-complete-wire-2026-11-28.json) account for 195 fields, four padding bits and 24 selected targets per drawing with rejection/retry controls. [Shared bounded bit readers](docs/research/p6-ac1012-shared-bits-refactor-2026-11-28.json) and the [version-aware frame and dictionary walker](docs/research/p6-legacy-shared-dictionary-wire-2026-11-28.json) reduce duplicated checks; native semantics and complete output closure remain open.
-   The [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-distinct-pair-2026-11-28.json)
-   adds zero-reactor physical and ODA readback evidence; strict cloning and the
-   partial LAYOUT forward-reference gates remain open. The [layout peer
-   comparison](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json)
-   distinguishes the unrooted originals from the rooted resaves: ODA creates
-   new layout identities for the former and fills a model viewport in both.
-   The resaves still lack the plot-style root; a [diagnostic-only guard
-   bypass](docs/research/p6-ac1012-layout-next-refusal-2026-11-28.json) reaches
-   that refusal. An [explicitly rooted scratch variant](docs/research/p6-ac1012-rooted-plotstyle-probe-2026-11-28.json)
-   instead reaches a proxy GEODATA CLASS refusal. The R13 CLASS record has no
-   instance-count field, so LibreDWG's zero is not a measured count. A
-   [bounded physical census](docs/research/p6-ac1012-proxy-class-map-census-2026-11-28.json)
-   finds no mapped GEODATA, RASTERVARIABLES or WIPEOUTVARIABLES frames in
-   either R13 sample; the [R14 sample and adapter comparison](docs/research/p6-legacy-proxy-class-r13-r14-census-2026-11-28.json) agrees for all three families. A second
-   diagnostic-only bypass reaches the RASTERVARIABLES class guard. The
-   [bounded reader census](docs/research/p6-legacy-reader-frame-census-2026-11-28.json)
-   now binds complete AC1012/AC1014 publications to the import generation,
-   CLASS report and frame coverage; selected AC1012 counts agree with an
-   independent physical object-map walk. The [legacy layout source proof](docs/research/p6-legacy-layout-complete-class-census-2026-11-28.json) now also requires the complete LAYOUT frame count to match the retained graph; a [regenerated AC1014 control](docs/research/p6-legacy-layout-ac1014-class-census-2026-11-28.json) passes the same proof and an independent full handle/type census. The [bounded zero-instance CLASS retention](docs/research/p6-legacy-zero-instance-class-retention-2026-11-28.json) consumes that census, retains the three source CLASS rows after existing target rows, authenticates staged output, and exercises refusal and retry on R13/R14 controls. The [LAYOUT CLASS registration](docs/research/p6-layout-dxf-class-registration-2026-11-28.json) appends the documented default for emitted graphs without shifting existing class ordinals. Qualify other source classes, native class loading and proxy behavior before broadening the profile.
-   The [shared raw-frame family counter](docs/research/p6-dwg-class-family-raw-census-2026-11-28.json)
-   already prevents incomplete names or matching class numbers from hiding a
-   retained frame; it does not prove absence from the whole object map. Neither
-   scratch variant proves valid native
-   semantics. Qualify each source and its target mapping separately; peer repair
-   is not source-graph evidence. In the [unsafe bypass experiment](docs/research/p6-ac1012-unsafe-projection-link-loss-2026-11-28.json),
-   both encodings omit physical BLOCK_RECORD 340 backlinks even though ezdxf
-   reconstructs them without an audit fix. A [scratch-only projection](docs/research/p6-ac1012-scratch-projected-layout-links-2026-11-28.json)
-   restores the physical reciprocal links in four outputs; it bypasses guards
-   and does not qualify export. The [writer identity preparation](docs/research/p6-legacy-writer-block-layout-projection-2026-11-28.json) now stages those links transactionally after binding the source graph; the legacy export refusal still prevents that path from publishing. A [repeatable diagnostic](docs/research/p6-legacy-staged-projection-diagnostic-2026-11-28.json) exercises the committed projection, rollback and readback for selected R13/R14 line drawings with explicit scratch-only guard bypasses. The [staged TABLES proof](docs/research/p6-legacy-staged-layout-tables-2026-11-28.json) checks physical backlinks, and the [staged OBJECTS proof](docs/research/p6-legacy-staged-layout-objects-2026-11-28.json) checks the root, layout dictionary and reciprocal links; injected mismatches preserve destinations and permit corrected retries. The [staged body proof](docs/research/p6-legacy-staged-layout-bodies-2026-11-28.json) compares modeled layout fields and reserved reactor/dictionary groups on selected controls, with fault/retry coverage. The [staged target-role checks](docs/research/p6-legacy-staged-layout-target-roles-2026-11-28.json) verify emitted identities and applicable owners; a [generated R14 UCS control](docs/research/p6-legacy-layout-distinct-ucs-controls-2026-11-28.json) exercises distinct named/base targets and wrong-role retry in both encodings. A [paper-viewport control](docs/research/p6-legacy-paper-viewport-association-2026-11-28.json) exercises source association, output identity/owner, refusal and retry; qualify native appearance. An [empty extension-dictionary control](docs/research/p6-legacy-layout-empty-extension-2026-11-28.json) binds its source frame, owner and staged body; A [bounded XRECORD wire control](docs/research/p6-legacy-layout-xrecord-wire-2026-11-28.json) binds one producer-shaped text/short body and handle tail; The selected one-entry graph binding checks the class census, generation, typed model, dictionary edge and staged output with refusal/retry on [R14](docs/research/p6-legacy-layout-xrecord-binding-2026-11-28.json) and [R13](docs/research/p6-ac1012-layout-xrecord-binding-2026-11-28.json); [Signed XRECORD Int16 decoding](docs/research/p6-legacy-xrecord-signed-int16-2026-11-28.json) now preserves a producer-generated -123 on both legacy versions, with independent wire and scratch-output checks; the export refusal remains. The [typed DWG encoder](docs/research/p6-xrecord-short-write-range-2026-11-28.json) now refuses out-of-range or mistyped short values without modifying staged buffers and accepts a corrected retry. The same transactional guard now covers [byte and Boolean values](docs/research/p6-xrecord-byte-boolean-write-range-2026-11-28.json). The [DXF XRECORD writer](docs/research/p6-dxf-xrecord-boolean-output-2026-11-28.json) also refuses noncanonical Boolean values with destination preservation and corrected retry. Its [binary Int16 preflight](docs/research/p6-dxf-xrecord-binary-int16-numeric-loss-2026-11-28.json) refuses positive values that would reopen as negative while preserving ASCII bit-pattern compatibility. The [DWG reader](docs/research/p6-dwg-xrecord-noncanonical-bool-raw-2026-11-28.json) now retains the complete raw block for noncanonical Boolean bytes and keeps replay source- and version-bound. The [DWG writer](docs/research/p6-dwg-xrecord-typed-value-guard-2026-11-28.json) validates the remaining typed scalar, point, binary and handle variants before accessing their payloads. It now also [rejects malformed UTF-8](docs/research/p6-dwg-xrecord-utf8-scalar-output-2026-11-28.json) before text conversion and permits corrected retry. A [NUL round-trip guard](docs/research/p6-dwg-xrecord-nul-roundtrip-guard-2026-11-28.json) retains legacy embedded NULs and refuses terminal NULs and R2007+ embedded NULs until their decoder path is qualified. For literal legacy CIF/MIF prefixes, [independent readers disagree](docs/research/p6-legacy-xrecord-literal-escape-disagreement-2026-11-28.json); the writer conservatively refuses the ambiguous text pending native semantics. A [codepage substitution guard](docs/research/p6-legacy-xrecord-codepage-substitution-2026-11-28.json) also refuses non-ASCII scalars that the selected converter replaces with a question mark; broader charset qualification remains open. A [compatibility handle-code guard](docs/research/p6-xrecord-compatibility-handle-code-validation-2026-11-28.json) rejects non-handle group codes transactionally; native handle meanings remain separately gated. a [bounded R13/R14 control](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json) binds up to 32 children across layouts, with 32/33 aggregate-boundary refusal/retry, independent staged readback and one native LibreCAD save of all 32 children. A [separate ODA conversion/resave](docs/research/p6-legacy-two-xrecord-oda-ownership-2026-11-28.json) preserves the graph but changes ownership encoding: R13 uses ACAD `TREAT_AS_HARD=1` EED and R14 uses body flag 1. ODA also changes the original soft ownership/cloning 0 and group 350 edges to hard ownership/cloning 1 and group 360, while the tested LibreCAD save retains the source projection. The independent ASCII/binary output oracle now checks these physical flags and entry roles, with mutated-role refusal and retry. Bind each source and output ownership role and qualify native clone behavior before admitting either. Qualify other payloads and larger graphs before admission. An [unidentified native save](docs/research/p8d-legacy-layout-native-link-loss-2026-11-28.json) lost layout dictionary/reactor links while retaining their targets; process identity was not established. The [path-selected current-codec native control](docs/research/p8d-legacy-layout-native-current-codec-2026-11-28.json) preserves the selected graph and passes independent readback. The [rebuilt isolated consumer](docs/research/p8d-librecad-native-two-xrecord-2026-11-28.json) also preserves and reopens the two-child graph. Its [duplicate Model tab fix](docs/research/p8d-librecad-model-layout-tabs-2026-11-28.json) uses the uniquely resolved model block role and preserves metadata; native switching/save and bundled/shared tests pass. Qualify changed/missing targets, rollback and corrected retry before admitting this profile. Qualify native cloning. Prove native UCS activation and reactor semantics, remaining dependencies, and source/native semantics under the production guards before admitting
-   any profile. The [shared association
-   identity checks](docs/research/p6-layout-association-identity-guards-2026-11-28.json)
-   reject malformed source identities transactionally in both legacy and
-   reciprocal modes. [Forward-only viewport validation](docs/research/p6-legacy-forward-layout-viewport-2026-11-28.json) now checks model VPORT and current-paper VIEWPORT ownership against the resolved association while retaining the export refusal. Complete whole-graph and native proxy-class behavior proof. Obtain native normal-open
-   and cloning results using the [witness procedure](tools/research/AC1012_DICTIONARY_NATIVE_WITNESS.md);
-   the [hash-checked handoff](docs/research/p6-ac1012-two-element-handoff-2026-11-27.json)
-   is ready; the [updated packet](docs/research/p6-ac1012-pair-vport-wire-2026-11-27.json) includes the selected active VPORT frame and earlier checked frames, and notes the [presence-aware DIMSTYLE discrimination](docs/research/p6-ac1012-dimstyle-default-discriminator-2026-11-28.json): ODA omits four groups for the selected legacy values, while ezdxf supplies different defaults; explicit distinct values survive the tested ODA conversion. The [unit and HEADER matrix](docs/research/p6-ac1012-dimstyle-omitted-measurement-matrix-2026-11-28.json) shows ODA writes the same selected style values across four variants, while the current reader and ezdxf report a different DIMTIH. Resolve native and producer-specific missing-group semantics before changing that default globally, and qualify the broader drawing before whole-file claims. The ODA source also needs EED, empty-name root, extension/XRECORD
-   and ModelDocViewStyle closure. Do not regenerate unchanged pairs without a
-   discriminating question or infer native merge behavior from peer conversion.
+7. **AC1012 and legacy source semantics.** Complete source and output graph
+   closure for the selected [generated R13/R14 controls](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json),
+   [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json),
+   and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json).
+   Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
+   block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
+   and ModelDocViewStyle independently for each source. The shared frame and
+   dictionary walkers and staged graph checks are recorded in the linked
+   receipts; scratch guard-bypassed output is diagnostic only. Keep production
+   export refused until the complete graph and all target roles are established.
+
+   On a matching native host, use the [dictionary witness procedure](tools/research/AC1012_DICTIONARY_NATIVE_WITNESS.md)
+   and [hash-checked handoff](docs/research/p6-ac1012-two-element-handoff-2026-11-27.json)
+   to normal-open, clone, and reopen both selected style graphs. Distinguish
+   the ODA-resaved hard-owner/cloning-1 and group-360 profile from the
+   source soft-owner/cloning-0 and group-350 profile; do not infer native merge
+   behavior from peer conversion. Prove native UCS activation, reactor and
+   paper-viewport behavior, and proxy-class loading. Resolve the
+   [omitted DIMSTYLE values](docs/research/p6-ac1012-dimstyle-omitted-measurement-matrix-2026-11-28.json)
+   against producer and native semantics before changing global defaults.
+
+   Extend beyond the bounded 32-child profile, other XRECORD text/codepage and
+   graph forms, and additional source classes only with source, role, output and
+   independent readback proof. For each admitted profile require physical
+   reciprocal-link checks, destination-preserving refusal, corrected retry,
+   and native save/reopen evidence. Do not regenerate unchanged pairs without
+   a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [prior
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-7d175ccf-2026-11-28.json)
