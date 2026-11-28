@@ -22123,6 +22123,56 @@ void testXRecordVectors(TestContext& t) {
              "XRECORD accepts the specified code-1005 entity-handle type");
 }
 
+void testXRecordCompatibilityHandleCodes(TestContext& t) {
+    for (const DRW::Version version : {DRW::AC1014, DRW::AC1024}) {
+        for (const int validCode : {5, 105, 320, 369, 390, 399, 480, 481, 1005}) {
+            XRecordEncodeProbe record;
+            record.m_handleValues.emplace_back(validCode, 0x1234u);
+            dwgBufferW body;
+            dwgBufferW handles;
+            const bool encoded = record.encodeDwg(version, &body, nullptr, &handles);
+            DRW_TextCodec codec;
+            codec.setVersion(version, false);
+            dwgBuffer wire(body.data().data(), body.data().size(), &codec);
+            const auto size = wire.getBitLong();
+            const auto code = wire.getRawShort16();
+            const auto value = wire.getRawLong64();
+            t.expect(encoded && wire.isGood() && size == 10 && code == validCode
+                         && value == 0x1234u,
+                     "XRECORD compatibility handle code keeps its exact data-pair wire value");
+        }
+        for (const int invalidCode : {-1, 40, 310, 1009, 65536}) {
+            XRecordEncodeProbe record;
+            record.m_values.emplace_back(1, UTF8STRING("before"));
+            record.m_handleValues.emplace_back(invalidCode, 0x1234u);
+            dwgBufferW body;
+            dwgBufferW handles;
+            body.putRawChar8(0xa5u);
+            handles.putRawChar8(0x5au);
+            const auto oldBody = body.data();
+            const auto oldHandles = handles.data();
+            const auto oldBodyBits = body.bitCount();
+            const auto oldHandleBits = handles.bitCount();
+            const bool rejected = !record.encodeDwg(version, &body, nullptr, &handles);
+            t.expect(rejected && body.data() == oldBody && handles.data() == oldHandles
+                         && body.bitCount() == oldBodyBits && handles.bitCount() == oldHandleBits,
+                     "XRECORD compatibility handle rejects non-handle codes atomically");
+            record.m_handleValues.front().first = 330;
+            dwgBufferW cleanBody;
+            dwgBufferW cleanHandles;
+            cleanBody.putRawChar8(0xa5u);
+            cleanHandles.putRawChar8(0x5au);
+            const bool retry = record.encodeDwg(version, &body, nullptr, &handles);
+            const bool clean = record.encodeDwg(version, &cleanBody, nullptr, &cleanHandles);
+            t.expect(retry && clean && body.data() == cleanBody.data()
+                         && handles.data() == cleanHandles.data()
+                         && body.bitCount() == cleanBody.bitCount()
+                         && handles.bitCount() == cleanHandles.bitCount(),
+                     "XRECORD compatibility handle corrected retry matches clean encode");
+        }
+    }
+}
+
 void testOpaqueXRecordReplayGuards(TestContext& t) {
     for (const auto version : {DRW::AC1018, DRW::AC1021}) {
         DRW_TextCodec codec;
@@ -33511,6 +33561,13 @@ int main(int argc, char** argv) {
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--xrecord-compatibility-handle-codes") {
+        TestContext context;
+        testXRecordCompatibilityHandleCodes(context);
+        std::cout << "XRECORD compatibility handle codes: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
     TestContext context;
     testAc1018PlusLayerBodyHandleRoles(context);
     testAc1015PlusDimstyleBodyHandleRoles(context);
@@ -33523,6 +33580,7 @@ int main(int argc, char** argv) {
     testDictionaryVectors(context);
     testDictionaryItemWireRole(context);
     testXRecordVectors(context);
+    testXRecordCompatibilityHandleCodes(context);
     testOpaqueXRecordReplayGuards(context);
     testPlotSettingsVectors(context);
     testPlotSettingsDwgDecodeRoundTrip(context);

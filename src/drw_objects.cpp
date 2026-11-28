@@ -12637,6 +12637,8 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
             for (const auto& hv : m_handleValues) {
                 if (hv.first == 0)
                     continue;                        // belongs to handle stream
+                if (!xRecordCodeIsHandle(hv.first))
+                    return false;
                 data.putRawShort16(static_cast<std::uint16_t>(hv.first));
                 data.putRawLong64(static_cast<std::uint64_t>(hv.second));
             }

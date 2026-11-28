@@ -2082,6 +2082,11 @@ if(LIBDXFRW_BUILD_TESTS)
     target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE dxfrw)
     add_test(NAME libdxfrw_dwg_object_vectors
         COMMAND libdxfrw_dwg_object_vectors_tests)
+    add_test(NAME libdxfrw_dwg_xrecord_compatibility_handle_codes
+        COMMAND libdxfrw_dwg_object_vectors_tests
+            --xrecord-compatibility-handle-codes)
+    set_tests_properties(libdxfrw_dwg_xrecord_compatibility_handle_codes PROPERTIES
+        LABELS "fast;dwg;xrecord;transaction;generated" TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_dxf_transparency_boundaries
         COMMAND libdxfrw_dwg_object_vectors_tests
             --transparency-format-boundaries)
