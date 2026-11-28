@@ -16,12 +16,12 @@ advisory, and excluded. Completed slice history and validation remain in
 
 The current test-inclusive implementation digest is
 `1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2`
-(786 inputs, including the shared layout and class-family identity checks). Earlier hosted runs bind prior digests; current-head hosted results are pending. The [latest source-release inventory repair](docs/research/p8-freecad-3dface-source-release-inventory-repair-2026-11-27.json) adds the tracked FreeCAD report patch omitted from the manifest; the local inventory and self-test pass and a new hosted run is pending. The [current CI repair and focused requalification](docs/research/p8-ci-repair-3e681e-2026-11-27.json) tracks completed and pending platform jobs at commit 3e681e694. The [focused native, package, and fast matrix](docs/research/p8-native-package-740cd6ea-2026-11-27.json)
-and the [FreeCAD handoff matrix](docs/research/p8-native-freecad-2e4ae17b-2026-11-27.json) passed on earlier production inputs. The current [FreeCAD recheck](docs/research/p8-ci-repair-3e681e-2026-11-27.json) passes 16 Linux and 17 Windows tests, covering specified CLI and legacy importer profiles, not GUI or general 3D parity; hosted focused native and installed shared/static package checks also pass on Linux, Windows and macOS for matching production inputs.
-The [fast CI inventory repair](docs/research/p8-ci-xrecord-inventory-repair-2026-11-28.json) adds the XRECORD handle-code selector to the frozen test set; verify the new hosted run. After registering a CTest, refresh the frozen inventory from a
-clean checkout using the hosted configuration, verify the exact name delta, and
-refresh the implementation digest because the frozen inventory is an input.
-Recheck affected profiles against the frozen candidate.
+(786 inputs). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+passed on an earlier head with this digest; current-head checks and source
+release remain separate because other inputs changed. After registering a
+CTest, refresh the frozen inventory using the hosted configuration, verify the
+exact name delta, and refresh the implementation digest. Recheck affected
+profiles against the frozen candidate.
 All support claims remain experimental.
 
 ## Ready work and cross-cutting dependencies
@@ -38,7 +38,11 @@ below is still open, and its linked evidence defines the present boundary.
    is raw-only; qualify its source graph and output before allowing replay.
    Prove complete ACAD_MATERIAL dictionaries, carriers, identities, ownership,
    reactors, layer/current-material references, handle remapping, and staged
-   root/entity edges for each new profile. Address contextual ACI 7, palette
+   root/entity edges for each new profile. [True-color authority](docs/research/p8d-material-truecolor-precedence-authority-2026-11-28.json) permits group
+   420 with an absent or conflicting group 62; preserve its physical fallback
+   through unchanged replay before widening the guard. Test missing, conflicting,
+   duplicate and malformed fields, edits, atomic retry, graph and peer readback;
+   qualify native behavior separately. Address contextual ACI 7, palette
    aliases, other entities, escaped/non-ASCII text, and producer bodies with
    evidence rather than weakening refusals. Extend the 256 KiB source capture
    only with aggregate memory accounting. Recheck native LibreCAD and FreeCAD.
