@@ -49,7 +49,10 @@ below is still open, and its linked evidence defines the present boundary.
    replay. The [delivery consistency corrections](docs/research/p8d-librecad-material-explicit-aci-consistency-2026-11-28.json)
    are required: automatic and explicit replay reject typed/physical color
    conflicts with destination preservation and corrected same-policy retry.
-   Qualify native behavior separately. For palette-coincident RGB, distinguish
+   One [native macOS save](docs/research/p8d-librecad-native-material-conflicting-aci-save-2026-11-28.json)
+   preserves an AC1024 LINE and its conflicting fallback; it used an earlier
+   codec and the reopen attempt was inconclusive. Qualify the final pair and
+   native behavior separately. For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
    widening the current guard; keep contextual ACI 7 without true color guarded.
    Address other entities, escaped/non-ASCII text, and producer bodies with
