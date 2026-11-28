@@ -167,7 +167,10 @@ below is still open, and its linked evidence defines the present boundary.
    Linux and Windows](docs/research/p8-freecad-47-platforms-gui-2026-11-28.json),
    with Windows using software OpenGL. The 52-patch [Linux](docs/research/p8-freecad-52-linux-gui-2026-11-28.json)
    and [Windows](docs/research/p8-freecad-52-windows-gui-2026-11-28.json) runs
-   passed 54 headless tests, 10 GUI cases and framebuffer checks each. The 56-patch [Linux](https://github.com/dxli/libdxfrw/actions/runs/46197006515) and [Windows](https://github.com/dxli/libdxfrw/actions/runs/46197086971) runs are underway. Do not carry earlier results across changed importer code.
+   passed 54 headless tests, 10 GUI cases and framebuffer checks each. The [56-patch Linux run](docs/research/p8-freecad-56-linux-gui-2026-11-28.json)
+   passed 58 headless tests, 10 GUI cases and framebuffer checks; its [Windows
+   run](https://github.com/dxli/libdxfrw/actions/runs/46197086971) remains in
+   progress. Do not carry earlier results across changed importer code.
 
 The remote ObjectARX host's release, OS, SDK and access route remain unknown.
 Use the [profile intake](tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md) when
