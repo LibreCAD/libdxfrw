@@ -12554,10 +12554,11 @@ bool DRW_XRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
                 if (!std::isfinite(value))
                     return false;
                 data.putRawDouble(value);
-            } else if (xRecordCodeIsByte(code)) {
-                data.putRawChar8(static_cast<std::uint8_t>(v.i_val() & 0xFF));
-            } else if (xRecordCodeIsBool(code)) {
-                data.putRawChar8(v.i_val() ? 1 : 0);
+            } else if (xRecordCodeIsByte(code) || xRecordCodeIsBool(code)) {
+                const int limit = xRecordCodeIsBool(code) ? 1 : 255;
+                if (v.type() != DRW_Variant::INTEGER || v.i_val() < 0 || v.i_val() > limit)
+                    return false;
+                data.putRawChar8(static_cast<std::uint8_t>(v.i_val()));
             } else if (xRecordCodeIsInt16(code)) {
                 if (v.type() != DRW_Variant::INTEGER
                     || v.i_val() < std::numeric_limits<std::int16_t>::min()

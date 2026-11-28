@@ -140,6 +140,47 @@ bool signedXRecordWriteGuard() {
     return true;
 }
 
+bool byteXRecordWriteGuard() {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021}) {
+        for (const bool ordered : {false, true}) {
+            for (const int code : {280, 289, 290, 299}) {
+                const bool boolean = code >= 290;
+                const auto rejectThenRetry = [&](int invalid) {
+                    XRecord model;
+                    auto& values = ordered ? model.m_dataEntries : model.m_values;
+                    values.emplace_back(code, static_cast<std::int32_t>(invalid));
+                    dwgBufferW body, handles;
+                    body.putRawChar8(0xa5u); handles.putRawChar8(0x5au);
+                    const auto before = body.data();
+                    const auto handlesBefore = handles.data();
+                    const auto bodyBits = body.bitCount(), handleBits = handles.bitCount();
+                    if (model.encodeDwg(version, &body, nullptr, &handles)
+                        || body.data() != before || handles.data() != handlesBefore
+                        || body.bitCount() != bodyBits || handles.bitCount() != handleBits) return false;
+                    values.clear();
+                    const int valid = boolean ? 1 : 255;
+                    values.emplace_back(code, static_cast<std::int32_t>(valid));
+                    if (!model.encodeDwg(version, &body, nullptr, &handles)) return false;
+                    dwgBuffer readback(body.data().data(), body.data().size(), nullptr);
+                    return readback.getRawChar8() == 0xa5u && readback.getBitLong() == 3
+                        && readback.getRawShort16() == code && readback.getRawChar8() == valid
+                        && readback.isGood();
+                };
+                if (!rejectThenRetry(-1) || !rejectThenRetry(boolean ? 2 : 256)) return false;
+                XRecord wrongType;
+                auto& values = ordered ? wrongType.m_dataEntries : wrongType.m_values;
+                values.emplace_back(code, UTF8STRING("not an integer"));
+                dwgBufferW body;
+                body.putRawChar8(0xa5u);
+                const auto before = body.data();
+                if (wrongType.encodeDwg(version, &body, nullptr, nullptr) || body.data() != before)
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool sharedLegacyFrameControl() {
     using namespace dx_legacy_dwg_wire;
     const auto bytesFor = [](DRW::Version version, std::uint32_t end,
@@ -1249,7 +1290,7 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)
