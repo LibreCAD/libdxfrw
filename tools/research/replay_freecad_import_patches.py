@@ -95,6 +95,7 @@ EXTRA_PATCHES = {
         "freecad-p8-insert-transform-validation-2026-11-28.patch",
         "freecad-p8-direct-insert-overflow-preflight-2026-11-28.patch",
         "freecad-p8-nested-leaf-overflow-2026-11-28.patch",
+        "freecad-p8-empty-nested-insert-buckets-2026-11-28.patch",
     ),
 }
 

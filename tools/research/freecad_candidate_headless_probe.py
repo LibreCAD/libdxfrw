@@ -72,6 +72,7 @@ EXTRA_TESTS = {
         "test_insert_invalid_transform_then_valid",
         "test_direct_insert_geometry_overflow_and_array_retry",
         "test_nested_leaf_overflow_and_array_atomic",
+        "test_rejected_nested_insert_keeps_parent_overflow_guard",
         "test_insert_unit_overflow_then_valid",
         "test_nested_insert_invalid_transform_then_valid",
     ),
