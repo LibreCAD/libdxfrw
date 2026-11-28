@@ -140,8 +140,8 @@ below is still open, and its linked evidence defines the present boundary.
    millimetres and inches against independent ezdxf matrices in both import
    modes; a three-level control also matches independently composed matrices.
    The latest importer change rejects malformed, repeated, overflowed or
-   singular INSERT transforms with same-file retry; requalify this changed
-   candidate on Linux and Windows. The [finite-scale overflow control](docs/research/p8-freecad-insert-scale-overflow-2026-11-28.json) exposed
+   singular INSERT transforms with same-file retry; selected Linux and Windows
+   checks pass on this candidate. The [finite-scale overflow control](docs/research/p8-freecad-insert-scale-overflow-2026-11-28.json) exposed
    infinite/NaN line geometry in both modes. The latest direct-block guard caches
    conservative source bounds and preflights each array before publishing;
    the selected overflow and valid-sibling retry now pass. The same guard now
@@ -172,9 +172,9 @@ below is still open, and its linked evidence defines the present boundary.
    with Windows using software OpenGL. The 52-patch [Linux](docs/research/p8-freecad-52-linux-gui-2026-11-28.json)
    and [Windows](docs/research/p8-freecad-52-windows-gui-2026-11-28.json) runs
    passed 54 headless tests, 10 GUI cases and framebuffer checks each. The [56-patch Linux run](docs/research/p8-freecad-56-linux-gui-2026-11-28.json)
-   passed 58 headless tests, 10 GUI cases and framebuffer checks; its [Windows
-   run](https://github.com/dxli/libdxfrw/actions/runs/46197086971) remains in
-   progress. Do not carry earlier results across changed importer code.
+   and [Windows](docs/research/p8-freecad-56-windows-gui-2026-11-28.json) runs
+   each passed 58 headless tests, 10 GUI cases and framebuffer checks. Windows
+   used software OpenGL. Requalify affected checks if importer inputs change.
 
 The remote ObjectARX host's release, OS, SDK and access route remain unknown.
 Use the [profile intake](tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md) when
