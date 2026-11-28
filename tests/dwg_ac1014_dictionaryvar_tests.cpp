@@ -361,6 +361,44 @@ bool xrecordLiteralEscapeRoundtrip() {
     return true;
 }
 
+bool xrecordLegacyCodepageSubstitution() {
+    const std::string emoji = "\xf0\x9f\x98\x80";
+    for (const auto version : {DRW::AC1015, DRW::AC1018}) {
+        for (const std::string page : {"ANSI_1252", "ANSI_936", "UTF-8"}) {
+            DRW_TextCodec codec; codec.setVersion(version, false);
+            codec.setCodePage(page, false); codec.setByteCodePage(page);
+            XRecord model;
+            model.m_dataEntries.emplace_back(1, emoji);
+            dwgBufferW body(&codec), handles;
+            body.putRawChar8(0xa5u); handles.putRawChar8(0x5au);
+            const auto before = body.data(), handlesBefore = handles.data();
+            if (page != "UTF-8") {
+                if (model.encodeDwg(version, &body, nullptr, &handles)
+                    || body.data() != before || handles.data() != handlesBefore) return false;
+                model.m_dataEntries.clear();
+                model.m_dataEntries.emplace_back(1, UTF8STRING("A?\xce\xa9"));
+            }
+            if (!model.encodeDwg(version, &body, nullptr, &handles)) return false;
+            if (version == DRW::AC1018) {
+                dwgBuffer encoded(body.data().data(), body.data().size(), nullptr);
+                if (encoded.getRawChar8() != 0xa5u) return false;
+                const auto size = encoded.getBitLong();
+                if (size <= 0) return false;
+                std::vector<std::uint8_t> payload(static_cast<std::size_t>(size));
+                if (!encoded.getBytes(payload.data(), payload.size())) return false;
+                const auto frame = xrecord_test::frameWithData(version, payload);
+                dwgBuffer input(frame.data(), frame.size(), &codec);
+                XRecord result;
+                const auto expected = page == "UTF-8" ? emoji : std::string("A?\xce\xa9");
+                if (!result.parseDwg(version, &input, 0u) || !input.isGood()
+                    || result.m_values.size() != 1u || !result.m_values[0].content.s
+                    || *result.m_values[0].content.s != expected) return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool sharedLegacyFrameControl() {
     using namespace dx_legacy_dwg_wire;
     const auto bytesFor = [](DRW::Version version, std::uint32_t end,
@@ -1470,7 +1508,7 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)

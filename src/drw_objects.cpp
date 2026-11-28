@@ -12475,6 +12475,18 @@ static bool writeXRecordText(DRW::Version version, dwgBufferW *buf,
         // free payload scratch buffer. Keep the established legacy RS length
         // convention unchanged; the ODA legacy RC/RS discrepancy is separate.
         const std::string bytes = textProfile.encodeCodePageText(s);
+        // Legacy converters use '?' when a Unicode scalar cannot be
+        // represented. Distinguish that substitution from a literal '?' so
+        // representable strings keep their established codepage behavior.
+        if (bytes.find('?') != std::string::npos) {
+            for (std::size_t i = 0; i < s.size();) {
+                const auto lead = static_cast<unsigned char>(s[i]);
+                const std::size_t length = lead < 0x80u ? 1u : lead < 0xe0u ? 2u : lead < 0xf0u ? 3u : 4u;
+                if (length > 1u && textProfile.encodeCodePageText(s.substr(i, length)) == "?")
+                    return false;
+                i += length;
+            }
+        }
         if (bytes.size() > std::numeric_limits<std::uint16_t>::max())
             return false;
         buf->putRawShort16(static_cast<std::uint16_t>(bytes.size()));
