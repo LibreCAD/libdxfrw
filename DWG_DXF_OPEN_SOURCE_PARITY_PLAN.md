@@ -51,9 +51,8 @@ below is still open, and its linked evidence defines the present boundary.
    conflicts with destination preservation. [Corrected explicit retries](docs/research/p8d-librecad-material-explicit-retry-output-2026-11-28.json)
    also pass independent field and dictionary-ownership readback.
    One [native macOS save](docs/research/p8d-librecad-native-material-conflicting-aci-save-2026-11-28.json)
-   preserves an AC1024 LINE and its conflicting fallback; it used an earlier
-   codec and the reopen attempt was inconclusive. Qualify the final pair and
-   native behavior separately. For palette-coincident RGB, distinguish
+   preserves and reopens an AC1024 LINE and its conflicting fallback; it used
+   an earlier codec. Qualify the final pair and native behavior separately. For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
    widening the current guard; keep contextual ACI 7 without true color guarded.
    Address other entities, escaped/non-ASCII text, and producer bodies with
