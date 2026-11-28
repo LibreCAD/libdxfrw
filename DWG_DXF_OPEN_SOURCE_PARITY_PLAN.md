@@ -105,9 +105,11 @@ below is still open, and its linked evidence defines the present boundary.
    and native save/reopen evidence. Do not regenerate unchanged pairs without
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
-   of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [prior
-   LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-7d175ccf-2026-11-28.json)
-   passed selected hosted builds and focused lanes; recheck the newer consumer head. Finish the native GUI,
+   of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [current
+   LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
+   passed selected hosted builds and focused lanes; its new model-layout tab
+   selection needs native activation, margins and save/reopen checks after
+   candidate freeze. Finish the native GUI,
    Linux/Windows, package and FreeCAD handoff gates. The [selected
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
