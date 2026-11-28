@@ -1302,6 +1302,8 @@ tools/research/P5H_VIEWPORT_SHADEPLOT_WITNESS_README.md
 tools/research/P6A_IMAGEDEF_WITNESS_README.md
 tools/research/ac1012_acadrust_pair.rs
 tools/research/ac1014_acadrust_rooted_line.rs
+tools/research/ac1021_field_handle_resolution_probe.cs
+tools/research/ac1021_field_handle_resolution_probe.csproj
 tools/research/ac1021_mtext_field_census.cpp
 tools/research/ac1032_forum_assocnetwork_spans.py
 tools/research/ac1032_forum_constraint_group_spans.py
@@ -1349,6 +1351,7 @@ tools/research/check_mpolygon_projection_ezdxf.py
 tools/research/check_r2000_layout_projection_peer.py
 tools/research/compare_ac1012_pair_dimstyle.py
 tools/research/compare_ac1014_profile_ezdxf.py
+tools/research/compare_ac1021_field_handle_resolution.py
 tools/research/compare_field_peer_graph.py
 tools/research/compare_layerstates_selected_ezdxf.py
 tools/research/compare_mechanical_material_ezdxf.py
