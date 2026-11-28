@@ -38,6 +38,7 @@ public:
 class XRecord final : public DRW_XRecord {
 public:
     using DRW_XRecord::parseDwg;
+    using DRW_XRecord::encodeDwg;
 };
 
 // A locally generated acadrust R13/R14 frame; LibreDWG independently reads
@@ -92,6 +93,48 @@ bool legacySignedXRecordControl() {
                     || model.m_values.size() != 1u || model.m_values[0].code() != code
                     || model.m_values[0].i_val() != value) return false;
             }
+        }
+    }
+    return true;
+}
+
+bool signedXRecordWriteGuard() {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021}) {
+        for (const bool ordered : {false, true}) {
+            for (const int code : {60, 70, 179, 279, 370, 389, 409, 1070}) {
+                for (const int invalid : {-32769, 32768, 65535}) {
+                    XRecord model;
+                    auto& values = ordered ? model.m_dataEntries : model.m_values;
+                    values.emplace_back(code, static_cast<std::int32_t>(invalid));
+                    dwgBufferW body, handles;
+                    body.putRawChar8(0xa5u);
+                    handles.putRawChar8(0x5au);
+                    const auto bodyBefore = body.data();
+                    const auto handlesBefore = handles.data();
+                    const auto bodyBits = body.bitCount();
+                    const auto handleBits = handles.bitCount();
+                    if (model.encodeDwg(version, &body, nullptr, &handles)
+                        || body.data() != bodyBefore || handles.data() != handlesBefore
+                        || body.bitCount() != bodyBits || handles.bitCount() != handleBits)
+                        return false;
+                    values.clear();
+                    values.emplace_back(code, static_cast<std::int32_t>(-123));
+                    if (!model.encodeDwg(version, &body, nullptr, &handles)
+                        || body.data() == bodyBefore || handles.data() == handlesBefore) return false;
+                    dwgBuffer readback(body.data().data(), body.data().size(), nullptr);
+                    if (readback.getRawChar8() != 0xa5u || readback.getBitLong() != 4
+                        || readback.getRawShort16() != code || readback.getRawShort16() != 0xff85u
+                        || !readback.isGood()) return false;
+                }
+            }
+            XRecord wrongType;
+            auto& values = ordered ? wrongType.m_dataEntries : wrongType.m_values;
+            values.emplace_back(70, UTF8STRING("not an integer"));
+            dwgBufferW body;
+            body.putRawChar8(0xa5u);
+            const auto before = body.data();
+            if (wrongType.encodeDwg(version, &body, nullptr, nullptr)
+                || body.data() != before) return false;
         }
     }
     return true;
@@ -1206,7 +1249,7 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)
