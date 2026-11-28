@@ -12418,6 +12418,12 @@ static bool writeXRecordText(DRW::Version version, dwgBufferW *buf,
         || (!s.empty() && s.back() == '\0')
         || (version > DRW::AC1018 && s.find('\0') != std::string::npos))
         return false;
+    // Legacy readers interpret CIF/MIF prefixes as escapes. Independent
+    // readers disagree on quoting literal prefixes, so refuse them until an
+    // interoperable spelling is established.
+    if (version <= DRW::AC1018
+        && (s.find("\\U+") != std::string::npos || s.find("\\M+") != std::string::npos))
+        return false;
     if (version > DRW::AC1018) {
         // UTF-16LE encoding for R2007+ — mirror dwgBufferW::putUCSText
         // logic, but with the char count emitted via RS (raw short) and

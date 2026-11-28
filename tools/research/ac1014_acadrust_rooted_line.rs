@@ -14,6 +14,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let r13 = std::env::var_os("AC1012_WITNESS_R13").is_some();
     let xrecord_short: i16 = std::env::var("AC1012_WITNESS_XRECORD_SHORT")
         .unwrap_or_else(|_| "37".to_owned()).parse()?;
+    let xrecord_text = std::env::var("AC1012_WITNESS_XRECORD_TEXT")
+        .unwrap_or_else(|_| "CHECK".to_owned());
+    let xrecord_reopened_text = std::env::var("AC1012_WITNESS_XRECORD_REOPENED_TEXT")
+        .unwrap_or_else(|_| xrecord_text.clone());
     let version = if r13 { DxfVersion::AC1012 } else { DxfVersion::AC1014 };
     let prefix = if r13 { "r13" } else { "r14" };
     let mut doc = CadDocument::with_version(version);
@@ -36,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             layout.xdictionary_handle = Some(dictionary);
         }
         if let Some(ObjectType::XRecord(value)) = reopened.objects.get_mut(&record) {
-            value.entries.push(XRecordEntry::string(1, "CHECK"));
+            value.entries.push(XRecordEntry::string(1, &xrecord_text));
             value.entries.push(XRecordEntry::int16(70, xrecord_short));
         }
         if std::env::var_os("AC1012_WITNESS_LAYOUT_TWO_XRECORDS").is_some() {
@@ -198,7 +202,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 assert_eq!(value.owner, dictionary);
                 assert_eq!(value.entries.len(), 2);
-                assert_eq!(value.entries[0], XRecordEntry::string(1, "CHECK"));
+                assert_eq!(value.entries[0], XRecordEntry::string(1, &xrecord_reopened_text));
                 assert_eq!(value.entries[1], XRecordEntry::int16(70, xrecord_short));
             }
             _ => return Err("missing layout XRECORD graph".into()),
