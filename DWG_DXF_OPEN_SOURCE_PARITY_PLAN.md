@@ -15,11 +15,10 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`3ec18c34a337c2afbf001ea5c4d214ef399a266d53000332fa476235322e6f80`
+`1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2`
 (786 inputs, including the shared layout and class-family identity checks). Earlier hosted runs bind prior digests; current-head hosted results are pending. The [latest source-release inventory repair](docs/research/p8-freecad-3dface-source-release-inventory-repair-2026-11-27.json) adds the tracked FreeCAD report patch omitted from the manifest; the local inventory and self-test pass and a new hosted run is pending. The [current CI repair and focused requalification](docs/research/p8-ci-repair-3e681e-2026-11-27.json) tracks completed and pending platform jobs at commit 3e681e694. The [focused native, package, and fast matrix](docs/research/p8-native-package-740cd6ea-2026-11-27.json)
 and the [FreeCAD handoff matrix](docs/research/p8-native-freecad-2e4ae17b-2026-11-27.json) passed on earlier production inputs. The current [FreeCAD recheck](docs/research/p8-ci-repair-3e681e-2026-11-27.json) passes 16 Linux and 17 Windows tests, covering specified CLI and legacy importer profiles, not GUI or general 3D parity; hosted focused native and installed shared/static package checks also pass on Linux, Windows and macOS for matching production inputs.
-The fast CI inventory now includes the legacy dictionary wire audit; verify the
-new hosted run. After registering a CTest, refresh the frozen inventory from a
+The [fast CI inventory repair](docs/research/p8-ci-xrecord-inventory-repair-2026-11-28.json) adds the XRECORD handle-code selector to the frozen test set; verify the new hosted run. After registering a CTest, refresh the frozen inventory from a
 clean checkout using the hosted configuration, verify the exact name delta, and
 refresh the implementation digest because the frozen inventory is an input.
 Recheck affected profiles against the frozen candidate.
@@ -155,10 +154,10 @@ below is still open, and its linked evidence defines the present boundary.
    review the candidate, follow FreeCAD's contributor-authored submission policy,
    then freeze it before broad suites and release claims. The [36-patch
    platform run](docs/research/p8-freecad-36-platforms-2026-11-28.json) passes
-   selected Linux/Windows headless checks. The current 47-patch [platform run](https://github.com/dxli/libdxfrw/actions/runs/46161593587)
+   selected Linux/Windows headless checks. An earlier 47-patch [platform run](https://github.com/dxli/libdxfrw/actions/runs/46161593587)
    passed [47 headless tests, 10 GUI cases and selected framebuffer checks on
    Linux and Windows](docs/research/p8-freecad-47-platforms-gui-2026-11-28.json),
-   with Windows using software OpenGL. It supersedes the cancelled 45-patch GUI run. Do not carry earlier results across
+   with Windows using software OpenGL. The [52-patch platform run](https://github.com/dxli/libdxfrw/actions/runs/46192818242) is in progress. Do not carry earlier results across
    changed importer code.
 
 The remote ObjectARX host's release, OS, SDK and access route remain unknown.
