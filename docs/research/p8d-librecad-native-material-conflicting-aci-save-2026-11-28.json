@@ -8,7 +8,8 @@
   "observations": [
     "The native application opened the selected input, displayed RAWTEST and its line, and reported a completed Save As using DXF 2010.",
     "ezdxf 1.4.5 reads one LINE with ACI 1, true color 660510, endpoints (1,2,0) and (4,6,0), and a material handle resolving to MATERIAL. Its audit reports zero errors and fixes.",
-    "The application was built with only a test-only organization-name substitution to isolate settings; source was restored after the build. Process inspection showed it loaded the earlier shared codec recorded below, despite the attempted current-codec environment."
+    "The application was built with only a test-only organization-name substitution to isolate settings; source was restored after the build. Process inspection showed it loaded the earlier shared codec recorded below, despite the attempted current-codec environment.",
+    "Independent graph inspection finds ACAD_MATERIAL owned by the root dictionary, with the selected MATERIAL owned by that dictionary and referenced by the LINE."
   ],
   "sha256": {
     "inputDxf": "ca0488cc9fd29d0036c945af10a4fc9b67f4053b9fabb9ed06c4c1f92a974dac",

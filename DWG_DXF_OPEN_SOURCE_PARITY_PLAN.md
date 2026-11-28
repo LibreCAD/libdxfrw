@@ -48,7 +48,8 @@ below is still open, and its linked evidence defines the present boundary.
    four-version profile; this is semantic canonicalization, not byte-identical
    replay. The [delivery consistency corrections](docs/research/p8d-librecad-material-explicit-aci-consistency-2026-11-28.json)
    are required: automatic and explicit replay reject typed/physical color
-   conflicts with destination preservation and corrected same-policy retry.
+   conflicts with destination preservation. [Corrected explicit retries](docs/research/p8d-librecad-material-explicit-retry-output-2026-11-28.json)
+   also pass independent field and dictionary-ownership readback.
    One [native macOS save](docs/research/p8d-librecad-native-material-conflicting-aci-save-2026-11-28.json)
    preserves an AC1024 LINE and its conflicting fallback; it used an earlier
    codec and the reopen attempt was inconclusive. Qualify the final pair and
