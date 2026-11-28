@@ -36431,6 +36431,18 @@ bool dxfRW::writeXRecordInternal(
             m_writeError = true;
             return false;
         }
+        // A typed Boolean must survive export and reimport unchanged.  The
+        // low-level writeBool API accepts any truthy integer, so reject
+        // noncanonical source values before writing the record.
+        if (classifyDxfCode(value.code(), writer->classifierProfile()) == RawValType::Bool
+            && (value.type() != DRW_Variant::INTEGER
+                || (value.i_val() != 0 && value.i_val() != 1))) {
+            recordOperationDiagnostic(DRW::OperationPhase::Validation,
+                DRW::OperationCause::ValidationFailure, "xrecord-boolean-value",
+                "XRECORD Boolean values must be 0 or 1 to preserve their typed value");
+            m_writeError = true;
+            return false;
+        }
         if (value.type() == DRW_Variant::COORD
             && !isDxfXRecordPointBaseCode(value.code())) {
             recordOperationDiagnostic(DRW::OperationPhase::Validation,

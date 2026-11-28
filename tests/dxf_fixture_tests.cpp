@@ -58529,6 +58529,40 @@ void testXRecordCoordinateWriterDomain(TestContext& t) {
                  "XRECORD accepts point base 17 and round-trips it");
         std::error_code error;
         std::filesystem::remove(validPath, error);
+
+        for (const bool ordered : {false, true}) for (const int code : {290, 299}) {
+            for (const int invalid : {-1, 2, 255}) {
+                const auto path = std::filesystem::temp_directory_path()
+                    / ("libdxfrw-xrecord-bool-domain-" + std::to_string(nonce)
+                       + "-" + std::to_string(index++) + ".dxf");
+                const std::string sentinel = "existing-xrecord-destination\n";
+                { std::ofstream output(path, std::ios::binary | std::ios::trunc); output << sentinel; }
+                XRecordCoordinateWriter writer;
+                writer.value.handle = 0x212u;
+                auto& values = ordered ? writer.value.m_dataEntries : writer.value.m_values;
+                values.emplace_back(code, invalid);
+                dx_data outputData;
+                const bool refused = !writer.fileExport(path.string(), DRW::AC1015, binary, &outputData, false)
+                    && !writer.wrote;
+                std::ifstream prior(path, std::ios::binary);
+                const std::string retained(std::istreambuf_iterator<char>(prior), {});
+                prior.close();
+                for (const int valid : {0, 1}) {
+                    values.clear(); values.emplace_back(code, valid); writer.wrote = false;
+                    const bool wrote = writer.fileExport(path.string(), DRW::AC1015, binary, &outputData, false);
+                    FixtureInterface capture; dx_data readback;
+                    const bool read = wrote && capture.fileImport(path.string(), &readback, false);
+                    t.expect(refused && retained == sentinel && wrote && writer.wrote && read
+                        && capture.xrecords.size() == 1u
+                        && capture.xrecords.front().m_dataEntries.size() == 1u
+                        && capture.xrecords.front().m_dataEntries.front().code() == code
+                        && capture.xrecords.front().m_dataEntries.front().i_val() == valid,
+                        "noncanonical XRECORD Boolean refuses atomically; corrected value retries and reads back");
+                }
+                std::error_code cleanup;
+                std::filesystem::remove(path, cleanup);
+            }
+        }
     }
 }
 
