@@ -1,0 +1,39 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-52-linux-gui-2026-11-28",
+  "supportClaimEffect": "none",
+  "run": "https://github.com/dxli/libdxfrw/actions/runs/46192818242",
+  "candidate": "52 ordered local patches; FreeCAD base 477a7041803823a1fcae528133cb07ee5533b1b2",
+  "observations": [
+    "Linux x86_64 source archive and candidate replay were verified. All 54 selected headless tests pass without skips; all 10 selected GUI cases pass.",
+    "Framebuffer comparison retains the existing thresholds: 2440 mesh pixels and 80 line pixels change with visibility, and 0 pixels differ on restoration."
+  ],
+  "receiptSha256": {
+    "headless": "69a8a4fcda473201b2029d8068a92f01be637226f7d5bd3e3d708d00f4254267",
+    "gui": "78b74bd7092fadaa7af82e4b198766098bee7d5e453e95449d2bb732b9e660bf"
+  },
+  "pixelEvidence": {
+    "channelThreshold": 24,
+    "height": 240,
+    "imageSha256": {
+      "pixel-all-hidden.png": "1106aa6b5a2013d49f00c09e91d236923d7865ffc9c4db14a35f3dba5c98d25e",
+      "pixel-mesh-hidden.png": "b3873cad0b4df6ec617d788f166ffba6379edad1de9756b50356ca258c2d0189",
+      "pixel-restored.png": "b234e23deb5848f4f37e73a883891fdbe15663423e50619aee6274bce8689ffb",
+      "pixel-visible.png": "c6cb269fbaedfd2a9e475986f5b331cc4c34ed23b83ce3e7a55ab58c835a72bd"
+    },
+    "lineChangedPixels": 80,
+    "meshChangedPixels": 2440,
+    "meshDifferenceBounds": [
+      43,
+      90,
+      121,
+      149
+    ],
+    "restorationChangedPixels": 0,
+    "width": 320
+  },
+  "limits": [
+    "This applies only to the earlier 52-patch candidate. Windows for that candidate is still running and the changed 56-patch candidate requires fresh Linux and Windows qualification.",
+    "Generated selected controls do not establish native producer behavior, broad geometry support or release qualification."
+  ]
+}
