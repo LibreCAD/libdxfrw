@@ -125,7 +125,16 @@ below is still open, and its linked evidence defines the present boundary.
    checks nested direct-leaf arrays atomically and reports the original source
    handle; empty rejected-child buckets no longer bypass their parent guard. A
    cached bound also checks drawing INSERTs of a parent with direct leaf children.
-   Extend preflight to deeper stacks and annotations, qualify kernel extremes and
+   For deeper geometry, compute normalized bounds bottom-up before composition,
+   memoizing completed acyclic blocks and bounding depth, edges and aggregate
+   memory. Keep missing, cyclic, over-limit and annotation-only paths explicitly
+   unqualified. Evaluate every member of each source array before rejecting any,
+   remove invalid groups atomically, and recompute affected ancestor bounds;
+   preserve source diagnostics and existing cycle behavior. Then preflight each
+   drawing INSERT against the cached bound. Test two- and three-level arrays,
+   shared children, cycles, nonzero bases, tilted/reflected transforms and unit
+   conversion, plus overflow, valid sibling and same-file retry in both modes.
+   Separately extend annotation preflight, qualify kernel extremes and
    producer behavior, and account for conservative refusals. Do not infer safety
    from a finite scale or a fixed scale cutoff. Qualify additional geometry,
    polyline/arc OCS and unit profiles, malformed numeric extremes, real producer
