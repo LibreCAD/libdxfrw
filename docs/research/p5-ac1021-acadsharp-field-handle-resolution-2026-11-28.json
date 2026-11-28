@@ -78,5 +78,10 @@
     "observation": "ACadSharp PR 1291 proposes treating R2007+ counted byte arrays shorter than the two-byte terminator as empty and changes the peer writer for null/empty strings. Its reader reads a bit-long byte count and body bytes for these CadValues.",
     "scope": "The proposal was reviewed but not applied or tested here; its round-trip tests are peer self-consistency, not authority for the selected AutoCAD source.",
     "next": "If a FIELD schema becomes admissible, distinguish a complete empty UTF-16 value from odd-length, truncated and missing-terminator records; prove boundary, refusal, rollback and retry rather than normalizing ambiguous malformed bytes."
+  },
+  "existingSourceRoleControl": {
+    "receipt": "docs/research/p5-ac1021-metric-field-physical-peer-spans-2026-11-27.json",
+    "scope": "For the same 42 selected source frames, the existing independent bit walker reports two code-4 soft-pointer targets matching the ODA group-330 and group-331 links. The new comparison joins the resolved ACadSharp targets to that same selected ODA identity set.",
+    "limit": "This joins existing physical and peer observations; it does not prove the complete child-value schema, all string framing, evaluator meaning or native object behavior."
   }
 }
