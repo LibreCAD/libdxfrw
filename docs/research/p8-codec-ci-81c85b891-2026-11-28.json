@@ -7,12 +7,15 @@
   "runs": {
     "fast": "https://github.com/LibreCAD/libdxfrw/actions/runs/46193566466",
     "native": "https://github.com/LibreCAD/libdxfrw/actions/runs/46193566415",
-    "nativeLater": "https://github.com/LibreCAD/libdxfrw/actions/runs/46196108261"
+    "nativeLater": "https://github.com/LibreCAD/libdxfrw/actions/runs/46196108261",
+    "currentFast": "https://github.com/LibreCAD/libdxfrw/actions/runs/46197615954",
+    "currentNative": "https://github.com/LibreCAD/libdxfrw/actions/runs/46197615969"
   },
   "observations": [
     "Fast regressions and qualification workflow contract passed; focused Linux GCC, macOS Clang and Windows MSVC jobs all passed.",
     "Source release, final broad suite and extended fuzz were skipped, as configured for the non-frozen candidate.",
-    "Focused Linux GCC, macOS Clang and Windows MSVC also passed on the later 7ea0a9769 head with the same implementation digest."
+    "Focused Linux GCC, macOS Clang and Windows MSVC also passed on the later 7ea0a9769 head with the same implementation digest.",
+    "Fast, workflow contract and focused Linux, macOS and Windows jobs passed on 2df1699c7; source release, broad and fuzz were skipped."
   ],
   "limits": [
     "The recorded implementation digest matches the later candidate, but later documentation, research, FreeCAD candidate and source-release inventory inputs differ; current-head workflows and source release remain separately qualified.",

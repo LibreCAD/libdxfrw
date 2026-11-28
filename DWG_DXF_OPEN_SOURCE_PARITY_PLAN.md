@@ -39,10 +39,13 @@ below is still open, and its linked evidence defines the present boundary.
    Prove complete ACAD_MATERIAL dictionaries, carriers, identities, ownership,
    reactors, layer/current-material references, handle remapping, and staged
    root/entity edges for each new profile. [True-color authority](docs/research/p8d-material-truecolor-precedence-authority-2026-11-28.json) permits group
-   420 with an absent or conflicting group 62; preserve its physical fallback
-   through unchanged replay before widening the guard. Test missing, conflicting,
-   duplicate and malformed fields, edits, atomic retry, graph and peer readback;
-   qualify native behavior separately. Address contextual ACI 7, palette
+   420 with an absent or conflicting group 62. The [explicit conflicting-fallback
+   slice](docs/research/p8d-librecad-material-conflicting-aci-fallback-2026-11-28.json)
+   preserves group 62 through same-version replay across the selected six entities
+   and four versions, and checks edits, refusal/retry and independent readback.
+   Missing group 62 remains refused: its support needs a bounded writer route
+   for omission or separately qualified default canonicalization. Qualify native
+   behavior separately. Address contextual ACI 7 without true color, palette
    aliases, other entities, escaped/non-ASCII text, and producer bodies with
    evidence rather than weakening refusals. Extend the 256 KiB source capture
    only with aggregate memory accounting. Recheck native LibreCAD and FreeCAD.
