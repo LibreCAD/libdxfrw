@@ -40,7 +40,37 @@
   },
   "interpretation": "The redraw request and bounded frame-timer wait is followed by a passing rerun with the existing pixel thresholds. This supports the scheduling hypothesis for the earlier blank capture but does not prove it was the only possible cause.",
   "limitations": [
-    "This verifies the earlier 50-patch candidate only; newer FreeCAD patches require separate qualification.",
-    "Windows, native producer behavior, full GUI rendering and broad format parity are not established."
-  ]
+    "These results verify the earlier 50-patch candidate only; newer FreeCAD patches require separate qualification.",
+    "Native producer behavior, other GUI rendering and broad format parity remain unqualified."
+  ],
+  "windowsComparison": {
+    "run": "https://github.com/dxli/libdxfrw/actions/runs/46186978935",
+    "platform": "windows-2022 x86_64; software OpenGL",
+    "headlessTests": 52,
+    "skipped": 0,
+    "guiCases": 10,
+    "pixelEvidence": {
+      "channelThreshold": 24,
+      "height": 240,
+      "imageSha256": {
+        "pixel-all-hidden.png": "9b315a243a6d55efb43b32be177597fb10b1067f6ca100238b7a6c03e96e7f8c",
+        "pixel-mesh-hidden.png": "7245c7484b36822c8757ecea6c6a0da2d4939086c71512ae1a4024cd1afa90cf",
+        "pixel-restored.png": "82b8aed7fd4b1be86c003749ea5dfc491f627e4203df8ffb43ac61f1b836407c",
+        "pixel-visible.png": "769401be76f5ce355bb5e25cf1c2b1bc8d185a9e7c6946f8540d26c33512d7e4"
+      },
+      "lineChangedPixels": 80,
+      "meshChangedPixels": 2440,
+      "meshDifferenceBounds": [
+        43,
+        90,
+        121,
+        149
+      ],
+      "restorationChangedPixels": 0,
+      "width": 320
+    },
+    "openGLModule": "D:\\a\\_temp\\freecad-candidate-build\\bin\\OPENGL32.dll",
+    "headlessReceiptSha256": "02705e84ca33cf36a1f830dbe2e95e5fde364ca7847e442b9716e5d7a4289758",
+    "guiReceiptSha256": "b59fac8f1ff57b6bc3f2381812edcdb181be530aca9d348ea2300c60aebeeebb"
+  }
 }

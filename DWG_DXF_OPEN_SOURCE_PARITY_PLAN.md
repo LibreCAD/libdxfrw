@@ -330,7 +330,8 @@ Additional P8 dependencies:
   the initial captures were blank and only the restored frame rendered. The
   [redraw-and-wait rerun](docs/research/p8-freecad-50-linux-redraw-pass-2026-11-28.json)
   passes the unchanged framebuffer thresholds for that earlier 50-patch candidate;
-  requalify the newer candidate. Establish independent producer
+  its Windows job also passed 52 headless tests and 10 GUI cases with software
+  OpenGL. Requalify the newer candidate. Establish independent producer
   and `dwg2dxf` handoff semantics before widening consumer claims. Retain strict
   refusal for the unclassified HEADER and all applicable graph/output guards;
   explicit partial mode does not establish completeness. Earlier platform and
