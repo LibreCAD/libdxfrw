@@ -1,0 +1,46 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-50-linux-redraw-pass-2026-11-28",
+  "supportClaimEffect": "none",
+  "run": "https://github.com/dxli/libdxfrw/actions/runs/46190308806",
+  "commit": "de4c31313",
+  "candidatePatchCount": 50,
+  "sourceCommit": "477a7041803823a1fcae528133cb07ee5533b1b2",
+  "platform": "ubuntu-24.04 x86_64; Xvfb with Qt xcb",
+  "headless": {
+    "testsRun": 52,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "receiptSha256": "bd17c6e3ea3b6f8610aa413031e633ee1a74d80224e9ee89ac2fecc60e76985a"
+  },
+  "gui": {
+    "cases": 10,
+    "pixelEvidence": {
+      "channelThreshold": 24,
+      "height": 240,
+      "imageSha256": {
+        "pixel-all-hidden.png": "f21490437f02e948c671d4f4b1ede951ff68aab41189dc9cc16596c2545215ee",
+        "pixel-mesh-hidden.png": "0a1b7793c57ef8fe5d252e3a2010742abf6829f688c09e0f1392470ccb73b29c",
+        "pixel-restored.png": "d7e3e9109b0e8281c24308afd77395ffdbc6815e637429434746c909a1ba5584",
+        "pixel-visible.png": "ff77563d0ee2303f5fea4d77cc8792e4db028a3fede3b6846f0564d61f4f93e2"
+      },
+      "lineChangedPixels": 80,
+      "meshChangedPixels": 2440,
+      "meshDifferenceBounds": [
+        43,
+        90,
+        121,
+        149
+      ],
+      "restorationChangedPixels": 0,
+      "width": 320
+    },
+    "receiptSha256": "38e2fe341cc3656a02144d11f8cece11cbd6cb9c03dba9bf97145454906a6f3c"
+  },
+  "interpretation": "The redraw request and bounded frame-timer wait is followed by a passing rerun with the existing pixel thresholds. This supports the scheduling hypothesis for the earlier blank capture but does not prove it was the only possible cause.",
+  "limitations": [
+    "This verifies the earlier 50-patch candidate only; newer FreeCAD patches require separate qualification.",
+    "Windows, native producer behavior, full GUI rendering and broad format parity are not established."
+  ]
+}
