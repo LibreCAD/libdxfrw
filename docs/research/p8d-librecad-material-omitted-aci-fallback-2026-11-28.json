@@ -31,6 +31,7 @@
   "limitations": [
     "Independent recreated controls demonstrate parser default behavior rather than an AutoCAD producer or a native rendering witness.",
     "Palette-coincident RGB, contextual ACI 7 without true color, other entities and graphs, cross-version replay and other platforms remain unqualified.",
-    "Hosted consumer CI must run on the new consumer head."
+    "Hosted consumer CI must run on the new consumer head.",
+    "The later typed-ACI consistency correction at consumer commit 580470a6 is required; this earlier commit alone accepted an injected typed/physical ACI mismatch."
   ]
 }

@@ -1,0 +1,39 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-typed-aci-consistency-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "580470a6b82913820851cd2f9103b6c264aa0840",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "codecImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
+  "finding": "On the earlier explicit and omitted fallback commits, injecting a typed POINT ACI inconsistent with its physical group 62 still allowed output and replaced the destination; the RGB masked the typed mismatch.",
+  "redControl": "Four version controls failed as intended: each accepted the inconsistent source and changed the destination, yielding eight failing assertions.",
+  "change": "The common six-entity delivery helper records typed ACI/RGB; source validation compares them with the physical values before retaining the fallback and allowing replay. The shared bounded map is cleared on reset and reused for validated fallback snapshots.",
+  "checks": [
+    "The focused MATERIAL suite passes 7570 assertions in 26 cases with the freshly built current shared codec. The same mismatch now refuses and preserves the destination; corrected same-adapter retry passes for explicit and omitted group 62 in four versions.",
+    "The bundled-codec filter compile check passes. ezdxf 1.4.5 independently checks 48 explicit, 24 edited and 24 omitted-fallback generated outputs and recreates 24 omitted-group controls, all with clean audits. No DXF fixture was committed."
+  ],
+  "sha256": {
+    "consumerTestBinary": "a38d1802964bb6a912068ee91a2dfb052976ad264008820920a175dbea20fc8a",
+    "currentSharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "redTestLog": "a2ee55b0dd257d4ae74a29927d28cb4881f479cdfe5db9da859f5de47690a3f5",
+    "fixedTestLog": "7cd96867b833a0f67fa3c8ef5fc70437699c47286349c3e4d7567c6bef17058a",
+    "peerReport": "b6e401bcc356a5e6254c8320966335f71923db0a8027e6f66c627ac214175ed6",
+    "bundledCompileLog": "5422acc6cc5b44b9ee4ad07455d4e2f019db35b9e4fb3d4a7ecf8f39666849ab"
+  },
+  "peerSummary": {
+    "ezdxf": "1.4.5",
+    "counts": {
+      "explicit": 48,
+      "edited": 24,
+      "omitted": 24
+    },
+    "auditErrors": 0,
+    "auditFixes": 0
+  },
+  "limitations": [
+    "The correction is required in addition to the earlier explicit and omitted fallback commits.",
+    "The controls are generated and headless; native producer behavior, palette-coincident RGB, other entities, platforms and broader graphs remain unqualified.",
+    "Hosted consumer CI must run on the corrected head."
+  ]
+}

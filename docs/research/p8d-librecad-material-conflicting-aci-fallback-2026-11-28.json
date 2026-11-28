@@ -31,6 +31,7 @@
   "limitations": [
     "Headless generated sources and independent DXF readback do not establish native AutoCAD semantics, contextual ACI 7 without true color, other consumers, other platforms, or broad DWG/DXF support.",
     "Missing source group 62 is still refused. Palette-coincident RGB, unsupported entities and all unqualified graphs remain guarded; cross-version graph replay is not admitted.",
-    "Hosted consumer CI must run on the new consumer head."
+    "Hosted consumer CI must run on the new consumer head.",
+    "The later typed-ACI consistency correction at consumer commit 580470a6 is required; this earlier commit alone accepted an injected typed/physical ACI mismatch."
   ]
 }
