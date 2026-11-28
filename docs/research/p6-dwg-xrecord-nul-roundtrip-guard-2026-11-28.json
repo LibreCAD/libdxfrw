@@ -1,0 +1,16 @@
+{
+  "change": "Refuse trailing NULs for all supported DWG text versions and embedded NULs for R2007+ before writing. Keep legacy embedded NULs and ordinary valid Unicode accepted.",
+  "checks": [
+    "The prior writer fails new terminal-NUL controls. Across R2000, R2004 and R2007 and both value carriers, refused values preserve body and handle buffers and permit a corrected retry.",
+    "A generated R2004 counted string with an embedded NUL round-trips exactly; an R2007 supplementary-plane character matches explicit UTF-16LE bytes and typed readback. R2007 embedded-NUL values refuse rather than disappear.",
+    "Eleven focused normal-build XRECORD, codepage, XDATA and 2D-consumer checks pass; the parser/writer control passes macOS ARM64 AddressSanitizer with leak detection unavailable."
+  ],
+  "finding": "The XRECORD reader removes trailing NULs from counted strings. In R2007 Unicode decoding it also drops embedded NUL code units, so the writer could produce a typed value that did not round-trip.",
+  "id": "p6-dwg-xrecord-nul-roundtrip-guard-2026-11-28",
+  "limitations": [
+    "This is a conservative refusal, not native producer qualification or a change to the shared decoder.",
+    "The earlier UTF-8 writer receipt documented encoded bytes for embedded NULs; it did not establish R2007 decoded roundtrip. This receipt identifies and gates that limitation."
+  ],
+  "schema": "libdxfrw.research-receipt.v1",
+  "supportClaimEffect": "none"
+}

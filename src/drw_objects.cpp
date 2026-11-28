@@ -12411,7 +12411,12 @@ bool DRW_XRecord::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
 // trailing null is appended — matches the parser's null-trim behavior.
 static bool writeXRecordText(DRW::Version version, dwgBufferW *buf,
                              const UTF8STRING& s, const dwgBufferW& textProfile) {
-    if (buf == nullptr || !DRW_TextCodec::isUtf8ScalarText(s))
+    // The legacy reader strips trailing NULs; the R2007+ UTF-16 decoder
+    // currently discards all NUL code units. Do not write text that would
+    // come back with different content.
+    if (buf == nullptr || !DRW_TextCodec::isUtf8ScalarText(s)
+        || (!s.empty() && s.back() == '\0')
+        || (version > DRW::AC1018 && s.find('\0') != std::string::npos))
         return false;
     if (version > DRW::AC1018) {
         // UTF-16LE encoding for R2007+ — mirror dwgBufferW::putUCSText

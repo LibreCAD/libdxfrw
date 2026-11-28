@@ -276,10 +276,14 @@ bool typedXRecordWriteGuard() {
 bool xrecordTextScalarGuard() {
     const std::vector<std::string> malformed{
         std::string("\x80", 1), std::string("\xc0\xaf", 2), std::string("\xe2\x82", 2),
-        std::string("\xed\xa0\x80", 3), std::string("\xf4\x90\x80\x80", 4)};
-    const std::string valid = "ok \xf0\x9f\x98\x80";
+        std::string("\xed\xa0\x80", 3), std::string("\xf4\x90\x80\x80", 4),
+        std::string("bad\0", 4), std::string("\0", 1)};
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021}) {
-        for (const bool ordered : {false, true}) for (const auto& text : malformed) {
+        auto rejected = malformed;
+        if (version > DRW::AC1018) rejected.emplace_back("a\0b", 3);
+        const std::string valid = version > DRW::AC1018
+            ? std::string("ok \xf0\x9f\x98\x80") : std::string("a\0b", 3);
+        for (const bool ordered : {false, true}) for (const auto& text : rejected) {
             XRecord model;
             auto& values = ordered ? model.m_dataEntries : model.m_values;
             values.emplace_back(1, text);
@@ -292,18 +296,21 @@ bool xrecordTextScalarGuard() {
                 || body.bitCount() != bodyBits || handles.bitCount() != handleBits) return false;
             values.clear(); values.emplace_back(1, valid);
             if (!model.encodeDwg(version, &body, nullptr, &handles)) return false;
-            if (version == DRW::AC1021) {
+            if (version == DRW::AC1018 || version == DRW::AC1021) {
                 dwgBuffer encoded(body.data().data(), body.data().size(), nullptr);
                 if (encoded.getRawChar8() != 0xa5u) return false;
                 const auto size = encoded.getBitLong();
                 if (size <= 0) return false;
                 std::vector<std::uint8_t> payload(static_cast<std::size_t>(size));
                 if (!encoded.getBytes(payload.data(), payload.size())) return false;
-                const std::vector<std::uint8_t> expected{0x01u, 0x00u, 0x05u, 0x00u,
-                    0x6fu, 0x00u, 0x6bu, 0x00u, 0x20u, 0x00u, 0x3du, 0xd8u, 0x00u, 0xdeu};
+                const std::vector<std::uint8_t> expected = version == DRW::AC1021
+                    ? std::vector<std::uint8_t>{0x01u, 0x00u, 0x05u, 0x00u,
+                        0x6fu, 0x00u, 0x6bu, 0x00u, 0x20u, 0x00u, 0x3du, 0xd8u, 0x00u, 0xdeu}
+                    : std::vector<std::uint8_t>{0x01u, 0x00u, 0x03u, 0x00u, 0x00u, 0x61u, 0x00u, 0x62u};
                 if (payload != expected) return false;
                 const auto frame = xrecord_test::frameWithData(version, payload);
                 DRW_TextCodec codec; codec.setVersion(version, false);
+                if (version == DRW::AC1018) codec.setCodePage("ANSI_1252", false);
                 dwgBuffer readback(frame.data(), frame.size(), &codec);
                 XRecord result;
                 if (!result.parseDwg(version, &readback, 0u) || !readback.isGood()
