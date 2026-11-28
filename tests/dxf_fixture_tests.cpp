@@ -58530,6 +58530,45 @@ void testXRecordCoordinateWriterDomain(TestContext& t) {
         std::error_code error;
         std::filesystem::remove(validPath, error);
 
+        for (const bool ordered : {false, true}) for (const int code : {70, 170, 280}) {
+            for (const int high : {32768, 65535}) {
+                const auto path = std::filesystem::temp_directory_path()
+                    / ("libdxfrw-xrecord-int16-domain-" + std::to_string(nonce)
+                       + "-" + std::to_string(index++) + ".dxf");
+                const std::string sentinel = "existing-xrecord-destination\n";
+                { std::ofstream output(path, std::ios::binary | std::ios::trunc); output << sentinel; }
+                XRecordCoordinateWriter writer;
+                writer.value.handle = 0x213u;
+                auto& values = ordered ? writer.value.m_dataEntries : writer.value.m_values;
+                values.emplace_back(code, high);
+                dx_data outputData;
+                const bool wroteHigh = writer.fileExport(path.string(), DRW::AC1015, binary, &outputData, false);
+                if (binary) {
+                    std::ifstream prior(path, std::ios::binary);
+                    const std::string retained(std::istreambuf_iterator<char>(prior), {});
+                    t.expect(!wroteHigh && !writer.wrote && retained == sentinel,
+                        "binary XRECORD refuses a positive Int16 pattern that would reopen as negative");
+                } else {
+                    FixtureInterface capture; dx_data data;
+                    const bool read = wroteHigh && capture.fileImport(path.string(), &data, false);
+                    t.expect(wroteHigh && writer.wrote && read && capture.xrecords.size() == 1u
+                        && capture.xrecords.front().m_dataEntries.size() == 1u
+                        && capture.xrecords.front().m_dataEntries.front().i_val() == high,
+                        "ASCII XRECORD retains a positive Int16 bit pattern");
+                }
+                values.clear(); values.emplace_back(code, -1); writer.wrote = false;
+                const bool wrote = writer.fileExport(path.string(), DRW::AC1015, binary, &outputData, false);
+                FixtureInterface capture; dx_data data;
+                const bool read = wrote && capture.fileImport(path.string(), &data, false);
+                t.expect(wrote && writer.wrote && read && capture.xrecords.size() == 1u
+                    && capture.xrecords.front().m_dataEntries.size() == 1u
+                    && capture.xrecords.front().m_dataEntries.front().i_val() == -1,
+                    "corrected signed XRECORD Int16 retries and reads back");
+                std::error_code cleanup;
+                std::filesystem::remove(path, cleanup);
+            }
+        }
+
         for (const bool ordered : {false, true}) for (const int code : {290, 299}) {
             for (const int invalid : {-1, 2, 255}) {
                 const auto path = std::filesystem::temp_directory_path()

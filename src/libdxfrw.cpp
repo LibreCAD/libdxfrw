@@ -36382,13 +36382,14 @@ bool dxfRW::writeXRecordInternal(
         // Binary DXF does not encode whether a 16-bit payload is signed.
         // Our typed reader returns it as int16_t, so accepting a larger
         // positive typed value would change its numeric value on readback.
-        if (binFile && value.code() == 1070
-            && value.type() == DRW_Variant::INTEGER
-            && value.i_val() > std::numeric_limits<std::int16_t>::max()) {
+        if (binFile && value.type() == DRW_Variant::INTEGER
+            && value.i_val() > std::numeric_limits<std::int16_t>::max()
+            && classifyDxfCode(value.code(), writer->classifierProfile()) == RawValType::Int16) {
             recordOperationDiagnostic(DRW::OperationPhase::Validation,
                 DRW::OperationCause::ValidationFailure,
-                "xrecord-1070-binary-numeric-loss",
-                "a positive group-1070 value above 32767 cannot survive typed Binary DXF readback");
+                value.code() == 1070 ? "xrecord-1070-binary-numeric-loss"
+                                     : "xrecord-int16-binary-numeric-loss",
+                "a positive Int16 value above 32767 cannot survive typed Binary DXF readback");
             m_writeError = true;
             return false;
         }
