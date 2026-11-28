@@ -43,9 +43,10 @@ below is still open, and its linked evidence defines the present boundary.
    slice](docs/research/p8d-librecad-material-conflicting-aci-fallback-2026-11-28.json)
    preserves group 62 through same-version replay across the selected six entities
    and four versions, and checks edits, refusal/retry and independent readback.
-   Missing group 62 remains refused: its support needs a bounded writer route
-   for omission or separately qualified default canonicalization. Qualify native
-   behavior separately. Address contextual ACI 7 without true color, palette
+   The [omitted-fallback slice](docs/research/p8d-librecad-material-omitted-aci-fallback-2026-11-28.json)
+   writes the documented BYLAYER default as explicit 256 and checks the selected
+   four-version profile; this is semantic canonicalization, not byte-identical
+   replay. Qualify native behavior separately. Address contextual ACI 7 without true color, palette
    aliases, other entities, escaped/non-ASCII text, and producer bodies with
    evidence rather than weakening refusals. Extend the 256 KiB source capture
    only with aggregate memory accounting. Recheck native LibreCAD and FreeCAD.
@@ -112,9 +113,10 @@ below is still open, and its linked evidence defines the present boundary.
    and native save/reopen evidence. Do not regenerate unchanged pairs without
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
-   of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [current
+   of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec. The [prior
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
-   passed selected hosted builds and focused lanes. Its [model-layout tab
+   passed selected hosted builds and focused lanes; the newer color-fallback
+   consumer head needs its own hosted checks. Its [model-layout tab
    selection](docs/research/p8d-librecad-model-layout-tabs-2026-11-28.json)
    passed one native tab-switch and save control; the [saved file also
    reopened](docs/research/p8d-librecad-model-layout-tabs-reopen-2026-11-28.json)
