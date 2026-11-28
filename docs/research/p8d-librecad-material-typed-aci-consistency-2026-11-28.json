@@ -34,6 +34,7 @@
   "limitations": [
     "The correction is required in addition to the earlier explicit and omitted fallback commits.",
     "The controls are generated and headless; native producer behavior, palette-coincident RGB, other entities, platforms and broader graphs remain unqualified.",
-    "Hosted consumer CI must run on the corrected head."
+    "Hosted consumer CI must run on the corrected head.",
+    "Consumer commit 6592cece is also required: explicit opt-in replay bypassed the earlier automatic-route mismatch refusal."
   ]
 }

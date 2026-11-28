@@ -46,8 +46,9 @@ below is still open, and its linked evidence defines the present boundary.
    The [omitted-fallback slice](docs/research/p8d-librecad-material-omitted-aci-fallback-2026-11-28.json)
    writes the documented BYLAYER default as explicit 256 and checks the selected
    four-version profile; this is semantic canonicalization, not byte-identical
-   replay. The [delivery consistency correction](docs/research/p8d-librecad-material-typed-aci-consistency-2026-11-28.json)
-   is required: it rejects a typed ACI that disagrees with the physical source.
+   replay. The [delivery consistency corrections](docs/research/p8d-librecad-material-explicit-aci-consistency-2026-11-28.json)
+   are required: automatic and explicit replay reject typed/physical color
+   conflicts with destination preservation and corrected same-policy retry.
    Qualify native behavior separately. For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
    widening the current guard; keep contextual ACI 7 without true color guarded.
