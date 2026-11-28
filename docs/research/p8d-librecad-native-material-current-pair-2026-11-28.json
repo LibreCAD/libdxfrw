@@ -6,23 +6,24 @@
   "consumerCommit": "f01af82b151c7b9bc31c2b4883f01ec54ede0d73",
   "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
   "codecTestInclusiveImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
-  "scope": "Locally generated same-version AC1024 LINE with explicit conflicting ACI/RGB and sparse MATERIAL graph, opened, saved as DXF 2010, closed and reopened in the macOS ARM64 LibreCAD candidate using the current shared codec.",
+  "scope": "Locally generated same-version AC1024 LINEs with explicit conflicting or omitted ACI fallback and sparse MATERIAL graph, each opened, saved as DXF 2010, closed and reopened in the macOS ARM64 LibreCAD candidate using the current shared codec.",
   "observations": [
     "The native application displayed RAWTEST and the line on opening the source, reported the Save As, and displayed the line after reopening the exact saved path.",
     "Process inspection confirmed that the running application loaded the hash-identified current shared codec. The test application differs from the candidate only by a test-only organization-name substitution to isolate settings; scratch source was restored after building.",
     "Independent ezdxf 1.4.5 readback of input and saved output found one AC1024 LINE, ACI 1, true color 660510, endpoints (1,2,0) and (4,6,0), and no audit errors or fixes.",
     "The ACAD_MATERIAL dictionary is owned by the root dictionary; its MATERIAL member is owned by that dictionary and referenced by the LINE in both input and output.",
-    "An omitted-group-62 source was independently checked as BYLAYER with true color 660510, but its native save and reopen were not completed."
+    "A second source omitted group 62 with true color 660510. The native application saved and reopened it; independent ezdxf readback found explicit group 62 value 256 (BYLAYER), unchanged RGB and geometry, the same MATERIAL ownership graph, and zero audit errors or fixes."
   ],
   "sha256": {
     "inputDxf": "ca0488cc9fd29d0036c945af10a4fc9b67f4053b9fabb9ed06c4c1f92a974dac",
     "savedDxf": "84a518bcb5cb470113ed4719ef1bb077dba61e9bd33ed47e20114aee4ec9cbb8",
     "testApplication": "d76fe2c274e70170d70a8edaff51797dde7e2ebaca07449f515c2293df2ddd18",
     "loadedSharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
-    "omittedFallbackInputOnly": "07501957bc8f746a494930929c0be28fac34efe9a5c3381175817a1fafb20041"
+    "omittedFallbackInput": "07501957bc8f746a494930929c0be28fac34efe9a5c3381175817a1fafb20041",
+    "omittedFallbackSavedDxf": "0438476285ccbcf8025c91f3c4b1b1dfdd28b81b4606bd403e717845a2ab8cb5"
   },
   "limitations": [
-    "One generated profile on macOS; no native AutoCAD producer semantics, color-edit behavior, other versions or platforms, or general support claim.",
-    "Reopen used the same application session; the omitted-fallback source was not saved or reopened natively. No DXF fixture was committed."
+    "Two generated LINE color profiles on macOS; no native AutoCAD producer semantics, color-edit behavior, other versions or platforms, or general support claim.",
+    "Both reopens used the same application session. Writing omitted group 62 as explicit 256 is semantic canonicalization, not byte-identical replay. No DXF fixture was committed."
   ]
 }
