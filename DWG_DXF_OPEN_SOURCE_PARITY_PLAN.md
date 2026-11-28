@@ -112,7 +112,7 @@ below is still open, and its linked evidence defines the present boundary.
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
    the HEADER suffix and partial output is not whole-file proof. For the local
-   [54-patch FreeCAD draft](docs/research/p8-freecad-nested-composed-overflow-2026-11-28.json),
+   [55-patch FreeCAD draft](docs/research/p8-freecad-bounded-block-graph-overflow-2026-11-28.json),
    preserve named child-layer visibility and color through block composition;
    the [nested 3DFACE test](docs/research/p8-freecad-nested-3dface-units-2026-11-28.json) checks tilted, reflected transforms in
    millimetres and inches against independent ezdxf matrices in both import
@@ -125,18 +125,13 @@ below is still open, and its linked evidence defines the present boundary.
    checks nested direct-leaf arrays atomically and reports the original source
    handle; empty rejected-child buckets no longer bypass their parent guard. A
    cached bound also checks drawing INSERTs of a parent with direct leaf children.
-   A second pre-composition pass checks nested INSERTs of those one-level
-   composed blocks. For deeper geometry, compute normalized bounds bottom-up before composition,
-   memoizing completed acyclic blocks and bounding depth, edges and aggregate
-   memory. Keep missing, cyclic, over-limit and annotation-only paths explicitly
-   unqualified. Evaluate every member of each source array before rejecting any,
-   remove invalid groups atomically, and recompute affected ancestor bounds;
-   preserve source diagnostics and existing cycle behavior. Then preflight each
-   drawing INSERT against the cached bound. Test two- and three-level arrays,
-   shared children, cycles, nonzero bases, tilted/reflected transforms and unit
-   conversion, plus overflow, valid sibling and same-file retry in both modes.
-   Separately extend annotation preflight, qualify kernel extremes and
-   producer behavior, and account for conservative refusals. Do not infer safety
+   A bounded bottom-up pass now covers resolved acyclic geometry graphs, with
+   memoized normalized bounds and source-array rejection before composition.
+   Qualify its visit and aggregate-work limits on large producer drawings;
+   missing, cyclic, over-limit and annotation-only paths remain unqualified.
+   Extend annotation preflight, qualify kernel extremes and producer behavior,
+   and account for conservative refusals. Recheck source diagnostics, array
+   atomicity and finite transforms as the profile expands. Do not infer safety
    from a finite scale or a fixed scale cutoff. Qualify additional geometry,
    polyline/arc OCS and unit profiles, malformed numeric extremes, real producer
    drawings and actual Draft rendering. TEXT under
