@@ -1,0 +1,154 @@
+diff --git a/src/Mod/Import/App/dxf/ImpExpDxf.cpp b/src/Mod/Import/App/dxf/ImpExpDxf.cpp
+index 4035051..d05f64f 100644
+--- a/src/Mod/Import/App/dxf/ImpExpDxf.cpp
++++ b/src/Mod/Import/App/dxf/ImpExpDxf.cpp
+@@ -1578,2 +1578,2 @@ bool ImpExpDxfRead::CanReadInsert(
+-    // Only direct drawing instances with no nested references are covered here.
+-    // The bounds are checked before creating any member of an INSERT array.
++    // Check direct geometry and one level of leaf references before creating
++    // any member of a drawing-level INSERT array.
+@@ -1587 +1587,5 @@ bool ImpExpDxfRead::CanReadInsert(
+-    return IsDirectBlockTransformFinite(name, transform, Base::Vector3d());
++    const auto block = Blocks.find(name);
++    if (block == Blocks.end()) return true;
++    if (block->second.Inserts.empty())
++        return IsDirectBlockTransformFinite(name, transform, Base::Vector3d());
++    return IsOneLevelBlockTransformFinite(name, transform);
+@@ -1597,0 +1602,17 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
++    Base::BoundBox3d bounds;
++    if (!GetBlockGeometryBounds(name, bounds)) return false;
++    // An annotation-only block has no geometric bounds to inspect.
++    if (!bounds.IsValid()) return true;
++    for (unsigned short i = 0; i < 8; ++i) {
++        const auto corner = bounds.CalcPoint(i) - block->second.BasePoint;
++        const auto result = transform * corner - parentBase;
++        if (!std::isfinite(result.x) || !std::isfinite(result.y)
++            || !std::isfinite(result.z)) return false;
++    }
++    return true;
++}
++
++bool ImpExpDxfRead::GetBlockGeometryBounds(const std::string& name, Base::BoundBox3d& bounds)
++{
++    const auto block = Blocks.find(name);
++    if (block == Blocks.end()) return false;
+@@ -1600 +1621 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
+-        Base::BoundBox3d bounds;
++        Base::BoundBox3d result;
+@@ -1611 +1632 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
+-                    else bounds.Add(part);
++                    else result.Add(part);
+@@ -1618 +1639 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
+-        cached = m_directBlockBounds.emplace(name, bounds).first;
++        cached = m_directBlockBounds.emplace(name, result).first;
+@@ -1620,2 +1641,54 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
+-    if (m_invalidDirectBlockBounds.count(name)) return false;
+-    // An annotation-only block has no geometric bounds to inspect.
++    bounds = cached->second;
++    return !m_invalidDirectBlockBounds.count(name);
++}
++
++bool ImpExpDxfRead::IsOneLevelBlockTransformFinite(
++    const std::string& name, const Base::Matrix4D& transform
++)
++{
++    const auto parent = Blocks.find(name);
++    if (parent == Blocks.end()) return true;
++    // Leave deeper or unresolved graphs to their existing guarded paths.
++    for (const auto& entry : parent->second.Inserts) {
++        for (const auto& nested : entry.second) {
++            const auto child = Blocks.find(nested.Name);
++            if (child == Blocks.end() || !child->second.Inserts.empty()) return true;
++        }
++    }
++    auto cached = m_oneLevelBlockBounds.find(name);
++    if (cached == m_oneLevelBlockBounds.end()) {
++        Base::BoundBox3d combined;
++        Base::BoundBox3d source;
++        if (!GetBlockGeometryBounds(name, source)) m_invalidOneLevelBlockBounds.insert(name);
++        const auto addPoint = [&](const Base::Vector3d& point) {
++            if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z))
++                m_invalidOneLevelBlockBounds.insert(name);
++            else combined.Add(point);
++        };
++        if (source.IsValid()) {
++            for (unsigned short i = 0; i < 8; ++i)
++                addPoint(source.CalcPoint(i) - parent->second.BasePoint);
++        }
++        for (const auto& entry : parent->second.Inserts) {
++            for (const auto& nested : entry.second) {
++                const auto child = Blocks.find(nested.Name);
++                Base::BoundBox3d childBounds;
++                if (!GetBlockGeometryBounds(nested.Name, childBounds)) {
++                    m_invalidOneLevelBlockBounds.insert(name);
++                    continue;
++                }
++                if (!childBounds.IsValid()) continue;
++                Base::Matrix4D childTransform;
++                childTransform.scale(nested.Scale);
++                Base::Matrix4D rotate;
++                nested.Rotation.getValue(rotate);
++                childTransform = rotate * childTransform;
++                childTransform.move(nested.Point);
++                for (unsigned short i = 0; i < 8; ++i)
++                    addPoint(childTransform * (childBounds.CalcPoint(i) - child->second.BasePoint)
++                             - parent->second.BasePoint);
++            }
++        }
++        cached = m_oneLevelBlockBounds.emplace(name, combined).first;
++    }
++    if (m_invalidOneLevelBlockBounds.count(name)) return false;
+@@ -1624,2 +1697 @@ bool ImpExpDxfRead::IsDirectBlockTransformFinite(
+-        const auto corner = cached->second.CalcPoint(i) - block->second.BasePoint;
+-        const auto result = transform * corner - parentBase;
++        const auto result = transform * cached->second.CalcPoint(i);
+diff --git a/src/Mod/Import/App/dxf/ImpExpDxf.h b/src/Mod/Import/App/dxf/ImpExpDxf.h
+index 3036792..e4f7c43 100644
+--- a/src/Mod/Import/App/dxf/ImpExpDxf.h
++++ b/src/Mod/Import/App/dxf/ImpExpDxf.h
+@@ -200,0 +201,2 @@ private:
++    bool GetBlockGeometryBounds(const std::string& name, Base::BoundBox3d& bounds);
++    bool IsOneLevelBlockTransformFinite(const std::string& name, const Base::Matrix4D& transform);
+@@ -301,0 +304,2 @@ private:
++    std::map<std::string, Base::BoundBox3d> m_oneLevelBlockBounds;
++    std::set<std::string> m_invalidOneLevelBlockBounds;
+diff --git a/src/Mod/Import/importtests/TestImportDXF.py b/src/Mod/Import/importtests/TestImportDXF.py
+index a1d7937..85c628d 100644
+--- a/src/Mod/Import/importtests/TestImportDXF.py
++++ b/src/Mod/Import/importtests/TestImportDXF.py
+@@ -1454,0 +1455,35 @@ class TestImportDXF(TestImportBase):
++    def test_composed_insert_overflow_and_array_atomic(self):
++        """Preflight a drawing instance of a one-level composed block."""
++        options = FreeCAD.ParamGet(self.option_source)
++        for mode in (2, 3):
++            options.SetInt("DxfImportMode", mode)
++            for is_array in (False, True):
++                with self.subTest(mode=mode, array=is_array):
++                    tags = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, "AC1021"),
++                            (9, "$INSUNITS"), (70, 4), (0, "ENDSEC"), (0, "SECTION"), (2, "BLOCKS"),
++                            (0, "BLOCK"), (8, "0"), (2, "INNER"), (70, 0), (10, 1), (20, 0), (30, 0),
++                            (0, "LINE"), (8, "0"), (10, 1), (20, 0), (30, 0), (11, 3), (21, 0), (31, 0),
++                            (0, "ENDBLK"), (8, "0"), (0, "BLOCK"), (8, "0"), (2, "OUTER"),
++                            (70, 0), (10, 0), (20, 0), (30, 0),
++                            (0, "INSERT"), (8, "0"), (2, "INNER"), (0, "ENDBLK"), (8, "0"),
++                            (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES"),
++                            (0, "INSERT"), (5, "BAD"), (8, "0"), (2, "OUTER")]
++                    if is_array:
++                        tags.extend([(41, "1e307"), (70, 2), (44, "1.7e308")])
++                    else:
++                        tags.append((41, "1e308"))
++                    tags.extend([(0, "INSERT"), (8, "0"), (2, "OUTER"), (10, 10),
++                                 (0, "ENDSEC"), (0, "EOF")])
++                    path = os.path.join(self.temp_dir, f"composed-overflow-{mode}-{is_array}.dxf")
++                    with open(path, "w", encoding="ascii", newline="\n") as stream:
++                        stream.write("".join(f"{code}\n{value}\n" for code, value in tags))
++                    previous = set(self.document.Objects)
++                    stats = Import.readDXF(path, self.document.Name, True, self.option_source)
++                    self.document.recompute()
++                    reasons = stats["unsupportedFeatures"]["INSERT geometry transform overflow"]
++                    self.assertEqual([reason[1] for reason in reasons], ["BAD"])
++                    links = [obj for obj in self.document.Objects if obj not in previous
++                             and obj.Name.startswith("Link_OUTER")]
++                    self.assertEqual(len(links), 1)
++                    self.assertEqual(sorted(v.Point.x for v in links[0].Shape.Edges[0].Vertexes), [10, 12])
++
