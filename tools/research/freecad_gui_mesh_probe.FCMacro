@@ -31,6 +31,15 @@ import FreeCAD as App
 from PySide import QtCore, QtGui
 
 
+def wait_for_render():
+    # FreeCAD may defer redraw to the display frame-rate timer. Process the
+    # Qt event loop long enough for the requested frame before saving it;
+    # the independent pixel guard still rejects a blank or stale image.
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(250, loop.quit)
+    loop.exec_()
+
+
 def windows_opengl_module():
     if sys.platform != "win32":
         return None
@@ -290,7 +299,7 @@ def run():
                                 pixel_files = framebuffer["capture"](
                                     Gui.activeDocument().activeView(), meshes[0].ViewObject,
                                     lines[0].ViewObject, os.environ["FREECAD_GUI_CAPTURE_DIR"],
-                                    QtCore.QCoreApplication.processEvents)
+                                    QtCore.QCoreApplication.processEvents, wait_for_render)
                         else:
                             reason = ("POLYGON MESH unsupported or invalid profile" if (is_vertex or is_byblock) and "polygon" in case
                                       else "POLYFACE nondefault layer in block" if case == "nested"

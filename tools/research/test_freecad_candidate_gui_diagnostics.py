@@ -80,6 +80,7 @@ class GuiDiagnosticTests(unittest.TestCase):
         class View:
             def viewTop(self): pass
             def fitAll(self): pass
+            def redraw(self): pass
             def saveImage(self, path, width, height, color):
                 if Path(path).name == NAMES[1]:
                     raise RuntimeError("simulated capture failure")
@@ -88,7 +89,7 @@ class GuiDiagnosticTests(unittest.TestCase):
         mesh, line = Item(), Item()
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaises(RuntimeError):
-                capture(View(), mesh, line, temporary, lambda: None)
+                capture(View(), mesh, line, temporary, lambda: None, lambda: None)
             self.assertTrue(mesh.Visibility)
             self.assertTrue(line.Visibility)
 
@@ -102,19 +103,46 @@ class GuiDiagnosticTests(unittest.TestCase):
             states = []
             def viewTop(self): pass
             def fitAll(self): pass
+            def redraw(self): pass
             def saveImage(self, path, width, height, color):
                 self.states.append((mesh.Visibility, line.Visibility, width, height, color))
                 Path(path).write_bytes(b"scratch")
 
         with tempfile.TemporaryDirectory() as temporary:
             view = View()
-            self.assertEqual(capture(view, mesh, line, temporary, lambda: None), list(NAMES))
+            self.assertEqual(capture(view, mesh, line, temporary, lambda: None, lambda: None), list(NAMES))
             self.assertEqual(view.states, [(True, True, 320, 240, "White"),
                                            (False, True, 320, 240, "White"),
                                            (False, False, 320, 240, "White"),
                                            (True, True, 320, 240, "White")])
             with self.assertRaises(ValueError):
-                capture(view, mesh, line, temporary, lambda: None)
+                capture(view, mesh, line, temporary, lambda: None, lambda: None)
+
+    def test_capture_redraws_each_state_before_saving(self):
+        class Item:
+            Visibility = True
+        mesh, line = Item(), Item()
+
+        class View:
+            rendered = None
+            pending = None
+            redraws = []
+            def viewTop(self): pass
+            def fitAll(self): pass
+            def redraw(self):
+                self.pending = (mesh.Visibility, line.Visibility)
+                self.redraws.append(self.pending)
+            def wait(self): self.rendered = self.pending
+            def saveImage(self, path, width, height, color):
+                if self.rendered != (mesh.Visibility, line.Visibility):
+                    raise RuntimeError("saved framebuffer did not render the current state")
+                Path(path).write_bytes(b"scratch")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            view = View()
+            capture(view, mesh, line, temporary, lambda: None, view.wait)
+            self.assertEqual(view.redraws, [(True, True), (True, True), (False, True),
+                                           (False, False), (True, True)])
 
     def test_capture_rejects_coupled_visibility(self):
         class Item:
@@ -134,6 +162,7 @@ class GuiDiagnosticTests(unittest.TestCase):
         class View:
             def viewTop(self): pass
             def fitAll(self): pass
+            def redraw(self): pass
             def saveImage(self, path, width, height, color): Path(path).write_bytes(b"scratch")
 
         mesh = Mesh()
@@ -141,7 +170,7 @@ class GuiDiagnosticTests(unittest.TestCase):
             if not mesh.Visibility: line.Visibility = False
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(RuntimeError, "line=False"):
-                capture(View(), mesh, line, temporary, propagate)
+                capture(View(), mesh, line, temporary, propagate, lambda: None)
             self.assertTrue(mesh.Visibility)
             self.assertTrue(line.Visibility)
 

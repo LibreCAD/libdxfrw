@@ -341,7 +341,10 @@ Additional P8 dependencies:
   the current candidate on Linux and Windows, including actual Draft layer and
   framebuffer behavior where the changed profiles affect it. The earlier [Linux
   framebuffer failure](docs/research/p8-freecad-candidate-linux-pixel-failure-2026-11-27.json)
-  remains unexplained despite two passing retries. Establish independent producer
+  was followed by a [50-patch Linux failure](docs/research/p8-freecad-50-linux-frame-scheduling-2026-11-28.json):
+  the initial captures were blank and only the restored frame rendered. The probe
+  now requests redraw and waits through the frame timer before each capture; rerun
+  Linux with unchanged pixel thresholds to test that hypothesis. Establish independent producer
   and `dwg2dxf` handoff semantics before widening consumer claims. Retain strict
   refusal for the unclassified HEADER and all applicable graph/output guards;
   explicit partial mode does not establish completeness. Earlier platform and
