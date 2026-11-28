@@ -181,6 +181,56 @@ bool byteXRecordWriteGuard() {
     return true;
 }
 
+bool noncanonicalXRecordBooleanRawFallback() {
+    for (const auto version : {DRW::AC1018, DRW::AC1021}) {
+        for (const unsigned byte : {0u, 1u, 2u, 255u}) {
+            dwgBufferW payload;
+            payload.putRawShort16(70u); payload.putRawShort16(0xfffbu);
+            payload.putRawShort16(290u); payload.putRawChar8(static_cast<std::uint8_t>(byte));
+            payload.putRawShort16(70u); payload.putRawShort16(11u);
+            const auto bytes = xrecord_test::frameWithData(version, payload.data());
+            dwgBuffer input(bytes.data(), bytes.size(), nullptr);
+            XRecord parsed;
+            if (!parsed.parseDwg(version, &input, 0u) || !input.isGood()) return false;
+            if (byte <= 1u) {
+                if (parsed.m_rawDataValid || parsed.m_values.size() != 3u
+                    || parsed.m_values[0].i_val() != -5 || parsed.m_values[1].i_val() != static_cast<int>(byte)
+                    || parsed.m_values[2].i_val() != 11) return false;
+                continue;
+            }
+            if (!parsed.m_rawDataValid || parsed.m_rawData != payload.data()
+                || !parsed.hasDwgRawDataSourceRecord() || !parsed.canReplayDwgRawData(version)
+                || parsed.m_values.size() != 1u || parsed.m_values[0].i_val() != -5) return false;
+            auto truncated = bytes;
+            truncated.pop_back();
+            dwgBuffer bad(truncated.data(), truncated.size(), nullptr);
+            XRecord retry;
+            if (retry.parseDwg(version, &bad, 0u) || retry.m_rawDataValid
+                || !retry.m_values.empty() || !retry.m_dataEntries.empty()) return false;
+            dwgBuffer good(bytes.data(), bytes.size(), nullptr);
+            if (!retry.parseDwg(version, &good, 0u) || !good.isGood()
+                || !retry.m_rawDataValid || retry.m_rawData != payload.data()) return false;
+            dwgBufferW body, handles;
+            body.putRawChar8(0xa5u); handles.putRawChar8(0x5au);
+            const auto before = body.data(), handlesBefore = handles.data();
+            parsed.m_values[0].addInt(70, -4);
+            if (parsed.encodeDwg(version, &body, nullptr, &handles)
+                || body.data() != before || handles.data() != handlesBefore) return false;
+            parsed.m_values[0].addInt(70, -5);
+            const auto other = version == DRW::AC1018 ? DRW::AC1021 : DRW::AC1018;
+            if (parsed.encodeDwg(other, &body, nullptr, &handles)
+                || body.data() != before || handles.data() != handlesBefore
+                || !parsed.encodeDwg(version, &body, nullptr, &handles)) return false;
+            dwgBuffer verify(body.data().data(), body.data().size(), nullptr);
+            if (verify.getRawChar8() != 0xa5u || verify.getBitLong() != static_cast<int>(payload.size()))
+                return false;
+            std::vector<std::uint8_t> actual(payload.size());
+            if (!verify.getBytes(actual.data(), actual.size()) || actual != payload.data()) return false;
+        }
+    }
+    return true;
+}
+
 bool sharedLegacyFrameControl() {
     using namespace dx_legacy_dwg_wire;
     const auto bytesFor = [](DRW::Version version, std::uint32_t end,
@@ -1290,7 +1340,7 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)

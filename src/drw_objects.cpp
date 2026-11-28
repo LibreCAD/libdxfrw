@@ -12210,6 +12210,22 @@ bool DRW_XRecord::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
         m_dataEntries.push_back(std::move(value));
     };
 
+    // Preserve the complete block when a pair has no lossless typed
+    // representation. Both unknown codes and noncanonical Boolean bytes use
+    // the same provenance-bound, same-version replay path.
+    const auto preserveRawData = [&]() {
+        std::vector<std::uint8_t> rawData;
+        const std::size_t dataSize = static_cast<std::size_t>(numDataBytes);
+        if (dataSize > static_cast<std::size_t>(std::numeric_limits<int>::max())
+            || !DRW::resize(rawData, static_cast<int>(dataSize))
+            || (!rawData.empty() && !dataStart.getBytes(rawData.data(), rawData.size())))
+            return false;
+        m_rawData = std::move(rawData);
+        m_rawDataValid = true;
+        m_rawDataVersion = version;
+        return seekToBit(dataEndBit);
+    };
+
     while (bodyBuf->isGood() && currentObjectDwgBit(bodyBuf) < dataEndBit) {
         const std::uint64_t itemStartBit = currentObjectDwgBit(bodyBuf);
         if (dataEndBit - itemStartBit < 16)
@@ -12263,9 +12279,12 @@ bool DRW_XRecord::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
             hasValue = readRawCharWithinBody(
                 &item, version, static_cast<std::uint32_t>(dataEndBit),
                 parsedValue);
+            if (hasValue && parsedValue > 1u) {
+                if (!preserveRawData()) return fail();
+                break;
+            }
             if (hasValue)
-                value = DRW_Variant(code,
-                    static_cast<std::int32_t>(parsedValue != 0));
+                value = DRW_Variant(code, static_cast<std::int32_t>(parsedValue));
         } else if (xRecordCodeIsInt16(code)) {
             std::uint16_t parsedValue = 0;
             hasValue = readRawShortWithinBody(
@@ -12320,18 +12339,7 @@ bool DRW_XRecord::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
                 value = DRW_Variant(code, static_cast<std::int64_t>(raw));
         } else {
             DRW_DBG("unhandled XRECORD group code: "); DRW_DBG(code); DRW_DBG("\n");
-            std::vector<std::uint8_t> rawData;
-            const std::size_t dataSize = static_cast<std::size_t>(numDataBytes);
-            if (dataSize > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-                return fail();
-            if (!DRW::resize(rawData, static_cast<int>(dataSize)))
-                return fail();
-            if (!rawData.empty() && !dataStart.getBytes(rawData.data(), rawData.size()))
-                return fail();
-            m_rawData = std::move(rawData);
-            m_rawDataValid = true;
-            m_rawDataVersion = version;
-            if (!seekToBit(dataEndBit))
+            if (!preserveRawData())
                 return fail();
             break;
         }
