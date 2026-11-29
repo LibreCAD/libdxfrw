@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`fa1d9419de9f2340e466c78eb6e22659c0fafb16458782315dbf49564c4c0b43`
-(790 inputs, calculated in a clean tracked checkout after the legacy built-in linetype sibling check). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`1bdb6680959fe86609d9965cb1582cbb0b3cf150de72934ec4bb7fc60aaa9b45`
+(790 inputs, calculated in a clean tracked checkout after the selected legacy root source check). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -143,7 +143,8 @@ below is still open, and its linked evidence defines the present boundary.
    The selected R13/R14 TABLESTYLE source graph has a single-import join
    covering its parent dictionary, extension, EXTNAMES record and four
    reader-ticket-bound objects, the selected STYLE/LTYPE records, their
-   control memberships and selected resource extension graphs. Qualify full source closure,
+   control memberships, selected resource extension graphs and root membership.
+   Qualify the other root branches and full source closure,
    output and native naming and duplicate-merge semantics before permitting it.
    Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
    block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
@@ -166,8 +167,11 @@ below is still open, and its linked evidence defines the present boundary.
    graph forms, and additional source classes only with source, role, output and
    independent readback proof. For each admitted profile require physical
    reciprocal-link checks, destination-preserving refusal, corrected retry,
-   and native save/reopen evidence. The [current ownership-pair recheck](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) still refuses R13 at the native merge gate; its R14 incomplete disposition is a raw-only CELLSTYLEMAP attached to a TABLESTYLE extension. The [bounded R13/R14 observers](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) now share AC1018 field checks and match the selected real raw callbacks. The separately opted-in CRC/class/frame ticket can now bind a temporary typed candidate to the exact source frame; The matching R13/R14 TABLESTYLE extension dictionaries and CELLSTYLEMAP nodes now have a same-delivery reciprocal-link proof; the ticketed TABLESTYLE owner now joins reciprocally in the same source batch. The XRECORD sibling now joins by a same-delivery class/frame ticket and reciprocal owner/reactor links. Bind TABLESTYLE dictionary membership, close STYLE/LTYPE resources and output, and qualify native semantics before considering typed publication. Do not regenerate unchanged pairs without
-   a discriminating question or promote scratch-only bypasses.
+   and native save/reopen evidence. The [ownership-pair receipt](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json)
+   bounds the selected root, TABLESTYLE and STYLE/LTYPE source graph; connect
+   the evidence to production only after the rest of the source, output graph
+   and native behavior are qualified. Do not regenerate unchanged pairs
+   without a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
    The [single-layer AC1024 CLI slices](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now convert generated default-material and plot-style profiles, including one planar LINE, a source-bound absolute-reactor pair and the current-material reference, with ASCII/Binary and independent readback. FreeCAD 1.1.4 macOS ARM64 headless open and insert verify generated planar and 3D LINE endpoints through the fixed installed converter; qualify real producers, broader entities, GUI use and other platforms separately.
