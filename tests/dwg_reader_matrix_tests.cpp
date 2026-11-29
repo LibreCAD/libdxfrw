@@ -12142,7 +12142,8 @@ void testBoundedFork(TestContext& t) {
 // Mutate the versioned HEADER BL prefix and independently repair its CRC.
 void checkHeaderReservedLongs(TestContext& t,
                               const std::vector<std::uint8_t>& original,
-                              DRW::Version version, std::uint8_t maintenance) {
+                              DRW::Version version, std::uint8_t maintenance,
+                              std::int32_t expectedFirst = 24) {
     t.expect(original.size() >= 38u, "generated HEADER has a section envelope");
     if (original.size() < 38u) return;
     const auto crcOffset = original.size() - 18u;
@@ -12161,7 +12162,7 @@ void checkHeaderReservedLongs(TestContext& t,
         longBits[i] = prefix.getPosition() * 8u + prefix.getBitPos();
         longValues[i] = prefix.getBitLong();
     }
-    const bool prefixValid = prefix.isGood() && longValues[0] == 24
+    const bool prefixValid = prefix.isGood() && longValues[0] == expectedFirst
         && longValues[1] == 0;
     t.expect(prefixValid, "generated HEADER prefix reaches the expected BL fields");
     if (prefixValid) {
@@ -12184,6 +12185,56 @@ void checkHeaderReservedLongs(TestContext& t,
                      "same HEADER reader accepts corrected selector on retry");
         }
     }
+}
+
+void testLegacyHeaderSource(TestContext& t, const std::string& path) {
+    std::ifstream stream(std::filesystem::u8path(path), std::ios::binary);
+    const std::vector<std::uint8_t> file{std::istreambuf_iterator<char>(stream),
+                                         std::istreambuf_iterator<char>()};
+    if (!stream.is_open() || file.size() < 25u) {
+        t.expect(false, "legacy DWG source opens with a complete file header");
+        return;
+    }
+    const std::string magic(file.begin(), file.begin() + 6);
+    if (magic != "AC1012" && magic != "AC1014") {
+        t.expect(false, "legacy DWG source has the expected version");
+        return;
+    }
+    const auto u32 = [&file](std::size_t at) {
+        return std::uint32_t(file[at]) | (std::uint32_t(file[at + 1u]) << 8u)
+            | (std::uint32_t(file[at + 2u]) << 16u)
+            | (std::uint32_t(file[at + 3u]) << 24u);
+    };
+    const auto count = u32(21u);
+    if (count > 64u || 25u + std::uint64_t(count) * 9u > file.size()) {
+        t.expect(false, "legacy DWG section locator is bounded");
+        return;
+    }
+    std::uint32_t start = 0u, size = 0u;
+    unsigned found = 0u;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto offset = 25u + i * 9u;
+        if (file[offset] == 0u) {
+            ++found;
+            start = u32(offset + 1u);
+            size = u32(offset + 5u);
+        }
+    }
+    if (found != 1u || size < 38u || start > file.size()
+        || size > file.size() - start) {
+        t.expect(false, "legacy DWG has one bounded HEADER section");
+        return;
+    }
+    const auto begin = file.begin() + static_cast<std::size_t>(start);
+    const std::vector<std::uint8_t> section(begin, begin + size);
+    const auto crcOffset = section.size() - 18u;
+    if (headerTestCrc(section, 16u, crcOffset)
+        != (section[crcOffset] | (std::uint16_t(section[crcOffset + 1u]) << 8u))) {
+        t.expect(false, "legacy DWG HEADER source CRC is valid");
+        return;
+    }
+    checkHeaderReservedLongs(t, section,
+        magic == "AC1012" ? DRW::AC1012 : DRW::AC1014, 0u, 0);
 }
 
 void testHeaderSectionBounds(TestContext& t) {
@@ -25239,6 +25290,13 @@ int runAssociativeRawCarrierRetention(const std::string& path) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--header-legacy-witness") {
+        TestContext focused;
+        testLegacyHeaderSource(focused, argv[2]);
+        std::cout << "Legacy HEADER source and retry: "
+                  << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--header-section-bounds") {
         TestContext focused;
         testHeaderSectionBounds(focused);
