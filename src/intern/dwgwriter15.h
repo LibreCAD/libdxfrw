@@ -327,6 +327,9 @@ protected:
     };
     /// Resolve named entity linetypes while keeping built-ins as DWG flags.
     bool resolveEntityLinetype(DRW_Entity &entity);
+    // Only the newly admitted unnamed shape-file STYLE targets are ruled out;
+    // unresolved and forward handles retain their existing compatibility path.
+    bool targetsUnnamedShapeStyle(const DRW_Entity &entity) const noexcept;
     friend class DwgBlockRecordXrefWireTestAccess;
 
     /// Minimal state touched by one entity frame.  CompoundWriteCheckpoint

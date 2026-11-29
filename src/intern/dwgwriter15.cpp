@@ -7547,12 +7547,45 @@ std::uint32_t dwgWriter15::addLayer(const DRW_Layer& lay) {
     return h;
 }
 
+bool dwgWriter15::targetsUnnamedShapeStyle(const DRW_Entity& entity) const noexcept {
+    // Pending STYLE records are appended using monotonic m_handles.next();
+    // rollback restores a prior vector without reusing allocated handles.
+    const auto knownShapeHandle = [this](std::uint64_t handle) {
+        if (handle == 0u) return false;
+        const auto it = std::lower_bound(m_pendingStyles.cbegin(), m_pendingStyles.cend(), handle,
+            [](const auto& item, std::uint64_t value) { return item.first < value; });
+        return it != m_pendingStyles.cend() && it->first == handle
+            && it->second.name.empty() && (it->second.flags & 1) != 0;
+    };
+    const auto textTargetsShape = [&knownShapeHandle](const DRW_Text& text) {
+        return knownShapeHandle(text.styleH.ref);
+    };
+    if (const auto* text = dynamic_cast<const DRW_Text*>(&entity)) {
+        // ARCALIGNEDTEXT serializes a name, not its inherited STYLE handle.
+        if (dynamic_cast<const DRW_ArcAlignedText*>(text) == nullptr && textTargetsShape(*text))
+            return true;
+        const auto* attr = dynamic_cast<const DRW_Attrib*>(text);
+        if (attr && m_version >= DRW::AC1032 && attr->m_attributeType > 1u
+            && attr->mtext && textTargetsShape(*attr->mtext)) return true;
+    }
+    const auto* marker = dynamic_cast<const DRW_GeoPositionMarker*>(&entity);
+    return marker && m_version >= DRW::AC1032 && marker->m_enableFrameText
+        && marker->mtext && textTargetsShape(*marker->mtext);
+}
+
 std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
     if (m_dwgTableRecordsComplete)
         return 0;
     std::string upper = toUpperCase(ts.name);
-    if (upper.empty())
-        return 0;
+    if (upper.empty()) {
+        // Shape-file STYLE records are addressed by handle and may share an
+        // empty name. Keep each distinct; unnamed text styles remain invalid.
+        if ((ts.flags & 1) == 0)
+            return 0;
+        const std::uint32_t handle = m_handles.next();
+        m_pendingStyles.emplace_back(handle, ts);
+        return handle;
+    }
     const auto existing = m_writingCtx.styleMap.find(upper);
     if (existing != m_writingCtx.styleMap.end()) {
         if (existing->second == DRW::DwgStandardTextStyleHandle) {
@@ -8133,6 +8166,9 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
             if (index + 1u < m_legacyModelChain.size()) legacyNext = m_legacyModelChain[index + 1u].handle;
         }
     }
+
+    if (targetsUnnamedShapeStyle(*ent))
+        return false;
 
     // The case-folding allocation must happen before writer or caller state
     // changes so an allocation failure permits an unchanged retry.

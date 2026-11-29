@@ -27,5 +27,14 @@
     "LibreCAD consumer DXF output is ASCII only; Binary consumer export is unqualified.",
     "Native SHX glyph rendering, bytecode semantics and editing are not established.",
     "No format support claim is promoted."
-  ]
+  ],
+  "systemDwgFollowup": {
+    "codecSource": "unnamed shape-file STYLE writer patch, exact source hashes in linked writer receipt",
+    "consumerCommit": "34823b67e1c3a33c2c551849f7234266ae67a4e3",
+    "assertions": 363,
+    "cases": 12,
+    "logSha256": "008b9e1f4fe63503d9dfc6675636c93d4b8196553003460382f0f42bc3a7dd97",
+    "archiveSha256": "f7ae17c2dc1e9335b4aef8d5d7a81f371d0d848e5bca01cb96d90cbac3865d3c",
+    "result": "The previously failing existing system DWG cases and the new bounded SHX refusal, destination preservation and corrected retry controls pass with the updated static codec archive. This is not native glyph qualification."
+  }
 }

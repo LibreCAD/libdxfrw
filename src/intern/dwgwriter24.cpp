@@ -428,6 +428,9 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
     if (ent == nullptr || objectWriteFailed() || blockControlEmitted())
         return false;
 
+    if (targetsUnnamedShapeStyle(*ent))
+        return false;
+
     // The case-folding allocation must happen before writer or caller state
     // changes so an allocation failure permits an unchanged retry.
     DRW_Text* resolvedText = nullptr;

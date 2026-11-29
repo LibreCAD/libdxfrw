@@ -1,15 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "libdwgr.h"
 #include "intern/dwg_fixed_handles.h"
+#include "intern/dwgwriter32.h"
 #include "lc3_compat_check.cpp"
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <new>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <vector>
 #include <iostream>
 #include <map>
 #include <string>
+class DwgBlockRecordXrefWireTestAccess {
+public:
+    static bool rejected(const dwgWriter15& writer, const DRW_Entity& entity) {
+        return writer.targetsUnnamedShapeStyle(entity);
+    }
+};
+
 namespace { bool failLongStyleAllocation=false; bool longStyleAllocationTriggered=false; }
 void* operator new(std::size_t size) {
     if (failLongStyleAllocation && size>=2049u && size<=2100u) {
@@ -126,10 +138,263 @@ public:
     std::map<std::string,std::uint32_t> texts;
     int lines=0;
 };
+
+class ShapeStyleWriter final : public LC3CompatCheck {
+public:
+    explicit ShapeStyleWriter(dwgRW& writer, DRW::Version v): out(writer), revision(v) {
+        styles[0].handle = 0x887u; styles[1].handle = 0x987u;
+        for (auto& style : styles) {
+            style.name.clear(); style.flags = 1;
+            style.xrefBlockHandle.code = DRW::DwgHardPointer;
+            style.setDwgCommonObjectState(0, 1, false);
+        }
+        styles[0].font = "first.shx"; styles[1].font = "second.shx";
+        failingStyle.flags = 1; failingStyle.font = std::string(2048u, 'q');
+        emptyText.handle = 0xabcu;
+    }
+    void writeDwgClasses() override {
+        if (revision == DRW::AC1024)
+            classesOk = out.registerDwgEntityClassInstance(DRW_RText::kDwgClassNum, 0xed00u)
+                && out.registerDwgEntityClassInstance(DRW_ArcAlignedText::kDwgClassNum, 0xed01u);
+    }
+    void writeTextstyles() override {
+        stylesOk = false;
+        if (rejectEmptyText) {
+            const auto original = emptyText.handle;
+            emptyRejected = !out.addTextstyle(&emptyText) && emptyText.handle == original;
+            return;
+        }
+        if (rejectWrongKind) {
+            outerTransaction = out.beginDwgWriteTransaction(true, true, true);
+            if (!outerTransaction) return;
+        }
+        if (injectAllocation) {
+            const auto transaction = out.beginDwgWriteTransaction(true, true, true);
+            if (!transaction) return;
+            bool caught = false;
+            failLongStyleAllocation = true; longStyleAllocationTriggered = false;
+            try { (void)out.addTextstyle(&failingStyle); }
+            catch (const std::bad_alloc&) { caught = true; }
+            failLongStyleAllocation = false;
+            if (!caught || !longStyleAllocationTriggered || !out.rollbackDwgWriteTransaction(transaction)
+                || failingStyle.handle != 0u || failingStyle.name != "" || failingStyle.flags != 1)
+                return;
+            allocationRolledBack = true;
+        }
+        stylesOk = out.addTextstyle(&styles[0]) && out.addTextstyle(&styles[1])
+            && styles[0].handle != 0u && styles[1].handle != 0u
+            && styles[0].handle != styles[1].handle;
+    }
+    void writeBlocks() override {
+        blocksOk = false;
+        if (!stylesOk || rejectWrongKind) return;
+        const auto block = out.defineBlock("SHAPE_STYLE_CONTROL", DRW_Coord(0., 0., 0.));
+        if (!block || !out.beginBlockContent(block)) return;
+        DRW_Attdef attr;
+        attr.tag = "STYLE_CONTROL"; attr.text = "value"; attr.prompt = "prompt"; attr.height = 2.;
+        attr.styleH.ref = styles[0].handle;
+        if (out.writeAttdef(&attr) || attr.handle != 0u) return;
+        attr.styleH.ref = DRW::DwgStandardTextStyleHandle;
+        if (!out.writeAttdef(&attr)) return;
+        if (revision >= DRW::AC1032) {
+            DRW_Attdef nested;
+            nested.tag = "NESTED_STYLE"; nested.text = "value"; nested.height = 2.;
+            nested.attVersion = 1; nested.m_attributeType = 4; nested.attribFlags = 2;
+            nested.mtext = std::make_unique<DRW_MText>();
+            nested.mtext->text = "nested style"; nested.mtext->height = 1.;
+            nested.mtext->styleH.ref = styles[0].handle;
+            if (out.writeAttdef(&nested) || nested.handle != 0u) return;
+            nested.mtext->styleH.ref = DRW::DwgStandardTextStyleHandle;
+            if (!out.writeAttdef(&nested)) return;
+        }
+        blocksOk = out.endBlockContent();
+    }
+    void writeEntities() override {
+        entitiesOk = false;
+        if (!stylesOk) return;
+        DRW_Text text;
+        text.text = "text-style-control"; text.height = 2.;
+        text.styleH.code = DRW::DwgHardPointer;
+        const auto originalHandle = text.handle;
+        text.styleH.ref = styles[0].handle; text.styleH.ref64 = 0u;
+        const auto saved = text.styleH;
+        if (out.writeText(&text) || text.handle != originalHandle || !sameHandle(text.styleH, saved)) return;
+        wrongKindRejected = true;
+        if (rejectWrongKind) {
+            wrongKindRejected = out.rollbackDwgWriteTransaction(outerTransaction);
+            return;
+        }
+        text.styleH.ref = DRW::DwgStandardTextStyleHandle;
+        text.styleH.ref64 = styles[0].handle; // Not serialized; keep existing compatibility.
+        const auto staleWide = text.styleH;
+        if (!out.writeText(&text) || !sameHandle(text.styleH, staleWide)) return;
+        DRW_MText mtext; mtext.text = "mtext-style-control"; mtext.height = 2.;
+        mtext.styleH.ref = styles[0].handle;
+        if (out.writeMText(&mtext) || mtext.handle != 0u) return;
+        mtext.styleH.ref = DRW::DwgStandardTextStyleHandle;
+        if (!out.writeMText(&mtext)) return;
+        if (revision == DRW::AC1024) {
+            DRW_RText rtext; rtext.handle = 0xed00u; rtext.text = "rtext-style-control"; rtext.height = 2.;
+            rtext.styleH.ref = styles[0].handle;
+            if (out.writeRText(&rtext) || rtext.handle != 0xed00u) return;
+            rtext.styleH.ref = DRW::DwgStandardTextStyleHandle;
+            if (!out.writeRText(&rtext)) return;
+            DRW_ArcAlignedText arc; arc.handle = 0xed01u; arc.text = "arc-style-control";
+            arc.m_radius = 3.; arc.styleH.ref = styles[0].handle;
+            if (!out.writeArcAlignedText(&arc)) return; // Inherited handle is not serialized.
+        }
+        for (std::size_t i = 0; i < styles.size(); ++i) {
+            shapes[i].m_shapeIndex = static_cast<std::uint16_t>(130u + i);
+            shapes[i].m_shapeFileHandle = styles[i].handle;
+            shapes[i].m_insertionPoint = {static_cast<double>(i + 1u), 2.0, 0.0};
+            if (!out.writeShape(&shapes[i])) return;
+        }
+        entitiesOk = true;
+    }
+    bool finalizeDwgWrite() override { return !rejectEmptyText && stylesOk && blocksOk && entitiesOk && classesOk; }
+    dwgRW& out; DRW::Version revision;
+    std::array<DRW_Textstyle, 2> styles;
+    std::array<DRW_Shape, 2> shapes;
+    DRW_Textstyle failingStyle, emptyText;
+    bool rejectEmptyText{true}, rejectWrongKind{true}, injectAllocation{true}, allocationRolledBack{false};
+    bool emptyRejected{false}, wrongKindRejected{false}, stylesOk{false}, blocksOk{false}, entitiesOk{false}, classesOk{true};
+    std::uint64_t outerTransaction{0u};
+};
+class ShapeStyleReader final : public LC3CompatCheck {
+public:
+    void addTextStyle(const DRW_Textstyle& value) override {
+        if (value.flags & 1) styles.emplace(value.handle, value);
+    }
+    void addShape(const DRW_Shape& value) override { shapes.push_back(value); }
+    void addMText(const DRW_MText& value) override {
+        if (value.text == "mtext-style-control" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
+            ++validMTexts;
+    }
+    void addAttDef(const DRW_Attdef& value) override {
+        if (value.tag == "STYLE_CONTROL" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
+            ++validAttdefs;
+        if (value.tag == "NESTED_STYLE" && value.mtext
+            && value.mtext->styleH.ref == DRW::DwgStandardTextStyleHandle)
+            ++validNestedAttdefs;
+    }
+    void addText(const DRW_Text& value) override {
+        if (value.text == "text-style-control" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
+            ++validTexts;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_recordName == "STYLE_CONTROL") { control = value; ++controls; }
+    }
+    unsigned validTexts{0u}, validMTexts{0u}, validAttdefs{0u}, validNestedAttdefs{0u}, controls{0u};
+    DRW_DwgFramePublication control;
+    std::map<std::uint32_t, DRW_Textstyle> styles;
+    std::vector<DRW_Shape> shapes;
+};
+bool unnamedShapeStyleReferenceGuards() {
+    std::ofstream unused; DRW_Header header; dwgWriter32 writer(&unused, &header);
+    DRW_Textstyle style; style.flags = 1; style.font = "guard.shx";
+    const auto handle = writer.addTextstyle(style);
+    if (!handle) return false;
+    const auto reject = [&](const DRW_Entity& entity) {
+        return DwgBlockRecordXrefWireTestAccess::rejected(writer, entity);
+    };
+    const auto checkText = [&](DRW_Text& text) {
+        text.styleH.ref = handle; text.styleH.ref64 = 0u;
+        if (!reject(text)) return false;
+        text.styleH.ref = 0u; text.styleH.ref64 = handle;
+        if (reject(text)) return false;
+        text.styleH.ref = DRW::DwgStandardTextStyleHandle;
+        return !reject(text);
+    };
+    DRW_Text text; DRW_MText mtext; DRW_RText rtext; DRW_Attrib attrib; DRW_Attdef attdef;
+    if (!checkText(text) || !checkText(mtext) || !checkText(rtext)
+        || !checkText(attrib) || !checkText(attdef)) return false;
+    DRW_ArcAlignedText arc; arc.styleH.ref = handle;
+    if (reject(arc)) return false;
+    for (DRW_Attrib* attr : {&attrib, static_cast<DRW_Attrib*>(&attdef)}) {
+        attr->mtext = std::make_unique<DRW_MText>(); attr->mtext->styleH.ref = handle;
+        attr->m_attributeType = 1u;
+        if (reject(*attr)) return false; // Suppressed nested payload.
+        attr->m_attributeType = attr == &attrib ? 2u : 4u;
+        if (!reject(*attr)) return false;
+        attr->mtext->styleH.ref = DRW::DwgStandardTextStyleHandle;
+        if (reject(*attr)) return false;
+    }
+    DRW_GeoPositionMarker marker; marker.mtext = std::make_unique<DRW_MText>();
+    marker.mtext->styleH.ref = handle;
+    if (reject(marker)) return false; // No nested frame requested.
+    marker.m_enableFrameText = true;
+    if (!reject(marker)) return false;
+    marker.mtext->styleH.ref = DRW::DwgStandardTextStyleHandle;
+    return !reject(marker);
+}
+
+bool unnamedShapeStyles(const std::filesystem::path& path) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        struct Trace { DRW::Version version; int stage{0}; bool ok{false}; ~Trace() {
+            if (!ok) std::cerr << "shape style failure version=" << static_cast<int>(version) << " stage=" << stage << "\n";
+        } } trace{version};
+        dwgRW writer(path.string().c_str());
+        ShapeStyleWriter author(writer, version);
+        const std::string sentinel = "preserve failed unnamed-style destination";
+        { std::ofstream prior(path, std::ios::binary | std::ios::trunc); prior << sentinel; }
+        trace.stage = 1;
+        if (writer.write(&author, version, false) || !author.emptyRejected) return false;
+        { std::ifstream input(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(input), {}) != sentinel) return false; }
+        if (author.styles[0].handle != 0x887u || author.styles[1].handle != 0x987u) return false;
+        author.rejectEmptyText = false;
+        trace.stage = 2;
+        const bool badResult = writer.write(&author, version, false);
+        if (badResult || !author.wrongKindRejected) {
+            std::cerr << "wrong-kind result=" << badResult << " rejected=" << author.wrongKindRejected
+                      << " styles=" << author.stylesOk << " allocation=" << author.allocationRolledBack << "\n";
+            return false;
+        }
+        { std::ifstream input(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(input), {}) != sentinel) return false; }
+        if (author.styles[0].handle != 0x887u || author.styles[1].handle != 0x987u) {
+            std::cerr << "caller STYLE handles after failure=" << author.styles[0].handle << "," << author.styles[1].handle << "\n";
+            return false;
+        }
+        author.rejectWrongKind = false;
+        if (!writer.write(&author, version, false) || !author.allocationRolledBack) {
+            std::cerr << "unnamed shape STYLE write failed version=" << static_cast<int>(version) << "\n";
+            return false;
+        }
+        const auto first = author.styles[0].handle, second = author.styles[1].handle;
+        trace.stage = 3;
+        dwgRW reader(path.string().c_str());
+        ShapeStyleReader actual;
+        const bool readOk = reader.read(&actual, false);
+        if (!readOk || actual.styles.size() != 2u || actual.shapes.size() != 2u
+            || actual.validTexts != 1u || actual.validMTexts != 1u || actual.validAttdefs != 1u
+            || actual.validNestedAttdefs != (version >= DRW::AC1032 ? 1u : 0u) || actual.controls != 1u
+            || actual.control.m_carrier != DRW_DwgFramePublication::Carrier::Control
+            || actual.control.m_controlHandles.size() != 3u
+            || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), first) != 1
+            || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), second) != 1
+            || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), DRW::DwgStandardTextStyleHandle) != 1) {
+            std::cerr << "read=" << readOk << " error=" << static_cast<int>(reader.getError()) << " styles=" << actual.styles.size() << " shapes=" << actual.shapes.size() << " texts=" << actual.validTexts << " mtexts=" << actual.validMTexts << " attdefs=" << actual.validAttdefs << " nested=" << actual.validNestedAttdefs << " controls=" << actual.controls << " control members=" << actual.control.m_controlHandles.size() << "\n";
+            return false;
+        }
+        for (std::size_t i = 0; i < actual.shapes.size(); ++i) {
+            const auto& shape = actual.shapes[i];
+            const auto style = actual.styles.find(shape.m_shapeFileHandle);
+            if (style == actual.styles.end() || !style->second.name.empty()
+                || style->second.parentHandle != DRW::DwgStyleControlHandle
+                || shape.m_shapeIndex != 130u + i || shape.m_shapeFileHandle != author.styles[i].handle
+                || style->second.font != author.styles[i].font) return false;
+        }
+        trace.ok = true;
+    }
+    return true;
+}
 }
 int main(){
     auto path=std::filesystem::temp_directory_path()/("dwg-text-style-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");
     struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove(p,e);}} cleanup{path};
+    if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)) return 1;
     for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
         dwgRW w(path.string().c_str());Writer author(w,version);
         if(!w.write(&author,version,true)||!author.ok){std::cerr<<"write failed "<<static_cast<int>(version)<<'\n';return 1;}
