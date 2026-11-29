@@ -40,13 +40,13 @@ static bool source(const std::filesystem::path& p,bool binary,int mode=0,bool ac
  return s(0,"ENDSEC")&&s(0,"EOF")&&!w->hasWriteError();}
 static bool graph(const dx_data& d){if(!d.hasNamedObjectDictionary||d.materials.size()!=3||d.rawMaterialObjects.size()!=3)return false;const auto root=d.namedObjectDictionary.handle;const DRW_Dictionary* dict=nullptr;for(const auto& x:d.dictionaries)if(x.handle==0x67)dict=&x;if(!dict||dict->parentHandle!=root||dict->m_entries.size()!=3)return false;for(const auto& m:d.materials){if(!m.requiresRawDxfMaterialReplay()||m.m_hasDiffuseMapSource||m.m_channelFlags!=127||m.parentHandle!=dict->handle||m.reactorHandles.size()!=1||m.reactorHandles[0]!=dict->handle)return false;bool found=false;for(const auto& e:dict->m_entries)if(e.m_handle==m.handle&&e.m_name==m.m_name)found=true;if(!found)return false;}for(const auto& r:d.rawMaterialObjects){if(r.groups.size()!=9||r.groups[7].code()!=72||r.groups[7].i_val()!=1||r.groups[8].code()!=94||r.groups[8].i_val()!=127||r.parentHandle!=dict->handle)return false;}return true;}
 
-// Locally authored AC1024/AC1027 default-material carriers. No drawing fixture is
+// Locally authored AC1024/AC1027/AC1032 default-material carriers. No drawing fixture is
 // stored in the repository; the ambiguous second group 73 stays opaque.
 static bool defaultSource(const std::filesystem::path& path, bool binary, bool collision, DRW::Version version, bool multiPlot=false, const char* xrecordReactor=nullptr, bool wideGraph=false, const char* extraWideReference=nullptr, bool duplicateLayerHandle=false, unsigned extraWide=0u, bool sharedRecord=false, unsigned crossReference=0u, int sharedReferenceCode=340, unsigned extraSelectedPointers=0u, const char* description="", const char* payload="payload", double factor=0.5) {
  std::ofstream f(path,std::ios::binary|std::ios::trunc);
  if(binary)f<<"AutoCAD Binary DXF\r\n"<<char(26)<<'\0';
  std::unique_ptr<dxfWriter> w=binary?std::unique_ptr<dxfWriter>(new dxfWriterBinary(&f)):std::unique_ptr<dxfWriter>(new dxfWriterAscii(&f));
- const char* versionName=version==DRW::AC1024?"AC1024":"AC1027";
+ const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
  w->setVersion(versionName,true);
  const auto s=[&](int c,const char* v){return w->writeString(c,v);};
  const auto h=[&](int c,int v){return w->writeInt16(c,v);};
@@ -853,9 +853,9 @@ int main(int argc,char**argv){
  if(argc==5&&std::string(argv[1])=="--emit-default-material-source") {
   const std::filesystem::path destination(argv[2]);const std::string version(argv[3]),encoding(argv[4]);
   if(std::filesystem::exists(destination)||std::filesystem::is_symlink(destination)
-      ||(version!="AC1024"&&version!="AC1027")
+      ||(version!="AC1024"&&version!="AC1027"&&version!="AC1032")
       ||(encoding!="ascii"&&encoding!="binary"))return 1;
-  return defaultSource(destination,encoding=="binary",false,version=="AC1024"?DRW::AC1024:DRW::AC1027,
+  return defaultSource(destination,encoding=="binary",false,version=="AC1024"?DRW::AC1024:version=="AC1027"?DRW::AC1027:DRW::AC1032,
       false,nullptr,false,nullptr,false,0u,false,0u,340,0u,"C:\\textures\\tile.png")?0:1;
  }
  auto dir=std::filesystem::temp_directory_path()/("compact-material-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directories(dir);struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}}cleanup{dir};auto in=dir/"in.dxf",out=dir/"out.dxf";
@@ -903,7 +903,7 @@ int main(int argc,char**argv){
    if(ac1024Io.fileExport(out.string(),DRW::AC1024,binary,&ac1024Data,false,true)||bytes(out)!="sentinel")return 69;}
  }
  if(argc==1)for(bool binary:{false,true})for(bool collision:{false,true})
-  for(const auto version:{DRW::AC1024,DRW::AC1027})
+  for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032})
    if(!defaultRoundTrip(in,out,binary,collision,version))return 33;
  if(argc==1)for(bool binary:{false,true})
   if(!defaultUnsafeTranscode(in,out,binary))return 43;
