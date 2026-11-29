@@ -182,22 +182,25 @@ bool legacyGenerated(const char* path=nullptr,bool r13=false){
 }
 class LegacyRawCapture final:public LC3CompatCheck,public DwgVerifiedTableCandidateSink {
 public:
-    LegacyRawCapture(std::uint32_t id,DRW::Version version):handle(id),expectedVersion(version){}
+    LegacyRawCapture(std::uint32_t id,DRW::Version version):handle(id),dictionaryHandle(version==DRW::AC1012?0xbau:0xbcu),expectedVersion(version){}
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override{return true;}
-    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==handle;}
+    bool wantsVerifiedLegacyStyleDictionary() const noexcept override{return true;}
+    std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override{return dictionaryHandle;}
+    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==handle || id==dictionaryHandle;}
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
-        if(ticket.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && ticket.handle()==handle
+        if(ticket.handle()==dictionaryHandle && dictionary && dictionaryRaw) {
+            if(pair.stageDictionary(ticket,*dictionaryRaw,*dictionary))++dictionaryTickets;
+        } else if(ticket.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && ticket.handle()==handle
            && ticket.version()==expectedVersion && ticket.classNumber()==508u && count==1u
-           && ticket.frame().body()==raw.m_rawBytes){
-            DwgCellStyleMapAc1018Candidate::Result result;
-            if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(ticket,raw,result)
-               && result.handle==handle)++tickets;
-        }
+           && ticket.frame().body()==raw.m_rawBytes && pair.stageMap(ticket,raw))++tickets;
     }
+    void addDictionary(const DRW_Dictionary& value) override {if(value.handle==dictionaryHandle)dictionary=value;}
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
-        if(object.m_handle==handle){++count;raw=object;}
+        if(object.m_handle==handle){++count;raw=object;}else if(object.m_handle==dictionaryHandle)dictionaryRaw=object;
     }
-    std::uint32_t handle;DRW::Version expectedVersion;unsigned count=0,tickets=0;DRW_UnsupportedObject raw;
+    std::uint32_t handle,dictionaryHandle;DRW::Version expectedVersion;unsigned count=0,tickets=0,dictionaryTickets=0;
+    DRW_UnsupportedObject raw;std::optional<DRW_UnsupportedObject> dictionaryRaw;std::optional<DRW_Dictionary> dictionary;
+    DwgCellStyleMapAc1018Candidate::LegacyStylePair pair;
 };
 bool legacySource(const char* path,bool r13=false){
     LegacyRawCapture capture(r13?0xbcu:0xbeu,r13?DRW::AC1012:DRW::AC1014);dwgRW reader(path);
@@ -208,8 +211,10 @@ bool legacySource(const char* path,bool r13=false){
         : DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
     const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(capture.raw,result);
     std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched
-             <<" candidateDecoded="<<static_cast<bool>(decoded)<<" sourceTickets="<<capture.tickets<<'\n';
-    return matched && decoded && capture.tickets==1u && decoded->m_cellStyles.size()==3u
+             <<" candidateDecoded="<<static_cast<bool>(decoded)<<" sourceTickets="<<capture.tickets
+             <<" joined="<<capture.pair.matches(0x5fu,r13?0xbbu:0xbdu)<<'\n';
+    return matched && decoded && capture.tickets==1u && capture.dictionaryTickets==1u
+        && capture.pair.matches(0x5fu,r13?0xbbu:0xbdu) && decoded->m_cellStyles.size()==3u
         && result.dataEndBit==5286u && result.handleEndBit==5662u;
 }
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});

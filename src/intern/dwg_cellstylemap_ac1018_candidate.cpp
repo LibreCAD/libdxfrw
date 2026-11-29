@@ -172,4 +172,39 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
         ||ticket.frame().body()!=raw.m_rawBytes)return nullptr;
     return decodeLegacy(raw,result);
 }
+void LegacyStylePair::reset() noexcept {
+    batch_.reset();dictionary_={};map_={};model_.reset();version_=DRW::UNKNOWNV;
+    space_=DRW_DwgFrameOffsetSpace::Unknown;dictionaryOrdinal_=mapOrdinal_=0u;
+    dictionaryOffset_=mapOffset_=0u;haveDictionary_=haveMap_=failed_=false;
+}
+bool LegacyStylePair::accept(const DwgVerifiedTableCandidateTicket& ticket) noexcept {
+    const auto batch=ticket.batch();
+    if(failed_ || !batch || ticket.space()==DRW_DwgFrameOffsetSpace::Unknown
+        || (batch_ && (batch_!=batch || version_!=ticket.version()
+        || space_!=ticket.space()))) {failed_=true;return false;}
+    if(!batch_){batch_=batch;version_=ticket.version();space_=ticket.space();}
+    return true;
+}
+bool LegacyStylePair::stageDictionary(const DwgVerifiedTableCandidateTicket& ticket,
+    const DRW_UnsupportedObject& raw,const DRW_Dictionary& typed) noexcept {
+    if(haveDictionary_ || !accept(ticket)
+        || !DwgTableStyleExtensionDictionaryAc1018Candidate::inspectLegacyFromTicket(
+            ticket,raw,typed,dictionary_)) {failed_=true;return false;}
+    dictionaryOffset_=ticket.offset();dictionaryOrdinal_=ticket.ordinal();haveDictionary_=true;return true;
+}
+bool LegacyStylePair::stageMap(const DwgVerifiedTableCandidateTicket& ticket,
+    const DRW_UnsupportedObject& raw) noexcept {
+    if(haveMap_ || !accept(ticket)) {failed_=true;return false;}
+    model_=decodeLegacyFromTicket(ticket,raw,map_);
+    if(!model_){failed_=true;return false;}
+    mapOffset_=ticket.offset();mapOrdinal_=ticket.ordinal();haveMap_=true;return true;
+}
+bool LegacyStylePair::matches(std::uint32_t tableStyle,std::uint32_t roundtrip) const noexcept {
+    return !failed_ && batch_ && haveDictionary_ && haveMap_ && model_
+        && tableStyle && roundtrip && tableStyle!=DRW::NoHandle && roundtrip!=DRW::NoHandle
+        && dictionary_.owner==tableStyle && dictionary_.roundtrip==roundtrip
+        && dictionary_.cellStyleMap==map_.handle && map_.owner==dictionary_.handle
+        && dictionary_.handle!=map_.handle && dictionaryOffset_!=mapOffset_
+        && dictionaryOrdinal_!=mapOrdinal_;
+}
 }

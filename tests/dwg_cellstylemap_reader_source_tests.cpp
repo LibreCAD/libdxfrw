@@ -6,6 +6,11 @@
 #include "intern/dwg_cellstylemap_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include <array>
+#include <cstdlib>
+#include <new>
+namespace fault { long remaining=-1; }
+void* operator new(std::size_t n){if(fault::remaining==0){fault::remaining=-1;throw std::bad_alloc();}if(fault::remaining>0)--fault::remaining;if(auto p=std::malloc(n?n:1u))return p;throw std::bad_alloc();}
+void* operator new[](std::size_t n){return ::operator new(n);}void operator delete(void* p) noexcept{std::free(p);}void operator delete[](void* p) noexcept{std::free(p);}void operator delete(void* p,std::size_t) noexcept{std::free(p);}void operator delete[](void* p,std::size_t) noexcept{std::free(p);}
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -44,8 +49,54 @@ public:
         }
     }
 };
+class LegacyPairSink final:public dx_iface {
+public:
+    bool wantMap=true,wantDictionary=true,duplicateMap=false,failMapAllocation=false,stagesOk=true;
+    std::optional<DRW_Dictionary> dictionary;std::optional<DRW_UnsupportedObject> dictionaryRaw,mapRaw;
+    DwgCellStyleMapAc1018Candidate::LegacyStylePair pair;
+    bool wantsVerifiedLegacyCellStyleMap() const noexcept override{return true;}
+    bool wantsVerifiedLegacyStyleDictionary() const noexcept override{return true;}
+    std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override{return 0xdbu;}
+    bool wantsVerifiedTableCandidate(std::uint32_t h) const noexcept override {
+        return (h==0xdbu && wantDictionary)||(h==0xddu && wantMap);
+    }
+    void addDictionary(const DRW_Dictionary& value) override {if(value.handle==0xdbu)dictionary=value;}
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        if(value.m_handle==0xdbu)dictionaryRaw=value;else if(value.m_handle==0xddu)mapRaw=value;
+    }
+    void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+        if(ticket.handle()==0xdbu && dictionary && dictionaryRaw)
+            stagesOk=pair.stageDictionary(ticket,*dictionaryRaw,*dictionary) && stagesOk;
+        else if(ticket.handle()==0xddu && mapRaw) {
+            if(failMapAllocation)fault::remaining=0;
+            const bool first=pair.stageMap(ticket,*mapRaw);fault::remaining=-1;stagesOk=first && stagesOk;
+            if(duplicateMap)stagesOk=pair.stageMap(ticket,*mapRaw) && stagesOk;
+        } else stagesOk=false;
+    }
+};
 class DwgCodePageTestAccess {
 public:
+    static bool runPair(dwgReader& reader,LegacyPairSink& sink,std::vector<std::uint8_t>& bytes,
+                        std::uint32_t mapOffset,DRW::Version version) {
+        reader.version=version;reader.decoder.setVersion(version,false);
+        auto* cls=new DRW_Class;cls->classNum=508;cls->dwgType=508;cls->entityFlag=0;
+        cls->recName="CELLSTYLEMAP";cls->className="AcDbCellStyleMap";reader.classesmap.emplace(508,cls);
+        const std::array<objHandle,2> objects{{objHandle(42u,0xdbu,0u,1u,DRW_DwgFrameOffsetSpace::DecodedBuffer),
+            objHandle(508u,0xddu,mapOffset,2u,DRW_DwgFrameOffsetSpace::DecodedBuffer)}};
+        dwgBuffer buffer(bytes.data(),bytes.size(),nullptr);
+        for(const auto& object:objects) {
+            reader.objObjectMap.emplace(object.handle,object);
+            DRW_DwgFrameCoverageEntry e;e.m_handle=object.handle;e.m_sourceOffset=object.loc;e.m_sourceMapOrdinal=object.sourceOrdinal;
+            e.m_sourceOffsetSpace=object.sourceOffsetSpace;e.m_disposition=DRW_DwgFrameDisposition::Pending;
+            reader.m_dwgSourceFrameIndexes.emplace(object.handle,reader.m_dwgSourceFrameLedger.size());reader.m_dwgSourceFrameLedger.push_back(e);
+            dwgReader::DwgFrameClassification c;if(!reader.classifyDwgSourceFrame(&buffer,object,c))return false;
+            reader.m_deferredFrameClassifications.emplace(object.handle,c);
+        }
+        reader.m_dwgFrameCoverageStatus=DRW_DwgFrameCoverageStatus::InProgress;
+        if(!reader.readDwgObjects(sink,&buffer,DwgIntegrityAddressSpace::DecodedBuffer))return false;
+        reader.m_dwgFrameCoverageStatus=DRW_DwgFrameCoverageStatus::FinalizedComplete;
+        reader.deliverVerifiedTableCandidates(sink);return true;
+    }
     static bool run(dwgReader& reader,CellStyleSourceSink& sink,dwgBuffer& b,int mode,
                     DRW::Version version=DRW::AC1018) {
         reader.version=version;reader.decoder.setVersion(reader.version,false);
@@ -142,6 +193,29 @@ std::vector<std::uint8_t> sourceFrame(const std::vector<std::uint8_t>& body) {
     b.putRawShort16(b.crc16(0xc0c1u,0u,b.size()));return b.data();
 }
 int main(int argc,char** argv) {
+    if(argc==5 && std::string(argv[1])=="--join") {
+        std::ifstream mapFile(argv[2],std::ios::binary),dictFile(argv[3],std::ios::binary);
+        const std::vector<std::uint8_t> mapBody((std::istreambuf_iterator<char>(mapFile)),{}),
+            dictBody((std::istreambuf_iterator<char>(dictFile)),{});
+        if(!mapFile||!dictFile||mapBody.empty()||dictBody.empty())return 30;
+        const auto version=std::string(argv[4])=="r13"?DRW::AC1012:std::string(argv[4])=="r14"?DRW::AC1014:DRW::UNKNOWNV;
+        if(version==DRW::UNKNOWNV)return 31;
+        auto dict=sourceFrame(dictBody);auto map=sourceFrame(mapBody);const auto mapOffset=static_cast<std::uint32_t>(dict.size());
+        dict.insert(dict.end(),map.begin(),map.end());LegacyPairSink sink;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)
+            ||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu)||sink.pair.matches(0x6cu,0xdcu)||sink.pair.matches(0x6bu,0xdeu))return 32;}
+        sink.pair.reset();sink.stagesOk=true;sink.wantDictionary=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||!sink.stagesOk)return 33;}
+        sink.wantDictionary=true;sink.wantMap=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 34;}
+        sink.pair.reset();sink.stagesOk=true;sink.wantMap=true;sink.duplicateMap=true;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 35;}
+        sink.pair.reset();sink.stagesOk=true;sink.duplicateMap=false;sink.failMapAllocation=true;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 36;}
+        sink.pair.reset();sink.stagesOk=true;sink.failMapAllocation=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu))return 37;}
+        return 0;
+    }
     if(argc!=2 && argc!=3)return 2;if(!resourceSelectorGuards())return 20;
     const auto version=argc==3 && std::string(argv[2])=="r13" ? DRW::AC1012
         : argc==3 && std::string(argv[2])=="r14" ? DRW::AC1014 : DRW::AC1018;
