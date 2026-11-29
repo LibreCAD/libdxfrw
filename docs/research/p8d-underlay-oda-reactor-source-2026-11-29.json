@@ -352,5 +352,14 @@
     "focusedValidation": "The [dimstyle] selector passed 197 assertions in 15 filter and roundtrip test cases; log SHA-256 f408c9090c9dce31e949025f5a8a94763f54406094ac9f142f9adb7fa27eb23e.",
     "broaderRun": "The combined [dimstyle],[system-codec],[system-codec-extrusion],[system-codec-cross] run was manually terminated after exceeding the configured 120-second CTest limit; its partial log SHA-256 b351f8bd6fd8a76128f08b262ddc66315bbcff3b9a502db696fbe117ff81a246. It is not a passing broad run.",
     "limits": "This is a focused previously built consumer-binary/shared-library compatibility check, not a current-consumer rebuild, a native GUI check, full AC1012 qualification or release parity."
+  },
+  "legacyCurrentConsumerStaticCompatibility20261129": {
+    "implementationDigestSha256": "1bdb6680959fe86609d9965cb1582cbb0b3cf150de72934ec4bb7fc60aaa9b45",
+    "consumerCommit": "adca4b8354e48419d6ee4a2a683e595231b83d8e",
+    "scope": "Existing objects and LibreCAD library from the clean current candidate worktree were relinked in a scratch executable with the freshly built current static libdxfrw archive; the consumer source was not rebuilt during this check. The archive path was substituted in the existing CMake link command without changing the build tree.",
+    "codecArchiveSha256": "753c06bf779280167af8ee8e4c26d11e27aeb510b674cbc649f568301a0b6072",
+    "testExecutableSha256": "393c14376bba55919ffa71d5f571562f09d895ec96f073213a7bc9f703cb4d30",
+    "validation": "The [dimstyle],[linetype],[underlay] selector passed 6,571 assertions in 73 cases on macOS ARM64; log SHA-256 0a23385cf4113ec652f47a8d73cee3483807fe65aabb24e500508cdabf4b7d40. The test object predates the recorded clean commit by 18 seconds and is newer than its test source; the filter library is newer than its source. This is focused evidence, not a full clean rebuild.",
+    "limits": "Does not supersede the timed-out broader combined run, current native GUI qualification, other platforms, full source semantics or release-level parity."
   }
 }
