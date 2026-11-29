@@ -17682,15 +17682,21 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
                 && placeholder != placeholders.end()
                 && dictionary->second->reactorHandles.empty()
                 && placeholder->second->reactorHandles.empty();
-            // Apply the wire proof only to the witnessed pair shape. Other
-            // encodings still follow their existing selected-output checks.
+            // AC1024 one-reactor pairs require a checked relative or
+            // absolute source layout before they can be staged.
             const bool ac1024OneReactor = !ac1024NoReactors
-                && usesAc1024ReactorPlotStyleProfile(*data, dictionaryHandle,
-                                                     placeholderHandle)
                 && frame != data->m_opaqueDwgSourceFrames.end()
                 && placeholderFrame != data->m_opaqueDwgSourceFrames.end()
-                && dx_ac1024_plotstyle_wire::hasOneReactorSizedPair(
-                    frame->second, placeholderFrame->second);
+                && ((usesAc1024ReactorPlotStyleProfile(*data, dictionaryHandle,
+                                                      placeholderHandle)
+                     && dx_ac1024_plotstyle_wire::hasOneReactorSizedPair(
+                         frame->second, placeholderFrame->second))
+                    || (dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
+                            frame->second, true, data->namedObjectDictionary.handle,
+                            placeholderHandle)
+                        && dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(
+                            placeholderFrame->second, false, dictionaryHandle,
+                            placeholderHandle)));
             const DRW_Dictionary::Entry* rootEntry = nullptr;
             std::size_t rootMatches = 0u;
             for (const DRW_Dictionary::Entry& entry :
@@ -17704,10 +17710,13 @@ bool dx_iface::prepareExtensionObjectGraph(dx_data* data,
             if (dictionary != dictionariesWithDefault.end()
                 && placeholder != placeholders.end()
                 && frame != data->m_opaqueDwgSourceFrames.end()
+                && (data->sourceVersion != DRW::AC1024
+                    || ac1024NoReactors || ac1024OneReactor)
                 && (frame->second.m_objectType == 500
                     || (data->sourceVersion == DRW::AC1027
                         && frame->second.m_objectType >= 500)
                     || (ac1024NoReactors && frame->second.m_objectType >= 500)
+                    || (ac1024OneReactor && frame->second.m_objectType >= 500)
                     || exactAc1021GeneratedDictionaryDefaultClass(
                         *data, frame->second.m_objectType,
                         "ACDBDICTIONARYWDFLT",
@@ -60005,10 +60014,14 @@ bool dx_iface::hasAc1024ReactorPlotStyleSource(const dx_data& data,
             "ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 1, DRW::AC1024)
         && exactAc1027ClassFrameCensus(data.m_opaqueDwgSourceFrames,
             data.importGeneration, dictFrame->second, 1u)
-        && dx_ac1024_plotstyle_wire::matchesOneReactor(dictFrame->second, true,
-            data.namedObjectDictionary.handle, placeholder.handle)
-        && dx_ac1024_plotstyle_wire::matchesOneReactor(placeFrame->second, false,
-            dictionary.handle, placeholder.handle);
+        && ((dx_ac1024_plotstyle_wire::matchesOneReactor(dictFrame->second, true,
+                data.namedObjectDictionary.handle, placeholder.handle)
+             && dx_ac1024_plotstyle_wire::matchesOneReactor(placeFrame->second, false,
+                dictionary.handle, placeholder.handle))
+            || (dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(dictFrame->second, true,
+                data.namedObjectDictionary.handle, placeholder.handle)
+             && dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(placeFrame->second, false,
+                dictionary.handle, placeholder.handle)));
 }
 
 bool dx_iface::hasUnchangedDwgDictionaryDefaultOutputSources() const noexcept {
@@ -60156,6 +60169,7 @@ bool dx_iface::hasUnchangedDwgDictionaryDefaultOutputSources() const noexcept {
                 || (m_dwgDictionaryDefaultOutputSourceVersion == DRW::AC1027
                     && proof.objectType >= 500)
                 || (ac1024NoReactors && proof.objectType >= 500)
+                || (proof.ac1024OneReactorWireProof && proof.objectType >= 500)
                 || exactAc1021GeneratedDictionaryDefaultClass(
                     *cData, proof.objectType, "ACDBDICTIONARYWDFLT",
                     "AcDbDictionaryWithDefault"))
@@ -97898,8 +97912,9 @@ bool dx_iface::validateAc1024DefaultLayer(const DRW_Layer& layer,
         || !hasUnchangedDwgDictionaryDefaultOutputSources()) return false;
     try {
         const auto& proof = m_dwgDictionaryDefaultOutputSources.begin()->second;
-        if (proof.dictionary.reactorCount() != 0 || !proof.dictionary.reactorHandles.empty()
-            || proof.placeholder.reactorCount() != 0 || !proof.placeholder.reactorHandles.empty())
+        if (!proof.ac1024OneReactorWireProof
+            && (proof.dictionary.reactorCount() != 0 || !proof.dictionary.reactorHandles.empty()
+                || proof.placeholder.reactorCount() != 0 || !proof.placeholder.reactorHandles.empty()))
             return false;
         const DRW_Material* global = nullptr;
         for (const auto& material : m_extensionMaterialSources) {

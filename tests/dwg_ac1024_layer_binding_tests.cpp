@@ -47,6 +47,10 @@ public:
         return data.m_opaqueDwgSourceFrames.at(
             {data.importGeneration, data.dictionaryWithDefaults.front().handle});
     }
+    static DRW_UnsupportedObject& placeholderFrame(dx_data& data) {
+        return data.m_opaqueDwgSourceFrames.at(
+            {data.importGeneration, data.placeholders.front().handle});
+    }
     static auto& layerPublication(dx_data& data) {
         return data.m_ac1024LayerPublications.begin()->second;
     }
@@ -170,11 +174,18 @@ public:
 };
 
 class BindingAuthor final : public LC3CompatCheck, public DRW_DwgDefaultMaterialProvider,
-                            public DRW_DwgCanonicalLayerProvider {
+                            public DRW_DwgCanonicalLayerProvider,
+                            public DRW_DwgDefaultPlotStyleProvider {
 public:
-    explicit BindingAuthor(dwgRW& output, bool material = false, int layerShape = 3, int extraLayers = 0)
-        : output_(output), material_(material), layerShape_(layerShape), extraLayers_(extraLayers) {}
+    explicit BindingAuthor(dwgRW& output, bool material = false, int layerShape = 3,
+                           int extraLayers = 0, bool autoPlot = false)
+        : output_(output), material_(material), layerShape_(layerShape),
+          extraLayers_(extraLayers), autoPlot_(autoPlot) {}
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
+    bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
+    void dwgDefaultPlotStyleGraphPlanned(std::uint32_t, std::uint32_t placeholder) override {
+        autoPlotPlaceholder_ = placeholder;
+    }
     void writeHeader(DRW_Header& header) override {
         if (extraLayers_ <= 0) return;
         header.addDouble("$DIMJOGANG", 0.73, 40);
@@ -193,6 +204,7 @@ public:
         std::uint32_t, std::uint32_t global) override { global_ = global; }
     void writeDwgClasses() override {
         if (!material_) return;
+        if (autoPlot_) { registered_ = true; return; }
         plotDictionary_ = DRW_DictionaryWithDefault{};
         plotPlaceholder_ = DRW_AcDbPlaceholder{};
         plotDictionary_.handle = 0xA10u;
@@ -212,7 +224,7 @@ public:
         DRW_Layer layer;
         if (material_) {
             layer.name = "0"; layer.materialHandle.ref = global_;
-            layer.plotStyleHandle.ref = plotPlaceholder_.handle;
+            layer.plotStyleHandle.ref = autoPlot_ ? autoPlotPlaceholder_ : plotPlaceholder_.handle;
             if (layerShape_ != 3 && (layerShape_ & 1) != 0)
                 layer.setDwgCommonObjectState(0, 1u, false);
             if (layerShape_ != 3 && (layerShape_ & 2) != 0)
@@ -263,8 +275,16 @@ public:
         dimStyle_.dimtxstyH.ref = textStyle_.handle;
         dimStyleAdded_ = output_.addDimstyle(&dimStyle_);
     }
+    void writeEntities() override {
+        if (!autoPlot_) return;
+        DRW_Line line;
+        line.basePoint = {1., 2., 0.};
+        line.secPoint = {4., 5., 0.};
+        lineWritten_ = output_.writeLine(&line);
+    }
     void writeObjects() override {
         ++objectCalls;
+        if (autoPlot_) { objects_ = true; return; }
         if (material_) {
             auto dictionary = plotDictionary_;
             auto placeholder = plotPlaceholder_;
@@ -296,6 +316,7 @@ public:
     bool added = false;
     bool registered_ = false, objects_ = false;
     bool textStyleAdded_ = false, dimStyleAdded_ = false;
+    bool lineWritten_ = false;
     int incompatible = 0;
     int graphFailure = 0;
     bool callerUnchanged = false;
@@ -306,6 +327,8 @@ private:
     bool material_;
     int layerShape_;
     int extraLayers_;
+    bool autoPlot_;
+    std::uint32_t autoPlotPlaceholder_ = 0u;
     DRW_Textstyle textStyle_;
     DRW_Dimstyle dimStyle_;
     std::uint32_t global_ = 0u;
@@ -382,7 +405,7 @@ static bool checkDimStyleVersions(const std::filesystem::path& directory, bool k
 
 static bool checkOutput(const std::filesystem::path& input,
                         const std::filesystem::path& output, bool binary,
-                        std::size_t expectedLayers = 2u) {
+                        std::size_t expectedLayers = 2u, bool expectReactors = false) {
     dx_data source; dx_iface reader;
     if (!reader.fileImport(input.string(), &source, false)) return false;
     class Writer final : public dx_iface {
@@ -416,6 +439,12 @@ static bool checkOutput(const std::filesystem::path& input,
             [](const DRW_Material& item) { return item.m_name == "Global"; });
         if (global == actual.materials.end() || dict.m_defaultEntryHandle != plot.handle
             || plot.parentHandle != dict.handle
+            || dict.reactorHandles != (expectReactors
+                ? std::vector<std::uint32_t>{actual.namedObjectDictionary.handle}
+                : std::vector<std::uint32_t>{})
+            || std::count_if(plot.groups.begin(), plot.groups.end(), [](const DRW_Variant& value) {
+                return value.code() == 102;
+            }) != (expectReactors ? 2 : 0)
             || std::count_if(actual.namedObjectDictionary.m_entries.begin(),
                 actual.namedObjectDictionary.m_entries.end(), [&dict](const auto& entry) {
                     return entry.m_name == "ACAD_PLOTSTYLENAME" && entry.m_handle == dict.handle;
@@ -434,6 +463,19 @@ static bool checkOutput(const std::filesystem::path& input,
             if (!layer.getDxfMaterialHandle(material, hasMaterial) || !hasMaterial
                 || !layer.getDxfPlotStyleHandle(plotStyle, hasPlot) || !hasPlot
                 || material != global->handle || plotStyle != plot.handle) return false;
+        }
+        if (expectReactors) {
+            std::size_t lines = 0u;
+            if (actual.mBlock == nullptr) return false;
+            for (const auto* entity : actual.mBlock->ent) {
+                const auto* line = dynamic_cast<const DRW_Line*>(entity);
+                if (line == nullptr || line->basePoint.x != 1. || line->basePoint.y != 2.
+                    || line->basePoint.z != 0. || line->secPoint.x != 4.
+                    || line->secPoint.y != 5. || line->secPoint.z != 0.
+                    || line->layer != "0") return false;
+                ++lines;
+            }
+            if (lines != 1u) return false;
         }
         return true;
     };
@@ -489,6 +531,14 @@ static bool checkOutput(const std::filesystem::path& input,
     plotRaw ^= 0x80u;
     if (!refuse()) return false;
     plotRaw = savedPlotRaw;
+    if (expectReactors) {
+        auto& placeholderRaw = DxIfaceStandardDwgCaptureTestAccess::placeholderFrame(source).m_rawBytes;
+        if (placeholderRaw.empty()) return false;
+        const auto saved = placeholderRaw.back();
+        placeholderRaw.back() ^= 1u;
+        if (!refuse()) return false;
+        placeholderRaw.back() = saved;
+    }
     auto& raw = DxIfaceStandardDwgCaptureTestAccess::materialFrame(source).m_rawBytes.front();
     const auto savedRaw = raw;
     writer.mutate = true;
@@ -521,14 +571,15 @@ int main(int argc, char** argv) {
     const auto materialPath = scratch / "material.dwg";
     const auto extraPath = scratch / "extra-layer.dwg";
     const auto singlePath = scratch / "single-layer.dwg";
+    const auto reactorPath = scratch / "single-layer-reactors.dwg";
     const auto asciiPath = scratch / "layers-ascii.dxf";
     const auto binaryPath = scratch / "layers-binary.dxf";
-    struct Cleanup { std::filesystem::path file,materialFile,extra,single,ascii,binary,dir; bool keep; ~Cleanup() {
+    struct Cleanup { std::filesystem::path file,materialFile,extra,single,reactor,ascii,binary,dir; bool keep; ~Cleanup() {
         if (keep) return;
         std::error_code e; std::filesystem::remove(file,e);
-        std::filesystem::remove(materialFile,e); std::filesystem::remove(extra,e); std::filesystem::remove(single,e); std::filesystem::remove(ascii,e);
+        std::filesystem::remove(materialFile,e); std::filesystem::remove(extra,e); std::filesystem::remove(single,e); std::filesystem::remove(reactor,e); std::filesystem::remove(ascii,e);
         std::filesystem::remove(binary,e); std::filesystem::remove(dir,e);
-    }} cleanup{path,materialPath,extraPath,singlePath,asciiPath,binaryPath,scratch,keep};
+    }} cleanup{path,materialPath,extraPath,singlePath,reactorPath,asciiPath,binaryPath,scratch,keep};
     dwgRW writer(path.string().c_str());
     BindingAuthor author(writer);
     if (!writer.write(&author, DRW::AC1024, false) || !author.added
@@ -593,6 +644,12 @@ int main(int argc, char** argv) {
         || !singleAuthor.added || !singleAuthor.registered_ || !singleAuthor.objects_
         || !checkFile(singlePath, true) || !checkOutput(singlePath, asciiPath, false, 1u)
         || !checkOutput(singlePath, binaryPath, true, 1u)) return 1;
+    dwgRW reactorWriter(reactorPath.string().c_str());
+    BindingAuthor reactorAuthor(reactorWriter, true, 3, -1, true);
+    if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
+        || !reactorAuthor.added || !reactorAuthor.registered_ || !reactorAuthor.objects_ || !reactorAuthor.lineWritten_
+        || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
+        || !checkOutput(reactorPath, binaryPath, true, 1u, true)) return 1;
     if (keep) std::cout << "AC1024_OUTPUT " << scratch.string() << '\n';
     return 0;
 }

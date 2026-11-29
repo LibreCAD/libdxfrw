@@ -11,7 +11,8 @@
 namespace dx_plotstyle_wire_detail {
 inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
                     std::uint32_t owner, std::uint32_t placeholder,
-                    DRW::Version version, bool oneReactor = false) noexcept {
+                    DRW::Version version, bool oneReactor = false,
+                    bool absoluteReactor = false) noexcept {
     using namespace dx_raster_wire::detail;
     const int reactors = oneReactor ? 1 : 0;
     if (raw.m_version != version || raw.m_isEntity
@@ -22,13 +23,15 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
         || raw.m_hasDataStorage || raw.m_rawBytes.empty()
         || raw.m_rawBytes.size() > 1024u || raw.m_bodyBitSize == 0u)
         return false;
+    if (absoluteReactor && !oneReactor) return false;
     if (oneReactor
         && (version != DRW::AC1024
             || raw.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Validated
             || raw.m_xDictHandle != 0u || raw.m_reactorHandles.front() != owner
             || raw.m_objectSize != raw.m_rawBytes.size()
-            || raw.m_rawBytes.size() != (dictionary ? 32u : 8u)
-            || raw.m_bodyBitSize != (dictionary ? 66u : 24u)))
+            || (!absoluteReactor
+                && (raw.m_rawBytes.size() != (dictionary ? 32u : 8u)
+                    || raw.m_bodyBitSize != (dictionary ? 66u : 24u)))))
         return false;
     const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
     if (raw.m_bodyBitSize >= total) return false;
@@ -38,7 +41,7 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
     const auto type = static_cast<std::uint32_t>(tag == 0u ? body.take(8u)
         : tag == 1u ? body.take(8u) + 0x1f0u : body.little(2u));
     if (!body.good || type != static_cast<std::uint32_t>(raw.m_objectType)
-        || (dictionary ? type < 500u || (oneReactor && type != 500u)
+        || (dictionary ? type < 500u || (oneReactor && !absoluteReactor && type != 500u)
                             || !raw.m_isCustomClass
                        : type != 80u || raw.m_isCustomClass)) return false;
     const auto self = handle(body, 0u, 0u, true);
@@ -53,7 +56,7 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
             return false;
         Bits footer{raw.m_rawBytes.data(), end - 17u, end};
         const auto size = static_cast<std::uint32_t>(footer.little(2u));
-        if (footer.take(1u) != 1u || !footer.good || (oneReactor && size != 106u)
+        if (footer.take(1u) != 1u || !footer.good || (oneReactor && !absoluteReactor && size != 106u)
             || (size != 106u && size != 131u
                 && !(version == DRW::AC1024 && size == 124u))
             || size > end - 17u || end - 17u - size != body.pos)
@@ -69,7 +72,7 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
             || text.take(tail) != 0u || !text.good) return false;
     } else {
         const auto remaining = body.end - body.pos;
-        if ((oneReactor && remaining != 1u)
+        if ((oneReactor && !absoluteReactor && remaining != 1u)
             || (remaining != 1u && remaining != 24u
                 && !(version == DRW::AC1024 && remaining == 25u))
             || body.take(remaining) != 0u || !body.good) return false;
@@ -77,12 +80,13 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
     Bits handles{raw.m_rawBytes.data(), end, total};
     const auto ownerToken = handle(handles, 4u, raw.m_handle);
     if (!handles.good || ownerToken.value != owner
-        || ownerToken.role != (oneReactor ? (dictionary ? 12u : 8u) : 4u))
+        || ownerToken.role != (oneReactor && !absoluteReactor ? (dictionary ? 12u : 8u) : 4u))
         return false;
     if (oneReactor) {
         const auto reactor = handle(handles, 4u, raw.m_handle);
-        if (!handles.good || ownerToken.length != (dictionary ? 1u : 0u)
-            || reactor.role != 4u || reactor.length != 1u || reactor.value != owner)
+        if (!handles.good || (!absoluteReactor && ownerToken.length != (dictionary ? 1u : 0u))
+            || reactor.role != 4u || (!absoluteReactor && reactor.length != 1u)
+            || reactor.value != owner)
             return false;
     }
     if (dictionary) {
@@ -94,7 +98,7 @@ inline bool matches(const DRW_UnsupportedObject& raw, bool dictionary,
     const auto tail = handles.end - handles.pos;
     // Preserve the exact observed dictionary tail. Its two set bits are
     // part of this profile and are not a rule for other alignment bytes.
-    if (oneReactor)
+    if (oneReactor && !absoluteReactor)
         return tail == (dictionary ? 2u : 0u)
             && handles.take(tail) == (dictionary ? 3u : 0u) && handles.good;
     return tail < 8u && handles.take(tail) == 0u && handles.good;
@@ -126,6 +130,12 @@ inline bool matchesOneReactor(const DRW_UnsupportedObject& raw, bool dictionary,
                               std::uint32_t owner, std::uint32_t placeholder) noexcept {
     return dx_plotstyle_wire_detail::matches(
         raw, dictionary, owner, placeholder, DRW::AC1024, true);
+}
+
+inline bool matchesAbsoluteOneReactor(const DRW_UnsupportedObject& raw, bool dictionary,
+                                      std::uint32_t owner, std::uint32_t placeholder) noexcept {
+    return dx_plotstyle_wire_detail::matches(
+        raw, dictionary, owner, placeholder, DRW::AC1024, true, true);
 }
 } // namespace dx_ac1024_plotstyle_wire
 #endif
