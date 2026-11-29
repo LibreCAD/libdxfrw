@@ -10,6 +10,39 @@
 #include "../drw_objects.h"
 #include "dxfwriter.h"
 namespace dxfMaterial {
+// Collect the canonical body groups without writing a file. Shared by source
+// reconciliation and bounded staged-output checks.
+class BodyCollector final : public dxfWriter {
+public:
+    std::vector<DRW_Variant> groups;
+    explicit BodyCollector(bool binary, DRW::Version version = DRW::AC1027,
+                           std::string_view page = "UTF-8")
+        : dxfWriter(nullptr, binary) {
+        for (const auto& row : DRW::dwgVersionStrings)
+            if (row.second == version) setVersion(row.first, true);
+        setCodePage(std::string(page));
+        setTextWritePolicy(DRW::DxfTextWritePolicy::RequireLossless);
+    }
+    bool writeString(int code, std::string_view text) override {
+        groups.emplace_back(code, UTF8STRING(text)); return true;
+    }
+    bool writeInt16(int code, int value) override {
+        groups.emplace_back(code, static_cast<std::int32_t>(value)); return true;
+    }
+    bool writeInt32(int code, int value) override {
+        if (code >= 90 && code <= 92) {
+            std::uint32_t bits = 0u;
+            const auto signedValue = static_cast<std::int32_t>(value);
+            std::memcpy(&bits, &signedValue, sizeof(bits));
+            groups.emplace_back(code, static_cast<std::int64_t>(bits));
+            return true;
+        }
+        return writeInt16(code, value);
+    }
+    bool writeInt64(int, std::int64_t) override { markWriteError(); return false; }
+    bool writeDouble(int code, double value) override { groups.emplace_back(code, value); return true; }
+    bool writeBool(int code, bool value) override { return writeInt16(code, value ? 1 : 0); }
+};
 // Bounded AC1024/AC1027 raw-only default shape. The second group 73 has no assigned
 // typed meaning; the complete source must remain opaque and unchanged.
 constexpr int ezdxfDefaultCodes[] = {5,102,330,102,330,100,1,2,70,40,

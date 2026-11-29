@@ -111,6 +111,7 @@ public:
 };
 
 #define LIBDXFRW_HAS_DXF_STAGED_MATERIAL_INSPECTOR 1
+#define LIBDXFRW_HAS_DXF_STAGED_DEFAULT_MATERIAL_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_RAW_OBJECT_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_ENTITY_MATERIAL_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_HATCH_GRAPH_INSPECTOR 1
@@ -251,6 +252,13 @@ public:
     bool inspectDxfRawMaterialRecords(
         const DxfObjectsWriteView& view,
         const std::vector<const DRW_RawDxfObject*>& expected) const noexcept;
+    /** Check exact staged fields and handle roles for three default DWG
+     * MATERIAL models in an AC1024/AC1027 DXF. Expected handles are source
+     * handles. This does not prove their source, dictionary graph or native
+     * semantics; the caller binds those separately. */
+    bool inspectDxfDefaultMaterialRecords(
+        const DxfObjectsWriteView& view,
+        const std::vector<const DRW_Material*>& expected) const noexcept;
     /** As above, but accepts a mixture of raw MATERIAL, DICTIONARY,
      * ACDBDICTIONARYWDFLT and ACDBPLACEHOLDER records. It verifies only the
      * selected emitted records, not graph closure or additional records. */

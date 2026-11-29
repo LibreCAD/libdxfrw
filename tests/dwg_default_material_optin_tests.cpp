@@ -6,6 +6,7 @@
 #include "intern/dwgobjectframe.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dxfmaterial.h"
+#include "intern/dxf_staged_output.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -797,6 +798,8 @@ bool materialDxfOutputControls(const std::vector<DRW_Material>& source,
         bool finalizeDxfWrite() override { return emitted && !fail; }
     };
     if (source.size() != 3u) return false;
+    for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                               dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
     for (const bool binary : {false, true}) {
         const std::string outputPath = path + (binary ? ".materials-binary.dxf" : ".materials-ascii.dxf");
         struct Cleanup {
@@ -804,6 +807,7 @@ bool materialDxfOutputControls(const std::vector<DRW_Material>& source,
             ~Cleanup() { std::error_code error; std::filesystem::remove(path, error); }
         } cleanup{outputPath};
         dxfRW output(outputPath.c_str());
+        output.setDxfCompatibilityProfile(profile);
         Writer adapter(output, source);
         DRW_Dictionary dictionary;
         dictionary.handle = 0xB00u;
@@ -817,15 +821,64 @@ bool materialDxfOutputControls(const std::vector<DRW_Material>& source,
         }
         output.setNamedDictObjects({dictionary});
         output.setRootDictEntries({{"ACAD_MATERIAL", output.toHexStrHandle(dictionary.handle)}});
+        int mode = 0;
+        if (!output.setDxfObjectsWriteInspector([&](const auto& view) {
+            auto values = adapter.materials;
+            if (mode == 1) {
+                values.front().m_hasDiffuseColorValue = true;
+                values.front().m_diffuseColorValue ^= 1u;
+            }
+            if (mode == 2) values.front().reactorHandles.clear();
+            if (mode == 4) {
+                ++values.front().parentHandle;
+                values.front().reactorHandles = {values.front().parentHandle};
+            }
+            std::vector<const DRW_Material*> expected;
+            for (const auto& value : values) expected.push_back(&value);
+            if (mode == 5) expected[1] = expected[0];
+            if (mode == 8) {
+                auto altered = view;
+                altered.version = DRW::AC1018;
+                return output.inspectDxfDefaultMaterialRecords(altered, expected);
+            }
+            if (mode != 3 && mode != 6) return output.inspectDxfDefaultMaterialRecords(view, expected);
+            std::string changed(view.bytes);
+            dx_standard_output::RecordCursor cursor(changed, view);
+            dx_standard_output::RecordCursor::Token token;
+            bool inMaterial = false, mutated = false;
+            while (!cursor.done()) {
+                const auto start = cursor.position();
+                if (!cursor.next(token)) return false;
+                if (token.code == 0) inMaterial = token.text == "MATERIAL";
+                if (inMaterial && token.code == 1) {
+                    if (mode == 3)
+                        changed.insert(cursor.position(), changed.substr(start, cursor.position() - start));
+                    else {
+                        if (token.text.empty()) return false;
+                        const auto offset = static_cast<std::size_t>(token.text.data() - changed.data());
+                        changed[offset] = changed[offset] == 'G' ? 'X' : 'G';
+                    }
+                    mutated = true;
+                    break;
+                }
+            }
+            auto altered = view;
+            altered.bytes = changed;
+            return mutated && output.inspectDxfDefaultMaterialRecords(altered, expected);
+        })) return false;
         { std::ofstream prior(outputPath, std::ios::binary); prior << "prior destination"; }
-        adapter.fail = true;
-        if (output.write(&adapter, version, binary)) return false;
-        { std::ifstream prior(outputPath, std::ios::binary);
-          if (std::string(std::istreambuf_iterator<char>(prior), {}) != "prior destination") return false; }
+        for (mode = 1; mode <= 8; ++mode) {
+            adapter.fail = mode == 7;
+            if (output.write(&adapter, version, binary)) return false;
+            std::ifstream prior(outputPath, std::ios::binary);
+            if (std::string(std::istreambuf_iterator<char>(prior), {}) != "prior destination") return false;
+        }
+        mode = 0;
         adapter.fail = false;
         if (!output.write(&adapter, version, binary)) return false;
         MaterialWireCapture readback;
         dxfRW input(outputPath.c_str());
+        input.setDxfCompatibilityProfile(profile);
         if (!input.read(&readback, false) || readback.materials.size() != 3u) return false;
         for (const auto& expected : adapter.materials) {
             const auto actual = std::find_if(readback.materials.begin(), readback.materials.end(),

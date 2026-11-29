@@ -5695,6 +5695,75 @@ bool dxfRW::inspectDxfRawMaterialRecords(
     return inspectDxfRawObjectRecords(view, expected);
 }
 
+bool dxfRW::inspectDxfDefaultMaterialRecords(
+        const DxfObjectsWriteView& view,
+        const std::vector<const DRW_Material*>& expected) const noexcept {
+    if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer ||
+        m_writeError || writer->hasWriteError() || view.version != version ||
+        view.binary != binFile || (version != DRW::AC1024 && version != DRW::AC1027) ||
+        expected.size() != 3u) return false;
+    try {
+        std::map<std::uint32_t, const DRW_Material*> selected;
+        std::set<std::string> names;
+        std::uint32_t parent = 0u;
+        for (const auto* material : expected) {
+            if (!material || !material->hasCompleteDwgSemanticFields() ||
+                !material->hasDwgRawData() || material->dwgRawDataVersion() != version ||
+                (material->m_name != "Global" && material->m_name != "ByLayer" &&
+                 material->m_name != "ByBlock") || !names.insert(material->m_name).second ||
+                !material->m_description.empty() || !material->appData.empty() ||
+                !material->extData.empty() || material->xDictHandle ||
+                material->hasDataStorageBinaryData() || !material->handle ||
+                !material->parentHandle || material->handle == DRW::NoHandle ||
+                material->parentHandle == DRW::NoHandle || material->reactorHandles.size() != 1u ||
+                material->reactorHandles.front() != material->parentHandle ||
+                !material->m_diffuseMapFileName.empty() || !material->m_specularMapFileName.empty() ||
+                !material->m_reflectionMapFileName.empty() || !material->m_opacityMapFileName.empty() ||
+                !material->m_bumpMapFileName.empty() || !material->m_refractionMapFileName.empty() ||
+                !material->m_normalMapFileName.empty()) return false;
+            if (parent && parent != material->parentHandle) return false;
+            parent = material->parentHandle;
+            const auto handle = remapHandle(material->handle);
+            if (!handle || handle == DRW::NoHandle || !selected.emplace(handle, material).second)
+                return false;
+        }
+        std::set<std::uint32_t> seen;
+        const auto map = [this](std::uint32_t source, std::uint32_t& target) {
+            target = source == 0u ? 0u : remapHandle(source);
+            return source == 0u || (target != 0u && target != DRW::NoHandle);
+        };
+        const auto hex = [](std::uint32_t value) {
+            char buffer[8];
+            const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, 16);
+            return std::string(buffer, result.ptr);
+        };
+        bool wrongName = false;
+        const bool inspected = dx_standard_output::inspectSelected(view,
+            [&](std::string_view name, std::uint32_t handle) {
+                if (!selected.count(handle)) return false;
+                if (name != "MATERIAL") wrongName = true;
+                return true;
+            }, [&](const auto& shape, std::string_view body) {
+                const auto found = selected.find(shape.handle);
+                if (wrongName || found == selected.end() || !seen.insert(shape.handle).second)
+                    return false;
+                const auto& material = *found->second;
+                dxfMaterial::BodyCollector collector(view.binary, view.version, view.codePage);
+                auto& groups = collector.groups;
+                groups.emplace_back(5, hex(material.handle));
+                groups.emplace_back(102, UTF8STRING("{ACAD_REACTORS"));
+                groups.emplace_back(330, hex(material.parentHandle));
+                groups.emplace_back(102, UTF8STRING("}"));
+                groups.emplace_back(330, hex(material.parentHandle));
+                groups.emplace_back(100, UTF8STRING("AcDbMaterial"));
+                if (!dxfMaterial::writeBody(collector, material, true) || collector.hasWriteError())
+                    return false;
+                return dx_standard_output::rawScalarTransportEqual(groups, body, view, map, true);
+            });
+        return inspected && !wrongName && seen.size() == selected.size();
+    } catch (...) { return false; }
+}
+
 bool dxfRW::inspectDxfRootDictionaryEntry(
         const DxfObjectsWriteView& view, const std::string& name,
         std::uint32_t sourceTarget, int role) const noexcept {

@@ -137,27 +137,7 @@ inline bool fieldEqual(const Groups& a,const Slots& sa,const Groups& b,const Slo
     for(std::size_t n=0;n<ia->second.size();++n)if(!equal(a[ia->second[n]],b[ib->second[n]]))return false;
     return true;
 }
-class BodyWriter final:public dxfWriter {
-public:
-    Groups groups;
-    explicit BodyWriter(bool binary,DRW::Version version=DRW::AC1027,std::string_view page="UTF-8")
-        :dxfWriter(nullptr,binary) {
-        for(const auto& row:DRW::dwgVersionStrings)if(row.second==version)setVersion(row.first,true);
-        setCodePage(std::string(page));setTextWritePolicy(DRW::DxfTextWritePolicy::RequireLossless);
-    }
-    bool writeString(int code,std::string_view text) override{groups.emplace_back(code,UTF8STRING(text));return true;}
-    bool writeInt16(int code,int value) override{groups.emplace_back(code,static_cast<std::int32_t>(value));return true;}
-    bool writeInt32(int code,int value) override{
-        if(code>=90&&code<=92){
-            std::uint32_t bits=0u;const auto signedValue=static_cast<std::int32_t>(value);
-            std::memcpy(&bits,&signedValue,sizeof(bits));groups.emplace_back(code,static_cast<std::int64_t>(bits));return true;
-        }
-        return writeInt16(code,value);
-    }
-    bool writeInt64(int,std::int64_t) override{markWriteError();return false;}
-    bool writeDouble(int code,double value) override{groups.emplace_back(code,value);return true;}
-    bool writeBool(int code,bool value) override{return writeInt16(code,value?1:0);}
-};
+using BodyWriter = dxfMaterial::BodyCollector;
 inline bool integer(dxfWriter& writer,int code,std::int64_t number,bool binary=false) {
     switch(dxfValueKindForCode(code)) {
     case DxfValueKind::I16:return number>=INT16_MIN&&number<=UINT16_MAX&&writer.writeInt16(code,static_cast<int>(number));
