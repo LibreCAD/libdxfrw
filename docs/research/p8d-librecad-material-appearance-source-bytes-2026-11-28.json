@@ -1,0 +1,23 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-appearance-source-bytes-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "896818ed4767cbaf9f029d026d10536ed7fad97c",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "observations": [
+    "The preceding simple-profile checker compared delivered and observer values but did not bind their agreement to source bytes. Coordinated injected changes to typed width and physical observation caused destination replacement on each of four versions, producing eight failing assertions.",
+    "The selected ASCII group-62, group-370 and group-420 values now use one shared original-byte-span check before replay. Coordinated typed/observer changes to ACI, RGB or width refuse with destination preservation; corrected same-policy retries pass.",
+    "The final focused true-color selector passed 3624 assertions including LF and CRLF input under automatic and explicit replay on AC1021, AC1024, AC1027 and AC1032. The same production code passed the full 27-case MATERIAL selector with 9200 assertions; bundled-codec filter compilation passed.",
+    "All 94 generated canonical-width outputs hash-match the earlier independently inspected matrix and pass ezdxf 1.4.5 audits without errors or fixes."
+  ],
+  "sha256": {
+    "testExecutable": "ff94e9bb2294981fa1ae1c0bb7c11d80aa0e17f39d69efbfe35b3cb9c5879da4",
+    "sharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "priorIndependentOutputHashManifest": "aa1d0588993ef1dcc18a22f9dda17dbac368067bc2fb9216b5413c6c828b65d7"
+  },
+  "limitations": [
+    "Selected generated ASCII profiles only; binary, non-simple field spans beyond the checked BYLAYER group-370 case, other source shapes, native editing and platform qualification remain open.",
+    "No fixture files were committed."
+  ]
+}

@@ -61,7 +61,9 @@ below is still open, and its linked evidence defines the present boundary.
    checks omitted BYLAYER against delivery and permits source-bound explicit
    -1 through retry and repeat save for selected ASCII sources. Qualify binary,
    wider source/output profiles, noncanonical/BYBLOCK widths and block
-   true-color separately.
+   true-color separately. The [appearance-byte slice](docs/research/p8d-librecad-material-appearance-source-bytes-2026-11-28.json)
+   binds selected simple-profile ACI, RGB and width spans to the original ASCII
+   source; broader physical appearance fields still require proof.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
