@@ -373,5 +373,60 @@ inline bool xrecordTextShort(const DRW_UnsupportedObject& raw,
     return commonTail(bits, model.handle, model.parentHandle, model.reactorHandles, 0u)
         && padding(bits);
 }
+
+// Selected ODA backsave EXTNAMES record. This observes the source frame and
+// matching typed strings; it does not establish name or output semantics.
+inline bool xrecordExtNames(const DRW_UnsupportedObject& raw,
+                            const DRW_XRecord& model) noexcept {
+    const auto size = raw.m_rawBytes.size();
+    if (!supported(raw.m_version) || raw.m_isEntity || !raw.m_isCustomClass
+        || !raw.m_hasClassDefinition || raw.m_recordName != "XRECORD"
+        || raw.m_className != "AcDbXrecord" || raw.m_objectType < 500
+        || raw.m_objectType > std::numeric_limits<std::uint16_t>::max()
+        || raw.m_handle == 0u || raw.m_handle == DRW::NoHandle || raw.m_handle != model.handle
+        || raw.m_objectSize != size || size > 4096u || raw.m_bodyBitSize != 0u
+        || raw.m_hasDataStorage || model.tType != DRW::XRECORD
+        || model.parentHandle == 0u || model.parentHandle == DRW::NoHandle || model.parentHandle == model.handle
+        || model.xDictHandle != 0u || model.reactorCount() != 1
+        || model.reactorHandles.size() != 1u || model.reactorHandles[0] != model.parentHandle
+        || !model.extData.empty() || !model.appData.empty() || !model.name.empty()
+        || model.flags != 0u || model.hasDataStorageBinaryData()
+        || !model.pendingAppIdResolutions.empty() || !model.pendingLayerRefResolutions.empty()
+        || model.m_cloning != 0 || model.m_rawDataValid || model.hasDwgRawDataSourceRecord() || !model.m_rawData.empty()
+        || !model.m_handleValues.empty() || model.m_values.size() != 3u
+        || model.m_dataEntries.size() != 3u) return false;
+    const int codes[] = {102, 1, 2};
+    std::size_t payload = 0u;
+    for (std::size_t i = 0; i < 3u; ++i) {
+        const auto& a = model.m_values[i];
+        const auto& b = model.m_dataEntries[i];
+        if (a.code() != codes[i] || b.code() != codes[i]
+            || a.type() != DRW_Variant::STRING || b.type() != DRW_Variant::STRING
+            || !a.content.s || !b.content.s || *a.content.s != *b.content.s
+            || a.content.s->size() > 255u || a.isLayerRef() || b.isLayerRef()
+            || a.rawDwgLayerReference() || b.rawDwgLayerReference()
+            || a.dwgCmColorValue() || b.dwgCmColorValue()
+            || !std::all_of(a.content.s->begin(), a.content.s->end(),
+                [](unsigned char c) { return c > 0u && c < 128u; })) return false;
+        payload += 5u + a.content.s->size();
+    }
+    if (*model.m_values[0].content.s != "EXTNAMES") return false;
+    Bits bits{raw.m_rawBytes.data(), 0u, static_cast<std::uint32_t>(size * 8u)};
+    std::uint32_t bodyEnd = 0u;
+    if (!frameStart(bits, raw.m_version, static_cast<std::uint32_t>(raw.m_objectType),
+            model.handle, 1u, [](Bits& source) noexcept {
+                return source.shortValue() == 0u && source.good;
+            }, bodyEnd) || bits.longValue() != payload) return false;
+    for (std::size_t i = 0; i < 3u; ++i) {
+        const auto& value = *model.m_values[i].content.s;
+        if (bits.little(2u) != static_cast<unsigned>(codes[i])
+            || bits.little(2u) != value.size() || bits.take(8u) != 45u) return false;
+        for (const unsigned char c : value)
+            if (bits.take(8u) != c) return false;
+    }
+    return bits.good && bits.pos == bodyEnd
+        && commonTail(bits, model.handle, model.parentHandle, model.reactorHandles, 0u)
+        && padding(bits);
+}
 } // namespace dx_legacy_dwg_wire
 #endif

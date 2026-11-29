@@ -41,6 +41,53 @@ public:
     using DRW_XRecord::encodeDwg;
 };
 
+bool legacyExtNamesControl(DRW::Version version) {
+    dwgBufferW w;
+    w.putObjType(version, 515u);
+    w.putFixedHandle(0u, 1u, 0xbeu);
+    w.putBitShort(0u);
+    w.putRawLong32(400u);
+    w.putBitLong(1);
+    w.putBitLong(39);
+    for (const auto& value : {std::pair<std::uint16_t, const char*>{102u, "EXTNAMES"},
+                              {1u, "STANDARD"}, {2u, "Standard"}}) {
+        w.putRawShort16(value.first);
+        w.putRawShort16(8u);
+        w.putRawChar8(45u);
+        for (const char* p = value.second; *p; ++p) w.putRawChar8(static_cast<std::uint8_t>(*p));
+    }
+    w.putFixedHandle(4u, 1u, 0xbdu);
+    w.putFixedHandle(4u, 1u, 0xbdu);
+    w.putFixedHandle(3u, 0u, 0u);
+    const auto bytes = w.data();
+    XRecord model;
+    const auto parse = [&](const std::vector<std::uint8_t>& input) {
+        dwgBuffer buffer(input.data(), input.size());
+        return model.parseDwg(version, &buffer, 0u) && buffer.isGood();
+    };
+    if (!parse(bytes)) return false;
+    DRW_UnsupportedObject raw;
+    raw.m_version = version; raw.m_objectType = 515; raw.m_handle = 0xbeu;
+    raw.m_isCustomClass = true; raw.m_hasClassDefinition = true;
+    raw.m_recordName = "XRECORD"; raw.m_className = "AcDbXrecord";
+    raw.m_objectSize = static_cast<std::uint32_t>(bytes.size()); raw.m_rawBytes = bytes;
+    if (!dx_legacy_dwg_wire::xrecordExtNames(raw, model)) return false;
+    for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
+        auto changed = raw;
+        changed.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (dx_legacy_dwg_wire::xrecordExtNames(changed, model)) return false;
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        auto changed = raw;
+        changed.m_rawBytes.resize(size);
+        changed.m_objectSize = static_cast<std::uint32_t>(size);
+        if (dx_legacy_dwg_wire::xrecordExtNames(changed, model)
+            || parse(changed.m_rawBytes) || !parse(bytes)
+            || !dx_legacy_dwg_wire::xrecordExtNames(raw, model)) return false;
+    }
+    return true;
+}
+
 // A locally generated acadrust R13/R14 frame; LibreDWG independently reads
 // the source group 70 value 0xff85 as -123. Mutations test the full signed
 // range and the other DXF Int16 group ranges without committing a DWG fixture.
@@ -1525,7 +1572,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+    if (!legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
+        || !xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13DictionaryEedControl(false, false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)

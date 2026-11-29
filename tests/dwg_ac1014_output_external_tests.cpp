@@ -368,6 +368,27 @@ public:
             damaged.m_objectSize = static_cast<std::uint32_t>(size);
             if (checkChild(damaged, r14Byte) || !checkChild(childFrame.raw, r14Byte)) return false;
         }
+        const auto* targetFrame = opaqueFrame(data, record);
+        const DRW_XRecord* targetModel = nullptr;
+        for (const auto& candidate : data.xRecords) {
+            if (candidate.handle != record) continue;
+            if (targetModel) return false;
+            targetModel = &candidate;
+        }
+        if (!targetFrame || !targetModel || targetModel->parentHandle != extension
+            || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)
+            || !targetModel->m_values[1].stringEquals(model->m_entries[0].m_name)
+            || !targetModel->m_values[2].stringEquals("Standard")) return false;
+        auto edited = *targetModel;
+        edited.m_dataEntries[1] = DRW_Variant(1, UTF8STRING("changed"));
+        if (dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, edited)) return false;
+        for (std::size_t size = 0; size < targetFrame->m_rawBytes.size(); ++size) {
+            damaged = *targetFrame;
+            damaged.m_rawBytes.resize(size);
+            damaged.m_objectSize = static_cast<std::uint32_t>(size);
+            if (dx_legacy_dwg_wire::xrecordExtNames(damaged, *targetModel)
+                || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)) return false;
+        }
         return true;
     }
     // Literal wire observation only; EED semantics and output remain unproved.
