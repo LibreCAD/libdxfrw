@@ -204,9 +204,12 @@ below is still open, and its linked evidence defines the present boundary.
    DIMENSION numbers, preserving same-file recovery in both import modes.
    A [59-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46212983666)
    is pending. The [60th patch](docs/research/p8-freecad-block-dimension-refusal-2026-11-28.json)
-   prevents an unplaced object from a block DIMENSION and reports the loss;
-   implement and independently qualify correct instancing for block transforms,
-   nesting and arrays. Qualify the current candidate on Linux, Windows and real
+   prevents an unplaced object from a block DIMENSION. The [61st patch](docs/research/p8-freecad-translation-dimension-instances-2026-11-28.json)
+   instantiates selected translation-only dimensions, including a nested array,
+   and allows annotation-only blocks to expand in both import modes. Rotation,
+   scaling, reflection, other dimension semantics and producer evidence remain
+   open; unsupported transforms are reported. Qualify the current candidate on
+   Linux, Windows and real
    Draft GUI. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array

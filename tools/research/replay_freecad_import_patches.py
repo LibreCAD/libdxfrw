@@ -104,6 +104,7 @@ EXTRA_PATCHES = {
         "freecad-p8-text-numeric-validation-2026-11-28.patch",
         "freecad-p8-dimension-numeric-validation-2026-11-28.patch",
         "freecad-p8-block-dimension-refusal-2026-11-28.patch",
+        "freecad-p8-translation-dimension-instances-2026-11-28.patch",
     ),
 }
 

@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-translation-dimension-instances-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "61 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-translation-dimension-instances-2026-11-28.patch",
+  "patchSha256": "82d4a626e68f2ec4f23ae5bbc484539944ae9c541e99fbdddbb017d590692a66",
+  "change": "Defer block DIMENSION object creation to the existing annotation builder. Instantiate only identity-linear, finite translation transforms; translate Start, End and Dimline through the block-base-adjusted matrix, and reject overflow. Non-translation transforms report Block DIMENSION unsupported. Permit annotations to expand when a known block has no geometry-backed object, rather than returning before its builders execute.",
+  "validation": {
+    "baseline": "The preceding candidate refused two translation-only instances, creating only the later direct dimension, in both modes.",
+    "baselineLogSha256": "11d21fc67ba647a57a180dda4afed35a99537184d9f95e825c27cf1ae248db94",
+    "focused": "Nine tests pass on macOS ARM64 headless, including both modes for two translated instances with a nonzero block base, rotated/scaled refusal, overflow refusal and subsequent direct dimension, annotation-only TEXT and DIMENSION blocks, and a nested two-column array with both block base points.",
+    "focusedLogSha256": "fd66c19e0176ec2088ab369ce3aa26d44a5dc60549d3a330c44f7d760244cdc6",
+    "selected": "66 selected headless tests pass with zero failures or skips.",
+    "selectedLogSha256": "a135d2ec7aff1dc57a44ac1de402eb2ef5789c1cb457cc03834f5b78271187a4",
+    "importModuleSha256": "514d6c5dc9fe5769149295731ada679b815b3004b1e485f3188bb8ccf01fb8fe",
+    "patchReplay": "All 61 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+  },
+  "limits": [
+    "Only selected generated ASCII linear DIMENSION proxy data under exact translation is checked. Rotation, scaling, reflection, arbitrary OCS/producer profiles, native rendering and broader dimension fidelity remain open.",
+    "Annotation-only support and nested arrays are bounded by the existing annotation traversal and work limits; arbitrary graph and producer profiles remain unqualified.",
+    "Linux, Windows and native GUI qualification for this candidate remain open.",
+    "No generated DWG or DXF fixture was committed."
+  ]
+}
