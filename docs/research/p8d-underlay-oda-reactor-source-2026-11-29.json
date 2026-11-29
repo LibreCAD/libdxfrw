@@ -128,5 +128,11 @@
     "consumerCommit": "ac60dc5c",
     "validation": "The consumer imported the local ODA AC1024 source and passed 60 assertions binding material snapshots, both dictionary receipts and the root wire inspector; log SHA-256 474b285027bf65141d299d7adef9a2bee174dbd2fd80519f4fc4c606c281f85d.",
     "limits": "The test does not authorize material export or verify all other root targets."
+  },
+  "consumerLayerCaptureSlice": {
+    "consumerCommit": "dc45a61f",
+    "scope": "Opt into the existing AC1024 layer-frame callback when the shared codec advertises it; keep at most three immutable, bounded raw frame snapshots and their source-map identity. Invalid, duplicate and over-limit captures clear the retained set and fail closed. The older bundled codec has no new callback dependency.",
+    "validation": "The focused system-codec selection passed 104 assertions, including locally generated ODA source publication identities, snapshot isolation, duplicate/cap refusal, 1024/1025-byte boundary and invalid offset-space refusal; log SHA-256 ebd09569c1fd42407089c0a6ca14cf4be0378d5178a94d6fcdd2de30c9a7aca2. Bundled rebuild is tracked separately.",
+    "limits": "Captured evidence does not authorize output; bind each captured frame and typed layer to the shared material-source inspector and remaining graph checks before enabling the profile."
   }
 }
