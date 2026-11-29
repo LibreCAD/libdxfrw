@@ -14,12 +14,13 @@
     "selected": "66 selected headless tests pass with zero failures or skips.",
     "selectedLogSha256": "a135d2ec7aff1dc57a44ac1de402eb2ef5789c1cb457cc03834f5b78271187a4",
     "importModuleSha256": "514d6c5dc9fe5769149295731ada679b815b3004b1e485f3188bb8ccf01fb8fe",
-    "patchReplay": "All 61 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+    "patchReplay": "All 61 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "windowsHeadless": "Hosted Windows x64 run https://github.com/dxli/libdxfrw/actions/runs/46213651857 passed all 66 selected headless tests with zero failures or skips; pinned-source replay matched. Artifact receipt SHA-256 44606d996e9e505e34929f9449237dff3035a3be9f742031801cc4728c9f3772. This run covers 61 patches only."
   },
   "limits": [
     "Only selected generated ASCII linear DIMENSION proxy data under exact translation is checked. Rotation, scaling, reflection, arbitrary OCS/producer profiles, native rendering and broader dimension fidelity remain open.",
     "Annotation-only support and nested arrays are bounded by the existing annotation traversal and work limits; arbitrary graph and producer profiles remain unqualified.",
-    "Linux, Windows and native GUI qualification for this candidate remain open.",
+    "Windows headless passed for the 61-patch candidate. Linux, native GUI and later patches need their own qualification.",
     "No generated DWG or DXF fixture was committed."
   ]
 }

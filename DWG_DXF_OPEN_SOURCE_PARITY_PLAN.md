@@ -221,8 +221,9 @@ below is still open, and its linked evidence defines the present boundary.
    source OCS; independent comparisons and refusal controls bound the profile. Qualify
    the current candidate on
    real Draft GUI. The [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
-   passed 66 tests; [65-patch Linux](https://github.com/dxli/libdxfrw/actions/runs/46215092952)
-   and [61-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
+   passed 66 tests, as did [61-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46213651857).
+   [65-patch Linux](https://github.com/dxli/libdxfrw/actions/runs/46215092952)
+   and [65-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46216220076)
    runs are pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
