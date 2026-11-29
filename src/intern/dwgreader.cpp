@@ -14129,19 +14129,22 @@ bool dwgReader::readDwgObjects(DRW_Interface &intfa, dwgBuffer *dbuf,
     std::uint16_t verifiedTableClass=0u;
     // Class identity comes from the reader's matched lease classification,
     // never from a consumer callback or a caller-provided raw carrier.
-    if (read && !frameFailure && version==DRW::AC1018 && lease.classification
-        && lease.classification->resolvedClass
+    const auto* candidateSink=dynamic_cast<DwgVerifiedTableCandidateSink*>(&intfa);
+    const bool legacyCellStyleSelected=(version==DRW::AC1012 || version==DRW::AC1014)
+        && candidateSink && candidateSink->wantsVerifiedLegacyCellStyleMap();
+    if (read && !frameFailure && (version==DRW::AC1018 || legacyCellStyleSelected)
+        && lease.classification && lease.classification->resolvedClass
         && lease.classification->route==DwgFrameClassification::Route::Object
         && lease.classification->encodedType>=500
         && lease.classification->encodedType==lease.classification->resolvedType) {
       const auto& cls=*lease.classification->resolvedClass;
-      if (cls.recName=="TABLECONTENT" && cls.className=="AcDbTableContent")
+      if (version==DRW::AC1018 && cls.recName=="TABLECONTENT" && cls.className=="AcDbTableContent")
         verifiedTableKind=DwgVerifiedTableCandidateKind::TableContent;
-      else if (cls.recName=="DATATABLE" && cls.className=="AcDbDataTable")
+      else if (version==DRW::AC1018 && cls.recName=="DATATABLE" && cls.className=="AcDbDataTable")
         verifiedTableKind=DwgVerifiedTableCandidateKind::DataTable;
-      else if (cls.recName=="TABLEGEOMETRY" && cls.className=="AcDbTableGeometry")
+      else if (version==DRW::AC1018 && cls.recName=="TABLEGEOMETRY" && cls.className=="AcDbTableGeometry")
         verifiedTableKind=DwgVerifiedTableCandidateKind::TableGeometry;
-      else if (cls.recName=="TABLESTYLE" && cls.className=="AcDbTableStyle")
+      else if (version==DRW::AC1018 && cls.recName=="TABLESTYLE" && cls.className=="AcDbTableStyle")
         verifiedTableKind=DwgVerifiedTableCandidateKind::TableStyle;
       else if (cls.recName=="CELLSTYLEMAP" && cls.className=="AcDbCellStyleMap")
         verifiedTableKind=DwgVerifiedTableCandidateKind::CellStyleMap;

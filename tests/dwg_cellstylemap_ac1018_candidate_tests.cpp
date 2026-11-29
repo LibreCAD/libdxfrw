@@ -1,6 +1,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwg_cellstylemap_ac1018_candidate.h"
+#include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <cstdlib>
 #include <fstream>
@@ -179,16 +180,23 @@ bool legacyGenerated(const char* path=nullptr,bool r13=false){
     if(wrongVersion||!clear(r))return false;
     std::cout<<"generated "<<(r13?"AC1012":"AC1014")<<" CELLSTYLEMAP observer controls passed\n";return true;
 }
-class LegacyRawCapture final:public LC3CompatCheck {
+class LegacyRawCapture final:public LC3CompatCheck,public DwgVerifiedTableCandidateSink {
 public:
-    explicit LegacyRawCapture(std::uint32_t id):handle(id){}
+    LegacyRawCapture(std::uint32_t id,DRW::Version version):handle(id),expectedVersion(version){}
+    bool wantsVerifiedLegacyCellStyleMap() const noexcept override{return true;}
+    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==handle;}
+    void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+        if(ticket.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && ticket.handle()==handle
+           && ticket.version()==expectedVersion && ticket.classNumber()==508u && count==1u
+           && ticket.frame().body()==raw.m_rawBytes)++tickets;
+    }
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
         if(object.m_handle==handle){++count;raw=object;}
     }
-    std::uint32_t handle;unsigned count=0;DRW_UnsupportedObject raw;
+    std::uint32_t handle;DRW::Version expectedVersion;unsigned count=0,tickets=0;DRW_UnsupportedObject raw;
 };
 bool legacySource(const char* path,bool r13=false){
-    LegacyRawCapture capture(r13?0xbcu:0xbeu);dwgRW reader(path);
+    LegacyRawCapture capture(r13?0xbcu:0xbeu,r13?DRW::AC1012:DRW::AC1014);dwgRW reader(path);
     if(!reader.read(&capture,false)||capture.count!=1u)return false;
     Options o;o.legacy=true;o.r13=r13;o.self=r13?0xbcu:0xbeu;o.owner=r13?0xbau:0xbcu;o.text=0x29u;o.ltype=0x24u;
     Result result;
@@ -196,8 +204,8 @@ bool legacySource(const char* path,bool r13=false){
         : DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
     const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(capture.raw,result);
     std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched
-             <<" candidateDecoded="<<static_cast<bool>(decoded)<<'\n';
-    return matched && decoded && decoded->m_cellStyles.size()==3u
+             <<" candidateDecoded="<<static_cast<bool>(decoded)<<" sourceTickets="<<capture.tickets<<'\n';
+    return matched && decoded && capture.tickets==1u && decoded->m_cellStyles.size()==3u
         && result.dataEndBit==5286u && result.handleEndBit==5662u;
 }
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
@@ -207,6 +215,10 @@ bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw
 }
 int main(int argc,char** argv){if(argc==3&&std::string(argv[1])=="--emit-body"){const auto raw=build();std::ofstream out(argv[2],std::ios::binary);
     out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}
+    if(argc==3&&(std::string(argv[1])=="--emit-r13-reader-body" || std::string(argv[1])=="--emit-r14-reader-body")){
+        Options o;o.legacy=true;o.r13=std::string(argv[1])=="--emit-r13-reader-body";
+        const auto raw=build(o);std::ofstream out(argv[2],std::ios::binary);
+        out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}
     if(argc==3&&std::string(argv[1])=="--emit-legacy-body"){Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
         const auto raw=build(o);std::ofstream out(argv[2],std::ios::binary);
         out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}

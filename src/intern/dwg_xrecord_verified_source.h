@@ -90,6 +90,9 @@ public:
     // Private opt-in. Zero means no post-BLOCKS entity reread.
     virtual std::uint32_t verifiedTableEntitySelection() const noexcept {return 0u;}
     virtual bool wantsVerifiedTableEntityModel() const noexcept {return false;}
+    // Separate opt-in for legacy CELLSTYLEMAP backsave frame observation.
+    // It does not admit typed callbacks, complete graphs, or output.
+    virtual bool wantsVerifiedLegacyCellStyleMap() const noexcept {return false;}
     virtual std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept {return 0u;}
     virtual bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept=0;
     virtual void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket&) noexcept=0;

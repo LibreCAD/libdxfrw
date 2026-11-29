@@ -19,18 +19,24 @@ public:
     std::optional<DRW_UnsupportedObject> raw;
     std::optional<DRW_DwgFramePublication> publication;
     bool duplicate=false;
-    bool selected=true;int tickets=0;
+    bool selected=true,legacyEnabled=false;int tickets=0;
+    DRW::Version expectedVersion=DRW::AC1018;
+    bool wantsVerifiedLegacyCellStyleMap() const noexcept override {return legacyEnabled;}
     bool wantsVerifiedTableCandidate(std::uint32_t h) const noexcept override {return selected && h==0xddu;}
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& t) noexcept override {
         if(t.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && t.handle()==0xddu
-            && t.classNumber()==508u && t.offset()==0u && t.ordinal()==7u
-            && t.space()==DRW_DwgFrameOffsetSpace::DecodedBuffer)++tickets;
+            && t.version()==expectedVersion && t.classNumber()==508u && t.offset()==0u && t.ordinal()==7u
+            && t.space()==DRW_DwgFrameOffsetSpace::DecodedBuffer && raw
+            && t.frame().body()==raw->m_rawBytes)++tickets;
     }
 };
 class DwgCodePageTestAccess {
 public:
-    static bool run(dwgReader& reader,CellStyleSourceSink& sink,dwgBuffer& b,int mode) {
-        reader.version=DRW::AC1018;reader.decoder.setVersion(reader.version,false);
+    static bool run(dwgReader& reader,CellStyleSourceSink& sink,dwgBuffer& b,int mode,
+                    DRW::Version version=DRW::AC1018) {
+        reader.version=version;reader.decoder.setVersion(reader.version,false);
+        const bool legacy=version==DRW::AC1012 || version==DRW::AC1014;
+        sink.legacyEnabled=legacy && mode!=0;sink.expectedVersion=version;
         if(mode==5)sink.selected=false;
         if(mode==7)reader.m_verifiedXRecordPendingBytes=2u*1024u*1024u;
         if(mode==11 || mode==12) {
@@ -64,6 +70,18 @@ public:
         if(mode==9)reader.m_entityParseFailures=1u;
         if(mode==10)reader.m_objectParseFailures=1u;
         reader.deliverVerifiedTableCandidates(sink);
+        if(legacy) {
+            if(mode==2 || mode==3)return read && !sink.model && !sink.raw && sink.tickets==0
+                && reader.m_objectParseFailures==1u;
+            if(!read || sink.model || !sink.raw || !sink.publication || sink.duplicate
+                || status.m_disposition!=DRW_DwgFrameDisposition::Published || status.m_publicationCount!=1u)
+                return false;
+            DwgCellStyleMapAc1018Candidate::Result result;
+            const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(*sink.raw,result);
+            if(!decoded || result.handle!=0xddu || result.owner!=0xdbu)return false;
+            if(mode==0 || (mode>=5 && mode<=10))return sink.tickets==0;
+            return mode==13 && sink.tickets==1;
+        }
         if(!read || !sink.model || !sink.raw || !sink.publication || sink.duplicate
             || status.m_disposition!=DRW_DwgFrameDisposition::Published || status.m_publicationCount!=1u)return false;
         DwgCellStyleMapAc1018Candidate::Result result;
@@ -110,11 +128,18 @@ std::vector<std::uint8_t> sourceFrame(const std::vector<std::uint8_t>& body) {
     b.putRawShort16(b.crc16(0xc0c1u,0u,b.size()));return b.data();
 }
 int main(int argc,char** argv) {
-    if(argc!=2)return 2;if(!resourceSelectorGuards())return 20;std::ifstream in(argv[1],std::ios::binary);
+    if(argc!=2 && argc!=3)return 2;if(!resourceSelectorGuards())return 20;
+    const auto version=argc==3 && std::string(argv[2])=="r13" ? DRW::AC1012
+        : argc==3 && std::string(argv[2])=="r14" ? DRW::AC1014 : DRW::AC1018;
+    if(argc==3 && version==DRW::AC1018)return 2;
+    std::ifstream in(argv[1],std::ios::binary);
     const std::vector<std::uint8_t> body((std::istreambuf_iterator<char>(in)),{});
     if(!in || body.empty())return 3;
-    for(int mode=0;mode<13;++mode){dwgReader15 reader(nullptr,nullptr);CellStyleSourceSink sink;auto bytes=sourceFrame(body);
+    const std::vector<int> modes=version==DRW::AC1018
+        ? std::vector<int>{0,1,2,3,4,5,6,7,8,9,10,11,12}
+        : std::vector<int>{0,2,3,4,5,6,7,8,9,10,11,12,13};
+    for(const int mode:modes){dwgReader15 reader(nullptr,nullptr);CellStyleSourceSink sink;auto bytes=sourceFrame(body);
         if(mode==4)bytes.back()^=1u;dwgBuffer b(bytes.data(),bytes.size(),nullptr);
-        if(!DwgCodePageTestAccess::run(reader,sink,b,mode))return 10+mode;}
+        if(!DwgCodePageTestAccess::run(reader,sink,b,mode,version))return 10+mode;}
     return 0;
 }
