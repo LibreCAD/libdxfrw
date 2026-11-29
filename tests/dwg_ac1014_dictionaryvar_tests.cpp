@@ -654,6 +654,53 @@ std::uint32_t writtenBits(const dwgBufferW& w) {
         ? w.size() * 8u : (w.size() - 1u) * 8u + w.bitPos());
 }
 
+bool legacyCurrentTableStyleVariableControl(DRW::Version version) {
+    dwgBufferW w;
+    w.putObjType(version, 507u); w.putFixedHandle(0u, 1u, 0x88u); w.putBitShort(0u);
+    w.putRawLong32(160u); w.putBitLong(1); w.putRawChar8(0u); putText(w, "Standard");
+    if (writtenBits(w) != 160u) return false;
+    w.putFixedHandle(4u, 1u, 0x87u); w.putFixedHandle(4u, 1u, 0x87u); w.putFixedHandle(3u, 0u, 0u);
+    const auto bytes = w.data();
+    Variable model;
+    const auto parse = [&](const std::vector<std::uint8_t>& input) {
+        dwgBuffer buffer(input.data(), input.size());
+        return model.parseDwg(version, &buffer, 0u) && buffer.isGood();
+    };
+    if (!parse(bytes)) return false;
+    DRW_UnsupportedObject raw;
+    raw.m_version = version; raw.m_objectType = 507; raw.m_handle = 0x88u;
+    raw.m_isCustomClass = true; raw.m_hasClassDefinition = true;
+    raw.m_recordName = "DICTIONARYVAR"; raw.m_className = "AcDbDictionaryVar";
+    raw.m_objectSize = static_cast<std::uint32_t>(bytes.size()); raw.m_rawBytes = bytes;
+    raw.m_parentHandle = model.parentHandle; raw.m_numReactors = model.reactorCount();
+    raw.m_reactorHandles = model.reactorHandles; raw.m_xDictHandle = model.xDictHandle;
+    raw.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);
+    const auto check = [&](const DRW_UnsupportedObject& source) {
+        return dx_legacy_dwg_wire::dictionaryVariable(source, model);
+    };
+    if (!check(raw)) return false;
+    auto unknown = raw;
+    unknown.m_parentHandle = 0u; unknown.m_numReactors = 0; unknown.m_reactorHandles.clear();
+    unknown.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Unknown);
+    if (!check(unknown)) return false;
+    auto inconsistent = unknown;
+    inconsistent.m_commonHandleDataValidated = true;
+    if (check(inconsistent)) return false;
+    inconsistent = raw; inconsistent.m_parentHandle ^= 1u;
+    if (check(inconsistent)) return false;
+    for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
+        auto changed = raw;
+        changed.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (check(changed) || !check(raw)) return false;
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        auto truncated = raw;
+        truncated.m_rawBytes.resize(size); truncated.m_objectSize = static_cast<std::uint32_t>(size);
+        if (check(truncated) || parse(truncated.m_rawBytes) || !parse(bytes) || !check(raw)) return false;
+    }
+    return true;
+}
+
 bool legacyStandardTextStyleControl(DRW::Version version) {
     dwgBufferW w;
     w.putObjType(version, 53u); w.putFixedHandle(0u, 1u, 0x29u); w.putBitShort(0u);
@@ -1683,7 +1730,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
+    if (!legacyCurrentTableStyleVariableControl(DRW::AC1012) || !legacyCurrentTableStyleVariableControl(DRW::AC1014)
+        || !legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
         || !legacySymbolControl(DRW::AC1014, false) || !legacySymbolControl(DRW::AC1014, true)
         || !legacyBuiltinLTypeControl(DRW::AC1012, 0u) || !legacyBuiltinLTypeControl(DRW::AC1012, 1u)
         || !legacyBuiltinLTypeControl(DRW::AC1012, 2u) || !legacyBuiltinLTypeControl(DRW::AC1014, 0u)

@@ -216,6 +216,33 @@ def symbol_control_frame(dwgread, source, model):
             'member': member, 'phantoms': phantoms}
 
 
+def dictionary_variable_frame(dwgread, source, model):
+    """Walk a selected R13/R14 ASCII DICTIONARYVAR source and handle tail."""
+    own, kind = model['handle'][-1], model['type']
+    if kind < 500:
+        raise ValueError('expected custom DICTIONARYVAR')
+    frame, offset, following = traced_frame(dwgread, source, own, kind)
+    bits = Bits(frame)
+    if bits.bs() != kind or bits.handle(0, own=True)['value'] != own or bits.bs() != 0:
+        raise ValueError('DICTIONARYVAR identity or EED mismatch')
+    end, reactors, schema, length = bits.little(4), bits.bl(), bits.take(8), bits.bs()
+    if length > 255:
+        raise ValueError('DICTIONARYVAR value exceeds profile')
+    value = bytes(bits.take(8) for _ in range(length)).rstrip(b'\0').decode('ascii')
+    if reactors != 1 or schema != 0 or schema != model['schema'] \
+            or value != model['strvalue'] or bits.position != end:
+        raise ValueError('DICTIONARYVAR payload or boundary mismatch')
+    owner, reactor, extension = bits.handle(4, own), bits.handle(4, own), bits.handle(3, own)
+    if owner['value'] != model['ownerhandle'][-1] or reactor['role'] != 4 \
+            or reactor['value'] != model['reactors'][0][-1] or extension['role'] != 3 \
+            or extension['value'] != 0 or len(frame) * 8 - bits.position >= 8:
+        raise ValueError('DICTIONARYVAR handle tail mismatch')
+    return {'handle': own, 'type': kind, 'frameSha256': hashlib.sha256(frame).hexdigest(),
+            'frameOffset': offset, 'frameSize': len(frame), 'crcValid': True,
+            'nextFrame': following, 'bodyEndBit': end, 'value': value,
+            'owner': owner, 'reactor': reactor, 'extension': extension}
+
+
 def class_frame(source, classes, selected_type):
     """Walk the complete R13/R14 class section and bind one class record."""
     data = source.read_bytes()

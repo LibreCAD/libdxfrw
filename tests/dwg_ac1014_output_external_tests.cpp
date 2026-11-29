@@ -407,9 +407,57 @@ public:
             damaged.m_objectSize = static_cast<std::uint32_t>(size);
             if (check(damaged, extension) || !check(frame.raw, extension)) return false;
         }
-        return legacyRoundtripExtension(data, extension, model->handle,
+        return legacyCurrentTableStyleSource(data)
+            && legacyRoundtripExtension(data, extension, model->handle,
             data.sourceVersion == DRW::AC1012 ? 0xcau : 0xccu,
             "ACDBVARIABLEDICTIONARY", "AcDbVariableDictionary");
+    }
+
+    static bool legacyCurrentTableStyleSource(const dx_data& data) {
+        const auto dict = data.m_standardDwgObjectFrames.find({data.importGeneration, 0x87u});
+        const auto* rawVariable = opaqueFrame(data, 0x88u);
+        if (dict == data.m_standardDwgObjectFrames.end() || !rawVariable) return false;
+        const auto* model = dynamic_cast<const DRW_Dictionary*>(dict->second.typedBaseline.get());
+        const DRW_DictionaryVar* value = nullptr;
+        for (const auto& candidate : data.dictionaryVars) {
+            if (candidate.handle != 0x88u) continue;
+            if (value) return false;
+            value = &candidate;
+        }
+        if (!model || !value || dict->second.generation != data.importGeneration
+            || !dict->second.payloadMatched || !dict->second.sourceProfileBound
+            || !dict->second.hasNoObservedTextDecodeIssues() || model->parentHandle != 0x0au
+            || model->reactorHandles != std::vector<std::uint32_t>{0x0au}
+            || model->m_entries.size() != 8u || value->parentHandle != model->handle
+            || value->m_value != "Standard") return false;
+        std::set<std::string> names;
+        std::set<std::uint32_t> handles;
+        bool selected = false;
+        for (const auto& entry : model->m_entries) {
+            if (!names.insert(entry.m_name).second || !handles.insert(entry.m_handle).second) return false;
+            if (entry.m_name == "CTABLESTYLE") selected = entry.m_handle == value->handle;
+        }
+        const auto app = [&data](std::uint32_t handle, const std::string& name) noexcept {
+            return handle == 0x2au && name == "ACAD" && unchangedAppId(data, handle, name);
+        };
+        const auto page = [](std::uint16_t be, std::uint16_t le) noexcept {
+            return be == 45u && le == 0x2d00u;
+        };
+        if (!selected || !dx_legacy_dwg_wire::observeDictionaryEed(dict->second.raw, *model, false, app, page)
+            || !dx_legacy_dwg_wire::dictionaryVariable(*rawVariable, *value)) return false;
+        for (const auto* source : {&dict->second.raw, rawVariable}) {
+            for (std::size_t size = 0; size < source->m_rawBytes.size(); ++size) {
+                auto damaged = *source;
+                damaged.m_rawBytes.resize(size);
+                damaged.m_objectSize = static_cast<std::uint32_t>(size);
+                const bool accepted = source == &dict->second.raw
+                    ? dx_legacy_dwg_wire::observeDictionaryEed(damaged, *model, false, app, page)
+                    : dx_legacy_dwg_wire::dictionaryVariable(damaged, *value);
+                if (accepted) return false;
+            }
+        }
+        return dx_legacy_dwg_wire::observeDictionaryEed(dict->second.raw, *model, false, app, page)
+            && dx_legacy_dwg_wire::dictionaryVariable(*rawVariable, *value);
     }
 
     // Only selected ODA-produced source frames, not an output qualification.

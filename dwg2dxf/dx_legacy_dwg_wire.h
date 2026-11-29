@@ -327,6 +327,41 @@ inline bool dictionary(const DRW_UnsupportedObject& raw,
         [](std::uint16_t, std::uint16_t) noexcept { return false; }, mlineOwner);
 }
 
+// Selected R13/R14 ASCII DICTIONARYVAR source only. Caller binds the class,
+// dictionary entry, value meaning, source generation and output separately.
+inline bool dictionaryVariable(const DRW_UnsupportedObject& raw,
+                               const DRW_DictionaryVar& model) noexcept {
+    const auto size = raw.m_rawBytes.size();
+    const bool common = drwDwgCommonLinkEvidenceValidated(raw.m_commonLinkEvidence);
+    if (raw.m_objectType < 500 || raw.m_objectType > std::numeric_limits<std::uint16_t>::max()
+        || !supported(raw.m_version) || raw.m_handle != model.handle || raw.m_isEntity
+        || raw.m_objectSize != size || size > 4096u || raw.m_bodyBitSize != 0u || raw.m_hasDataStorage
+        || raw.m_commonHandleDataValidated != common
+        || (!common && raw.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Unknown)
+        || (common && (!metadata(raw, model.handle, raw.m_objectType, size)
+            || raw.m_parentHandle != model.parentHandle || raw.m_numReactors != 1
+            || raw.m_reactorHandles != model.reactorHandles))
+        || !raw.m_isCustomClass || !raw.m_hasClassDefinition || raw.m_recordName != "DICTIONARYVAR"
+        || raw.m_className != "AcDbDictionaryVar"
+        || model.tType != DRW::DICTIONARYVAR || !model.handle || model.handle == DRW::NoHandle
+        || !model.parentHandle || model.parentHandle == DRW::NoHandle || model.parentHandle == model.handle
+        || !model.name.empty() || model.flags != 0u || model.m_schema != 0
+        || model.m_value.empty() || model.m_value.size() > 255u
+        || !std::all_of(model.m_value.begin(), model.m_value.end(),
+                        [](unsigned char c) { return c > 0u && c < 128u; })
+        || model.reactorCount() != 1 || model.reactorHandles.size() != 1u
+        || model.reactorHandles[0] != model.parentHandle || model.xDictHandle != 0u
+        || !model.hasDwgCommonLinkTail() || model.hasDataStorageBinaryData()
+        || !model.appData.empty() || !model.extData.empty()
+        || !model.pendingAppIdResolutions.empty() || !model.pendingLayerRefResolutions.empty()) return false;
+    Bits bits{raw.m_rawBytes.data(), 0u, static_cast<std::uint32_t>(size * 8u)};
+    std::uint32_t end = 0u;
+    return frameStart(bits, raw.m_version, static_cast<std::uint32_t>(raw.m_objectType),
+        model.handle, 1u, [](Bits& source) noexcept { return source.shortValue() == 0u && source.good; }, end)
+        && bits.take(8u) == 0u && text(bits, model.m_value) && bits.pos == end
+        && commonTail(bits, model.handle, model.parentHandle, model.reactorHandles, 0u) && padding(bits);
+}
+
 template<class TableRecord>
 bool symbolResourceBase(DRW::Version version, const std::vector<std::uint8_t>& bytes,
                         const TableRecord& model) noexcept {
