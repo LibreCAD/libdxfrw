@@ -403,5 +403,12 @@
     "scope": "A separately opted-in R13/R14 custom XRECORD class ticket now participates in the same reader-delivery batch. Its matched raw/typed wire observation is joined to the selected TABLESTYLE extension dictionary by the dictionary entry, XRECORD owner and reactor. The existing selected TABLESTYLE and CELLSTYLEMAP reciprocal links remain checked.",
     "validation": "From-scratch R13/R14 CRC-framed four-node controls cover both delivery orders, independent XRECORD opt-out, cross-read substitution, tampered source frame, duplicate staging, allocation failure, reset and corrected retry. Both ODA-produced source files join all four live tickets and callbacks; log SHA-256 08979ae46570231a3ef4b376d01bdb3d743e037cceca17ab816c8f539739648c with matching test executable SHA-256 78b6def57c10047d7747bbe92b395268b205ba3c809da600c6a7243c7b82a79a. Eight focused table/observer/lease tests pass, log SHA-256 5bd5251113338dc3c86b4f186430cf6cec3c444269be8baaaf80fe2462458809. AddressSanitizer generated and live R13 checks pass, log SHA-256 c8431d8c35e9c216836aab7a95ba6e5bad59833057163cce9cab2f589307fcbb.",
     "limits": "The four-node proof is bounded source evidence only. TABLESTYLE dictionary membership, STYLE/LTYPE resources, whole-source closure, output and native semantics remain open. No DWG/DXF fixture committed."
+  },
+  "sharedTableTicketFrameMatch20261129": {
+    "codecCommit": "63dbd8334",
+    "implementationDigestSha256": "fff1ab2b0bda4d84436229c16742c2bba31422ee9c4f5c3df7864bf540d3ffcb",
+    "scope": "The four legacy TABLESTYLE, dictionary, CELLSTYLEMAP and XRECORD paths share one ticket-to-raw identity and exact frame comparison; version-specific and object-specific validators remain separate. This removes repeated checks without changing output eligibility.",
+    "validation": "Eight focused observer/reader/batch tests pass, log SHA-256 e8ff939700b3c796cd57d9bb5b75665bbd878a23d136046833cc5a6c06219147. The selected ODA R13/R14 live source joins still pass, log SHA-256 08979ae46570231a3ef4b376d01bdb3d743e037cceca17ab816c8f539739648c. AddressSanitizer generated and live R13 checks pass, log SHA-256 c8431d8c35e9c216836aab7a95ba6e5bad59833057163cce9cab2f589307fcbb.",
+    "limits": "This is source matching only; graph membership, resource targets, output and native behavior remain open."
   }
 }
