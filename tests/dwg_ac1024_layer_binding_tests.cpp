@@ -3,16 +3,39 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgreader18.h"
+#include "intern/dwgobjectframe.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <string>
+#include <stdexcept>
+
+namespace {
+long captureAllocationCountdown = -1;
+bool captureAllocationFailed = false;
+}
+void* operator new(std::size_t size) {
+    if (captureAllocationCountdown >= 0 && captureAllocationCountdown-- == 0) {
+        captureAllocationCountdown = -1;
+        captureAllocationFailed = true;
+        throw std::bad_alloc();
+    }
+    if (void* p = std::malloc(size == 0u ? 1u : size)) return p;
+    throw std::bad_alloc();
+}
+void* operator new[](std::size_t size) { return ::operator new(size); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
 
 class DwgWriteFailureTestAccess {
 public:
@@ -23,6 +46,71 @@ public:
     static void armAfterSelectedPlanarLineFrame(dwgRW& writer) {
         writer.setDwgWriteFailurePointForTest(
             dwgRW::DwgWriteFailurePoint::AfterSelectedPlanarLineFrame);
+    }
+};
+
+class DwgBlockOwnershipTestAccess {
+public:
+    static std::uint32_t blockHandle(const DRW_Block_Record& record) {
+        return record.block;
+    }
+};
+
+class DwgReadObservationTestAccess {
+public:
+    // Mutate only the CRC-validated BLOCK body after TABLES has been read.
+    // This supplies a deliberately different BLOCK name without a fixture.
+    static bool changeModelBlockName(dwgRW& facade) {
+        auto* reader = dynamic_cast<dwgReader18*>(facade.reader.get());
+        if (!reader || !reader->objData || reader->uncompSize > INT32_MAX) return false;
+        auto record = std::find_if(reader->blockRecordmap.begin(), reader->blockRecordmap.end(),
+            [](const auto& item) { return item.second && item.second->name == "*Model_Space"; });
+        if (record == reader->blockRecordmap.end()) return false;
+        const auto handle = DwgBlockOwnershipTestAccess::blockHandle(*record->second);
+        const auto object = reader->ObjectMap.find(handle);
+        if (object == reader->ObjectMap.end()) return false;
+        dwgBuffer data(reader->objData.get(), reader->uncompSize);
+        DwgObjectFrame frame;
+        if (!frame.readAt(data, DRW::AC1024, object->second.loc)) return false;
+        dwgBuffer type(frame.body().data(), frame.body().size());
+        if (type.getObjType(DRW::AC1024) != dwgType::BLOCK || !type.isGood()) return false;
+        const std::string before = "*Model_Space", after = "*model_Space";
+        auto bit = [](const std::vector<std::uint8_t>& bytes, std::size_t n) {
+            return (bytes[n / 8u] >> (7u - n % 8u)) & 1u;
+        };
+        std::vector<std::uint8_t> pattern;
+        for (unsigned char c : before) { pattern.push_back(c); pattern.push_back(0); }
+        std::size_t found = 0u, matches = 0u;
+        for (std::size_t pos = 0; pos + pattern.size() * 8u <= frame.body().size() * 8u; ++pos) {
+            bool same = true;
+            for (std::size_t i = 0; i < pattern.size() * 8u && same; ++i)
+                same = bit(frame.body(), pos + i) == bit(pattern, i);
+            if (same) { found = pos; ++matches; }
+        }
+        if (matches != 1u || !data.setPosition(object->second.loc)) return false;
+        if (data.getModularShort() != static_cast<std::int32_t>(frame.body().size())) return false;
+        (void)data.getUModularChar();
+        if (!data.isGood() || data.getBitPos() != 0) return false;
+        const auto bodyOffset = data.getPosition();
+        const auto end = bodyOffset + frame.body().size();
+        if (end + 2u > reader->uncompSize) return false;
+        for (std::size_t i = 0; i < 8u; ++i) {
+            const std::size_t dst = static_cast<std::size_t>(bodyOffset) * 8u + found + 16u + i;
+            const auto mask = static_cast<std::uint8_t>(1u << (7u - dst % 8u));
+            if ((static_cast<unsigned char>(after[1]) >> (7u - i)) & 1u)
+                reader->objData[dst / 8u] |= mask;
+            else
+                reader->objData[dst / 8u] &= static_cast<std::uint8_t>(~mask);
+        }
+        const auto crc = data.crc8(0xC0C1, object->second.loc, static_cast<std::int32_t>(end));
+        reader->objData[end] = static_cast<std::uint8_t>(crc);
+        reader->objData[end + 1u] = static_cast<std::uint8_t>(crc >> 8);
+        DwgObjectFrame check;
+        if (!check.readAt(data, DRW::AC1024, object->second.loc)) return false;
+        for (std::size_t i = 0; i < 8u; ++i)
+            if (bit(check.body(), found + 16u + i) !=
+                ((static_cast<unsigned char>(after[1]) >> (7u - i)) & 1u)) return false;
+        return true;
     }
 };
 
@@ -207,6 +295,7 @@ public:
     }
     bool failAfterEmptyGroupFrame{false};
     bool failAfterPlanarLineFrame{false};
+    int lineCount{1};
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
     void dwgDefaultPlotStyleGraphPlanned(std::uint32_t, std::uint32_t placeholder) override {
@@ -312,7 +401,11 @@ public:
         DRW_Line line;
         line.basePoint = {1., 2., 0.};
         line.secPoint = {4., 5., 0.};
-        lineWritten_ = output_.writeLine(&line);
+        lineWritten_ = true;
+        for (int i = 0; i < lineCount; ++i) {
+            line.handle = 0u;
+            lineWritten_ = output_.writeLine(&line) && lineWritten_;
+        }
     }
     void writeObjects() override {
         ++objectCalls;
@@ -712,6 +805,183 @@ static bool checkOutput(const std::filesystem::path& input,
     raw = savedRaw; writer.mutate = false;
     return write() && DxIfaceStandardDwgCaptureTestAccess::outputInspected(writer) && verify();
 }
+class PlanarCapture final : public LC3CompatCheck,
+                            public DRW_DwgAc1024PlanarSourceHandler {
+public:
+    bool enabled{true};
+    bool throwOnLine{false};
+    int throwAtSource{0};
+    bool throwInSelector{false};
+    bool throwInWants{false};
+    bool throwInEnd{false};
+    bool failCaptureAllocation{false};
+    bool lineOnly{false};
+    bool mutateModelName{false};
+    bool mutationWorked{false};
+    bool sawOriginalName{false};
+    dwgRW* facade{nullptr};
+    int lineCallbacks{0};
+    int sourceCalls{0};
+    int lineSources{0};
+    int blockSources{0};
+    int endCalls{0};
+    bool complete{false};
+    bool valid{true};
+    std::map<std::uint32_t, std::string> publishedBlockNames;
+    bool wantsDwgAc1024PlanarSource() const override {
+        if (throwInWants) throw std::runtime_error("opt-in failure");
+        return enabled;
+    }
+    bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,
+                                     std::uint32_t) const override {
+        if (throwInSelector) throw std::runtime_error("selection failure");
+        if (failCaptureAllocation && kind == DRW_DwgAc1024PlanarSource::Kind::Line)
+            captureAllocationCountdown = 0;
+        return !lineOnly || kind == DRW_DwgAc1024PlanarSource::Kind::Line;
+    }
+    void addHeader(const DRW_Header*) override {
+        if (mutateModelName && facade)
+            mutationWorked = DwgReadObservationTestAccess::changeModelBlockName(*facade);
+    }
+    void addLine(const DRW_Line&) override {
+        ++lineCallbacks;
+        if (throwOnLine) throw std::runtime_error("abort line transaction");
+    }
+    void addBlockRecord(const DRW_Block_Record& record) override {
+        publishedBlockNames[record.handle] = record.name;
+    }
+    void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source) override {
+        ++sourceCalls;
+        if (sourceCalls == throwAtSource) throw std::runtime_error("observer failure");
+        valid = valid && source.body && !source.body->empty() && source.handle != 0u
+            && source.offsetSpace == DRW_DwgFrameOffsetSpace::DecodedBuffer;
+        if (source.kind == DRW_DwgAc1024PlanarSource::Kind::Line) {
+            ++lineSources;
+            valid = valid && source.line && !source.blockRecord
+                && source.line->handle == source.handle && lineCallbacks > 0;
+        } else {
+            ++blockSources;
+            valid = valid && source.blockRecord && !source.line
+                && source.blockRecord->handle == source.handle
+                && publishedBlockNames.count(source.handle) == 1u
+                && !source.blockRecord->name.empty();
+            if (mutateModelName && source.blockRecord->name == "*Model_Space") {
+                sawOriginalName = publishedBlockNames[source.handle] == "*model_Space";
+            }
+        }
+    }
+    void endDwgAc1024PlanarSource(bool value) override {
+        ++endCalls;
+        complete = value;
+        if (throwInEnd) throw std::runtime_error("completion failure");
+    }
+};
+
+static bool checkPlanarCapture(const std::filesystem::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
+    if (bytes.empty()) return false;
+    dwgRW reader(path.string().c_str());
+    PlanarCapture capture;
+    capture.facade = &reader;
+    struct Trace {
+        PlanarCapture& capture;
+        int stage{0};
+        bool success{false};
+        ~Trace() { if (!success) std::cerr << "planar capture failed at " << stage
+            << " end=" << capture.endCalls << " complete=" << capture.complete
+            << " valid=" << capture.valid << " source=" << capture.sourceCalls
+            << " lines=" << capture.lineSources << " blocks=" << capture.blockSources
+            << " mutation=" << capture.mutationWorked << "/" << capture.sawOriginalName << '\n'; }
+    } trace{capture};
+    auto read = [&] { return reader.readBuffer(bytes.data(), bytes.size(), &capture, false); };
+    trace.stage = 1;
+    if (!read() || !capture.complete || !capture.valid || capture.endCalls != 1
+        || capture.lineSources != 1 || capture.blockSources == 0) return false;
+    const int previousSources = capture.sourceCalls;
+    trace.stage = 2;
+    if (reader.readBuffer(nullptr, 0, &capture, false) || capture.complete
+        || capture.endCalls != 2 || capture.sourceCalls != previousSources) return false;
+    trace.stage = 3;
+    if (!read() || !capture.complete || capture.endCalls != 3) return false;
+    trace.stage = 4;
+    capture.enabled = false;
+    const int beforeOptOut = capture.sourceCalls;
+    if (!read() || capture.sourceCalls != beforeOptOut || capture.endCalls != 3) return false;
+    capture.enabled = true;
+    capture.throwAtSource = capture.sourceCalls + 2;
+    trace.stage = 5;
+    if (!read() || capture.complete || capture.endCalls != 4) return false;
+    capture.throwAtSource = 0;
+    trace.stage = 6;
+    if (!read() || !capture.complete || capture.endCalls != 5) return false;
+    const int beforeAbort = capture.sourceCalls;
+    capture.throwOnLine = true;
+    trace.stage = 7;
+    if (read() || capture.complete || capture.sourceCalls != beforeAbort
+        || capture.endCalls != 6) return false;
+    capture.throwOnLine = false;
+    trace.stage = 8;
+    if (!read() || !capture.complete || capture.endCalls != 7) return false;
+    capture.throwInSelector = true;
+    trace.stage = 9;
+    if (!read() || capture.complete || capture.endCalls != 8) return false;
+    capture.throwInSelector = false;
+    capture.lineOnly = true;
+    const int oldBlocks = capture.blockSources;
+    const int oldLines = capture.lineSources;
+    trace.stage = 10;
+    if (!read() || !capture.complete || capture.endCalls != 9
+        || capture.blockSources != oldBlocks || capture.lineSources != oldLines + 1) return false;
+    capture.failCaptureAllocation = true;
+    trace.stage = 11;
+    if (!read() || !captureAllocationFailed || capture.complete || capture.endCalls != 10)
+        return false;
+    capture.failCaptureAllocation = false;
+    trace.stage = 12;
+    if (!read() || !capture.complete || capture.endCalls != 11) return false;
+    capture.lineOnly = false;
+    capture.mutateModelName = true;
+    trace.stage = 13;
+    const bool mutationRead = read();
+    if (!mutationRead || !capture.complete) std::cerr << "mutation read=" << mutationRead
+        << " error=" << reader.getError() << " entity=" << reader.getEntityParseFailures()
+        << " object=" << reader.getObjectParseFailures() << '\n';
+    trace.success = mutationRead && capture.complete && capture.endCalls == 12
+        && capture.mutationWorked && capture.sawOriginalName;
+    if (!trace.success) return false;
+    capture.mutateModelName = false;
+    capture.throwInWants = true;
+    trace.stage = 14;
+    trace.success = read() && !capture.complete && capture.endCalls == 13;
+    if (!trace.success) return false;
+    capture.throwInWants = false;
+    capture.throwInEnd = true;
+    trace.stage = 15;
+    trace.success = read() && capture.endCalls == 14;
+    if (!trace.success) return false;
+    capture.throwInEnd = false;
+    trace.stage = 16;
+    trace.success = read() && capture.complete && capture.endCalls == 15;
+    if (!trace.success) return false;
+    PlanarCapture missing;
+    dwgRW missingReader((path.string() + ".missing").c_str());
+    trace.stage = 17;
+    trace.success = !missingReader.read(&missing, false) && missing.endCalls == 1
+        && !missing.complete && missing.sourceCalls == 0;
+    return trace.success;
+}
+
+static bool checkPlanarQuota(const std::filesystem::path& path) {
+    dwgRW reader(path.string().c_str());
+    PlanarCapture capture;
+    if (!reader.read(&capture, false) || capture.complete || capture.sourceCalls != 0
+        || capture.endCalls != 1 || capture.lineCallbacks != 17) return false;
+    capture.lineOnly = false;
+    capture.enabled = false;
+    return reader.read(&capture, false) && capture.endCalls == 1;
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--physical")
         return checkFile(argv[2], true) ? 0 : 1;
@@ -829,7 +1099,11 @@ int main(int argc, char** argv) {
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !reactorAuthor.added || !reactorAuthor.registered_ || !reactorAuthor.objects_ || !reactorAuthor.lineWritten_
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
-        || !checkOutput(reactorPath, binaryPath, true, 1u, true)) return 1;
+        || !checkOutput(reactorPath, binaryPath, true, 1u, true)
+        || !checkPlanarCapture(reactorPath)) return 1;
+    reactorAuthor.lineCount = 17;
+    if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
+        || !checkPlanarQuota(reactorPath)) return 1;
     if (keep) std::cout << "AC1024_OUTPUT " << scratch.string() << '\n';
     return 0;
 }

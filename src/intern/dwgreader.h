@@ -1243,6 +1243,22 @@ private:
   void deliverVerifiedXRecord(DRW_Interface& target) noexcept;
   void deliverVerifiedTableCandidates(DRW_Interface& target) noexcept;
   void deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept;
+  struct PlanarSourcePending {
+    DRW_DwgAc1024PlanarSource::Kind kind;
+    DwgSourceFrameId source;
+    std::uint32_t bodyBitSize{0};
+    std::vector<std::uint8_t> body;
+    std::unique_ptr<DRW_Line> line;
+    std::unique_ptr<DRW_Block_Record> blockRecord;
+  };
+  DRW_DwgAc1024PlanarSourceHandler *m_planarSourceSink{nullptr};
+  std::vector<PlanarSourcePending> m_planarSources;
+  bool m_planarSourceFailed{false};
+  void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,
+                         const DRW_Line &line) noexcept;
+  void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,
+                         const DRW_Block_Record &record) noexcept;
+  void deliverPlanarSources(bool readSucceeded) noexcept;
   struct VerifiedXRecordPending {
     DRW::Version version{DRW::UNKNOWNV};
     std::uint32_t handle{0u}, offset{0u};

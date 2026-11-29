@@ -18,6 +18,7 @@
 #define LIBDXFRW_HAS_BLOCK_RECORD_CALLBACK 1
 #define LIBDXFRW_HAS_EXPERIMENTAL_EMPTY_NAMED_SORTENTS 1
 #define LIBDXFRW_HAS_DWG_AC1024_LAYER_SOURCE 1
+#define LIBDXFRW_HAS_DWG_AC1024_PLANAR_SOURCE 1
 
 // Preserve a caller's X11 None macro while declaring all header enums.
 #if defined(None)
@@ -1122,6 +1123,52 @@ public:
   virtual ~DRW_DwgAc1024LayerSourceHandler() = default;
   virtual void addDwgAc1024LayerSource(
       const DRW_DwgAc1024LayerSource& source) noexcept = 0;
+};
+
+//! Borrowed AC1024 source evidence. Pointers are valid only during the
+//! callback; a typed parse and frame capture do not prove graph closure or
+//! complete interpretation of the wire payload.
+struct DRW_DwgAc1024PlanarSource {
+  enum class Kind : std::uint8_t { Line, BlockRecord };
+  Kind kind;
+  std::uint32_t handle;
+  std::uint32_t offset;
+  std::uint64_t ordinal;
+  DRW_DwgFrameOffsetSpace offsetSpace;
+  std::uint32_t bodyBitSize;
+  const std::vector<std::uint8_t> *body;
+  const DRW_Line *line;
+  const DRW_Block_Record *blockRecord;
+};
+
+//! Separate optional facet: no DRW_Interface vtable changes. Select only
+//! records needed by the consumer. Evidence is delivered after a successful
+//! whole read; false completion means some selected evidence was unavailable,
+//! rolled back, exceeded the bounded capture, or a callback threw. A callback
+//! may already have run when a later callback fails: stage consumer changes
+//! until end(true), and discard them on end(false). Neither completion nor
+//! delivery establishes independent semantic support. bodyBitSize is the
+//! R2010+ handle-stream bit count used by the DWG parser.
+//! Selection is queried only for records reached during the read; consumers
+//! must compare delivered identities and counts with their own expectations.
+//! An opt-out read receives no source callbacks or terminator; consumers must
+//! clear prior import state themselves before every read, including opt-outs.
+//! Exceptions from observers are isolated from decoding; a throwing end
+//! callback cannot itself be guaranteed notification of its own failure.
+//! The current bounded profile admits at most 16 frames, each at most 4096
+//! bytes. It excludes EED, reactors, proxy graphics and block previews, and
+//! limits copied names and handle lists; encountering a selected record
+//! outside these limits yields end(false).
+class DRW_DwgAc1024PlanarSourceHandler {
+public:
+  virtual ~DRW_DwgAc1024PlanarSourceHandler() = default;
+  virtual bool wantsDwgAc1024PlanarSource() const { return false; }
+  virtual bool selectDwgAc1024PlanarSource(
+      DRW_DwgAc1024PlanarSource::Kind, std::uint32_t) const {
+    return false;
+  }
+  virtual void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource &) {}
+  virtual void endDwgAc1024PlanarSource(bool) {}
 };
 
 //! Explicit experimental DXF extension for preserving empty named-block

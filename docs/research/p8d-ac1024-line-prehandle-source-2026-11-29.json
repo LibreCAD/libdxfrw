@@ -121,5 +121,14 @@
     "observed": "No +23 missing span; data/handle boundary 41.1 bytes; zero thickness/default extrusion, original endpoints and common flags; frame CRC 9969 verified and following objects decoded.",
     "normalizedLineComparison": "From LibreDWG JSON select the only LINE and remove only size and bitsize; sorted compact JSON is identical before and after, SHA-256 b8ae7f5b9e48b044b4854f6dd2c9461f940927b9925f6d8006fb4c33ee14154d.",
     "scope": "Only AC1024 one-byte-self modelspace LINE with the independently walked 328-bit planar data shape, no EED/reactors/proxy, no strings, typed-null xdictionary and witnessed layer/ltype handle roles. No claim on other entities, versions, geometry encodings or consumers."
+  },
+  "boundedCaptureEvidence": {
+    "scope": "An opt-in facet stages bounded AC1024 LINE and pre-normalization BLOCK_RECORD source evidence, joins it to uniquely committed frame-ledger identities and delivers borrowed views only after successful read. It leaves the existing DRW_Interface vtable and ordinary opt-out callbacks unchanged.",
+    "validation": "Focused generated source controls cover LINE/BLOCK_RECORD evidence, opt-out, selection and observer exceptions, invalid input, missing file, allocation/quota failure and corrected retry. A CRC-rechecked case-only BLOCK name mutation proves the facet retains the original BLOCK_RECORD name while the ordinary callback sees the normalized BLOCK name.",
+    "limits": [
+      "Capture and ledger correlation do not classify all source bits or prove geometry, names, graph closure or output semantics.",
+      "Consumers must stage deliveries until successful completion, discard incomplete captures, reset every read and verify their own expected identities/count.",
+      "No fixture files were committed."
+    ]
   }
 }

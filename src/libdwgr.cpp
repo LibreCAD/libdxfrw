@@ -1175,6 +1175,34 @@ bool dwgRW::testReader(){
     return isOk;
 }
 
+namespace {
+// Covers failures before a version-specific reader exists, as well as an
+// exception leaving readInstalledReader. Observer failures never affect read.
+class PlanarSourceReadScope {
+public:
+    explicit PlanarSourceReadScope(DRW_Interface *iface) noexcept {
+        auto *candidate = dynamic_cast<DRW_DwgAc1024PlanarSourceHandler *>(iface);
+        if (!candidate) return;
+        try {
+            if (candidate->wantsDwgAc1024PlanarSource()) sink_ = candidate;
+        } catch (...) { sink_ = candidate; failed_ = true; }
+    }
+    ~PlanarSourceReadScope() {
+        if (sink_ && !finished_) {
+            try { sink_->endDwgAc1024PlanarSource(false); } catch (...) {}
+        }
+    }
+    DRW_DwgAc1024PlanarSourceHandler *sink() const noexcept {
+        return failed_ ? nullptr : sink_;
+    }
+    void finished() noexcept { if (!failed_) finished_ = true; }
+private:
+    DRW_DwgAc1024PlanarSourceHandler *sink_{nullptr};
+    bool failed_{false};
+    bool finished_{false};
+};
+}
+
 /*start reading dwg file header and, if can read it, continue reading all*/
 bool dwgRW::read(DRW_Interface *interface_, bool ext){
     WholeOperationScope operation(*this);
@@ -1194,6 +1222,7 @@ bool dwgRW::read(DRW_Interface *interface_, bool ext){
         recordOperationDiagnosticForError(error);
         return false;
     }
+    PlanarSourceReadScope planarScope(interface_);
 
 //testReader();return false;
 
@@ -1202,7 +1231,9 @@ bool dwgRW::read(DRW_Interface *interface_, bool ext){
     if (!isOk)
         return false;
 
+    reader->m_planarSourceSink = planarScope.sink();
     isOk = readInstalledReader();
+    planarScope.finished();
     filestr.close();
 
     return isOk;
@@ -1221,6 +1252,7 @@ bool dwgRW::readBuffer(const std::uint8_t *data, std::uint64_t size,
     iface = interface_;
     resetReadDiagnostics();
 
+    PlanarSourceReadScope planarScope(interface_);
     if (data == nullptr || size < 6 || interface_ == nullptr) {
         error = DRW::BAD_UNKNOWN;
         recordOperationDiagnosticForError(error);
@@ -1232,7 +1264,10 @@ bool dwgRW::readBuffer(const std::uint8_t *data, std::uint64_t size,
     if (!openBuffer(std::move(buffer)))
         return false;
 
-    return readInstalledReader();
+    reader->m_planarSourceSink = planarScope.sink();
+    const bool isOk = readInstalledReader();
+    planarScope.finished();
+    return isOk;
 }
 
 bool dwgRW::readInstalledReader() {
@@ -1262,6 +1297,7 @@ bool dwgRW::readInstalledReader() {
         reader->deliverVerifiedTableCandidates(*iface);
         reader->deliverVerifiedTableCacheSources(*iface);
     }
+    reader->deliverPlanarSources(isOk && error == DRW::BAD_NONE);
     reader.reset();
     return isOk;
 }

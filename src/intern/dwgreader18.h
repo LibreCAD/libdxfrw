@@ -44,6 +44,7 @@ static const int DRW_magicNumEnd18[] = {
     0xd0, 0x57, 0x68, 0x76};
 
 class dwgReader18 : public dwgReader {
+    friend class DwgReadObservationTestAccess;
 public:
     dwgReader18(std::unique_ptr<dwgBuffer> buffer, dwgRW *p)
         : dwgReader(std::move(buffer), p) {}

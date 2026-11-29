@@ -8962,6 +8962,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                                     links.extensionDictionaryFlag(),
                                     links.hasDataStorageBinaryData());
     record->setDwgCommonLinkTailValidated(true);
+    if (version == DRW::AC1024 && m_planarSourceSink &&
+        descriptor.recordType == DRW::DwgBlockRecordObjectType) {
+      if (const auto *block = dynamic_cast<const DRW_Block_Record *>(record.get()))
+        stagePlanarSource(object, frame, *block);
+      else
+        m_planarSourceFailed = true;
+    }
     if (version == DRW::AC1024
         && descriptor.recordType == DRW::DwgAppIdObjectType
         && parent != nullptr && parent->iface != nullptr) {
@@ -12950,6 +12957,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::LINE: {
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
+          stagePlanarSource(obj, frame, e);
           output.appendValue(e, &DRW_Interface::addLine);
         }
         break;
@@ -14357,6 +14365,113 @@ void dwgReader::deliverVerifiedTableCandidates(DRW_Interface& target) noexcept {
         item.ltypeModel.get(),item.styleModel.get(),batch);
     sink->verifiedTableCandidate(ticket);
   }
+}
+
+void dwgReader::stagePlanarSource(const objHandle &object,
+                                  const DwgObjectFrame &frame,
+                                  const DRW_Line &line) noexcept {
+  if (!m_planarSourceSink || version != DRW::AC1024) return;
+  try {
+    const auto kind = DRW_DwgAc1024PlanarSource::Kind::Line;
+    if (!m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle)) return;
+    const bool duplicate = std::any_of(m_planarSources.cbegin(), m_planarSources.cend(),
+        [&](const PlanarSourcePending &item) { return item.source.handle == object.handle; });
+    // These per-field caps also bound all model allocations before copying;
+    // at most sixteen snapshots (including their frames) are retained.
+    if (duplicate || m_planarSources.size() >= 16u || frame.body().size() > 4096u ||
+        frame.offset() != object.loc || line.handle != object.handle ||
+        object.sourceOffsetSpace == DRW_DwgFrameOffsetSpace::Unknown ||
+        line.layer.size() > 256u || line.lineType.size() > 256u ||
+        line.colorName.size() > 256u || !line.extData.empty() ||
+        !line.appData.empty() || !line.reactorHandles.empty() ||
+        !line.proxyGraphics.empty() || !line.pendingAppIdResolutions.empty() ||
+        line.proxyGraphicsProvenance().sourceCodePage.size() > 256u ||
+        line.m_dxfRetainedStringLease || line.curr ||
+        !line.pendingLayerRefResolutions.empty() ||
+        !line.dwgEedAppIdWriteRefs.empty() || !line.dwgEedLayerWriteRefs.empty() ||
+        !line.dataStorageHandleKey.empty() || !line.dataStorageData.empty() ||
+        !line.dataStoragePayloadMarkerSection.empty()) {
+      m_planarSourceFailed = true;
+      return;
+    }
+    PlanarSourcePending item;
+    item.kind = kind;
+    item.source = sourceFrameId(object);
+    item.bodyBitSize = frame.bodyBitSize();
+    item.body = frame.body();
+    item.line = std::make_unique<DRW_Line>(line);
+    m_planarSources.push_back(std::move(item));
+  } catch (...) { m_planarSourceFailed = true; }
+}
+
+void dwgReader::stagePlanarSource(const objHandle &object,
+                                  const DwgObjectFrame &frame,
+                                  const DRW_Block_Record &record) noexcept {
+  if (!m_planarSourceSink || version != DRW::AC1024) return;
+  try {
+    const auto kind = DRW_DwgAc1024PlanarSource::Kind::BlockRecord;
+    if (!m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle)) return;
+    const bool boundedSpans = record.m_dwgHandleFieldSpans.size() <= 64u &&
+        std::all_of(record.m_dwgHandleFieldSpans.begin(), record.m_dwgHandleFieldSpans.end(),
+                    [](const DRW_DwgSubrecordRange &span) { return span.m_name.size() <= 64u; });
+    const bool duplicate = std::any_of(m_planarSources.cbegin(), m_planarSources.cend(),
+        [&](const PlanarSourcePending &item) { return item.source.handle == object.handle; });
+    if (duplicate || m_planarSources.size() >= 16u || frame.body().size() > 4096u ||
+        frame.offset() != object.loc || record.handle != object.handle ||
+        object.sourceOffsetSpace == DRW_DwgFrameOffsetSpace::Unknown ||
+        record.name.size() > 256u || record.xrefPath.size() > 256u ||
+        record.description.size() > 256u || !record.previewData.empty() ||
+        !record.extData.empty() || !record.appData.empty() ||
+        !record.reactorHandles.empty() || record.m_dxfRetainedStringLease || record.curr ||
+        !record.pendingAppIdResolutions.empty() ||
+        !record.pendingLayerRefResolutions.empty() || record.entMap.size() > 64u ||
+        record.insertHandles.size() > 64u || !boundedSpans) {
+      m_planarSourceFailed = true;
+      return;
+    }
+    PlanarSourcePending item;
+    item.kind = kind;
+    item.source = sourceFrameId(object);
+    item.bodyBitSize = frame.bodyBitSize();
+    item.body = frame.body();
+    item.blockRecord = std::make_unique<DRW_Block_Record>(record);
+    m_planarSources.push_back(std::move(item));
+  } catch (...) { m_planarSourceFailed = true; }
+}
+
+void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
+  auto *sink = m_planarSourceSink;
+  if (!sink) return;
+  bool complete = readSucceeded && version == DRW::AC1024 && !m_planarSourceFailed &&
+      m_entityParseFailures == 0u && m_objectParseFailures == 0u &&
+      !m_dwgFrameCoverageIntegrityViolation &&
+      m_dwgFrameCoverageStatus == DRW_DwgFrameCoverageStatus::FinalizedComplete;
+  if (complete) {
+    for (const auto &item : m_planarSources) {
+      const auto index = m_dwgSourceFrameIndexes.find(item.source.handle);
+      if (index == m_dwgSourceFrameIndexes.end() || index->second >= m_dwgSourceFrameLedger.size()) {
+        complete = false; break;
+      }
+      const auto &entry = m_dwgSourceFrameLedger[index->second];
+      if (entry.m_sourceOffset != item.source.offset ||
+          entry.m_sourceMapOrdinal != item.source.ordinal ||
+          entry.m_sourceOffsetSpace != item.source.offsetSpace ||
+          entry.m_disposition != DRW_DwgFrameDisposition::Published ||
+          entry.m_publicationCount != 1u) { complete = false; break; }
+    }
+  }
+  if (complete) {
+    try {
+      for (const auto &item : m_planarSources) {
+        const DRW_DwgAc1024PlanarSource source{item.kind, item.source.handle,
+            item.source.offset, item.source.ordinal, item.source.offsetSpace,
+            item.bodyBitSize, &item.body, item.line.get(), item.blockRecord.get()};
+        sink->addDwgAc1024PlanarSource(source);
+      }
+    } catch (...) { complete = false; }
+  }
+  try { sink->endDwgAc1024PlanarSource(complete); } catch (...) {}
+  m_planarSourceSink = nullptr;
 }
 
 void dwgReader::deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept {
