@@ -1313,6 +1313,7 @@ tools/research/P4D_LAYOUT_REOPEN_README.md
 tools/research/P5D_AC1024_TABLE_WITNESS_README.md
 tools/research/P5H_VIEWPORT_SHADEPLOT_WITNESS_README.md
 tools/research/P6A_IMAGEDEF_WITNESS_README.md
+tools/research/P8D_XDATA_SCALE_WITNESS.md
 tools/research/ac1012_acadrust_pair.rs
 tools/research/ac1014_acadrust_rooted_line.rs
 tools/research/ac1021_field_handle_resolution_probe.cs
@@ -1465,6 +1466,8 @@ tools/research/p6_ac1032_tablecontent_byte_span.py
 tools/research/p6_ac1032_tablecontent_graph_capture.cpp
 tools/research/p6a_imagedef_witness.cs
 tools/research/p6a_imagedef_witness.csproj
+tools/research/p8d_xdata_scale_witness.cs
+tools/research/p8d_xdata_scale_witness.csproj
 tools/research/package_ac1012_dictionary_witness.py
 tools/research/package_ac1012_populated_pair.py
 tools/research/probe_ac1024_layerstates_eed.cpp
