@@ -166,5 +166,12 @@
     "fix": "Refuse the typed DXF path for a retained DWG raw MATERIAL summary until a separately qualified complete output path exists. Existing raw DXF replay remains selected by its own path.",
     "validation": "Bundled tests passed 298 assertions, including refusal, destination preservation and same-filter retry; log SHA-256 a1ed24a7eb52df0d0055003579d6514492d49aece9714e6bdaa70c1b412bf2a0. The shared-codec selection passed 1001 assertions, including the same regression and local ODA source controls; log SHA-256 4d0cfe34440a7ca338c02f12f10b9a0e952a2e3e0e51a82e4ebf9bb930f873d9.",
     "limits": "This preserves the destination rather than qualifying DWG material export. Other versions and source profiles remain subject to their existing gates; no drawing fixture was committed."
+  },
+  "completeConsumerSourceGraphSlice": {
+    "consumerCommit": "41efdba7",
+    "scope": "Require the existing whole-DWG source graph audit to complete before considering the bounded default-material source graph. Reuse a per-material preparation cache across layer, entity and header references; late staged checks must still revalidate live state.",
+    "observation": "The locally generated ODA AC1024 sample has a complete source graph of 174 nodes and 435 edges under the current audit. This is source-side closure only, not proof that all output records or semantics survive. Diagnostic log SHA-256 1ca2d8a4dd8629e1f1c02731646a2c8eecbe36dd7a01856c6ec0ecfbb03c6b65.",
+    "validation": "The focused system selection passed 1009 assertions. An unrelated source publication offset mutation makes the source graph incomplete and preserves the existing destination; restoring it makes the source graph complete again, while output still refuses at the existing carrier gate. Test log SHA-256 0702f031f70bab67865682215b4a085bd8e62ac9bfa2da229fb569814e13e5c9.",
+    "limits": "Graph completeness does not establish staged output graph closure, output field preservation, native semantics or whole-file conversion. No drawing fixture is committed."
   }
 }
