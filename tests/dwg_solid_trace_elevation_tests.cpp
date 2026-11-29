@@ -106,6 +106,35 @@ public:
   std::vector<std::uint8_t> b;if(!frame(w,line.handle,b))return false;
   struct LineProbe:DRW_Line{using DRW_Line::parseDwg;} p;dwgBuffer in(b.data(),b.size());
   if(!p.parseDwg(DRW::AC1021,&in,0u)||!in.isGood()||p.basePoint.x!=10.||p.basePoint.y!=11.||p.secPoint.x!=12.||p.secPoint.y!=13.)return false;
+  // Trace the common prefix physically and corrupt each ENC BL selector in a
+  // real writer frame. The same LINE instance must accept the corrected frame.
+  DRW_Line colored; colored.basePoint={2.,3.,4.}; colored.secPoint={5.,6.,7.};
+  colored.color24=0x1234; colored.transparency=0x03000080;
+  if(!w.encodeEntity(&colored))return false;
+  std::vector<std::uint8_t> colorFrame;if(!frame(w,colored.handle,colorFrame))return false;
+  dwgBuffer walk(colorFrame.data(),colorFrame.size());
+  if(walk.getObjType(DRW::AC1021)!=dwgType::LINE)return false;
+  (void)walk.getRawLong32(); (void)walk.getHandle();
+  if(walk.getBitShort()!=0u||walk.getBit()!=0u)return false;
+  (void)walk.get2Bits();
+  if(walk.getBitLong()!=0)return false;
+  (void)walk.getBit(); // extension-dictionary flag
+  if((walk.getBitShort()&0xA000u)!=0xA000u)return false;
+  const auto rgbBit=walk.getPosition()*8u+walk.getBitPos();
+  if((walk.getBitLong()&0xFFFFFF)!=0x1234)return false;
+  const auto alphaBit=walk.getPosition()*8u+walk.getBitPos();
+  if(walk.getBitLong()!=0x03000080||!walk.isGood())return false;
+  for(const auto bit:{rgbBit,alphaBit}) {
+   auto malformed=colorFrame;
+   for(std::size_t offset=0;offset<2u;++offset)
+    malformed[(bit+offset)/8u]|=static_cast<std::uint8_t>(0x80u>>((bit+offset)%8u));
+   dwgBuffer bad(malformed.data(),malformed.size());
+   if(p.parseDwg(DRW::AC1021,&bad,0u))return false;
+   dwgBuffer retry(colorFrame.data(),colorFrame.size());
+   if(!p.parseDwg(DRW::AC1021,&retry,0u)||!retry.isGood()
+      ||p.basePoint.z!=4.||p.secPoint.z!=7.||p.color24!=0x1234
+      ||p.transparency!=0x03000080)return false;
+  }
   DRW_Trace invalid;invalid.extData.push_back(std::make_shared<DRW_Variant>(1000,"missing appid"));const auto before=w.buffer();
   if(w.encodeEntity(&invalid)||w.buffer()!=before)return false;invalid.extData.clear();return w.encodeEntity(&invalid);
  }

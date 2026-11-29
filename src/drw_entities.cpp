@@ -2098,9 +2098,8 @@ bool readBoundedCmColor(dwgBuffer& buffer, dwgBuffer *stringBuffer,
                         std::uint8_t *outFlags = nullptr,
                         std::uint16_t *outIndex = nullptr) {
     if (tableContentCandidateTrace) {
-        // getCmColor's general BL reader accepts selector 11 as zero. This
-        // candidate must reject that reserved form and color-name fields
-        // before the general decoder can consume or allocate their strings.
+        // Check the bounded candidate and reject color-name fields before
+        // the general decoder can consume or allocate their strings.
         dwgBuffer candidate=buffer.forkIndependent();
         std::uint16_t index=0u;
         std::int32_t rgb=0;

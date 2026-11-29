@@ -7207,6 +7207,32 @@ void testCmColorForegroundProjection(TestContext& t) {
                      + " preserves method and following-field alignment");
     }
 
+    // CMC has a BL after its index in all R2004+ profiles. Exercise the
+    // reserved selector at an unaligned offset and retry with a fresh cursor.
+    for (const DRW::Version version : {DRW::AC1018, DRW::AC1021,
+                                        DRW::AC1024, DRW::AC1027,
+                                        DRW::AC1032}) {
+        dwgBufferW malformed, valid;
+        for (dwgBufferW* out : {&malformed, &valid}) {
+            out->putBit(1u);
+            out->putBitShort(0u);
+        }
+        malformed.put2Bits(3u); // reserved BL selector
+        valid.putBitLong(static_cast<std::int32_t>(0xC3000007u));
+        malformed.putRawChar8(0u);
+        valid.putRawChar8(0u);
+        valid.put3Bits(0b101u);
+        dwgBuffer bad(malformed.data().data(), malformed.data().size());
+        (void)bad.getBit();
+        (void)bad.getCmColor(version);
+        const bool rejected = !bad.isGood();
+        dwgBuffer retry(valid.data().data(), valid.data().size());
+        (void)retry.getBit();
+        const auto color = retry.getCmColor(version);
+        t.expect(rejected && retry.isGood() && color == 7u
+                     && retry.get3Bits() == 0b101u && retry.isGood(),
+                 "CMC reserved BL selector rejects and fresh retry stays aligned");
+    }
 }
 
 void testTransparencyFormatBoundaries(TestContext& t) {
@@ -7344,6 +7370,36 @@ void testEnColorReservedFlagsRefusal(TestContext& t) {
         const std::uint32_t color = input.getEnColor(DRW::AC1024);
         t.expect(!input.isGood() && color == 256u,
                  "ENC reserved color-flag bit refuses before next-field parsing");
+    }
+    for (const DRW::Version version : {DRW::AC1018, DRW::AC1021,
+                                        DRW::AC1024, DRW::AC1027,
+                                        DRW::AC1032}) {
+        for (const bool malformedAlpha : {false, true}) {
+            dwgBufferW malformed, valid;
+            for (dwgBufferW* out : {&malformed, &valid}) {
+                out->putBit(1u);
+                out->putBitShort(0xA007u); // inline RGB and transparency
+                if (malformedAlpha)
+                    out->putBitLong(0x1234);
+            }
+            malformed.put2Bits(3u); // reserved RGB or transparency BL
+            if (!malformedAlpha)
+                valid.putBitLong(0x1234);
+            valid.putBitLong(0x03000080);
+            valid.put3Bits(0b101u);
+            dwgBuffer bad(malformed.data().data(), malformed.data().size());
+            (void)bad.getBit();
+            (void)bad.getEnColor(version);
+            const bool rejected = !bad.isGood();
+            dwgBuffer retry(valid.data().data(), valid.data().size());
+            (void)retry.getBit();
+            const auto color = retry.getEnColor(version);
+            t.expect(rejected && retry.isGood() && color == 7u
+                         && retry.lastEnColorRgb == 0x1234
+                         && retry.lastEnColorAlphaRaw == 0x03000080u
+                         && retry.get3Bits() == 0b101u && retry.isGood(),
+                     "ENC reserved RGB/alpha BL rejects and fresh retry stays aligned");
+        }
     }
 }
 
