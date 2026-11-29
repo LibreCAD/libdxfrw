@@ -2,6 +2,7 @@
 #include "libdwgr.h"
 #include <optional>
 #include "intern/dwg_tablestyle_ac1018_candidate.h"
+#include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <cstdlib>
 #include <fstream>
@@ -81,18 +82,24 @@ bool generated(){auto raw=build();auto model=typed();Result result;if(!DwgTableS
     raw=build();model=typed();fault::active=true;fault::count=0;bool ok=DwgTableStyleAc1018Candidate::inspect(raw,model,result);fault::active=false;auto count=fault::count;if(!ok||!valid(result)||count>32)return false;
     for(std::size_t i=0;i<count;++i){fault::left=static_cast<long>(i);result.handle=8u;ok=DwgTableStyleAc1018Candidate::inspect(raw,model,result);fault::left=-1;if(ok||!clear(result)||raw.m_rawBytes!=original||!DwgTableStyleAc1018Candidate::inspect(raw,model,result))return false;}
     std::cout<<"generated TABLESTYLE controls passed; allocation faults="<<count<<'\n';return true;}
-class LegacyStyleCapture final:public LC3CompatCheck {
+class LegacyStyleCapture final:public LC3CompatCheck,public DwgVerifiedTableCandidateSink {
 public:
+    bool wantsVerifiedLegacyTableStyle() const noexcept override{return true;}
+    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==0x5fu;}
+    void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+        if(typed && raw){Result result;if(DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(ticket,*raw,*typed,result)
+            && result.handle==0x5fu)++tickets;}
+    }
     void addTableStyle(const DRW_TableStyle& value) override {if(value.handle==0x5fu){++models;typed=value;}}
     void addUnsupportedObject(const DRW_UnsupportedObject& value) override {if(value.m_handle==0x5fu){++frames;raw=value;}}
-    unsigned models=0,frames=0;std::optional<DRW_TableStyle> typed;std::optional<DRW_UnsupportedObject> raw;
+    unsigned models=0,frames=0,tickets=0;std::optional<DRW_TableStyle> typed;std::optional<DRW_UnsupportedObject> raw;
 };
 bool live(const char* path,bool r13){
     LegacyStyleCapture sink;dwgRW reader(path);
     if(!reader.read(&sink,false)||sink.models!=1u||sink.frames!=1u||!sink.typed||!sink.raw)return false;
     Result result;const bool ok=r13?DwgTableStyleAc1018Candidate::inspectAc1012(*sink.raw,*sink.typed,result)
         :DwgTableStyleAc1018Candidate::inspectAc1014(*sink.raw,*sink.typed,result);
-    std::cout<<(r13?"AC1012":"AC1014")<<" actual TABLESTYLE raw/typed match="<<ok<<'\n';return ok;
+    std::cout<<(r13?"AC1012":"AC1014")<<" actual TABLESTYLE raw/typed match="<<ok<<" sourceTickets="<<sink.tickets<<'\n';return ok && sink.tickets==1u;
 }
 bool legacy(bool r13,const char* path=nullptr){
     Options o;o.legacy=true;o.r13=r13;o.self=0x5fu;o.owner=0x15u;o.xdict=r13?0xbau:0xbcu;o.text=0x29u;
@@ -118,6 +125,9 @@ bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw
 int main(int argc,char** argv){
     if(argc==3 && (std::string(argv[1])=="--r13-dwg" || std::string(argv[1])=="--r14-dwg"))return live(argv[2],std::string(argv[1])=="--r13-dwg")?0:1;
     if(argc==3 && (std::string(argv[1])=="--r13-body" || std::string(argv[1])=="--r14-body"))return legacy(std::string(argv[1])=="--r13-body",argv[2])?0:1;
+    if(argc==3 && (std::string(argv[1])=="--emit-r13-reader-body" || std::string(argv[1])=="--emit-r14-reader-body")) {
+        Options o;o.legacy=true;o.r13=std::string(argv[1])=="--emit-r13-reader-body";const auto r=build(o);
+        std::ofstream out(argv[2],std::ios::binary);out.write(reinterpret_cast<const char*>(r.m_rawBytes.data()),static_cast<std::streamsize>(r.m_rawBytes.size()));return out?0:1;}
     if(argc==3 && std::string(argv[1])=="--emit-body") {const auto r=build();std::ofstream out(argv[2],std::ios::binary);out.write(reinterpret_cast<const char*>(r.m_rawBytes.data()),static_cast<std::streamsize>(r.m_rawBytes.size()));return out?0:1;}
     return argc>2||!generated()||!legacy(true)||!legacy(false)||(argc==2&&!physical(argv[1]))?1:0;
 }

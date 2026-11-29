@@ -18,18 +18,33 @@ public:
     std::optional<DRW_UnsupportedObject> raw;
     std::optional<DRW_DwgFramePublication> publication;
     bool duplicate=false;
-    bool selected=true;int tickets=0;
+    bool selected=true,legacyEnabled=false,bound=false;int tickets=0;DRW::Version expectedVersion=DRW::AC1018;
+    bool wantsVerifiedLegacyTableStyle() const noexcept override{return legacyEnabled;}
     bool wantsVerifiedTableCandidate(std::uint32_t h) const noexcept override {return selected && h==0x6bu;}
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& t) noexcept override {
         if(t.kind()==DwgVerifiedTableCandidateKind::TableStyle && t.handle()==0x6bu
-            && t.classNumber()==505u && t.offset()==0u && t.ordinal()==7u
-            && t.space()==DRW_DwgFrameOffsetSpace::DecodedBuffer)++tickets;
+            && t.version()==expectedVersion && t.classNumber()==505u && t.offset()==0u && t.ordinal()==7u
+            && t.space()==DRW_DwgFrameOffsetSpace::DecodedBuffer && raw && t.frame().body()==raw->m_rawBytes){
+            ++tickets;if(legacyEnabled && model)try {
+                DwgTableStyleAc1018Candidate::Result result;
+                if(!DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,*raw,*model,result))return;
+                auto bad=*raw;bad.m_rawBytes.back()^=1u;
+                if(DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,bad,*model,result)||result.handle)return;
+                bad=*raw;bad.m_objectOffset++;if(DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,bad,*model,result)||result.handle)return;
+                bad=*raw;bad.m_handle++;if(DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,bad,*model,result)||result.handle)return;
+                auto wrong=*model;wrong.xDictHandle++;
+                if(DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,*raw,wrong,result)||result.handle)return;
+                bound=DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(t,*raw,*model,result);
+            } catch(...) {bound=false;}
+        }
     }
 };
 class DwgCodePageTestAccess {
 public:
-    static bool run(dwgReader& reader,StyleSourceSink& sink,dwgBuffer& b,int mode) {
-        reader.version=DRW::AC1018;reader.decoder.setVersion(reader.version,false);
+    static bool run(dwgReader& reader,StyleSourceSink& sink,dwgBuffer& b,int mode,DRW::Version version=DRW::AC1018) {
+        reader.version=version;reader.decoder.setVersion(version,false);
+        const bool legacy=version==DRW::AC1012 || version==DRW::AC1014;
+        sink.legacyEnabled=legacy && mode!=8;sink.expectedVersion=version;
         if(mode==5)sink.selected=false;
         if(mode==7)reader.m_verifiedXRecordPendingBytes=2u*1024u*1024u;
         auto* cls=new DRW_Class;cls->classNum=505;cls->dwgType=505;cls->entityFlag=mode==1?1:0;
@@ -52,13 +67,15 @@ public:
         if(!read || !sink.model || !sink.raw || !sink.publication || sink.duplicate
             || status.m_disposition!=DRW_DwgFrameDisposition::Published || status.m_publicationCount!=1u)return false;
         DwgTableStyleAc1018Candidate::Result result;
-        const bool accepted=DwgTableStyleAc1018Candidate::inspect(*sink.raw,*sink.model,result);
+        const bool accepted=version==DRW::AC1012?DwgTableStyleAc1018Candidate::inspectAc1012(*sink.raw,*sink.model,result)
+            :version==DRW::AC1014?DwgTableStyleAc1018Candidate::inspectAc1014(*sink.raw,*sink.model,result)
+            :DwgTableStyleAc1018Candidate::inspect(*sink.raw,*sink.model,result);
         // Dispatch recognizes either class spelling, whereas source admission
         // requires both reader-owned spellings and the object-class route.
         if(mode==2 || mode==3)return !accepted && sink.tickets==0;
-        if(mode==5 || mode==6 || mode==7)return accepted && sink.tickets==0;
-        return mode==0 && sink.tickets==1 && accepted && result.handle==0x6bu && result.owner==0x6au
-            && result.tableReactor==0x9cu && result.xdictionary==0xdbu
+        if(mode==5 || mode==6 || mode==7 || (legacy && mode==8))return accepted && sink.tickets==0;
+        return mode==0 && sink.tickets==1 && (!legacy || sink.bound) && accepted && result.handle==0x6bu && result.owner==0x6au
+            && result.tableReactor==(legacy?0u:0x9cu) && result.xdictionary==0xdbu
             && result.textStyles==std::array<std::uint32_t,3>{{0x11u,0x11u,0x11u}}
             && sink.publication->m_hasSourceLocation && sink.publication->m_sourceMapOrdinal==7u
             && sink.publication->m_sourceOffset==0u
@@ -70,11 +87,13 @@ std::vector<std::uint8_t> sourceFrame(const std::vector<std::uint8_t>& body) {
     b.putRawShort16(b.crc16(0xc0c1u,0u,b.size()));return b.data();
 }
 int main(int argc,char** argv) {
-    if(argc!=2)return 2;std::ifstream in(argv[1],std::ios::binary);
+    if(argc!=2 && argc!=3)return 2;
+    const auto version=argc==3 && std::string(argv[2])=="r13" ? DRW::AC1012 : argc==3 && std::string(argv[2])=="r14" ? DRW::AC1014 : DRW::AC1018;
+    if(argc==3 && version==DRW::AC1018)return 2;std::ifstream in(argv[1],std::ios::binary);
     const std::vector<std::uint8_t> body((std::istreambuf_iterator<char>(in)),{});
     if(!in || body.empty())return 3;
-    for(int mode=0;mode<8;++mode){dwgReader15 reader(nullptr,nullptr);StyleSourceSink sink;auto bytes=sourceFrame(body);
+    for(int mode=0;mode<(version==DRW::AC1018?8:9);++mode){dwgReader15 reader(nullptr,nullptr);StyleSourceSink sink;auto bytes=sourceFrame(body);
         if(mode==4)bytes.back()^=1u;dwgBuffer b(bytes.data(),bytes.size(),nullptr);
-        if(!DwgCodePageTestAccess::run(reader,sink,b,mode))return 10+mode;}
+        if(!DwgCodePageTestAccess::run(reader,sink,b,mode,version))return 10+mode;}
     return 0;
 }

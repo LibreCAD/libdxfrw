@@ -9,6 +9,7 @@
 #include "drw_objects.h"
 #include <array>
 #include <cstdint>
+class DwgVerifiedTableCandidateTicket;
 namespace DwgTableStyleAc1018Candidate {
 struct Result {
     std::uint16_t classNumber{0u};
@@ -21,5 +22,7 @@ struct Result {
 bool inspect(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
 bool inspectAc1012(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
 bool inspectAc1014(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
+bool inspectLegacyFromTicket(const DwgVerifiedTableCandidateTicket&,
+    const DRW_UnsupportedObject&,const DRW_TableStyle&,Result&) noexcept;
 }
 #endif

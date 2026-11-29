@@ -107,6 +107,7 @@ public:
     // It does not admit typed callbacks, complete graphs, or output.
     virtual bool wantsVerifiedLegacyCellStyleMap() const noexcept {return false;}
     virtual bool wantsVerifiedLegacyStyleDictionary() const noexcept {return false;}
+    virtual bool wantsVerifiedLegacyTableStyle() const noexcept {return false;}
     virtual std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept {return 0u;}
     virtual bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept=0;
     virtual void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket&) noexcept=0;
