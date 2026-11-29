@@ -19,11 +19,11 @@
     "importModuleSha256": "1692187a3dbf3f438e8bf4bcb5a6929a89f05a6fd50fc4ec99c0e04877fc2397",
     "patchReplay": "All 58 patches replay on the pinned source archive and match all five candidate files; three patch-replay unit tests pass.",
     "macosSelected": "All 60 selected headless tests pass with zero failures or skips, including annotation-budget and nested-geometry controls. Log SHA-256 4b47f90e3fb32839252d5b48a6b0859c56f158aed7e2c06d1072da67619ea6fa.",
-    "linuxCandidateRun": "https://github.com/dxli/libdxfrw/actions/runs/46211867893 was dispatched against the 58-patch candidate; result pending."
+    "linuxCandidateRun": "Hosted Linux x86_64 run https://github.com/dxli/libdxfrw/actions/runs/46211867893 passed all 60 selected headless tests, with zero failures or skips. Source replay matched the 58-patch candidate. Artifact receipt SHA-256 549e538233b78d73a720ec9941dd94a5f1b946a06e145753347ed34f901d31f3."
   },
   "limits": [
     "This validates selected numeric input only. MTEXT column and direction semantics, other text fields, native Draft rendering and producer-authored files remain open.",
-    "The earlier Linux and Windows run applies the 57-patch candidate. The changed candidate's Linux run is pending and Windows has not yet run; requalify before promotion.",
+    "Linux passed the 58-patch candidate. Windows and real Draft GUI have not been qualified on it; the later 59-patch candidate needs its own platform qualification.",
     "No generated DWG or DXF fixture was committed."
   ]
 }
