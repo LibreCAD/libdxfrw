@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // MATERIAL raw bodies do not retain their detached DWG filename strings.
 #include "intern/dwgbuffer.h"
+#include "intern/dxfmaterial.h"
 #include "material_dwg_test_helpers.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
@@ -148,6 +149,53 @@ bool wholeFileControls(const MaterialProbe& parsed) {
     Capture capture;
     return reader.read(&capture, false) && capture.matches == 1u;
 }
+
+bool dxfSummaryControls(const MaterialProbe& parsed) {
+    const auto path = std::filesystem::temp_directory_path()
+        / ("libdxfrw-material-dxf-refusal-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() { std::error_code error; std::filesystem::remove(path, error); }
+    } cleanup{path};
+    struct DxfAdapter : LC3CompatCheck {
+        dxfRW& writer;
+        DRW_Material material;
+        bool accepted = true;
+        explicit DxfAdapter(dxfRW& value) : writer(value) {}
+        void writeObjects() override { accepted = writer.writeMaterial(&material); }
+    };
+    struct DxfCapture : LC3CompatCheck {
+        std::vector<DRW_Material> materials;
+        void addMaterial(const DRW_Material& value) override { materials.push_back(value); }
+    };
+    const auto filename = path.string();
+    for (const bool binary : {false, true}) {
+        dxfRW output(filename.c_str());
+        DxfAdapter adapter(output);
+        adapter.material.handle = 0xA00u;
+        adapter.material.m_name = "source-summary";
+        if (!adapter.material.setDwgRawData(parsed.dwgRawData(), parsed.dwgRawDataBitSize(),
+                                            parsed.dwgRawDataVersion()) ||
+            adapter.material.hasCompleteDwgSemanticFields()) return false;
+        { std::ofstream file(path, std::ios::binary); file << "preserve-sentinel"; }
+        if (output.write(&adapter, DRW::AC1024, binary) || adapter.accepted) return false;
+        { std::ifstream input(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(input), {}) != "preserve-sentinel") return false; }
+        adapter.material = parsed;
+        adapter.material.handle = 0xA00u;
+        adapter.material.parentHandle = 0u;
+        adapter.material.reactorHandles.clear();
+        adapter.material.m_name = "complete-source";
+        adapter.accepted = false;
+        if (!output.write(&adapter, DRW::AC1024, binary) || !adapter.accepted) return false;
+        dxfRW input(filename.c_str());
+        DxfCapture capture;
+        if (!input.read(&capture, false) || capture.materials.size() != 1u ||
+            !dxfMaterial::sameBodyState(capture.materials.front(), adapter.material)) return false;
+    }
+    return true;
+}
 } // namespace
 
 int main() {
@@ -158,6 +206,10 @@ int main() {
     }
     if (!wholeFileControls(parsed)) {
         std::fprintf(stderr, "MATERIAL whole-file refusal/retry control failed\n");
+        return 1;
+    }
+    if (!dxfSummaryControls(parsed)) {
+        std::fprintf(stderr, "MATERIAL incomplete DWG-to-DXF summary refusal/retry failed\n");
         return 1;
     }
     std::puts("MATERIAL detached-string refusal and retry: PASS");

@@ -74,6 +74,9 @@ inline bool hasEzdxfDefaultShape(const std::vector<DRW_Variant>& groups) {
 inline bool validBody(const DRW_Material& value) {
     const auto* ent = &value;
     if (ent->requiresRawDxfMaterialReplay()) return false;
+    // Retained DWG bytes alone do not contain all detached material fields.
+    // Reconstructing only a name/description would silently discard them.
+    if (ent->hasDwgRawData() && !ent->hasCompleteDwgSemanticFields()) return false;
     // The reused codes cannot be emitted without their actual boundary field.
     // Never invent a luminance/default value to disambiguate an incomplete model.
     const bool normalBoundary=ent->m_hasLuminance||ent->m_hasNormalMapStrength;
