@@ -51,6 +51,12 @@ public:
         return data.m_opaqueDwgSourceFrames.at(
             {data.importGeneration, data.placeholders.front().handle});
     }
+    static std::optional<dwgHandle>& headerMaterial(dx_data& data) {
+        return data.m_ac1024HeaderMaterialSource;
+    }
+    static bool headerDuplicate(const dx_data& data) {
+        return data.m_ac1024HeaderMaterialDuplicate;
+    }
     static auto& layerPublication(dx_data& data) {
         return data.m_ac1024LayerPublications.begin()->second;
     }
@@ -187,6 +193,7 @@ public:
         autoPlotPlaceholder_ = placeholder;
     }
     void writeHeader(DRW_Header& header) override {
+        header_ = &header;
         if (extraLayers_ <= 0) return;
         header.addDouble("$DIMJOGANG", 0.73, 40);
         header.addInt("$DIMLWD", -2, 70);
@@ -201,7 +208,10 @@ public:
         return dictionary && byBlock && byLayer && global;
     }
     void dwgDefaultMaterialGraphPlanned(std::uint32_t, std::uint32_t,
-        std::uint32_t, std::uint32_t global) override { global_ = global; }
+        std::uint32_t, std::uint32_t global) override {
+        global_ = global;
+        if (autoPlot_ && header_ != nullptr) header_->addStr("$CMATERIAL", DRW::toHexStr(global), 347);
+    }
     void writeDwgClasses() override {
         if (!material_) return;
         if (autoPlot_) { registered_ = true; return; }
@@ -324,6 +334,7 @@ public:
     unsigned objectCalls = 0u;
 private:
     dwgRW& output_;
+    DRW_Header* header_ = nullptr;
     bool material_;
     int layerShape_;
     int extraLayers_;
@@ -408,6 +419,14 @@ static bool checkOutput(const std::filesystem::path& input,
                         std::size_t expectedLayers = 2u, bool expectReactors = false) {
     dx_data source; dx_iface reader;
     if (!reader.fileImport(input.string(), &source, false)) return false;
+    auto& capturedHeader = DxIfaceStandardDwgCaptureTestAccess::headerMaterial(source);
+    if (!capturedHeader) return false;
+    const auto originalHeader = *capturedHeader;
+    auto forgedHeader = originalHeader;
+    forgedHeader.ref ^= 1u;
+    reader.addDwgAc1024HeaderMaterialSource(forgedHeader);
+    if (DxIfaceStandardDwgCaptureTestAccess::headerDuplicate(source)
+        || capturedHeader->ref != originalHeader.ref) return false;
     class Writer final : public dx_iface {
     public:
         bool mutate = false, mutated = false;
@@ -437,7 +456,13 @@ static bool checkOutput(const std::filesystem::path& input,
         const auto& dict = actual.dictionaryWithDefaults.front();
         const auto global = std::find_if(actual.materials.begin(), actual.materials.end(),
             [](const DRW_Material& item) { return item.m_name == "Global"; });
+        const auto byLayer = std::find_if(actual.materials.begin(), actual.materials.end(),
+            [](const DRW_Material& item) { return item.m_name == "ByLayer"; });
+        std::uint32_t currentMaterial = 0u; bool currentPresent = false;
         if (global == actual.materials.end() || dict.m_defaultEntryHandle != plot.handle
+            || byLayer == actual.materials.end()
+            || !actual.headerC.getDxfMaterialReferenceHandle(currentMaterial, currentPresent)
+            || !currentPresent || currentMaterial != (expectReactors ? global->handle : byLayer->handle)
             || plot.parentHandle != dict.handle
             || dict.reactorHandles != (expectReactors
                 ? std::vector<std::uint32_t>{actual.namedObjectDictionary.handle}
@@ -498,6 +523,15 @@ static bool checkOutput(const std::filesystem::path& input,
     layer.materialHandle.ref ^= 1u;
     if (!refuse()) return false;
     layer.materialHandle.ref = savedMaterial;
+    auto& header = DxIfaceStandardDwgCaptureTestAccess::headerMaterial(source);
+    if (!header) return false;
+    const auto savedHeader = *header;
+    header->ref ^= 1u;
+    if (!refuse()) return false;
+    *header = savedHeader;
+    header->rawCode ^= 1u;
+    if (!refuse()) return false;
+    *header = savedHeader;
     auto& publication = DxIfaceStandardDwgCaptureTestAccess::layerPublication(source);
     const auto savedOffset = publication.offset;
     ++publication.offset;

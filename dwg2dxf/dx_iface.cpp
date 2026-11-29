@@ -47259,8 +47259,10 @@ bool dx_iface::prepareDxfHeaderMaterial(DRW::Version targetVersion) noexcept {
         ||!cData->headerC.getDxfMaterialReferenceHandle(state.target,state.present))return false;
     state.owner=cData;state.generation=cData->importGeneration;
     state.format=cData->sourceFormat;state.version=cData->sourceVersion;
-    if (usesAc1027DefaultLayerProfile()) {
-        if (state.present || !validateAc1027HeaderMaterial(state.target)) return false;
+    if (usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()) {
+        if (state.present || !(usesAc1027DefaultLayerProfile()
+                ? validateAc1027HeaderMaterial(state.target)
+                : validateAc1024HeaderMaterial(state.target))) return false;
         state.present = true; state.active = true;
         for (const auto& material : m_extensionMaterialSources)
             if (material.handle == state.target) { state.targetOwner = material.parentHandle; return true; }
@@ -47288,6 +47290,10 @@ bool dx_iface::hasUnchangedDxfHeaderMaterial() const noexcept {
         && usesAc1027DefaultLayerProfile())
         return cData==state.owner && cData->importGeneration==state.generation
             && validateAc1027HeaderMaterial(target) && target==state.target && state.present;
+    if (state.format == dx_source_format::DWG && state.version == DRW::AC1024
+        && usesAc1024DefaultLayersProfile())
+        return cData==state.owner && cData->importGeneration==state.generation
+            && validateAc1024HeaderMaterial(target) && target==state.target && state.present;
     return cData==state.owner&&cData->importGeneration==state.generation
         &&cData->sourceFormat==state.format&&cData->sourceVersion==state.version
         &&cData->headerC.getDxfMaterialReferenceHandle(target,present)
@@ -82345,6 +82351,9 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
     fData->m_ac1027HeaderMaterialSource.reset();
     fData->m_ac1027HeaderMaterialGeneration = 0u;
     fData->m_ac1027HeaderMaterialDuplicate = false;
+    fData->m_ac1024HeaderMaterialSource.reset();
+    fData->m_ac1024HeaderMaterialGeneration = 0u;
+    fData->m_ac1024HeaderMaterialDuplicate = false;
     unsigned int found = fileI.find_last_of(".");
     std::string fileExt = fileI.substr(found+1);
     std::transform(fileExt.begin(), fileExt.end(), fileExt.begin(),
@@ -98161,6 +98170,28 @@ bool dx_iface::validateAc1027HeaderMaterial(std::uint32_t& target) const noexcep
         byLayer = &material;
     }
     if (!byLayer || source.ref != byLayer->handle) return false;
+    target = source.ref;
+    return true;
+}
+
+bool dx_iface::validateAc1024HeaderMaterial(std::uint32_t& target) const noexcept {
+    target = 0u;
+    if (!usesAc1024DefaultLayersProfile() || !cData || cData->m_ac1024HeaderMaterialDuplicate
+        || cData->m_ac1024HeaderMaterialGeneration != cData->importGeneration
+        || !cData->m_ac1024HeaderMaterialSource
+        || !hasCompleteAc1024DefaultMaterialSourceEvidence(*cData)
+        || !hasUnchangedExtensionMaterialSources()
+        || !hasUnchangedDwgDictionaryDefaultOutputSources()) return false;
+    const auto& source = *cData->m_ac1024HeaderMaterialSource;
+    if (source.code != DRW::DwgHardPointer || source.rawCode != DRW::DwgHardPointer
+        || source.size == 0u || source.size > 4u || source.ref == 0u
+        || source.ref == DRW::NoHandle || source.ref64 != source.ref
+        || (source.ref64 >> (source.size * 8u)) != 0u) return false;
+    std::uint32_t existing = 0u; bool present = false;
+    if (!cData->headerC.getDxfMaterialReferenceHandle(existing, present) || present) return false;
+    const auto matches = std::count_if(m_extensionMaterialSources.begin(), m_extensionMaterialSources.end(),
+        [&source](const DRW_Material& material) { return material.handle == source.ref; });
+    if (matches != 1) return false;
     target = source.ref;
     return true;
 }

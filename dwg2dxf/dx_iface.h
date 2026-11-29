@@ -59,7 +59,7 @@ class DxIfaceExtensionGraphTestAccess;
 class DxIfaceTableSourceTestAccess;
 class DxIfaceDwgLtypeControlOutputTestAccess;
 
-class dx_iface : public DRW_Interface, public DRW_DxfClassSourceHandler, public DRW_DxfClassShapeHandler, public DRW_DwgHeaderMaterialSourceHandler, public DRW_DwgAc1024LayerSourceHandler, public DRW_DwgAc1024LayerControlSourceHandler, public DRW_DwgAc1024AppIdSourceHandler, public DRW_DwgProxyGraphicsResourceOrderHandler, public DRW_UnmodeledDxfObjectHandler,
+class dx_iface : public DRW_Interface, public DRW_DxfClassSourceHandler, public DRW_DxfClassShapeHandler, public DRW_DwgHeaderMaterialSourceHandler, public DRW_DwgAc1024HeaderMaterialSourceHandler, public DRW_DwgAc1024LayerSourceHandler, public DRW_DwgAc1024LayerControlSourceHandler, public DRW_DwgAc1024AppIdSourceHandler, public DRW_DwgProxyGraphicsResourceOrderHandler, public DRW_UnmodeledDxfObjectHandler,
                  public DRW_DwgDbColorEedSourceHandler,
                  public DRW_DwgClassSourceHandler, public DRW_DxfTableSourceHandler,
                  public DRW_DxfSymbolSourceHandler, public DRW_DxfRootDictionarySourceHandler,
@@ -846,6 +846,17 @@ public:
         if (cData->m_ac1027HeaderMaterialSource) { cData->m_ac1027HeaderMaterialDuplicate = true; return; }
         cData->m_ac1027HeaderMaterialSource = source;
         cData->m_ac1027HeaderMaterialGeneration = cData->importGeneration;
+    }
+    void addDwgAc1024HeaderMaterialSource(const dwgHandle& source) noexcept override {
+        if (!cData || typeid(*this) != typeid(dx_iface)
+            || cData->sourceFormat != dx_source_format::DWG
+            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+            || cData->m_classEvidenceOwner != this
+            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
+            || cData->importGeneration != cData->m_classEvidenceGeneration) return;
+        if (cData->m_ac1024HeaderMaterialSource) { cData->m_ac1024HeaderMaterialDuplicate = true; return; }
+        cData->m_ac1024HeaderMaterialSource = source;
+        cData->m_ac1024HeaderMaterialGeneration = cData->importGeneration;
     }
     void addDwgProxyGraphicsResourceOrder(
             const std::vector<std::string>& layerNames,
@@ -1717,9 +1728,10 @@ public:
         }
         //complete copy of header vars:
         data = cData->headerC;
-        if (usesAc1027DefaultLayerProfile()) {
+        if (usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()) {
             std::uint32_t source = 0u;
-            if (!validateAc1027HeaderMaterial(source)) {
+            if (!(usesAc1027DefaultLayerProfile() ? validateAc1027HeaderMaterial(source)
+                                                   : validateAc1024HeaderMaterial(source))) {
                 data.addStr("$CMATERIAL", "-1", 347);
                 return;
             }
@@ -1951,6 +1963,7 @@ public:
             dxfW->writeLineType(&(*it));
     }
     bool validateAc1027HeaderMaterial(std::uint32_t&) const noexcept;
+    bool validateAc1024HeaderMaterial(std::uint32_t&) const noexcept;
     bool hasCompleteAc1024LayerSourceEvidence(const dx_data&) const noexcept;
     bool hasCompleteAc1024DefaultMaterialSourceEvidence(const dx_data&) const noexcept;
     bool usesAc1024DefaultLayersProfile() const noexcept;
