@@ -701,6 +701,40 @@ bool legacyCurrentTableStyleVariableControl(DRW::Version version) {
     return true;
 }
 
+bool legacyReservedBitLongControl(DRW::Version version) {
+    const bool r14 = version == DRW::AC1014;
+    dwgBufferW w;
+    w.putObjType(version, 42u); w.putFixedHandle(0u, 1u, 0x30u); w.putBitShort(0u);
+    w.putRawLong32(r14 ? 72u : 64u);
+    const auto reactorBit = writtenBits(w); w.putBitLong(0);
+    const auto countBit = writtenBits(w); w.putBitLong(0);
+    if (r14) w.putRawChar8(0u);
+    if (writtenBits(w) != (r14 ? 72u : 64u)) return false;
+    w.putFixedHandle(4u, 1u, 0x0au); w.putFixedHandle(3u, 0u, 0u);
+    const auto source = w.data();
+    Dictionary model;
+    const auto parse = [&](const std::vector<std::uint8_t>& bytes) {
+        dwgBuffer input(bytes.data(), bytes.size());
+        return model.parseDwg(version, &input, 0u) && input.isGood();
+    };
+    if (!parse(source) || model.handle != 0x30u || !model.m_entries.empty()) {
+        std::cerr << "valid legacy BITLONG control failed\n";
+        return false;
+    }
+    for (const auto start : {reactorBit, countBit}) {
+        auto invalid = source;
+        const auto bit = static_cast<std::size_t>(start + 1u);
+        invalid[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (parse(invalid)) {
+            std::cerr << "reserved legacy BITLONG accepted at bit " << start << '\n';
+            return false;
+        }
+        if (model.hasCompleteDwgEntries() || !model.m_entries.empty()
+            || !parse(source) || !model.hasCompleteDwgEntries()) return false;
+    }
+    return true;
+}
+
 bool legacyStandardTextStyleControl(DRW::Version version) {
     dwgBufferW w;
     w.putObjType(version, 53u); w.putFixedHandle(0u, 1u, 0x29u); w.putBitShort(0u);
@@ -1730,7 +1764,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacyCurrentTableStyleVariableControl(DRW::AC1012) || !legacyCurrentTableStyleVariableControl(DRW::AC1014)
+    if (!legacyReservedBitLongControl(DRW::AC1012) || !legacyReservedBitLongControl(DRW::AC1014)
+        || !legacyCurrentTableStyleVariableControl(DRW::AC1012) || !legacyCurrentTableStyleVariableControl(DRW::AC1014)
         || !legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
         || !legacySymbolControl(DRW::AC1014, false) || !legacySymbolControl(DRW::AC1014, true)
         || !legacyBuiltinLTypeControl(DRW::AC1012, 0u) || !legacyBuiltinLTypeControl(DRW::AC1012, 1u)

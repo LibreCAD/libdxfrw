@@ -1160,7 +1160,9 @@ bool readBitLongWithinBody(dwgBuffer *buf, DRW::Version version,
 
     dwgBuffer probe = buf->forkIndependent();
     const std::uint8_t code = probe.get2Bits();
-    if (!probe.isGood())
+    // ODA v5.4.1 section 2.3 reserves selector 11 for BITLONG. Unlike
+    // BITSHORT, it does not encode 256 and must not be accepted as zero.
+    if (!probe.isGood() || code == 3u)
         return false;
 
     const std::uint64_t payloadBits = code == 0 ? 32u : code == 1 ? 8u : 0u;
