@@ -224,6 +224,16 @@
         "consumerHead": "334f4a71",
         "result": "The sidecar-specific run passed 156 assertions; after a fresh import it checks the CIRCLE normal, four SOLID elevations and four 3DFACE elevations as well as geometry and physical output groups. Log SHA-256 6da86286d28fae45b1f9d43e9ba7f92fb097f15893c19ff63346cc680fe5a2b4."
       }
+    },
+    "textAndMtextMove": {
+      "consumerHead": "d619270e",
+      "finding": "TEXT and MTEXT move and fully-contained stretch moved their visible geometry without moving ordinary XDATA world positions. Their private OCS and ATTRIB snapshot groups reuse codes 1011/1012 for axis, normal and saved fields, so treating them as application XDATA would corrupt them.",
+      "change": "Move ordinary 1011 positions with the existing copy-on-write helper; use the windowed virtual-move helper for full stretch. The shared classifier retains TEXT/MTEXT private plane groups and saved ATTRIB/MTEXT snapshots without applying application-XDATA rules. Unsupported vertical plane moves remain guarded.",
+      "red": "The move sections failed 4 of 12 assertions before the fix; log SHA-256 cbb8c079575dea9763ac6b0c22d95f6cbe7fcdafade29866bad4293eb31edb0d.",
+      "green": "The focused combined selection passed 943 assertions in 29 cases, including full-stretch window, clone isolation, application groups around private markers and fresh TEXT/MTEXT import. Log SHA-256 4d6f29e74d88717a41005b701e2467bc0dcba5b05b7aeb882be80a48163a7368.",
+      "readback": "Scratch-only ASCII DXF before/after XY movement of one TEXT and one MTEXT, each with XDATA and nonzero elevation. Fresh LibreCAD import and ezdxf 1.4.4 independently check the moved XDATA positions, insertions, elevations and MTEXT axis; ezdxf audited both without repairs. Receipt SHA-256 6d58fff02cfbe5f2389f32968ba45ebc8118ac28d90ef9782972af965c410041.",
+      "bundled": "The changed entity, TEXT, MTEXT and filter objects compiled against the bundled codec; log SHA-256 82888553ed9586cbc73a2a6b03f8de84b165233900234fe51772d63af9cf8781.",
+      "limits": "Rotation, scaling, mirror, grip edits, native interactive behavior, binary DXF, nested ATTRIB semantics and broad text layout remain unqualified; their pre-existing behavior is not covered by this slice. The TEXT test checks its base elevation, not the unused baseline alignment-point elevation."
     }
   },
   "limits": [
