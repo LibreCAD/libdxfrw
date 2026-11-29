@@ -307,7 +307,19 @@
     "authority": "ODA v5.4.1 section 9 specifies the corresponding bit and byte fields; LibreDWG DXF HEADER definitions give the callback group codes: https://github.com/LibreDWG/libredwg/blob/master/src/header_variables_dxf.spec. An ODA-generated DXF from the locally generated AC1024 source independently carries all ten selected group codes; observation log SHA-256 a2878c125c818f680d0afa3557f152d893f19c85441035ea4dcb1bee09243364.",
     "validation": "Generated AC1021, AC1024, AC1027 and AC1032 material/header controls check the ten codes; AC1024/AC1027/AC1032 controls additionally use nondefault values and verify unchanged decoded values. Three focused codec tests pass, log SHA-256 cf6258e8ec48420a3b40d3cb4e55dabcd2bee5d35b6948c531075de9896be4fd.",
     "limits": "This corrects selected callback metadata, not the unresolved REALWORLDSCALE bit or general HEADER coverage. No fixture committed.",
-    "implementationDigestSha256": "1207182b0d4de54c8c24349ce6644ab686536c3256310ae1c10a58c3fc8d88c6"
+    "implementationDigestSha256": "1207182b0d4de54c8c24349ce6644ab686536c3256310ae1c10a58c3fc8d88c6",
+    "consumerCommit": "3bc7a388",
+    "consumerValidation": "LibreCAD imported the locally ODA-generated AC1024 source and verified all ten variable group codes; the focused seven-case system-codec run passed 1,090 assertions, log SHA-256 fc91990b5192e700760ade6cca7adc080e26699b435666a0e4165dc8a51c2e84.",
+    "freecadRecheck": {
+      "scope": "FreeCAD 1.1.4 macOS ARM64 headless open and insert with exact generated planar and 3D LINE endpoints, using the current isolated installed converter. This does not test native material semantics or GUI behavior.",
+      "converterSha256": "de7354f74167b44869527d2d330111f43f49bba06a7b641eedb2b1a27a81074f",
+      "logs": {
+        "byLayerOpen": "cda79922f9edfca8d34464745878e33f17d0fa612a9201f089c7e91aafd2b0f0",
+        "byLayerInsert": "ed4d5e8357af4fe99b5d3135dae99e1b98ae9c96a29691f11f3b53ffc9c637a9",
+        "globalOpen": "97bdd25f6287f99dcc857187fb17be6cd11bc8b01d341157e7378202bc777fbd",
+        "globalInsert": "e9da581523126754a39f8e94546af9bacf9528494999b3d1c2d6593b9a535619"
+      }
+    }
   },
   "immutableMaterialFreecadMacosRecheck": {
     "codecCommit": "fc5355dcb",
