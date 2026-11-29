@@ -25,14 +25,17 @@ def perpendicular_axis(axis):
     return shifted
 
 
-def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0), axis=None):
-    if angle is None and axis is None and (not math.isfinite(dx) or dx == 0.0):
+def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0), axis=None, scale=None):
+    if angle is None and axis is None and scale is None and (not math.isfinite(dx) or dx == 0.0):
         raise ValueError("expected a finite nonzero displacement")
     if angle is not None and (not math.isfinite(angle) or angle % 360.0 == 0.0
                               or not all(map(math.isfinite, center))):
         raise ValueError("expected a finite nonzero rotation and center")
     if axis is not None:
         perpendicular_axis(axis)
+    if scale is not None and (not math.isfinite(scale) or scale <= 0.0 or scale == 1.0
+                              or not all(map(math.isfinite, center))):
+        raise ValueError("expected a finite positive non-unit scale and center")
 
     def xy(value, changed, position=True):
         if not changed:
@@ -43,6 +46,9 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
             vx, vy = x2 - x1, y2 - y1
             projection = ((value[0] - ox) * vx + (value[1] - oy) * vy) / (vx * vx + vy * vy)
             return 2 * (ox + projection * vx) - value[0], 2 * (oy + projection * vy) - value[1]
+        if scale is not None:
+            cx, cy = center if position else (0.0, 0.0)
+            return cx + (value[0] - cx) * scale, cy + (value[1] - cy) * scale
         if angle is None:
             return value[0] + (dx if position else 0.0), value[1]
         radians = math.radians(angle)
@@ -69,7 +75,8 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
                 other = list(item.get_points("xyseb"))
                 if len(vertices) == len(other) and all(
                     all(abs(x - y) < 1e-9 for x, y in zip(xy(a, changed), b[:2]))
-                    and a[2:4] == b[2:4]
+                    and all(abs(x * (scale if changed and scale is not None else 1.0) - y) < 1e-9
+                            for x, y in zip(a[2:4], b[2:4]))
                     and abs(a[4] * (-1 if changed and axis is not None else 1) - b[4]) < 1e-9
                     for a, b in zip(vertices, other)
                 ):
@@ -84,12 +91,18 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
             for old, new in zip(source_tags, target_tags):
                 if old.code != new.code:
                     raise ValueError("XDATA tag code changed")
-                if old.code == 1011 or ((angle is not None or axis is not None) and old.code in (1012, 1013)):
+                if old.code == 1011 or ((angle is not None or axis is not None) and old.code in (1012, 1013)) \
+                        or (scale is not None and old.code == 1012):
                     positions += old.code == 1011
                     expected = (*xy(old.value, changed, old.code == 1011), old.value[2])
                     if any(not math.isfinite(a) or not math.isfinite(b) or abs(a - b) >= 1e-9
                            for a, b in zip(expected, new.value)):
                         raise ValueError("XDATA world coordinates did not follow their polyline")
+                elif scale is not None and changed and old.code in (1041, 1042):
+                    if (not math.isfinite(old.value) or not math.isfinite(new.value)
+                            or old.value < 0 or not math.isfinite(old.value * scale)
+                            or abs(old.value * scale - new.value) >= 1e-9):
+                        raise ValueError("XDATA scalar did not follow the uniform scale")
                 elif old.value != new.value:
                     raise ValueError("non-position XDATA changed")
     if remaining or positions == 0:
@@ -105,6 +118,7 @@ def main():
     transform = parser.add_mutually_exclusive_group()
     transform.add_argument("--rotate-degrees", type=float)
     transform.add_argument("--mirror-axis", type=float, nargs=4, metavar=("X1", "Y1", "X2", "Y2"))
+    transform.add_argument("--scale-factor", type=float)
     parser.add_argument("--center", type=float, nargs=2, default=(0.0, 0.0))
     args = parser.parse_args()
     source, output = (ezdxf.readfile(path) for path in (args.source, args.output))
@@ -112,27 +126,30 @@ def main():
         audit = doc.audit()
         if audit.errors or audit.fixes:
             raise ValueError("independent DXF audit was not clean")
-    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis)
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis, args.scale_factor)
     # A wrong expected transform must fail, then unchanged input must pass.
     try:
         wrong_angle = None if args.rotate_degrees is None else args.rotate_degrees + 1.0
         if wrong_angle is not None and wrong_angle % 360.0 == 0.0:
             wrong_angle += 1.0
         wrong_axis = None if args.mirror_axis is None else perpendicular_axis(args.mirror_axis)
+        wrong_scale = None if args.scale_factor is None else next(
+            value for value in (2.0, 3.0, 0.5) if value != args.scale_factor)
         check(source, output, args.dx + 1.0, not args.move_only,
-              wrong_angle, args.center, wrong_axis)
+              wrong_angle, args.center, wrong_axis, wrong_scale)
     except ValueError:
         pass
     else:
         raise ValueError("wrong-transform control was accepted")
-    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis)
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis, args.scale_factor)
     print(json.dumps({"ok": True, "ezdxf": ezdxf.__version__, "dx": args.dx,
                       "sourceSha256": hashlib.sha256(args.source.read_bytes()).hexdigest(),
                       "outputSha256": hashlib.sha256(args.output.read_bytes()).hexdigest(),
-                      "mode": ("mirror" if args.mirror_axis is not None else
+                      "mode": ("scale" if args.scale_factor is not None else "mirror" if args.mirror_axis is not None else
                                "rotate" if args.rotate_degrees is not None else "move")
                               + ("" if args.move_only else "-copy"),
                       "rotateDegrees": args.rotate_degrees, "center": args.center, "mirrorAxis": args.mirror_axis,
+                      "scaleFactor": args.scale_factor,
                       "negativeAndRetry": "passed"}, indent=2, sort_keys=True))
 
 

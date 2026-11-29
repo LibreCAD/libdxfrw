@@ -151,7 +151,15 @@
       "redScalars": "The positive-uniform scalar regression failed 4 of 15 assertions after the coordinate change but before the scalar change; log SHA-256 561c4af011f18a425ad765f0dad35b56802dbbf9ed1055e5f194f5996728f64a.",
       "green": "The combined angle and XDATA suite passes 188 assertions across eight tests, covering nonuniform and reflected coordinate factors, inverse retry, positive uniform scalar factors, malformed and negative values, and source/sibling isolation; log SHA-256 e88e344a832046c37217017219ad3cb5159769b07d709695ec86135f44aaac0e.",
       "peer": "An ezdxf 1.4.5 Matrix44 independently agrees with both selected coordinate examples; receipt SHA-256 d31793d79f82efbe387f6d4437a7289499279e2b9162f5ed146bfb779906e893. Its XDATA transform scales the selected nonnegative scalar examples under (2,2,2) and (2,2,1); receipt SHA-256 cdf35e8f428bdb96a5209b4caf0ae726cb908cafa26bb58eb7293f301585285b. The peer documents its scalar routine as suitable for uniform scaling; the XY-only observation does not establish native semantics.",
-      "limits": "No native scale save/reopen, nonuniform/zero/negative-factor scalar semantics, negative or nonfinite scalar semantics, numeric extremes, other entity types or whole-file support is claimed."
+      "limits": "One generated positive-uniform native scale save/reopen is checked below. Nonuniform/zero/negative-factor scalar semantics, negative or nonfinite scalar semantics, numeric extremes, other entity types and whole-file support remain unqualified.",
+      "nativeUniform20261129": {
+        "scope": "The current-codec macOS scratch app opened a locally authored AC1032 drawing derived from the prior +90-degree control, with one nonzero 1012 vector and 1041/1042 values 1.75/2.25 on each polyline. Both entities were scaled in place uniformly by 2 around (2,3), preserving source attributes/layer, saved separately, and visibly reopened in the same app.",
+        "sourceSha256": "17fa54d34511e02f5c5fc72d0ec492ece5351ba11acb349ba34fd594d02e7666",
+        "outputSha256": "ef7a940e1ae59ec4ee119afcfdf0d197f851d3407c6f6cf19a81ff4c864d4a4b",
+        "independentReadback": "ezdxf 1.4.5 audits both drawings and checks two geometries, widths/bulges, 1011 positions, 1012 displacements, unchanged 1013 directions/Z, 1041/1042 scalars and all remaining sidecar values. Wrong 3x scale is refused and correct 2x retry passes. Receipt SHA-256 678cd8c9d9d21d3e6c19fbedab8a69a9b018edac011fa179f50ff96c5da6da8b. Injected nonfinite 1041 and 1042 values each refuse, with corrected same-document retries.",
+        "verifier": "The verifier now supports a positive non-unit uniform scale and picks a distinct valid wrong factor; SHA-256 bd0b9fa3edef451bff890008a2016706dcd29619420ecbdb4447ca671213c742. Prior rotation and horizontal mirror controls also pass with this version.",
+        "limits": "One constructed 2D scale profile and same-app reopen; no independent native AutoCAD semantics, MLINE reconstruction, negative/nonuniform scales, other entity types, platforms or whole-file qualification. No fixture committed."
+      }
     },
     "lineTransform": {
       "consumerHead": "8f07b88d",
