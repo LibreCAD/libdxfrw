@@ -36,7 +36,9 @@
     "candidateCommit": "6b1c25c93",
     "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
     "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
-    "status": "Linux pending; first Windows retry failed before build because of checkout line endings; rerun with the checkout fix"
+    "status": "Linux and corrected Windows runs pending; the earlier Windows attempt failed before build",
+    "windowsRetry": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
+    "windowsRetryCommit": "926e460c4"
   },
   "windowsCheckoutFix": {
     "failedRun": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
