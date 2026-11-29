@@ -24,7 +24,9 @@
       "180": "5a4e5debc2bca9c8326b360e85a8aebd8b27306caf3e8bc0e2cc115056b17ddc"
     },
     "importModuleSha256": "4336ef3a29330ad8c1d588a5aa5cb3c59bbf952fa7ae79e4d25a6329b2fb130c",
-    "patchReplay": "All 65 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+    "patchReplay": "All 65 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "peerToolCommit": "a768658a8",
+    "peerToolFollowup": "The tool docstring now describes planar instances. Its current SHA-256 is 59fdc395bca9a464dd6cf2f98b8ee1c62bcb747c570c2420d455297b66d2b8e4; a fresh 45-degree run passed (receipt SHA-256 30c01d3baecfef760649c89e74560250f5200c4a37da25f30799417472db42e0), and non-finite rotation input is rejected."
   },
   "limits": [
     "The accepted rotation matrix uses a stated floating-point tolerance. General scale, reflection, tilted planes, rotated aligned dimensions, and unmodeled dimension semantics remain refused or unqualified.",

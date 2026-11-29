@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a generated translation-only block DIMENSION with ezdxf and FreeCAD.
+"""Compare generated planar block DIMENSION instances with ezdxf and FreeCAD.
 
 Requires ezdxf in this interpreter and a separately built FreeCADCmd candidate.
 DXF inputs and configuration are temporary. This checks selected property values,
