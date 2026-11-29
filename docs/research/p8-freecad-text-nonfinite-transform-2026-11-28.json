@@ -14,11 +14,12 @@
     "afterLogSha256": "de37009f6cbdc71793737ae548572fba7bdf1a5730b38272666619728a74eaa4",
     "importModuleSha256": "5d21bbc4d1958d522e037d58bfb8f0ea13699585d8de76c772aa0320160af1e5",
     "patchReplay": "All 57 patches apply to the hash-pinned source archive and match all five candidate files; the patch-replay unit tests pass.",
-    "linuxHeadless": "Hosted run https://github.com/dxli/libdxfrw/actions/runs/46210881578 completed 59 selected tests without failures or skips, including the overflow control. Receipt SHA-256 91681405465cd0f3bb7df301594c972b22d9d34198d258e4aa67477f9fc955cd; the Windows job was still running at this observation. This run covers 57 patches only."
+    "linuxHeadless": "Hosted run https://github.com/dxli/libdxfrw/actions/runs/46210881578 completed 59 selected tests without failures or skips, including the overflow control. Linux receipt SHA-256 91681405465cd0f3bb7df301594c972b22d9d34198d258e4aa67477f9fc955cd. This run covers 57 patches only.",
+    "windowsHeadless": "The same hosted run passed 59 selected Windows x64 headless tests with zero failures or skips and verified patch replay. Windows artifact receipt SHA-256 47c73bd9937b3f8d2033fdec17164fa5a93cc80280c0dde60664872ac0900a5f. This run covers 57 patches only."
   },
   "limits": [
     "The focused tests use fake Draft and generated DXF controls; native Draft rendering, other numeric extremes and producer-authored files remain unqualified.",
-    "The earlier Linux and Windows platform runs covered 56 patches, not this changed candidate. Requalify affected platforms before promotion.",
+    "Linux and Windows headless results cover 57 patches, not the newer 61-patch candidate. Requalify changed inputs before promotion.",
     "CPython 3.12 Python/modsupport.c handles Py_BuildValue f and d using a promoted double; no float-range restriction is inferred.",
     "No generated DWG or DXF fixture was committed."
   ]

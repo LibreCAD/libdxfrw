@@ -196,7 +196,8 @@ below is still open, and its linked evidence defines the present boundary.
    missing, cyclic, over-limit and annotation-only paths remain unqualified.
    The [57th patch](docs/research/p8-freecad-text-nonfinite-transform-2026-11-28.json)
    refuses non-finite transformed TEXT positions, axes and heights before Draft
-   construction and checks later-text recovery in both modes. The [58th patch](docs/research/p8-freecad-text-numeric-validation-2026-11-28.json)
+   construction and checks later-text recovery in both modes. Its 59 selected
+   hosted Linux and Windows headless tests pass. The [58th patch](docs/research/p8-freecad-text-numeric-validation-2026-11-28.json)
    also rejects malformed or repeated selected text numbers, while preserving
    repeated MTEXT group-50 input. Its 60 selected macOS and hosted Linux headless
    tests pass. The [59th patch](docs/research/p8-freecad-dimension-numeric-validation-2026-11-28.json)
@@ -209,8 +210,8 @@ below is still open, and its linked evidence defines the present boundary.
    and allows annotation-only blocks to expand in both import modes. Rotation,
    scaling, reflection, other dimension semantics and producer evidence remain
    open; unsupported transforms are reported. Qualify the current candidate on
-   Linux, Windows and real
-   Draft GUI. Extend annotation
+   Linux and real Draft GUI; the [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
+   is pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
