@@ -39,12 +39,13 @@
       "generatedInputPeer": "ezdxf 1.4.5 independently audits the generated input with zero errors or fixes and verifies the rotated points and 120-degree angle. The scratch DXF SHA-256 is 7c4f850aaed1912f557be6c899ce338aeace4f44020f61b7ab77c3e713151913; peer receipt SHA-256 0e482270156d78729bbdff320b5c5ba2cb5ca83f84e5243bd71f20e3d1060080. An earlier missing-geometry-block draft was rejected by audit and corrected.",
       "headlessSourceControl": "The exact GUI source also imports through the 65-patch local FreeCADCmd in modes 2 and 3 with expected points and angle and empty unsupported-feature reports; log SHA-256 a9b834811234d55ee45a83b2359cffbcf48ef38c89937756a9de47d6a1f1a1ea. This is a headless control only. The headless inventory exposed a Shape in mode 2 and a single-edge Compound in mode 3; the GUI probe accepts either as the independent line control.",
       "linuxRun": "https://github.com/dxli/libdxfrw/actions/runs/46223770498"
-    }
+    },
+    "windows65Gui": "Hosted Windows x64 GUI run https://github.com/dxli/libdxfrw/actions/runs/46218104152 replayed all 65 patches on base 477a704, passed all 69 headless tests and 10 selected mesh/layer/color GUI cases, with software OpenGL. Framebuffer checks report 2440 mesh-changed pixels, 80 line-changed pixels and zero restoration changes. GUI receipt SHA-256 5c3fceb696769b9627298f789f5cae3a225e244225533ff074f91656942b0e73; headless receipt SHA-256 8e328c8173587fb2705eb9390edd17741a758d0c18ce32de82097accb6213173; loaded software OpenGL SHA-256 b49b87248f6bb496318a7cbde469dd60c9ff6938b2a11bdb01fd9777c1d884a3. This pre-dimension-harness run does not test DIMENSION rendering."
   },
   "limits": [
     "The accepted rotation matrix uses a stated floating-point tolerance. General scale, reflection, tilted planes, rotated aligned dimensions, and unmodeled dimension semantics remain refused or unqualified.",
     "The peer proves selected coordinate and angle agreement, not native rendering or evaluation.",
-    "The Linux GUI/framebuffer profile covers selected mesh, layer and color cases, not DIMENSION rendering. Windows GUI and broader native behavior remain open.",
+    "The 65-patch Linux and Windows GUI/framebuffer profiles cover selected mesh, layer and color cases, not DIMENSION rendering. The new DIMENSION GUI run and broader native behavior remain open.",
     "No generated DWG or DXF fixture was committed."
   ]
 }
