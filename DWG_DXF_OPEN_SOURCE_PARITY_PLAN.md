@@ -207,7 +207,9 @@ below is still open, and its linked evidence defines the present boundary.
    passed all 61 selected tests. The [60th patch](docs/research/p8-freecad-block-dimension-refusal-2026-11-28.json)
    prevents an unplaced object from a block DIMENSION. The [61st patch](docs/research/p8-freecad-translation-dimension-instances-2026-11-28.json)
    instantiates selected translation-only dimensions, including a nested array,
-   and allows annotation-only blocks to expand in both import modes. Rotation,
+   and allows annotation-only blocks to expand in both import modes. An
+   [ezdxf-generated peer control](docs/research/p8-freecad-dimension-ezdxf-translation-peer-2026-11-28.json)
+   independently agrees on the three points of two translated instances. Rotation,
    scaling, reflection, other dimension semantics and producer evidence remain
    open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
    binds selected delayed loss reports to the source DIMENSION handle; the

@@ -1,0 +1,69 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-dimension-ezdxf-translation-peer-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "63 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "tool": "tools/research/freecad_dimension_translation_peer.py",
+  "toolSha256": "1ec0f40c50c62a1e4e8c981ac4d194b2a0f9c7cf6e56a680855610181ee13ca7",
+  "scope": "ezdxf 1.4.5 generated and audited an AC1021 dimension-containing block with base (4,5) and two translation-only INSERTs. Its virtual entities independently calculate three world-space DIMENSION points; FreeCAD candidate values agree at absolute tolerance 1e-9 in both modes.",
+  "observation": {
+    "auditErrors": 0,
+    "auditFixes": 0,
+    "dimensions": [
+      {
+        "Dimline": [
+          6.0,
+          17.0,
+          0.0
+        ],
+        "End": [
+          9.0,
+          15.0,
+          0.0
+        ],
+        "Start": [
+          6.0,
+          15.0,
+          0.0
+        ]
+      },
+      {
+        "Dimline": [
+          26.0,
+          37.0,
+          0.0
+        ],
+        "End": [
+          29.0,
+          35.0,
+          0.0
+        ],
+        "Start": [
+          26.0,
+          35.0,
+          0.0
+        ]
+      }
+    ],
+    "ezdxfVersion": "1.4.5",
+    "freecadcmdSha256": "a03b6f9fec9123e47895687462c81808f99b52bf84bdaefa3e82672be5f85e2d",
+    "importModuleSha256": "8dc25c12f4ed6c9511194bf67a6761c901668aeb6c8f92bb2c76769562576cb5",
+    "modes": [
+      2,
+      3
+    ],
+    "ok": true,
+    "sourceSha256": "deaa9f65dc62792a0c3f0043b4aa4b045332f34e9cab3e0ae8bcb8400ea72f53"
+  },
+  "evidence": {
+    "peerReceiptSha256": "d37eb9d12671a7c6085476dc09064226af044c00e7bf37dd5a39f899556fe2e4",
+    "negativeControl": "A zero-exit executable without the two FreeCAD result records is rejected.",
+    "negativeLogSha256": "449cebedc147bd77392bb2e1fd96a98c7e16391c6c51bc49a281626b0d21798d",
+    "fixturePolicy": "The generated input and isolated configuration were temporary and are not committed."
+  },
+  "limits": [
+    "ezdxf is an independent software implementation and generator, not an AutoCAD native producer witness. This validates selected property coordinates only, not native DIMENSION evaluation, rendering, OCS, or arbitrary transforms.",
+    "The source hash is specific to this generation; regenerated DXF metadata can change it.",
+    "Linux, Windows, and GUI qualification for the 63-patch candidate remains open."
+  ]
+}
