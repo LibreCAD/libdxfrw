@@ -45,5 +45,13 @@
     "commit": "7441a543b",
     "validation": "A physical duplicate reactor group injected after XDATA is rejected in all 12 generated cells, with destination-preserving failure and corrected retry. Valid XDATA remains accepted. Log SHA-256 835c98e1795db0667c83b9538df0360c1015421731aaa68c0f1b250b8739c82c.",
     "implementationDigestSha256": "5e9c40c647b028c2b12e312dc57a3163621d0e34447f287e2b1096ee4584cf12"
+  },
+  "minimalSourceFollowup": {
+    "sourceDxfSha256": "30c805365466e992c86d03964f0b1e9c79045a100adbf60d9ef9e83a333ccc75",
+    "odaDwgSha256": "8614ef78a5d232703197b60fdaa3a80201aae83fb07b90bbf1373c73fb7ba337",
+    "odaReturnedDxfSha256": "9506ce384bb58e19f46a366c2ff1d75678a1702ace971e9aaa67395367207695",
+    "independent": "LibreDWG JSON reports PDF definition 0x30 owned by dictionary 0x2F with reactors 0x2F and 0x31. Layer 0 and Defpoints point to Global MATERIAL 0x21; dictionary 0xE owns the Global, ByLayer and ByBlock materials. JSON SHA-256 58b1950c0aec212d27ebc68c7947de3cbb842550ce27fe750ef5fae4be7bdb72.",
+    "diagnostic": "A temporary instrumented build of consumer 08216413 confirms the underlay graph passes its preflight and the first observed refusal is the unresolved LAYER material carrier check; the destination sentinel is preserved. Diagnostic log SHA-256 a97b285b35d0182e794a2192bc92ca5ff8f7465fbe3d1d735b4978bbb2b74303. Instrumentation was removed.",
+    "limits": "This isolates one refusal, not all later gates; raw-only MATERIAL contents, source graph closure, HEADER suffix, native rendering and full-file conversion remain unqualified. No sample files are committed."
   }
 }
