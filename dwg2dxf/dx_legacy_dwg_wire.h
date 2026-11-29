@@ -122,18 +122,21 @@ bool commonTail(Bits& bits, std::uint32_t id, std::uint32_t owner,
 }
 
 inline bool metadata(const DRW_UnsupportedObject& raw, std::uint32_t id,
-                     int type, std::size_t size) noexcept {
+                     int type, std::size_t size,
+                     std::uint32_t xdictionary = 0u) noexcept {
     return supported(raw.m_version) && raw.m_handle == id
         && raw.m_objectType == type && !raw.m_isEntity
         && raw.m_objectSize == size && raw.m_rawBytes.size() == size
         && raw.m_bodyBitSize == 0u && raw.m_commonHandleDataValidated
         && drwDwgCommonLinkEvidenceValidated(raw.m_commonLinkEvidence)
-        && !raw.m_hasDataStorage && raw.m_xDictHandle == 0u;
+        && !raw.m_hasDataStorage && raw.m_xDictHandle == xdictionary;
 }
 
 // Source framing only: this does not qualify decoded text or output. Callers
 // must bind APPIDs to unchanged records, independently justify the codepage
 // interpretation, and check import text issues, semantics, graph and output.
+// A nonzero xdictionary is an explicit source-only expectation; its target and
+// reciprocal graph are the caller's responsibility. The default remains null.
 // String bytes are ASCII or the observed codepage-45 UTF-8 profile; integer
 // support includes balanced 1002 groups, binary chunks, finite 3D points and reals, and signed
 // 1070/1071 integers; handle targets require separate output graph closure.
@@ -146,7 +149,8 @@ bool observeDictionaryEed(const DRW_UnsupportedObject& raw,
                        AppIdSource appIdSource, CodepageSource codepageSource,
                        bool mlineOwner = false,
                        DRW::DwgEedLayerByteOrder order = DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
-                       LayerSource layerSource = {}) noexcept {
+                       LayerSource layerSource = {},
+                       std::uint32_t xdictionary = 0u) noexcept {
     static_assert(noexcept(layerSource(std::uint64_t{}, std::declval<const std::string&>())),
                   "LAYER verifier must not throw");
     static_assert(noexcept(appIdSource(std::uint32_t{}, std::declval<const std::string&>())),
@@ -157,7 +161,7 @@ bool observeDictionaryEed(const DRW_UnsupportedObject& raw,
     const auto id = model.handle;
     const auto size = raw.m_rawBytes.size();
     const auto count = model.m_entries.size();
-    if (!metadata(raw, id, 42u, size) || raw.m_isCustomClass
+    if (!metadata(raw, id, 42u, size, xdictionary) || raw.m_isCustomClass
         || raw.m_hasClassDefinition || model.tType != DRW::DICTIONARY
         || id == 0u || size > UINT32_MAX / 8u || count > 64u
         || raw.m_parentHandle != model.parentHandle
@@ -166,7 +170,7 @@ bool observeDictionaryEed(const DRW_UnsupportedObject& raw,
         || !model.name.empty() || model.flags != 0u || model.hardOwner != 0
         || model.cloning != 0 || !model.hasCompleteDwgEntries()
         || !model.hasDwgCommonLinkTail() || model.countCap
-        || model.xDictHandle != 0u || model.hasDataStorageBinaryData()
+        || model.xDictHandle != xdictionary || model.hasDataStorageBinaryData()
         || !model.appData.empty() || model.extData.size() > 256u
         || (!model.extData.empty() && size > 4096u)
         || !model.pendingAppIdResolutions.empty()
@@ -289,7 +293,7 @@ bool observeDictionaryEed(const DRW_UnsupportedObject& raw,
     for (const auto& entry : model.m_entries)
         if (!text(bits, entry.m_name)) return false;
     if (bits.pos != bodyEnd || !commonTail(bits, id, model.parentHandle,
-                                           model.reactorHandles, 0u)) return false;
+                                           model.reactorHandles, xdictionary)) return false;
     for (const auto& entry : model.m_entries)
         if (!reference(bits, 2u, id, entry.m_handle)) return false;
     return padding(bits);

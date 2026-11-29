@@ -819,7 +819,8 @@ void setLittleEndianDoubleBits(std::vector<std::uint8_t>& bytes, std::size_t sta
 }
 
 bool r13DictionaryEedControl(bool utf8 = false, bool longInts = false, bool reals = false,
-                             bool groups = false, bool binaryEed = false, bool pointEed = false, bool handleEed = false) {
+                             bool groups = false, bool binaryEed = false, bool pointEed = false, bool handleEed = false,
+                             bool extension = false) {
     // ODA-produced scratch source, re-encoded from its observed fields. The
     // caller must bind APPID and codepage; this is not an output proof.
     dwgBufferW w;
@@ -889,12 +890,12 @@ bool r13DictionaryEedControl(bool utf8 = false, bool longInts = false, bool real
     w.putBitLong(0);
     w.putBitLong(0);
     w.putFixedHandle(4u, 1u, 0xau);
-    w.putFixedHandle(3u, 0u, 0u);
+    w.putFixedHandle(3u, extension ? 1u : 0u, extension ? 0xbdu : 0u);
     for (int i = 0; i < 6; ++i) w.putBit(0u);
     const auto bytes = w.data();
     dwgBuffer input(bytes.data(), bytes.size());
     Dictionary model;
-    if (bytes.size() != (utf8 ? 27u : 35u) + (longInts ? 15u : 0u) + (reals ? 27u : 0u) + (groups ? 4u : 0u) + (binaryEed ? 130u : 0u) + (pointEed ? 25u : 0u) + (handleEed ? 9u : 0u) || !model.parseDwg(DRW::AC1012, &input, 0u)
+    if (bytes.size() != (utf8 ? 27u : 35u) + (longInts ? 15u : 0u) + (reals ? 27u : 0u) + (groups ? 4u : 0u) + (binaryEed ? 130u : 0u) + (pointEed ? 25u : 0u) + (handleEed ? 9u : 0u) + (extension ? 1u : 0u) || !model.parseDwg(DRW::AC1012, &input, 0u)
         || !input.isGood() || model.extData.size() != 3u + (longInts ? 3u : 0u) + (reals ? 3u : 0u) + (groups ? 2u : 0u) + (binaryEed ? 1u : 0u) + (pointEed ? 1u : 0u) + (handleEed ? 1u : 0u)
         || model.pendingAppIdResolutions.size() != 1u) return false;
     model.extData[0]->addString(1001, "ACAD");
@@ -917,9 +918,12 @@ bool r13DictionaryEedControl(bool utf8 = false, bool longInts = false, bool real
         return be == 45u && le == 0x2d00u;
     };
     const auto check = [&](const DRW_UnsupportedObject& source) {
-        return dx_legacy_dwg_wire::observeDictionaryEed(source, model, false, app, page);
+        return dx_legacy_dwg_wire::observeDictionaryEed(source, model, false, app, page,
+            false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
+            dx_legacy_dwg_wire::NoLayerSource{}, extension ? 0xbdu : 0u);
     };
     if (!check(raw) || dx_legacy_dwg_wire::dictionary(raw, model, false)
+        || (extension && dx_legacy_dwg_wire::observeDictionaryEed(raw, model, false, app, page))
         || dx_legacy_dwg_wire::observeDictionaryEed(raw, model, false,
             [](std::uint32_t, const std::string&) noexcept { return false; }, page)
         || dx_legacy_dwg_wire::observeDictionaryEed(raw, model, false, app,
@@ -1509,6 +1513,7 @@ bool ac1012DictionaryVarControl() {
 
 bool run() {
     if (!xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
+        || !r13DictionaryEedControl(false, false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)

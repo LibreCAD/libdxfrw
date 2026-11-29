@@ -310,6 +310,41 @@ public:
         }
         return live && live->name == name && live->sameDwgNameSource(*snapshot->second);
     }
+    // Only the selected ODA-produced parent frame, not its graph or output.
+    static bool legacyTableStyleDictionarySource(const dx_data& data) {
+        const auto found = data.m_standardDwgObjectFrames.find({data.importGeneration, 0x15u});
+        if (found == data.m_standardDwgObjectFrames.end()) return false;
+        const auto& frame = found->second;
+        const auto* model = dynamic_cast<const DRW_Dictionary*>(frame.typedBaseline.get());
+        const auto extension = data.sourceVersion == DRW::AC1012 ? 0xbdu : 0xbfu;
+        if (!model || (data.sourceVersion != DRW::AC1012 && data.sourceVersion != DRW::AC1014)
+            || frame.generation != data.importGeneration || !frame.payloadMatched
+            || !frame.sourceProfileBound || !frame.hasNoObservedTextDecodeIssues()
+            || model->parentHandle != 0xau || model->xDictHandle != extension
+            || model->m_entries.size() != 1u || model->m_entries[0].m_name != "STANDARD"
+            || model->m_entries[0].m_handle != 0x5fu) return false;
+        const auto app = [&data](std::uint32_t handle, const std::string& name) noexcept {
+            return handle == 0x2au && name == "ACAD" && unchangedAppId(data, handle, name);
+        };
+        const auto page = [](std::uint16_t be, std::uint16_t le) noexcept {
+            return be == 45u && le == 0x2d00u;
+        };
+        const auto check = [&](const DRW_UnsupportedObject& raw, std::uint32_t expected) {
+            return dx_legacy_dwg_wire::observeDictionaryEed(raw, *model, false, app, page,
+                false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
+                dx_legacy_dwg_wire::NoLayerSource{}, expected);
+        };
+        if (!check(frame.raw, extension) || check(frame.raw, 0u)
+            || check(frame.raw, extension + 1u)) return false;
+        auto damaged = frame.raw;
+        for (std::size_t size = 0; size < frame.raw.m_rawBytes.size(); ++size) {
+            damaged = frame.raw;
+            damaged.m_rawBytes.resize(size);
+            damaged.m_objectSize = static_cast<std::uint32_t>(size);
+            if (check(damaged, extension) || !check(frame.raw, extension)) return false;
+        }
+        return true;
+    }
     // Literal wire observation only; EED semantics and output remain unproved.
     static bool r13EedSource(const dx_data& data) {
         const dx_data::StandardDwgFrameKey key{data.importGeneration, 0x30u};
@@ -1886,6 +1921,14 @@ bool strictOutputRefuses(dx_iface& reader, dx_data& data) {
     return preserved && !error;
 }
 
+bool legacyTableStyleDictionarySource(const std::string& input) {
+    dx_iface reader;
+    dx_data data;
+    return reader.fileImport(input, &data, false)
+        && DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(data)
+        && strictOutputRefuses(reader, data);
+}
+
 bool checkLegacyMalformed(const std::string& input, const std::string& corrected,
                           const std::string& damaged) {
     if (damaged != "dictionary" && damaged != "cellmap") return false;
@@ -2206,7 +2249,9 @@ bool legacyClassFrameCensus(const std::string& source) {
 }
 
 int main(int argc, char** argv) {
-    const bool ok = argc == 3 && std::string(argv[1]) == "--legacy-xrecord-wire"
+    const bool ok = argc == 3 && std::string(argv[1]) == "--legacy-tablestyle-dictionary"
+                ? legacyTableStyleDictionarySource(argv[2])
+            : argc == 3 && std::string(argv[1]) == "--legacy-xrecord-wire"
                 ? checkLegacyXRecordWire(argv[2])
             : argc == 3 && std::string(argv[1]) == "--legacy-viewport-projection"
                 ? checkLegacyViewportProjection(argv[2])
