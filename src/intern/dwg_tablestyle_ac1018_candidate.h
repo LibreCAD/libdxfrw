@@ -1,4 +1,4 @@
-/* Bounded observation of one AC1018 TABLESTYLE producer profile.
+/* Bounded observation of selected AC1012/AC1014/AC1018 TABLESTYLE producer profiles.
  * Caller-supplied bytes and typed models are untrusted: a match establishes
  * neither reader provenance nor dependency closure or output authority.
  * The typed comparison covers only selected modeled wire fields; it is not
@@ -19,5 +19,7 @@ struct Result {
 // Failure clears result. IDs and flags are interpreted only in this profile;
 // CMC 0xc8 is retained as opaque, not given color semantics.
 bool inspect(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
+bool inspectAc1012(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
+bool inspectAc1014(const DRW_UnsupportedObject&, const DRW_TableStyle&, Result&) noexcept;
 }
 #endif

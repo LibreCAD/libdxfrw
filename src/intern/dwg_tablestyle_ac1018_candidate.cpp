@@ -31,9 +31,11 @@ bool handle(dwgBuffer& b,std::uint8_t role,std::uint32_t& out) {
     out=static_cast<std::uint32_t>(h.ref64);return true;
 }
 }
-bool inspect(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result& result) noexcept {
-    result={};
-    if(raw.m_version!=DRW::AC1018 || raw.m_isEntity || !raw.m_isCustomClass
+static bool inspectProfile(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,
+                           Result& result,DRW::Version version) noexcept {
+    result={};const bool legacy=version==DRW::AC1012 || version==DRW::AC1014;
+    const double margin=legacy?0.06:1.5;
+    if(raw.m_version!=version || raw.m_isEntity || !raw.m_isCustomClass
         || !raw.m_hasClassDefinition || raw.m_hasDataStorage || raw.m_recordName!="TABLESTYLE"
         || raw.m_className!="AcDbTableStyle" || raw.m_objectType<500
         || raw.m_objectType>std::numeric_limits<std::int16_t>::max() || !raw.m_handle
@@ -42,25 +44,27 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result
         || typed.tType!=DRW::TABLESTYLE || typed.handle!=raw.m_handle
         || !typed.extData.empty() || !typed.appData.empty() || typed.hasDataStorageBinaryData()
         || typed.m_name!="Standard" || typed.m_flowDirection!=0 || typed.m_flags!=0
-        || typed.m_horizontalCellMargin!=1.5 || typed.m_verticalCellMargin!=1.5
+        || typed.m_horizontalCellMargin!=margin || typed.m_verticalCellMargin!=margin
         || typed.m_titleSuppressed || typed.m_headerSuppressed || typed.m_r24PrefixPresent
         || !typed.m_cellStyles.empty() || typed.m_tableCellStyle.m_hasData
-        || typed.m_rowStyles.size()!=3u || typed.reactorCount()!=2
-        || typed.extensionDictionaryFlag()!=0u || typed.reactorHandles.size()!=2u)return false;
+        || typed.m_rowStyles.size()!=3u || typed.reactorCount()!=(legacy?1:2)
+        || typed.extensionDictionaryFlag()!=0u || typed.reactorHandles.size()!=(legacy?1u:2u))return false;
     try {
         Result r;dwgBuffer b(raw.m_rawBytes.data(),raw.m_rawBytes.size(),nullptr);
         const auto total=static_cast<std::uint64_t>(raw.m_rawBytes.size())*8u;
-        r.classNumber=b.getObjType(DRW::AC1018);r.dataEndBit=b.getRawLong32();
-        if(r.classNumber!=raw.m_objectType || r.dataEndBit>total || r.dataEndBit<bit(b)
-            || !handle(b,0u,r.handle) || r.handle!=raw.m_handle || bit(b)>r.dataEndBit
-            || b.getBitShort()!=0u)return false;
+        r.classNumber=b.getObjType(version);if(!legacy)r.dataEndBit=b.getRawLong32();
+        if(r.classNumber!=raw.m_objectType || !handle(b,0u,r.handle) || r.handle!=raw.m_handle
+            || (!legacy && bit(b)>r.dataEndBit) || b.getBitShort()!=0u)return false;
+        if(legacy)r.dataEndBit=b.getRawLong32();
+        if(!b.isGood() || r.dataEndBit>total || r.dataEndBit<bit(b))return false;
         std::int32_t reactors=0;
-        if(!bl(b,r.dataEndBit,reactors) || reactors!=2 || b.getBit()!=0u || !bound(b,r.dataEndBit))return false;
+        if(!bl(b,r.dataEndBit,reactors) || reactors!=(legacy?1:2)
+            || (!legacy && b.getBit()!=0u) || !bound(b,r.dataEndBit))return false;
         // ASCII TV bytes are explicitly bounded; no non-ASCII encoding claim.
         if(b.getBitShort()!=8u)return false;
         for(const auto c:std::string("Standard"))if(b.getRawChar8()!=static_cast<std::uint8_t>(c))return false;
         if(!bound(b,r.dataEndBit) || b.getBitShort()!=0u || b.getBitShort()!=0u
-            || !bd(b,r.dataEndBit,1.5) || !bd(b,r.dataEndBit,1.5)
+            || !bd(b,r.dataEndBit,margin) || !bd(b,r.dataEndBit,margin)
             || b.getBit()!=0u || b.getBit()!=0u || !bound(b,r.dataEndBit))return false;
         const std::array<double,3> heights{{4.5,6.0,4.5}};
         const std::array<int,3> alignments{{2,5,5}};
@@ -85,25 +89,35 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result
         if(bit(b)!=r.dataEndBit)return false;
         r.ownerStartBit=bit(b);std::uint32_t firstReactor=0u;
         if(!handle(b,4u,r.owner) || !handle(b,4u,firstReactor) || r.owner!=firstReactor
-            || !handle(b,4u,r.tableReactor))return false;
+            || (!legacy && !handle(b,4u,r.tableReactor)))return false;
         r.xdictionaryStartBit=bit(b);
         if(!handle(b,3u,r.xdictionary))return false;
         for(auto& s:r.textStyles)if(!handle(b,5u,s))return false;
         r.handleEndBit=bit(b);
-        if(!b.isGood() || r.handleEndBit!=total || r.owner==r.handle || r.tableReactor==r.handle
-            || r.tableReactor==r.owner || r.xdictionary==r.handle || r.xdictionary==r.owner
-            || r.xdictionary==r.tableReactor || r.textStyles[0]!=r.textStyles[1]
+        if(!b.isGood() || r.handleEndBit>total || (legacy?total-r.handleEndBit>=8u:r.handleEndBit!=total)
+            || r.owner==r.handle || (!legacy && (r.tableReactor==r.handle || r.tableReactor==r.owner))
+            || r.xdictionary==r.handle || r.xdictionary==r.owner
+            || (!legacy && r.xdictionary==r.tableReactor) || r.textStyles[0]!=r.textStyles[1]
             || r.textStyles[0]!=r.textStyles[2] || r.textStyles[0]==r.handle
-            || r.textStyles[0]==r.owner || r.textStyles[0]==r.tableReactor || r.textStyles[0]==r.xdictionary
+            || r.textStyles[0]==r.owner || (!legacy && r.textStyles[0]==r.tableReactor) || r.textStyles[0]==r.xdictionary
             || typed.parentHandle!=r.owner || typed.xDictHandle!=r.xdictionary
-            || typed.reactorHandles[0]!=r.owner || typed.reactorHandles[1]!=r.tableReactor)return false;
+            || typed.reactorHandles[0]!=r.owner || (!legacy && typed.reactorHandles[1]!=r.tableReactor))return false;
         for(std::size_t i=0;i<3u;++i)if(typed.m_rowStyles[i].m_textStyleHandle!=r.textStyles[i])return false;
         const bool validated=drwDwgCommonLinkEvidenceValidated(raw.m_commonLinkEvidence);
         if(raw.m_commonHandleDataValidated!=validated)return false;
         if(validated && (raw.m_commonLinkEvidence!=DRW_DwgCommonLinkEvidence::Validated
-            || raw.m_parentHandle!=r.owner || raw.m_numReactors!=2 || raw.m_xDictFlag!=0u
+            || raw.m_parentHandle!=r.owner || raw.m_numReactors!=(legacy?1:2) || raw.m_xDictFlag!=0u
             || raw.m_xDictHandle!=r.xdictionary || raw.m_reactorHandles!=typed.reactorHandles))return false;
         result=r;return true;
     } catch(...) {result={};return false;}
+}
+bool inspect(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1018);
+}
+bool inspectAc1012(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1012);
+}
+bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1014);
 }
 }
