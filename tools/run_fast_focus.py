@@ -57,6 +57,7 @@ CTEST_REGRESSIONS = (
     "libdxfrw_extension_graph_limits",
     "libdxfrw_classes_wire_census",
     "libdxfrw_dwg_ac1014_dictionaryvar",
+    "libdxfrw_dwg_proxy_object_bitlong_selectors",
     "libdxfrw_dwg_ac1027_material_dictionary_wire",
     "libdxfrw_dxf_staged_image_reference",
     "libdxfrw_dxf_staged_hatch_graph",
