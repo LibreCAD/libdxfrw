@@ -1,0 +1,110 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-ac1024-line-prehandle-source-2026-11-29",
+  "date": "2026-11-29",
+  "status": "SOURCE_SPECIFIC_BODY_SPANS_CONFIRMED_OTHER_COMMON_FIELDS_DIFFER",
+  "supportClaimEffect": "none",
+  "scope": "Selected planar LINE in locally generated AC1024 default-material source, and ODA resave of that exact input. The corrected writer file is a separate generated run after the empty-dictionary framing change.",
+  "authority": {
+    "document": "ODA Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "2.13",
+      "20.1",
+      "20.2",
+      "20.4.21"
+    ],
+    "summary": "The LINE R2000+ body contains the zero-Z bit, start/end X and Y with RD/DD encodings, thickness and extrusion; common entity handle data follows. R2010+ object framing bounds the handle stream in bits, including trailing byte padding. This source screen does not characterize arbitrary intervening pre-handle bytes."
+  },
+  "sources": {
+    "generatedBefore": {
+      "path": "/private/tmp/material-absolute-line-final-retained-20261129/layer-binding-810224841504541/single-layer-reactors.dwg",
+      "sha256": "b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4",
+      "libreDwgTraceSha256": "cdcdc127512c00e2c9d62d78d06bf4852b4d6605619226b03ec4ea41b974b163",
+      "bodyOffsetInAcDbObjects": 961,
+      "bodyBytes": 49,
+      "bodySha256": "8bcbed41afbad6faf2c0a6257466ced0d4d0a00e2e0c999b48deca1ba1f59ae3",
+      "handleBits": 40,
+      "bodyEndBit": 352
+    },
+    "generatedAfter": {
+      "path": "/private/tmp/lc-fixed-writer-witness-20261129/layer-binding-839011014991208/single-layer-reactors.dwg",
+      "sha256": "7469582100cba0af6adf96d2297277bc347a078f3ae501d274d13e2a541813ee",
+      "libreDwgTraceSha256": "06ef13d1da109722e430ca2a841373c4c64d8da05986f4f6ec085db713c639f3",
+      "bodyOffsetInAcDbObjects": 958,
+      "bodyBytes": 49,
+      "bodySha256": "8bcbed41afbad6faf2c0a6257466ced0d4d0a00e2e0c999b48deca1ba1f59ae3",
+      "handleBits": 40,
+      "bodyEndBit": 352
+    },
+    "odaResave": {
+      "path": "/private/tmp/p8d-line-b33-oda-20261129/out/source.dwg",
+      "sha256": "3284e2f1e323df0f6321144634d75d4130965ce2fcdfc53f38d8e8b97f8a3f94",
+      "converter": "ODA File Converter 27.10 Linux AMD64, hash bda7c79a901be17d4e0a76ea6e9dfddb24b83601e98cf41d66c158a9c428ca24; network-disabled Docker, Xvfb",
+      "command": "xvfb-run -a ODAFileConverter /io/in /io/out ACAD2010 DWG 0 0 \"*.dwg\"",
+      "audit": "off",
+      "libreDwgTraceSha256": "6f2acb488df5799244171e614af2f86086581841ddc5f8519c3203b04753195b",
+      "libreDwgJsonSha256": "64b891e63fe6143cffed6d4663be50ee0d66a9ce7785b9ba84ee34036239b174",
+      "bodyOffsetInAcDbObjects": 2578,
+      "bodyBytes": 44,
+      "bodySha256": "dbdcc7336be7f4fd0fbbabf6397d57552f8fb9986b0042bd8c59950ea7a47d4a",
+      "handleBits": 23,
+      "bodyEndBit": 329
+    }
+  },
+  "physicalWalk": {
+    "method": "Decode the AcDb:AcDbObjects page using the hash-pinned independent realDragonium/dwg-verifier r2004 decoder commit 5a7dc5c6790cd8fece1494c710585019a253dbba, cut the body at the offsets independently reported by LibreDWG 0.14 -v4, and read the following individual bits with a standalone Python bit walker; RD doubles are little-endian and both DD selectors are 3/full doubles.",
+    "sharedGeometry": {
+      "zIsZero": [
+        65,
+        66,
+        1
+      ],
+      "startX": [
+        66,
+        130,
+        1.0
+      ],
+      "endX": [
+        130,
+        196,
+        4.0
+      ],
+      "startY": [
+        196,
+        260,
+        2.0
+      ],
+      "endY": [
+        260,
+        326,
+        5.0
+      ],
+      "zeroThicknessFlag": [
+        326,
+        327,
+        1
+      ],
+      "defaultExtrusionFlag": [
+        327,
+        328,
+        1
+      ]
+    },
+    "originalPrehandleBits": "[328,352) = 24 zero bits; independent trace reports +23 missing before the declared handle stream.",
+    "resavePrehandleBits": "[328,329) = one zero bit; peer trace reports no 23-bit gap.",
+    "writerExplanation": "The current in-tree AC1024 frame assembler appends a no-string footer after byte-aligning an already byte-aligned LINE body. This explains, but does not independently assign semantics to, the 24 zero bits."
+  },
+  "peerSemantics": {
+    "tool": "GNU LibreDWG 0.14 dwgread -v4 -O JSON",
+    "binarySha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "shared": "All three traces report LINE 0x36, endpoints (1,2,0) to (4,5,0), default thickness/extrusion, and successful frame CRC.",
+    "importantDifferences": "ODA resave changes the xdictionary missing flag from 0 with a typed-null xdictionary handle to 1 with no xdictionary handle, and changes the linetype from an explicit BYLAYER handle to implicit BYLAYER. Whole common-state or graph identity is not established by coincident endpoints."
+  },
+  "limits": [
+    "The ODA source is a resave of our locally authored input, not an independently authored drawing; ODA audit was off.",
+    "The independent physical walk begins at a peer-reported offset and covers the selected geometric fields and gap, not all common entity fields or full document graph closure.",
+    "No native AutoCAD edit/save/reopen or independent semantic classification of the 24 bits was performed. No drawing fixture was committed.",
+    "Do not promote support or admit strict output based on this observation."
+  ],
+  "next": "Capture source-bound typed and raw LINE plus BLOCK_RECORD evidence through a bounded opt-in transaction; separately classify or preserve the complete pre-handle span and compare handles and remaining common fields before any strict-output admission."
+}
