@@ -2820,6 +2820,21 @@ public:
       const std::vector<std::uint32_t> &handles) const noexcept {
     return entMap == handles;
   }
+  //! Compare the retained R2004+ block delimiters and ordered membership with
+  //! a complete reachability receipt. This does not validate frame locations,
+  //! wire roles, graph closure, or the provenance of the supplied receipt.
+  [[nodiscard]] bool matchesDwgBlockReachability(
+      const DRW_DwgBlockReachability &reach) const noexcept {
+    if (!reach.m_complete || reach.m_version < DRW::AC1018 ||
+        reach.m_version > DRW::AC1032 || handle == DRW::NoHandle ||
+        block == DRW::NoHandle || endBlock == DRW::NoHandle ||
+        reach.m_blockRecord.m_handle != handle ||
+        reach.m_block.m_handle != block || reach.m_endBlock.m_handle != endBlock ||
+        reach.m_entities.size() != entMap.size()) return false;
+    for (std::size_t i = 0; i < entMap.size(); ++i)
+      if (entMap[i] == DRW::NoHandle || reach.m_entities[i].m_handle != entMap[i]) return false;
+    return true;
+  }
 protected:
   // dwg parser
 private:

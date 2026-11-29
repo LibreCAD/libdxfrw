@@ -6694,6 +6694,63 @@ void testModelerBlockRecordDispatch(TestContext& t) {
              "INSERT reaches its named block's solid; a second block's solid stays stored but outside this reference");
 }
 
+void testBlockRecordReachabilityComparison(TestContext& t) {
+    DRW_Block_Record record;
+    record.handle = 0x17u;
+    DwgBlockOwnershipTestAccess::setDelimiters(record, 0x1bu, 0x1cu);
+    DwgBlockOwnershipTestAccess::setEntityHandles(record, {0x36u, 0x37u});
+    DRW_DwgBlockReachability reach;
+    reach.m_complete = true;
+    reach.m_version = DRW::AC1024;
+    reach.m_blockRecord.m_handle = record.handle;
+    reach.m_block.m_handle = 0x1bu;
+    reach.m_endBlock.m_handle = 0x1cu;
+    reach.m_entities.resize(2u);
+    reach.m_entities[0].m_handle = 0x36u;
+    reach.m_entities[1].m_handle = 0x37u;
+    t.expect(record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD matches a complete ordered modern reachability receipt");
+    std::swap(reach.m_entities[0], reach.m_entities[1]);
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects reordered owned entities");
+    std::swap(reach.m_entities[0], reach.m_entities[1]);
+    reach.m_entities.pop_back();
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects missing owned entities");
+    reach.m_entities.resize(2u);
+    reach.m_entities[1].m_handle = 0x37u;
+    ++reach.m_block.m_handle;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects a different BLOCK delimiter");
+    --reach.m_block.m_handle;
+    ++reach.m_endBlock.m_handle;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects a different ENDBLK delimiter");
+    --reach.m_endBlock.m_handle;
+    ++reach.m_blockRecord.m_handle;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects a different record identity");
+    --reach.m_blockRecord.m_handle;
+    reach.m_complete = false;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects an incomplete receipt");
+    reach.m_complete = true;
+    reach.m_version = DRW::AC1015;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects the legacy first/last-handle profile");
+    reach.m_version = DRW::AC1024;
+    reach.m_entities[0].m_handle = DRW::NoHandle;
+    t.expect(!record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD rejects a null entity identity");
+    reach.m_entities[0].m_handle = 0x36u;
+    t.expect(record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD comparison remains valid after corrected retry");
+    DwgBlockOwnershipTestAccess::setEntityHandles(record, {});
+    reach.m_entities.clear();
+    t.expect(record.matchesDwgBlockReachability(reach),
+             "BLOCK_RECORD accepts a genuinely empty modern block");
+}
+
 void testBlockRecordXrefIndexRetention(TestContext& t) {
     struct Case {
         DRW::Version version;
@@ -25664,6 +25721,7 @@ int main(int argc, char** argv) {
         && std::string(argv[1]) == "--block-record-body-handle-roles") {
         TestContext focused;
         testBlockRecordBodyHandleRoles(focused);
+        testBlockRecordReachabilityComparison(focused);
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
@@ -25862,6 +25920,7 @@ int main(int argc, char** argv) {
     testModelerBlockRecordDispatch(context);
     testR14RenderRawRetention(context);
     testBlockRecordXrefIndexRetention(context);
+    testBlockRecordReachabilityComparison(context);
     testLegacyLayoutBlockChains(context);
     testModelerBlockWalkRejectsBadOwnership(context);
     testOrphanEntitySweepRecovery(context);

@@ -22,6 +22,7 @@
 #define LIBDXFRW_HAS_DWG_AC1024_PLANAR_LINE_EXACT 1
 #define LIBDXFRW_HAS_DWG_AC1024_BLOCK_SOURCE_NAME 1
 #define LIBDXFRW_HAS_DWG_AC1024_BLOCK_OBSERVED_RECORD 1
+#define LIBDXFRW_HAS_DWG_BLOCK_REACHABILITY_MATCH 1
 
 // Preserve a caller's X11 None macro while declaring all header enums.
 #if defined(None)
