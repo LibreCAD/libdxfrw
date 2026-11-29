@@ -39,6 +39,7 @@
 #include "xrecord_test_helpers.h"
 #include "persistent_manager_test_helpers.h"
 #include "material_dwg_test_helpers.h"
+#include "generated_raw_dwg_object.h"
 
 namespace {
 
@@ -102,6 +103,68 @@ struct TestContext {
         }
     }
 };
+
+class ProxyObjectBitLongProbe final : public DRW_ProxyObject {
+public:
+    using DRW_ProxyObject::parseDwg;
+};
+
+void testProxyObjectBitLongSelectors(TestContext& t) {
+    for (const DRW::Version version : {DRW::AC1015, DRW::AC1018,
+                                      DRW::AC1021, DRW::AC1024,
+                                      DRW::AC1027, DRW::AC1032}) {
+        const int fieldCount = version >= DRW::AC1032 ? 3 : 2;
+        const auto makeBody = [&](int malformedField, int value) {
+            return libdxfrw_test::makeRawCustomObject(
+                version, DRW_ProxyObject::kDwgType, 0x940u,
+                "ACAD_PROXY_OBJECT", "AcDbProxyObject", "ACAD", 0u, {},
+                [&](dwgBufferW& body, dwgBufferW& strings, DRW::Version v) {
+                    const auto field = [&](int index) {
+                        if (index == malformedField) body.put2Bits(3u);
+                        else body.putBitLong(value);
+                    };
+                    field(1);
+                    if (v >= DRW::AC1018) {
+                        if (v > DRW::AC1018) strings.putVariableText(v, {});
+                        else body.putVariableText(v, {});
+                    }
+                    field(2);
+                    if (v >= DRW::AC1032) field(3);
+                    body.putBit(0);
+                });
+        };
+        for (int value : {0, 37, 0x1234}) {
+            auto valid = makeBody(0, value);
+            ProxyObjectBitLongProbe object;
+            dwgBuffer input(valid.m_rawBytes.data(), valid.m_rawBytes.size());
+            const bool parsed = object.parseDwg(version, &input, valid.m_bodyBitSize);
+            const std::uint32_t format = version >= DRW::AC1032
+                ? static_cast<std::uint32_t>(value | (value << 16))
+                : static_cast<std::uint32_t>(value);
+            t.expect(parsed && input.isGood() && object.m_hasProxyClassId
+                         && object.m_proxyClassId == value
+                         && object.m_hasProxyDrawingFormat
+                         && object.m_proxyDrawingFormat == format,
+                     "valid proxy object BL selectors retain metadata");
+        }
+        for (int field = 1; field <= fieldCount; ++field) {
+            auto invalid = makeBody(field, 37);
+            auto valid = makeBody(0, 37);
+            ProxyObjectBitLongProbe object;
+            dwgBuffer bad(invalid.m_rawBytes.data(), invalid.m_rawBytes.size());
+            const bool rejected = !object.parseDwg(version, &bad, invalid.m_bodyBitSize);
+            t.expect(rejected && !bad.isGood() && !object.m_hasProxyClassId
+                         && !object.m_hasProxyDrawingFormat
+                         && object.m_objectIdRefs.empty(),
+                     "reserved proxy object BL rejects and resets state");
+            dwgBuffer retry(valid.m_rawBytes.data(), valid.m_rawBytes.size());
+            t.expect(object.parseDwg(version, &retry, valid.m_bodyBitSize)
+                         && retry.isGood() && object.m_hasProxyClassId
+                         && object.m_proxyClassId == 37,
+                     "corrected proxy object succeeds on the same instance");
+        }
+    }
+}
 
 // The production object encoders are intentionally protected: only the DWG
 // writer and the object dispatcher should call them.  These narrow probes
@@ -32423,6 +32486,13 @@ void testScaleDwgPositiveUnitDomain(TestContext& t) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--proxy-object-bitlong-selectors") {
+        TestContext context;
+        testProxyObjectBitLongSelectors(context);
+        std::cout << "Proxy object BITLONG selectors: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
     if (argc == 2
         && std::string(argv[1]) == "--ac1018plus-layer-body-handle-roles") {
         TestContext context;

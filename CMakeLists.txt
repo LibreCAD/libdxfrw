@@ -2082,6 +2082,11 @@ if(LIBDXFRW_BUILD_TESTS)
     target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE dxfrw)
     add_test(NAME libdxfrw_dwg_object_vectors
         COMMAND libdxfrw_dwg_object_vectors_tests)
+    add_test(NAME libdxfrw_dwg_proxy_object_bitlong_selectors
+        COMMAND libdxfrw_dwg_object_vectors_tests
+            --proxy-object-bitlong-selectors)
+    set_tests_properties(libdxfrw_dwg_proxy_object_bitlong_selectors PROPERTIES
+        LABELS "fast;dwg;proxy;generated;transaction" TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_xrecord_compatibility_handle_codes
         COMMAND libdxfrw_dwg_object_vectors_tests
             --xrecord-compatibility-handle-codes)
