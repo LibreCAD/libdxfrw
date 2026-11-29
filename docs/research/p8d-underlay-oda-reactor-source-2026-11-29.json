@@ -405,5 +405,16 @@
       "The group guard does not independently verify the complete physical body span or output disposition.",
       "No native producer semantics, GUI or cross-platform qualification is claimed."
     ]
+  },
+  "consumerGroupFrameCorrelation20261129": {
+    "consumerCommit": "bc5ab46f",
+    "codecCommit": "1ef6d6aedd47ec27790a7cbd59c85f8c2c5c4874",
+    "scope": "Capture the delivered typed DICTIONARY common-link-tail flag and use the existing capability-gated verifier to correlate the empty ACAD_GROUP typed state with unique raw, publication and membership records. Missing capability, count cap, wrong common flag and mismatched sources refuse.",
+    "validation": "Focused generated AC1024 source, read-evidence and material-opaque controls passed 158 assertions in five cases, including changed frame bytes, owner, extension state, retained flag and corrected retry. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "The verifier does not prove exact field-span exhaustion; the generated 28-bit pre-flag span and output closure remain open.",
+      "The tested system codec predates later proxy and inventory changes; requalify final integration.",
+      "No fixture files were committed."
+    ]
   }
 }
