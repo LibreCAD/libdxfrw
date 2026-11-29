@@ -126,8 +126,8 @@ below is still open, and its linked evidence defines the present boundary.
    graphs. The [checked binary IMAGE profile](docs/research/p8d-librecad3-imagedef-xdata-binary-reopen-2026-11-27.json)
    is limited to its documented source graph; retain loss reports elsewhere.
    The [Windows image and spline test fixes](docs/research/p8d-librecad3-windows-image-spline-tests-2026-11-28.json)
-   are pushed to PRs #461 and #462. The #461 Windows build now passes all
-   three affected image tests; verify #462's hosted Windows run.
+   are pushed to PRs #461 and #462. Their Windows builds pass the
+   affected image and spline tests; wider native qualification remains open.
    Qualify picking, rendering, tilted planes, spline bounds, mixed-elevation
    intersections, edge-on ambiguity, extreme magnitudes and native GUI.
 6. **LibreCAD_3 layouts and MPOLYGON.** Extend checked replay to extra block
@@ -138,7 +138,7 @@ below is still open, and its linked evidence defines the present boundary.
 7. **AC1012 and legacy source semantics.** Complete source and output graph
    closure for the selected [generated R13/R14 controls](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json),
    [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json),
-   and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json).
+   and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json). A fresh [unlocked ODA witness](docs/research/p6-ac1012-oda-unlocked-case-observation-2026-11-28.json) records a case difference between an R14 MLINESTYLE dictionary key and its style name; the current candidate refuses both AC1012 controls at standard-object source-model preflight while preserving the destination. Diagnose that refusal before broadening this source profile.
    Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
    block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
    and ModelDocViewStyle independently for each source. The shared frame and

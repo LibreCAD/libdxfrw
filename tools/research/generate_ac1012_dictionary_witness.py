@@ -302,7 +302,9 @@ def main() -> None:
                 physical_version = physical_dxf_version(dxf_bytes)
                 require(physical_version == ("AC1014" if target == "ACAD14" else "AC1015"),
                         "ODA output DXF version mismatch")
-                summary = audit_bytes(dxf_bytes, include_rows=True)
+                # Preserve both observed names; this is not a claim about native
+                # case-insensitive dictionary lookup or merge semantics.
+                summary = audit_bytes(dxf_bytes, include_rows=True, allow_ascii_case_difference=True)
                 child = selected_dictionary(summary)
                 independently_read = ezdxf.readfile(path)
                 read_dictionary = independently_read.rootdict.get("TEST_DICT")
@@ -310,6 +312,7 @@ def main() -> None:
                 oda["samples"][str(flag)][target] = {"path": str(path), "sha256": summary["sha256"],
                     "physicalVersion": physical_version,
                     "cloningFieldCounts": summary["cloning_field_counts"], "selectedDictionary": child,
+                    "mlineStyleRoots": summary["mlinestyle_roots"],
                     "ezdxfReadback": {"readVersion": independently_read.dxfversion,
                         "cloningAttributePresent": read_dictionary.dxf.hasattr("cloning"),
                         "cloningValueOrDefault": read_dictionary.dxf.cloning}}

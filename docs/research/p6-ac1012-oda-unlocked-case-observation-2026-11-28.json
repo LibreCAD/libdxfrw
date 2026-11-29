@@ -1,0 +1,28 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-ac1012-oda-unlocked-case-observation-2026-11-28",
+  "supportClaimEffect": "none",
+  "scope": "Unlocked macOS ODA 27.1.0.0 rerun of scratch AC1012 dictionary controls and independent DXF inventory. It does not establish native AutoCAD dictionary lookup or cloning semantics.",
+  "tools": {
+    "generator": "tools/research/generate_ac1012_dictionary_witness.py",
+    "generatorSha256": "e894a15e91ab489efcee19651f1595a1f68b931f6baaaa5064883a32231f0d3a",
+    "audit": "tools/research/audit_dxf_dictionary_cloning.py",
+    "auditSha256": "8759857a619c8df9a5259fb290d6c926e747d84d5e86087d4f07c537a82157b7",
+    "odaExecutableSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "ezdxf": "1.4.5",
+    "peer": "LibreDWG 0.14"
+  },
+  "finding": "The initial ODA-generated AC1014 DXF has MLINESTYLE dictionary key STANDARD and owned style name Standard. The exact-name audit stopped despite this observed producer spelling difference. Its default remains exact; the generator now opts into accepting only an ASCII case difference and preserves both strings in the receipt. No inference is made about lookup or equivalence. The AC1015 ODA outputs had Standard for both.",
+  "validation": {
+    "selfTest": "The audit self-test passes strict exact-name default, explicit ASCII case-difference observation, wrong-name refusal, malformed input and ASCII/binary controls.",
+    "rerun": "Fresh scratch generation, ODA AC1012 conversion and AC1014/AC1015 exports and ezdxf readback completed; R14 has absent 281 in 22 dictionaries; R2000 has 281=1 in 48. Two TEST_DICT frames have the same SHA-256 f9433ac6db8666a7c1bd4e973cb84e3023a1f30a7312982a13d5cec3a14ee328.",
+    "candidate": "Current candidate refused both ODA AC1012 sources at standard-object source-model preflight and preserved the pre-existing output; do not count this as output qualification.",
+    "fullScratchReceiptSha256": "41ac5af7200b54ddd7e762a7c62f60ed886e884bbff53936d3789960b1d1d7d1",
+    "logSha256": "3cbc529a737fb4f78df8716d51c31040ff34bcef8295112f8f57c9b714c6d119"
+  },
+  "limits": [
+    "Probe opt-in only records a bounded ASCII case variation; native API semantics, general name encoding, collision and clone behavior remain open.",
+    "Both ODA-generated examples remain refused by strict candidate output; diagnose the model mismatch before considering an expanded profile.",
+    "No scratch drawing is committed."
+  ]
+}

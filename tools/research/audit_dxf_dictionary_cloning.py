@@ -19,7 +19,7 @@ from audit_binary_dxf_layout_nod import SENTINEL, read_pairs
 MAX_BYTES = 128 * 1024 * 1024
 
 
-def audit_bytes(data: bytes, include_rows: bool = False) -> dict:
+def audit_bytes(data: bytes, include_rows: bool = False, *, allow_ascii_case_difference: bool = False) -> dict:
     if len(data) > MAX_BYTES:
         raise ValueError("DXF exceeds 128 MiB")
     if data.startswith(SENTINEL):
@@ -171,7 +171,10 @@ def audit_bytes(data: bytes, include_rows: bool = False) -> dict:
                     if style["owner"] != target["handle"]:
                         raise ValueError("MLINESTYLE target owner differs from its dictionary")
                     if style["name"] != style_entry["name"]:
-                        raise ValueError("MLINESTYLE name differs from its dictionary key")
+                        key, name = style_entry["name"], style["name"]
+                        if not (allow_ascii_case_difference and key.isascii() and name.isascii()
+                                and key.lower() == name.lower()):
+                            raise ValueError("MLINESTYLE name differs from its dictionary key")
                     rooted_styles.append({"key": style_entry["name"], **style})
                 matches.append({"owner": row["handle"], "entry_code": entry["code"],
                                 "target": target, "styles": rooted_styles})
@@ -216,6 +219,21 @@ def self_test() -> None:
     assert binary_result["mlinestyle_roots"] == result["mlinestyle_roots"]
     assert audit_bytes(data, include_rows=True)["dictionary_rows"][0]["cloning"] is None
     assert audit_bytes(data, include_rows=True)["mlinestyle_rows"][0]["handle"] == "22"
+    case_variant = data.replace(b"3\nStandard\n350\n22", b"3\nSTANDARD\n350\n22")
+    try:
+        audit_bytes(case_variant)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("default audit accepted a case difference")
+    variant = audit_bytes(case_variant, allow_ascii_case_difference=True)["mlinestyle_roots"][0]["styles"][0]
+    assert (variant["key"], variant["name"]) == ("STANDARD", "Standard")
+    try:
+        audit_bytes(case_variant.replace(b"2\nStandard", b"2\nDifferent"), allow_ascii_case_difference=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unrelated names were accepted")
     for invalid in (data + b"0\n", data.replace(b"281\n1\n", b"281\n1\n281\n0\n"),
                     bytes(binary[:-1])):
         try:
