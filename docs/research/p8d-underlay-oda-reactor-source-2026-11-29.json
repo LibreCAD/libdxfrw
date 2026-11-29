@@ -207,5 +207,12 @@
       "insertSha256": "b27dbb18ee7aa1cc79d9ed0184d00fc72355e23e34ff98a252311a7e48aaf68d"
     },
     "limits": "No desktop GUI dispatch, rendering, editing, real-producer, Linux or Windows qualification is implied. FreeCAD geometry checks do not independently establish native preservation of CAD material semantics. No drawing fixture committed."
+  },
+  "sharedPlotStyleFrameInspectorSlice": {
+    "codecCommit": "4e1a90048",
+    "scope": "Move the existing version-aware plot-style wire decoder into the library and expose an optional AC1024 source-frame inspector for dictionary and placeholder owner/reactor roles, validating target identities. The CLI continues to use the same shared implementation. Callers must separately verify class, source publication, model and output graph.",
+    "validation": "Three focused physical wire, generated layer transaction and plot-style graph tests pass; SHA-256 a3263f111a0321fc0f2468bdb1022546682c2f2bacefb02bafdbfda1a6c24250. A separate C++ consumer compiled and linked against an isolated installed library and rejected an empty source frame. Source inventory includes 1,529 files.",
+    "limits": "This does not enable LibreCAD output or establish real-producer, native FreeCAD or general parity. The earlier native FreeCAD check used codec commit 02d4d6d03 and must be rechecked if affected by this extraction.",
+    "implementationDigestSha256": "f7bd07a3258a9d4eb9d80bc1cb8c100ec477ca4e77c2c2e1bdf98f16b26d7a26"
   }
 }
