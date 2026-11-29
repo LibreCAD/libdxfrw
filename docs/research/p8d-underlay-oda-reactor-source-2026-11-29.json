@@ -515,5 +515,16 @@
       "Only observed original name streams are classified; remaining BLOCK_RECORD fields, graph and output semantics remain open.",
       "No drawing fixtures were committed."
     ]
+  },
+  "consumerLineAppearance20261129": {
+    "consumerCommit": "2288ef3d",
+    "codecCommit": "b06247ee1",
+    "scope": "The selected live LINE gate checks default ByLayer pen, exact opacity, visibility, dash/screen offsets and absence of unsupported references, XDATA and modeled sidecars separately from source geometry.",
+    "validation": "Focused generated AC1024 source tests passed 457 assertions in five cases with style and sidecar mutations, restored state and retry. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "Does not qualify layer appearance, all consumer operations, staged LINE output or complete graph disposition.",
+      "The source/output path remains refused.",
+      "No drawing fixtures were committed."
+    ]
   }
 }
