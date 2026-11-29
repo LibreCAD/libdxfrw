@@ -3999,7 +3999,8 @@ public:
         std::uint8_t payloadBitCount,
         const std::vector<std::uint8_t>& graphics,
         const std::vector<std::pair<std::uint8_t, std::uint32_t>>& objectIds,
-        bool malformedObjectId = false, int reservedBlField = 0) {
+        bool malformedObjectId = false, int reservedBlField = 0,
+        int uniformBlValue = -1) {
         if (payloadBitCount > 8u
             || payloadBitCount > payload.size() * 8u)
             return false;
@@ -4027,7 +4028,7 @@ public:
             if (reservedBlField == field)
                 body.put2Bits(3u); // ODA §2.3: reserved BL selector.
             else
-                body.putBitLong(value);
+                body.putBitLong(uniformBlValue < 0 ? value : uniformBlValue);
         };
         putProxyBl(1, 0x1234);
         m_objectStrings.putVariableText(m_version, "AcDbProxyEntity");
@@ -5042,6 +5043,32 @@ void testProxyEntityReservedBitLongs(TestContext& t, DRW::Version version,
                      && sink.rawEntities.size() == 1u
                      && sink.proxies.front().m_proxyClassId == 0x1234,
                  "corrected proxy BL frame succeeds on the same reader");
+    }
+    for (int value : {0, 37}) {
+        std::ofstream output;
+        ProxyEntityDispatchFrameWriter<WriterBase> writer(&output, &header);
+        const bool encoded = writer.encodeProxyEntity(
+            0x941u, 0x400u, {0xA0u}, 3u, {}, {}, false, 0, value);
+        t.expect(encoded, "proxy short-form BL frame encodes");
+        if (!encoded)
+            continue;
+        std::vector<std::uint8_t> bytes = writer.buffer();
+        dwgRW parent("");
+        ProxyEntityDispatchReader<ReaderBase> reader(bytes, &parent, version);
+        ProxyEntityDispatchSink sink;
+        const bool read = reader.readFrame(
+            bytes, DRW_ProxyEntity::kDwgType, 0x941u, 0u, sink);
+        const std::uint32_t expectedFormat = version >= DRW::AC1032
+            ? static_cast<std::uint32_t>(value | (value << 16))
+            : static_cast<std::uint32_t>(value);
+        t.expect(read && sink.proxies.size() == 1u
+                     && sink.rawEntities.size() == 1u
+                     && sink.proxies.front().m_hasProxyClassId
+                     && sink.proxies.front().m_proxyClassId == value
+                     && sink.proxies.front().m_hasProxyDrawingFormat
+                     && sink.proxies.front().m_proxyDrawingFormat
+                         == expectedFormat,
+                 "valid zero and one-byte proxy BL fields retain their values");
     }
 }
 
