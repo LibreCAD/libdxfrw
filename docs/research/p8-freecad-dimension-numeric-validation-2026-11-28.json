@@ -19,11 +19,12 @@
     "macosSelected": "61 selected headless tests pass with zero failures or skips.",
     "macosLogSha256": "b66f1f466abee07a1fbdacb6e0cce2822e49c04c6c312d3974cc4e5045cfeed9",
     "importModuleSha256": "f9b5c593be5d37870dbd6eeb56b8d73e4c8e7313a3434e563b018256f8acb052",
-    "patchReplay": "All 59 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+    "patchReplay": "All 59 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "linuxHeadless": "Hosted Linux x86_64 run https://github.com/dxli/libdxfrw/actions/runs/46212983666 passed all 61 selected headless tests without failures or skips; pinned-source patch replay matched. Artifact receipt SHA-256 2acbd994b34b01ea2294986575c5d0573d568c734fab3f94dcbda101c79a7585. This run covers 59 patches only."
   },
   "limits": [
     "Validation is restricted to selected fields in the existing linear/aligned reader; this does not establish full DIMENSION semantics, malformed extrusion handling, other dimensions or output fidelity.",
-    "Linux, Windows, native GUI, real Draft and producer-authored files for this candidate remain unqualified.",
+    "Linux headless passed for the 59-patch candidate. Windows, native GUI and producer-authored files remain unqualified for it; later patches need their own platform checks.",
     "No generated DWG or DXF fixture was committed."
   ]
 }

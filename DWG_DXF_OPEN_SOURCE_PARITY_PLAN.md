@@ -203,8 +203,8 @@ below is still open, and its linked evidence defines the present boundary.
    tests pass. The [59th patch](docs/research/p8-freecad-dimension-numeric-validation-2026-11-28.json)
    rejects malformed, duplicate, nonfinite and unit-overflowed selected
    DIMENSION numbers, preserving same-file recovery in both import modes.
-   A [59-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46212983666)
-   is pending. The [60th patch](docs/research/p8-freecad-block-dimension-refusal-2026-11-28.json)
+   The [59-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46212983666)
+   passed all 61 selected tests. The [60th patch](docs/research/p8-freecad-block-dimension-refusal-2026-11-28.json)
    prevents an unplaced object from a block DIMENSION. The [61st patch](docs/research/p8-freecad-translation-dimension-instances-2026-11-28.json)
    instantiates selected translation-only dimensions, including a nested array,
    and allows annotation-only blocks to expand in both import modes. Rotation,
@@ -212,8 +212,9 @@ below is still open, and its linked evidence defines the present boundary.
    open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
    binds selected delayed loss reports to the source DIMENSION handle. Qualify
    the current candidate on
-   Linux and real Draft GUI; the [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
-   is pending. Extend annotation
+   real Draft GUI; the [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
+   and [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
+   are pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
