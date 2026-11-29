@@ -17,10 +17,9 @@
 #include "dwg_fixed_handles.h"
 #include "dwg_default_material.h"
 #include "dx_raster_dwg_wire.h"
+#include "dwg_ac1024_planar_line_wire.h"
 #include "../drw_entities.h"
 #include <cctype>
-#include <cmath>
-#include <cstring>
 #include <limits>
 #include <new>
 
@@ -78,43 +77,10 @@ bool isAc1024PlanarLine(const dwgBufferW& body, const dwgBufferW& strings,
     if (body.bitCount() != 328u || strings.bitCount() != 0u
         || handles.bitCount() != 40u)
         return false;
-    using namespace dx_raster_wire::detail;
-    Bits data{body.data().data(), 0u, 328u};
-    Bits refs{handles.data().data(), 0u, 40u};
-    const auto tag = data.take(2u);
-    const auto type = tag == 0u ? data.take(8u) : 0u;
-    const auto self = handle(data, 0u, 0u, true);
-    if (!data.good || tag != 0u || type != 19u || self.length != 1u
-        || self.value != currentHandle || currentHandle == DRW::NoHandle
-        || data.shortValue() != 0u || data.take(1u) != 0u
-        || data.take(2u) != 2u || data.longValue() != 0u
-        || data.take(1u) != 0u || data.shortValue() != 256u
-        || data.take(2u) != 1u || data.take(2u) != 3u
-        || data.take(2u) != 0u || data.take(2u) != 0u
-        || data.take(8u) != 0u || data.take(3u) != 0u
-        || data.shortValue() != 0u || data.take(8u) != 0x1du
-        || data.pos != 65u || data.take(1u) != 1u)
-        return false;
-    const auto finiteDouble = [&data]() {
-        const std::uint64_t bits = data.little(8u);
-        double value = 0.;
-        std::memcpy(&value, &bits, sizeof(value));
-        return data.good && std::isfinite(value);
-    };
-    if (!finiteDouble() || data.take(2u) != 3u || !finiteDouble()
-        || !finiteDouble() || data.take(2u) != 3u || !finiteDouble()
-        || data.take(1u) != 1u || data.take(1u) != 1u
-        || !data.good || data.pos != data.end)
-        return false;
-    const auto xdict = handle(refs, DRW::DwgHardOwnership, currentHandle);
-    const auto layer = handle(refs, DRW::DwgHardPointer, currentHandle);
-    const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
-    return refs.good && refs.pos == refs.end
-        && xdict.role == DRW::DwgHardOwnership && xdict.length == 0u
-        && layer.role == DRW::DwgHardPointer && layer.length == 1u
-        && layer.value == DRW::DwgLayer0Handle
-        && ltype.role == DRW::DwgHardPointer && ltype.length == 1u
-        && ltype.value == DRW::DwgLtypeByLayerHandle;
+    using dx_raster_wire::detail::Bits;
+    return dwg_ac1024_planar_line_wire::matches(
+        Bits{body.data().data(), 0u, 328u},
+        Bits{handles.data().data(), 0u, 40u}, currentHandle, false);
 }
 } // namespace
 

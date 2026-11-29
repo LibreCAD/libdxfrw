@@ -14370,7 +14370,7 @@ void dwgReader::deliverVerifiedTableCandidates(DRW_Interface& target) noexcept {
 void dwgReader::stagePlanarSource(const objHandle &object,
                                   const DwgObjectFrame &frame,
                                   const DRW_Line &line) noexcept {
-  if (!m_planarSourceSink || version != DRW::AC1024) return;
+  if (!m_planarSourceSink || m_planarSourceFailed || version != DRW::AC1024) return;
   try {
     const auto kind = DRW_DwgAc1024PlanarSource::Kind::Line;
     if (!m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle)) return;
@@ -14407,7 +14407,7 @@ void dwgReader::stagePlanarSource(const objHandle &object,
 void dwgReader::stagePlanarSource(const objHandle &object,
                                   const DwgObjectFrame &frame,
                                   const DRW_Block_Record &record) noexcept {
-  if (!m_planarSourceSink || version != DRW::AC1024) return;
+  if (!m_planarSourceSink || m_planarSourceFailed || version != DRW::AC1024) return;
   try {
     const auto kind = DRW_DwgAc1024PlanarSource::Kind::BlockRecord;
     if (!m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle)) return;

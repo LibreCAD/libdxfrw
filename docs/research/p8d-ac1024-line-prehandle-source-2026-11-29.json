@@ -130,5 +130,14 @@
       "Consumers must stage deliveries until successful completion, discard incomplete captures, reset every read and verify their own expected identities/count.",
       "No fixture files were committed."
     ]
+  },
+  "exactSourceEvidence": {
+    "scope": "A new additive exact check for the selected canonical 47-byte AC1024 planar LINE correlates the bounded source view, frame publication, typed model and every admitted data, handle, flag and terminal-padding span. The writer reuses the same private field classifier without changing its prior profile acceptance.",
+    "validation": "Focused generated tests exercise the witnessed bytes, source/typed/publication mutations, role/width/footer/padding refusal and corrected retry. The older 49-byte gap profile remains refused by this exact check. Existing writer fault and near-miss controls pass.",
+    "limits": [
+      "Only the specified layer-0, BYLAYER, planar default-attribute profile is covered.",
+      "This is not whole graph/output closure or native AutoCAD semantic qualification.",
+      "No fixtures were committed."
+    ]
   }
 }

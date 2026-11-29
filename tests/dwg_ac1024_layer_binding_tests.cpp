@@ -56,6 +56,15 @@ public:
     }
 };
 
+class DrwEntityEncodeTestAccess {
+public:
+    static void changeWideLinetype(DRW_Line& line) {
+        line.lTypeH.ref64 += (std::uint64_t{1} << 32u);
+    }
+    static void changeLayerHandleSize(DRW_Line& line) { ++line.layerH.size; }
+    static void changeLinetypeHandleCode(DRW_Line& line) { ++line.lTypeH.code; }
+};
+
 class DwgReadObservationTestAccess {
 public:
     // Mutate only the CRC-validated BLOCK body after TABLES has been read.
@@ -827,13 +836,17 @@ public:
     int endCalls{0};
     bool complete{false};
     bool valid{true};
+    bool checkedExactMutations{false};
+    mutable std::size_t selections{0};
     std::map<std::uint32_t, std::string> publishedBlockNames;
+    std::map<std::uint32_t, DRW_DwgFramePublication> publications;
     bool wantsDwgAc1024PlanarSource() const override {
         if (throwInWants) throw std::runtime_error("opt-in failure");
         return enabled;
     }
     bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,
                                      std::uint32_t) const override {
+        ++selections;
         if (throwInSelector) throw std::runtime_error("selection failure");
         if (failCaptureAllocation && kind == DRW_DwgAc1024PlanarSource::Kind::Line)
             captureAllocationCountdown = 0;
@@ -850,6 +863,9 @@ public:
     void addBlockRecord(const DRW_Block_Record& record) override {
         publishedBlockNames[record.handle] = record.name;
     }
+    void addDwgFramePublication(const DRW_DwgFramePublication& publication) override {
+        publications[publication.m_handle] = publication;
+    }
     void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source) override {
         ++sourceCalls;
         if (sourceCalls == throwAtSource) throw std::runtime_error("observer failure");
@@ -859,6 +875,68 @@ public:
             ++lineSources;
             valid = valid && source.line && !source.blockRecord
                 && source.line->handle == source.handle && lineCallbacks > 0;
+            const auto publication = publications.find(source.handle);
+            if (publication == publications.end() || !source.line ||
+                !source.line->matchesAc1024PlanarDwgSourceExact(source, publication->second)) {
+                valid = false;
+            } else if (!checkedExactMutations) {
+                checkedExactMutations = true;
+                // Fixed bytes come from the independently peer-read canonical
+                // generated frame; the production classifier is not the oracle.
+                const std::vector<std::uint8_t> expected{
+                    0x04,0xc0,0x4d,0xa5,0x37,0x00,0x01,0x0e,0xc0,0x00,0x00,0x00,0x00,0x00,
+                    0x3c,0x0f,0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0x04,0x00,0x00,0x00,0x00,
+                    0x00,0x00,0x00,0x04,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x51,0x03,0x18,
+                    0x28,0x89,0x28,0x88,0x00};
+                valid = valid && *source.body == expected;
+                auto changed = source;
+                auto body = *source.body;
+                changed.body = &body;
+                for (const std::size_t bit : {26u, 33u, 66u, 328u, 329u, 337u, 353u, 375u}) {
+                    body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+                    valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                    body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+                }
+                body = *source.body;
+                body.insert(body.begin() + 41, 3u, 0u); // historical extra 24-bit gap
+                changed.bodyBitSize = 40u;
+                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                changed = source;
+                ++changed.ordinal;
+                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                auto alteredPublication = publication->second;
+                alteredPublication.m_encodedType = 18;
+                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(source, alteredPublication);
+                DRW_Line alteredLine = *source.line;
+                alteredLine.basePoint.x += 1.0;
+                changed = source;
+                changed.line = &alteredLine;
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                alteredLine.layer = "other";
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                alteredLine.xAxisAngle = 1.0;
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                alteredLine.setDwgLayerHandleWireState(
+                    alteredLine.dwgLayerHandle(), alteredLine.dwgLayerHandle64() + (std::uint64_t{1} << 32u),
+                    alteredLine.dwgLayerHandleRole());
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                DrwEntityEncodeTestAccess::changeWideLinetype(alteredLine);
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                DrwEntityEncodeTestAccess::changeLayerHandleSize(alteredLine);
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                DrwEntityEncodeTestAccess::changeLinetypeHandleCode(alteredLine);
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                alteredLine.thickness = -0.0;
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && source.line->matchesAc1024PlanarDwgSourceExact(source, publication->second);
+            }
         } else {
             ++blockSources;
             valid = valid && source.blockRecord && !source.line
@@ -897,7 +975,7 @@ static bool checkPlanarCapture(const std::filesystem::path& path) {
     auto read = [&] { return reader.readBuffer(bytes.data(), bytes.size(), &capture, false); };
     trace.stage = 1;
     if (!read() || !capture.complete || !capture.valid || capture.endCalls != 1
-        || capture.lineSources != 1 || capture.blockSources == 0) return false;
+        || capture.lineSources != 1 || capture.blockSources == 0 || !capture.checkedExactMutations) return false;
     const int previousSources = capture.sourceCalls;
     trace.stage = 2;
     if (reader.readBuffer(nullptr, 0, &capture, false) || capture.complete
@@ -976,7 +1054,7 @@ static bool checkPlanarQuota(const std::filesystem::path& path) {
     dwgRW reader(path.string().c_str());
     PlanarCapture capture;
     if (!reader.read(&capture, false) || capture.complete || capture.sourceCalls != 0
-        || capture.endCalls != 1 || capture.lineCallbacks != 17) return false;
+        || capture.endCalls != 1 || capture.lineCallbacks != 17 || capture.selections != 17u) return false;
     capture.lineOnly = false;
     capture.enabled = false;
     return reader.read(&capture, false) && capture.endCalls == 1;
