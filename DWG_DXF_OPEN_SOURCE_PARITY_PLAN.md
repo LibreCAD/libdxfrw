@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`399caa7d51b766e5b94572a64a8e55e64cfd0a16810f8ee982f02263b415e9e3`
-(790 inputs, calculated in a clean tracked checkout after the opt-in legacy STYLE/LTYPE control tickets). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`c559fd0b26d74362541319f404df3526d4b8372e555ee1f74d78b195af7c80f6`
+(790 inputs, calculated in a clean tracked checkout after the legacy resource-extension graph check). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -143,7 +143,8 @@ below is still open, and its linked evidence defines the present boundary.
    The selected R13/R14 TABLESTYLE source graph has a single-import join
    covering its parent dictionary, extension, EXTNAMES record and four
    reader-ticket-bound objects, the selected STYLE/LTYPE records and their
-   control memberships. Qualify the resource extension targets, full source closure,
+   control memberships and selected resource extension graphs. Qualify the
+   other LTYPE control targets and full source closure,
    output and native naming and duplicate-merge semantics before permitting it.
    Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
    block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
