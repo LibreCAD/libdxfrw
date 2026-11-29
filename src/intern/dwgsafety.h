@@ -27,6 +27,18 @@
 
 namespace dwgSafety {
 
+// Read the two-bit BL selector from a caller-owned probe. The caller retains
+// responsibility for bounds, reserved selectors and committing the cursor.
+template <typename Buffer>
+bool probeBitLongSelector(Buffer& probe, std::uint8_t& selector,
+                          std::uint64_t& payloadBits) {
+    selector = probe.get2Bits();
+    if (!probe.isGood())
+        return false;
+    payloadBits = selector == 0u ? 32u : selector == 1u ? 8u : 0u;
+    return true;
+}
+
 /// Ordered set of disjoint, non-empty half-open intervals [start, end).
 /// Insertions preserve adjacency and reject any overlap in O(log n). The
 /// comparator/allocator template parameters keep the helper independently

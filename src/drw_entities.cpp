@@ -1585,14 +1585,13 @@ bool readBoundedBitLong(dwgBuffer& buffer, std::uint64_t endBit,
     if (!proxyEntityHasBits(buffer, endBit, 2))
         return false;
     dwgBuffer probe = buffer.forkIndependent();
-    const std::uint8_t selector = probe.get2Bits();
-    if (!probe.isGood())
+    std::uint8_t selector = 0;
+    std::uint64_t payloadBits = 0;
+    if (!dwgSafety::probeBitLongSelector(probe, selector, payloadBits))
         return false;
     if (tableContentCandidateTrace && selector==3u)
         return false; // ODA BL selector 11 is reserved.
-    const std::uint64_t bits = selector == 0 ? 34
-        : selector == 1 ? 10 : 2;
-    if (!proxyEntityHasBits(buffer, endBit, bits))
+    if (!proxyEntityHasBits(buffer, endBit, 2u + payloadBits))
         return false;
     value = buffer.getBitLong();
     return buffer.isGood();

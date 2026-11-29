@@ -5,6 +5,7 @@
 #include "drw_entities.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgsafety.h"
 #include "xrecord_test_helpers.h"
 
 #include <array>
@@ -1796,8 +1797,58 @@ bool ac1012DictionaryVarControl() {
     return true;
 }
 
+bool bitLongSelectorProbeControl() {
+    const std::array<std::uint64_t, 4> widths{{32u, 8u, 0u, 0u}};
+    for (std::uint8_t offset = 0; offset != 8u; ++offset) {
+        for (std::uint8_t expected = 0; expected != 4u; ++expected) {
+            dwgBufferW writer;
+            for (std::uint8_t i = 0; i < offset; ++i) writer.putBit(1u);
+            writer.put2Bits(expected);
+            writer.putBit(1u); // Distinguish a selector read from a payload read.
+            const auto bytes = writer.data();
+            dwgBuffer original(bytes.data(), bytes.size());
+            for (std::uint8_t i = 0; i < offset; ++i)
+                if (original.getBit() != 1u) return false;
+            const auto position = original.getPosition();
+            const auto bitPosition = original.getBitPos();
+            auto probe = original.forkIndependent();
+            std::uint8_t selector = 255u;
+            std::uint64_t payloadBits = 255u;
+            if (!dwgSafety::probeBitLongSelector(probe, selector, payloadBits)
+                || selector != expected || payloadBits != widths[expected]
+                || probe.getPosition() * 8u + probe.getBitPos() != offset + 2u
+                || probe.getBit() != 1u || !probe.isGood()
+                || !original.isGood() || original.getPosition() != position
+                || original.getBitPos() != bitPosition || original.get2Bits() != expected)
+                return false;
+        }
+    }
+    // Only one selector bit remains in this byte. Failure must not poison
+    // the independent original, and a subsequent valid probe must succeed.
+    const std::uint8_t byte = 0xffu;
+    dwgBuffer original(&byte, 1u);
+    original.setBitPos(7u);
+    auto truncated = original.forkIndependent();
+    std::uint8_t selector = 255u;
+    std::uint64_t payloadBits = 255u;
+    if (dwgSafety::probeBitLongSelector(truncated, selector, payloadBits)
+        || truncated.isGood() || !original.isGood()
+        || original.getPosition() != 0u || original.getBitPos() != 7u
+        || original.getBit() != 1u || !original.isGood()) return false;
+    auto bad = original.forkIndependent();
+    if (dwgSafety::probeBitLongSelector(bad, selector, payloadBits)
+        || bad.isGood() || !original.isGood()) return false;
+    auto alreadyBad = bad.forkIndependent();
+    if (dwgSafety::probeBitLongSelector(alreadyBad, selector, payloadBits)) return false;
+    dwgBuffer retry(&byte, 1u);
+    auto valid = retry.forkIndependent();
+    return dwgSafety::probeBitLongSelector(valid, selector, payloadBits)
+        && selector == 3u && payloadBits == 0u && retry.isGood()
+        && retry.getPosition() == 0u && retry.getBitPos() == 0u;
+}
+
 bool run() {
-    if (!bitLongBufferControl()
+    if (!bitLongSelectorProbeControl() || !bitLongBufferControl()
         || !legacyReservedBitLongControl(DRW::AC1012) || !legacyReservedBitLongControl(DRW::AC1014)
         || !legacyCurrentTableStyleVariableControl(DRW::AC1012) || !legacyCurrentTableStyleVariableControl(DRW::AC1014)
         || !legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
