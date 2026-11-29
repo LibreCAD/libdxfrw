@@ -214,12 +214,16 @@
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-747865D5-51F0-45F2-BEFE-9572DBC5B151.htm",
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E0C5F04E-D0C5-48F5-AC09-32733E8848F2.htm"
       ],
-      "change": "A shared marker classification used by the filter and transform helpers distinguishes application XDATA, plane fields, four world-position corners and unqualified RAY/XLINE projections. Plane metadata is left intact for planar XY translation; unqualified plane edits and RAY/XLINE edits mark the entity for destination-preserving refusal. Four corners transform as positions. Nested 1001 strings inside XDATA braces are not treated as new application markers. A throwing stretch restores the prior sidecar and guard state.",
+      "change": "A shared marker classification used by the filter and transform helpers distinguishes application XDATA, plane fields, four world-position corners and unqualified RAY/XLINE projections. Plane metadata is left intact for planar XY translation; unqualified plane edits and RAY/XLINE edits mark the entity for destination-preserving refusal. Four corners transform as positions. The transform-side classifier does not treat nested 1001 strings inside XDATA braces as new application markers. A throwing stretch restores the prior sidecar and guard state.",
       "red": "The initial role test failed 12 of 17 assertions; log SHA-256 f3cfbe3e36e25cf7415fcc76b538634bf20da4c3dadca3296bbe4bb83990a1c3.",
       "green": "The combined focused run passed 856 assertions in 27 cases; log SHA-256 e3e4e8a90b13cb1d6d8e57fefeab1c87118ac403f5a9d07b7a1f3ed3c07a9417. Controls include nested markers, application groups before and after private groups, all four corner roles under move/rotate/scale/mirror, partial 3DFACE stretch, normal preservation, unqualified refusal, exception rollback and same-filter retry.",
       "bundled": "The changed shared entity, SPLINE, ELLIPSE and filter objects compile against the bundled codec; compile log SHA-256 c6decfb19471b9eefea667189e6367c3cce10b283437f5fded49f0bac952e097. This is a targeted compile, not a bundled full build or test suite.",
       "readback": "Scratch-only generated ASCII DXF before/after XY translation: negative-axial-normal CIRCLE, planar elevated SOLID, and tilted 3DFACE with edge flags 5. Fresh filter import and ezdxf 1.4.4 readback agree on the tested normal, center, all corners, elevations and flags with no audit repairs; receipt SHA-256 538ac45a62892c33790fb07f3b8a85ad0534e7ba7a3dc2de0cd4e3c1e727d9e9.",
-      "limits": "No native editing, DWG output, binary DXF, broad 3D geometry or transformed plane semantics are established. Plane rotation/scale/mirror, vertical plane movement and projected RAY/XLINE edits remain guarded. TEXT and MTEXT private OCS sidecars use their own group roles and need separate handling before these helpers can safely be wired to those entities."
+      "limits": "No native editing, DWG output, binary DXF, broad 3D geometry or transformed plane semantics are established. Plane rotation/scale/mirror, vertical plane movement and projected RAY/XLINE edits remain guarded. TEXT and MTEXT private OCS sidecars use their own group roles and need separate handling before these helpers can safely be wired to those entities.",
+      "freshReadback": {
+        "consumerHead": "334f4a71",
+        "result": "The sidecar-specific run passed 156 assertions; after a fresh import it checks the CIRCLE normal, four SOLID elevations and four 3DFACE elevations as well as geometry and physical output groups. Log SHA-256 6da86286d28fae45b1f9d43e9ba7f92fb097f15893c19ff63346cc680fe5a2b4."
+      }
     }
   },
   "limits": [
