@@ -272,5 +272,37 @@
       "The generated six-bit pre-footer zero tail remains semantically unclassified; byte checking it does not establish its meaning.",
       "CRC, target graph and output/native semantics are separate gates."
     ]
+  },
+  "selected_writer_correction": {
+    "scope": "The selected generated AC1024 model/paper space BLOCK_HEADER only: remove the name NUL and six unclassified pre-footer bits, with ODA-observed 12-unit detached TU and 206-bit string stream. Other source profiles retain existing behavior.",
+    "source": {
+      "path": "/private/tmp/c1-block-witness-20261129/layer-binding-846636890544500/selected-block-record.dwg",
+      "sha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+      "method": "Generated locally with libdxfrw_dwg_ac1024_layer_binding_tests --keep; no DWG fixture committed."
+    },
+    "independent_peer": {
+      "tool": "LibreDWG dwgread 0.14",
+      "binary_sha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+      "command": "dwgread -v4 -O JSON -o /private/tmp/c1-block-source.json <source.dwg>",
+      "trace": "/private/tmp/c1-block-source.trace",
+      "observations": [
+        "Model handle 0x17: body 49 bytes; data end bit 298; string data 206 bits; handle/pad suffix 94 bits; owner 1, explicit null xdict, block 0x1b, owned 0x36, end 0x1c, null layout, 6 padding bits; CRC 0x76af validated.",
+        "Paper handle 0x18: body 46 bytes; data end bit 290; string data 206 bits; handle/pad suffix 78 bits; owner 1, explicit null xdict, block 0x1d, end 0x1e, null layout, 6 padding bits; CRC 0xf8c5 validated."
+      ]
+    },
+    "oda_resave": {
+      "tool": "ODA File Converter Linux 27.10.0.0",
+      "binary_sha256": "bda7c79a901be17d4e0a76ea6e9dfddb24b83601e98cf41d66c158a9c428ca24",
+      "method": "Network-disabled linux/amd64 container, Xvfb :99; ODAFileConverter /io/in /io/out ACAD2010 DWG 0 0 \"*.dwg\"; audit off, exit 0, output exists, no .err.",
+      "output_path": "/private/tmp/c1-block-oda/out/source.dwg",
+      "output_sha256": "87ce0e4db3addda88844d08f53b6d8d614627057ab3f4a5b83049d3bbb63e274",
+      "independent_read": "dwgread -v4 -O JSON -o /private/tmp/c1-block-oda-output.json <resaved source.dwg>; exit 0, trace /private/tmp/c1-block-oda-output.trace",
+      "observations": "LibreDWG reports same names, model owned handle 0x36, block/end handles, data boundaries and 206-bit strings. ODA changes explicit null xdict to absent, and replaces null layouts with 0x66 and 0x67. Output CRCs validate."
+    },
+    "validation": "Fixed physical byte vectors, all existing prefix mutation cases, source correlation, 17 writer classifier near misses, AC1027 isolation, actual-emitter occurrence offsets and adjacent frames, non-null equivalent metadata, injected and allocation-failure rollback, facade destination sentinel and corrected retry; CTest libdxfrw_dwg_ac1024_material_wire and libdxfrw_dwg_ac1024_layer_source_binding pass.",
+    "limits": [
+      "ODA resave is not an original AutoCAD producer witness or native application qualification. ODA normalizes xdict/layout, so do not infer full graph semantic identity.",
+      "The old generated six-bit tail remains unclassified and remains refused by strict use. The change admits only the selected shape; arbitrary BLOCK_HEADER encoding, complete graph and output semantics remain separate."
+    ]
   }
 }

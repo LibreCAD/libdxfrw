@@ -18,6 +18,7 @@
 #include "dwg_default_material.h"
 #include "dx_raster_dwg_wire.h"
 #include "dwg_ac1024_planar_line_wire.h"
+#include "dwg_ac1024_space_block_wire.h"
 #include "../drw_entities.h"
 #include <cctype>
 #include <limits>
@@ -116,6 +117,40 @@ bool isAc1024SelectedLtypeControl(const dwgBufferW& body,
         matches(DRW::DwgHardOwnership, 1u, DRW::DwgLtypeByLayerHandle) &&
         matches(DRW::DwgHardOwnership, 1u, DRW::DwgLtypeByBlockHandle) &&
         refs.pos == refs.end;
+}
+
+// Only the independently walked minimal model/paper-space BLOCK_HEADER
+// profiles qualify. Preserve all other names, metadata and versions.
+bool isAc1024SelectedBlockRecord(const dwgBufferW& body,
+                                 const dwgBufferW& strings,
+                                 const dwgBufferW& handles,
+                                 std::uint32_t currentHandle) noexcept {
+    const bool model = currentHandle == DRW::DwgModelSpaceBlockRecordHandle;
+    const bool paper = currentHandle == DRW::DwgPaperSpaceBlockRecordHandle;
+    if ((!model && !paper) || body.bitCount() != (model ? 75u : 67u) ||
+        strings.bitCount() != 222u || !strings.handleOccurrences().empty() ||
+        handles.bitCount() != (model ? 88u : 72u)) return false;
+    if (!dwg_ac1024_space_block_wire::matchesPrefix(body.data().data(),
+            static_cast<std::uint32_t>(body.bitCount()), model, true, false)) return false;
+    using namespace dx_raster_wire::detail;
+    Bits text{strings.data().data(), 0u, 222u};
+    if (text.take(2u) != 1u || text.take(8u) != 13u) return false;
+    const char *name = model ? "*Model_Space" : "*Paper_Space";
+    for (unsigned i = 0; i < 12u; ++i)
+        if (text.little(2u) != static_cast<unsigned char>(name[i])) return false;
+    if (text.little(2u) != 0u || text.take(2u) != 2u || text.take(2u) != 2u ||
+        !text.good || text.pos != text.end) return false;
+    Bits refs{handles.data().data(), 0u, static_cast<std::uint32_t>(handles.bitCount())};
+    const auto token = [&](std::uint8_t role, std::uint8_t length, std::uint32_t expectedValue) {
+        const auto value = handle(refs, role, currentHandle);
+        return refs.good && value.role == role && value.length == length && value.value == expectedValue;
+    };
+    return token(DRW::DwgSoftPointer, 1u, DRW::DwgBlockControlHandle) &&
+        token(DRW::DwgHardOwnership, 0u, 0u) && token(DRW::DwgHardPointer, 0u, 0u) &&
+        token(DRW::DwgHardOwnership, 1u, model ? 0x1bu : 0x1du) &&
+        (!model || token(DRW::DwgHardOwnership, 1u, 0x36u)) &&
+        token(DRW::DwgHardOwnership, 1u, model ? 0x1cu : 0x1eu) &&
+        token(DRW::DwgHardPointer, 0u, 0u) && refs.pos == refs.end;
 }
 } // namespace
 
@@ -612,6 +647,7 @@ void dwgWriter24::finishObject() {
     bool exactEmptyDictionary = false;
     bool exactPlanarLine = false;
     bool exactLtypeControl = false;
+    bool exactBlockRecord = false;
     bool mergedFrame = exactEmptyControl || exactStrings;
     bool protectedFrame = exactEmptyControl || exactLayer;
     const auto exactFrameStart = m_buf.size();
@@ -643,9 +679,12 @@ void dwgWriter24::finishObject() {
     exactLtypeControl = m_version == DRW::AC1024
         && isAc1024SelectedLtypeControl(m_objectBody, m_objectStrings,
                                         m_objectHandles, m_currentHandle);
-    mergedFrame = mergedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl;
-    protectedFrame = protectedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl;
-    if ((exactEmptyDictionary || exactPlanarLine || exactLtypeControl)
+    exactBlockRecord = m_version == DRW::AC1024
+        && isAc1024SelectedBlockRecord(m_objectBody, m_objectStrings,
+                                       m_objectHandles, m_currentHandle);
+    mergedFrame = mergedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl || exactBlockRecord;
+    protectedFrame = protectedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl || exactBlockRecord;
+    if ((exactEmptyDictionary || exactPlanarLine || exactLtypeControl || exactBlockRecord)
         && m_dwgClassInstanceHandleOwners.find(m_currentHandle)
             != m_dwgClassInstanceHandleOwners.end()) {
         failExactEmptyControl();
@@ -771,7 +810,25 @@ void dwgWriter24::finishObject() {
         m_objectBody.alignToByte();
     const std::uint64_t mergedStringBaseBit = m_objectBody.bitCount();
     std::uint64_t mergedHandleBaseBit = 0;
-    if (exactStrings) {
+    if (exactBlockRecord) {
+        // Rewrite the one witnessed name TU without its terminating NUL;
+        // the two following empty TU tags are retained verbatim. Unlike the
+        // generic path this exact footer has no pre-footer padding.
+        m_objectBody.putBitShort(12u);
+        for (std::uint32_t bit = 10u; bit < 202u; ++bit)
+            m_objectBody.putBit((m_objectStrings.data()[bit / 8u] >> (7u - bit % 8u)) & 1u);
+        for (std::uint32_t bit = 218u; bit < 222u; ++bit)
+            m_objectBody.putBit((m_objectStrings.data()[bit / 8u] >> (7u - bit % 8u)) & 1u);
+        m_objectBody.putRawShort16(206u);
+        m_objectBody.putBit(1u);
+        mergedHandleBaseBit = m_objectBody.bitCount();
+        m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
+        m_objectBody.alignToByte();
+        if (!m_objectBody.isGood()) {
+            failExactEmptyControl();
+            return;
+        }
+    } else if (exactStrings) {
         const auto stringBits = m_objectStrings.bitCount();
         for (std::uint64_t i = 0; i < stringBits; ++i)
             m_objectBody.putBit(static_cast<std::uint8_t>(
@@ -868,6 +925,8 @@ void dwgWriter24::finishObject() {
     if (exactPlanarLine && consumeWriteFailurePointForTest(kAfterSelectedPlanarLineFrame))
         throw std::bad_alloc();
     if (exactLtypeControl && consumeWriteFailurePointForTest(kAfterSelectedLtypeControlFrame))
+        throw std::bad_alloc();
+    if (exactBlockRecord && consumeWriteFailurePointForTest(kAfterSelectedBlockRecordFrame))
         throw std::bad_alloc();
     if (protectedFrame && !m_buf.isGood()) {
         failExactEmptyControl();

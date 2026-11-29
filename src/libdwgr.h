@@ -1011,6 +1011,7 @@ private:
         AfterEmptyGroupFrame = 7,
         AfterSelectedPlanarLineFrame = 8,
         AfterSelectedLtypeControlFrame = 9,
+        AfterSelectedBlockRecordFrame = 10,
     };
 
     void setDwgWriteFailurePointForTest(DwgWriteFailurePoint point);

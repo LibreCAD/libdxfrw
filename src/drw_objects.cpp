@@ -33,6 +33,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwg_default_material.h"
+#include "intern/dwg_ac1024_space_block_wire.h"
 #include "intern/dx_raster_dwg_wire.h"
 #include "intern/dwgsortentsdiagnostic.h"
 #include "intern/drw_textcodec.h"
@@ -6005,27 +6006,23 @@ DRW_DwgAc1024BlockNameProfile DRW_Block_Record::inspectAc1024DwgSourceName(
     // These exact pre-string prefixes are observed controls, not a claim to
     // classify arbitrary BLOCK_HEADER bodies. The self value is checked
     // separately below, so its one-byte payload may differ.
-    static constexpr std::uint8_t modelTerminated[] =
-        {0x0c,0x40,0x45,0xe9,0x01,0x01,0xa8,0x02,0x80,0x08};
-    static constexpr std::uint8_t paperTerminated[] =
-        {0x0c,0x40,0x46,0x29,0x02,0xa8,0x02,0x80,0x08};
-    static constexpr std::uint8_t modelUnterminated[] =
-        {0x0c,0x40,0x45,0xeb,0x01,0x01,0xa8,0x02,0x80,0x08};
-    static constexpr std::uint8_t paperUnterminated[] =
-        {0x0c,0x40,0x46,0x2b,0x02,0xa8,0x02,0x80,0x08};
-    const std::uint8_t *expectedPrefix = nullptr;
+    bool prefixExplicit = false;
     if (model && source.body->size() == 51u && source.bodyBitSize == 88u) {
         profile = Profile::TerminatedSixZeroTail; dataEnd = 320u; stringStart = 75u;
-        expectedPrefix = modelTerminated;
+        prefixExplicit = true;
     } else if (paper && source.body->size() == 48u && source.bodyBitSize == 72u) {
         profile = Profile::TerminatedSixZeroTail; dataEnd = 312u; stringStart = 67u;
-        expectedPrefix = paperTerminated;
+        prefixExplicit = true;
     } else if (model && source.body->size() == 51u && source.bodyBitSize == 110u) {
         profile = Profile::UnterminatedNoTail; dataEnd = 298u; stringStart = 75u;
-        expectedPrefix = modelUnterminated;
     } else if (paper && source.body->size() == 47u && source.bodyBitSize == 86u) {
         profile = Profile::UnterminatedNoTail; dataEnd = 290u; stringStart = 67u;
-        expectedPrefix = paperUnterminated;
+    } else if (model && source.body->size() == 49u && source.bodyBitSize == 94u) {
+        profile = Profile::UnterminatedNoTail; dataEnd = 298u; stringStart = 75u;
+        prefixExplicit = true;
+    } else if (paper && source.body->size() == 46u && source.bodyBitSize == 78u) {
+        profile = Profile::UnterminatedNoTail; dataEnd = 290u; stringStart = 67u;
+        prefixExplicit = true;
     } else return fail;
     if (source.body->size() * 8u - source.bodyBitSize != dataEnd) return fail;
     const auto *bytes = source.body->data();
@@ -6036,12 +6033,8 @@ DRW_DwgAc1024BlockNameProfile DRW_Block_Record::inspectAc1024DwgSourceName(
     if (!prefix.good || tag != 0u || type != DRW::DwgBlockRecordObjectType ||
         self.length != 1u || self.value != handle || prefix.pos != 26u)
         return fail;
-    for (std::uint32_t bit = 0u; bit < stringStart; ++bit) {
-        if (bit >= 18u && bit < 26u) continue; // independently bound self byte
-        const auto mask = static_cast<std::uint8_t>(0x80u >> (bit % 8u));
-        if ((bytes[bit / 8u] & mask) != (expectedPrefix[bit / 8u] & mask))
-            return fail;
-    }
+    if (!dwg_ac1024_space_block_wire::matchesPrefix(bytes, stringStart,
+            model, prefixExplicit, true)) return fail;
     try {
         dwgBuffer buffer(bytes, source.body->size());
         std::uint64_t start = 0u, end = 0u;
@@ -6082,16 +6075,18 @@ bool DRW_Block_Record::matchesAc1024DwgObservedRecord(
     if (profile == Profile::Unmatched) return false;
     const bool terminated = profile == Profile::TerminatedSixZeroTail;
     const bool model = name == "*Model_Space";
+    const bool explicitXdict = terminated ||
+        (model ? source.body->size() == 49u : source.body->size() == 46u);
     if (!hasDwgCommonLinkTail() || !publication.m_commonHandleDataValidated ||
         publication.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Validated ||
         parentHandle == DRW::NoHandle || publication.m_parentHandle != parentHandle ||
         reactorCount() != 0 || publication.m_numReactors != 0 ||
-        !publication.m_reactorHandles.empty() || extensionDictionaryFlag() != (terminated ? 0u : 1u) ||
+        !publication.m_reactorHandles.empty() || extensionDictionaryFlag() != (explicitXdict ? 0u : 1u) ||
         publication.m_xDictFlag != extensionDictionaryFlag() || xDictHandle != DRW::NoHandle ||
         publication.m_xDictHandle != DRW::NoHandle || hasDataStorageBinaryData() ||
         entMap.size() != (model ? 1u : 0u) || block == DRW::NoHandle || endBlock == DRW::NoHandle ||
         (model && entMap.front() == DRW::NoHandle) ||
-        (terminated ? layoutHandle != DRW::NoHandle : layoutHandle == DRW::NoHandle))
+        (explicitXdict ? layoutHandle != DRW::NoHandle : layoutHandle == DRW::NoHandle))
         return false;
     try {
         // Reuse the ordinary typed decoder; the separate fixed-span checks
@@ -6145,12 +6140,12 @@ bool DRW_Block_Record::matchesAc1024DwgObservedRecord(
             return refs.good && value.role == role && value.length == size && value.value == expected;
         };
         if (!token(DRW::DwgSoftPointer, 1u, parentHandle) ||
-            (terminated && !token(DRW::DwgHardOwnership, 0u, 0u)) ||
+            (explicitXdict && !token(DRW::DwgHardOwnership, 0u, 0u)) ||
             !token(DRW::DwgHardPointer, 0u, 0u) ||
             !token(DRW::DwgHardOwnership, 1u, block) ||
-            (model && !token(DRW::DwgHardOwnership, terminated ? 1u : 2u, entMap.front())) ||
+            (model && !token(DRW::DwgHardOwnership, explicitXdict ? 1u : 2u, entMap.front())) ||
             !token(DRW::DwgHardOwnership, 1u, endBlock) ||
-            !token(DRW::DwgHardPointer, terminated ? 0u : 2u, layoutHandle))
+            !token(DRW::DwgHardPointer, explicitXdict ? 0u : 2u, layoutHandle))
             return false;
         const auto padding = refs.end - refs.pos;
         return padding == (terminated ? 0u : 6u) && refs.take(padding) == 0u && refs.good;

@@ -52,6 +52,10 @@ public:
         writer.setDwgWriteFailurePointForTest(
             dwgRW::DwgWriteFailurePoint::AfterSelectedLtypeControlFrame);
     }
+    static void armAfterSelectedBlockRecordFrame(dwgRW& writer) {
+        writer.setDwgWriteFailurePointForTest(
+            dwgRW::DwgWriteFailurePoint::AfterSelectedBlockRecordFrame);
+    }
 };
 
 class DwgBlockOwnershipTestAccess {
@@ -333,6 +337,7 @@ public:
     bool failAfterEmptyGroupFrame{false};
     bool failAfterPlanarLineFrame{false};
     bool failAfterLtypeControlFrame{false};
+    bool failAfterBlockRecordFrame{false};
     int lineCount{1};
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
@@ -436,6 +441,8 @@ public:
     }
     void writeEntities() override {
         if (!autoPlot_) return;
+        if (failAfterBlockRecordFrame)
+            DwgWriteFailureTestAccess::armAfterSelectedBlockRecordFrame(output_);
         if (failAfterPlanarLineFrame)
             DwgWriteFailureTestAccess::armAfterSelectedPlanarLineFrame(output_);
         DRW_Line line;
@@ -978,7 +985,7 @@ public:
             const auto publication = publications.find(source.handle);
             if (publication == publications.end() || !source.blockRecord ||
                 source.blockRecord->inspectAc1024DwgSourceName(source, publication->second) !=
-                    DRW_DwgAc1024BlockNameProfile::TerminatedSixZeroTail)
+                    DRW_DwgAc1024BlockNameProfile::UnterminatedNoTail)
                 valid = false;
             if (publication != publications.end() && source.blockRecord) {
                 checkedBlockRecord = true;
@@ -1120,7 +1127,11 @@ static bool checkBlockNameWitnesses() {
         {"0c4045eb0101a802800861500268037803200328036002f8029803800308031803280567005040540c46ccac81cc4714ac8e00",
          "*Model_Space", 0x17u, 110u, 298u, 75u, Profile::UnterminatedNoTail},
         {"0c40462b02a802800861500280030803800328039002f8029803800308031803280567005040540c474c4794ac8e40",
-         "*Paper_Space", 0x18u, 86u, 290u, 67u, Profile::UnterminatedNoTail}
+         "*Paper_Space", 0x18u, 86u, 290u, 67u, Profile::UnterminatedNoTail},
+        {"0c4045e90101a802800861500268037803200328036002f80298038003080318032805670050404c140c46cc4d8c471400",
+         "*Model_Space", 0x17u, 94u, 298u, 75u, Profile::UnterminatedNoTail},
+        {"0c40462902a802800861500280030803800328039002f80298038003080318032805670050404c140c474c479400",
+         "*Paper_Space", 0x18u, 78u, 290u, 67u, Profile::UnterminatedNoTail}
     };
     const auto nibble = [](char c) -> unsigned {
         return c <= '9' ? static_cast<unsigned>(c - '0') : static_cast<unsigned>(c - 'a' + 10);
@@ -1143,16 +1154,17 @@ static bool checkBlockNameWitnesses() {
             record.handle != witness.handle || record.name != witness.name) return false;
         const bool model = witness.handle == 0x17u;
         const bool terminated = witness.profile == Profile::TerminatedSixZeroTail;
+        const bool explicitXdict = terminated || witness.handleBits == (model ? 94u : 78u);
         if (record.parentHandle != 1u || record.flags != 64 || record.reactorCount() != 0 ||
-            record.extensionDictionaryFlag() != (terminated ? 0u : 1u) || record.xDictHandle != 0u ||
+            record.extensionDictionaryFlag() != (explicitXdict ? 0u : 1u) || record.xDictHandle != 0u ||
             record.xrefBlockHandle.rawCode != DRW::DwgHardPointer || record.xrefBlockHandle.ref != 0u ||
             record.xrefBlockHandle.size != 0u || record.basePoint.x != 0.0 || record.basePoint.y != 0.0 ||
             record.basePoint.z != 0.0 || record.insUnits != 0 || record.canExplode || record.blockScaling != 0u ||
             DRW_DwgBlockRecordWireAccess::block(record) != (model ? 0x1bu : 0x1du) ||
             DRW_DwgBlockRecordWireAccess::end(record) != (model ? 0x1cu : 0x1eu) ||
             record.entityMapCount() != (model ? 1u : 0u) ||
-            DRW_DwgBlockRecordWireAccess::entity(record) != (model ? (terminated ? 0x36u : 0xb207u) : 0u) ||
-            record.layoutHandle != (terminated ? 0u : (model ? 0xb238u : 0xb239u))) return false;
+            DRW_DwgBlockRecordWireAccess::entity(record) != (model ? (explicitXdict ? 0x36u : 0xb207u) : 0u) ||
+            record.layoutHandle != (explicitXdict ? 0u : (model ? 0xb238u : 0xb239u))) return false;
         DRW_DwgFramePublication publication;
         publication.m_version = DRW::AC1024;
         publication.m_handle = witness.handle;
@@ -1407,11 +1419,17 @@ int main(int argc, char** argv) {
     { std::ifstream f(reactorPath, std::ios::binary);
       if (std::string(std::istreambuf_iterator<char>(f), {}) != lineSentinel) return 1; }
     reactorAuthor.failAfterPlanarLineFrame = false;
+    reactorAuthor.failAfterBlockRecordFrame = true;
+    if (reactorWriter.write(&reactorAuthor, DRW::AC1024, false)) return 1;
+    { std::ifstream f(reactorPath, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(f), {}) != lineSentinel) return 1; }
+    reactorAuthor.failAfterBlockRecordFrame = false;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !reactorAuthor.added || !reactorAuthor.registered_ || !reactorAuthor.objects_ || !reactorAuthor.lineWritten_
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
         || !checkOutput(reactorPath, binaryPath, true, 1u, true)
         || !checkPlanarCapture(reactorPath)) return 1;
+    if (keep && !std::filesystem::copy_file(reactorPath, scratch / "selected-block-record.dwg", error)) return 1;
     reactorAuthor.lineCount = 17;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !checkPlanarQuota(reactorPath)) return 1;

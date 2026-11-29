@@ -45,6 +45,9 @@ public:
   static void armAfterSelectedLtypeControlFrame(dwgWriter15& writer) {
     writer.setWriteFailurePointForTest(dwgWriter15::kAfterSelectedLtypeControlFrame);
   }
+  static void armAfterSelectedBlockRecordFrame(dwgWriter15& writer) {
+    writer.setWriteFailurePointForTest(dwgWriter15::kAfterSelectedBlockRecordFrame);
+  }
   static bool consumed(const dwgWriter15& writer) {
     return writer.m_writeFailurePointForTest == 0u;
   }
@@ -288,6 +291,65 @@ public:
     return emitted;
   }
 
+  bool emitObservedBlockRecord(bool model, unsigned nearMiss = 0u,
+                               bool failAfterFrame = false, long failAllocation = -1) {
+    std::array<std::uint8_t, 10> body = model
+      ? std::array<std::uint8_t, 10>{{0x0c,0x40,0x45,0xe9,0x01,0x01,0xa8,0x02,0x80,0x08}}
+      : std::array<std::uint8_t, 10>{{0x0c,0x40,0x46,0x29,0x02,0xa8,0x02,0x80,0x08,0x00}};
+    std::vector<std::uint8_t> handles = model
+      ? std::vector<std::uint8_t>{0x41,0x01,0x30,0x50,0x31,0x1b,0x31,0x36,0x31,0x1c,0x50}
+      : std::vector<std::uint8_t>{0x41,0x01,0x30,0x50,0x31,0x1d,0x31,0x1e,0x50};
+    const unsigned bodyBits = model ? 75u : 67u;
+    if (nearMiss == 1u) body[0] ^= 0x20u; // type
+    if (nearMiss == 2u) body[2] ^= 0x20u; // self
+    if (nearMiss == 3u) body[3] ^= 0x10u; // common EED/header
+    if (nearMiss == 4u) body[4] ^= 0x01u; // scalar state/count
+    if (nearMiss == 5u) handles[0] ^= 0x10u; // owner role
+    if (nearMiss == 6u) handles[2] ^= 0x10u; // xdict role
+    if (nearMiss == 7u) handles[3] ^= 0x10u; // xref role
+    if (nearMiss == 8u) handles[4] ^= 0x10u; // block role
+    if (nearMiss == 9u) handles[5] ^= 0x01u; // block target
+    if (nearMiss == 10u) handles[6] ^= 0x10u; // owned/end role
+    if (nearMiss == 11u) handles.back() ^= 0x10u; // layout role
+    beginObject(nearMiss == 12u ? 0x19u : (model ? 0x17u : 0x18u));
+    for (unsigned bit = 0; bit < bodyBits; ++bit)
+      m_objectBody.putBit((body[bit / 8u] >> (7u - bit % 8u)) & 1u);
+    m_objectStrings.putVariableText(m_version,
+        nearMiss == 13u ? "*Other_Space" : model ? "*Model_Space" : "*Paper_Space");
+    m_objectStrings.putVariableText(m_version, nearMiss == 14u ? "x" : "");
+    m_objectStrings.putVariableText(m_version, nearMiss == 15u ? "x" : "");
+    if (nearMiss == 16u) m_objectStrings.data()[1] ^= 0x01u; // name bytes
+    if (nearMiss == 17u) m_objectBody.putBit(0u); // different scalar width
+    m_objectHandles.putBytes(handles.data(), handles.size());
+    if (failAfterFrame)
+      DwgBlockRecordXrefWireTestAccess::armAfterSelectedBlockRecordFrame(*this);
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    finishObject();
+    allocationCountdown = -1;
+    return !objectWriteFailed();
+  }
+
+  bool emitSelectedBlockRecord(bool model, bool failAfterFrame, long failAllocation = -1,
+                               bool withMetadata = false) {
+    const std::vector<std::uint32_t> entities = model ? std::vector<std::uint32_t>{0x36u}
+                                                      : std::vector<std::uint32_t>{};
+    DwgBlockRecordWriteMetadata metadata;
+    metadata.flags = 32; // not serialized by the modern block-record body
+    metadata.xrefIndex = 5; // ignored by this version
+    metadata.canExplode = false;
+    if (failAfterFrame)
+      DwgBlockRecordXrefWireTestAccess::armAfterSelectedBlockRecordFrame(*this);
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    const bool emitted = emitBlockRecord(model ? 0x17u : 0x18u,
+        model ? "*Model_Space" : "*Paper_Space", DRW_Coord{0.,0.,0.},
+        model ? 0x1bu : 0x1du, model ? 0x1cu : 0x1eu, entities, {}, 0,
+        withMetadata ? &metadata : nullptr);
+    allocationCountdown = -1;
+    return emitted;
+  }
+
   std::size_t objectCount() const { return m_objectMap.size(); }
   std::uint64_t nextGeneration() const { return m_nextDwgObjectFrameGeneration; }
   bool hasEmitted(std::uint32_t handle) const {
@@ -301,6 +363,36 @@ public:
     DRW::DwgObjectFrameReceipt receipt;
     return getLastDwgObjectFrame(receipt) && receipt.objectHandle == handle;
   }
+  bool selectedBlockOccurrences(bool model) const {
+    DRW::DwgObjectFrameReceipt receipt;
+    if (!getLastDwgObjectFrame(receipt) || receipt.objectHandle != (model ? 0x17u : 0x18u)) return false;
+    struct Expected { std::uint8_t code; std::uint32_t ref; std::uint64_t bits; };
+    std::vector<Expected> expected{{4,1,16},{3,0,8},{5,0,8},
+        {3,model ? 0x1bu : 0x1du,16}};
+    if (model) expected.push_back({3,0x36,16});
+    expected.push_back({3,model ? 0x1cu : 0x1eu,16});
+    expected.push_back({5,0,8});
+    std::uint64_t offset = model ? 298u : 290u;
+    std::size_t index = 0;
+    bool foundSelf = false;
+    for (const auto &occurrence : receipt.occurrences) {
+      if (occurrence.stream == DRW::DwgObjectHandleStream::Data) {
+        if (foundSelf || occurrence.serializedSegment != DRW::DwgObjectSerializedSegment::Data ||
+            occurrence.segmentOrdinal != 0u || occurrence.token.code != 0u ||
+            occurrence.token.reference != receipt.objectHandle || occurrence.token.startBit != 10u ||
+            occurrence.token.endBit != 26u) return false;
+        foundSelf = true;
+      }
+      if (occurrence.stream != DRW::DwgObjectHandleStream::Handles) continue;
+      if (index >= expected.size() || occurrence.serializedSegment != DRW::DwgObjectSerializedSegment::Data ||
+          occurrence.objectHandle != receipt.objectHandle || occurrence.segmentOrdinal != index + 1u ||
+          occurrence.token.code != expected[index].code || occurrence.token.reference != expected[index].ref ||
+          occurrence.token.startBit != offset || occurrence.token.endBit != offset + expected[index].bits)
+        return false;
+      offset += expected[index++].bits;
+    }
+    return foundSelf && index == expected.size() && offset == (model ? 386u : 362u);
+  }
   void reserveClassHandle(std::uint32_t handle) {
     m_dwgClassInstanceHandleOwners.emplace(handle, 500u);
   }
@@ -310,6 +402,7 @@ public:
   bool hasControl(std::uint32_t handle) const {
     return m_emittedDwgTableControlHandles.count(handle) != 0u;
   }
+  std::size_t blockRecordCount() const { return m_emittedDwgBlockRecords.size(); }
 };
 
 bool ltypeControlFrameAssembly() {
@@ -403,6 +496,112 @@ bool ltypeControlFrameAssembly() {
       conflict.hasReservedClassHandle(DRW::DwgLtypeControlHandle) &&
       !conflict.receiptValid() && conflict.nextGeneration() == generation;
   return trace.success;
+}
+
+bool blockRecordFrameAssembly() {
+  struct Trace {
+    int stage{0}; unsigned index{0}; bool success{false};
+    ~Trace() { if (!success) std::cerr << "BLOCK record stage=" << stage << " index=" << index << '\n'; }
+  } trace;
+  std::ofstream stream;
+  DRW_Header header;
+  for (const bool model : {true, false}) {
+    trace.stage = 1; trace.index = model ? 1u : 0u;
+    DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+    if (!writer.emitObservedBlockRecord(model)) return false;
+    const auto followingOffset = writer.buffer().size();
+    if (!writer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    dwgBuffer bytes(writer.buffer().data(), writer.buffer().size());
+    DwgObjectFrame block, following;
+    const std::vector<std::uint8_t> expected = model
+      ? std::vector<std::uint8_t>{0x0c,0x40,0x45,0xe9,0x01,0x01,0xa8,0x02,0x80,0x08,
+          0x61,0x50,0x02,0x68,0x03,0x78,0x03,0x20,0x03,0x28,0x03,0x60,0x02,0xf8,
+          0x02,0x98,0x03,0x80,0x03,0x08,0x03,0x18,0x03,0x28,0x05,0x67,0x00,0x50,
+          0x40,0x4c,0x14,0x0c,0x46,0xcc,0x4d,0x8c,0x47,0x14,0x00}
+      : std::vector<std::uint8_t>{0x0c,0x40,0x46,0x29,0x02,0xa8,0x02,0x80,0x08,0x61,
+          0x50,0x02,0x80,0x03,0x08,0x03,0x80,0x03,0x28,0x03,0x90,0x02,0xf8,0x02,
+          0x98,0x03,0x80,0x03,0x08,0x03,0x18,0x03,0x28,0x05,0x67,0x00,0x50,0x40,
+          0x4c,0x14,0x0c,0x47,0x4c,0x47,0x94,0x00};
+    if (!block.readAt(bytes, DRW::AC1024, 0u) || block.body() != expected ||
+        block.handleStreamBitSize() != (model ? 94u : 78u) ||
+        !following.readAt(bytes, DRW::AC1024, followingOffset)) return false;
+    for (unsigned nearMiss = 1u; nearMiss <= 17u; ++nearMiss) {
+      trace.stage = 2; trace.index = nearMiss;
+      DictionaryFrameWriter other(&stream, &header, DRW::AC1024);
+      if (!other.emitObservedBlockRecord(model, nearMiss)) return false;
+      dwgBuffer oldBytes(other.buffer().data(), other.buffer().size());
+      DwgObjectFrame oldFrame;
+      if (!oldFrame.readAt(oldBytes, DRW::AC1024, 0u) ||
+          oldFrame.handleStreamBitSize() != (model ? 88u : 72u) ||
+          oldFrame.body() == expected) return false;
+    }
+    trace.stage = 3;
+    DictionaryFrameWriter newer(&stream, &header, DRW::AC1027);
+    if (!newer.emitObservedBlockRecord(model)) return false;
+    dwgBuffer newerBytes(newer.buffer().data(), newer.buffer().size());
+    DwgObjectFrame newerFrame;
+    if (!newerFrame.readAt(newerBytes, DRW::AC1027, 0u) ||
+        newerFrame.handleStreamBitSize() != (model ? 88u : 72u)) return false;
+    for (const bool withMetadata : {false, true}) {
+    trace.stage = 4; trace.index = withMetadata ? 1u : 0u;
+    DictionaryFrameWriter actual(&stream, &header, DRW::AC1024);
+    if (!actual.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto blockOffset = actual.buffer().size();
+    if (!actual.emitSelectedBlockRecord(model, false, -1, withMetadata) ||
+        !actual.selectedBlockOccurrences(model)) return false;
+    const auto nextOffset = actual.buffer().size();
+    if (!actual.emit(0x45u, 0x34u, 1u, 4u)) return false;
+    dwgBuffer actualBytes(actual.buffer().data(), actual.buffer().size());
+    DwgObjectFrame previous, actualBlock, next;
+    if (!previous.readAt(actualBytes, DRW::AC1024, 0u) ||
+        !actualBlock.readAt(actualBytes, DRW::AC1024, blockOffset) ||
+        actualBlock.body() != expected || !next.readAt(actualBytes, DRW::AC1024, nextOffset)) return false;
+    DictionaryFrameWriter injected(&stream, &header, DRW::AC1024);
+    if (!injected.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto prior = injected.buffer();
+    const auto generation = injected.nextGeneration();
+    if (injected.emitSelectedBlockRecord(model, true, -1, withMetadata) ||
+        !DwgBlockRecordXrefWireTestAccess::consumed(injected) ||
+        injected.buffer() != prior || injected.objectCount() != 1u ||
+        !injected.hasEmitted(0x44u) || injected.hasEmitted(model ? 0x17u : 0x18u) ||
+        injected.blockRecordCount() != 0u || injected.receiptValid() ||
+        injected.nextGeneration() != generation) return false;
+    unsigned failures = 0u; bool completed = false;
+    for (long offset = 0; offset < 256; ++offset) {
+      trace.stage = 5; trace.index = static_cast<unsigned>(offset);
+      DictionaryFrameWriter candidate(&stream, &header, DRW::AC1024);
+      if (!candidate.emit(0x44u, 0x34u, 1u, 4u)) return false;
+      const auto snapshot = candidate.buffer();
+      const auto beforeGeneration = candidate.nextGeneration();
+      const bool emitted = candidate.emitSelectedBlockRecord(model, false, offset, withMetadata);
+      const bool triggered = allocationTriggered;
+      allocationCountdown = -1;
+      if (!triggered) {
+        completed = emitted && candidate.objectCount() == 2u &&
+          candidate.hasEmitted(model ? 0x17u : 0x18u) &&
+          candidate.blockRecordCount() == 1u && candidate.receiptValid();
+        break;
+      }
+      ++failures;
+      if (emitted || candidate.buffer() != snapshot || candidate.objectCount() != 1u ||
+          !candidate.hasEmitted(0x44u) || candidate.hasEmitted(model ? 0x17u : 0x18u) ||
+          candidate.blockRecordCount() != 0u ||
+          (candidate.receiptValid() && !candidate.receiptPointsTo(0x44u)) ||
+          candidate.nextGeneration() != beforeGeneration) return false;
+    }
+    if (!completed || failures == 0u) return false;
+    }
+    trace.stage = 6;
+    DictionaryFrameWriter conflict(&stream, &header, DRW::AC1024);
+    if (!conflict.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto snapshot = conflict.buffer();
+    conflict.reserveClassHandle(model ? 0x17u : 0x18u);
+    if (conflict.emitObservedBlockRecord(model) || conflict.buffer() != snapshot ||
+        conflict.objectCount() != 1u || !conflict.hasEmitted(0x44u) ||
+        conflict.hasEmitted(model ? 0x17u : 0x18u) || conflict.receiptValid()) return false;
+  }
+  trace.success = true;
+  return true;
 }
 
 bool planarLineFrameAssembly() {
@@ -606,7 +805,8 @@ bool dictionaryFrameAssembly() {
 } // namespace
 int main() {
   if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()
-      || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()) return 1;
+      || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()
+      || !blockRecordFrameAssembly()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {
     DRW_Material typedMaterial;
     const auto m = material(version, typedMaterial);

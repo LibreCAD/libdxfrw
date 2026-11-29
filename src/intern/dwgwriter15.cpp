@@ -3013,6 +3013,21 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
                                   int insUnits,
                                   const DwgBlockRecordWriteMetadata* metadata,
                                   std::uint32_t layoutHandle) {
+    // Match every metadata spelling that can serialize the selected scalar
+    // and string bits. R2007+ does not encode xrefIndex or flag bits 32/64.
+    const bool selectedMetadata = metadata == nullptr ||
+        ((metadata->flags & 31) == 0 && !metadata->xrefUnloaded &&
+         metadata->xrefPath.empty() && metadata->description.empty() &&
+         metadata->previewData.empty() && !metadata->canExplode && metadata->blockScaling == 0u);
+    const bool scopedSelectedRecord = m_version == DRW::AC1024 && selectedMetadata &&
+        insUnits == 0 && layoutHandle == 0u && insertHandles.empty() &&
+        basePoint.x == 0.0 && basePoint.y == 0.0 && basePoint.z == 0.0 &&
+        ((handle == DRW::DwgModelSpaceBlockRecordHandle && name == "*Model_Space" &&
+          blockHandle == 0x1bu && endBlockHandle == 0x1cu &&
+          entityHandles.size() == 1u && entityHandles.front() == 0x36u) ||
+         (handle == DRW::DwgPaperSpaceBlockRecordHandle && name == "*Paper_Space" &&
+          blockHandle == 0x1du && endBlockHandle == 0x1eu && entityHandles.empty()));
+    const auto emit = [&]() -> bool {
     if (entityHandles.size() > dwgSafety::MaxOwnedObjectCount
         || insertHandles.size() > dwgSafety::MaxOwnedObjectCount)
         return false;
@@ -3135,6 +3150,31 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     result.insertHandles = insertHandles;
     m_emittedDwgBlockRecords.push_back(std::move(result));
     return true;
+    };
+    if (!scopedSelectedRecord) return emit();
+    CompoundWriteCheckpoint checkpoint;
+    const auto previousGeneration = m_nextDwgObjectFrameGeneration;
+    try {
+        checkpoint = checkpointCompoundWrite();
+    } catch (...) {
+        markObjectWriteFailure();
+        return false;
+    }
+    try {
+        if (emit()) return true;
+    } catch (...) {
+        // An exception after frame emission must not publish a partial record.
+    }
+    try {
+        rollbackCompoundWrite(checkpoint);
+    } catch (...) {
+        m_nextDwgObjectFrameGeneration = previousGeneration;
+        markObjectWriteFailure();
+        return false;
+    }
+    m_nextDwgObjectFrameGeneration = previousGeneration;
+    markObjectWriteFailure();
+    return false;
 }
 
 // --- Shared preamble helper for full table-record emitters -----------------

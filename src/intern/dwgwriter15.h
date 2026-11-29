@@ -844,6 +844,7 @@ protected:
     static constexpr std::uint8_t kAfterEmptyGroupFrame = 7;
     static constexpr std::uint8_t kAfterSelectedPlanarLineFrame = 8;
     static constexpr std::uint8_t kAfterSelectedLtypeControlFrame = 9;
+    static constexpr std::uint8_t kAfterSelectedBlockRecordFrame = 10;
     bool consumeWriteFailurePointForTest(std::uint8_t point) noexcept {
         if (m_writeFailurePointForTest != point)
             return false;
