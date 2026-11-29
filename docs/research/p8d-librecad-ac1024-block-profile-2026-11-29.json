@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "kind": "librecad-ac1024-space-block-source-profile",
+  "date": "2026-11-29",
+  "codecCommit": "1d477ab32",
+  "consumerCommit": "25634f5b203fb7d0dc34825fc67084df125e362c",
+  "scope": "Bounded source-profile recognition and mutation controls; not consumer export qualification.",
+  "controls": [
+    {
+      "profile": "locally authored generated no-tail DWG",
+      "sha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+      "selector": "[.dwg-planar-material-source],[dwg-read-evidence],[material-opaque]",
+      "assertions": 491,
+      "cases": 5,
+      "logSha256": "e253b351c3606455ba5ec79511309a1229544c8dda89b0b09a6b130efc55d647"
+    },
+    {
+      "profile": "earlier generated terminated-tail DWG",
+      "selector": "[.dwg-planar-material-source]",
+      "assertions": 442,
+      "cases": 1,
+      "logSha256": "71d105835129a8bdda1f8796bdb80e1c02acaf7fc2a4215c7bdfefc72d3c4161"
+    },
+    {
+      "profile": "ODA-resaved source name profile",
+      "selector": "[.dwg-block-name-oda]",
+      "assertions": 9,
+      "cases": 1,
+      "logSha256": "b10b803b022d17ec2adfb542950ae03b6ae5d53716c886bc2f970ce87282fdf1"
+    }
+  ],
+  "compatibility": "Bundled and older-system filter object builds; partial 8d4 system-codec syntax checks for filter and tests passed.",
+  "limits": [
+    "No DWG/DXF fixtures were committed; generated no-tail source is local and not automatically exercised by consumer CI.",
+    "The incomplete material scaffold is excluded from the consumer commit and continues to reject output.",
+    "A temporary exploratory probe observed three successful material writer calls; later OBJECTS emission failed and staged inspection was not proven."
+  ],
+  "next": "Automate construction of a policy-eligible no-tail source in consumer CI and finish the operation-scoped material and staged graph checks before enabling output."
+}
