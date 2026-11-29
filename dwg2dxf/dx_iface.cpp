@@ -95658,8 +95658,61 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     const bool needsFullStyles=!m_dxfFullStyleState.sources.empty();
     const bool needsMaterialReferences=!m_dxfMaterialReferenceState.sources.empty();
     const bool needsMlines=needsDxfMLineConsumerInspection();
-    if ((needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines)
-        && !dxfW->setDxfEntitySectionsWriteInspector([this, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
+    bool needsUnderlayReferences = !cData->underlays.empty() && cData->underlays.size() <= 4096u;
+    if (needsUnderlayReferences) try {
+        std::set<std::uint32_t> identities;
+        for (const auto* underlay : cData->underlays) {
+            if (!underlay || !underlay->handle || underlay->handle == DRW::NoHandle ||
+                underlay->sourceImportGeneration != cData->importGeneration ||
+                !identities.insert(underlay->handle).second) {
+                needsUnderlayReferences = false;
+                break;
+            }
+        }
+        const auto hasRawUnderlay = [](const dx_ifaceBlock* block) {
+            if (!block) return false;
+            for (const auto& event : block->rawEntities) {
+                const auto name = layoutSymbolKey(event.record.name);
+                if (name == "PDFUNDERLAY" || name == "DGNUNDERLAY" || name == "DWFUNDERLAY") return true;
+            }
+            return false;
+        };
+        if (needsUnderlayReferences && hasRawUnderlay(cData->mBlock)) needsUnderlayReferences = false;
+        for (const auto* block : cData->blocks) {
+            if (!needsUnderlayReferences) break;
+            if (hasRawUnderlay(block)) needsUnderlayReferences = false;
+        }
+    } catch (...) { needsUnderlayReferences = false; }
+    if ((needsUnderlayReferences || needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines)
+        && !dxfW->setDxfEntitySectionsWriteInspector([this, needsUnderlayReferences, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
+            if (needsUnderlayReferences) {
+                try {
+                    if (section != "BLOCKS" && section != "ENTITIES") return false;
+                    const auto* context = dxfW->getWritingContext();
+                    if (!context) return false;
+                    std::vector<dxfRW::DxfUnderlayOutputLink> expected;
+                    const auto collect = [&](const dx_ifaceBlock* block) {
+                        if (!block) return true;
+                        const auto key = block == cData->mBlock ? std::string("*MODEL_SPACE") : layoutSymbolKey(block->name);
+                        const bool inBlocks = key != "*MODEL_SPACE" && key != "*PAPER_SPACE";
+                        if ((section == "BLOCKS") != inBlocks) return true;
+                        for (const auto* entity : block->ent) {
+                            const auto* underlay = dynamic_cast<const dx_ifaceUnderlay*>(entity);
+                            if (!underlay) continue;
+                            const auto mapped = context->sourceHandleToMintedMap.find(underlay->handle);
+                            if (mapped == context->sourceHandleToMintedMap.end() ||
+                                !context->writtenSourceEntityHandles.count(underlay->handle)) return false;
+                            expected.push_back({mapped->second, dxfW->remapHandle(underlay->definitionHandle),
+                                                static_cast<int>(underlay->kind), nullptr});
+                        }
+                        return true;
+                    };
+                    if (!collect(cData->mBlock)) return false;
+                    for (const auto* block : cData->blocks)
+                        if (block != cData->mBlock && !collect(block)) return false;
+                    if (!dxfW->inspectDxfUnderlayOutputReferences(view, expected)) return false;
+                } catch (...) { return false; }
+            }
             return (!needsMlines || inspectDxfMLineConsumers(view,section))
                 && (!needsFullStyles || inspectDxfFullStyles(view,section))
                 && (!needsMaterialReferences || inspectDxfCommonReferences(view,section,347,m_dxfMaterialReferenceState))

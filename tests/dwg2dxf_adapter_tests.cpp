@@ -89983,6 +89983,15 @@ bool underlayDefinitionGraphRoundTrip() {
             if (!author.fileExport(path.string(), version, binary, &data,
                                    false, true))
                 return fail("complete PDF/DGN/DWF definition graph failed export");
+            if (const char* directory = std::getenv("LIBDXFRW_UNDERLAY_GRAPH_OUTPUT_DIR")) {
+                const auto name = std::string("underlay-") +
+                    (version == DRW::AC1024 ? "2010" : "2018") +
+                    (binary ? "-binary.dxf" : "-ascii.dxf");
+                std::error_code error;
+                if (!std::filesystem::copy_file(path, std::filesystem::path(directory) / name,
+                                                std::filesystem::copy_options::none, error))
+                    return fail("could not retain independent underlay inspection output");
+            }
             dx_data readback;
             dx_iface reader;
             if (!reader.fileImport(path.string(), &readback, false)
@@ -90302,6 +90311,45 @@ bool underlayDefinitionGraphRoundTrip() {
     if (!author.fileExport(path.string(), DRW::AC1032, true, &data,
                            false, true))
         return fail("correcting the underlay definition kind did not retry successfully");
+
+    // Exercise the staged entity observer in BLOCKS as well as ENTITIES.
+    DRW_Block_Record nestedRecord;
+    nestedRecord.handle = 0xC730u;
+    nestedRecord.name = "UNDERLAY_BLOCK";
+    data.blockRecords.push_back(nestedRecord);
+    auto* nested = new dx_ifaceBlock();
+    nested->name = nestedRecord.name;
+    nested->handle = 0xC731u;
+    nested->parentHandle = nestedRecord.handle;
+    data.blocks.push_back(nested);
+    author.currentBlock = nested;
+    DRW_Underlay nestedUnderlay;
+    nestedUnderlay.handle = 0xC732u;
+    nestedUnderlay.parentHandle = nestedRecord.handle;
+    nestedUnderlay.definitionHandle = 0xC710u;
+    nestedUnderlay.kind = DRW_Underlay::PDF;
+    nestedUnderlay.position = {99, 98, 3};
+    author.addUnderlay(&nestedUnderlay);
+    author.currentBlock = data.mBlock;
+    for (const bool binary : {false, true}) {
+        if (!author.fileExport(path.string(), DRW::AC1032, binary, &data, false, true))
+            return fail("nested underlay staged reference inspection failed");
+        dx_data reopened;
+        dx_iface reader;
+        if (!reader.fileImport(path.string(), &reopened, false) || reopened.underlays.size() != 4u ||
+            std::none_of(reopened.underlays.begin(), reopened.underlays.end(), [](const dx_ifaceUnderlay* item) {
+                return item && item->kind == DRW_Underlay::PDF && item->position.x == 99 && item->position.y == 98;
+            })) return fail("nested underlay staged reference did not reopen");
+    }
+    // Source-less generated entities retain the existing export behavior and
+    // do not enter the source-identity-based entity observer.
+    auto* generated = data.underlays.back();
+    if (!generated || generated->handle != nestedUnderlay.handle)
+        return fail("nested underlay capture missing");
+    generated->handle = 0u;
+    if (!author.fileExport(path.string(), DRW::AC1032, false, &data, false, true))
+        return fail("source-less underlay compatibility export failed");
+    generated->handle = nestedUnderlay.handle;
 
     std::cout << "Underlay definition graph: " << cells
               << " ASCII/Binary version cells, all 3 kinds; "

@@ -11,9 +11,14 @@
     "testSourceSha256": "17b0df7db86169e808e62e237362e91eee2cae8fb46c88d38eeb79283dd556a0"
   },
   "limits": [
-    "The dwg2dxf definition path is connected; entity references, dictionary output closure and the LibreCAD consumer are not yet connected.",
+    "dwg2dxf definition and source-identified entity paths are connected on bounded profiles; LibreCAD consumer integration is still open.",
     "No independent proof of dictionary membership, unselected non-underlay graph, source provenance, entity geometry, external file rendering or final publication.",
     "No generated DWG/DXF fixture is committed."
   ],
-  "adapterIntegration": "dwg2dxf invokes the definition observer on staged OBJECTS for current-generation sets of 1 to 4096 definitions, with output-remapped handles and owners. The literal ASCII path/sheet check is applied only when its supported encoding preconditions hold; larger sets retain the previous path. The existing typed root/dictionary graph test passes with this inspection enabled."
+  "adapterIntegration": "dwg2dxf invokes the definition observer on staged OBJECTS for current-generation sets of 1 to 4096 definitions, with output-remapped handles and owners. The literal ASCII path/sheet check is applied only when its supported encoding preconditions hold; larger sets retain the previous path. The existing typed root/dictionary graph test passes with this inspection enabled.",
+  "adapterEntityIntegration": {
+    "scope": "For up to 4096 current-generation UNDERLAY entities with distinct nonzero source handles and no raw UNDERLAY carrier, dwg2dxf checks emitted definition links and kinds in both BLOCKS and ENTITIES against the writer source-to-output identity map. Unqualified source-less or raw-carrier sets keep the prior route without this assertion.",
+    "validation": "Existing PDF/DGN/DWF graph controls pass with staged entity and definition inspection enabled, including new model/block section checks, ASCII/Binary reopen and source-less fallback; targeted inspector, adapter graph and IMAGE observer tests pass. Log SHA-256 458517ad0600daf57abc42ec9c494ba50bd403ba5134e62c7d4d1ed7382c0871.",
+    "independent": "ezdxf 1.4.4 reads four scratch-only generated 2010/2018 ASCII/Binary outputs and checks all three entity kinds, definition and named-dictionary links, insertion, scale, rotation, flags, contrast, fade, path and sheet; audit reports zero errors and fixes. Receipt SHA-256 80d7b052fcaf02e42f8ac82465148001553d4809423b3a0c6bea94e6f7595185. Inverse clipping and native DWG producer semantics were not checked."
+  }
 }
