@@ -393,5 +393,17 @@
       "Codec build used for the system test is 1ef6d6aed; later proxy-object changes were not relinked in this slice.",
       "No fixture files were committed."
     ]
+  },
+  "consumerGroupAndReadError20261129": {
+    "consumerCommits": [
+      "8a46d063",
+      "e6768b6f"
+    ],
+    "scope": "The AC1024 MATERIAL source preflight now checks the typed empty ACAD_GROUP entry, dictionary membership, owner and bounded common fields; the private read receipt separately requires both successful read and BAD_NONE. Neither source guard enables output.",
+    "validation": "The generated AC1024 witness and focused read-evidence/material-opaque tests passed 142 assertions across four cases, including group metadata mutations and a success-with-error refusal. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "The group guard does not independently verify the complete physical body span or output disposition.",
+      "No native producer semantics, GUI or cross-platform qualification is claimed."
+    ]
   }
 }
