@@ -855,8 +855,15 @@ public:
             || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
             || cData->importGeneration != cData->m_classEvidenceGeneration) return;
         if (cData->m_ac1024HeaderMaterialSource) { cData->m_ac1024HeaderMaterialDuplicate = true; return; }
-        cData->m_ac1024HeaderMaterialSource = source;
-        cData->m_ac1024HeaderMaterialGeneration = cData->importGeneration;
+        try {
+            cData->m_ac1024HeaderMaterialBaseline = std::make_shared<const dwgHandle>(source);
+            cData->m_ac1024HeaderMaterialSource = source;
+            cData->m_ac1024HeaderMaterialGeneration = cData->importGeneration;
+        } catch (...) {
+            cData->m_ac1024HeaderMaterialBaseline.reset();
+            cData->m_ac1024HeaderMaterialSource.reset();
+            cData->m_ac1024HeaderMaterialDuplicate = true;
+        }
     }
     void addDwgProxyGraphicsResourceOrder(
             const std::vector<std::string>& layerNames,

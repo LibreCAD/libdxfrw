@@ -82352,6 +82352,7 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
     fData->m_ac1027HeaderMaterialGeneration = 0u;
     fData->m_ac1027HeaderMaterialDuplicate = false;
     fData->m_ac1024HeaderMaterialSource.reset();
+    fData->m_ac1024HeaderMaterialBaseline.reset();
     fData->m_ac1024HeaderMaterialGeneration = 0u;
     fData->m_ac1024HeaderMaterialDuplicate = false;
     unsigned int found = fileI.find_last_of(".");
@@ -98178,11 +98179,15 @@ bool dx_iface::validateAc1024HeaderMaterial(std::uint32_t& target) const noexcep
     target = 0u;
     if (!usesAc1024DefaultLayersProfile() || !cData || cData->m_ac1024HeaderMaterialDuplicate
         || cData->m_ac1024HeaderMaterialGeneration != cData->importGeneration
-        || !cData->m_ac1024HeaderMaterialSource
+        || !cData->m_ac1024HeaderMaterialSource || !cData->m_ac1024HeaderMaterialBaseline
         || !hasCompleteAc1024DefaultMaterialSourceEvidence(*cData)
         || !hasUnchangedExtensionMaterialSources()
         || !hasUnchangedDwgDictionaryDefaultOutputSources()) return false;
     const auto& source = *cData->m_ac1024HeaderMaterialSource;
+    const auto& baseline = *cData->m_ac1024HeaderMaterialBaseline;
+    if (source.code != baseline.code || source.rawCode != baseline.rawCode
+        || source.size != baseline.size || source.ref != baseline.ref
+        || source.ref64 != baseline.ref64) return false;
     if (source.code != DRW::DwgHardPointer || source.rawCode != DRW::DwgHardPointer
         || source.size == 0u || source.size > 4u || source.ref == 0u
         || source.ref == DRW::NoHandle || source.ref64 != source.ref

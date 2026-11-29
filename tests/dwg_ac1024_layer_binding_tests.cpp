@@ -532,6 +532,13 @@ static bool checkOutput(const std::filesystem::path& input,
     header->rawCode ^= 1u;
     if (!refuse()) return false;
     *header = savedHeader;
+    const auto alternate = std::find_if(source.materials.begin(), source.materials.end(),
+        [&](const DRW_Material& material) { return material.handle != savedHeader.ref; });
+    if (alternate == source.materials.end()) return false;
+    header->ref = alternate->handle;
+    header->ref64 = alternate->handle;
+    if (!refuse()) return false;
+    *header = savedHeader;
     auto& publication = DxIfaceStandardDwgCaptureTestAccess::layerPublication(source);
     const auto savedOffset = publication.offset;
     ++publication.offset;
