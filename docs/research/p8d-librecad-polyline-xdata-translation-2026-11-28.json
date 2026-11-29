@@ -3,7 +3,7 @@
   "id": "p8d-librecad-polyline-xdata-translation-2026-11-28",
   "supportClaimEffect": "none",
   "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
-  "consumerHead": "9fbf7f3a",
+  "consumerHead": "d6968c66",
   "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
   "finding": "In a native macOS copy of two locally generated AC1032 MLINE projection polylines, geometry moved by (10,0) but copied 1011 XDATA world positions remained unchanged. The prior receipt checked XDATA presence, not transformed values. An independent ezdxf verifier rejected the saved output.",
   "nativeBefore": {
@@ -269,7 +269,14 @@
       "red": "The original focused test failed 30 of 66 assertions; log SHA-256 69ed01f81da8d09a018f77f6a7d0d006be0d56c4e0fd53be47a126576efa8ba6.",
       "green": "The combined selection passed 1254 assertions in 30 cases, including both rotation overloads, uniform scale, mirror, clone isolation and private-snapshot-only refusal; log SHA-256 9eef0ad9e8b6fa17dea791c1df90ebedeba4f2f2162c0ff7f9e913d854a3a38a.",
       "bundled": "Changed text, mtext and common entity objects compiled against the bundled codec; log SHA-256 8c473572f92cfa5bc0d0a2bf6be1aec1bf1f84ba2772362fd1951660f2dad303.",
-      "limits": "This is focused in-process transform and shared guard evidence. Native rotation/scale/mirror, independent transformed text output, grip edits, nested attribute behavior and private OCS/snapshot transformed output remain unqualified."
+      "limits": "Native rotation/scale/mirror, grip edits, nested attribute behavior, broader transform values and private OCS/snapshot transformed output remain unqualified.",
+      "outputFollowup": {
+        "consumerHead": "d6968c66",
+        "scope": "Locally generated TEXT and MTEXT, each with ordinary application XDATA only, separately rotated 90 degrees, scaled uniformly by two, or mirrored about the X axis, then exported as ASCII DXF 2018.",
+        "focused": "42 assertions across three operation profiles; log SHA-256 f59e98ea4905c3c5ea5267adfeea057ff596e041b5e8bcf715b959444c9e1758.",
+        "independent": "ezdxf 1.4.4 reads both entity types and verifies position, displacement, direction and scalar values for all three operations; each output audits with zero errors and fixes. Receipt SHA-256 b0beb15de71f3a726fab4d8db8fe1aaf7a5ca2e4e3f662eeff4db9987055ffb1.",
+        "limits": "Does not qualify geometry semantics or imported private OCS/ATTRIB snapshots, native editing, binary DXF or other transform parameters."
+      }
     }
   },
   "limits": [
