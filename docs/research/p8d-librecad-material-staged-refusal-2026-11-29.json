@@ -51,5 +51,15 @@
         "logSha256": "e25a166a8e47ffadfc32c08a9489943c255c4c69aa0ba61373e735da069f9a8f"
       }
     ]
+  },
+  "identityFollowup": {
+    "consumerCommit": "209f72fea9cb978d6b40d2987bca815a00e24f8b",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 482,
+    "cases": 1,
+    "logSha256": "6dc828af869f184797b299feb49d6d0b90e94bb19a1d782fde4e8e7e4d2e22f6",
+    "observed": "Final inventory checks source-to-output identity and owner for LINE, material dictionary, three materials, plot dictionary and placeholder; wrong owner/type/source, nonidentity material remap, destination preservation and retries are covered. Final publication remains refused.",
+    "limits": "Root/group source bindings and nonidentity named-dictionary binding remain unqualified."
   }
 }
