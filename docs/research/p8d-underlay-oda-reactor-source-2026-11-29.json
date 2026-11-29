@@ -59,7 +59,14 @@
     "source": "Minimal ODA-generated AC1024 DWG identified in minimalSourceFollowup.",
     "observation": "The current codec reports complete DWG semantic fields for Global 0x21, ByLayer 0x20 and ByBlock 0x1F, each with owner/reactor 0xE and a retained 550-bit raw body. The codec callback probe and LibreDWG peer agree on identities and selected semantic values; the specific AutoCAD-2016 default-body replay predicate remains false. Probe source SHA-256 050ab81f56eed8de30468a2ec0b29153693a20fdc0a10fc5f71ceb59094d575a; log SHA-256 787a8baa6978065dd76857905e002df2fdf6e844c78b750347d38b33aa948307.",
     "consumerGap": "LC_DwgAdvancedMetadata::addMaterial currently keeps name, description, common references and raw body but not the decoded semantic fields; materialFromMetadata reconstructs that summary and setDwgRawData clears the codec semantic-complete marker. Existing material carrier preflight requires separate, verified graph and output evidence.",
-    "next": "Add a bounded, immutable and codec-compatible capture of complete typed DWG material state without enabling replay. Bind it to physical source frames and dictionary/owner/reactor/layer references; then reuse shared material field and staged graph checks for an exact selected output profile with atomic refusal and retry. Do not equate a paired DXF or equal defaults with complete native semantics.",
-    "limits": "The local ODA source and LibreDWG peer are not independent native producer/rendering evidence; no support claim is promoted."
+    "next": "Bind the retained snapshot to physical source frames and dictionary/owner/reactor/layer references; then reuse shared material field and staged graph checks for an exact selected output profile with atomic refusal and retry. Do not equate a paired DXF or equal defaults with complete native semantics.",
+    "limits": "The local ODA source and LibreDWG peer are not independent native producer/rendering evidence; no support claim is promoted.",
+    "independentSelectedFields": "LibreDWG and libdxfrw agree on 144 selected identity, scalar and six map-matrix values for each of the three materials. Peer comparison receipt SHA-256 4bf55a4680467d32adaa59e18f73c904b42dbef8e8ca35410ac0709a0d632ffd; this is not complete source-frame or native-semantic evidence."
+  },
+  "materialSnapshotSlice": {
+    "consumerCommit": "d6b231ae",
+    "scope": "Capture a bounded immutable copy of the first three default-named DWG material records with limited raw body, empty external paths and no app/XDATA; older bundled codecs fall back to no snapshot. The snapshot may be incomplete and never by itself authorizes output.",
+    "validation": "The system selection passed 876 assertions including copy isolation, raw-size boundary and cap; bundled selection passed 637 assertions. The opt-in locally generated ODA source test passed 29 assertions including complete semantic marker, 550-bit body, owner/reactor and selected color values. Logs SHA-256 807b48f111bf6d18fede65e1f95e747d4107219a191ad561b7890423a063c3c0 (system), 03584f9533302d3fd95f8299e4160a58c582f182545b48ffddf1c72df8522081 (bundled), dad678e53960f758fdf1120693530ec83a96b10e27d6f3a74f3a248878ec88f3 (source).",
+    "limits": "Snapshot capture is not source graph proof or replay authorization; MATERIAL output and full ODA drawing export remain gated."
   }
 }
