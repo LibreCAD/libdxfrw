@@ -5,14 +5,15 @@
   "scope": "Shared active staged-DXF output observer for PDF, DGN and DWF underlay entity definition links and definition owner, kind and optionally literal ASCII path/sheet fields.",
   "checks": "Unique primary handles; required owner and definition reference; type-specific minimum version; bounded record and scalar sizes; active writer/version/binary/classifier context; unique expected and observed records; optional exact ASCII path/sheet. Separate dictionary membership and consumer graph proof remains required.",
   "validation": {
-    "cells": "AC1024 and AC1032, ASCII and binary, standalone and LibreCAD legacy classifier profiles: eight generated cells.",
+    "cells": "AC1021 DWF-only, and AC1024/AC1032 PDF, DGN and DWF; ASCII/Binary and standalone/LibreCAD legacy classifier profiles: twelve generated cells.",
     "negativeControls": "Nineteen wrong or malformed cases per cell include wrong identity, definition target, kind and owner; missing and duplicate expectations; altered path/subclass/physical handle; duplicate identity/reference; missing owner; invalid null target; wrong classifier and non-ASCII scalar expectation. Every failed write preserves the previous destination and a corrected same-writer retry succeeds.",
-    "tests": "libdxfrw_staged_underlay_links and existing libdxfrw_dxf_staged_image_reference pass; log SHA-256 53be9c7b583be429eb5b1fe6a64e2e140b993c06e2003a0c960b396fbfcfc800.",
-    "testSourceSha256": "4822afbb49fa9c70bfe967592581e43411ea1831a86df816ab2ff38d22e33697"
+    "tests": "The staged UNDERLAY and IMAGE inspectors and dwg2dxf_underlay_definition_graph pass; log SHA-256 35b26a2802ee5046db33e1c1f7b583a6f19a6ab8f99061535d5a807c18e98f04.",
+    "testSourceSha256": "17b0df7db86169e808e62e237362e91eee2cae8fb46c88d38eeb79283dd556a0"
   },
   "limits": [
-    "No adapters use this observer yet.",
+    "The dwg2dxf definition path is connected; entity references, dictionary output closure and the LibreCAD consumer are not yet connected.",
     "No independent proof of dictionary membership, unselected non-underlay graph, source provenance, entity geometry, external file rendering or final publication.",
     "No generated DWG/DXF fixture is committed."
-  ]
+  ],
+  "adapterIntegration": "dwg2dxf invokes the definition observer on staged OBJECTS for current-generation sets of 1 to 4096 definitions, with output-remapped handles and owners. The literal ASCII path/sheet check is applied only when its supported encoding preconditions hold; larger sets retain the previous path. The existing typed root/dictionary graph test passes with this inspection enabled."
 }

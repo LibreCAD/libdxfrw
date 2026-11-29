@@ -13,15 +13,16 @@
 namespace {
 using Link = dxfRW::DxfUnderlayOutputLink;
 struct Exporter : LC3CompatCheck {
-    explicit Exporter(dxfRW& writer) : writer(writer) {}
+    Exporter(dxfRW& writer, int firstKind) : writer(writer), firstKind(firstKind) {}
     dxfRW& writer;
+    int firstKind;
     bool ok = false;
     std::vector<Link> references;
     std::array<DRW_UnderlayDefinition, 3> definitions;
     void writeEntities() override {
         references.clear();
         ok = true;
-        for (int i = 0; i < 3; ++i) {
+        for (int i = firstKind; i < 3; ++i) {
             DRW_Underlay entity;
             entity.handle = static_cast<std::uint32_t>(0xA10 + i);
             entity.kind = static_cast<DRW_Underlay::Kind>(i);
@@ -35,7 +36,7 @@ struct Exporter : LC3CompatCheck {
         }
     }
     void writeObjects() override {
-        for (int i = 0; i < 3; ++i) {
+        for (int i = firstKind; i < 3; ++i) {
             auto& d = definitions[static_cast<std::size_t>(i)];
             d.handle = static_cast<std::uint32_t>(0xA00 + i);
             d.parentHandle = static_cast<std::uint32_t>(0xB00 + i);
@@ -55,11 +56,12 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
          dxfRW::DxfCompatibilityProfile profile) {
     dxfRW writer(path.string().c_str());
     writer.setDxfCompatibilityProfile(profile);
-    Exporter adapter(writer);
+    const int firstKind = version < DRW::AC1024 ? 2 : 0;
+    Exporter adapter(writer, firstKind);
     std::vector<DRW_Dictionary> dicts;
     std::vector<std::pair<std::string, std::string>> roots;
     const std::array<const char*, 3> names{{"ACAD_PDFDEFINITIONS", "ACAD_DGNDEFINITIONS", "ACAD_DWFDEFINITIONS"}};
-    for (int i = 0; i < 3; ++i) {
+    for (int i = firstKind; i < 3; ++i) {
         DRW_Dictionary d;
         d.handle = static_cast<std::uint32_t>(0xB00 + i);
         d.parentHandle = 0xC;
@@ -138,11 +140,11 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
     })) return false;
     if (!writer.setDxfObjectsWriteInspector([&](const auto& view) {
         std::vector<Link> links;
-        for (int i = 0; i < 3; ++i) {
+        for (int i = firstKind; i < 3; ++i) {
             const auto& d = adapter.definitions[static_cast<std::size_t>(i)];
             links.push_back({d.handle, static_cast<std::uint32_t>(d.parentHandle), i, &d});
         }
-        auto changedDefinition = adapter.definitions[0];
+        auto changedDefinition = adapter.definitions[static_cast<std::size_t>(firstKind)];
         if (mode == 6) ++links.front().target;
         if (mode == 7) { changedDefinition.filename = "wrong.pdf"; links.front().scalarFields = &changedDefinition; }
         if (mode == 10) links.front().kind = 1;
@@ -151,7 +153,7 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
         if (mode == 16) { changedDefinition.filename = "nonascii-\xC3\xA9.pdf"; links.front().scalarFields = &changedDefinition; }
         if (mode == 8 || mode == 17) {
             std::string changed(view.bytes);
-            const auto offset = changed.find(mode == 8 ? "sample0.pdf" : "AcDbUnderlayDefinition");
+            const auto offset = changed.find(mode == 8 ? "sample" + std::to_string(firstKind) + ".pdf" : "AcDbUnderlayDefinition");
             if (offset == std::string::npos) return false;
             changed[offset] = 'x';
             auto altered = view; altered.bytes = changed;
@@ -178,7 +180,7 @@ int main() {
     bool ok = true;
     for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
                                dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
-        for (const auto version : {DRW::AC1024, DRW::AC1032})
+        for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1032})
             for (const bool binary : {false, true})
                 ok = run(path, version, binary, profile) && ok;
     std::error_code ec;

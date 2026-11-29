@@ -95477,7 +95477,14 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     const bool needsDxfDynamicReplay = m_dxfDynamicReplayPrepared;
     const bool needsDxfAssociativeReplay =
         m_dxfAssociativeReplayPrepared;
+    const auto underlayDefinitionCount = std::count_if(
+        cData->underlayDefinitions.begin(), cData->underlayDefinitions.end(),
+        [this](const auto& entry) { return entry.first.first == cData->importGeneration; });
+    // The observer is bounded; larger previously supported documents retain
+    // their existing path and are not claimed as inspected by this profile.
+    const bool needsUnderlayDefinitions = underlayDefinitionCount > 0 && underlayDefinitionCount <= 4096;
     if ((!cData->m_standardDwgObjectFrames.empty() || needsRasterOutput || needsGeneratedRoots || needsRenderingOutput || needsShadeOutput || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty() || !m_acdsDxfHistoryObjects.empty()
+            || needsUnderlayDefinitions
             || !m_dxfScales.empty() || !m_dxfDictionaryVars.empty()
             || needsDwgDictionaryVarOutput
             || needsDwgScaleOutput
@@ -95502,7 +95509,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             || needsDxfDynamicReplay || needsDxfAssociativeReplay
             || m_dxfLayerMaterialState.legacyPlotCrossVersion
             || m_dxfLayerMaterialState.auditedDefaultPlotSource)
-        && !dxfW->setDxfObjectsWriteInspector([this, needsRasterOutput, needsGeneratedRoots, needsShadeOutput, needsVisualStyleOutput, needsDwgDictionaryVarOutput, needsDwgScaleOutput, needsDwgMLeaderStyleOutput, needsDwgMLineStyleOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, needsDwgLayerStateOutput, needsDwgAssociativeVariableOutput, needsDwgAssociativeDimensionDependencyOutput, needsDwgBlockRepresentationDataOutput, needsDwgDynamicBlockOutput, needsDxfDynamicReplay, needsDxfAssociativeReplay, debug, requireResolvedOwners](const auto& view) {
+        && !dxfW->setDxfObjectsWriteInspector([this, needsUnderlayDefinitions, needsRasterOutput, needsGeneratedRoots, needsShadeOutput, needsVisualStyleOutput, needsDwgDictionaryVarOutput, needsDwgScaleOutput, needsDwgMLeaderStyleOutput, needsDwgMLineStyleOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, needsDwgLayerStateOutput, needsDwgAssociativeVariableOutput, needsDwgAssociativeDimensionDependencyOutput, needsDwgBlockRepresentationDataOutput, needsDwgDynamicBlockOutput, needsDxfDynamicReplay, needsDxfAssociativeReplay, debug, requireResolvedOwners](const auto& view) {
             const auto reject = [debug, requireResolvedOwners](
                     const char* stage) {
                 if (debug || requireResolvedOwners)
@@ -95609,6 +95616,30 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                 return reject("VIEWPORT extension XRECORD physical source/output binding");
             if (needsRasterOutput && !inspectRasterOutput(view))
                 return reject("raster objects");
+            if (needsUnderlayDefinitions) {
+                try {
+                    std::vector<dxfRW::DxfUnderlayOutputLink> expected;
+                    const auto literal = [](const std::string& s) {
+                        return s.size() <= 4096u && std::all_of(s.begin(), s.end(), [](unsigned char c) {
+                            return c >= 32u && c < 127u && c != '\\' && c != '^';
+                        });
+                    };
+                    for (const auto& key : m_underlayDefinitionKeysToWrite) {
+                        const auto found = cData->underlayDefinitions.find(key);
+                        if (found == cData->underlayDefinitions.end() || key.first != cData->importGeneration)
+                            return reject("underlay definition source identity");
+                        const auto& definition = found->second;
+                        const bool scalar = literal(definition.filename) && literal(definition.sheetName);
+                        expected.push_back({dxfW->remapHandle(definition.handle),
+                            dxfW->remapHandle(static_cast<std::uint32_t>(definition.parentHandle)),
+                            static_cast<int>(definition.kind), scalar ? &definition : nullptr});
+                    }
+                    if (!dxfW->inspectDxfUnderlayOutputDefinitions(view, expected))
+                        return reject("underlay definition output links");
+                } catch (...) {
+                    return reject("underlay definition output inspection");
+                }
+            }
             // Inspect the generated root projection before generic standard
             // object comparison. The NOD's exact source-to-output projection
             // is then available to qualify its one intentionally generated
