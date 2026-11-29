@@ -173,9 +173,9 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
     return decodeLegacy(raw,result);
 }
 void LegacyStylePair::reset() noexcept {
-    batch_.reset();dictionary_={};map_={};model_.reset();version_=DRW::UNKNOWNV;
-    space_=DRW_DwgFrameOffsetSpace::Unknown;dictionaryOrdinal_=mapOrdinal_=0u;
-    dictionaryOffset_=mapOffset_=0u;haveDictionary_=haveMap_=failed_=false;
+    batch_.reset();dictionary_={};style_={};map_={};model_.reset();version_=DRW::UNKNOWNV;
+    space_=DRW_DwgFrameOffsetSpace::Unknown;dictionaryOrdinal_=mapOrdinal_=styleOrdinal_=0u;
+    dictionaryOffset_=mapOffset_=styleOffset_=0u;haveDictionary_=haveMap_=haveStyle_=failed_=false;
 }
 bool LegacyStylePair::accept(const DwgVerifiedTableCandidateTicket& ticket) noexcept {
     const auto batch=ticket.batch();
@@ -199,6 +199,14 @@ bool LegacyStylePair::stageMap(const DwgVerifiedTableCandidateTicket& ticket,
     if(!model_){failed_=true;return false;}
     mapOffset_=ticket.offset();mapOrdinal_=ticket.ordinal();haveMap_=true;return true;
 }
+bool LegacyStylePair::stageStyle(const DwgVerifiedTableCandidateTicket& ticket,
+    const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed) noexcept {
+    if(haveStyle_ || !accept(ticket)
+        || !DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(ticket,raw,typed,style_)) {
+        failed_=true;return false;
+    }
+    styleOffset_=ticket.offset();styleOrdinal_=ticket.ordinal();haveStyle_=true;return true;
+}
 bool LegacyStylePair::matches(std::uint32_t tableStyle,std::uint32_t roundtrip) const noexcept {
     return !failed_ && batch_ && haveDictionary_ && haveMap_ && model_
         && tableStyle && roundtrip && tableStyle!=DRW::NoHandle && roundtrip!=DRW::NoHandle
@@ -206,5 +214,10 @@ bool LegacyStylePair::matches(std::uint32_t tableStyle,std::uint32_t roundtrip) 
         && dictionary_.cellStyleMap==map_.handle && map_.owner==dictionary_.handle
         && dictionary_.handle!=map_.handle && dictionaryOffset_!=mapOffset_
         && dictionaryOrdinal_!=mapOrdinal_;
+}
+bool LegacyStylePair::matchesStyle(std::uint32_t roundtrip) const noexcept {
+    return haveStyle_ && matches(style_.handle,roundtrip) && style_.xdictionary==dictionary_.handle
+        && styleOffset_!=dictionaryOffset_ && styleOffset_!=mapOffset_
+        && styleOrdinal_!=dictionaryOrdinal_ && styleOrdinal_!=mapOrdinal_;
 }
 }
