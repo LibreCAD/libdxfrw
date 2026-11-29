@@ -31,5 +31,11 @@
   "limits": [
     "The revised GUI and framebuffer checks have not yet passed on Linux or Windows.",
     "The selected profile does not qualify other dimension types, tilted planes, non-rigid transformations, or broad FreeCAD support."
-  ]
+  ],
+  "pendingGuiQualification": {
+    "candidateCommit": "6b1c25c93",
+    "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
+    "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
+    "status": "pending; no platform or rendered-dimension pass claimed"
+  }
 }
