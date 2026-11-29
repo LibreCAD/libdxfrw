@@ -175,7 +175,7 @@ below is still open, and its linked evidence defines the present boundary.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
    The [single-layer AC1024 CLI slices](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now convert generated default-material and plot-style profiles, including one planar LINE, a source-bound absolute-reactor pair and the current-material reference, with ASCII/Binary and independent readback. FreeCAD 1.1.4 macOS ARM64 headless open and insert verify generated planar and 3D LINE endpoints through the fixed installed converter; qualify real producers, broader entities, GUI use and other platforms separately.
-   A [focused current-candidate relink](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) passes 73 DIMSTYLE, linetype and UNDERLAY cases with the current codec. It reuses compiled consumer objects; the broader run exceeded its time limit. Rebuild and requalify final candidates.
+   A [focused current-candidate relink](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) passes 73 DIMSTYLE, linetype and UNDERLAY cases plus one generated planar-DWG source check with the current codec. It reuses compiled consumer objects; the broader run exceeded its time limit. Rebuild and requalify final candidates.
    The [prior
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
    passed selected hosted builds and focused lanes; the newer color-fallback
