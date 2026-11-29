@@ -1,3 +1,5 @@
+#include "lc3_compat_check.cpp"
+#include "libdwgr.h"
 #include "intern/dwg_cellstylemap_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include <cstdlib>
@@ -15,8 +17,9 @@ void operator delete[](void* p,std::size_t) noexcept{std::free(p);}
 namespace {
 using DwgCellStyleMapAc1018Candidate::Result;
 struct Options {
-    std::uint8_t ownerRole{4u},reactorRole{4u},textRole{5u},borderRole{5u};
-    std::uint32_t owner{0xdbu},text{0x11u},ltype{0x14u};
+    std::uint8_t ownerRole{4u},reactorRole{4u},textRole{5u},borderRole{5u},xdictRole{3u};
+    std::uint32_t owner{0xdbu},text{0x11u},ltype{0x14u},self{0xddu};
+    bool legacy{false};
     int adjustment{0};bool reordered{false},lateBorder{false},badColor{false},badPadding{false};
     bool eed{false},xdict{false},reactors{false},reserved{false},negativeZero{false};
 };
@@ -24,8 +27,12 @@ void handle(dwgBufferW& b,std::uint8_t role,std::uint32_t value){dwgHandle h;h.c
 void cmc(dwgBufferW& b,std::uint32_t value){b.putBitShort(0u);b.putBitLong(static_cast<std::int32_t>(value));b.putRawChar8(0u);}
 void text(dwgBufferW& b,const char* value){const std::string s(value);b.putBitShort(static_cast<std::uint16_t>(s.size()));for(auto c:s)b.putRawChar8(static_cast<std::uint8_t>(c));}
 DRW_UnsupportedObject build(const Options& o={}) {
-    dwgBufferW b;b.putObjType(DRW::AC1018,508u);const auto end=b.bitCount();b.putRawLong32(0u);
-    handle(b,0u,0xddu);b.putBitShort(o.eed?1u:0u);b.putBitLong(o.reactors?0:1);b.putBit(o.xdict?0u:1u);b.putBitLong(3);
+    dwgBufferW b;const auto version=o.legacy?DRW::AC1014:DRW::AC1018;
+    b.putObjType(version,508u);std::uint64_t end=0;
+    if(!o.legacy){end=b.bitCount();b.putRawLong32(0u);}
+    handle(b,0u,o.self);b.putBitShort(o.eed?1u:0u);
+    if(o.legacy){end=b.bitCount();b.putRawLong32(0u);}
+    b.putBitLong(o.reactors?0:1);if(!o.legacy)b.putBit(o.xdict?0u:1u);b.putBitLong(3);
     const int ids[]{3,1,2},classes[]{2,1,1},align[]{2,5,5},merge[]{0,32768,0};
     const double heights[]{4.5,6.0,4.5};const char* names[]{"_DATA","_TITLE","_HEADER"};
     for(int i=0;i<3;++i){b.putBitLong(5);b.putBitShort(1u);b.putBitLong(0);b.putBitLong(merge[i]);
@@ -37,15 +44,21 @@ DRW_UnsupportedObject build(const Options& o={}) {
         for(int j=0;j<6;++j){if(o.reserved&&i==2&&j==5)b.put2Bits(3u);else b.putBitLong(1<<j);
             b.putBitLong(0);b.putBitLong(1);cmc(b,0xc1000000u);b.putBitLong(-2);b.putBitLong(0);b.putBitDouble(0.045);}
         b.putBitLong(o.reordered&&i==0?1:ids[i]);b.putBitLong(classes[i]);text(b,names[i]);}
-    b.patchRawLong32AtBit(end,static_cast<std::uint32_t>(static_cast<std::int64_t>(b.bitCount())+o.adjustment));
+    const auto endValue=static_cast<std::uint32_t>(static_cast<std::int64_t>(b.bitCount())+o.adjustment);
+    if(!o.legacy)b.patchRawLong32AtBit(end,endValue);
     handle(b,o.ownerRole,o.owner);handle(b,o.reactorRole,o.owner);
+    if(o.legacy)handle(b,o.xdictRole,o.xdict?1u:0u);
     for(int i=0;i<3;++i){handle(b,o.textRole,o.text);for(int j=0;j<6;++j)handle(b,o.lateBorder&&i==2&&j==5?4u:o.borderRole,o.ltype);}
-    b.alignToByte();DRW_UnsupportedObject r;r.m_version=DRW::AC1018;r.m_objectType=508;r.m_handle=0xddu;
+    b.alignToByte();DRW_UnsupportedObject r;r.m_version=version;r.m_objectType=508;r.m_handle=o.self;
     r.m_isCustomClass=r.m_hasClassDefinition=true;r.m_recordName="CELLSTYLEMAP";r.m_className="AcDbCellStyleMap";
-    r.m_rawBytes=b.data();if(o.badPadding)r.m_rawBytes.back()|=1u;r.m_objectSize=static_cast<std::uint32_t>(r.m_rawBytes.size());return r;
+    r.m_rawBytes=b.data();
+    if(o.legacy)for(unsigned i=0;i<32u;++i){const auto pos=end+i;const auto byte=static_cast<std::uint8_t>(endValue>>(8u*(i/8u)));
+        const auto mask=static_cast<std::uint8_t>(0x80u>>(pos%8u));
+        if(byte&(0x80u>>(i%8u)))r.m_rawBytes[pos/8u]|=mask;else r.m_rawBytes[pos/8u]&=static_cast<std::uint8_t>(~mask);}
+    if(o.badPadding)r.m_rawBytes.back()|=1u;r.m_objectSize=static_cast<std::uint32_t>(r.m_rawBytes.size());return r;
 }
 DRW_CellStyleMap typed(const Options& o={}) {
-    DRW_CellStyleMap t;t.handle=0xddu;t.parentHandle=o.owner;t.reactorHandles={o.owner};t.setDwgCommonObjectState(1,1u,false);
+    DRW_CellStyleMap t;t.handle=o.self;t.parentHandle=o.owner;t.reactorHandles={o.owner};t.setDwgCommonObjectState(1,o.legacy?0u:1u,false);
     const int ids[]{3,1,2},classes[]{2,1,1},align[]{2,5,5},merge[]{0,32768,0};
     const double heights[]{4.5,6.0,4.5};const char* names[]{"_DATA","_TITLE","_HEADER"};
     for(int i=0;i<3;++i){DRW_TableStyleCellStyle s;s.m_id=ids[i];s.m_styleClass=classes[i];s.m_name=names[i];s.m_type=5;s.m_hasData=true;
@@ -97,6 +110,63 @@ bool generated(){auto raw=build();auto model=typed();Result result;if(!DwgCellSt
     for(std::size_t i=0;i<count;++i){fault::left=static_cast<long>(i);result.handle=9u;ok=DwgCellStyleMapAc1018Candidate::inspect(raw,model,result);fault::left=-1;
         if(ok||!clear(result)||raw.m_rawBytes!=original||!DwgCellStyleMapAc1018Candidate::inspect(raw,model,result))return false;}
     std::cout<<"generated CELLSTYLEMAP controls passed; allocation faults="<<count<<'\n';return true;}
+bool legacyGenerated(const char* path=nullptr){
+    Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
+    auto raw=build(o);auto model=typed(o);Result r;
+    if(path){std::ifstream in(path,std::ios::binary);if(!in)return false;
+        raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
+        raw.m_objectSize=static_cast<std::uint32_t>(raw.m_rawBytes.size());}
+    const auto inspect=[&](Result& out){return DwgCellStyleMapAc1018Candidate::inspectAc1014(raw,model,out);};
+    const bool first=inspect(r);
+    if(!first||r.handle!=0xbeu||r.owner!=0xbcu||r.dataEndBit!=5286u||r.handleEndBit!=5662u){
+        std::cerr<<"legacy inspect="<<first<<" handle="<<r.handle<<" owner="<<r.owner
+                 <<" dataEnd="<<r.dataEndBit<<" handleEnd="<<r.handleEndBit<<'\n';return false;
+    }
+    const std::uint64_t begins[]{88u,1802u,3556u},ends[]{1802u,3556u,5286u};
+    for(std::size_t i=0;i<3u;++i)if(r.styles[i].startBit!=begins[i]||r.styles[i].endBit!=ends[i]
+        ||r.styles[i].textStyle.target!=0x29u)return false;
+    const auto original=raw.m_rawBytes;
+    for(std::size_t n=0;n<original.size();++n){raw.m_rawBytes.assign(original.begin(),original.begin()+n);
+        raw.m_objectSize=static_cast<std::uint32_t>(n);r.handle=1u;if(inspect(r)||!clear(r))return false;}
+    raw=build(o);o.xdictRole=4u;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
+    o.xdictRole=3u;o.xdict=true;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
+    o.xdict=false;o.lateBorder=true;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
+    o.lateBorder=false;
+    const auto rejected=[&](const Options& change){raw=build(change);r.handle=1u;return !inspect(r)&&clear(r);};
+    auto bad=o;bad.ownerRole=5u;if(!rejected(bad))return false;
+    bad=o;bad.reactorRole=5u;if(!rejected(bad))return false;
+    bad=o;bad.textRole=4u;if(!rejected(bad))return false;
+    bad=o;bad.eed=true;if(!rejected(bad))return false;
+    bad=o;bad.adjustment=-1;if(!rejected(bad))return false;
+    bad=o;bad.adjustment=1;if(!rejected(bad))return false;
+    bad=o;bad.badPadding=true;if(!rejected(bad))return false;
+    raw=build(o);if(!inspect(r))return false;
+    model.m_cellStyles[1].m_contentFormat.m_textHeight=4.5;
+    if(inspect(r)||!clear(r))return false;
+    model=typed(o);raw.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);
+    raw.m_parentHandle=o.owner;raw.m_numReactors=1;raw.m_reactorHandles={o.owner};
+    raw.m_xDictFlag=0u;if(!inspect(r))return false;
+    raw.m_xDictFlag=1u;if(inspect(r)||!clear(r))return false;
+    raw=build(o);if(!inspect(r))return false;
+    if(DwgCellStyleMapAc1018Candidate::inspect(raw,model,r)||!clear(r))return false;
+    std::cout<<"generated AC1014 CELLSTYLEMAP observer controls passed\n";return true;
+}
+class LegacyRawCapture final:public LC3CompatCheck {
+public:
+    void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
+        if(object.m_handle==0xbeu){++count;raw=object;}
+    }
+    unsigned count=0;DRW_UnsupportedObject raw;
+};
+bool legacySource(const char* path){
+    LegacyRawCapture capture;dwgRW reader(path);
+    if(!reader.read(&capture,false)||capture.count!=1u)return false;
+    Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
+    Result result;
+    const bool matched=DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
+    std::cout<<"AC1014 actual raw callback matched reconstructed selected fields="<<matched<<'\n';
+    return matched && result.dataEndBit==5286u && result.handleEndBit==5662u;
+}
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
     raw.m_objectSize=static_cast<std::uint32_t>(raw.m_rawBytes.size());Result r;
     if(!in||!DwgCellStyleMapAc1018Candidate::inspect(raw,typed(),r)||!valid(r))return false;
@@ -104,4 +174,9 @@ bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw
 }
 int main(int argc,char** argv){if(argc==3&&std::string(argv[1])=="--emit-body"){const auto raw=build();std::ofstream out(argv[2],std::ios::binary);
     out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}
-    return argc>2||!generated()||(argc==2&&!physical(argv[1]))?1:0;}
+    if(argc==3&&std::string(argv[1])=="--emit-legacy-body"){Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
+        const auto raw=build(o);std::ofstream out(argv[2],std::ios::binary);
+        out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}
+    if(argc==3&&std::string(argv[1])=="--legacy-body")return legacyGenerated(argv[2])?0:1;
+    if(argc==3&&std::string(argv[1])=="--legacy-dwg")return legacySource(argv[2])?0:1;
+    return argc>2||!generated()||!legacyGenerated()||(argc==2&&!physical(argv[1]))?1:0;}

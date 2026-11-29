@@ -35,25 +35,34 @@ bool handle(dwgBuffer& b,std::uint8_t role,Ref& out) {
     out.target=static_cast<std::uint32_t>(h.ref64);out.endBit=bit(b);return true;
 }
 }
-bool inspect(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
+static bool inspectProfile(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result,
+                           DRW::Version version) noexcept {
     result={};
-    if(raw.m_version!=DRW::AC1018||raw.m_isEntity||!raw.m_isCustomClass||!raw.m_hasClassDefinition
+    const bool legacy = version == DRW::AC1014;
+    if(raw.m_version!=version||raw.m_isEntity||!raw.m_isCustomClass||!raw.m_hasClassDefinition
         ||raw.m_hasDataStorage||raw.m_recordName!="CELLSTYLEMAP"||raw.m_className!="AcDbCellStyleMap"
         ||raw.m_objectType<500||raw.m_objectType>std::numeric_limits<std::int16_t>::max()
         ||!raw.m_handle||raw.m_handle==DRW::NoHandle||raw.m_rawBytes.empty()||raw.m_rawBytes.size()>4096u
         ||raw.m_objectSize!=raw.m_rawBytes.size()||raw.m_bodyBitSize!=0u
         ||typed.tType!=DRW::CELLSTYLEMAP||typed.handle!=raw.m_handle||typed.hasDataStorageBinaryData()
         ||!typed.extData.empty()||!typed.appData.empty()||typed.reactorCount()!=1
-        ||typed.extensionDictionaryFlag()!=1u||typed.xDictHandle!=0u||typed.reactorHandles.size()!=1u
+        ||typed.extensionDictionaryFlag()!=(legacy ? 0u : 1u)||typed.xDictHandle!=0u||typed.reactorHandles.size()!=1u
         ||typed.m_cellStyles.size()!=3u)return false;
     try {
         Result r;dwgBuffer b(raw.m_rawBytes.data(),raw.m_rawBytes.size(),nullptr);
         const auto total=static_cast<std::uint64_t>(raw.m_rawBytes.size())*8u;
-        r.classNumber=b.getObjType(DRW::AC1018);r.dataEndBit=b.getRawLong32();Ref self;
-        if(r.classNumber!=raw.m_objectType||r.dataEndBit>total||r.dataEndBit<bit(b)
-            ||!handle(b,0u,self)||self.target!=raw.m_handle||bit(b)>r.dataEndBit
-            ||!bs(b,r.dataEndBit,0u)||!bl(b,r.dataEndBit,1)||b.getBit()!=1u
-            ||!bound(b,r.dataEndBit)||!bl(b,r.dataEndBit,3))return false;
+        r.classNumber=b.getObjType(version);
+        if(!legacy) r.dataEndBit=b.getRawLong32();
+        Ref self;
+        if(r.classNumber!=raw.m_objectType||!handle(b,0u,self)||self.target!=raw.m_handle)
+            return false;
+        if(legacy) {
+            if(b.getBitShort()!=0u||!b.isGood())return false;
+            r.dataEndBit=b.getRawLong32();
+        }
+        if(r.dataEndBit>total||r.dataEndBit<bit(b)
+            ||(!legacy&&!bs(b,r.dataEndBit,0u))||!bl(b,r.dataEndBit,1)
+            ||(!legacy&&b.getBit()!=1u)||!bound(b,r.dataEndBit)||!bl(b,r.dataEndBit,3))return false;
         r.handle=self.target;
         const int ids[]{3,1,2},classes[]{2,1,1},align[]{2,5,5};
         const int merge[]{0,32768,0};const double height[]{4.5,6.0,4.5};
@@ -92,6 +101,10 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Resu
         Ref owner,reactor;r.ownerStartBit=bit(b);
         if(!handle(b,4u,owner)||!handle(b,4u,reactor)||owner.target!=reactor.target
             ||owner.target==r.handle||typed.parentHandle!=owner.target||typed.reactorHandles[0]!=owner.target)return false;
+        if(legacy) {
+            const auto xdict=b.getHandle();
+            if(!b.isGood()||xdict.rawCode!=3u||xdict.size!=0u||xdict.ref64!=0u)return false;
+        }
         r.owner=owner.target;
         for(std::size_t i=0;i<3u;++i) {
             auto& s=r.styles[i];const auto& t=typed.m_cellStyles[i];
@@ -107,8 +120,14 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Resu
         if(raw.m_commonHandleDataValidated!=validated)return false;
         if(validated&&(raw.m_commonLinkEvidence!=DRW_DwgCommonLinkEvidence::Validated
             ||raw.m_parentHandle!=r.owner||raw.m_numReactors!=1||raw.m_reactorHandles!=typed.reactorHandles
-            ||raw.m_xDictFlag!=1u||raw.m_xDictHandle!=0u))return false;
+            ||raw.m_xDictFlag!=(legacy ? 0u : 1u)||raw.m_xDictHandle!=0u))return false;
         result=r;return true;
     } catch(...) {result={};return false;}
+}
+bool inspect(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1018);
+}
+bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1014);
 }
 }
