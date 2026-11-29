@@ -1,0 +1,260 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-29",
+  "scope": "AC1024 generated and ODA-resaved model/paper BLOCK_HEADER name source spans; evidence only, no support claim",
+  "reference": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "section": "20.4.52 BLOCK HEADER (49)",
+    "note": "The AC1024 names occur in the detached R2007+ Unicode string stream. See the string-stream footer layout for the physical boundary."
+  },
+  "methods": {
+    "capture": "Read-only local standalone DRW_DwgAc1024PlanarSourceHandler; record body bytes and declared handle-bit count; independently count MSB-first bit positions in Python.",
+    "independent_observer": "LibreDWG dwgread 0.14 -v4",
+    "oda_resave": "ODA File Converter Linux 27.10, ACAD2010 to DWG, audit off, network-disabled container: xvfb-run -a /oda/usr/bin/ODAFileConverter_27.10.0.0/ODAFileConverter /io/in /io/out ACAD2010 DWG 0 0 *.dwg",
+    "frame_note": "The local callback frame and detached-string bounds use libdxfrw; independent LibreDWG textual traces corroborate record names, object sizes, handle bit sizes and CRC. The bit offsets/hex were derived from captured local bytes, not printed by LibreDWG."
+  },
+  "inputs": [
+    {
+      "role": "generated witness",
+      "path": "/private/tmp/p8d-selected-line-new-20261129/layer-binding-840584107718500/single-layer-reactors.dwg",
+      "sha256": "13de0a29952c90909fd7e35a27217b0c895c34f1c3761d1cde0c18158a5beeb0",
+      "independent_trace_path": "/private/tmp/p8d-selected-line-new-20261129/libredwg.trace",
+      "independent_trace_sha256": "e43c61db1037bf8370f8a4b678f59f13a6b85ab7af39404a691d30cbb81b393e",
+      "block_header_frames": [
+        {
+          "handle_hex": "17",
+          "decoded_name": "*Model_Space",
+          "body_bytes": 51,
+          "body_sha256": "7f896e6592a94673ab5d863628e8665ffdcaec7f4428b492a5f9d16746227d85",
+          "body_hex": "0c4045e90101a802800869500268037803200328036002f80298038003080318032800000501c80141013050311b3136311c50",
+          "handle_suffix_bits": 88,
+          "data_end_bit": 320,
+          "string_stream_bits": [
+            75,
+            303
+          ],
+          "string_fields": [
+            {
+              "field": "entry_name",
+              "bit_range": [
+                75,
+                293
+              ],
+              "bs_tag": 1,
+              "utf16_units": 13,
+              "utf16le_hex": "2a004d006f00640065006c005f00530070006100630065000000"
+            },
+            {
+              "field": "xref_path",
+              "bit_range": [
+                293,
+                295
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            },
+            {
+              "field": "description",
+              "bit_range": [
+                295,
+                297
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            }
+          ],
+          "uninterpreted_tail_bits": {
+            "range": [
+              297,
+              303
+            ],
+            "observed_bits": "000000"
+          }
+        },
+        {
+          "handle_hex": "18",
+          "decoded_name": "*Paper_Space",
+          "body_bytes": 48,
+          "body_sha256": "ab2dc2ca3c5b454d8eadad99333de2da1cde878cbfeabefc4327aa0e5483cd22",
+          "body_hex": "0c40462902a802800869500280030803800328039002f80298038003080318032800000501c80141013050311d311e50",
+          "handle_suffix_bits": 72,
+          "data_end_bit": 312,
+          "string_stream_bits": [
+            67,
+            295
+          ],
+          "string_fields": [
+            {
+              "field": "entry_name",
+              "bit_range": [
+                67,
+                285
+              ],
+              "bs_tag": 1,
+              "utf16_units": 13,
+              "utf16le_hex": "2a00500061007000650072005f00530070006100630065000000"
+            },
+            {
+              "field": "xref_path",
+              "bit_range": [
+                285,
+                287
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            },
+            {
+              "field": "description",
+              "bit_range": [
+                287,
+                289
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            }
+          ],
+          "uninterpreted_tail_bits": {
+            "range": [
+              289,
+              295
+            ],
+            "observed_bits": "000000"
+          }
+        }
+      ]
+    },
+    {
+      "role": "ODA resave source (different generated witness)",
+      "path": "/private/tmp/ac1024-realworldscale-pair-20261129/ours/source.dwg",
+      "sha256": "19f397395c94fca1fe2460a3eec849e01eec3e93c64157ab649bf08c13390c80"
+    },
+    {
+      "role": "ODA audit-off resave",
+      "path": "/private/tmp/p8d-empty-dict-oda-resave-20261129/out/source.dwg",
+      "sha256": "7c25600480802066361f20480323890bee568e86c26c154605ac59ff08102097",
+      "independent_trace_path": "/private/tmp/p8d-oda-resave-line-v4.log",
+      "independent_trace_sha256": "ed81f4b57e7a30083c5c0cf2d32b7e01469edc8955b4b5dc5ceac5e8ef2ab37b",
+      "block_header_frames": [
+        {
+          "handle_hex": "17",
+          "decoded_name": "*Model_Space",
+          "body_bytes": 51,
+          "body_sha256": "54023d6b61a633659d234565335251510a950a5a9546aee5accec1668b0acc86",
+          "body_hex": "0c4045eb0101a802800861500268037803200328036002f8029803800308031803280567005040540c46ccac81cc4714ac8e00",
+          "handle_suffix_bits": 110,
+          "data_end_bit": 298,
+          "string_stream_bits": [
+            75,
+            281
+          ],
+          "string_fields": [
+            {
+              "field": "entry_name",
+              "bit_range": [
+                75,
+                277
+              ],
+              "bs_tag": 1,
+              "utf16_units": 12,
+              "utf16le_hex": "2a004d006f00640065006c005f0053007000610063006500"
+            },
+            {
+              "field": "xref_path",
+              "bit_range": [
+                277,
+                279
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            },
+            {
+              "field": "description",
+              "bit_range": [
+                279,
+                281
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            }
+          ],
+          "uninterpreted_tail_bits": {
+            "range": [
+              281,
+              281
+            ],
+            "observed_bits": ""
+          }
+        },
+        {
+          "handle_hex": "18",
+          "decoded_name": "*Paper_Space",
+          "body_bytes": 47,
+          "body_sha256": "0a896a8a9f100fd74d002735ee643a7e9291b0f93d583738e1c508decc93930e",
+          "body_hex": "0c40462b02a802800861500280030803800328039002f8029803800308031803280567005040540c474c4794ac8e40",
+          "handle_suffix_bits": 86,
+          "data_end_bit": 290,
+          "string_stream_bits": [
+            67,
+            273
+          ],
+          "string_fields": [
+            {
+              "field": "entry_name",
+              "bit_range": [
+                67,
+                269
+              ],
+              "bs_tag": 1,
+              "utf16_units": 12,
+              "utf16le_hex": "2a00500061007000650072005f0053007000610063006500"
+            },
+            {
+              "field": "xref_path",
+              "bit_range": [
+                269,
+                271
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            },
+            {
+              "field": "description",
+              "bit_range": [
+                271,
+                273
+              ],
+              "bs_tag": 2,
+              "utf16_units": 0,
+              "utf16le_hex": ""
+            }
+          ],
+          "uninterpreted_tail_bits": {
+            "range": [
+              273,
+              273
+            ],
+            "observed_bits": ""
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Audit-off ODA resave is a resaver observation, not an original AutoCAD producer witness or proof of native CAD semantic acceptance.",
+    "The two witnesses are not a byte-identical input pair: the selected-line generated witness and the source supplied to ODA are distinct drawings. Compare only the recorded name/string field forms.",
+    "Generated name TU includes a single trailing UTF-16 NUL and six trailing zero bits after the two empty TUs. ODA-resaved name TU omits that NUL and ends exactly after the two empty TUs. Do not treat these patterns as universally canonical or drop arbitrary zero/unknown suffixes.",
+    "Typed decode and local footer boundary calculations are not independent wire proof. Preserve exact bytes; confirm the encoded type, self handle, stream footer bounds, name length, ASCII/UTF-16 units and expected span. Graph, output disposition and whole-file interoperability remain separate."
+  ],
+  "next_steps": [
+    "Implement a narrowly scoped bounded AC1024 BLOCK_HEADER name inspector over already-captured frame bytes and declared handle bits; correlate type, self handle and source publication. Match exact supported model/paper spelling and explicitly admit only individually witnessed terminator/tail profiles.",
+    "Use shared bit/stream helpers where possible. Add generated and ODA byte controls, case-only and name-unit mutation, string-size/footer truncation and overlap, invalid type/self, excess units and nonzero/unexpected tail controls, plus unchanged-state/retry tests. Do not commit external DWG fixtures.",
+    "Keep strict output refused until independent physical LINE geometry, complete graph and output/readback checks are available."
+  ]
+}
