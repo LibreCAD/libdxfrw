@@ -461,5 +461,16 @@
       "The exact check covers the selected source frame, not CRC, whole source/output graph closure or native semantics.",
       "No drawing fixtures were committed."
     ]
+  },
+  "consumerLineGeometrySource20261129": {
+    "consumerCommit": "68aa699f",
+    "codecCommit": "4f256141c",
+    "scope": "Capture one bounded planar LINE callback and bind its handle and source layer role to typed/frame and imported layer identities; compare live model-space line identity, layer and coordinates. It is a geometry prerequisite, not an output authorization.",
+    "validation": "System-codec macOS ARM64 focused source/read-evidence/material-opaque runs passed 331 assertions on corrected-writer Global source and 312 on historical ByLayer source, with addLine negative mutations, layer/geometry restoration and same-filter retry. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "Does not verify pen/style, visibility, sidecars, complete physical source spans or output.",
+      "Historical extra-bit group remains refused.",
+      "No fixture files were committed."
+    ]
   }
 }
