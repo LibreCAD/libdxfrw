@@ -36,10 +36,14 @@ bool text(dwgBuffer& b,std::uint64_t end,const DRW_Variant& v,int code,const cha
     return b.isGood();
 }
 }
-bool inspect(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& result) noexcept {
-    result={};
-    if(raw.m_version!=DRW::AC1018 || raw.m_objectType!=79 || raw.m_isEntity || raw.m_isCustomClass
-        || raw.m_hasClassDefinition || raw.m_hasDataStorage || !raw.m_handle || raw.m_handle==DRW::NoHandle
+static bool inspectProfile(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,
+                           Result& result,DRW::Version version) noexcept {
+    result={};const bool legacy=version==DRW::AC1012 || version==DRW::AC1014;
+    if(raw.m_version!=version || raw.m_isEntity || raw.m_hasDataStorage
+        || (legacy ? (!raw.m_isCustomClass || !raw.m_hasClassDefinition || raw.m_objectType<500
+            || raw.m_objectType>std::numeric_limits<std::int16_t>::max()
+            || raw.m_recordName!="XRECORD" || raw.m_className!="AcDbXrecord")
+            : (raw.m_objectType!=79 || raw.m_isCustomClass || raw.m_hasClassDefinition)) || !raw.m_handle || raw.m_handle==DRW::NoHandle
         || raw.m_rawBytes.empty() || raw.m_rawBytes.size()>4096u || raw.m_objectSize!=raw.m_rawBytes.size()
         || raw.m_bodyBitSize!=0u || typed.tType!=DRW::XRECORD || typed.handle!=raw.m_handle
         || typed.m_dataEntries.size()!=10u || typed.hasDataStorageBinaryData() || !typed.extData.empty()
@@ -47,13 +51,14 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& r
     try {
         Result c;dwgBuffer b(raw.m_rawBytes.data(),raw.m_rawBytes.size(),nullptr);
         const auto total=static_cast<std::uint64_t>(raw.m_rawBytes.size())*8u;
-        if(b.getObjType(DRW::AC1018)!=79u)return false;
-        c.dataEndBit=b.getRawLong32();
-        if(!b.isGood() || c.dataEndBit>total || c.dataEndBit<bit(b)
-            || !handle(b,0u,c.handle) || c.handle!=raw.m_handle
-            || bit(b)>c.dataEndBit || b.getBitShort()!=0u)return false;
+        if(b.getObjType(version)!=raw.m_objectType)return false;
+        if(!legacy)c.dataEndBit=b.getRawLong32();
+        if(!b.isGood() || !handle(b,0u,c.handle) || c.handle!=raw.m_handle
+            || (!legacy && bit(b)>c.dataEndBit) || b.getBitShort()!=0u)return false;
+        if(legacy)c.dataEndBit=b.getRawLong32();
+        if(!b.isGood() || c.dataEndBit>total || c.dataEndBit<bit(b))return false;
         std::int32_t reactors=0,size=0;
-        if(!bitLong(b,c.dataEndBit,reactors) || reactors!=1 || b.getBit()!=1u
+        if(!bitLong(b,c.dataEndBit,reactors) || reactors!=1 || (!legacy && b.getBit()!=1u)
             || !b.isGood() || bit(b)>c.dataEndBit || !bitLong(b,c.dataEndBit,size)
             || size!=89 || static_cast<std::uint64_t>(size)*8u>c.dataEndBit-bit(b))return false;
         const auto payloadEnd=bit(b)+static_cast<std::uint64_t>(size)*8u;
@@ -75,22 +80,35 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& r
             if(!ok)return false;
             c.entries[i].end=bit(b);
         }
-        if(bit(b)!=payloadEnd || b.getBitShort()!=1u || !b.isGood() || bit(b)!=c.dataEndBit
-            || typed.m_cloning!=1 || typed.reactorCount()!=1 || typed.extensionDictionaryFlag()!=1u
+        if(bit(b)!=payloadEnd || (!legacy && b.getBitShort()!=1u) || !b.isGood() || bit(b)!=c.dataEndBit
+            || typed.m_cloning!=(legacy?0:1) || typed.reactorCount()!=1 || typed.extensionDictionaryFlag()!=(legacy?0u:1u)
             || typed.xDictHandle!=0u || typed.reactorHandles.size()!=1u)return false;
         c.ownerSpan.begin=bit(b);
         if(!handle(b,4u,c.owner) || c.owner==c.handle || typed.parentHandle!=c.owner)return false;
         c.ownerSpan.end=bit(b);c.reactorSpan.begin=bit(b);
         if(!handle(b,4u,c.reactor) || c.reactor!=c.owner || typed.reactorHandles[0]!=c.reactor)return false;
         c.reactorSpan.end=bit(b);
+        if(legacy){c.extensionSpan.begin=bit(b);const auto xdict=b.getHandle();c.extensionSpan.end=bit(b);
+            if(!b.isGood() || xdict.rawCode!=3u || xdict.size!=0u || xdict.ref64!=0u)return false;}
         const bool common=drwDwgCommonLinkEvidenceValidated(raw.m_commonLinkEvidence);
         if(raw.m_commonHandleDataValidated!=common)return false;
         if(common && (raw.m_commonLinkEvidence!=DRW_DwgCommonLinkEvidence::Validated
             || raw.m_parentHandle!=c.owner || raw.m_numReactors!=1 || raw.m_reactorHandles.size()!=1u
-            || raw.m_reactorHandles[0]!=c.reactor || raw.m_xDictFlag!=1u || raw.m_xDictHandle!=DRW::NoHandle))return false;
-        if(c.reactorSpan.end>total || total-c.reactorSpan.end>=8u)return false;
-        while(bit(b)<total)if(b.getBit()!=0u || !b.isGood())return false;
+            || raw.m_reactorHandles[0]!=c.reactor || raw.m_xDictFlag!=(legacy?0u:1u)
+            || (legacy?raw.m_xDictHandle!=0u:raw.m_xDictHandle!=DRW::NoHandle)))return false;
+        const auto handleEnd=legacy?c.extensionSpan.end:c.reactorSpan.end;
+        if(handleEnd>total || total-handleEnd>=8u)return false;
+        while(bit(b)<total)if((b.getBit()!=0u && !legacy) || !b.isGood())return false;
         result=c;return true;
     } catch(...) {result={};return false;}
+}
+bool inspect(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1018);
+}
+bool inspectAc1012(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1012);
+}
+bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_XRecord& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1014);
 }
 }
