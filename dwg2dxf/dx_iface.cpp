@@ -34007,6 +34007,44 @@ bool dx_iface::hasQualifiedStandardDwgOutputNames(std::uint64_t generation,
     return true;
 }
 
+namespace {
+// Visit the selected raster source graph in model-then-block order. The
+// section filter runs before visiting a block's entities. Source and writer
+// objects must outlive any borrowed pointers retained by the caller.
+template <typename IncludeBlock, typename Visitor>
+bool visitRasterSourceImages(const dx_data& data, const dxfRW& writer,
+                             IncludeBlock includeBlock, Visitor visit) {
+    const auto visitBlock = [&](const dx_ifaceBlock* block) {
+        if (!block) return true;
+        const auto key = block == data.mBlock ? std::string("*MODEL_SPACE")
+                                               : layoutSymbolKey(block->name);
+        const bool inBlocks = key != "*MODEL_SPACE" && key != "*PAPER_SPACE";
+        if (!includeBlock(inBlocks)) return true;
+        for (const auto* entity : block->ent) {
+            const auto* image = dynamic_cast<const dx_ifaceImg*>(entity);
+            if (!image || !image->handle || image->handle == DRW::NoHandle) continue;
+            const auto* generated = writer.dxfWriteGeneratedImageDefinition(
+                {image->sourceImportGeneration, image->ref});
+            if (generated && !visit(*block, key, inBlocks, *image, *generated))
+                return false;
+        }
+        return true;
+    };
+    if (!visitBlock(data.mBlock)) return false;
+    for (const auto* block : data.blocks)
+        if (block != data.mBlock && !visitBlock(block)) return false;
+    return true;
+}
+
+std::uint32_t rasterSourceOwner(const dxfRW& writer, const dx_ifaceBlock& block,
+                                const std::string& key, const dx_ifaceImg& image) {
+    return key == "*MODEL_SPACE" ? (image.space == 1 ? DRW::DxfPaperSpaceBlockRecordHandle
+                                                     : DRW::DxfModelSpaceBlockRecordHandle)
+        : key == "*PAPER_SPACE" ? DRW::DxfPaperSpaceBlockRecordHandle
+        : writer.getBlockRecordHandleToWrite(block.name);
+}
+} // namespace
+
 bool dx_iface::inspectRasterImageEdges(const dxfRW::DxfObjectsWriteView& view, std::string_view section) noexcept {
     const auto profile = rasterOutputProfile(view.compatibilityProfile);
     if (!cData || !dxfW || !dx_raster_output::valid(profile) || (section != "BLOCKS" && section != "ENTITIES")) return false;
@@ -34019,48 +34057,37 @@ bool dx_iface::inspectRasterImageEdges(const dxfRW::DxfObjectsWriteView& view, s
         if (!context) return false;
         std::map<std::uint32_t, RasterImageEdges> expected;
         std::map<const DRW_ImageDef*, std::map<std::uint32_t, std::uint32_t>> reactorOwners;
-        const auto collect = [&](const dx_ifaceBlock* block) {
-            if (!block) return true;
-            const auto key = block == cData->mBlock ? std::string("*MODEL_SPACE") : layoutSymbolKey(block->name);
-            const bool inBlocks = key != "*MODEL_SPACE" && key != "*PAPER_SPACE";
-            if (blocks != inBlocks) return true;
-            for (const auto* entity : block->ent) {
-                const auto* image = dynamic_cast<const dx_ifaceImg*>(entity);
-                if (!image || !image->handle || image->handle == DRW::NoHandle) continue;
-                const auto* generated = dxfW->dxfWriteGeneratedImageDefinition({image->sourceImportGeneration, image->ref});
-                if (!generated) continue;
-                const auto binding = context->sourceHandleToMintedMap.find(image->handle);
+        if (!visitRasterSourceImages(*cData, *dxfW,
+            [blocks](bool inBlocks) { return blocks == inBlocks; },
+            [&](const dx_ifaceBlock& block, const std::string& key, bool,
+                const dx_ifaceImg& image, const DRW_ImageDef& generated) {
+                const auto binding = context->sourceHandleToMintedMap.find(image.handle);
                 if (binding == context->sourceHandleToMintedMap.end()
-                    || !context->writtenSourceEntityHandles.count(image->handle)) return false;
+                    || !context->writtenSourceEntityHandles.count(image.handle)) return false;
                 RasterImageEdges proof;
-                proof.source = image->handle; proof.emitted = binding->second; proof.blocks = blocks;
-                proof.sourceDefinition = {image->sourceImportGeneration, image->ref};
-                proof.sourceReactor = image->m_imageDefReactorHandle;
-                proof.owner = key == "*MODEL_SPACE" ? (image->space == 1 ? DRW::DxfPaperSpaceBlockRecordHandle : DRW::DxfModelSpaceBlockRecordHandle)
-                    : key == "*PAPER_SPACE" ? DRW::DxfPaperSpaceBlockRecordHandle
-                    : dxfW->getBlockRecordHandleToWrite(block->name);
-                proof.definition = generated->handle;
-                auto owners = reactorOwners.find(generated);
+                proof.source = image.handle; proof.emitted = binding->second; proof.blocks = blocks;
+                proof.sourceDefinition = {image.sourceImportGeneration, image.ref};
+                proof.sourceReactor = image.m_imageDefReactorHandle;
+                proof.owner = rasterSourceOwner(*dxfW, block, key, image);
+                proof.definition = generated.handle;
+                auto owners = reactorOwners.find(&generated);
                 if (owners == reactorOwners.end()) {
-                    if (generated->reactors.size() > ImageDefinitionCaptureMaxRecords) return false;
-                    auto& index = reactorOwners[generated];
-                    for (const auto& reactor : generated->reactors) {
+                    if (generated.reactors.size() > ImageDefinitionCaptureMaxRecords) return false;
+                    auto& index = reactorOwners[&generated];
+                    for (const auto& reactor : generated.reactors) {
                         std::uint32_t owner = 0, handle = 0;
                         if (!dx_raster_output::integer(reactor.second, owner, 16)
                             || !dx_raster_output::integer(reactor.first, handle, 16)
                             || !index.emplace(owner, handle).second) return false;
                     }
-                    owners = reactorOwners.find(generated);
+                    owners = reactorOwners.find(&generated);
                 }
                 const auto reactor = owners->second.find(proof.emitted);
                 if (reactor != owners->second.end()) proof.reactor = reactor->second;
                 if (!proof.reactor || expected.size() >= ImageDefinitionCaptureMaxRecords
                     || !expected.emplace(proof.emitted, proof).second) return false;
-            }
             return true;
-        };
-        if (!collect(cData->mBlock)) return false;
-        for (const auto* block : cData->blocks) if (block != cData->mBlock && !collect(block)) return false;
+        })) return false;
         // Conservative lexical scratch + persistent tree-node allowance. No
         // section-sized copy/model is retained by the observer.
         const auto scratch = expected.size() * (2u * sizeof(RasterImageEdges) + 20u * sizeof(void*));
@@ -53551,25 +53578,16 @@ bool dx_iface::finalizeRasterOutputProofs() noexcept {
         if (m_rasterEntitySectionsInspected != 3u) return false;
         struct ImageSource { const dx_ifaceImg* image; std::uint32_t owner; bool blocks; };
         std::map<std::uint32_t, ImageSource> sourceImages;
-        const auto index = [&](const dx_ifaceBlock* block) {
-            if (!block) return true;
-            const auto name = block == cData->mBlock ? std::string("*MODEL_SPACE") : layoutSymbolKey(block->name);
-            const bool blocks = name != "*MODEL_SPACE" && name != "*PAPER_SPACE";
-            for (const auto* entity : block->ent) {
-                const auto* image = dynamic_cast<const dx_ifaceImg*>(entity);
-                if (!image || !image->handle || image->handle == DRW::NoHandle) continue;
-                if (!dxfW->dxfWriteGeneratedImageDefinition({image->sourceImportGeneration, image->ref})) continue;
-                const auto owner = name == "*MODEL_SPACE" ? (image->space == 1 ? DRW::DxfPaperSpaceBlockRecordHandle : DRW::DxfModelSpaceBlockRecordHandle)
-                    : name == "*PAPER_SPACE" ? DRW::DxfPaperSpaceBlockRecordHandle : dxfW->getBlockRecordHandleToWrite(block->name);
+        if (!visitRasterSourceImages(*cData, *dxfW, [](bool) { return true; },
+            [&](const dx_ifaceBlock& block, const std::string& key, bool blocks,
+                const dx_ifaceImg& image, const DRW_ImageDef&) {
+                const auto owner = rasterSourceOwner(*dxfW, block, key, image);
                 if (sourceImages.size() >= ImageDefinitionCaptureMaxRecords
                     || m_rasterOutputBytes > m_rasterOutputByteLimit
                     || sourceImages.size() + 1u > (m_rasterOutputByteLimit - m_rasterOutputBytes) / (sizeof(ImageSource) + 6u * sizeof(void*))
-                    || !sourceImages.emplace(image->handle, ImageSource{image, owner, blocks}).second) return false;
-            }
+                    || !sourceImages.emplace(image.handle, ImageSource{&image, owner, blocks}).second) return false;
             return true;
-        };
-        if (!index(cData->mBlock)) return false;
-        for (const auto* block : cData->blocks) if (block != cData->mBlock && !index(block)) return false;
+        })) return false;
         // Check each source once, not once per generated child in a shared
         // definition. Compatible/unqualified text does not waive this guard.
         for (const auto& source : cData->imageDefinitions) {
