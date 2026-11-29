@@ -13,12 +13,13 @@
     "focused": "Nine selected macOS ARM64 headless tests pass with zero failures or skips. Both controls now report their source DIMENSION handles in both modes; translation, nested-array, annotation-only and direct-dimension controls also pass.",
     "focusedLogSha256": "2f4fb3d706a122d58a95fad42436a1f39493a5e47c545d8d03cb753a3f0d66fc",
     "importModuleSha256": "c383081f18f06bf3845c00c7778d3e48ced172fef0d605fa7f53f62a25251cd7",
-    "patchReplay": "All 62 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+    "patchReplay": "All 62 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "linuxHeadless": "Hosted Linux x86_64 run https://github.com/dxli/libdxfrw/actions/runs/46213855338 passed all 66 selected headless tests with zero failures or skips; pinned-source replay matched. Artifact receipt SHA-256 2c7e69d43179327b7402c5e1916db701e9a40cbfdad136f36855da563d66f6aa. This run covers 62 patches only."
   },
   "limits": [
     "This checks source handles for two selected transform refusals, not all annotation diagnostics.",
     "The 66-test macOS selection was run on the preceding 61-patch candidate; only the nine affected focused tests were rerun after this change.",
-    "Linux, Windows and native GUI qualification for this candidate remain open.",
+    "Linux headless passed for the 62-patch candidate; Windows and native GUI remain unqualified for it, and later patches need their own platform checks.",
     "No generated DWG or DXF fixture was committed."
   ]
 }

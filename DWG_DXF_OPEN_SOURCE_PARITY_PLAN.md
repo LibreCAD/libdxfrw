@@ -126,8 +126,8 @@ below is still open, and its linked evidence defines the present boundary.
    graphs. The [checked binary IMAGE profile](docs/research/p8d-librecad3-imagedef-xdata-binary-reopen-2026-11-27.json)
    is limited to its documented source graph; retain loss reports elsewhere.
    The [Windows image and spline test fixes](docs/research/p8d-librecad3-windows-image-spline-tests-2026-11-28.json)
-   are pushed to PRs #461 and #462; verify their new hosted Windows runs before
-   treating the failures as resolved.
+   are pushed to PRs #461 and #462. The #461 Windows build now passes all
+   three affected image tests; verify #462's hosted Windows run.
    Qualify picking, rendering, tilted planes, spline bounds, mixed-elevation
    intersections, edge-on ambiguity, extreme magnitudes and native GUI.
 6. **LibreCAD_3 layouts and MPOLYGON.** Extend checked replay to extra block
@@ -220,9 +220,10 @@ below is still open, and its linked evidence defines the present boundary.
    also admits selected planar rigid rotations of linear dimensions with default
    source OCS; independent comparisons and refusal controls bound the profile. Qualify
    the current candidate on
-   real Draft GUI; the [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
-   and [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
-   are pending. Extend annotation
+   real Draft GUI. The [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
+   passed 66 tests; [65-patch Linux](https://github.com/dxli/libdxfrw/actions/runs/46215092952)
+   and [61-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
+   runs are pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
