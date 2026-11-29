@@ -520,15 +520,17 @@ std::int16_t dwgBuffer::getSBitShort(){
 }
 
 /**Reads compressed 32 bits Int (max. 32 + 2 bits) little-endian order, returns a signed 32 bits (BL) **/
-//to be written
 std::int32_t dwgBuffer::getBitLong(){
-    std::int8_t b = get2Bits();
+    const std::uint8_t b = get2Bits();
     if (b == 0)
         return getRawLong32();
     else if (b== 1)
         return getRawChar8();
-    else //if (b == 2)
+    else if (b == 2)
         return 0;
+    // ODA §2.3 reserves selector 11; it is not another encoding of zero.
+    invalidate();
+    return 0;
 }
 
 /**Reads compressed 64 bits Int (max. 56 + 3 bits) little-endian order, returns a unsigned 64 bits (BLL) **/

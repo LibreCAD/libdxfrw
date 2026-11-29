@@ -654,6 +654,39 @@ std::uint32_t writtenBits(const dwgBufferW& w) {
         ? w.size() * 8u : (w.size() - 1u) * 8u + w.bitPos());
 }
 
+bool bitLongBufferControl() {
+    dwgBufferW writer;
+    writer.putBit(1u);
+    writer.put2Bits(0u); writer.putRawLong32(0xffffffffu);
+    writer.put2Bits(1u); writer.putRawChar8(255u);
+    writer.put2Bits(2u);
+    writer.putBit(1u);
+    const auto valid = writer.data();
+    dwgBuffer input(valid.data(), valid.size());
+    if (input.getBit() != 1u || input.getBitLong() != -1
+        || input.getBitLong() != 255 || input.getBitLong() != 0
+        || input.getBit() != 1u || !input.isGood()) return false;
+
+    dwgBufferW invalidWriter;
+    invalidWriter.putBit(1u); invalidWriter.put2Bits(3u);
+    const auto invalid = invalidWriter.data();
+    dwgBuffer original(invalid.data(), invalid.size());
+    if (original.getBit() != 1u) return false;
+    auto speculative = original.forkIndependent();
+    (void)speculative.getBitLong();
+    if (speculative.isGood() || !original.isGood()) {
+        std::cerr << "reserved BITLONG not rejected by independent buffer\n";
+        return false;
+    }
+    dwgBuffer shared(original);
+    (void)shared.getBitLong();
+    if (shared.isGood() || original.isGood()) return false;
+    original.resetPosition();
+    if (original.isGood()) return false;
+    dwgBuffer retry(valid.data(), valid.size());
+    return retry.getBit() == 1u && retry.getBitLong() == -1 && retry.isGood();
+}
+
 bool legacyCurrentTableStyleVariableControl(DRW::Version version) {
     dwgBufferW w;
     w.putObjType(version, 507u); w.putFixedHandle(0u, 1u, 0x88u); w.putBitShort(0u);
@@ -1764,7 +1797,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacyReservedBitLongControl(DRW::AC1012) || !legacyReservedBitLongControl(DRW::AC1014)
+    if (!bitLongBufferControl()
+        || !legacyReservedBitLongControl(DRW::AC1012) || !legacyReservedBitLongControl(DRW::AC1014)
         || !legacyCurrentTableStyleVariableControl(DRW::AC1012) || !legacyCurrentTableStyleVariableControl(DRW::AC1014)
         || !legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
         || !legacySymbolControl(DRW::AC1014, false) || !legacySymbolControl(DRW::AC1014, true)
