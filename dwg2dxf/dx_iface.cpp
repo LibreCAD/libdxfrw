@@ -523,9 +523,7 @@ bool inspectRawEntityTableNameReferences(
 bool exactMaterialSourceMatches(const DRW_UnsupportedObject& raw,
                                 const DRW_Material& typed,
                                 DRW::Version version) noexcept {
-    if ((version == DRW::AC1027 && !dx_ac1027_material_wire::matches(raw, typed))
-        || (version == DRW::AC1024 && !dx_ac1024_material_wire::matches(raw, typed))
-        || (version != DRW::AC1027 && version != DRW::AC1024)) return false;
+    if (!drwInspectDwgMaterialSourceFrame(raw, typed, version)) return false;
     try {
         DRW_TextCodec codec;
         codec.setVersion(version, false);

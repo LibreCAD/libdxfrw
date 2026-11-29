@@ -765,6 +765,71 @@ struct Capture : LC3CompatCheck {
     bool physicalAc1024AutoCadProfile=false;
     DRW::Version rawVersion=DRW::AC1021;
 };
+
+struct MaterialWireCapture : LC3CompatCheck {
+    std::vector<DRW_Material> materials;
+    std::vector<DRW_Dictionary> dictionaries;
+    std::vector<DRW_UnsupportedObject> raw;
+    void addMaterial(const DRW_Material& material) override { materials.push_back(material); }
+    void addDictionary(const DRW_Dictionary& dictionary) override { dictionaries.push_back(dictionary); }
+    void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
+        if (object.m_recordName == "MATERIAL" || object.m_objectType == 42)
+            raw.push_back(object);
+    }
+};
+
+bool materialSourceInspectorControls(const std::string& path, DRW::Version version) {
+    MaterialWireCapture capture;
+    dwgRW reader(path.c_str());
+    if (!reader.read(&capture, false) || capture.materials.size() != 3u) return false;
+    const auto rawFor = [&](std::uint32_t handle) -> const DRW_UnsupportedObject* {
+        const DRW_UnsupportedObject* result = nullptr;
+        for (const auto& item : capture.raw) if (item.m_handle == handle) {
+            if (result) return nullptr;
+            result = &item;
+        }
+        return result;
+    };
+    for (const auto& material : capture.materials) {
+        const auto* raw = rawFor(material.handle);
+        if (!raw || !drwInspectDwgMaterialSourceFrame(*raw, material, version)) {
+            std::cerr << "source material mismatch " << material.m_name << " raw=" << (raw != nullptr) << '\n';
+            return false;
+        }
+        auto altered = *raw;
+        ++altered.m_parentHandle;
+        if (drwInspectDwgMaterialSourceFrame(altered, material, version)) return false;
+        altered = *raw;
+        altered.m_rawBytes.front() ^= 0xC0u;
+        if (drwInspectDwgMaterialSourceFrame(altered, material, version)) return false;
+        altered = *raw;
+        altered.m_reactorHandles.clear();
+        if (drwInspectDwgMaterialSourceFrame(altered, material, version) ||
+            drwInspectDwgMaterialSourceFrame(*raw, material, DRW::AC1018)) return false;
+    }
+    const auto parent = capture.materials.front().parentHandle;
+    const auto dictionary = std::find_if(capture.dictionaries.begin(), capture.dictionaries.end(),
+        [parent](const DRW_Dictionary& item) { return item.handle == parent; });
+    if (dictionary == capture.dictionaries.end()) return false;
+    const auto* raw = rawFor(dictionary->handle);
+    if (version == DRW::AC1027)
+        return raw && !drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version);
+    if (!raw || !drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version)) {
+        std::cerr << "source dictionary mismatch raw=" << (raw != nullptr) << '\n';
+        return false;
+    }
+    auto altered = *dictionary;
+    altered.m_entries.front().m_handle++;
+    if (drwInspectDwgMaterialDictionarySourceFrame(*raw, altered, dictionary->parentHandle, version)) return false;
+    altered = *dictionary;
+    altered.parentHandle++;
+    if (drwInspectDwgMaterialDictionarySourceFrame(*raw, altered, dictionary->parentHandle, version)) return false;
+    altered = *dictionary;
+    altered.cloning = 0;
+    return !drwInspectDwgMaterialDictionarySourceFrame(*raw, altered, dictionary->parentHandle, version) &&
+           !drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, 0u, version) &&
+           drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version);
+}
 bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool supplied,
              DRW::Version version, std::uint32_t expectedPlotStyle=0u) {
     dwgRW reader(path.c_str()); Capture capture;
@@ -1883,6 +1948,11 @@ int main(int argc,char**argv) {
             std::cerr << "normal paired default-graph readback failed version="
                       << int(version) << " plotstyle="
                       << adapter.plotStylePlaceholder << " path=" << path << '\n';
+            return 1;
+        }
+        if ((version == DRW::AC1024 || version == DRW::AC1027) &&
+            !materialSourceInspectorControls(path, version)) {
+            std::cerr << "MATERIAL source inspector controls failed version=" << int(version) << '\n';
             return 1;
         }
         for(auto h:adapter.handles) if(h==0x30u||h==0x31u||h==0xB200u) return 1;

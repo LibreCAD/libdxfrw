@@ -125,6 +125,8 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfwholesource.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxflayout.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxf_ac1027_bound_layer.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dx_ac1027_material_wire.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dx_raster_dwg_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxf_raster_output.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxf_staged_output.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxf_symbol_name_key.h"

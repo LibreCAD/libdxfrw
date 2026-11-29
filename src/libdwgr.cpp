@@ -51,6 +51,29 @@
 #include "intern/dwgsafety.h"
 #include "intern/drw_reserve.h"
 #include "intern/dwgutil.h"
+#include "intern/dx_ac1027_material_wire.h"
+
+bool drwInspectDwgMaterialSourceFrame(const DRW_UnsupportedObject& raw,
+                                      const DRW_Material& typed,
+                                      DRW::Version version) noexcept {
+    return (version == DRW::AC1024 || version == DRW::AC1027) &&
+        dx_material_wire_detail::matches(raw, typed, version);
+}
+
+bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw,
+                                                const DRW_Dictionary& typed,
+                                                std::uint32_t root,
+                                                DRW::Version version) noexcept {
+    return root != 0u && root != DRW::NoHandle && typed.handle != 0u &&
+        typed.handle != DRW::NoHandle && typed.parentHandle == root &&
+        typed.hardOwner == 0 && typed.cloning == 1 &&
+        typed.reactorCount() == raw.m_numReactors &&
+        typed.reactorHandles == raw.m_reactorHandles &&
+        typed.xDictHandle == 0u && !typed.hasDataStorageBinaryData() &&
+        typed.appData.empty() && typed.extData.empty() &&
+        (version == DRW::AC1024 || version == DRW::AC1027) &&
+        dx_material_wire_detail::dictionary(raw, typed, root, version);
+}
 
 // Internal shared preflight, also enforced by the SOLID/TRACE DWG codecs.
 bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept;

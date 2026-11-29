@@ -139,6 +139,8 @@ dist_noinst_HEADERS = \
     intern/dxfwholesource.h \
     intern/dxflayout.h \
     intern/dxf_ac1027_bound_layer.h \
+    intern/dx_ac1027_material_wire.h \
+    intern/dx_raster_dwg_wire.h \
     intern/dxf_raster_output.h \
     intern/dxf_staged_output.h \
     intern/dxf_symbol_name_key.h \

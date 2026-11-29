@@ -46,6 +46,21 @@
 #include "drw_interface.h"
 #include "intern/dwgutil.h"
 
+#define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_INSPECTOR 1
+
+/** Inspect the bounded AC1024/AC1027 MATERIAL source frame's identity,
+ * common-object framing and owner/reactor handles against the typed callback.
+ * This does not validate all MATERIAL body semantics or authorize output. */
+bool drwInspectDwgMaterialSourceFrame(const DRW_UnsupportedObject& raw,
+                                      const DRW_Material& typed,
+                                      DRW::Version version) noexcept;
+/** Inspect the selected three-entry ACAD_MATERIAL dictionary source frame.
+ * The caller must independently bind the root and target objects. */
+bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw,
+                                                const DRW_Dictionary& typed,
+                                                std::uint32_t root,
+                                                DRW::Version version) noexcept;
+
 class dwgReader;
 class dwgBuffer;
 class dwgWriter;
