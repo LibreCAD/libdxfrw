@@ -14305,12 +14305,18 @@ void dwgReader::deliverVerifiedTableCandidates(DRW_Interface& target) noexcept {
       || m_dwgFrameCoverageStatus!=DRW_DwgFrameCoverageStatus::FinalizedComplete) return;
   auto* sink=dynamic_cast<DwgVerifiedTableCandidateSink*>(&target);
   if (!sink)return;
+  std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch;
+  try { batch.reset(new DwgVerifiedTableCandidateBatch); }
+  catch (...) {
+    m_verifiedTableCandidates.clear();m_verifiedTableCandidateBytes=0u;
+    m_verifiedTableCandidateFailed=true;return;
+  }
   auto pending=std::move(m_verifiedTableCandidates);m_verifiedTableCandidateBytes=0u;
   for(const auto& item:pending) {
     if (!sink->wantsVerifiedTableCandidate(item.handle))continue;
     DwgVerifiedTableCandidateTicket ticket(item.kind,item.version,item.classNumber,
         item.handle,item.offset,item.ordinal,item.space,item.frame,item.tableModel.get(),
-        item.ltypeModel.get(),item.styleModel.get());
+        item.ltypeModel.get(),item.styleModel.get(),batch);
     sink->verifiedTableCandidate(ticket);
   }
 }

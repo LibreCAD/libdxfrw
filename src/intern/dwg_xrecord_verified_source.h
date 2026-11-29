@@ -7,6 +7,8 @@
 #include "drw_objects.h"
 #include "dwgobjectframe.h"
 #include <cstddef>
+#include <memory>
+#include <utility>
 
 class dwgReader;
 class DRW_Table;
@@ -47,6 +49,13 @@ public:
 
 enum class DwgVerifiedTableCandidateKind : std::uint8_t { TableContent, DataTable, TableGeometry, ExtensionDictionary, TableEntity, TableStyle, StyleExtensionDictionary, CellStyleMap, LTypeControl, LTypeRecord, StyleControl, StyleRecord };
 
+// A reader-created identity shared only by tickets in one delivery batch.
+// Retaining the shared token prevents pointer reuse across later reads.
+class DwgVerifiedTableCandidateBatch final {
+    friend class dwgReader;
+    DwgVerifiedTableCandidateBatch() = default;
+};
+
 // As with XRECORD tickets, this is a provisional, reader-created CRC-checked
 // frame observation, not an authenticated aggregate or an output permit.
 class DwgVerifiedTableCandidateTicket final {
@@ -55,9 +64,10 @@ class DwgVerifiedTableCandidateTicket final {
             DRW::Version version,std::uint16_t classNumber,std::uint32_t handle,
             std::uint32_t offset,std::uint64_t ordinal,
             DRW_DwgFrameOffsetSpace space,const DwgObjectFrame& frame,const DRW_Table* model,
-            const DRW_LType* ltypeModel,const DRW_Textstyle* styleModel) noexcept
+            const DRW_LType* ltypeModel,const DRW_Textstyle* styleModel,
+            std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch) noexcept
         :kind_(kind),version_(version),classNumber_(classNumber),handle_(handle),
-         offset_(offset),ordinal_(ordinal),space_(space),frame_(frame),model_(model),ltypeModel_(ltypeModel),styleModel_(styleModel) {}
+         offset_(offset),ordinal_(ordinal),space_(space),frame_(frame),model_(model),ltypeModel_(ltypeModel),styleModel_(styleModel),batch_(std::move(batch)) {}
 public:
     DwgVerifiedTableCandidateTicket(const DwgVerifiedTableCandidateTicket&)=delete;
     DwgVerifiedTableCandidateTicket& operator=(const DwgVerifiedTableCandidateTicket&)=delete;
@@ -72,6 +82,7 @@ public:
     const DRW_Table* tableModel() const noexcept {return model_;}
     const DRW_LType* ltypeModel() const noexcept {return ltypeModel_;}
     const DRW_Textstyle* styleModel() const noexcept {return styleModel_;}
+    std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch() const noexcept {return batch_;}
 private:
     DwgVerifiedTableCandidateKind kind_;
     DRW::Version version_;
@@ -83,6 +94,7 @@ private:
     const DRW_Table* model_;
     const DRW_LType* ltypeModel_;
     const DRW_Textstyle* styleModel_;
+    std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
 };
 
 class DwgVerifiedTableCandidateSink {
