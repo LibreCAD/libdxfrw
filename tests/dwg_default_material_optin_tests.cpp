@@ -620,6 +620,15 @@ struct Adapter : LC3CompatCheck, DRW_DwgDefaultMaterialProvider, DRW_DwgDefaultP
     std::uint32_t plotStylePlaceholder=0;
 };
 struct Capture : LC3CompatCheck, DRW_DwgAc1024HeaderMaterialSourceHandler {
+    void addHeader(const DRW_Header* header) override {
+        const std::array<const char*, 10> names{{"CAMERADISPLAY", "SOLIDHIST", "SHOWHIST",
+            "LOFTNORMALS", "LIGHTGLYPHDISPLAY", "TILEMODELIGHTSYNCH", "DWFFRAME",
+            "DGNFRAME", "INTERFERECOLOR", "CSHADOW"}};
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const auto found = header->vars.find(names[i]);
+            headerGroups[i] = found != header->vars.end() && found->second ? found->second->code() : -1;
+        }
+    }
     void addDwgAc1024HeaderMaterialSource(const dwgHandle& value) noexcept override {
         ++headerMaterialCount;
         headerMaterial = value;
@@ -763,6 +772,7 @@ struct Capture : LC3CompatCheck, DRW_DwgAc1024HeaderMaterialSourceHandler {
     std::uint32_t root=0,dictionary=0,owner=0,layerMaterial=0,layerPlotStyle=0,extraLayerMaterial=0;
     unsigned headerMaterialCount=0;
     dwgHandle headerMaterial;
+    std::array<int, 10> headerGroups{};
     std::array<std::uint32_t,3> children{};
     std::vector<std::pair<std::string,std::uint32_t>> materials;
     std::vector<DRW_Material> parsedMaterials;
@@ -1059,7 +1069,8 @@ bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool s
             && capture.headerMaterial.ref == (expectedCurrent ? expectedCurrent : h[2])
             && capture.headerMaterial.ref64 == capture.headerMaterial.ref
         : capture.headerMaterialCount == 0u;
-    const bool matched = capture.matches(h, supplied, expectedPlotStyle) && headerMatched;
+    const bool matched = capture.matches(h, supplied, expectedPlotStyle) && headerMatched
+        && capture.headerGroups == std::array<int, 10>{{290,280,280,280,280,280,280,280,62,280}};
     if (!read || !matched) {
         std::cerr << "inspect read=" << read << " match=" << matched
                   << " root=" << capture.root << " dict=" << capture.dictionary

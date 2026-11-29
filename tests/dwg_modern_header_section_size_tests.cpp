@@ -54,6 +54,13 @@ bool envelope(const std::vector<std::uint8_t>& b,bool modern) {
 class Writer final:public LC3CompatCheck {
 public:
  explicit Writer(dwgRW& w):out(w){}
+ void writeHeader(DRW_Header& header) override {
+  header.addInt("$CAMERADISPLAY",1,290);header.addInt("$SOLIDHIST",0,280);
+  header.addInt("$SHOWHIST",0,280);header.addInt("$LOFTNORMALS",2,280);
+  header.addInt("$LIGHTGLYPHDISPLAY",2,280);header.addInt("$TILEMODELIGHTSYNCH",0,280);
+  header.addInt("$DWFFRAME",2,280);header.addInt("$DGNFRAME",1,280);
+  header.addInt("$INTERFERECOLOR",3,62);header.addInt("$CSHADOW",1,280);
+ }
  void writeEntities() override {
   if(fail) {
    DRW_Polyline p;p.addVertex(DRW_Vertex(1,2,0,0));p.addVertex(DRW_Vertex(3,4,0,0));
@@ -77,9 +84,20 @@ public:
    if(it!=h->vars.end()&&it->second&&it->second->type()==DRW_Variant::STRING&&it->second->content.s)
     current[i]=*it->second->content.s;
   }
+  const std::array<const char*,10> fields{{"CAMERADISPLAY","SOLIDHIST","SHOWHIST",
+   "LOFTNORMALS","LIGHTGLYPHDISPLAY","TILEMODELIGHTSYNCH","DWFFRAME",
+   "DGNFRAME","INTERFERECOLOR","CSHADOW"}};
+  for(std::size_t i=0;i<fields.size();++i) {
+   const auto it=h->vars.find(fields[i]);
+   groups[i]=(it!=h->vars.end() && it->second) ? it->second->code() : -1;
+   values[i]=(it!=h->vars.end() && it->second && it->second->type()==DRW_Variant::INTEGER)
+       ? it->second->i_val() : -99;
+  }
  }
  bool good=false;std::uint32_t handseed=0,handle=0;std::array<std::string,4> current{};
  unsigned materialReceipts=0;dwgHandle material;
+ std::array<int,10> groups{};
+ std::array<int,10> values{};
 };
 class HeaderProbe final:public dwgReader15 {
 public:
@@ -125,6 +143,19 @@ int main(int argc,char** argv) {
    std::cerr<<"unexpected header diagnostics "<<static_cast<int>(v)<<'\n';return 1;
   }
   if(r.materialReceipts != (v==DRW::AC1024 ? 1u : 0u)) return 1;
+  const std::array<int,10> expectedGroups = v>DRW::AC1018
+      ? std::array<int,10>{{290,280,280,280,280,280,280,280,62,280}}
+      : std::array<int,10>{{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}};
+  if(r.groups!=expectedGroups) {
+   std::cerr<<"DWG HEADER callback group codes differ for version "<<static_cast<int>(v)<<':';
+   for(const auto code:r.groups) std::cerr<<' '<<code;
+   std::cerr<<'\n';return 1;
+  }
+  if(v>DRW::AC1018 && r.values!=std::array<int,10>{{1,0,0,2,2,0,2,1,3,1}}) {
+   std::cerr<<"DWG HEADER callback values differ for version "<<static_cast<int>(v)<<':';
+   for(const auto value:r.values) std::cerr<<' '<<value;
+   std::cerr<<'\n';return 1;
+  }
   if(v==DRW::AC1024) {
    const auto first=std::search(bytes.begin(),bytes.end(),begin.begin(),begin.end());
    if(first==bytes.end() || std::distance(first,bytes.end())<16 || bytes.size()<=0x12u) return 1;

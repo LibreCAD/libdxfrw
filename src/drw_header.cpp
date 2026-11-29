@@ -4019,7 +4019,7 @@ bool DRW_Header::parseDwgBodyForReader(
     CONTROL = hBbuf->getHandle();
     DRW_DBG("\nLTYPE CONTINUOUS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
     if (version > DRW::AC1018) {//2007+
-        storeVar("CAMERADISPLAY", new DRW_Variant(70, buf->getBit()));
+        storeVar("CAMERADISPLAY", new DRW_Variant(290, buf->getBit()));
         DRW_DBG("\nUnknown 2007+ long1: "); DRW_DBG(buf->getBitLong());
         DRW_DBG("\nUnknown 2007+ long2: "); DRW_DBG(buf->getBitLong());
         DRW_DBG("\nUnknown 2007+ double2: "); DRW_DBG(buf->getBitDouble());
@@ -4028,8 +4028,8 @@ bool DRW_Header::parseDwgBodyForReader(
         storeVar("3DDWFPREC", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("LENSLENGTH", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("CAMERAHEIGHT", new DRW_Variant(40, buf->getBitDouble()));
-        storeVar("SOLIDHIST", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("SHOWHIST", new DRW_Variant(70, buf->getRawChar8()));
+        storeVar("SOLIDHIST", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("SHOWHIST", new DRW_Variant(280, buf->getRawChar8()));
         storeVar("PSOLWIDTH", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("PSOLHEIGHT", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("LOFTANG1", new DRW_Variant(40, buf->getBitDouble()));
@@ -4037,17 +4037,17 @@ bool DRW_Header::parseDwgBodyForReader(
         storeVar("LOFTMAG1", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("LOFTMAG2", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("LOFTPARAM", new DRW_Variant(70, buf->getBitShort()));
-        storeVar("LOFTNORMALS", new DRW_Variant(40, buf->getRawChar8()));
+        storeVar("LOFTNORMALS", new DRW_Variant(280, buf->getRawChar8()));
         storeVar("LATITUDE", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("LONGITUDE", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("NORTHDIRECTION", new DRW_Variant(40, buf->getBitDouble()));
         storeVar("TIMEZONE", new DRW_Variant(70, buf->getBitLong()));
-        storeVar("LIGHTGLYPHDISPLAY", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("TILEMODELIGHTSYNCH", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("DWFFRAME", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("DGNFRAME", new DRW_Variant(70, buf->getRawChar8()));
+        storeVar("LIGHTGLYPHDISPLAY", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("TILEMODELIGHTSYNCH", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("DWFFRAME", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("DGNFRAME", new DRW_Variant(280, buf->getRawChar8()));
         DRW_DBG("\nUnknown 2007+ BIT: "); DRW_DBG(buf->getBit());
-        if (!readHeaderCmColor("INTERFERECOLOR", 70))
+        if (!readHeaderCmColor("INTERFERECOLOR", 62))
             return false;
         CONTROL = hBbuf->getHandle();
         DRW_DBG("\nINTERFEREOBJVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
@@ -4055,7 +4055,7 @@ bool DRW_Header::parseDwgBodyForReader(
         DRW_DBG("\nINTERFEREVPVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
         CONTROL = hBbuf->getHandle();
         DRW_DBG("\nDRAGVS: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
-        storeVar("CSHADOW", new DRW_Variant(70, buf->getRawChar8()));
+        storeVar("CSHADOW", new DRW_Variant(280, buf->getRawChar8()));
         DRW_DBG("\nUnknown 2007+ double2: "); DRW_DBG(buf->getBitDouble());
     }
     // ODA section 9, p.83: the four trailing unknown shorts are optional
