@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 
@@ -99,6 +100,49 @@ def dictionary_frame(dwgread, source, version, model, appid, layer):
             'frameOffset': offset, 'frameSize': size, 'bodyEndBit': body_end,
             'crcValid': True, 'nextFrame': following, 'r14Byte': r14_byte, 'owner': owner, 'reactors': reactor_handles,
             'extension': xdict, 'eed': chunks, 'entryCount': count}
+
+
+def standard_style_frame(dwgread, source, model):
+    """Independent bounded R13/R14 STANDARD STYLE source walk, not output proof."""
+    own = model['handle'][-1]
+    frame, offset, following = traced_frame(dwgread, source, own, 53)
+    bits = Bits(frame)
+    def text():
+        length = bits.bs()
+        if length > 255:
+            raise ValueError('STYLE text exceeds profile')
+        return bytes(bits.take(8) for _ in range(length)).rstrip(b'\0').decode('ascii')
+    def double():
+        tag = bits.take(2)
+        if tag == 1:
+            return 1.0
+        if tag == 2:
+            return 0.0
+        if tag == 0:
+            return struct.unpack('<d', bits.little(8).to_bytes(8, 'little'))[0]
+        raise ValueError('reserved STYLE bit-double selector')
+    if bits.bs() != 53 or bits.handle(0, own=True)['value'] != own or bits.bs() != 0:
+        raise ValueError('STYLE identity or EED mismatch')
+    end = bits.little(4)
+    reactors = bits.bl()
+    name, flag, xref_index, dependent = text(), bits.take(1), bits.bs(), bits.take(1)
+    vertical, shape = bits.take(1), bits.take(1)
+    height, width, oblique = double(), double(), double()
+    generation, last, font, bigfont = bits.take(8), double(), text(), text()
+    if (reactors, name, flag, xref_index, dependent, vertical, shape,
+        height, width, oblique, generation, last, font, bigfont) != (
+            0, 'STANDARD', 1, 0, 0, 0, 0, 0., 1., 0., 0, 2.5, 'txt', '') \
+            or bits.position != end:
+        raise ValueError('STYLE source fields or data boundary mismatch')
+    owner, extension, xref = bits.handle(4, own), bits.handle(3, own), bits.handle(5, own)
+    if owner['value'] != model['ownerhandle'][-1] \
+            or extension['value'] != model['xdicobjhandle'][-1] \
+            or xref['role'] != 5 or xref['value'] != 0 or len(frame) * 8 - bits.position >= 8:
+        raise ValueError('STYLE source tail differs from peer')
+    return {'handle': own, 'frameSha256': hashlib.sha256(frame).hexdigest(),
+            'frameOffset': offset, 'frameSize': len(frame), 'crcValid': True,
+            'nextFrame': following, 'bodyEndBit': end, 'owner': owner,
+            'extension': extension, 'xref': xref, 'name': name, 'font': font}
 
 
 def class_frame(source, classes, selected_type):

@@ -34,6 +34,10 @@ class DictionaryWithDefault final : public DRW_DictionaryWithDefault {
 public:
     using DRW_DictionaryWithDefault::parseDwg;
 };
+class TextStyle final : public DRW_Textstyle {
+public:
+    using DRW_Textstyle::parseDwg;
+};
 
 class XRecord final : public DRW_XRecord {
 public:
@@ -644,6 +648,39 @@ void putText(dwgBufferW& w, const std::string& text) {
 std::uint32_t writtenBits(const dwgBufferW& w) {
     return static_cast<std::uint32_t>(w.bitPos() == 0u
         ? w.size() * 8u : (w.size() - 1u) * 8u + w.bitPos());
+}
+
+bool legacyStandardTextStyleControl(DRW::Version version) {
+    dwgBufferW w;
+    w.putObjType(version, 53u); w.putFixedHandle(0u, 1u, 0x29u); w.putBitShort(0u);
+    w.putRawLong32(258u); w.putBitLong(0); putText(w, "STANDARD");
+    w.putBit(1u); w.putBitShort(0u); w.putBit(0u); w.putBit(0u); w.putBit(0u);
+    w.putBitDouble(0.0); w.putBitDouble(1.0); w.putBitDouble(0.0); w.putRawChar8(0u);
+    w.putBitDouble(2.5); putText(w, "txt"); putText(w, "");
+    if (writtenBits(w) != 258u) return false;
+    w.putFixedHandle(4u, 1u, 0x05u); w.putFixedHandle(3u, 1u, 0x9au);
+    w.putFixedHandle(5u, 0u, 0u);
+    for (int i = 0; i < 6; ++i) w.putBit(0u);
+    const auto bytes = w.data();
+    TextStyle model;
+    const auto parse = [&](const std::vector<std::uint8_t>& input) {
+        dwgBuffer buffer(input.data(), input.size());
+        return model.parseDwg(version, &buffer, 0u) && buffer.isGood();
+    };
+    const auto check = [&](const std::vector<std::uint8_t>& input) {
+        return dx_legacy_dwg_wire::standardTextStyle(version, input, model);
+    };
+    if (!parse(bytes) || !check(bytes)) return false;
+    for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
+        auto changed = bytes;
+        changed[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (check(changed) != (bit >= bytes.size() * 8u - 6u)) return false;
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        const std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + size);
+        if (check(truncated) || parse(truncated) || !parse(bytes) || !check(bytes)) return false;
+    }
+    return true;
 }
 
 void setNibble(std::vector<std::uint8_t>& bytes, std::size_t start,
@@ -1572,7 +1609,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
+    if (!legacyStandardTextStyleControl(DRW::AC1012) || !legacyStandardTextStyleControl(DRW::AC1014)
+        || !legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
         || !xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13DictionaryEedControl(false, false, false, false, false, false, false, true)
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)

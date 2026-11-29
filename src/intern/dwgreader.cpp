@@ -8866,7 +8866,10 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
         } catch (...) {m_verifiedTableCandidates.clear();m_verifiedTableCandidateFailed=true;}
       }
     }
-    if (version == DRW::AC1018
+    if ((version == DRW::AC1018
+         || ((version == DRW::AC1012 || version == DRW::AC1014)
+             && m_verifiedTableCandidateSink != nullptr
+             && m_verifiedTableCandidateSink->wantsVerifiedLegacyStyleResource()))
         && descriptor.recordType == DRW::DwgStyleObjectType) {
       auto* sink = m_verifiedTableCandidateSink;
       if (sink != nullptr && sink->wantsVerifiedTableCandidate(object.handle)) {

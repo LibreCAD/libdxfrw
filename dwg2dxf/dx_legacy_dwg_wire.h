@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 // Shared bounded R13/R14 object framing and dictionary observer. Callers
 // must additionally bind import identity, the complete graph and output.
@@ -78,6 +79,19 @@ inline bool text(Bits& bits, std::string_view expected) noexcept {
 inline bool padding(Bits& bits) noexcept {
     return bits.good && bits.pos <= bits.end && bits.end - bits.pos < 8u
         && bits.skip(bits.end - bits.pos);
+}
+
+inline bool bitDouble(Bits& bits, double expected) noexcept {
+    const auto tag = bits.take(2u);
+    double value = 0.0;
+    if (tag == 0u) {
+        const auto raw = bits.little(8u);
+        static_assert(sizeof value == sizeof raw, "DWG doubles must be 64-bit");
+        std::memcpy(&value, &raw, sizeof value);
+    } else if (tag == 1u) value = 1.0;
+    else if (tag != 2u) return false;
+    return bits.good && std::isfinite(value) && value == expected
+        && (value != 0.0 || !std::signbit(value));
 }
 
 inline bool reference(Bits& bits, unsigned role, std::uint32_t base,
@@ -311,6 +325,37 @@ inline bool dictionary(const DRW_UnsupportedObject& raw,
     return observeDictionaryEed(raw, model, nod,
         [](std::uint32_t, const std::string&) noexcept { return false; },
         [](std::uint16_t, std::uint16_t) noexcept { return false; }, mlineOwner);
+}
+
+// ODA backsave STANDARD STYLE source profile; caller binds its reader ticket,
+// control and extension targets, graph, source identity and output separately.
+inline bool standardTextStyle(DRW::Version version, const std::vector<std::uint8_t>& bytes,
+                              const DRW_Textstyle& model) noexcept {
+    if (!supported(version) || bytes.empty() || bytes.size() > 4096u
+        || model.tType != DRW::STYLE || model.handle == 0u || model.handle == DRW::NoHandle
+        || model.name != "STANDARD" || model.flags != 64 || model.parentHandle == 0u
+        || model.parentHandle == DRW::NoHandle || model.parentHandle == model.handle
+        || model.xDictHandle == 0u || model.xDictHandle == DRW::NoHandle
+        || model.reactorCount() != 0 || !model.reactorHandles.empty()
+        || !model.extData.empty() || !model.appData.empty() || model.hasDataStorageBinaryData()
+        || !model.pendingAppIdResolutions.empty() || !model.pendingLayerRefResolutions.empty()
+        || model.height != 0.0 || model.width != 1.0 || model.oblique != 0.0
+        || model.genFlag != 0 || model.fontFamily != 0 || model.lastHeight != 2.5
+        || model.font != "txt" || !model.bigFont.empty()
+        || model.xrefBlockHandle.ref64 != 0u || model.xrefBlockHandle.ref != 0u) return false;
+    Bits bits{bytes.data(), 0u, static_cast<std::uint32_t>(bytes.size() * 8u)};
+    std::uint32_t end = 0u;
+    if (!frameStart(bits, version, 53u, model.handle, 0u, [](Bits& source) noexcept {
+            return source.shortValue() == 0u && source.good;
+        }, end) || !text(bits, model.name) || bits.take(1u) != 1u || bits.shortValue() != 0u
+        || bits.take(1u) != 0u || bits.take(1u) != 0u || bits.take(1u) != 0u
+        || !bitDouble(bits, model.height) || !bitDouble(bits, model.width)
+        || !bitDouble(bits, model.oblique) || bits.take(8u) != static_cast<unsigned>(model.genFlag)
+        || !bitDouble(bits, model.lastHeight) || !text(bits, model.font) || !text(bits, model.bigFont)
+        || bits.pos != end || !commonTail(bits, model.handle, model.parentHandle,
+                                          model.reactorHandles, model.xDictHandle)
+        || !absoluteReference(bits, 5u, model.handle, 0u)) return false;
+    return padding(bits);
 }
 
 // Bounded R13/R14 custom XRECORD source profile: one ASCII group-1 value

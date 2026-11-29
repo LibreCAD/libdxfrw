@@ -513,28 +513,61 @@ public:
 // the same fileImport invocation. This never enables production export.
 class LegacyStyleJoinAdapter final : public dx_iface {
 public:
-    LegacyStyleJoinAdapter(dx_data& data, DRW::Version version) : data_(data), version_(version) {}
-    bool joined() const noexcept { return tickets_ == 4u && pair_.matchesXRecord() && styleOwner_ == 0x15u; }
+    LegacyStyleJoinAdapter(dx_data& data, DRW::Version version, bool resource = true)
+        : data_(data), version_(version), resource_(resource) {}
+    bool joined() const noexcept { return tickets_ == (resource_ ? 5u : 4u)
+        && styleResource_ == resource_ && sameBatch_
+        && pair_.matchesXRecord() && styleOwner_ == 0x15u; }
 private:
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override { return true; }
     bool wantsVerifiedLegacyStyleDictionary() const noexcept override { return true; }
     bool wantsVerifiedLegacyTableStyle() const noexcept override { return true; }
     bool wantsVerifiedLegacyStyleXRecord() const noexcept override { return true; }
+    bool wantsVerifiedLegacyStyleResource() const noexcept override { return resource_; }
     std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override {
         return version_ == DRW::AC1012 ? 0xbau : 0xbcu;
     }
     bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override {
-        return handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
+        return handle == 0x29u || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
             || handle == (version_ == DRW::AC1012 ? 0xbcu : 0xbeu)
             || handle == (version_ == DRW::AC1012 ? 0xbbu : 0xbdu);
     }
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+        if (!batch_) batch_ = ticket.batch();
+        if (!batch_ || batch_ != ticket.batch()) { sameBatch_ = false; return; }
+        if (ticket.kind() == DwgVerifiedTableCandidateKind::StyleRecord) {
+            const auto* model = ticket.styleModel();
+            if (ticket.version() == version_ && ticket.classNumber() == 53u && ticket.handle() == 0x29u
+                && ticket.frame().offset() == ticket.offset() && model && model->handle == ticket.handle()
+                && model->parentHandle == 0x05u && model->xDictHandle == 0x9au
+                && dx_legacy_dwg_wire::standardTextStyle(version_, ticket.frame().body(), *model)) {
+                auto changed = *model;
+                changed.width = 2.0;
+                if (dx_legacy_dwg_wire::standardTextStyle(version_, ticket.frame().body(), changed)) return;
+                try {
+                    for (std::size_t size = 0; size < ticket.frame().body().size(); ++size) {
+                        auto truncated = ticket.frame().body();
+                        truncated.resize(size);
+                        if (dx_legacy_dwg_wire::standardTextStyle(version_, truncated, *model)
+                            || !dx_legacy_dwg_wire::standardTextStyle(version_, ticket.frame().body(), *model)) return;
+                    }
+                } catch (...) { return; }
+                styleResource_ = true;
+                ++tickets_;
+            }
+            return;
+        }
         const auto* raw = ticket.kind() == DwgVerifiedTableCandidateKind::StyleExtensionDictionary
             ? DxIfaceStandardDwgCaptureTestAccess::standardFrame(data_, ticket.handle())
             : DxIfaceStandardDwgCaptureTestAccess::opaqueFrame(data_, ticket.handle());
         if (!raw || ticket.version() != version_) return;
         if (ticket.kind() == DwgVerifiedTableCandidateKind::CellStyleMap) {
-            if (pair_.stageMap(ticket, *raw)) ++tickets_;
+            DwgCellStyleMapAc1018Candidate::Result result;
+            const auto model = DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(ticket, *raw, result);
+            if (model && std::all_of(result.styles.begin(), result.styles.end(),
+                    [](const DwgCellStyleMapAc1018Candidate::Style& style) {
+                        return style.textStyle.target == 0x29u;
+                    }) && pair_.stageMap(ticket, *raw)) ++tickets_;
         } else if (ticket.kind() == DwgVerifiedTableCandidateKind::StyleExtensionDictionary) {
             for (const auto& model : data_.dictionaries)
                 if (model.handle == ticket.handle() && pair_.stageDictionary(ticket, *raw, model)) ++tickets_;
@@ -543,7 +576,10 @@ private:
                 if (model.handle != ticket.handle()) continue;
                 DwgTableStyleAc1018Candidate::Result result;
                 if (DwgTableStyleAc1018Candidate::inspectLegacyFromTicket(ticket, *raw, model, result)
-                    && model.m_name == "Standard" && pair_.stageStyle(ticket, *raw, model)) {
+                    && model.m_name == "Standard"
+                    && std::all_of(result.textStyles.begin(), result.textStyles.end(),
+                        [](std::uint32_t id) { return id == 0x29u; })
+                    && pair_.stageStyle(ticket, *raw, model)) {
                     styleOwner_ = result.owner;
                     ++tickets_;
                 }
@@ -555,9 +591,12 @@ private:
     }
     dx_data& data_;
     DRW::Version version_;
+    bool resource_;
     DwgCellStyleMapAc1018Candidate::LegacyStylePair pair_;
+    std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
     std::uint32_t styleOwner_{0u};
     unsigned tickets_{0u};
+    bool styleResource_{false}, sameBatch_{true};
 };
 
 namespace {
@@ -2029,10 +2068,15 @@ bool legacyTableStyleDictionarySource(const std::string& input) {
     const auto source = bytes(input);
     const auto version = source.compare(0u, 6u, "AC1012") == 0 ? DRW::AC1012 : DRW::AC1014;
     LegacyStyleJoinAdapter reader(data, version);
-    return reader.fileImport(input, &data, false)
-        && reader.joined()
-        && DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(data)
-        && strictOutputRefuses(reader, data);
+    if (!reader.fileImport(input, &data, false)
+        || !reader.joined()
+        || !DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(data)
+        || !strictOutputRefuses(reader, data)) return false;
+    dx_data withoutResource;
+    LegacyStyleJoinAdapter ordinary(withoutResource, version, false);
+    return ordinary.fileImport(input, &withoutResource, false)
+        && ordinary.joined()
+        && DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(withoutResource);
 }
 
 bool checkLegacyMalformed(const std::string& input, const std::string& corrected,
