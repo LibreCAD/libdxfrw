@@ -209,7 +209,9 @@ below is still open, and its linked evidence defines the present boundary.
    instantiates selected translation-only dimensions, including a nested array,
    and allows annotation-only blocks to expand in both import modes. Rotation,
    scaling, reflection, other dimension semantics and producer evidence remain
-   open; unsupported transforms are reported. Qualify the current candidate on
+   open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
+   binds selected delayed loss reports to the source DIMENSION handle. Qualify
+   the current candidate on
    Linux and real Draft GUI; the [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
    is pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
