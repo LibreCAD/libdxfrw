@@ -45,7 +45,8 @@ libdxfrw_la_SOURCES = \
     drw_header.cpp \
     drw_objects.cpp \
     libdwgr.cpp \
-    libdxfrw.cpp
+    libdxfrw.cpp \
+    dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
     drw_entities.cpp
 library_include_HEADERS = \

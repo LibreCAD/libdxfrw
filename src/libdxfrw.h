@@ -389,6 +389,17 @@ public:
     bool inspectDxfEntityMaterialReferences(
         const DxfObjectsWriteView& view,
         const std::vector<DxfEntityMaterialReference>& expected) const noexcept;
+    /** Inspect one default-appearance, planar AC1024 LINE in a staged entity
+     * section. The expected model is borrowed; entity and owner are emitted
+     * output identities. Only printable ASCII layer names without DXF escapes
+     * and no application/XDATA/extension sidecars are admitted. Omitted and
+     * explicit default-valued optional groups are equivalent for this check;
+     * source presence and raw spelling require separate evidence. The check is
+     * synchronous and does not establish source provenance, other records,
+     * graph closure or publication. Call from the active section inspector. */
+    bool inspectDxfPlainLineOutput(const DxfObjectsWriteView& view,
+                                   std::uint32_t entity, std::uint32_t owner,
+                                   const DRW_Line& expected) const noexcept;
     struct DxfHatchOutputLinks {
         std::uint32_t hatch{0u};     //!< Emitted HATCH handle.
         std::uint32_t boundary{0u};  //!< Emitted LWPOLYLINE handle.

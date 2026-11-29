@@ -46,6 +46,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdwgr.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdxfrw.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dxf_line_output.cpp"
 )
 
 set(LIBDXFRW_PRIVATE_HEADERS

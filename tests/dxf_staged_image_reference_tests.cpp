@@ -586,6 +586,97 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
     return input.read(&reader, false) && reader.materials.size() == 2u &&
            reader.materials[0] == 0xB1u && reader.materials[1] == DRW::MaterialByLayer;
 }
+
+bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
+                        dxfRW::DxfCompatibilityProfile profile) {
+    struct Lines : LC3CompatCheck {
+        dxfRW& writer;
+        DRW_Line expected;
+        bool ok = false;
+        explicit Lines(dxfRW& output) : writer(output) {
+            expected.handle = 0x600u;
+            expected.basePoint = {1.25, -2.5, 0};
+            expected.secPoint = {7.0, 11.0, 0};
+        }
+        void writeEntities() override {
+            DRW_Line copy(expected);
+            ok = writer.writeLine(&copy);
+        }
+        bool finalizeDxfWrite() override { return ok; }
+    };
+    dxfRW writer(path.string().c_str());
+    writer.setDxfCompatibilityProfile(profile);
+    Lines adapter(writer);
+    unsigned mode = 0;
+    if (!writer.setDxfEntitySectionsWriteInspector([&](const auto& view, std::string_view section) {
+        if (section == "BLOCKS") return true;
+        if (section != "ENTITIES") return false;
+        const auto* context = writer.getWritingContext();
+        if (!context) return false;
+        const auto it = context->sourceHandleToMintedMap.find(0x600u);
+        if (it == context->sourceHandleToMintedMap.end()) return false;
+        auto expected = adapter.expected;
+        auto owner = static_cast<std::uint32_t>(DRW::DxfModelSpaceBlockRecordHandle);
+        if (mode == 1) expected.basePoint.x += 1;
+        if (mode == 2) ++owner;
+        if (mode == 3) expected.color = 1;
+        if (mode == 9) expected.basePoint.z = 1;
+        if (mode == 10) expected.dataStorageHandle = 1;
+        if (mode == 11) expected.setHasDataStorageBinaryData(true);
+        if (mode == 12) expected.pendingAppIdResolutions.emplace_back();
+        if (mode == 13) expected.setDwgAcDbColorHandle(true, 1);
+        if (mode == 14) expected.dataStorageData.push_back(1);
+        if (mode < 4 || mode >= 9)
+            return writer.inspectDxfPlainLineOutput(view, it->second, owner, expected);
+        std::string changed(view.bytes);
+        const auto outputProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+            ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+        dx_raster_output::Cursor cursor(changed, binary, outputProfile);
+        dx_raster_output::Token token;
+        std::size_t xBegin = 0, xEnd = 0, yBegin = 0, yEnd = 0;
+        while (!cursor.done()) {
+            const auto start = cursor.position();
+            if (!cursor.next(token)) return false;
+            if (token.code == 10 && xEnd == 0u) { xBegin = start; xEnd = cursor.position(); }
+            if (token.code == 20 && xEnd != 0u && yEnd == 0u) { yBegin = start; yEnd = cursor.position(); }
+            if (token.code == 6 && mode == 7) {
+                changed.erase(start, cursor.position() - start);
+                auto altered = view; altered.bytes = changed;
+                return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
+            }
+            if (xEnd && yEnd) break;
+        }
+        if (!xEnd || !yEnd || xEnd != yBegin) return false;
+        if (mode == 4) {
+            if (binary) changed[xBegin + 2u] ^= 1;
+            else {
+                dx_raster_output::Cursor field(std::string_view(changed).substr(xBegin, xEnd - xBegin), false, outputProfile);
+                if (!field.next(token) || token.text.empty()) return false;
+                const auto offset = static_cast<std::size_t>(token.text.data() - changed.data());
+                changed[offset] = changed[offset] == '1' ? '2' : '1';
+            }
+        } else if (mode == 5) {
+            changed.insert(xEnd, changed.substr(xBegin, xEnd - xBegin));
+        } else if (mode == 6) {
+            changed.replace(xBegin, yEnd - xBegin,
+                            changed.substr(yBegin, yEnd - yBegin) + changed.substr(xBegin, xEnd - xBegin));
+        } else if (mode == 8) {
+            changed.insert(xEnd, binary ? std::string("\x1e\x00\x00\x00\x00\x00\x00\x00\xf0\x3f", 10)
+                                        : std::string(" 30\n1.0\n"));
+        } else return false;
+        auto altered = view; altered.bytes = changed;
+        return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
+    })) return false;
+    if (!writer.write(&adapter, DRW::AC1024, binary)) return false;
+    for (mode = 1; mode <= 14; ++mode) {
+        { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
+        const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
+        if (mode == 6 || mode == 7) { if (!accepted) return false; }
+        else if (accepted || read(path) != "sentinel") return false;
+    }
+    mode = 0;
+    return writer.write(&adapter, DRW::AC1024, binary);
+}
 }
 int main() {
     const auto directory = std::filesystem::temp_directory_path() /
@@ -608,6 +699,14 @@ int main() {
             std::cerr << "staged IMAGE polygon limit failed, binary=" << binary << '\n';
             return 1;
         }
+    for (const bool binary : {false, true})
+        for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                                   dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
+            if (!runPlainLineOutput(directory / "plain-line.dxf", binary, profile)) {
+                std::cerr << "staged plain LINE failed, binary=" << binary
+                          << " profile=" << static_cast<int>(profile) << '\n';
+                return 1;
+            }
     for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})
         for (const bool binary : {false, true})
           for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
