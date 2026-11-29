@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`6d8d36ecec9c6df35ec3a6fa57c2fd519e79784fdbb7dbd3fc10cca0cc143edb`
-(790 inputs, calculated in a clean tracked checkout after the additional versioned DWG HEADER callback correction). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`948b136a04d1798bb0007dafde49e102839aa80bf4573e9b1bd58c9b080f81ae`
+(790 inputs, calculated in a clean tracked checkout after adding a bounded R14 CELLSTYLEMAP source observer). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -161,7 +161,7 @@ below is still open, and its linked evidence defines the present boundary.
    graph forms, and additional source classes only with source, role, output and
    independent readback proof. For each admitted profile require physical
    reciprocal-link checks, destination-preserving refusal, corrected retry,
-   and native save/reopen evidence. The [current ownership-pair recheck](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) still refuses R13 at the native merge gate; its R14 incomplete disposition is a raw-only CELLSTYLEMAP attached to a TABLESTYLE extension. Trace that observed R14 graph and compare the existing AC1018 candidate before considering any typed route. Do not regenerate unchanged pairs without
+   and native save/reopen evidence. The [current ownership-pair recheck](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) still refuses R13 at the native merge gate; its R14 incomplete disposition is a raw-only CELLSTYLEMAP attached to a TABLESTYLE extension. The [bounded R14 observer](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) now shares AC1018 field checks and matches the real raw callback. Bind a typed model and reader-private source receipt, then prove the TABLESTYLE, dictionary, resource and output graph before considering typed publication. Do not regenerate unchanged pairs without
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
