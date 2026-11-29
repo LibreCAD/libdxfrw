@@ -1,0 +1,13 @@
+diff --git a/src/objects/table_content.rs b/src/objects/table_content.rs
+index 30a9ede..c0f9b67 100644
+--- a/src/objects/table_content.rs
++++ b/src/objects/table_content.rs
+@@ -367 +367,7 @@ pub(crate) fn read_value(
+-        4 if modern_value => TableValueData::String(utf16_value(c)?),
++        4 if modern_value => {
++            let start = c.position_bits();
++            let text = utf16_value(c)?;
++            let end = c.position_bits();
++            eprintln!("LOCAL_TABLE_VALUE_TRACE start={} end={} text={:?}", start, end, text);
++            TableValueData::String(text)
++        },
