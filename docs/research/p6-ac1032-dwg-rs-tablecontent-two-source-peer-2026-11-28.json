@@ -39,7 +39,10 @@
           "value": "Head",
           "startBit": 550,
           "endBit": 640,
-          "byteLength": 10
+          "byteLength": 10,
+          "flagsStartBit": 530,
+          "unit": 0,
+          "unitEndBit": 642
         },
         {
           "cell": [
@@ -52,13 +55,18 @@
           "value": "x",
           "startBit": 1412,
           "endBit": 1454,
-          "byteLength": 4
+          "byteLength": 4,
+          "flagsStartBit": 1392,
+          "unit": 0,
+          "unitEndBit": 1456
         }
       ],
       "frame": "handle 0x9B, 792 bytes, object-stream offset 20165; peer-located string-stream start bit 1796, end bit 6268; source frame SHA-256 6540feb716bfe1052662d0682220d18242c4b9749edb40e722f50f26a7ae2b65. Bit offsets are relative to the peer extracted object payload.",
       "valueTraceSha256": "8fe0a67835dadfa2fba936d584b12cd301ef227d8157a0af5e52bccedc247c92",
       "physicalSpanCheckSha256": "f856c8de83d8ab20954548571eaa88683222aa570d0ad378a314a7ee10f11b5c",
-      "negativeControl": "Changing the paired DXF TABLECONTENT 0x9B name produces one counted difference and a nonzero exit; restoring the original pair again produces zero differences. Negative log SHA-256 455e914820b897c679a4c96d6cef3749d95e8448e68c99d86fd7f719fd6672a1."
+      "negativeControl": "Changing the paired DXF TABLECONTENT 0x9B name produces one counted difference and a nonzero exit; restoring the original pair again produces zero differences. Negative log SHA-256 455e914820b897c679a4c96d6cef3749d95e8448e68c99d86fd7f719fd6672a1.",
+      "physicalSpanCheckPriorCommit": "6b227dd6d",
+      "physicalSpanCheckFollowup": "The updated local bit checker also verifies selected flags=6, type=4 and unit=0 encodings, independently of the peer primitive decoder. Mutating a flag, payload, or unit bit is rejected, then the original frame succeeds. Tool SHA-256 33592581083959bbe95811ca9ba9b7a1378b7d9f02b8bb4c5a54c22d992fb089; result SHA-256 d85039f16ecfccfb61550776676c6c977851f17477640218b328fd7695de3020."
     },
     {
       "label": "ACadSharp sample attributed to AutoCAD 2025 by peer corpus metadata",
@@ -80,11 +88,11 @@
     ],
     "tracePatch": "tools/research/dwg_rs_tablevalue_trace.patch",
     "tracePatchSha256": "273dc3e42c4c3f967f5725efe16eb40b6934fe8f8ea2b953a37195528937dd80",
-    "instructions": "In a disposable checkout at the pinned peer commit, run its unmodified probe_tablecontent and probe_acad_table examples against each hash-matched pair. Copy the two local Rust probes into its examples directory, apply the zero-context trace patch with git apply --unidiff-zero, and run the value and frame probes on the GeometryHelper pair. Pass that source and extracted scratch frame to the local Python span checker. The instrumentation only logs the cursor around the existing string read. The Python checker also corrupts a candidate byte in memory and verifies a corrected-input retry."
+    "instructions": "In a disposable checkout at the pinned peer commit, run its unmodified probe_tablecontent and probe_acad_table examples against each hash-matched pair. Copy dwg_rs_tablevalue_probe.rs to examples/local_tablevalue_probe.rs and dwg_rs_object_frame_probe.rs to examples/local_object_frame_probe.rs, apply the zero-context trace patch with git apply --unidiff-zero, and run the value and frame probes on the GeometryHelper pair. Pass that source and extracted scratch frame to the local Python span checker. The instrumentation only logs the cursor around the existing string read. The Python checker also corrupts a candidate byte in memory and verifies a corrected-input retry."
   },
   "limits": [
     "These are peer-decoder and paired-DXF comparisons, not independent AutoCAD API-state evidence; the sources, expected DXFs, and decoder policy have shared lineage and have not been audited as fully independent.",
-    "Only two candidate value spans are independently bit-checked here; flags/type, all other fields, string-stream boundary, object extraction, roles, dependencies, target output and native behavior are not independently closed.",
+    "Only two candidate value payloads and their adjacent flags/type/unit bits are independently checked here. Their starting positions and string-stream boundary come from the peer; all other fields, object extraction, roles, dependencies, target output and native behavior are not independently closed.",
     "The embedded TABLE versus standalone object comparisons use file-order pairing; especially where counts differ, reported differences can arise from pairing and must not be assigned semantic meaning without graph proof.",
     "The conflict with authoritative ODA v5.4.1 remains unresolved. Preserve raw/incomplete data and strict output refusal; do not promote a support claim.",
     "No external DWG or DXF fixture or derivative is committed."

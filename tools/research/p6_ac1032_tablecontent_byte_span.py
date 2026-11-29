@@ -31,7 +31,13 @@ def check(frame):
 
     found = []
     for start, end, expected in SPANS:
-        # The candidate BL has a two-bit 01 prefix and one-byte count.
+        # Selected preceding BL flags/type are each 01 + one byte; the next
+        # BL unit has the compact zero selector 10.
+        if (bits(start - 20, 2) != 1 or bits(start - 18, 8) != 6
+                or bits(start - 10, 2) != 1 or bits(start - 8, 8) != 4
+                or bits(end, 2) != 2):
+            raise ValueError("candidate flags, type or unit mismatch")
+        # The candidate BL byte count has a two-bit 01 prefix and one byte.
         if bits(start, 2) != 1:
             raise ValueError("unexpected BL selector")
         count = bits(start + 2, 8)
@@ -40,7 +46,8 @@ def check(frame):
         raw = bytes(bits(start + 10 + i * 8, 8) for i in range(count))
         if raw.decode("utf-16le") != expected + "\0":
             raise ValueError("candidate string mismatch")
-        found.append({"startBit": start, "endBit": end, "payloadBytes": count,
+        found.append({"flagsStartBit": start - 20, "flags": 6, "type": 4,
+                      "startBit": start, "endBit": end, "unit": 0, "payloadBytes": count,
                       "payloadHex": raw.hex(), "text": expected})
     return found
 
@@ -54,14 +61,15 @@ def main():
     if sha256(source) != SOURCE_HASH or sha256(frame) != FRAME_HASH:
         raise ValueError("source or extracted frame hash mismatch")
     spans = check(frame)
-    damaged = bytearray(frame)
-    damaged[70] ^= 0x80  # first candidate payload byte, not a structural prefix
-    try:
-        check(damaged)
-    except (ValueError, UnicodeDecodeError):
-        pass
-    else:
-        raise ValueError("damaged candidate was accepted")
+    for bit in (SPANS[0][0] - 18, SPANS[0][0] + 10, SPANS[0][1]):
+        damaged = bytearray(frame)
+        damaged[bit // 8] ^= 1 << (7 - bit % 8)
+        try:
+            check(damaged)
+        except (ValueError, UnicodeDecodeError):
+            pass
+        else:
+            raise ValueError("damaged candidate was accepted")
     if check(frame) != spans:
         raise ValueError("corrected same-input retry changed")
     print(json.dumps({"ok": True, "sourceSha256": SOURCE_HASH, "frameSha256": FRAME_HASH,
