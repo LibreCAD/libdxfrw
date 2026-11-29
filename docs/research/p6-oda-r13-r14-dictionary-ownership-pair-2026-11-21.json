@@ -366,5 +366,13 @@
       "implementationDigestSha256": "01a4981d83a2c242ce042776730170fd9823048ff8d8c56185fc3d7a97821cf0",
       "validation": "The reader test reverses the staged ticket order before delivery and verifies the same selected R13/R14 pair. Five focused tests pass, log SHA-256 2d7a16acfdec1df06f650169ef0f08b55ae1c6f896bd2a2efca5cb76f08d65df; AddressSanitizer source-pair tests pass, log SHA-256 9f29e97f52b51b34a9d90c8e0d3c65def25eeeef26053acbfdb6ca19ce72b9b7."
     }
+  },
+  "legacyTableStyleObserver20261129": {
+    "codecCommit": "27ee67236",
+    "implementationDigestSha256": "349374dc3e99f13e0ad140f756b24b48ceb6cfc8134844e6028b8d243753be2f",
+    "scope": "The existing selected AC1018 TABLESTYLE observer gains separate bounded AC1012/AC1014 backsave profiles. It verifies legacy frame layout, the one owner reactor, role-3 extension dictionary, three text-style references, selected row fields, and model consistency. Alignment bits are left uninterpreted for legacy frames.",
+    "physicalEvidence": "The independent source bit walk and legacy CRC/adjacent-frame tracer identify TABLESTYLE 5F in the locally authored ODA pair. Both have data end bit 1919 and row spans [290,833), [833,1376), [1376,1919); owner and reactor are 15, xdictionary BA (R13) or BC (R14), and three role-5 text-style handles are 29. R13 body SHA-256 902f22d3c89e56e43093b24e6ff96304473f8b185586f54ec2ffa6a647c0001c; R14 body SHA-256 ea60b24e5ebc460bcaf586fd6a401ff52bb06bdea3fe28bc093147b8bf8c1014.",
+    "validation": "Generated controls check all byte truncations, wrong owner/reactor/extension/style roles, name and color mutations, data-boundary errors, typed mismatch, version isolation and corrected retry. Both actual ODA DWGs yield matching typed and raw TABLESTYLE callbacks; log SHA-256 fbcde91fd32e71c6af6a8878c88cf6c1b09a30ed826b61afa055e228cd7a742a. Focused TABLESTYLE observer and existing AC1018 reader-source tests pass; log SHA-256 3ee5f57c7a957d1bcff88cd6d7e61d95d31cda0d499ca08df6fce0a935404806. AddressSanitizer generated and R13 live controls pass; log SHA-256 90976c2fabed36b3cff9bd74562678313e91473eb34dd470bc421d83f50e91ec.",
+    "limits": "This is selected untrusted raw/typed wire observation. Reader-private ticket binding, TABLESTYLE dictionary membership, complete graph and resources, output and native semantics remain unqualified. No DWG/DXF fixture committed."
   }
 }
