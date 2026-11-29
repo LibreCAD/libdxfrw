@@ -451,5 +451,15 @@
       "The decoder normalizes BLOCK_RECORD name from BLOCK, so delivered name equality is not original source-name proof. LINE geometry and output disposition remain separate.",
       "No DWG or DXF fixtures were committed."
     ]
+  },
+  "consumerExactGroupIntegration20261129": {
+    "consumerCommit": "30cc0c4d",
+    "codecCommit": "4f256141c",
+    "scope": "The selected AC1024 empty-group source gate uses the new capability-gated exact frame verifier; unavailable capability and historical unclassified extra-bit frames refuse.",
+    "validation": "macOS ARM64 system-codec runs: 290 assertions/five cases on the corrected-writer Global source SHA-256 7469582100cba0af6adf96d2297277bc347a078f3ae501d274d13e2a541813ee with exact group accepted; 271 assertions/five cases on the prior ByLayer source SHA-256 b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4 with extra-bit group refused. Both exercise sentinel preservation and retry. Bundled and older-system fallback filter objects compiled.",
+    "limits": [
+      "The exact check covers the selected source frame, not CRC, whole source/output graph closure or native semantics.",
+      "No drawing fixtures were committed."
+    ]
   }
 }
