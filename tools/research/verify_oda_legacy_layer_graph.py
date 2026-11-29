@@ -179,6 +179,36 @@ def byblock_ltype_frame(dwgread, source, model):
             'extension': extension, 'xref': xref, 'name': name}
 
 
+def symbol_control_frame(dwgread, source, model):
+    """Walk selected legacy STYLE/LTYPE control bodies and physical roles."""
+    own, kind = model['handle'][-1], model['type']
+    if kind not in (52, 56):
+        raise ValueError('unsupported symbol control')
+    frame, offset, following = traced_frame(dwgread, source, own, kind)
+    bits = Bits(frame)
+    if bits.bs() != kind or bits.handle(0, own=True)['value'] != own or bits.bs() != 0:
+        raise ValueError('control identity or EED mismatch')
+    end, reactors, count = bits.little(4), bits.bl(), bits.bl()
+    if reactors != 0 or count != 1 or bits.position != end:
+        raise ValueError('control count or body boundary mismatch')
+    owner, extension, member = bits.handle(4, own), bits.handle(3, own), bits.handle(2, own)
+    if owner['role'] != 4 or owner['value'] != 0 or extension['role'] != 3 \
+            or extension['value'] != 0 or member['value'] != model['entries'][0][-1]:
+        raise ValueError('control owner, extension or member mismatch')
+    phantoms = []
+    if kind == 56:
+        phantoms = [bits.handle(3, own), bits.handle(3, own)]
+        # This is observed ODA backsave order; the specification lists the opposite order.
+        if [h['value'] for h in phantoms] != [model['byblock'][-1], model['bylayer'][-1]]:
+            raise ValueError('LTYPE phantom order differs from peer')
+    if len(frame) * 8 - bits.position >= 8:
+        raise ValueError('unaccounted control suffix')
+    return {'handle': own, 'type': kind, 'frameSha256': hashlib.sha256(frame).hexdigest(),
+            'frameOffset': offset, 'frameSize': len(frame), 'crcValid': True,
+            'nextFrame': following, 'bodyEndBit': end, 'owner': owner, 'extension': extension,
+            'member': member, 'phantoms': phantoms}
+
+
 def class_frame(source, classes, selected_type):
     """Walk the complete R13/R14 class section and bind one class record."""
     data = source.read_bytes()

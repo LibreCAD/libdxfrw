@@ -725,6 +725,35 @@ bool legacyByBlockLTypeControl(DRW::Version version) {
     return true;
 }
 
+bool legacySymbolControl(DRW::Version version, bool ltype) {
+    const auto type = ltype ? 56u : 52u;
+    const auto self = ltype ? 0x02u : 0x05u;
+    const auto member = ltype ? 0x26u : 0x29u;
+    dwgBufferW w;
+    w.putObjType(version, type); w.putFixedHandle(0u, 1u, self); w.putBitShort(0u);
+    w.putRawLong32(72u); w.putBitLong(0); w.putBitLong(1);
+    if (writtenBits(w) != 72u) return false;
+    w.putFixedHandle(4u, 0u, 0u); w.putFixedHandle(3u, 0u, 0u);
+    w.putFixedHandle(2u, 1u, member);
+    if (ltype) { w.putFixedHandle(3u, 1u, 0x24u); w.putFixedHandle(3u, 1u, 0x25u); }
+    const auto bytes = w.data();
+    const auto check = [&](const std::vector<std::uint8_t>& source) {
+        return dx_legacy_dwg_wire::symbolControl(version, source, type, self, member,
+                                                 ltype ? 0x24u : 0u, ltype ? 0x25u : 0u);
+    };
+    if (!check(bytes)) return false;
+    for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
+        auto changed = bytes;
+        changed[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (check(changed) || !check(bytes)) return false;
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        const std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + size);
+        if (check(truncated) || !check(bytes)) return false;
+    }
+    return true;
+}
+
 void setNibble(std::vector<std::uint8_t>& bytes, std::size_t start,
                unsigned value) {
     for (unsigned bit = 0u; bit < 4u; ++bit) {
@@ -1651,7 +1680,9 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacyByBlockLTypeControl(DRW::AC1012) || !legacyByBlockLTypeControl(DRW::AC1014)
+    if (!legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
+        || !legacySymbolControl(DRW::AC1014, false) || !legacySymbolControl(DRW::AC1014, true)
+        || !legacyByBlockLTypeControl(DRW::AC1012) || !legacyByBlockLTypeControl(DRW::AC1014)
         || !legacyStandardTextStyleControl(DRW::AC1012) || !legacyStandardTextStyleControl(DRW::AC1014)
         || !legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
         || !xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)

@@ -349,6 +349,30 @@ bool symbolResourcePrefix(Bits& bits, DRW::Version version, std::uint32_t type,
         && bits.shortValue() == 0u && bits.take(1u) == 0u;
 }
 
+// Selected ODA R13/R14 one-member control profiles. LTYPE phantom order is
+// the observed BYBLOCK/BYLAYER order, not a general normative assertion.
+inline bool symbolControl(DRW::Version version, const std::vector<std::uint8_t>& bytes,
+                          std::uint32_t type, std::uint32_t self, std::uint32_t member,
+                          std::uint32_t byBlock = 0u, std::uint32_t byLayer = 0u) noexcept {
+    if (!supported(version) || bytes.empty() || bytes.size() > 4096u
+        || (type != 52u && type != 56u) || !self || !member
+        || self == DRW::NoHandle || member == DRW::NoHandle || self == member
+        || (type == 52u && (byBlock || byLayer))
+        || (type == 56u && (!byBlock || !byLayer || byBlock == DRW::NoHandle
+            || byLayer == DRW::NoHandle || byBlock == byLayer
+            || byBlock == self || byLayer == self || byBlock == member || byLayer == member))) return false;
+    Bits bits{bytes.data(), 0u, static_cast<std::uint32_t>(bytes.size() * 8u)};
+    std::uint32_t end = 0u;
+    if (!frameStart(bits, version, type, self, 0u, [](Bits& source) noexcept {
+            return source.shortValue() == 0u && source.good;
+        }, end) || bits.longValue() != 1u || bits.pos != end
+        || !absoluteReference(bits, 4u, self, 0u) || !absoluteReference(bits, 3u, self, 0u)
+        || !absoluteReference(bits, 2u, self, member)) return false;
+    if (type == 56u && (!absoluteReference(bits, 3u, self, byBlock)
+                        || !absoluteReference(bits, 3u, self, byLayer))) return false;
+    return padding(bits);
+}
+
 // ODA backsave STANDARD STYLE source profile; caller binds its reader ticket,
 // control and extension targets, graph, source identity and output separately.
 inline bool standardTextStyle(DRW::Version version, const std::vector<std::uint8_t>& bytes,

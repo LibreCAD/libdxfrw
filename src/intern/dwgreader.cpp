@@ -8776,7 +8776,14 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           }
         }
       }
-      if (version == DRW::AC1018 &&
+      const auto* tableSink = m_verifiedTableCandidateSink;
+      const bool legacyControlSelected = (version == DRW::AC1012 || version == DRW::AC1014)
+          && tableSink && tableSink->wantsVerifiedTableCandidate(object.handle)
+          && ((descriptor.controlType == DRW::DwgLTypeControlObjectType
+               && tableSink->wantsVerifiedLegacyLTypeResource())
+              || (descriptor.controlType == DRW::DwgStyleControlObjectType
+                  && tableSink->wantsVerifiedLegacyStyleResource()));
+      if ((version == DRW::AC1018 || legacyControlSelected) &&
           (descriptor.controlType == DRW::DwgLTypeControlObjectType ||
            descriptor.controlType == DRW::DwgStyleControlObjectType)) {
         {
@@ -8793,7 +8800,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
               || m_verifiedTableCandidates.size() >= maxVerifiedTableCandidateCount
               || m_verifiedTableCandidateBytes > maxBody
               || !frame.readAt(probe, version, object.loc)
-              || frame.body().size() > maxBody) {
+              || frame.body().size() > maxBody
+              || (legacyControlSelected && frame.body().size() > maxBody - m_verifiedTableCandidateBytes)) {
             m_verifiedTableCandidates.clear();
             m_verifiedTableCandidateBytes = 0u;
             m_verifiedTableCandidateFailed = true;

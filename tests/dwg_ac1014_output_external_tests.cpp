@@ -515,8 +515,9 @@ class LegacyStyleJoinAdapter final : public dx_iface {
 public:
     LegacyStyleJoinAdapter(dx_data& data, DRW::Version version, bool resource = true)
         : data_(data), version_(version), resource_(resource) {}
-    bool joined() const noexcept { return tickets_ == (resource_ ? 6u : 4u)
-        && styleResource_ == resource_ && ltypeResource_ == resource_ && sameBatch_
+    bool joined() const noexcept { return tickets_ == (resource_ ? 8u : 4u)
+        && styleResource_ == resource_ && ltypeResource_ == resource_
+        && styleControl_ == resource_ && ltypeControl_ == resource_ && sameBatch_
         && pair_.matchesXRecord() && styleOwner_ == 0x15u; }
 private:
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override { return true; }
@@ -529,13 +530,28 @@ private:
         return version_ == DRW::AC1012 ? 0xbau : 0xbcu;
     }
     bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override {
-        return handle == 0x24u || handle == 0x29u || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
+        return handle == 0x02u || handle == 0x05u || handle == 0x24u || handle == 0x29u
+            || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
             || handle == (version_ == DRW::AC1012 ? 0xbcu : 0xbeu)
             || handle == (version_ == DRW::AC1012 ? 0xbbu : 0xbdu);
     }
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
         if (!batch_) batch_ = ticket.batch();
         if (!batch_ || batch_ != ticket.batch()) { sameBatch_ = false; return; }
+        if (ticket.kind() == DwgVerifiedTableCandidateKind::StyleControl
+            || ticket.kind() == DwgVerifiedTableCandidateKind::LTypeControl) {
+            const bool ltype = ticket.kind() == DwgVerifiedTableCandidateKind::LTypeControl;
+            const auto type = ltype ? 56u : 52u;
+            const auto self = ltype ? 0x02u : 0x05u;
+            if (ticket.version() == version_ && ticket.classNumber() == type && ticket.handle() == self
+                && ticket.frame().offset() == ticket.offset()
+                && dx_legacy_dwg_wire::symbolControl(version_, ticket.frame().body(), type, self,
+                    ltype ? 0x26u : 0x29u, ltype ? 0x24u : 0u, ltype ? 0x25u : 0u)) {
+                if (ltype) ltypeControl_ = true; else styleControl_ = true;
+                ++tickets_;
+            }
+            return;
+        }
         if (ticket.kind() == DwgVerifiedTableCandidateKind::LTypeRecord) {
             const auto* model = ticket.ltypeModel();
             if (ticket.version() == version_ && ticket.classNumber() == 57u && ticket.handle() == 0x24u
@@ -613,7 +629,8 @@ private:
     std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
     std::uint32_t styleOwner_{0u};
     unsigned tickets_{0u};
-    bool styleResource_{false}, ltypeResource_{false}, sameBatch_{true};
+    bool styleResource_{false}, ltypeResource_{false};
+    bool styleControl_{false}, ltypeControl_{false}, sameBatch_{true};
 };
 
 namespace {
