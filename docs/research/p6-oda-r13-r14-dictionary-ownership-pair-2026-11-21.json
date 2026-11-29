@@ -360,6 +360,11 @@
     "implementationDigestSha256": "117a69dc3e291d1d99747a0284f7b4ed8c1f1920ec06dacc4a1f2198ad01899d",
     "scope": "A private provisional pair joins one selected R13/R14 TABLESTYLE extension dictionary and CELLSTYLEMAP from the same reader delivery. Each stage independently verifies its ticket, raw source and typed candidate; the pair checks version, source space, distinct offsets/ordinals, dictionary entry to map and reciprocal map owner, and caller-selected numeric TABLESTYLE and XRECORD handles.",
     "validation": "From-scratch generated CRC-framed R13/R14 controls exercise both ticket delivery orders, cross-read mixing, duplicate staging, wrong expected targets, allocation failure, reset and corrected retry. The actual selected ODA-produced R13/R14 files also join the two reader tickets; live log SHA-256 08979ae46570231a3ef4b376d01bdb3d743e037cceca17ab816c8f539739648c. Five focused ticket and observer tests pass; log SHA-256 46a984370321a381123c31ebb133057825ca6c6ccf256f0678ec7b017284cc63. A separate AddressSanitizer run checks generated and live R13 controls; log SHA-256 79cdcef68fd3cfcb8d9bb8a30c7897f0cf976e066e0827302c1383bb9d57e244.",
-    "limits": "This binds only the two nodes and their reciprocal numeric edge within one reader delivery. The caller-selected TABLESTYLE and XRECORD handles are not yet authenticated target identities; STYLE/LTYPE dependencies, output, complete source and native semantics remain open. No fixture was committed."
+    "limits": "This binds only the two nodes and their reciprocal numeric edge within one reader delivery. The caller-selected TABLESTYLE and XRECORD handles are not yet authenticated target identities; STYLE/LTYPE dependencies, output, complete source and native semantics remain open. No fixture was committed.",
+    "deliveryOrderFollowup": {
+      "codecCommit": "85ae2350b",
+      "implementationDigestSha256": "01a4981d83a2c242ce042776730170fd9823048ff8d8c56185fc3d7a97821cf0",
+      "validation": "The reader test reverses the staged ticket order before delivery and verifies the same selected R13/R14 pair. Five focused tests pass, log SHA-256 2d7a16acfdec1df06f650169ef0f08b55ae1c6f896bd2a2efca5cb76f08d65df; AddressSanitizer source-pair tests pass, log SHA-256 9f29e97f52b51b34a9d90c8e0d3c65def25eeeef26053acbfdb6ca19ce72b9b7."
+    }
   }
 }
