@@ -42,7 +42,7 @@ static bool graph(const dx_data& d){if(!d.hasNamedObjectDictionary||d.materials.
 
 // Locally authored AC1024/AC1027/AC1032 default-material carriers. No drawing fixture is
 // stored in the repository; the ambiguous second group 73 stays opaque.
-static bool defaultSource(const std::filesystem::path& path, bool binary, bool collision, DRW::Version version, bool multiPlot=false, const char* xrecordReactor=nullptr, bool wideGraph=false, const char* extraWideReference=nullptr, bool duplicateLayerHandle=false, unsigned extraWide=0u, bool sharedRecord=false, unsigned crossReference=0u, int sharedReferenceCode=340, unsigned extraSelectedPointers=0u, const char* description="", const char* payload="payload", double factor=0.5) {
+static bool defaultSource(const std::filesystem::path& path, bool binary, bool collision, DRW::Version version, bool multiPlot=false, const char* xrecordReactor=nullptr, bool wideGraph=false, const char* extraWideReference=nullptr, bool duplicateLayerHandle=false, unsigned extraWide=0u, bool sharedRecord=false, unsigned crossReference=0u, int sharedReferenceCode=340, unsigned extraSelectedPointers=0u, const char* description="", const char* payload="payload", double factor=0.5, bool line=false) {
  std::ofstream f(path,std::ios::binary|std::ios::trunc);
  if(binary)f<<"AutoCAD Binary DXF\r\n"<<char(26)<<'\0';
  std::unique_ptr<dxfWriter> w=binary?std::unique_ptr<dxfWriter>(new dxfWriterBinary(&f)):std::unique_ptr<dxfWriter>(new dxfWriterAscii(&f));
@@ -68,7 +68,12 @@ static bool defaultSource(const std::filesystem::path& path, bool binary, bool c
  if(multiPlot&&(!s(0,"LAYER")||!s(5,duplicateLayerHandle?"90":"91")||!s(330,"2")||!s(100,"AcDbSymbolTableRecord")
     ||!s(100,"AcDbLayerTableRecord")||!s(2,"0")||!h(70,0)||!h(62,7)
     ||!s(6,"CONTINUOUS")||!s(347,blockHandle)||!s(390,"71")))return false;
- if(!s(0,"ENDTAB")||!s(0,"ENDSEC")||!s(0,"SECTION")||!s(2,"OBJECTS")
+ if(!s(0,"ENDTAB")||!s(0,"ENDSEC"))return false;
+ if(line&&(!s(0,"SECTION")||!s(2,"ENTITIES")||!s(0,"LINE")||!s(5,"91")
+    ||!s(100,"AcDbEntity")||!s(8,"RAWTEST")||!s(347,blockHandle)||!s(100,"AcDbLine")
+    ||!d(10,2)||!d(20,3)||!d(30,5)||!d(11,7)||!d(21,11)||!d(31,13)
+    ||!s(0,"ENDSEC")))return false;
+ if(!s(0,"SECTION")||!s(2,"OBJECTS")
     ||!s(0,"DICTIONARY")||!s(5,"C")||!s(330,"0")||!s(100,"AcDbDictionary")
     ||!h(280,0)||!h(281,1)||(multiPlot&&(!s(3,"ACAD_GROUP")||!s(350,"D")))
     ||!s(3,"ACAD_MATERIAL")||!s(350,"67")
@@ -131,8 +136,8 @@ static bool defaultGraph(const dx_data& data, DRW::Version version) {
  return true;
 }
 
-static bool defaultRoundTrip(const std::filesystem::path& in,const std::filesystem::path& out,bool binary,bool collision,DRW::Version version) {
- if(!defaultSource(in,binary,collision,version))return false;
+static bool defaultRoundTrip(const std::filesystem::path& in,const std::filesystem::path& out,bool binary,bool collision,DRW::Version version,bool line=false) {
+ if(!defaultSource(in,binary,collision,version,false,nullptr,false,nullptr,false,0u,false,0u,340,0u,"","payload",0.5,line))return false;
  dx_data data;Exporter io;
  if(!io.fileImport(in.string(),&data,false)||!defaultGraph(data,version))return false;
  std::uint32_t sourceControl=0u,sourceDictionary=0u;
@@ -149,13 +154,27 @@ static bool defaultRoundTrip(const std::filesystem::path& in,const std::filesyst
       [&](const auto& item){return item.handle==header&&item.m_name=="ByBlock";});
   const auto layer=std::find_if(check.layers.begin(),check.layers.end(),
       [](const auto& item){return item.name=="RAWTEST";});
-  return material!=check.materials.end()&&layer!=check.layers.end()
-      &&layer->getDxfMaterialHandle(layerHandle,layerPresent)&&layerPresent&&layerHandle==header;
+  if(material==check.materials.end()||layer==check.layers.end()
+      ||!layer->getDxfMaterialHandle(layerHandle,layerPresent)||!layerPresent||layerHandle!=header)return false;
+  if(line){
+   if(!check.mBlock||check.mBlock->ent.size()!=1u)return false;
+   const auto* entity=dynamic_cast<const DRW_Line*>(check.mBlock->ent.front());
+   if(!entity||entity->material!=header||entity->basePoint.x!=2||entity->basePoint.y!=3
+      ||entity->basePoint.z!=5||entity->secPoint.x!=7||entity->secPoint.y!=11||entity->secPoint.z!=13)return false;
+  }
+  return true;
  };
  if(!write()||!verify())return false;
  const auto reject=[&](const std::function<void()>& mutate,const std::function<void()>& restore){
   std::ofstream(out,std::ios::binary|std::ios::trunc)<<"sentinel";mutate();
   const bool refused=!write();restore();return refused&&bytes(out)=="sentinel"&&write()&&verify();};
+ if(line){
+  if(!data.mBlock||data.mBlock->ent.size()!=1u)return false;
+  auto* entity=dynamic_cast<DRW_Line*>(data.mBlock->ent.front());
+  if(!entity)return false;
+  const auto sourceMaterial=entity->material;
+  if(!reject([&](){entity->material=0x123456u;},[&](){entity->material=sourceMaterial;}))return false;
+ }
  auto& raw=data.rawMaterialObjects.front();const auto original=raw;
  if(!dxfMaterial::hasEzdxfDefaultShape(raw.groups))return false;
  {auto bad=raw.groups;bad[dxfMaterial::ezdxfDefaultPrefixSize]=DRW_Variant(73,2);
@@ -905,6 +924,8 @@ int main(int argc,char**argv){
  if(argc==1)for(bool binary:{false,true})for(bool collision:{false,true})
   for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032})
    if(!defaultRoundTrip(in,out,binary,collision,version))return 33;
+ if(argc==1)for(bool binary:{false,true})for(bool collision:{false,true})
+  if(!defaultRoundTrip(in,out,binary,collision,DRW::AC1032,true))return 145;
  if(argc==1)for(bool binary:{false,true})
   if(!defaultUnsafeTranscode(in,out,binary))return 43;
  if(argc==1)for(bool binary:{false,true})
