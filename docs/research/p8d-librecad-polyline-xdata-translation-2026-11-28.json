@@ -172,6 +172,15 @@
       "red": "The original ARC test failed 15 of 42 assertions (log SHA-256 8d5723626ee5803235aba48923e92f9cf478be4e326333bd60ce7350af14f3e0). A geometry-helper prototype then failed 2 of 7 subclass dispatch assertions (log SHA-256 b4de873aa9d92ee6d31b2e6fe4206a13de085c2f36c65dfab23d6a1ed24fce49).",
       "green": "The final combined focused suite passed 476 assertions in fifteen cases (log SHA-256 c95c5048ab4ab5e9eea402f2ebe41a3a44a704682c425f28abe4aa5fcc115596). It checks full and partial stretch, copy isolation, negative nonuniform geometry, virtual dispatch for one and two internal mirrors, exception recovery and a later explicit mirror.",
       "limits": "No native ARC save/reopen, nonuniform/negative/zero scale XDATA, grip edits, nested containers, nonplanar geometry or excluded scalar profile is qualified."
+    },
+    "solidAndStretchDispatch": {
+      "consumerHead": "d3b05959",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "SOLID edit methods retained stale XDATA. Earlier fully-contained POINT, CIRCLE, SOLID, ARC and POLYLINE stretch fixes bypassed a subclass virtual move override; POINT also used its position instead of the original bounds condition.",
+      "change": "Apply the shared XDATA helpers to SOLID edits, keeping its existing fully-contained-only stretch geometry behavior. A shared scoped helper applies windowed XDATA, invokes virtual move, suppresses only duplicate translation for that entity, restores scoped state and restores the sidecar on an exception. POLYLINE full stretch uses that helper without moving cached endpoints twice; POINT retains the original bounds test.",
+      "red": "SOLID failed 14 of 32 assertions before the fix (SHA-256 70b04db6abfa831796b6c1a535aa00ff8bf83460afa243da6c29b094c40850ab). The original dispatch test failed 7 of 22 assertions (SHA-256 885992b5890ea591afb3f7ee48d25e9f21296b1d525101517c11d8e5ce9b2785). The custom POINT-bounds control then exposed two additional failures (SHA-256 9be1ac0aa1206ac4b8f1da018ff9382440cb5ba23d3af17acd2aa714994ea76a).",
+      "green": "The final combined suite passed 545 assertions in seventeen cases (SHA-256 a45621dc8a77a09daa7301ecfeec4d4b6ecaf425a6e61acbb7827f871666534f), including five subclass overrides, nested scope restoration, exception-sidecar recovery, custom POINT bounds, clone isolation and SOLID partial-window no-op.",
+      "limits": "Restoring the sidecar on a throwing move does not guarantee rollback of arbitrary subclass geometry. No native SOLID save/reopen, partial SOLID geometry support, nested-container qualification, nonplanar geometry or excluded scalar profile is claimed."
     }
   },
   "limits": [
