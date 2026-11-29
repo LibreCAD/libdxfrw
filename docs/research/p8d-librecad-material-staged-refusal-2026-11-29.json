@@ -61,5 +61,15 @@
     "logSha256": "6dc828af869f184797b299feb49d6d0b90e94bb19a1d782fde4e8e7e4d2e22f6",
     "observed": "Final inventory checks source-to-output identity and owner for LINE, material dictionary, three materials, plot dictionary and placeholder; wrong owner/type/source, nonidentity material remap, destination preservation and retries are covered. Final publication remains refused.",
     "limits": "Root/group source bindings and nonidentity named-dictionary binding remain unqualified."
+  },
+  "rootGroupFollowup": {
+    "consumerCommit": "8aabdf07b9a9c182c5be9d02731d502aae35acee",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 492,
+    "cases": 1,
+    "logSha256": "2a4fa168f19fe30228977ba7b9428b25a1a0a206882ff04bf27c419857a0552f",
+    "observed": "Source root/group registration and final identity checks plus nonidentity named-dictionary remap, collision refusal, destination preservation and retry pass in ASCII/Binary controls. Root zero-owner is independently checked by the staged inspector because inventory owner zero is a wildcard.",
+    "limits": "Real consumer output remains refused; source field completeness, full graph closure and LTYPE semantics remain open."
   }
 }
