@@ -109,10 +109,21 @@
       "red": "The focused regression failed 9 of 31 assertions before the change, including outside metadata, cached endpoint coordinates and partial metadata; log SHA-256 5e68d2f5cb1cb8289a9aff9f77b3acad46caa00815eede2c3a28f5be7bfb1f2d.",
       "green": "The angle-header and translation, rotation, mirror and stretch cases pass 142 assertions in six tests, including reversed corners, boundary and outside points, zero offset, corrected retry, clone isolation, and actual segment versus cached endpoint agreement; log SHA-256 cfd93f17d9ec49ae02894fc502e439b988bedc3edea4f0d64e00a01b0b7dfb43.",
       "limits": "No native stretch save/reopen, other entity type, numeric extreme or complete drawing qualification is claimed."
+    },
+    "scale": {
+      "consumerHead": "02adab39",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "Polyline scaling left 1011 positions and 1012 displacements, as well as 1041 distances and 1042 factors, unchanged.",
+      "change": "The shared copy-on-write helper scales 1011 positions about the selected XY center and 1012 displacements about the origin; 1013 direction and Z are unchanged. It scales finite nonnegative 1041/1042 values only for positive uniform XY factors. The current unhandled scalar cases remain unchanged and may therefore be stale.",
+      "redCoordinates": "The coordinate regression failed 6 of 22 assertions before the change; log SHA-256 311b71b121faeac4cc92168cda472de199f70101183dadc8d0a5d1f568a71fb9.",
+      "redScalars": "The positive-uniform scalar regression failed 4 of 15 assertions after the coordinate change but before the scalar change; log SHA-256 561c4af011f18a425ad765f0dad35b56802dbbf9ed1055e5f194f5996728f64a.",
+      "green": "The combined angle and XDATA suite passes 188 assertions across eight tests, covering nonuniform and reflected coordinate factors, inverse retry, positive uniform scalar factors, malformed and negative values, and source/sibling isolation; log SHA-256 e88e344a832046c37217017219ad3cb5159769b07d709695ec86135f44aaac0e.",
+      "peer": "An ezdxf 1.4.5 Matrix44 independently agrees with both selected coordinate examples; receipt SHA-256 d31793d79f82efbe387f6d4437a7289499279e2b9162f5ed146bfb779906e893. Its XDATA transform scales the selected nonnegative scalar examples under (2,2,2) and (2,2,1); receipt SHA-256 cdf35e8f428bdb96a5209b4caf0ae726cb908cafa26bb58eb7293f301585285b. The peer documents its scalar routine as suitable for uniform scaling; the XY-only observation does not establish native semantics.",
+      "limits": "No native scale save/reopen, nonuniform/zero/negative-factor scalar semantics, negative or nonfinite scalar semantics, numeric extremes, other entity types or whole-file support is claimed."
     }
   },
   "limits": [
-    "Polyline translation, rotation, mirroring and stretch are covered only as described. Other entity types and scale, unusual axes/windows, numeric extremes, native mirror/stretch save/reopen and post-fix native angle-direction checks require separate work.",
+    "Polyline translation, rotation, mirroring, stretch and scaling are covered only as described. Other entity types; native angle, mirror, stretch and scale save/reopen; unhandled scale scalars; unusual axes/windows and numeric extremes require separate work.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
     "No drawing fixture is committed."
   ]

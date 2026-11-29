@@ -46,5 +46,13 @@
     "Neither sample supplies the organic failed-entity condition for P6-F.",
     "The issue attachment and its issue report do not independently identify the DWG producer or prove semantic validity.",
     "No native open, DXF output, or whole-file preservation is claimed."
-  ]
+  ],
+  "sameVersionFollowup": {
+    "operation": "dwg2dxf input.dwg -y -v2000 scratch-output.dxf",
+    "result": "Both AC1015 inputs again read successfully with zero parser failures, but output preparation refused strict-complete conversion after reporting partial observed semantic coverage and one skipped AcDbCellStyleMap/CELLSTYLEMAP instance per input. No successful same-version DXF output is claimed.",
+    "logSha256": [
+      "1ad493a59920357b580dd2cd40f6fe955e2f5e6f109b4c786bef07195429e739",
+      "98c32ca85279de1aeeff9f69fb577eb0390fac5af7fa3bb3cce495c8719c1b7c"
+    ]
+  }
 }
