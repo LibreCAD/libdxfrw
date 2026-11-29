@@ -134,6 +134,7 @@
       "binarySourceSha256": "3f3ea451c50146e6aea4c1dac6f2640240f8703759ce0efcfb8943a6cb6a1dce",
       "binaryOutputSha256": "0334dbbc78d6be02a5a2d896f21bd32d21dbb7ec829504fe290609bcdbd16fd0"
     },
-    "limits": "This is a locally generated selected graph with no entity geometry, not the broader ezdxf source that still refuses LibreCAD save. ezdxf may synthesize absent standard objects while loading; comparisons target the physical material tags and selected graph only. Native material semantics, other producers and whole-drawing support remain unqualified. No drawing fixture committed."
+    "limits": "This is a locally generated selected graph with no entity geometry, not the broader ezdxf source that still refuses LibreCAD save. ezdxf may synthesize absent standard objects while loading; comparisons target the physical material tags and selected graph only. Native material semantics, other producers and whole-drawing support remain unqualified. No drawing fixture committed.",
+    "consumerCompatibility": "LibreCAD PR #3289 head adca4b8354e48419d6ee4a2a683e595231b83d8e, relinked to the current codec archive, passes 16,051 assertions in 100 selected DIMSTYLE, linetype, UNDERLAY and system-codec MATERIAL cases (log SHA-256 733a01b75b2f944ec47108c675e6ed78a0cb71851b36915187434adeab842621). The lc3_compat_check compilation, 3D consumer self-test and generated ACIS allocation rollback/retry test pass (CTest log SHA-256 5596a681cb72192e891b02191a1ea81714fb6af7ffde94f69d7e42c86b56504a). These focused checks do not establish broad LibreCAD_3 or ACIS interoperability."
   }
 }
