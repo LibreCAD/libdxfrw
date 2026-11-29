@@ -43,7 +43,7 @@ public:
     bool writeDouble(int code, double value) override { groups.emplace_back(code, value); return true; }
     bool writeBool(int code, bool value) override { return writeInt16(code, value ? 1 : 0); }
 };
-// Bounded AC1024/AC1027 raw-only default shape. The second group 73 has no assigned
+// Bounded AC1024/AC1027/AC1032 raw-only default shape. The second group 73 has no assigned
 // typed meaning; the complete source must remain opaque and unchanged.
 constexpr int ezdxfDefaultCodes[] = {5,102,330,102,330,100,1,2,70,40,
     71,41,91,42,72,3,73,74,75,44,73,45,46,77,4,78,79,170,

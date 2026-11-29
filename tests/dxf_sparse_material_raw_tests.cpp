@@ -207,7 +207,7 @@ bool ezdxfDefaultSource(const std::filesystem::path& path,bool binary,int mode,c
  const auto h=[&](int c,int v){return w->writeInt16(c,v);};
  const auto i=[&](int c,int v){return w->writeInt32(c,v);};
  const auto d=[&](int c,double v){return w->writeDouble(c,v);};
- if(!s(0,"SECTION")||!s(2,"HEADER")||!s(9,"$ACADVER")||!s(1,mode==4?"AC1018":mode==10?"AC1032":version)||!s(0,"ENDSEC")
+ if(!s(0,"SECTION")||!s(2,"HEADER")||!s(9,"$ACADVER")||!s(1,mode==4?"AC1018":mode==10?"AC1021":version)||!s(0,"ENDSEC")
   ||!s(0,"SECTION")||!s(2,"OBJECTS")||!s(0,"MATERIAL")||!s(5,handle)
   ||!s(102,"{ACAD_REACTORS")||!s(330,"E")||!s(102,"}")||!s(330,mode==5?"D":"E")
   ||!s(100,"AcDbMaterial")||!s(1,mode==6?"Other":mode==8?"ByLayer":mode==9?"Global":"ByBlock")||!s(2,"")||!h(70,0)||!d(40,1)
@@ -430,11 +430,12 @@ int main(){
    Reader retry;if(!input.read(&retry,false)||retry.materials.size()!=1u||retry.raw.size()!=1u)return 141;
   }
  }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027}){
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032}){
   const auto inputPath=dir/(binary?"ezdxf-binary.dxf":"ezdxf-ascii.dxf");
   const auto inputName=inputPath.string();dxfRW input(inputName.c_str());Reader sink;
   for(int mode:{1,2,3,4,5,6,10,7,8,9,0}){
-   if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",version==DRW::AC1024?"AC1024":"AC1027"))return 45;
+   const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
+   if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",versionName))return 45;
    sink.materials.clear();sink.raw.clear();const bool ok=input.read(&sink,false);
    if((mode>=1&&mode<=6)||mode==10){if(ok||!sink.materials.empty()||!sink.raw.empty())return 46;continue;}
    if(!ok||sink.materials.size()!=1u||sink.raw.size()!=1u
