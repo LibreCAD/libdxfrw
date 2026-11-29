@@ -5485,6 +5485,104 @@ bool dxfRW::inspectDxfImageOutputObjects(
     }
 }
 
+namespace {
+bool inspectUnderlayLinks(const dxfRW::DxfObjectsWriteView& view,
+                         const std::vector<dxfRW::DxfUnderlayOutputLink>& expected,
+                         bool definitions) {
+    const auto profile = view.compatibilityProfile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+        ? dx_raster_output::Profile::StandaloneSafe
+        : view.compatibilityProfile == dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
+            ? dx_raster_output::Profile::LibreCadMasterLegacy : dx_raster_output::Profile::Invalid;
+    if (!dx_raster_output::valid(profile) || expected.size() > 4096u ||
+        view.bytes.size() > 256u * 1024u * 1024u) return false;
+    std::map<std::uint32_t, const dxfRW::DxfUnderlayOutputLink*> selected;
+    const auto literal = [](const std::string& s) {
+        return s.size() <= 4096u && std::all_of(s.begin(), s.end(), [](unsigned char c) {
+            return c >= 32u && c < 127u && c != '\\' && c != '^';
+        });
+    };
+    for (const auto& e : expected) {
+        if (!e.handle || e.handle == DRW::NoHandle || !e.target || e.target == DRW::NoHandle ||
+            e.kind < 0 || e.kind > 2 || (e.kind != 2 && view.version < DRW::AC1024) ||
+            (!definitions && e.scalarFields) ||
+            (e.scalarFields && (static_cast<int>(e.scalarFields->kind) != e.kind ||
+              e.scalarFields->filename.empty() || !literal(e.scalarFields->filename) ||
+              !literal(e.scalarFields->sheetName))) || !selected.emplace(e.handle, &e).second)
+            return false;
+    }
+    std::set<std::uint32_t> seen;
+    return dx_raster_output::inspect(view.bytes, view.binary,
+        [&](std::string_view name, std::uint32_t handle, std::string_view body) {
+            int kind = -1;
+            if (name == (definitions ? "PDFDEFINITION" : "PDFUNDERLAY")) kind = 0;
+            else if (name == (definitions ? "DGNDEFINITION" : "DGNUNDERLAY")) kind = 1;
+            else if (name == (definitions ? "DWFDEFINITION" : "DWFUNDERLAY")) kind = 2;
+            if (kind < 0) return true;
+            const auto item = selected.find(handle);
+            if (item == selected.end() || item->second->kind != kind ||
+                !seen.insert(handle).second) return false;
+            dx_raster_output::Cursor cursor(body, view.binary, profile);
+            dx_raster_output::Token token;
+            unsigned depth = 0, self = 0, owner = 0, link = 0, subclass = 0, path = 0, sheet = 0;
+            bool typed = false, xdata = false;
+            while (!cursor.done()) {
+                if (!cursor.next(token)) return false;
+                if (!depth && token.code == 1001) xdata = true;
+                if (xdata) continue;
+                if (token.code == 102) {
+                    if (!token.text.empty() && token.text.front() == '{') {
+                        if (++depth > 64u) return false;
+                    } else if (token.text == "}" && depth) --depth;
+                    else return false;
+                } else if (!depth && token.code == 100) {
+                    typed = token.text == (definitions ? "AcDbUnderlayDefinition" : "AcDbUnderlayReference");
+                    if (typed && ++subclass != 1u) return false;
+                } else if (!depth && token.code == 5) {
+                    std::uint32_t value = 0;
+                    if (subclass || ++self != 1u || !dx_raster_output::integer(token.text, value, 16) ||
+                        value != handle) return false;
+                } else if (!depth && token.code == 330) {
+                    std::uint32_t value = 0;
+                    if (typed || ++owner != 1u || !dx_raster_output::integer(token.text, value, 16) ||
+                        !value || (definitions && value != item->second->target)) return false;
+                } else if (!depth && !definitions && token.code == 340) {
+                    std::uint32_t value = 0;
+                    if (!typed || ++link != 1u || !dx_raster_output::integer(token.text, value, 16) ||
+                        value != item->second->target) return false;
+                } else if (!depth && typed && definitions && item->second->scalarFields && token.code == 1) {
+                    if (++path != 1u || token.text != item->second->scalarFields->filename) return false;
+                } else if (!depth && typed && definitions && item->second->scalarFields && token.code == 2) {
+                    if (++sheet != 1u || token.text != item->second->scalarFields->sheetName) return false;
+                }
+            }
+            // For entities the target is group 340; their owner is not checked here.
+            return depth == 0 && self == 1u && owner == 1u && subclass == 1u &&
+                (definitions ? owner == 1u && (!item->second->scalarFields || (path == 1u && sheet == 1u))
+                             : link == 1u);
+        }, profile) && seen.size() == selected.size();
+}
+}
+
+bool dxfRW::inspectDxfUnderlayOutputReferences(
+        const DxfObjectsWriteView& view, const std::vector<DxfUnderlayOutputLink>& expected) const noexcept {
+    if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer || m_writeError ||
+        writer->hasWriteError() || view.version != version || version < DRW::AC1021 ||
+        view.binary != binFile || view.compatibilityProfile !=
+            (writer->classifierProfile() == DxfClassifierProfile::StandaloneSafe
+                ? DxfCompatibilityProfile::StandaloneSafe : DxfCompatibilityProfile::LibreCadMasterLegacy)) return false;
+    try { return inspectUnderlayLinks(view, expected, false); } catch (...) { return false; }
+}
+
+bool dxfRW::inspectDxfUnderlayOutputDefinitions(
+        const DxfObjectsWriteView& view, const std::vector<DxfUnderlayOutputLink>& expected) const noexcept {
+    if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer || m_writeError ||
+        writer->hasWriteError() || view.version != version || version < DRW::AC1021 ||
+        view.binary != binFile || view.compatibilityProfile !=
+            (writer->classifierProfile() == DxfClassifierProfile::StandaloneSafe
+                ? DxfCompatibilityProfile::StandaloneSafe : DxfCompatibilityProfile::LibreCadMasterLegacy)) return false;
+    try { return inspectUnderlayLinks(view, expected, true); } catch (...) { return false; }
+}
+
 bool dxfRW::setDxfStagedOutputAuthentication(bool enabled) {
     if (!preflightDxfSetup() || m_wholeOperationActive || writer != nullptr)
         return failDxfWrite();

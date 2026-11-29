@@ -126,6 +126,7 @@ public:
 #define LIBDXFRW_HAS_DXF_STAGED_ROOT_ENTRY_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_REFERENCE_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_OBJECT_INSPECTOR 1
+#define LIBDXFRW_HAS_DXF_STAGED_UNDERLAY_LINK_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_DEFINITION_SCALAR_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_ENTITY_SCALAR_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_POLYGON_INSPECTOR 1
@@ -454,6 +455,26 @@ public:
         const DxfObjectsWriteView& view,
         const std::vector<DxfImageDefinitionOutputLinks>& definitions,
         const std::vector<DxfImageReactorOutputLinks>& reactors) const noexcept;
+    struct DxfUnderlayOutputLink {
+        std::uint32_t handle{0u};
+        std::uint32_t target{0u}; // entity's definition, or definition's owner
+        int kind{0}; // DRW_Underlay::Kind / DRW_UnderlayDefinition::Kind
+        // For definitions only: optional literal ASCII filename/sheet checks.
+        const DRW_UnderlayDefinition* scalarFields{nullptr};
+    };
+    /** Inspect all UNDERLAY entity definition references in an active BLOCKS
+     * or ENTITIES view. Identities and targets are output handles. It requires
+     * an owner but does not verify its identity, coordinates, source provenance
+     * or publication. */
+    bool inspectDxfUnderlayOutputReferences(
+        const DxfObjectsWriteView& view,
+        const std::vector<DxfUnderlayOutputLink>& expected) const noexcept;
+    /** Inspect all UNDERLAY definitions in an active OBJECTS view, including
+     * owner and kind. If scalarFields is supplied, verify its literal ASCII
+     * path and sheet too. Dictionary membership requires a separate check. */
+    bool inspectDxfUnderlayOutputDefinitions(
+        const DxfObjectsWriteView& view,
+        const std::vector<DxfUnderlayOutputLink>& expected) const noexcept;
     /**
      * Opt in to post-append verification of every generated DXF section body
      * against the transaction's staged file, including CLASSES. The final
