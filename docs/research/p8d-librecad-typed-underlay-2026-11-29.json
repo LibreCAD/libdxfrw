@@ -26,5 +26,13 @@
     "bundledCodec": "2,525 assertions across seven cases; PDF/DGN/DWF block records covered by the class matrix. Log SHA-256 2a2da6f0dc1ee0f1392e7a6f1d537faff529868892848bc41a6668afd04710b5.",
     "independent": "ezdxf 1.4.4 checked nine typed and nine raw generated AC1032 ASCII mixed model/block drawings for owning block records, shared definition and root dictionary membership, with zero audit errors or fixes. Receipt SHA-256 d6cd678caa1e195ec1c8d6b414a3d225db945c1c82b951a11dab36614a22baba (typed), 668073673f632b50792a216f0b9c036b3378fae2549a842b53fa2d58a64f97af (raw).",
     "limits": "Generated output controls do not establish native rendering, external producer DWG semantics or unsupported graph profiles; no external or generated drawing is committed."
+  },
+  "versionFollowup": {
+    "consumerCommit": "5c332d22",
+    "finding": "The typed graph preflight checked minimum output version but did not reject a known mismatched DWG source version.",
+    "change": "Refuse typed graph replay when a recorded DWG source version differs from the selected DXF version; unknown source version retains its existing generated-control path.",
+    "validation": "1,308 assertions across two focused cases, including mismatched-source refusal, destination preservation, corrected same-writer retry and matching-version 2007 DWF, 2010 PDF and 2013 PDF output. Log SHA-256 b37935c4eb7a226a11dcf0ee416c1ff4a01a9d9c6c18b04a229dfc928d56e3af.",
+    "independent": "ezdxf 1.4.4 checked 27 generated ASCII outputs for version, type, reference, definition, dictionary, selected fields and clean audits. Receipt SHA-256 243ee19a913e1a5ca4f5dff83df4bfc1b36101ced46e58dde156c50f5b40eef2.",
+    "limits": "Source-version metadata was set in generated controls; no physical DWG source or native semantic qualification is implied."
   }
 }
