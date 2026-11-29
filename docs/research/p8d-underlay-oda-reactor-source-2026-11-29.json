@@ -428,5 +428,17 @@
       "The codec tested predates later proxy and inventory changes.",
       "No fixtures were committed."
     ]
+  },
+  "consumerFrameCallbackCensus20261129": {
+    "consumerCommit": "565fd9b0",
+    "codecCommit": "1ef6d6aedd47ec27790a7cbd59c85f8c2c5c4874",
+    "sourceSha256": "b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4",
+    "scope": "For the selected AC1024 LINE/material profile, read-scoped bounded census checks 32 unique frame callbacks and eight raw-object callbacks against retained publications and raw common identity, with sticky duplicate/overflow detection. It is used only as a necessary source gate.",
+    "validation": "The system-codec focused source/read-evidence/material-opaque selection passed 255 assertions in five cases, including missing, extra and duplicate deliveries, wrong type/entity, altered owner/offset/common state and corrected retry. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "This is callback identity accounting, not complete typed delivery, physical wire semantics or output disposition.",
+      "The tested codec predates subsequent proxy/inventory changes; requalify final integration.",
+      "No drawing fixtures were committed."
+    ]
   }
 }
