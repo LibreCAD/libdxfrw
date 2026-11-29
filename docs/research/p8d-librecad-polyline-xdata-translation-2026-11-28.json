@@ -3,7 +3,7 @@
   "id": "p8d-librecad-polyline-xdata-translation-2026-11-28",
   "supportClaimEffect": "none",
   "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
-  "consumerHead": "aef1b9a1",
+  "consumerHead": "071de21b",
   "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
   "finding": "In a native macOS copy of two locally generated AC1032 MLINE projection polylines, geometry moved by (10,0) but copied 1011 XDATA world positions remained unchanged. The prior receipt checked XDATA presence, not transformed values. An independent ezdxf verifier rejected the saved output.",
   "nativeBefore": {
@@ -244,7 +244,13 @@
       "green": "The combined selected tests passed 1200 assertions in 30 cases. Controls cover move, rotation, scaling, mirror, full and partial stretch, custom stretch dispatch, no-op, existing destination, missing/wrong/duplicate/version-mismatched definition carriers and same-filter recovery. Log SHA-256 d9e61684ad4f2800818982d13fd356fb7e02c23e49373b66689c4eaf7f5a1b92.",
       "readback": "A locally authored rooted AC1032 PDFUNDERLAY graph and seven retry outputs were inspected by ezdxf 1.4.4. Each reference resolves to its PDFDEFINITION in the named root dictionary, has insertion (10,20,3), and reports no audit errors or fixes. Source SHA-256 b215ae09404a9efa1faf8f71069cfc65a926baec17a4328384774ae9488d1e00; output SHA-256 039974dc4f3a0724f30de034a56a546372ee4352d6cbced5efbfea3d4fee241e. The test also reimports each retry output with a fresh LibreCAD filter.",
       "bundled": "The changed filter and entity objects compiled against the bundled codec; log SHA-256 c4b3b932b201d0d0fc174ccc23013af94cdd284f3b2d4f2b117d5f512a0cbf9f.",
-      "limits": "This is a safety guard and a single constructed ASCII DXF profile, not transformed UNDERLAY support, full graph closure, typed DWG-to-DXF definition output, native interactive undo, binary DXF or general DWG/DXF interoperability proof. Carrier presence alone does not prove its dictionary ownership, collision handling or eventual emission. Those require separate staged-output graph validation."
+      "limits": "This is a safety guard and a single constructed ASCII DXF profile, not transformed UNDERLAY support, full graph closure, typed DWG-to-DXF definition output, native interactive undo, binary DXF or general DWG/DXF interoperability proof. Carrier presence alone does not prove its dictionary ownership, collision handling or eventual emission. Those require separate staged-output graph validation.",
+      "indexedFollowup": {
+        "consumerHead": "071de21b",
+        "change": "Collect referenced handles once, then scan retained objects once; reject references of different underlay kinds sharing one definition handle.",
+        "focused": "462 assertions across five selected cases passed; log SHA-256 23617f3c507fcb95656dd3f82b72bc2c5f47221fb6725b1d7198dd8795929bca.",
+        "bundled": "Changed filter object compiled; log SHA-256 8338474bff954bd13641872d4fdca82f974457fd45119ff0030bb9095b296eb6."
+      }
     }
   },
   "limits": [
