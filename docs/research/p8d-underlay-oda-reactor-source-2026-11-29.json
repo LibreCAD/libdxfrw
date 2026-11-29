@@ -18,5 +18,11 @@
   "limits": [
     "Peer conversion and agreement do not prove native underlay rendering, editing or all source spans.",
     "No external or generated drawing is committed."
-  ]
+  ],
+  "observerSlice": {
+    "commit": "8ca72be1b",
+    "scope": "New independent active-stage check for every selected UNDERLAY definition reactor group and its exact ordered output handles, without changing the existing observer struct. It does not establish target roles or source provenance.",
+    "validation": "The focused staged test passed 12 version/encoding/classifier cells; each baseline includes a dictionary and remapped entity reactor. Six added negative modes exercise wrong/missing/duplicate/null expectations, duplicate definition and altered physical marker; each failed write preserves the destination and permits corrected retry. Log SHA-256 ff469b75bfa005358965b8a43050b6ca8ac9323c221ebd7bb90bdd5ec9c0c780.",
+    "implementationDigestSha256": "4501cdb409b70bbd709fba3d721c469c0219397886027eb65c985b86d837eeda"
+  }
 }
