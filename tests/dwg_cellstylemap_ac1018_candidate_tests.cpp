@@ -19,7 +19,7 @@ using DwgCellStyleMapAc1018Candidate::Result;
 struct Options {
     std::uint8_t ownerRole{4u},reactorRole{4u},textRole{5u},borderRole{5u},xdictRole{3u};
     std::uint32_t owner{0xdbu},text{0x11u},ltype{0x14u},self{0xddu};
-    bool legacy{false};
+    bool legacy{false},r13{false};
     int adjustment{0};bool reordered{false},lateBorder{false},badColor{false},badPadding{false};
     bool eed{false},xdict{false},reactors{false},reserved{false},negativeZero{false};
 };
@@ -27,7 +27,7 @@ void handle(dwgBufferW& b,std::uint8_t role,std::uint32_t value){dwgHandle h;h.c
 void cmc(dwgBufferW& b,std::uint32_t value){b.putBitShort(0u);b.putBitLong(static_cast<std::int32_t>(value));b.putRawChar8(0u);}
 void text(dwgBufferW& b,const char* value){const std::string s(value);b.putBitShort(static_cast<std::uint16_t>(s.size()));for(auto c:s)b.putRawChar8(static_cast<std::uint8_t>(c));}
 DRW_UnsupportedObject build(const Options& o={}) {
-    dwgBufferW b;const auto version=o.legacy?DRW::AC1014:DRW::AC1018;
+    dwgBufferW b;const auto version=o.legacy?(o.r13?DRW::AC1012:DRW::AC1014):DRW::AC1018;
     b.putObjType(version,508u);std::uint64_t end=0;
     if(!o.legacy){end=b.bitCount();b.putRawLong32(0u);}
     handle(b,0u,o.self);b.putBitShort(o.eed?1u:0u);
@@ -110,15 +110,17 @@ bool generated(){auto raw=build();auto model=typed();Result result;if(!DwgCellSt
     for(std::size_t i=0;i<count;++i){fault::left=static_cast<long>(i);result.handle=9u;ok=DwgCellStyleMapAc1018Candidate::inspect(raw,model,result);fault::left=-1;
         if(ok||!clear(result)||raw.m_rawBytes!=original||!DwgCellStyleMapAc1018Candidate::inspect(raw,model,result))return false;}
     std::cout<<"generated CELLSTYLEMAP controls passed; allocation faults="<<count<<'\n';return true;}
-bool legacyGenerated(const char* path=nullptr){
-    Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
+bool legacyGenerated(const char* path=nullptr,bool r13=false){
+    Options o;o.legacy=true;o.r13=r13;o.self=r13?0xbcu:0xbeu;o.owner=r13?0xbau:0xbcu;o.text=0x29u;o.ltype=0x24u;
     auto raw=build(o);auto model=typed(o);Result r;
     if(path){std::ifstream in(path,std::ios::binary);if(!in)return false;
         raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
         raw.m_objectSize=static_cast<std::uint32_t>(raw.m_rawBytes.size());}
-    const auto inspect=[&](Result& out){return DwgCellStyleMapAc1018Candidate::inspectAc1014(raw,model,out);};
+    const auto inspect=[&](Result& out){return r13
+        ? DwgCellStyleMapAc1018Candidate::inspectAc1012(raw,model,out)
+        : DwgCellStyleMapAc1018Candidate::inspectAc1014(raw,model,out);};
     const bool first=inspect(r);
-    if(!first||r.handle!=0xbeu||r.owner!=0xbcu||r.dataEndBit!=5286u||r.handleEndBit!=5662u){
+    if(!first||r.handle!=o.self||r.owner!=o.owner||r.dataEndBit!=5286u||r.handleEndBit!=5662u){
         std::cerr<<"legacy inspect="<<first<<" handle="<<r.handle<<" owner="<<r.owner
                  <<" dataEnd="<<r.dataEndBit<<" handleEnd="<<r.handleEndBit<<'\n';return false;
     }
@@ -149,22 +151,27 @@ bool legacyGenerated(const char* path=nullptr){
     raw.m_xDictFlag=1u;if(inspect(r)||!clear(r))return false;
     raw=build(o);if(!inspect(r))return false;
     if(DwgCellStyleMapAc1018Candidate::inspect(raw,model,r)||!clear(r))return false;
-    std::cout<<"generated AC1014 CELLSTYLEMAP observer controls passed\n";return true;
+    const bool wrongVersion=r13 ? DwgCellStyleMapAc1018Candidate::inspectAc1014(raw,model,r)
+        : DwgCellStyleMapAc1018Candidate::inspectAc1012(raw,model,r);
+    if(wrongVersion||!clear(r))return false;
+    std::cout<<"generated "<<(r13?"AC1012":"AC1014")<<" CELLSTYLEMAP observer controls passed\n";return true;
 }
 class LegacyRawCapture final:public LC3CompatCheck {
 public:
+    explicit LegacyRawCapture(std::uint32_t id):handle(id){}
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
-        if(object.m_handle==0xbeu){++count;raw=object;}
+        if(object.m_handle==handle){++count;raw=object;}
     }
-    unsigned count=0;DRW_UnsupportedObject raw;
+    std::uint32_t handle;unsigned count=0;DRW_UnsupportedObject raw;
 };
-bool legacySource(const char* path){
-    LegacyRawCapture capture;dwgRW reader(path);
+bool legacySource(const char* path,bool r13=false){
+    LegacyRawCapture capture(r13?0xbcu:0xbeu);dwgRW reader(path);
     if(!reader.read(&capture,false)||capture.count!=1u)return false;
-    Options o;o.legacy=true;o.self=0xbeu;o.owner=0xbcu;o.text=0x29u;o.ltype=0x24u;
+    Options o;o.legacy=true;o.r13=r13;o.self=r13?0xbcu:0xbeu;o.owner=r13?0xbau:0xbcu;o.text=0x29u;o.ltype=0x24u;
     Result result;
-    const bool matched=DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
-    std::cout<<"AC1014 actual raw callback matched reconstructed selected fields="<<matched<<'\n';
+    const bool matched=r13 ? DwgCellStyleMapAc1018Candidate::inspectAc1012(capture.raw,typed(o),result)
+        : DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
+    std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched<<'\n';
     return matched && result.dataEndBit==5286u && result.handleEndBit==5662u;
 }
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
@@ -179,4 +186,6 @@ int main(int argc,char** argv){if(argc==3&&std::string(argv[1])=="--emit-body"){
         out.write(reinterpret_cast<const char*>(raw.m_rawBytes.data()),static_cast<std::streamsize>(raw.m_rawBytes.size()));return out?0:1;}
     if(argc==3&&std::string(argv[1])=="--legacy-body")return legacyGenerated(argv[2])?0:1;
     if(argc==3&&std::string(argv[1])=="--legacy-dwg")return legacySource(argv[2])?0:1;
-    return argc>2||!generated()||!legacyGenerated()||(argc==2&&!physical(argv[1]))?1:0;}
+    if(argc==3&&std::string(argv[1])=="--r13-dwg")return legacySource(argv[2],true)?0:1;
+    if(argc==3&&std::string(argv[1])=="--r13-body")return legacyGenerated(argv[2],true)?0:1;
+    return argc>2||!generated()||!legacyGenerated()||!legacyGenerated(nullptr,true)||(argc==2&&!physical(argv[1]))?1:0;}

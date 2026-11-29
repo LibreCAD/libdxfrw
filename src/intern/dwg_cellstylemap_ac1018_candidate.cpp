@@ -38,7 +38,7 @@ bool handle(dwgBuffer& b,std::uint8_t role,Ref& out) {
 static bool inspectProfile(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result,
                            DRW::Version version) noexcept {
     result={};
-    const bool legacy = version == DRW::AC1014;
+    const bool legacy = version == DRW::AC1012 || version == DRW::AC1014;
     if(raw.m_version!=version||raw.m_isEntity||!raw.m_isCustomClass||!raw.m_hasClassDefinition
         ||raw.m_hasDataStorage||raw.m_recordName!="CELLSTYLEMAP"||raw.m_className!="AcDbCellStyleMap"
         ||raw.m_objectType<500||raw.m_objectType>std::numeric_limits<std::int16_t>::max()
@@ -129,5 +129,8 @@ bool inspect(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Resu
 }
 bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
     return inspectProfile(raw,typed,result,DRW::AC1014);
+}
+bool inspectAc1012(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
+    return inspectProfile(raw,typed,result,DRW::AC1012);
 }
 }
