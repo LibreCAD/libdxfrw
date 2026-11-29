@@ -77,8 +77,8 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
         vertices = list(entity.get_points("xyseb"))
         if stretch is not None and any(not (stretch[0] <= v[0] <= stretch[2]
                                                 and stretch[1] <= v[1] <= stretch[3])
-                                       for v in vertices):
-            raise ValueError("stretch control requires every polyline vertex inside the window")
+                                       for v in vertices) and any(v[4] != 0.0 for v in vertices):
+            raise ValueError("partial stretch control requires straight polyline segments")
         for changed in ((False, True) if keep_originals else (True,)):
             candidates = []
             for index, item in enumerate(remaining):

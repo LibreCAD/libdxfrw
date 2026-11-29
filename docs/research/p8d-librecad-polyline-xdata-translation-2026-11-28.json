@@ -140,7 +140,7 @@
       "change": "Apply copy-on-write translation only to 1011 world positions inside the inclusive selection window. For a fully contained polyline, move the child container directly and update once, avoiding virtual move and repeated cached-endpoint movement; retain the base partial-stretch path.",
       "red": "The focused regression failed 9 of 31 assertions before the change, including outside metadata, cached endpoint coordinates and partial metadata; log SHA-256 5e68d2f5cb1cb8289a9aff9f77b3acad46caa00815eede2c3a28f5be7bfb1f2d.",
       "green": "The angle-header and translation, rotation, mirror and stretch cases pass 142 assertions in six tests, including reversed corners, boundary and outside points, zero offset, corrected retry, clone isolation, and actual segment versus cached endpoint agreement; log SHA-256 cfd93f17d9ec49ae02894fc502e439b988bedc3edea4f0d64e00a01b0b7dfb43.",
-      "limits": "One native full-geometry window control is recorded below. Partial-vertex native stretch, other entity types, numeric extremes and complete drawing qualification remain open.",
+      "limits": "Generated full-window and partial straight-segment native controls are recorded below. Curved partial stretch, boundary cases, other entity types, numeric extremes and complete drawing qualification remain open.",
       "nativeFullGeometryWindow20261129": {
         "scope": "A fresh uniquely named copy of the locally generated two-polyline AC1032 scale source was opened in the current-codec macOS scratch app. Stretch used window (-24,23)–(-6,53), containing all polyline vertices, and displacement (5,-1). The output was saved separately and reopened/rendered in the same app.",
         "sourceSha256": "17fa54d34511e02f5c5fc72d0ec492ece5351ba11acb349ba34fd594d02e7666",
@@ -148,6 +148,14 @@
         "independentReadback": "ezdxf 1.4.5 audits both drawings and verifies all vertices, widths/bulges and XDATA; one 1011 position inside the window moves by (5,-1), five outside remain fixed, and 1012/1013/1041/1042 and other tags stay unchanged. A wrong displacement is refused and corrected retry passes. Mutating either an inside or outside output 1011 position independently causes refusal; each corrected same-document retry passes. Receipt SHA-256 ac541dc2f07cbe93e0031d15ef27af03b48954a998e1d22c57f666509d4fa347.",
         "verifier": "The independent verifier accepts stretch only when all source polyline vertices lie inside the window, and applies window membership separately to 1011 positions. Its SHA-256 is 27dfa9fdb1d54c98131c464b5e1443a68ff0d34038ab4c5e7cfc287a0412522f; prior rotation, mirror and scale checks pass with this version.",
         "limits": "One generated full-geometry window, one offset and same-app reopen; partial-vertex stretches, boundary equality, native AutoCAD semantics, other entities and platforms remain unqualified. No fixture committed."
+      },
+      "nativePartialStraight20261129": {
+        "scope": "The same generated AC1032 source was loaded under a fresh scratch path. In the current-codec macOS app, window (-24,28)–(-6,42) selected exactly three of six vertices on each straight-segment polyline. Stretch displacement (5,-1) was saved to a separate DXF and reopened/rendered in the same app.",
+        "sourceSha256": "17fa54d34511e02f5c5fc72d0ec492ece5351ba11acb349ba34fd594d02e7666",
+        "outputSha256": "4a28c4709b0ce04448888d9941ba0b4c83e14ce2334338fe232e429085d422aa",
+        "independentReadback": "ezdxf 1.4.5 independently audits the files and checks every moved and unmoved vertex, widths, zero bulges and sidecar values. One 1011 point inside the window moves by (5,-1); five outside stay unchanged. The 1012/1013 vectors, 1041/1042 scalars and other tags remain unchanged. Wrong displacement refuses and the corrected check passes. Receipt SHA-256 8b8d15d23336894506db0b51275df36aca136643df4022c1025452f04a18b15a.",
+        "verifier": "Partial-vertex comparison is admitted only for straight-segment polylines; a nonzero bulge is refused and a corrected same-document retry passes. Current verifier SHA-256 310b0a42f23483f8c0a7cdaa9851d27a30473793948852a0bdbc99a00184bb5d. The previous full-window, uniform-scale, horizontal-mirror and +90-degree rotation controls also pass.",
+        "limits": "One constructed straight-segment profile, window and offset; curved partial stretch, boundary equality, native AutoCAD semantics, other entities, other platforms and whole-file support remain open. No fixture committed."
       }
     },
     "scale": {
