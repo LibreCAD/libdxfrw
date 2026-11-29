@@ -163,6 +163,15 @@
       "red": "The three-section CIRCLE test failed 15 of 32 assertions before the change; log SHA-256 9efafc252bc75e00f977d71fcd3153805820535d9fa49b1906e1460e4004900d.",
       "green": "The combined focused suite passed 415 assertions across thirteen cases, including both rotation overloads, uniform scale, nonuniform exclusion, windowed stretch, inverse retry and clone isolation; log SHA-256 8779fe2fee94a38bf76442aa994c3226470915ea840bebb4b1a379e63e35e770.",
       "limits": "No native CIRCLE save/reopen, nonuniform/negative/zero scale, grip edit, nested-container, nonplanar geometry or excluded scalar profile is qualified."
+    },
+    "arcTransform": {
+      "consumerHead": "8cce0702",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "ARC edits left XDATA stale. ARC scale invokes virtual mirror internally for negative factors, so treating those intermediate calls as explicit user mirrors would change unqualified metadata.",
+      "change": "Apply shared XDATA helpers to ARC move, both rotation overloads, explicit mirror, positive uniform XY scale and windowed stretch. A thread-local, scoped suppression covers intermediate negative-scale mirrors while preserving their existing virtual dispatch; it is restored on exceptions. Other scale factors retain their prior sidecar and may leave it stale.",
+      "red": "The original ARC test failed 15 of 42 assertions (log SHA-256 8d5723626ee5803235aba48923e92f9cf478be4e326333bd60ce7350af14f3e0). A geometry-helper prototype then failed 2 of 7 subclass dispatch assertions (log SHA-256 b4de873aa9d92ee6d31b2e6fe4206a13de085c2f36c65dfab23d6a1ed24fce49).",
+      "green": "The final combined focused suite passed 476 assertions in fifteen cases (log SHA-256 c95c5048ab4ab5e9eea402f2ebe41a3a44a704682c425f28abe4aa5fcc115596). It checks full and partial stretch, copy isolation, negative nonuniform geometry, virtual dispatch for one and two internal mirrors, exception recovery and a later explicit mirror.",
+      "limits": "No native ARC save/reopen, nonuniform/negative/zero scale XDATA, grip edits, nested containers, nonplanar geometry or excluded scalar profile is qualified."
     }
   },
   "limits": [
