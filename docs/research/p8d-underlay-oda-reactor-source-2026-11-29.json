@@ -68,5 +68,12 @@
     "scope": "Capture a bounded immutable copy of the first three default-named DWG material records with limited raw body, empty external paths and no app/XDATA; older bundled codecs fall back to no snapshot. The snapshot may be incomplete and never by itself authorizes output.",
     "validation": "The system selection passed 876 assertions including copy isolation, raw-size boundary and cap; bundled selection passed 637 assertions. The opt-in locally generated ODA source test passed 29 assertions including complete semantic marker, 550-bit body, owner/reactor and selected color values. Logs SHA-256 807b48f111bf6d18fede65e1f95e747d4107219a191ad561b7890423a063c3c0 (system), 03584f9533302d3fd95f8299e4160a58c582f182545b48ffddf1c72df8522081 (bundled), dad678e53960f758fdf1120693530ec83a96b10e27d6f3a74f3a248878ec88f3 (source).",
     "limits": "Snapshot capture is not source graph proof or replay authorization; MATERIAL output and full ODA drawing export remain gated."
+  },
+  "sharedMaterialSourceInspectorSlice": {
+    "codecCommit": "bc5f00225",
+    "scope": "Move existing bounded MATERIAL and dictionary physical framing helpers into the library and expose source-frame inspectors to consumers. The MATERIAL check does not verify all body semantics; dictionary targets and output remain separate checks.",
+    "validation": "Focused generated MATERIAL and staged UNDERLAY tests passed, including malformed-frame refusal and corrected retry (log SHA-256 d62c0a17acf90a279ac98c45ff0854e0765e878a820b390719932b0361e9c934). A library-only build passed (log SHA-256 d0cf6a2a05f8200d636d87a5ecdd0d803396d730f79a0108e15893743701a507). The minimal ODA-generated AC1024 source matched all three material frames and its selected dictionary; changed source owner, type and dictionary member were refused and corrected retry succeeded (log SHA-256 76194297c9a03ff97b913a2bcf0fc25e1d590b0faf703d256fbfa991a91cbeeb).",
+    "limits": "The generated AC1027 dictionary falls outside the selected reactor profile. Framing checks do not establish full semantic equality, graph closure, staged DXF output or native behavior. No sample is committed.",
+    "implementationDigestSha256": "9f7a576582e733dd4f0845b2bcd056bf0078fbfa7344c118e84b02a952e5984b"
   }
 }
