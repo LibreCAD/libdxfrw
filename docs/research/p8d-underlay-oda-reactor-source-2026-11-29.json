@@ -14,7 +14,7 @@
   ],
   "probeLogSha256": "5e5598ae2cd938fd36360ab828c432d1c5959ed276e0d0193c7f2274eb8c1faa",
   "cliLogSha256": "9137aa908f2f1cd99fdc69ad7b15e96c15887c425e39ed028b968386cad9db36",
-  "next": "Add bounded staged definition-reactor inspection and role/identity remapping; accept a reactor profile only when the owner and referenced underlay entities are proven, with wrong/missing/duplicate target, destination-preserving failure and retry controls and independent output readback. Separately qualify the raw-only MATERIAL graph and HEADER suffix before full-file support.",
+  "next": "Bind the selected producer source spans and roles to the consumer profile, and independently qualify the raw-only MATERIAL graph and HEADER suffix before full-file support. Retain refusal for broader reactor and source graphs.",
   "limits": [
     "Peer conversion and agreement do not prove native underlay rendering, editing or all source spans.",
     "No external or generated drawing is committed."
@@ -24,5 +24,12 @@
     "scope": "New independent active-stage check for every selected UNDERLAY definition reactor group and its exact ordered output handles, without changing the existing observer struct. It does not establish target roles or source provenance.",
     "validation": "The focused staged test passed 12 version/encoding/classifier cells; each baseline includes a dictionary and remapped entity reactor. Six added negative modes exercise wrong/missing/duplicate/null expectations, duplicate definition and altered physical marker; each failed write preserves the destination and permits corrected retry. Log SHA-256 ff469b75bfa005358965b8a43050b6ca8ac9323c221ebd7bb90bdd5ec9c0c780.",
     "implementationDigestSha256": "4501cdb409b70bbd709fba3d721c469c0219397886027eb65c985b86d837eeda"
+  },
+  "consumerSlice": {
+    "commit": "08216413",
+    "scope": "In the shared-codec consumer, admit an AC1024 PDF definition only when exactly two ordered reactor targets are the owning named dictionary and one uniquely source-identified underlay. Recheck their emitted handles through the staged reactor observer. The existing no-reactor profile remains available with older codecs.",
+    "validation": "860 assertions in the focused underlay case cover matching reactor graph, wrong entity, wrong owner, duplicate and missing reactor, destination preservation and same-filter retry. Log SHA-256 cdcc31d85730aa339a20b8d4da7eadfb84e5d1448a38009c4286aa90790c95c4.",
+    "independent": "ezdxf 1.4.4 independently checked nine generated AC1024 ASCII outputs for dictionary membership, owner and ordered dictionary/entity reactors with no audit errors or fixes. Receipt SHA-256 ece158fab5f600a3581d73bddba7293014b29bd365220052735572eb4975bdf0.",
+    "limits": "Generated typed metadata is not full producer source validation. ODA source whole-drawing export remained refused on the preceding candidate, with raw-only MATERIAL and HEADER evidence still unqualified; no native rendering or editing claim."
   }
 }
