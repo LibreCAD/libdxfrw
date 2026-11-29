@@ -86,6 +86,7 @@
     "consumerCommit": "1e2f84e9",
     "scope": "For retained DWG default-material snapshots, the layer-material carrier preflight requires exactly one matching raw object, the same source/output version, and the shared modeled-state inspector. This is a refusal gate, not replay authorization; dictionary, layer, root and staged-output graph checks remain separate.",
     "validation": "The system-codec selection passed 876 existing material/underlay assertions (log SHA-256 91db9b64689ca6a17167759e28065568a8982989d4337569b030bda750bbcf7a); the locally generated ODA AC1024 snapshot test passed 44 assertions, including source-state equality, altered diffuse value refusal and retry (log SHA-256 61d4164f9225240c7e9418a0426a5f1e1cf46ed5866ed6394b1e447c12a2dcbc).",
-    "limits": "The guard alone does not establish producer semantics or graph closure. The opt-in test exercises source-state binding, not successful full-file export. No DWG/DXF fixture is committed."
+    "limits": "The guard alone does not establish producer semantics or graph closure. The opt-in test exercises source-state binding, not successful full-file export. No DWG/DXF fixture is committed.",
+    "bundledCompatibility": "Bundled-codec build and focused underlay case passed 293 assertions; the source-state feature is absent and the existing fallback remains in use. Test log SHA-256 d1ba80a652a3d811277cc0d78f1f4ef948b9d2fe97dfb7afa9bb2401826dcdae."
   }
 }
