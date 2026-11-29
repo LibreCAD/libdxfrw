@@ -17,9 +17,18 @@
     "materialSelection": "[material]: 9280 assertions, 27 cases. The final source removes a redundant size check and adjusts a comment after this run; focused tests were rerun on the final source.",
     "bundledCodec": "The changed filter translation unit compiles against the bundled codec on the final source. This is a compile check, not a full bundled integration run."
   },
+  "nativeMacosRecheck": {
+    "operation": "An isolated-settings candidate opened the prior generated AC1024 LINE output, saved it as DXF 2010, exited, and reopened the saved file in a fresh process. This rechecks save/reopen after the observed-group change; it does not repeat the earlier Properties edit.",
+    "applicationSha256": "fc8aac75b30497fe7916e4c61208f5d35eca466901e2ada0ec9a37f10d94275e",
+    "sharedCodecSha256": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "sourceDxfSha256": "19d127fc553534876b10f809fa1b05efb7f3d3e1768fde149832ef39e7642e79",
+    "savedDxfSha256": "12fd4024655d9ead74216fd7e0111cf0bdd4588fc62025098abae80d5b9cdfa3",
+    "independentReadback": "ezdxf 1.4.5 finds one model-space LINE, endpoints (1,2,0) and (4,6,0), group 370 value 25, ACI 1, RGB 660510, and MATERIAL A1 owned by dictionary A0; audit reports zero errors and fixes.",
+    "processCheck": "The reopened process loaded the selected shared libdxfrw. The app was linked from the candidate objects with the existing test-only settings isolation."
+  },
   "limits": [
     "This checks observed group spans in the selected ASCII simple-entity decision; it does not independently prove a complete source inventory, binary profile, all block-child paths or producer semantics.",
-    "The previous native macOS width-edit receipt predates this consumer change. Recheck affected GUI profiles on the final consumer and codec pair.",
+    "The previous native macOS width-edit receipt predates this consumer change; the new recheck covers save/reopen, not a fresh Properties edit. Recheck other affected GUI profiles on the final consumer and codec pair.",
     "No DWG or DXF fixture was committed."
   ]
 }
