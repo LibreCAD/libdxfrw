@@ -136,5 +136,19 @@
     },
     "limits": "This is a locally generated selected graph with no entity geometry, not the broader ezdxf source that still refuses LibreCAD save. ezdxf may synthesize absent standard objects while loading; comparisons target the physical material tags and selected graph only. Native material semantics, other producers and whole-drawing support remain unqualified. No drawing fixture committed.",
     "consumerCompatibility": "LibreCAD PR #3289 head adca4b8354e48419d6ee4a2a683e595231b83d8e, relinked to the current codec archive, passes 16,051 assertions in 100 selected DIMSTYLE, linetype, UNDERLAY and system-codec MATERIAL cases (log SHA-256 733a01b75b2f944ec47108c675e6ed78a0cb71851b36915187434adeab842621). The lc3_compat_check compilation, 3D consumer self-test and generated ACIS allocation rollback/retry test pass (CTest log SHA-256 5596a681cb72192e891b02191a1ea81714fb6af7ffde94f69d7e42c86b56504a). These focused checks do not establish broad LibreCAD_3 or ACIS interoperability."
+  },
+  "ac1032Graph3DLine20261129": {
+    "testCommit": "ee2921bc8",
+    "implementationDigestSha256": "059078e601cd6eb1ce7a07d60ee366505d5a38430bdebbabfda7ed50cd272fc8",
+    "scope": "Extend the existing from-scratch AC1032 three-material graph controls with one LINE from (2,3,5) to (7,11,13), explicit group-347 reference to the selected ByBlock material, and a handle collision; run ASCII and binary with and without the collision. No drawing fixture is stored.",
+    "tests": "The focused graph CTest passes; log SHA-256 4f69e12c9b33d6024b85403f70590b8643113398952ef1e4cbb1711549ddf485. Besides existing raw/typed/dictionary and late mutation, cross-version refusal, output sentinel and corrected retry, a changed live LINE material reference must refuse without replacing the destination and the restored value must succeed. Readback checks XYZ endpoints and the same remapped material target as the header and layer.",
+    "independentReadback": "ezdxf 1.4.5 reads the retained collision-case ASCII and binary outputs, verifies XYZ endpoints, layer, entity material, $CMATERIAL and layer references, material dictionary owners/entries, three physical 61-group bodies, and zero audit errors/fixes. Log SHA-256 707fb85a039e39a561474370a4bac685c995daf45f10ee32005976e2e1907d86; scratch harness SHA-256 9b872be79ed6eef3b0e8bca57579704e6d665f51c69fec2dc03da35f91144224.",
+    "witnesses": {
+      "asciiSourceSha256": "571936a4e05a485c27c1d1f70ddeec69ab76be3e92a89063e6fc2e4ab7437e0f",
+      "asciiOutputSha256": "30c0068e927b1e1f9c3451b0c74ee01d6b35a0c6c0e989153856d116841e9d1e",
+      "binarySourceSha256": "7b60aba01dcb03f67f5d0fcfef4453fc4dedd96789f41e583c6bcc66dadafc9d",
+      "binaryOutputSha256": "75aabf21dcc5962932b9d500aea7eaf70a9a3f4de6462742ce90298c15d43cf8"
+    },
+    "limits": "This verifies a locally generated single-line graph through dwg2dxf, not the broader ezdxf drawing whose LibreCAD save remains refused, other entity types, arbitrary 3D geometry, native MATERIAL semantics or whole-drawing support. No fixture committed."
   }
 }

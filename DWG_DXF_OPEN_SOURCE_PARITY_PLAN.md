@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`b92e913158d54e4cd58a0a86b8324339363cea5d7c0cbc8f8cf78f6c4fe2d442`
-(790 inputs, calculated in a clean tracked checkout after the bounded AC1032 ezdxf MATERIAL graph reconciliation). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`059078e601cd6eb1ce7a07d60ee366505d5a38430bdebbabfda7ed50cd272fc8`
+(790 inputs, calculated in a clean tracked checkout after the AC1032 material graph and 3D LINE control). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -35,7 +35,7 @@ below is still open, and its linked evidence defines the present boundary.
    [current bounded entity and color profiles](docs/research/p8d-librecad-sparse-material-exact-truecolor-2026-11-27.json), [explicit POINT, LINE, CIRCLE and ARC defaults](docs/research/p8d-librecad-sparse-material-curved-defaults-2026-11-27.json), [ELLIPSE/LWPOLYLINE default extrusion](docs/research/p8d-librecad-sparse-material-ellipse-polyline-defaults-2026-11-27.json), and [explicit model-space, visibility and linetype-scale defaults](docs/research/p8d-librecad-sparse-material-common-defaults-2026-11-27.json).
    The selected [sparse POINT profile](docs/research/p8d-librecad-material-point-four-versions-2026-11-28.json) now passes same-version consumer replay and independent readback on AC1021, AC1024, AC1027 and AC1032; AC1024/AC1027 use the [opaque codec route](docs/research/p5-minimal-material-ac1024-ac1027-opaque-2026-11-28.json). The [mixed planar-entity profile](docs/research/p8d-librecad-material-mixed-three-versions-2026-11-28.json) also checks POINT, LINE, CIRCLE, ARC, ELLIPSE and LWPOLYLINE on the three later versions. Extend beyond those bounded geometry and appearance profiles only with corresponding source, graph, edit and output proof.
    A [native macOS save and reopen](docs/research/p8d-librecad-native-material-point-2026-11-28.json) preserves the selected AC1024 POINT graph; a [native move and save](docs/research/p8d-librecad-native-material-mixed-move-2026-11-28.json) preserves the selected six-entity graph on independent readback. The saved six-entity drawing also [reopened and rendered natively](docs/research/p8d-librecad-native-material-mixed-reopen-2026-11-28.json); qualify other edits and platforms.
-   The [ezdxf AC1032 default-MATERIAL import](docs/research/p7-ac1027-ezdxf-default-material-2026-11-26.json) now retains the exact observed ambiguous 61-group shape under the opt-in raw policy; selected generated three-material graphs pass the dwg2dxf ASCII/Binary graph, remapping and retry checks. The broader ezdxf drawing still refuses LibreCAD save: close its source graph and consumer output before enabling that replay.
+   The [ezdxf AC1032 default-MATERIAL import](docs/research/p7-ac1027-ezdxf-default-material-2026-11-26.json) now retains the exact observed ambiguous 61-group shape under the opt-in raw policy; selected generated three-material graphs, including one 3D LINE, pass the dwg2dxf ASCII/Binary graph, remapping and retry checks. The broader ezdxf drawing still refuses LibreCAD save: close its source graph and consumer output before enabling that replay.
    The [ODA AC1024 compact-material import](docs/research/p8d-ac1024-oda-compact-material-import-2026-11-28.json)
    is raw-only; qualify its source graph and output before allowing replay.
    Prove complete ACAD_MATERIAL dictionaries, carriers, identities, ownership,
