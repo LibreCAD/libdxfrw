@@ -1466,6 +1466,7 @@ tools/research/p5_xrecord_codepage45_verify.py
 tools/research/p5_xrecord_codepage_capture.cpp
 tools/research/p5d_ac1024_table_witness.cs
 tools/research/p5d_ac1024_table_witness.csproj
+tools/research/p6_ac1024_autodesk_ltype_slot_audit.py
 tools/research/p6_ac1032_table_dwg_owner_peer.py
 tools/research/p6_ac1032_table_handle_bits.py
 tools/research/p6_ac1032_table_local_graph_probe.cpp
