@@ -11,7 +11,7 @@
     "testSourceSha256": "17b0df7db86169e808e62e237362e91eee2cae8fb46c88d38eeb79283dd556a0"
   },
   "limits": [
-    "dwg2dxf definition and source-identified entity paths are connected on bounded profiles; LibreCAD consumer integration is still open.",
+    "dwg2dxf and the bounded LibreCAD typed-graph profile use the observer; broader consumer integration remains open. See p8d-librecad-typed-underlay-2026-11-29.json.",
     "No independent proof of dictionary membership, unselected non-underlay graph, source provenance, entity geometry, external file rendering or final publication.",
     "No generated DWG/DXF fixture is committed."
   ],
