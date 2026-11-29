@@ -8,9 +8,7 @@ version selection. See the active parity plan for remaining qualification.
 
 ## Status
 
-Updated 2026-11-05. This file is the active plan. Completed items and their
-receipts are recorded in `docs/LIBRECAD_DXFRW_UPGRADE_HISTORY.md` and removed
-from the active work lists below.
+Historical convergence plan and evidence ledger. The sole active remaining-work queue is [DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md); historical task lists and execution instructions below do not supersede it or current user instructions. Completed items and receipts are also recorded in `docs/LIBRECAD_DXFRW_UPGRADE_HISTORY.md`.
 
 ### Active implementation work only
 

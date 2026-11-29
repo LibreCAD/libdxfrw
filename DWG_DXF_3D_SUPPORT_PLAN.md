@@ -1,3 +1,5 @@
+**Historical 3D research and evidence ledger.** The active remaining-work queue is [DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md); retain the matrices and receipts here as evidence, not a separate live queue.
+
 **P7 local ACIS cylinder face-normal utility (2026-11-11; generated fast
 slice):** added `drw_evaluateAcisCylinderFaceNormal` for the narrow canonical
 cylinder profile already admitted by the local projection helpers. It checks
