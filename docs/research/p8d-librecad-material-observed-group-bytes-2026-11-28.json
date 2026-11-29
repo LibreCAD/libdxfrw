@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-observed-group-bytes-2026-11-28",
+  "supportClaimEffect": "none",
+  "consumer": {
+    "pullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+    "commit": "ef099747",
+    "filterSha256": "dce40d0b5f70518b9cdbaa76e73dfd5673bef5dcf8f2ce6eb80c81becefb6378",
+    "testSourceSha256": "75b21aaf4180ac28668e18dee95673dbff6c7117a8b0a0233214d9a5aea6c511"
+  },
+  "change": "Before admitting the bounded simple-entity MATERIAL replay profile, compare every observed group's code and raw value with its original ASCII source span. The previous check bound selected appearance fields but allowed a coordinated observer and delivered-entity geometry mismatch to escape this specific source-byte comparison. Reuse the existing ASCII span helper and mark a mismatch as a source conflict so both automatic and explicit replay refuse.",
+  "validation": {
+    "platform": "macOS ARM64, offscreen Qt",
+    "sharedCodecImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
+    "systemTestBinarySha256": "1c08d7bec7a314bf0b5a351bb8261151d77d0b7b6473e3694d36293b9f0c6084",
+    "focusedFinal": "[truecolor]: 3672 assertions, one case; four selected versions and automatic/explicit replay check coordinated POINT geometry mutations, preserved destination and corrected retry.",
+    "materialSelection": "[material]: 9280 assertions, 27 cases. The final source removes a redundant size check and adjusts a comment after this run; focused tests were rerun on the final source.",
+    "bundledCodec": "The changed filter translation unit compiles against the bundled codec on the final source. This is a compile check, not a full bundled integration run."
+  },
+  "limits": [
+    "This checks observed group spans in the selected ASCII simple-entity decision; it does not independently prove a complete source inventory, binary profile, all block-child paths or producer semantics.",
+    "The previous native macOS width-edit receipt predates this consumer change. Recheck affected GUI profiles on the final consumer and codec pair.",
+    "No DWG or DXF fixture was committed."
+  ]
+}

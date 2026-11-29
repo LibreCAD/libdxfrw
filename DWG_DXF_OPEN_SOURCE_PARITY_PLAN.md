@@ -67,10 +67,13 @@ below is still open, and its linked evidence defines the present boundary.
    defaults and nested INSERTs; LWDEFAULT is not a drawing-header variable.
    The [appearance-byte slice](docs/research/p8d-librecad-material-appearance-source-bytes-2026-11-28.json)
    binds selected simple-profile ACI, RGB and width spans to the original ASCII
-   source. A [native macOS save and fresh-process reopen](docs/research/p8d-librecad-native-material-lineweight-2026-11-28.json)
+   source. The [observed-group follow-up](docs/research/p8d-librecad-material-observed-group-bytes-2026-11-28.json)
+   extends that check to every observed group in the simple-entity decision;
+   coordinated geometry mismatch refuses with destination preservation and
+   corrected retry. A prior [native macOS save and fresh-process reopen](docs/research/p8d-librecad-native-material-lineweight-2026-11-28.json)
    also checks one generated AC1024 LINE and a 0.25-to-0.30 mm native Properties
-   edit on that consumer/codec pair; broader physical appearance fields and
-   operations still require proof.
+   edit on the preceding consumer/codec pair; recheck affected native behavior
+   after the observed-group change and qualify broader fields and operations.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
