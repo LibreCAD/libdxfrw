@@ -21,6 +21,7 @@ def check(source, output, dx):
         raise ValueError("expected DXF 2018 inputs")
     if len(original) != 2 or len(remaining) != 4:
         raise ValueError("expected two originals and two copies")
+    positions = 0
     for entity in original:
         if entity.dxftype() != "LWPOLYLINE":
             raise ValueError("unexpected source entity")
@@ -47,14 +48,15 @@ def check(source, output, dx):
                 if old.code != new.code:
                     raise ValueError("XDATA tag code changed")
                 if old.code == 1011:
+                    positions += 1
                     if any(not math.isfinite(old.value[i]) or not math.isfinite(new.value[i])
                            or abs(old.value[i] + (shift if i == 0 else 0) - new.value[i]) >= 1e-9
                            for i in range(3)):
                         raise ValueError("XDATA world position did not follow its polyline")
                 elif old.value != new.value:
                     raise ValueError("non-position XDATA changed")
-    if remaining:
-        raise ValueError("unexpected output entity")
+    if remaining or positions == 0:
+        raise ValueError("unexpected output entity or no world-position evidence")
 
 
 def main():
