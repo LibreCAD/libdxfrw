@@ -138,6 +138,15 @@
       "red": "The two-section LINE test failed 8 of 38 assertions before the change; log SHA-256 898d51535af370f9240912fabb9020e0b1cecda158500c13e80551ea5b61affe.",
       "green": "The combined LINE, polyline and angle suite passes 313 assertions across ten cases; log SHA-256 4095bcf3daed4e0afa7b5d37327dbd3ee675cdad5cc3acb2ac4d5455241735cc. LINE coverage includes partial and full containment, reversed corners, inside/boundary/outside positions, inverse retry and clone isolation.",
       "limits": "This is an in-process 2D LINE control, not native save/reopen, grip-edit, nested-container, unusual numeric or broader entity evidence."
+    },
+    "pointTransform": {
+      "consumerHead": "2275e9b5",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "POINT transforms left XDATA world positions, displacement and direction stale; the inherited fully-contained stretch moved positions outside the selection window.",
+      "change": "Reuse the shared XDATA transform helpers for POINT move, both rotation overloads, scale and mirror. The POINT stretch override preserves the previous geometry containment condition while moving only in-window 1011 positions.",
+      "red": "The original two-section regression failed 14 of 28 assertions; log SHA-256 8b5ee961f0545b1dd60c542851dac27cdff0015bd24e567f7b43a4c81dbe29eb.",
+      "green": "The final angle, LINE, polyline and POINT focused suite passed 348 assertions in eleven cases; log SHA-256 e7253d34df0ada2f77e2b04a7213c577f99c20629a87d4f36b8799287cf3de48. The POINT test covers both rotation overloads, scalar, copy isolation, inside/outside stretch points and inverse retry.",
+      "limits": "No native POINT save/reopen, grip edits, nested-container behavior, 3D/nonplanar geometry or excluded scalar profile is qualified."
     }
   },
   "limits": [
