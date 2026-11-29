@@ -484,5 +484,16 @@
       "Physical LINE and BLOCK_RECORD source proof, styles/sidecars and complete output closure remain open.",
       "No fixture files were committed."
     ]
+  },
+  "consumerPlanarSourceViews20261129": {
+    "consumerCommit": "1f1185c4",
+    "codecCommit": "10603f727",
+    "scope": "The consumer stages bounded owned projections of the optional AC1024 LINE/BLOCK_RECORD source views, commits them only after successful capture and read, correlates expected frame identities and compares original block-record names exactly against BLOCK names. Incomplete, duplicate, missing, failed or unsupported captures refuse the selected source gate.",
+    "validation": "Current generated witness passed 378 focused assertions/five cases; historical padded witness passed 359/five and remains refused. The system target rebuilt with final affected objects relinked; bundled and older-system filter objects compiled. Tests cover incomplete completion, exceptions, reset/retry and name mismatch.",
+    "limits": [
+      "Captured source bytes do not independently establish exact LINE or BLOCK_RECORD physical span interpretation, style/sidecars or output closure.",
+      "The wider codec and consumer profiles remain unqualified.",
+      "No DWG or DXF fixtures were committed."
+    ]
   }
 }
