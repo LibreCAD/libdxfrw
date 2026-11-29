@@ -71,7 +71,23 @@
       "change": "Invert the mapping both when loading the drawing and when setting its angle direction. This changes interpretation of previously written ANGDIR values to the standard meaning; no attempt is made to infer historical author intent.",
       "red": "Four of 22 assertions failed before the fix, for both physical input values and both setter values. Log SHA-256 9322e80f969965f84ad1bf5b884209e0ef54ca006d514f08cc14a86d0bfc5d05.",
       "green": "All 22 assertions pass across setter, physical DXF header import, loading, and output for raw values 0 and 1. Log SHA-256 6ddab1f7be4a3c21a6f3418482dabe497129876c0f4c43e0f46480611d9b1766. Related polyline XDATA tests pass 47 assertions; log SHA-256 b0c32804ad10244ac6a0e1a4dc3ac6d2ad50475249663e07275033dafb0be0bc.",
-      "limit": "The post-fix native GUI repeat timed out before output was verified. Counterclockwise and clockwise native edit, save and reopen remain open on the final head."
+      "limit": "The post-fix native GUI repeat timed out before output was verified. Counterclockwise and clockwise native edit, save and reopen remain open on the final head.",
+      "nativeCurrent20261129": {
+        "consumerHead": "adca4b8354e48419d6ee4a2a683e595231b83d8e",
+        "codecCommit": "e0d10d5c4",
+        "implementationDigestSha256": "bcfdb30efc5e8b1922110824db5307db05d13207bf51203ba39ea0e1fe3e1c69",
+        "scope": "macOS ARM64 scratch application built from the consumer head with the existing isolated settings and resource-directory shim, then explicitly relinked to the named current codec static archive. The original source checkout was restored. From the locally generated two-LWPOLYLINE AC1032 source, select both and rotate in place by +90 degrees around (2,3), save and visibly reopen; then rotate the reopened output by -90 degrees about the same point, save and visibly reopen.",
+        "inputSha256": "86fc82b0134a174ad0fe3d43325b54c9a207d54d49b5ecbd808a4dfed925eb19",
+        "positiveOutputSha256": "90fe279ba5f5ed8dcc0a4a7df6413f960d1105276da12c44bb80759dce2eaae4",
+        "negativeOutputSha256": "7076116aed2f1c851b93366346a7bc853134fc6af5db8a9cf88f59d9c97f8b5c",
+        "executableSha256": "ce9ce45bb8c60fb70c5820a68ecb88d90ba686711f6b41f7f65234b3948a501f",
+        "codecStaticArchiveSha256": "88f5b1f4a995709e1a3b05e1beefd741ff5fbef27edb9f3f748d32c779017715",
+        "settingsShimSha256": "42cde7fa0bb64133415382efb8c87a49205d2a4b9cf0d2f3869d1ae8d9599b62",
+        "verifier": "tools/research/verify_mline_projection_copy.py",
+        "verifierSha256": "fa871a40c115146891f37cbf53a90f6956e5dff557caf8bd3c26467e767ed281",
+        "independentReadback": "ezdxf 1.4.5 verifies each rotation against its immediate input, including both polylines, 1011 positions, 1013 directions and remaining sidecar tags, with wrong-transform rejection and corrected retry. Positive receipt SHA-256 98810f9b2be308a8f4154dbdff7ad465eb2705d53863322624ccc1b9f1599068; negative receipt SHA-256 39af5829b584194eeff6296d3b7f2acfe44caf15d71f21aee63b191305c74358.",
+        "limits": "The generated drawing contains no 1012 vectors. The two directions are sequential, not independent producer cases. The preceding trial linked an older static archive and is excluded from current-codec qualification. This observes a selected 2D polyline projection and ASCII DXF profile, not MLINE reconstruction, other edits, native AutoCAD semantics, other platforms, or overall support. No fixture committed."
+      }
     },
     "graphicVariableCopy": {
       "consumerHead": "e12f53a9",
