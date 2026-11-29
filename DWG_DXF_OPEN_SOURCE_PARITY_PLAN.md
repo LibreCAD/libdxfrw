@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`0d7b0acc2791eedd0c8ed37eae226bacc3a380d6542eac3d37ceab6057948deb`
-(789 inputs, calculated in a clean tracked checkout after sharing MATERIAL source-state validation). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`45604805c861887082536d7a1f3f76eef4a1ebebb043bbec5db2f8dafb4f7aa6`
+(789 inputs, calculated in a clean tracked checkout after advertising MATERIAL source-state validation). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,528 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
