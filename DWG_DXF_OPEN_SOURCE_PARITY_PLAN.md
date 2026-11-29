@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`9d5c815f71d73205ff6119693b6ca4e5fcd3ee58ca5fefc00a0f91556075bac0`
-(789 inputs, calculated in a clean tracked checkout after qualifying a bounded single-layer AC1024 CLI output). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`3818885a7b5496a937ea1e19b110ed3e88daf18337f54193ca7050409616f8bb`
+(789 inputs, calculated in a clean tracked checkout after preserving the checked AC1024 plot-style reactors in CLI output). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,528 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -165,7 +165,7 @@ below is still open, and its linked evidence defines the present boundary.
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
-   The [single-layer AC1024 CLI slice](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now converts the generated default-material and plot-style profile with a source-bound LAYER_CONTROL; qualify real producers, entity-bearing sources and native FreeCAD separately. A distinct generated planar LINE source still fails the LAYER stage and needs its specific missing precondition isolated.
+   The [single-layer AC1024 CLI slices](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now convert generated default-material and plot-style profiles, including one planar LINE and a source-bound absolute-reactor pair, with ASCII/Binary and independent readback; qualify real producers, broader entities and native FreeCAD separately.
    The [prior
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
    passed selected hosted builds and focused lanes; the newer color-fallback
