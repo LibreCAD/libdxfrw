@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a two-polyline native MLINE projection after a move or copy.
+"""Check a two-polyline native MLINE projection after a move, rotation or copy.
 
 Requires ezdxf. This is a bounded DXF readback, not native MLINE proof.
 """
@@ -12,9 +12,23 @@ from pathlib import Path
 import ezdxf
 
 
-def check(source, output, dx, keep_originals=True):
-    if not math.isfinite(dx) or dx == 0.0:
+def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)):
+    if angle is None and (not math.isfinite(dx) or dx == 0.0):
         raise ValueError("expected a finite nonzero displacement")
+    if angle is not None and (not math.isfinite(angle) or angle % 360.0 == 0.0
+                              or not all(map(math.isfinite, center))):
+        raise ValueError("expected a finite nonzero rotation and center")
+
+    def xy(value, changed, position=True):
+        if not changed:
+            return value[0], value[1]
+        if angle is None:
+            return value[0] + (dx if position else 0.0), value[1]
+        radians = math.radians(angle)
+        cx, cy = center if position else (0.0, 0.0)
+        x, y = value[0] - cx, value[1] - cy
+        return (cx + x * math.cos(radians) - y * math.sin(radians),
+                cy + x * math.sin(radians) + y * math.cos(radians))
     original = list(source.modelspace())
     remaining = list(output.modelspace())
     if source.dxfversion != "AC1032" or output.dxfversion != "AC1032":
@@ -26,14 +40,14 @@ def check(source, output, dx, keep_originals=True):
         if entity.dxftype() != "LWPOLYLINE":
             raise ValueError("unexpected source entity")
         vertices = list(entity.get_points("xyseb"))
-        for shift in ((0.0, dx) if keep_originals else (dx,)):
+        for changed in ((False, True) if keep_originals else (True,)):
             candidates = []
             for index, item in enumerate(remaining):
                 if item.dxftype() != "LWPOLYLINE":
                     continue
                 other = list(item.get_points("xyseb"))
                 if len(vertices) == len(other) and all(
-                    abs(a[0] + shift - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9
+                    all(abs(x - y) < 1e-9 for x, y in zip(xy(a, changed), b[:2]))
                     and a[2:] == b[2:] for a, b in zip(vertices, other)
                 ):
                     candidates.append(index)
@@ -47,12 +61,12 @@ def check(source, output, dx, keep_originals=True):
             for old, new in zip(source_tags, target_tags):
                 if old.code != new.code:
                     raise ValueError("XDATA tag code changed")
-                if old.code == 1011:
-                    positions += 1
-                    if any(not math.isfinite(old.value[i]) or not math.isfinite(new.value[i])
-                           or abs(old.value[i] + (shift if i == 0 else 0) - new.value[i]) >= 1e-9
-                           for i in range(3)):
-                        raise ValueError("XDATA world position did not follow its polyline")
+                if old.code == 1011 or (angle is not None and old.code in (1012, 1013)):
+                    positions += old.code == 1011
+                    expected = (*xy(old.value, changed, old.code == 1011), old.value[2])
+                    if any(not math.isfinite(a) or not math.isfinite(b) or abs(a - b) >= 1e-9
+                           for a, b in zip(expected, new.value)):
+                        raise ValueError("XDATA world coordinates did not follow their polyline")
                 elif old.value != new.value:
                     raise ValueError("non-position XDATA changed")
     if remaining or positions == 0:
@@ -65,25 +79,33 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--dx", type=float, default=10.0)
     parser.add_argument("--move-only", action="store_true")
+    parser.add_argument("--rotate-degrees", type=float)
+    parser.add_argument("--center", type=float, nargs=2, default=(0.0, 0.0))
     args = parser.parse_args()
     source, output = (ezdxf.readfile(path) for path in (args.source, args.output))
     for doc in (source, output):
         audit = doc.audit()
         if audit.errors or audit.fixes:
             raise ValueError("independent DXF audit was not clean")
-    check(source, output, args.dx, not args.move_only)
-    # A wrong expected displacement must fail, then unchanged input must pass.
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center)
+    # A wrong expected transform must fail, then unchanged input must pass.
     try:
-        check(source, output, args.dx + 1.0, not args.move_only)
+        wrong_angle = None if args.rotate_degrees is None else args.rotate_degrees + 1.0
+        if wrong_angle is not None and wrong_angle % 360.0 == 0.0:
+            wrong_angle += 1.0
+        check(source, output, args.dx + 1.0, not args.move_only,
+              wrong_angle, args.center)
     except ValueError:
         pass
     else:
-        raise ValueError("wrong-displacement control was accepted")
-    check(source, output, args.dx, not args.move_only)
+        raise ValueError("wrong-transform control was accepted")
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center)
     print(json.dumps({"ok": True, "ezdxf": ezdxf.__version__, "dx": args.dx,
                       "sourceSha256": hashlib.sha256(args.source.read_bytes()).hexdigest(),
                       "outputSha256": hashlib.sha256(args.output.read_bytes()).hexdigest(),
-                      "mode": "move" if args.move_only else "copy",
+                      "mode": ("rotate" if args.rotate_degrees is not None else "move")
+                              + ("" if args.move_only else "-copy"),
+                      "rotateDegrees": args.rotate_degrees, "center": args.center,
                       "negativeAndRetry": "passed"}, indent=2, sort_keys=True))
 
 

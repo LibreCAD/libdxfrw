@@ -42,10 +42,31 @@
       "verifierSha256": "44f2de8aa74a29851b8f9ea9fb745ecaaeb3a63004bda79f7704518f21006415",
       "verifierReceiptSha256": "81f275949b084c1b073e45678b27a4e79a5dcc32052c90979456d92450ff3cd6",
       "independentReadback": "ezdxf 1.4.5 reports zero audit errors or fixes and confirms exactly two translated LWPOLYLINEs, their 1011 positions and all other sidecar tags. The wrong-displacement control is refused, followed by a successful retry. The saved output contains polylines; this does not prove MLINE reconstruction."
+    },
+    "rotation": {
+      "consumerHead": "97c2cb7e",
+      "change": "The shared copy-on-write coordinate helper rotates 1011 world positions about the center and 1012 displacements and 1013 directions about the origin on polyline rotation. 1010 and malformed values are unchanged.",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "red": "Before the change the role-specific rotation test fails 8 of 24 assertions. Log SHA-256 2b6b4aeb1bbff7c43266d59c1b90e78c7368c0f0348fefb98d31944fc10362cf.",
+      "focused": "The translation and rotation tests pass 47 assertions in two cases, including source/sibling clone isolation and reverse rotation. Log SHA-256 faafb071a9591f2a93ceed8a1fb266e1db8cec23a40866ff595feffa4d2b2abf.",
+      "material": "27 material cases pass 9480 assertions after the shared helper refactor. Log SHA-256 d5a2f805f0c89c44f4a072a3375faf2cd0736732baa4092381f49537d16e709b.",
+      "native": {
+        "scope": "macOS ARM64 isolated-settings and resource-directory scratch app, locally generated two-polyline AC1032 source. Selected both, rotated in place around (2,3), saved as AC1032, closed and visually reopened. Independent readback establishes an observed -90 degree world rotation of both geometry and 1011/1013 values; all remaining sidecar tags match. It contained no 1012 tags, whose rotation is covered by the focused test.",
+        "appSha256": "e3e2175e06b5b9553aea12e122b8045774867954d23163e0ded339179912b3e1",
+        "codecSha256": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+        "settingsShimSha256": "42cde7fa0bb64133415382efb8c87a49205d2a4b9cf0d2f3869d1ae8d9599b62",
+        "inputSha256": "86fc82b0134a174ad0fe3d43325b54c9a207d54d49b5ecbd808a4dfed925eb19",
+        "outputSha256": "a43110434c862ea69d3c643dff8b6afe5f36594cabb1f2e6d4f94e43eadf3862",
+        "verifier": "tools/research/verify_mline_projection_copy.py",
+        "verifierSha256": "3a7e2df4e898073e22513d709a0ba639c7ffb646d1c671179f6d7c1aed760269",
+        "verifierReceiptSha256": "635454df3879822ae2042e3687673e0fe7c9e9bb9b2754d0a1211c3552967245",
+        "negative": "Expected +90 is rejected, observed -90 passes; wrong-angle and corrupted-direction controls are rejected before retry.",
+        "angleEntryLimit": "The automation displayed and also keyboard-entered 90, but the two saved outputs both show -90 in world coordinates. The angle input/basis behavior has not been independently isolated; do not use this observation to claim a UI angle-sign defect or that +90 was applied."
+      }
     }
   },
   "limits": [
-    "Only polyline translation is implemented and covered. Other entity types and rotate, scale, mirror, stretch and numeric extremes require separate work.",
+    "Polyline translation and rotation are covered only as described. Other entity types and scale, mirror, stretch, numeric extremes and the UI angle-entry/basis discrepancy require separate work.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
     "No drawing fixture is committed."
   ]
