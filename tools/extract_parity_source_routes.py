@@ -2582,7 +2582,7 @@ def git_dir(target_repo: Path) -> Path:
 
 def verify_target_inputs(root: Path, target_repo: Path, source_lock: dict) -> None:
     source_lock_path = root / "metadata/libdxfrw-target-lock.json"
-    manifest = root / "metadata/libdxfrw-target-source-manifest.txt"
+    manifest = root / "metadata/libdxfrw-target-source-manifest.json"
     ensure_command(
         [
             sys.executable,
@@ -9305,6 +9305,18 @@ def write_or_check_artifacts(generated: dict, output: Path, check: bool) -> None
 
 
 def self_test() -> None:
+    # The sync checker consumes the JSON manifest; the route loader below
+    # separately consumes its line-oriented companion.
+    from unittest.mock import patch
+    root = Path("/parity-self-test")
+    target_repo = root / "target"
+    lock = {"libreCAD": {"commit": "a"}, "standalone": {"commit": "b"}}
+    with patch(__name__ + ".ensure_command") as command, \
+         patch(__name__ + ".git_dir", return_value=target_repo / ".git"):
+        verify_target_inputs(root, target_repo, lock)
+    sync_args = command.call_args_list[1].args[0]
+    assert sync_args[sync_args.index("--manifest") + 1] == str(
+        root / "metadata/libdxfrw-target-source-manifest.json")
     source = SourceFile(
         "src/example.cpp",
         """
