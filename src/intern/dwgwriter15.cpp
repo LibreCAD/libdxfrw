@@ -1086,6 +1086,33 @@ bool dwgWriter15::writeDwgClasses() {
     return true;
 }
 
+template <typename Emit>
+bool dwgWriter15::emitWithFrameCheckpoint(Emit&& emit) {
+    CompoundWriteCheckpoint checkpoint;
+    const auto previousGeneration = m_nextDwgObjectFrameGeneration;
+    try {
+        checkpoint = checkpointCompoundWrite();
+    } catch (...) {
+        markObjectWriteFailure();
+        return false;
+    }
+    try {
+        if (emit()) return true;
+    } catch (...) {
+        // A late allocation failure must not publish a partial frame.
+    }
+    try {
+        rollbackCompoundWrite(checkpoint);
+    } catch (...) {
+        m_nextDwgObjectFrameGeneration = previousGeneration;
+        markObjectWriteFailure();
+        return false;
+    }
+    m_nextDwgObjectFrameGeneration = previousGeneration;
+    markObjectWriteFailure();
+    return false;
+}
+
 bool dwgWriter15::emitControlObject(
     std::uint16_t typeCode, std::uint32_t handle, std::uint32_t numEntries,
     std::initializer_list<std::uint32_t> childHandles)
@@ -1171,30 +1198,7 @@ bool dwgWriter15::emitControlObject(
     if (!scopedEmptyControl && !selectedAc1024LtypeControl(
             m_version, typeCode, handle, numEntries, childHandles))
         return emit();
-    CompoundWriteCheckpoint checkpoint;
-    const auto previousGeneration = m_nextDwgObjectFrameGeneration;
-    try {
-        checkpoint = checkpointCompoundWrite();
-    } catch (...) {
-        markObjectWriteFailure();
-        return false;
-    }
-    try {
-        if (emit())
-            return true;
-    } catch (...) {
-        // Preserve the pre-emission transaction on a late allocation failure.
-    }
-    try {
-        rollbackCompoundWrite(checkpoint);
-    } catch (...) {
-        m_nextDwgObjectFrameGeneration = previousGeneration;
-        markObjectWriteFailure();
-        return false;
-    }
-    m_nextDwgObjectFrameGeneration = previousGeneration;
-    markObjectWriteFailure();
-    return false;
+    return emitWithFrameCheckpoint(emit);
 }
 
 bool dwgWriter15::emitControlObject(
@@ -1260,30 +1264,7 @@ bool dwgWriter15::emitControlObject(
     if (!scopedEmptyControl && !selectedAc1024LtypeControl(
             m_version, typeCode, handle, numEntries, childHandles))
         return emit();
-    CompoundWriteCheckpoint checkpoint;
-    const auto previousGeneration = m_nextDwgObjectFrameGeneration;
-    try {
-        checkpoint = checkpointCompoundWrite();
-    } catch (...) {
-        markObjectWriteFailure();
-        return false;
-    }
-    try {
-        if (emit())
-            return true;
-    } catch (...) {
-        // Preserve the pre-emission transaction on a late allocation failure.
-    }
-    try {
-        rollbackCompoundWrite(checkpoint);
-    } catch (...) {
-        m_nextDwgObjectFrameGeneration = previousGeneration;
-        markObjectWriteFailure();
-        return false;
-    }
-    m_nextDwgObjectFrameGeneration = previousGeneration;
-    markObjectWriteFailure();
-    return false;
+    return emitWithFrameCheckpoint(emit);
 }
 
 std::uint32_t dwgWriter15::defineBlock(const std::string& name,
@@ -3152,29 +3133,7 @@ bool dwgWriter15::emitBlockRecord(std::uint32_t handle,
     return true;
     };
     if (!scopedSelectedRecord) return emit();
-    CompoundWriteCheckpoint checkpoint;
-    const auto previousGeneration = m_nextDwgObjectFrameGeneration;
-    try {
-        checkpoint = checkpointCompoundWrite();
-    } catch (...) {
-        markObjectWriteFailure();
-        return false;
-    }
-    try {
-        if (emit()) return true;
-    } catch (...) {
-        // An exception after frame emission must not publish a partial record.
-    }
-    try {
-        rollbackCompoundWrite(checkpoint);
-    } catch (...) {
-        m_nextDwgObjectFrameGeneration = previousGeneration;
-        markObjectWriteFailure();
-        return false;
-    }
-    m_nextDwgObjectFrameGeneration = previousGeneration;
-    markObjectWriteFailure();
-    return false;
+    return emitWithFrameCheckpoint(emit);
 }
 
 // --- Shared preamble helper for full table-record emitters -----------------

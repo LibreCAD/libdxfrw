@@ -373,6 +373,11 @@ protected:
     /// Callers must observe that failure before publishing ownership state.
     virtual bool objectWriteFailed() const { return m_frameWriteError; }
 
+    // Roll back selected frame emissions without allocating a type-erased
+    // callable; late publication and frame-generation failures share a guard.
+    template <typename Emit>
+    bool emitWithFrameCheckpoint(Emit&& emit);
+
     /// Phase 3d helper: emit one control object at `handle` into the
     /// object stream.  `numEntries` is emitted as the DWG-specified BS or BL
     /// field (and does NOT include the +2 phantom adjustment the reader
