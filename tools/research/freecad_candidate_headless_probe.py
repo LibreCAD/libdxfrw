@@ -61,6 +61,8 @@ EXTRA_TESTS = {
         "test_text_invalid_numbers_then_valid",
         "test_dimension_invalid_numbers_then_valid",
         "test_dimension_rotation_uses_degrees",
+        "test_block_dimension_planar_rotation",
+        "test_block_dimension_planar_refusals_and_retry",
         "test_block_dimension_does_not_create_unplaced_object",
         "test_block_dimension_translation_instances",
         "test_block_dimension_translation_overflow_then_valid",

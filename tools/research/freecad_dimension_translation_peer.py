@@ -49,7 +49,10 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--freecadcmd", required=True, type=Path)
+    parser.add_argument("--insert-rotation", type=float, default=0.0, help="planar INSERT rotation in degrees")
     args = parser.parse_args()
+    if not math.isfinite(args.insert_rotation):
+        parser.error("INSERT rotation must be finite")
     command = args.freecadcmd.resolve(strict=True)
     if not command.is_file():
         raise ValueError("FreeCADCmd must be a file")
@@ -62,7 +65,7 @@ def main():
         block.add_linear_dim(base=(1, 2), p1=(0, 0), p2=(3, 0), angle=30).render()
         model = doc.modelspace()
         for point in ((10, 20), (30, 40)):
-            model.add_blockref("DIM_B", point)
+            model.add_blockref("DIM_B", point, dxfattribs={"rotation": args.insert_rotation})
         doc.saveas(source)
         audit = doc.audit()
         if audit.errors or audit.fixes:
@@ -100,7 +103,8 @@ def main():
                         raise RuntimeError("FreeCAD and ezdxf dimension coordinates differ")
         print(json.dumps({"ok": True, "ezdxfVersion": ezdxf.__version__, "sourceSha256": sha256(source),
                           "freecadcmdSha256": sha256(command), "importModuleSha256": sha256(results[0]["importModule"]),
-                          "modes": [2, 3], "dimensions": expected, "auditErrors": 0, "auditFixes": 0},
+                          "modes": [2, 3], "insertRotationDegrees": args.insert_rotation,
+                          "dimensions": expected, "auditErrors": 0, "auditFixes": 0},
                          indent=2, sort_keys=True))
 
 

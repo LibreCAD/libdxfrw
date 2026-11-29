@@ -21,7 +21,8 @@
     "peerToolSha256": "f41c187c8595f5ba649741753e5fc5d531b39ffb8eddb56942b6a0f070754d90",
     "peerReceiptSha256": "225349457e3e7b7337fc3d68a5ac83c30ce8a1db859d6edd01616c6a7718be49",
     "importModuleSha256": "ce96214289a21885be52341bbd35752a15519f348813654bb7ec77add4d90dbe",
-    "patchReplay": "All 64 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+    "patchReplay": "All 64 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "peerToolCommit": "07849c07d"
   },
   "limits": [
     "This checks the selected scalar property, not native rendering or arbitrary dimension transforms.",

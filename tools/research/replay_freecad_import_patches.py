@@ -108,6 +108,7 @@ EXTRA_PATCHES = {
         "freecad-p8-dimension-source-diagnostics-2026-11-28.patch",
         "freecad-p8-text-source-diagnostics-2026-11-28.patch",
         "freecad-p8-dimension-angle-degrees-2026-11-28.patch",
+        "freecad-p8-dimension-planar-rotation-2026-11-28.patch",
     ),
 }
 

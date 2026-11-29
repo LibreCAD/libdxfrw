@@ -1,0 +1,35 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-dimension-planar-rotation-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "65 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-dimension-planar-rotation-2026-11-28.patch",
+  "patchSha256": "368548e2848843fa3b0ec7ed6db3ff9f4c67709e389ca386ebe3aee56bb01025",
+  "change": "Admit planar rigid rotations for the selected linear DIMENSION with default source OCS, applying the matrix to the three points and updating its degree-based rotation. The matrix check allows 32 machine epsilons for roundoff in the planar rotation terms. Translation-only behavior remains available for the previous selected profile.",
+  "validation": {
+    "baseline": "The prior candidate refused both generated +90 and -90 degree INSERTs in both modes.",
+    "baselineLogSha256": "b28d3ae8bcaf907ea7545b4db277b69124ee621b18ae9d8e344f923fa0a79e7c",
+    "focused": "Twelve macOS ARM64 headless controls pass, including +90/-90 point and angle results, rejection of reflection, 1.01 scale, aligned dimension rotation, tilted source OCS and tilted INSERT, and a subsequent valid translation in both modes.",
+    "focusedLogSha256": "1d27cea12206a11d91393d8f5b526037ad122ade0a8cc39864434e04708dfaa0",
+    "selected": "69 selected headless tests pass with zero failures or skips.",
+    "selectedLogSha256": "9ce2794da71d335a1fc07d241b2d3ce8aff4e8f65738d64810581c6f5ccceb30",
+    "independentPeer": "ezdxf 1.4.5 generated audited AC1021 drawings with two INSERTs each at 0, 45, 90, -90 and 180 degrees. Both FreeCAD modes matched three DIMENSION points and the angle within 1e-9.",
+    "peerTool": "tools/research/freecad_dimension_translation_peer.py",
+    "peerToolSha256": "d7bd8fd862d54504c23dbd429f845e08ef7c9660ad907f7d698656d0c35aa058",
+    "peerReceiptSha256": {
+      "0": "21fb8327a23cc4052f87081fc53e62b58e446325fd23ae764536637bf47c651b",
+      "45": "defab9bb8e30430ecd59c7810d4e23d3cc9ffc67aeabb765eb9f3a3de2669db0",
+      "90": "7f261e8d1b3d0b4c91965aca7dcc2570c70e18162beefac35d1a344039227b4f",
+      "-90": "9e3265aaaf906bc05bf5624b8574d933368b7eb1d5e813d5e11693d596164691",
+      "180": "5a4e5debc2bca9c8326b360e85a8aebd8b27306caf3e8bc0e2cc115056b17ddc"
+    },
+    "importModuleSha256": "4336ef3a29330ad8c1d588a5aa5cb3c59bbf952fa7ae79e4d25a6329b2fb130c",
+    "patchReplay": "All 65 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+  },
+  "limits": [
+    "The accepted rotation matrix uses a stated floating-point tolerance. General scale, reflection, tilted planes, rotated aligned dimensions, and unmodeled dimension semantics remain refused or unqualified.",
+    "The peer proves selected coordinate and angle agreement, not native rendering or evaluation.",
+    "Linux, Windows and native GUI qualification for the 65-patch candidate remain open.",
+    "No generated DWG or DXF fixture was committed."
+  ]
+}

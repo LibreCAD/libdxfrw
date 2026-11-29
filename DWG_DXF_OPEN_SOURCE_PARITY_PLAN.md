@@ -209,14 +209,16 @@ below is still open, and its linked evidence defines the present boundary.
    instantiates selected translation-only dimensions, including a nested array,
    and allows annotation-only blocks to expand in both import modes. An
    [ezdxf-generated peer control](docs/research/p8-freecad-dimension-ezdxf-translation-peer-2026-11-28.json)
-   independently agrees on the three points of two translated instances. Rotation,
-   scaling, reflection, other dimension semantics and producer evidence remain
+   independently agrees on the three points of two translated instances.
+   Scaling, reflection, tilted planes, other dimension semantics and producer evidence remain
    open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
    binds selected delayed loss reports to the source DIMENSION handle; the
    [63rd patch](docs/research/p8-freecad-text-source-diagnostics-2026-11-28.json)
    does the same for selected deferred TEXT transform reports. The [64th patch](docs/research/p8-freecad-dimension-angle-degrees-2026-11-28.json)
    stores DIMENSION rotation in FreeCAD's degree-based property; a 30-degree
-   ezdxf control independently agrees for two translated instances. Qualify
+   ezdxf control independently agrees for two translated instances. The [65th patch](docs/research/p8-freecad-dimension-planar-rotation-2026-11-28.json)
+   also admits selected planar rigid rotations of linear dimensions with default
+   source OCS; independent comparisons and refusal controls bound the profile. Qualify
    the current candidate on
    real Draft GUI; the [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
    and [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
