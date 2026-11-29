@@ -440,5 +440,16 @@
       "The tested codec predates subsequent proxy/inventory changes; requalify final integration.",
       "No drawing fixtures were committed."
     ]
+  },
+  "consumerTypedCallbackCensus20261129": {
+    "consumerCommit": "04a15aeb",
+    "codecCommit": "9ef51ca67",
+    "scope": "The selected source gate correlates 15 bounded typed callbacks with unique frame identities and two source block-reachability receipts, in addition to the 32-frame/eight-raw callback census. It does not authorize output.",
+    "validation": "macOS ARM64 focused runs passed 289 assertions across five cases for each of the prior ByLayer source (SHA-256 b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4) and corrected-writer Global source (SHA-256 7469582100cba0af6adf96d2297277bc347a078f3ae501d274d13e2a541813ee). LibreDWG independently confirmed the Global target. Bundled and older-system filter objects compiled against prior codec headers.",
+    "limits": [
+      "The selected callback set does not prove the absence of every possible untracked typed callback.",
+      "The decoder normalizes BLOCK_RECORD name from BLOCK, so delivered name equality is not original source-name proof. LINE geometry and output disposition remain separate.",
+      "No DWG or DXF fixtures were committed."
+    ]
   }
 }
