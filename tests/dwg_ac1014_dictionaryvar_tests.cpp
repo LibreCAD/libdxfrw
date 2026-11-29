@@ -920,7 +920,7 @@ bool r13DictionaryEedControl(bool utf8 = false, bool longInts = false, bool real
     const auto check = [&](const DRW_UnsupportedObject& source) {
         return dx_legacy_dwg_wire::observeDictionaryEed(source, model, false, app, page,
             false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
-            dx_legacy_dwg_wire::NoLayerSource{}, extension ? 0xbdu : 0u);
+            dx_legacy_dwg_wire::NoLayerSource{}, {extension ? 0xbdu : 0u, 0u});
     };
     if (!check(raw) || dx_legacy_dwg_wire::dictionary(raw, model, false)
         || (extension && dx_legacy_dwg_wire::observeDictionaryEed(raw, model, false, app, page))
@@ -1149,7 +1149,7 @@ bool terminatedDictionaryControl(DRW::Version version) {
     return !dx_legacy_dwg_wire::dictionary(wrongVersion, model, false, true);
 }
 
-bool dictionaryWireControl(bool nod, bool mlineOwner) {
+bool dictionaryWireControl(bool nod, bool mlineOwner, std::uint8_t r14Byte = 0u) {
     const std::uint32_t id = nod ? 0xcu : (mlineOwner ? 0x1au : 0x22u);
     dwgBufferW w;
     w.putObjType(DRW::AC1014, 42u);
@@ -1158,7 +1158,7 @@ bool dictionaryWireControl(bool nod, bool mlineOwner) {
     w.putRawLong32(nod ? 486u : (mlineOwner ? 162u : 154u));
     w.putBitLong(nod ? 0 : 1);
     w.putBitLong(nod ? 3 : 1);
-    w.putRawChar8(0u);
+    w.putRawChar8(r14Byte);
     if (nod) {
         putText(w, "ACAD_GROUP");
         putText(w, "ACAD_MLINESTYLE");
@@ -1192,19 +1192,32 @@ bool dictionaryWireControl(bool nod, bool mlineOwner) {
     raw.m_reactorHandles = model.reactorHandles;
     raw.m_xDictHandle = model.xDictHandle;
     raw.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);
-    if (!dx_legacy_dwg_wire::dictionary(raw, model, nod, mlineOwner)) {
+    const auto noApp = [](std::uint32_t, const std::string&) noexcept { return false; };
+    const auto noPage = [](std::uint16_t, std::uint16_t) noexcept { return false; };
+    const auto check = [&](const DRW_UnsupportedObject& source) {
+        return dx_legacy_dwg_wire::observeDictionaryEed(source, model, nod, noApp, noPage,
+            mlineOwner, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
+            dx_legacy_dwg_wire::NoLayerSource{}, {0u, r14Byte});
+    };
+    if (!check(raw) || (r14Byte && dx_legacy_dwg_wire::dictionary(raw, model, nod, mlineOwner))) {
         std::cerr << "dictionary rejected: nod=" << nod << " mline=" << mlineOwner << '\n';
         return false;
     }
     for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
         auto changed = raw;
         changed.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
-        const bool accepted = dx_legacy_dwg_wire::dictionary(changed, model, nod, mlineOwner);
+        const bool accepted = check(changed);
         const std::size_t paddingBits = nod ? 2u : 6u;
         if (accepted != (bit >= bytes.size() * 8u - paddingBits)) {
             std::cerr << "dictionary mutation: nod=" << nod << " mline=" << mlineOwner << " bit=" << bit << " accepted=" << accepted << '\n';
             return false;
         }
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        auto changed = raw;
+        changed.m_rawBytes.resize(size);
+        changed.m_objectSize = static_cast<std::uint32_t>(size);
+        if (check(changed) || !check(raw)) return false;
     }
     return true;
 }
@@ -1517,6 +1530,7 @@ bool run() {
         || !r13EedChunkGroupBoundary(false) || !r13EedChunkGroupBoundary(true) || !terminatedDictionaryControl(DRW::AC1012)
         || !terminatedDictionaryControl(DRW::AC1014) || !dictionaryWireControl(true, false)
         || !dictionaryWireControl(false, false)
+        || !dictionaryWireControl(false, false, 1u)
         || !dictionaryWireControl(false, true)
         || !generatedAc1012DictionaryFrameControl()
         || !ac1012DictionaryVarControl()) {
