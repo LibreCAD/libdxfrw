@@ -316,7 +316,61 @@ public:
         }
         return live && live->name == name && live->sameDwgNameSource(*snapshot->second);
     }
-    // Only the selected ODA-produced parent frame, not its graph or output.
+    // Selected source-only extension graph; caller binds the owner and output.
+    static bool legacyRoundtripExtension(const dx_data& data, std::uint32_t extension,
+                                         std::uint32_t owner, std::uint32_t record,
+                                         const std::string& key, const std::string& display) {
+        const auto child = data.m_standardDwgObjectFrames.find({data.importGeneration, extension});
+        if (child == data.m_standardDwgObjectFrames.end()) return false;
+        const auto& frame = child->second;
+        const auto* model = dynamic_cast<const DRW_Dictionary*>(frame.typedBaseline.get());
+        const std::uint8_t r14Byte = data.sourceVersion == DRW::AC1014 ? 1u : 0u;
+        if (!model || frame.generation != data.importGeneration || !frame.payloadMatched
+            || !frame.sourceProfileBound || !frame.hasNoObservedTextDecodeIssues()
+            || model->parentHandle != owner || model->xDictHandle != 0u
+            || model->m_entries.size() != 1u || model->m_entries[0].m_name != "ACAD_XREC_ROUNDTRIP"
+            || model->m_entries[0].m_handle != record) return false;
+        const auto noApp = [](std::uint32_t, const std::string&) noexcept { return false; };
+        const auto noPage = [](std::uint16_t, std::uint16_t) noexcept { return false; };
+        const auto check = [&](const DRW_UnsupportedObject& raw, std::uint8_t expected) {
+            return dx_legacy_dwg_wire::observeDictionaryEed(raw, *model, false, noApp, noPage,
+                false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
+                dx_legacy_dwg_wire::NoLayerSource{}, {0u, expected});
+        };
+        if (!check(frame.raw, r14Byte)
+            || check(frame.raw, static_cast<std::uint8_t>(1u - r14Byte))) return false;
+        auto damaged = frame.raw;
+        for (std::size_t size = 0; size < frame.raw.m_rawBytes.size(); ++size) {
+            damaged = frame.raw;
+            damaged.m_rawBytes.resize(size);
+            damaged.m_objectSize = static_cast<std::uint32_t>(size);
+            if (check(damaged, r14Byte) || !check(frame.raw, r14Byte)) return false;
+        }
+        const auto* targetFrame = opaqueFrame(data, record);
+        const DRW_XRecord* targetModel = nullptr;
+        for (const auto& candidate : data.xRecords) {
+            if (candidate.handle != record) continue;
+            if (targetModel) return false;
+            targetModel = &candidate;
+        }
+        if (!targetFrame || !targetModel || targetModel->parentHandle != extension
+            || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)
+            || !targetModel->m_values[1].stringEquals(key)
+            || !targetModel->m_values[2].stringEquals(display)) return false;
+        auto edited = *targetModel;
+        edited.m_dataEntries[1] = DRW_Variant(1, UTF8STRING("changed"));
+        if (dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, edited)) return false;
+        for (std::size_t size = 0; size < targetFrame->m_rawBytes.size(); ++size) {
+            damaged = *targetFrame;
+            damaged.m_rawBytes.resize(size);
+            damaged.m_objectSize = static_cast<std::uint32_t>(size);
+            if (dx_legacy_dwg_wire::xrecordExtNames(damaged, *targetModel)
+                || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)) return false;
+        }
+        return true;
+    }
+
+    // Only selected ODA-produced source frames, not an output qualification.
     static bool legacyTableStyleDictionarySource(const dx_data& data) {
         const auto found = data.m_standardDwgObjectFrames.find({data.importGeneration, 0x15u});
         if (found == data.m_standardDwgObjectFrames.end()) return false;
@@ -349,53 +403,11 @@ public:
             damaged.m_objectSize = static_cast<std::uint32_t>(size);
             if (check(damaged, extension) || !check(frame.raw, extension)) return false;
         }
-        const auto child = data.m_standardDwgObjectFrames.find({data.importGeneration, extension});
-        if (child == data.m_standardDwgObjectFrames.end()) return false;
-        const auto& childFrame = child->second;
-        const auto* childModel = dynamic_cast<const DRW_Dictionary*>(childFrame.typedBaseline.get());
-        const std::uint8_t r14Byte = data.sourceVersion == DRW::AC1014 ? 1u : 0u;
         const auto record = data.sourceVersion == DRW::AC1012 ? 0xbeu : 0xc0u;
-        if (!childModel || childFrame.generation != data.importGeneration || !childFrame.payloadMatched
-            || !childFrame.sourceProfileBound || !childFrame.hasNoObservedTextDecodeIssues()
-            || childModel->parentHandle != model->handle || childModel->xDictHandle != 0u
-            || childModel->m_entries.size() != 1u
-            || childModel->m_entries[0].m_name != "ACAD_XREC_ROUNDTRIP"
-            || childModel->m_entries[0].m_handle != record) return false;
-        const auto checkChild = [&](const DRW_UnsupportedObject& raw, std::uint8_t expected) {
-            return dx_legacy_dwg_wire::observeDictionaryEed(raw, *childModel, false, app, page,
-                false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
-                dx_legacy_dwg_wire::NoLayerSource{}, {0u, expected});
-        };
-        if (!checkChild(childFrame.raw, r14Byte)
-            || checkChild(childFrame.raw, static_cast<std::uint8_t>(1u - r14Byte))) return false;
-        for (std::size_t size = 0; size < childFrame.raw.m_rawBytes.size(); ++size) {
-            damaged = childFrame.raw;
-            damaged.m_rawBytes.resize(size);
-            damaged.m_objectSize = static_cast<std::uint32_t>(size);
-            if (checkChild(damaged, r14Byte) || !checkChild(childFrame.raw, r14Byte)) return false;
-        }
-        const auto* targetFrame = opaqueFrame(data, record);
-        const DRW_XRecord* targetModel = nullptr;
-        for (const auto& candidate : data.xRecords) {
-            if (candidate.handle != record) continue;
-            if (targetModel) return false;
-            targetModel = &candidate;
-        }
-        if (!targetFrame || !targetModel || targetModel->parentHandle != extension
-            || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)
-            || !targetModel->m_values[1].stringEquals(model->m_entries[0].m_name)
-            || !targetModel->m_values[2].stringEquals("Standard")) return false;
-        auto edited = *targetModel;
-        edited.m_dataEntries[1] = DRW_Variant(1, UTF8STRING("changed"));
-        if (dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, edited)) return false;
-        for (std::size_t size = 0; size < targetFrame->m_rawBytes.size(); ++size) {
-            damaged = *targetFrame;
-            damaged.m_rawBytes.resize(size);
-            damaged.m_objectSize = static_cast<std::uint32_t>(size);
-            if (dx_legacy_dwg_wire::xrecordExtNames(damaged, *targetModel)
-                || !dx_legacy_dwg_wire::xrecordExtNames(*targetFrame, *targetModel)) return false;
-        }
-        return true;
+        return legacyRoundtripExtension(data, extension, model->handle, record,
+                                        model->m_entries[0].m_name, "Standard")
+            && legacyRoundtripExtension(data, 0x9au, 0x29u, 0x9bu, "STANDARD", "Standard")
+            && legacyRoundtripExtension(data, 0x9cu, 0x24u, 0x9du, "BYBLOCK", "ByBlock");
     }
     // Literal wire observation only; EED semantics and output remain unproved.
     static bool r13EedSource(const dx_data& data) {
