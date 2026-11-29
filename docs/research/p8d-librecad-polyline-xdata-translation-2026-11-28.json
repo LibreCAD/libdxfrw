@@ -100,10 +100,19 @@
       "change": "Load FactorY with setFactorY rather than setFactorX.",
       "validation": "A locally compiled action-level probe used an isolated INI settings directory and the offscreen Qt platform. It observed (3,1) before and (2,3) after the fix; the touched consumer target rebuilt successfully. Probe source SHA-256 ac2d28f3c500d52050c813cf19bfc903f1c051701b837374ed0830d685adc4d1; red log SHA-256 7db431db8516984a1cf3f3f76a2ebe4f1f5d8a5d39a26f23b95dde057effb7b1; green log SHA-256 c71e7df1421139cdd4243c7f1b91859e1e491cca5d80cbbbb28b875d09537818.",
       "limits": "One settings profile only; no native GUI scale, XDATA scaling, other transforms or support promotion is implied."
+    },
+    "stretch": {
+      "consumerHead": "155cfa9b",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "For a fully contained polyline, the base container called the virtual move method, translating out-of-window 1011 positions and moving cached endpoints twice. For a partial stretch, in-window 1011 values were left unchanged.",
+      "change": "Apply copy-on-write translation only to 1011 world positions inside the inclusive selection window. For a fully contained polyline, move the child container directly and update once, avoiding virtual move and repeated cached-endpoint movement; retain the base partial-stretch path.",
+      "red": "The focused regression failed 9 of 31 assertions before the change, including outside metadata, cached endpoint coordinates and partial metadata; log SHA-256 5e68d2f5cb1cb8289a9aff9f77b3acad46caa00815eede2c3a28f5be7bfb1f2d.",
+      "green": "The angle-header and translation, rotation, mirror and stretch cases pass 142 assertions in six tests, including reversed corners, boundary and outside points, zero offset, corrected retry, clone isolation, and actual segment versus cached endpoint agreement; log SHA-256 cfd93f17d9ec49ae02894fc502e439b988bedc3edea4f0d64e00a01b0b7dfb43.",
+      "limits": "No native stretch save/reopen, other entity type, numeric extreme or complete drawing qualification is claimed."
     }
   },
   "limits": [
-    "Polyline translation, rotation and in-memory mirroring are covered only as described. Other entity types and scale, stretch, unusual mirror axes, numeric extremes and post-fix native angle-direction checks require separate work.",
+    "Polyline translation, rotation, mirroring and stretch are covered only as described. Other entity types and scale, unusual axes/windows, numeric extremes, native mirror/stretch save/reopen and post-fix native angle-direction checks require separate work.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
     "No drawing fixture is committed."
   ]
