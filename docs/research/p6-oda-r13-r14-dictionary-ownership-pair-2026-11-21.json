@@ -275,5 +275,14 @@
     "The XRECORD source content and owner are checked via the LibreDWG object model; this receipt does not independently bind its body bytes.",
     "The R13 EED marker is a producer-specific observation; do not globally treat arbitrary EED as a hard-owner setting or broaden output qualification.",
     "No generated DWG or DXF is committed."
-  ]
+  ],
+  "currentHeadRecheck20261129": {
+    "codecCommit": "1405d54b5",
+    "implementationDigestSha256": "6d8d36ecec9c6df35ec3a6fa57c2fd519e79784fdbb7dbd3fc10cca0cc143edb",
+    "scope": "New scratch R13 and R14 0/1 dictionary-ownership pairs from locally authored R2000 DXFs; the ODA converter reopened each to R2000 DXF. The matching rebuilt dwg2dxf candidate was run once per input.",
+    "receiptSha256": "1f4d8ea41a19cbb44806eb08177ccad3430d8dfc3717f23bef19b381bb012286",
+    "candidateSha256": "325c7ace9d1d202c9bb2ece7ee5835d7bf46b3263006e6830474c3105f1fa837",
+    "observations": "R13 and R14 pairs each differ by one dictionary frame byte. Independent LibreDWG frame observations and ezdxf readback agree with ODA output hard-owner values 0/1 and dictionary entry codes 350/360. Current R13 strict export refuses both at the MLINESTYLE native duplicate-merge qualification gate; R14 refuses both for incomplete source disposition. All four preserve their pre-existing destination.",
+    "limits": "This is a current-candidate regression check, not a new discriminator for AutoCAD native semantics or a whole-graph output test. No scratch drawing was committed and no support claim is promoted."
+  }
 }
