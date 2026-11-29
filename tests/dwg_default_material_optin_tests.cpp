@@ -792,7 +792,8 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
     };
     for (const auto& material : capture.materials) {
         const auto* raw = rawFor(material.handle);
-        if (!raw || !drwInspectDwgMaterialSourceFrame(*raw, material, version)) {
+        if (!raw || !drwInspectDwgMaterialSourceFrame(*raw, material, version) ||
+            !drwInspectDwgMaterialSourceState(*raw, material, version)) {
             std::cerr << "source material mismatch " << material.m_name << " raw=" << (raw != nullptr) << '\n';
             return false;
         }
@@ -806,6 +807,14 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
         altered.m_reactorHandles.clear();
         if (drwInspectDwgMaterialSourceFrame(altered, material, version) ||
             drwInspectDwgMaterialSourceFrame(*raw, material, DRW::AC1018)) return false;
+        auto changedMaterial = material;
+        changedMaterial.m_name += " changed";
+        if (!drwInspectDwgMaterialSourceFrame(*raw, changedMaterial, version) ||
+            drwInspectDwgMaterialSourceState(*raw, changedMaterial, version)) return false;
+        changedMaterial = material;
+        changedMaterial.m_diffuseColorValue ^= 1u;
+        if (drwInspectDwgMaterialSourceState(*raw, changedMaterial, version) ||
+            !drwInspectDwgMaterialSourceState(*raw, material, version)) return false;
     }
     const auto parent = capture.materials.front().parentHandle;
     const auto dictionary = std::find_if(capture.dictionaries.begin(), capture.dictionaries.end(),

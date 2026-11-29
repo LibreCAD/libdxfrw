@@ -52,12 +52,41 @@
 #include "intern/drw_reserve.h"
 #include "intern/dwgutil.h"
 #include "intern/dx_ac1027_material_wire.h"
+#include "intern/dxfmaterial.h"
 
 bool drwInspectDwgMaterialSourceFrame(const DRW_UnsupportedObject& raw,
                                       const DRW_Material& typed,
                                       DRW::Version version) noexcept {
     return (version == DRW::AC1024 || version == DRW::AC1027) &&
         dx_material_wire_detail::matches(raw, typed, version);
+}
+
+bool drwInspectDwgMaterialSourceState(const DRW_UnsupportedObject& raw,
+                                      const DRW_Material& typed,
+                                      DRW::Version version) noexcept {
+    if (!drwInspectDwgMaterialSourceFrame(raw, typed, version)) return false;
+    try {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        dwgBuffer buffer(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
+        dwgBuffer type = buffer.forkIndependent();
+        if (type.getObjType(version) != raw.m_objectType || !type.isGood()) return false;
+        struct SourceMaterial : DRW_Material { using DRW_Material::parseDwg; } parsed;
+        if (!parsed.parseDwg(version, &buffer, raw.m_bodyBitSize) ||
+            !parsed.hasCompleteDwgSemanticFields()) return false;
+        return parsed.tType == typed.tType && parsed.handle == typed.handle &&
+            parsed.parentHandle == typed.parentHandle && parsed.name == typed.name &&
+            parsed.flags == typed.flags && parsed.xDictHandle == typed.xDictHandle &&
+            parsed.reactorHandles == typed.reactorHandles &&
+            parsed.reactorCount() == typed.reactorCount() &&
+            parsed.extensionDictionaryFlag() == typed.extensionDictionaryFlag() &&
+            parsed.hasDataStorageBinaryData() == typed.hasDataStorageBinaryData() &&
+            parsed.hasDwgCommonLinkTail() == typed.hasDwgCommonLinkTail() &&
+            parsed.pendingAppIdResolutions.empty() && typed.pendingAppIdResolutions.empty() &&
+            parsed.pendingLayerRefResolutions.empty() && typed.pendingLayerRefResolutions.empty() &&
+            parsed.appData.empty() && parsed.extData.empty() &&
+            dxfMaterial::sameState(parsed, typed);
+    } catch (...) { return false; }
 }
 
 bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw,

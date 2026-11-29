@@ -232,11 +232,6 @@ bool exactAc1027ClassFrameCensus(const SourceFrames& frames, std::uint64_t gener
     return count == expected;
 }
 
-class Ac1027MaterialSourceProbe final : public DRW_Material {
-public:
-    using DRW_Material::parseDwg;
-};
-
 // AC1024 ACSH source frames need only the ordinary OBJECTS prefix decoded;
 // the class-specific body remains opaque.  This probe deliberately exposes
 // no ACSH parser and therefore cannot turn a failed semantic parse into a
@@ -523,23 +518,7 @@ bool inspectRawEntityTableNameReferences(
 bool exactMaterialSourceMatches(const DRW_UnsupportedObject& raw,
                                 const DRW_Material& typed,
                                 DRW::Version version) noexcept {
-    if (!drwInspectDwgMaterialSourceFrame(raw, typed, version)) return false;
-    try {
-        DRW_TextCodec codec;
-        codec.setVersion(version, false);
-        dwgBuffer buf(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
-        dwgBuffer type = buf.forkIndependent();
-        if (type.getObjType(version) != raw.m_objectType || !type.isGood())
-            return false;
-        Ac1027MaterialSourceProbe parsed;
-        return parsed.parseDwg(version, &buf, raw.m_bodyBitSize)
-            && parsed.hasCompleteDwgSemanticFields()
-            && parsed.handle == typed.handle
-            && parsed.parentHandle == typed.parentHandle
-            && parsed.reactorHandles == typed.reactorHandles
-            && standardDwgCommonEqual(parsed, typed, version, true)
-            && dxfMaterial::sameState(parsed, typed);
-    } catch (...) { return false; }
+    return drwInspectDwgMaterialSourceState(raw, typed, version);
 }
 
 bool exactAc1027MaterialSourceMatches(const DRW_UnsupportedObject& raw,

@@ -54,6 +54,11 @@
 bool drwInspectDwgMaterialSourceFrame(const DRW_UnsupportedObject& raw,
                                       const DRW_Material& typed,
                                       DRW::Version version) noexcept;
+/** Reparse a selected source frame and compare its modeled MATERIAL state.
+ * This does not establish dictionary closure or authorize output. */
+bool drwInspectDwgMaterialSourceState(const DRW_UnsupportedObject& raw,
+                                      const DRW_Material& typed,
+                                      DRW::Version version) noexcept;
 /** Inspect the selected three-entry ACAD_MATERIAL dictionary source frame.
  * The caller must independently bind the root and target objects. */
 bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw,
