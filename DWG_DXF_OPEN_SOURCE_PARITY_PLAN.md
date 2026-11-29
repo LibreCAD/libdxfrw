@@ -52,15 +52,19 @@ below is still open, and its linked evidence defines the present boundary.
    also pass independent field and dictionary-ownership readback. The
    [non-simple and block color guard](docs/research/p8d-librecad-material-nonsimple-color-guard-2026-11-28.json)
    closes explicit-replay bypasses by refusing unverified true colors. A later
-   [0.25 mm POINT slice](docs/research/p8d-librecad-material-point-lineweight-2026-11-28.json)
-   admits that exact checked width on four versions; qualify other widths,
-   entities and block true-color profiles before admitting them.
+   [canonical lineweight slice](docs/research/p8d-librecad-material-canonical-lineweights-2026-11-28.json)
+   admits the checked six-entity profile using shared width conversions; its
+   matrix covers all 24 widths on AC1024 POINT and three boundary widths per
+   entity across four versions. Qualify noncanonical/BYBLOCK/default widths,
+   non-simple indexed source integrity, block-child widths and block true-color
+   profiles separately.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
    explicit 256). The same two generated LINE profiles also pass native save,
    fresh-process reopen and independent readback on the later consumer guard,
-   as recorded in the guard receipt. Qualify edits, producer profiles and other
+   as recorded in the guard receipt; the later lineweight change needs affected
+   native profiles rechecked. Qualify edits, producer profiles and other
    platforms separately.
    For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
