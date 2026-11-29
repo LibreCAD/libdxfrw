@@ -3,7 +3,7 @@
   "id": "p8d-librecad-polyline-xdata-translation-2026-11-28",
   "supportClaimEffect": "none",
   "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
-  "consumerHead": "071de21b",
+  "consumerHead": "9fbf7f3a",
   "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
   "finding": "In a native macOS copy of two locally generated AC1032 MLINE projection polylines, geometry moved by (10,0) but copied 1011 XDATA world positions remained unchanged. The prior receipt checked XDATA presence, not transformed values. An independent ezdxf verifier rejected the saved output.",
   "nativeBefore": {
@@ -261,6 +261,15 @@
         "independentReadback": "ezdxf 1.4.4 found one PDFUNDERLAY at (10,20,3), with handle 340 resolving to PDFDEFINITION 30 owned by dictionary 2F, itself in root ACAD_PDFDEFINITIONS. Zero audit errors and fixes. The input hash was unchanged.",
         "limits": "One interactive move and undo on a constructed source with no actual PDF content; no claim of visual PDF rendering, transformed output, other edit paths, other versions or platforms."
       }
+    },
+    "textAndMtextTransforms": {
+      "consumerHead": "9fbf7f3a",
+      "finding": "Both TEXT and MTEXT rotation overloads, scale and mirror changed geometry while leaving ordinary XDATA positions and directions stale. Private OCS/attribute snapshot data are not safely transformable by those generic XDATA rules.",
+      "change": "Reuse the existing role-aware rotation, scaling and mirror helpers for both text types. Mark private plane and attribute snapshot groups for review on these unqualified transforms, retaining their raw values and refusing output through the existing destination-preserving preflight. Ordinary application-only XDATA remains writable.",
+      "red": "The original focused test failed 30 of 66 assertions; log SHA-256 69ed01f81da8d09a018f77f6a7d0d006be0d56c4e0fd53be47a126576efa8ba6.",
+      "green": "The combined selection passed 1254 assertions in 30 cases, including both rotation overloads, uniform scale, mirror, clone isolation and private-snapshot-only refusal; log SHA-256 9eef0ad9e8b6fa17dea791c1df90ebedeba4f2f2162c0ff7f9e913d854a3a38a.",
+      "bundled": "Changed text, mtext and common entity objects compiled against the bundled codec; log SHA-256 8c473572f92cfa5bc0d0a2bf6be1aec1bf1f84ba2772362fd1951660f2dad303.",
+      "limits": "This is focused in-process transform and shared guard evidence. Native rotation/scale/mirror, independent transformed text output, grip edits, nested attribute behavior and private OCS/snapshot transformed output remain unqualified."
     }
   },
   "limits": [
