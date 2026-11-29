@@ -45,10 +45,11 @@
     "verification": "The independent Python bit checker verifies matching byte-count/UTF-16 payloads, flags=6, type=4 and unit=0 in both peer-extracted frames. Mutated data is refused and the original passes again. Positions, frame extraction and string boundaries are selected by the peer.",
     "checker": "tools/research/p6_ac1032_tablecontent_byte_span.py",
     "checkerSha256": "4bb43e6d8e3811307021d817bd9e91678555f2bd11c029376019fe024e860e67",
-    "receiptSha256": "febebd05afc54039340fab0de65e5d6f52914cc737522d9709248ed94b8056b5"
+    "receiptSha256": "febebd05afc54039340fab0de65e5d6f52914cc737522d9709248ed94b8056b5",
+    "frameExtractorVersion": "Hash identifies the earlier extractor at commit 7ad34982b; the updated extractor additionally permits frames without a string stream."
   },
   "limits": [
-    "The handle association is proved only in the paired DXF. The peer does not decode the original DWG reference roles or establish native API state.",
+    "The later p6-ac1032-table-dwg-handle-graph-peer-2026-11-28 receipt correlates selected DWG reference slots with LibreDWG, libdxfrw callbacks and selected physical bytes; full framing and native API state remain unproved.",
     "The two selected candidates do not establish all cell, custom-data, checksum, boundary or output semantics. The comparison log contains diagnostic mismatches and must not be summarized as all values matching.",
     "ODA v5.4.1 remains authoritative and its Unicode string-stream rule conflicts with the candidate data-stream encoding. Keep raw retention and strict refusal until the discrepancy and graph/output gates are resolved.",
     "No external DWG or DXF fixture or derivative is committed."
