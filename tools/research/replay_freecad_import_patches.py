@@ -101,6 +101,7 @@ EXTRA_PATCHES = {
         "freecad-p8-bounded-block-graph-overflow-2026-11-28.patch",
         "freecad-p8-graph-3dface-units-2026-11-28.patch",
         "freecad-p8-text-nonfinite-transform-2026-11-28.patch",
+        "freecad-p8-text-numeric-validation-2026-11-28.patch",
     ),
 }
 
