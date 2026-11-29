@@ -47,6 +47,7 @@
 #include "intern/dwgutil.h"
 
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_INSPECTOR 1
+#define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_STATE_INSPECTOR 1
 
 /** Inspect the bounded AC1024/AC1027 MATERIAL source frame's identity,
  * common-object framing and owner/reactor handles against the typed callback.
