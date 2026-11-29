@@ -14153,12 +14153,15 @@ bool dwgReader::readDwgObjects(DRW_Interface &intfa, dwgBuffer *dbuf,
     }
     // A selected fixed DICTIONARY uses the same reader-owned frame lease;
     // its class number is a fixed type, not caller-provided class metadata.
-    if (read && !frameFailure && version==DRW::AC1018
-        && lease.object.type==dwgObjType::DICTIONARY) {
+    if (read && !frameFailure && lease.object.type==dwgObjType::DICTIONARY) {
       const auto* sink=dynamic_cast<DwgVerifiedTableCandidateSink*>(&intfa);
-      verifiedTableKind=sink && sink->verifiedStyleExtensionDictionarySelection()==verifiedHandle
-          ?DwgVerifiedTableCandidateKind::StyleExtensionDictionary:DwgVerifiedTableCandidateKind::ExtensionDictionary;
-      verifiedTableClass=dwgObjType::DICTIONARY;
+      const bool selectedStyle=sink && sink->verifiedStyleExtensionDictionarySelection()==verifiedHandle;
+      if(version==DRW::AC1018 || ((version==DRW::AC1012 || version==DRW::AC1014)
+          && selectedStyle && sink->wantsVerifiedLegacyStyleDictionary())) {
+        verifiedTableKind=selectedStyle ? DwgVerifiedTableCandidateKind::StyleExtensionDictionary
+                                        : DwgVerifiedTableCandidateKind::ExtensionDictionary;
+        verifiedTableClass=dwgObjType::DICTIONARY;
+      }
     }
     const bool discarded = discardDetachedDwgSourceFrame(lease);
     if (!discarded) {

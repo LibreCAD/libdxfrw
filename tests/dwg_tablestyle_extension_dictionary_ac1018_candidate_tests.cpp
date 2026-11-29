@@ -3,6 +3,7 @@
 #include <optional>
 #include <iostream>
 #include "intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
+#include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <algorithm>
 #include <cstdlib>
@@ -37,18 +38,24 @@ Fixture build(const Options& o={}) {
  f.typed.m_entries.push_back({o.reverse?c:a,o.first});f.typed.m_entries.push_back({o.reverse?a:c,o.second});return f;
 }
 bool refused(const Fixture& f){Result r;r.handle=1;return !inspect(f.raw,f.typed,r)&&!r.handle;}
-class LegacySourceCapture final:public LC3CompatCheck {
+class LegacySourceCapture final:public LC3CompatCheck,public DwgVerifiedTableCandidateSink {
 public:
  explicit LegacySourceCapture(std::uint32_t value):id(value){}
+ bool wantsVerifiedLegacyStyleDictionary() const noexcept override{return true;}
+ std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override{return id;}
+ bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override{return handle==id;}
+ void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+  if(typed && raw){Result result;if(inspectLegacyFromTicket(ticket,*raw,*typed,result)&&result.handle==id)++tickets;}
+ }
  void addDictionary(const DRW_Dictionary& value) override {if(value.handle==id){++models;typed=value;}}
  void addUnsupportedObject(const DRW_UnsupportedObject& value) override {if(value.m_handle==id){++frames;raw=value;}}
- std::uint32_t id;unsigned models=0,frames=0;std::optional<DRW_Dictionary> typed;std::optional<DRW_UnsupportedObject> raw;
+ std::uint32_t id;unsigned models=0,frames=0,tickets=0;std::optional<DRW_Dictionary> typed;std::optional<DRW_UnsupportedObject> raw;
 };
 bool live(const char* path,bool r13){
  LegacySourceCapture sink(r13?0xbau:0xbcu);dwgRW reader(path);
  if(!reader.read(&sink,false)||sink.models!=1u||sink.frames!=1u||!sink.typed||!sink.raw)return false;
  Result result;const bool ok=r13?inspectAc1012(*sink.raw,*sink.typed,result):inspectAc1014(*sink.raw,*sink.typed,result);
- std::cout<<(r13?"AC1012":"AC1014")<<" actual dictionary raw/typed match="<<ok<<'\n';return ok;
+ std::cout<<(r13?"AC1012":"AC1014")<<" actual dictionary raw/typed match="<<ok<<" sourceTickets="<<sink.tickets<<'\n';return ok && sink.tickets==1u;
 }
 bool legacy(bool r13,const char* physical=nullptr) {
  Options o;o.legacy=true;o.r13=r13;o.self=r13?0xbau:0xbcu;o.owner=0x5fu;o.first=r13?0xbbu:0xbdu;o.second=r13?0xbcu:0xbeu;
@@ -69,11 +76,17 @@ bool legacy(bool r13,const char* physical=nullptr) {
 }
 }
 int main(int argc,char**argv){
- if(argc==3 && (std::string(argv[1])=="--emit-body" || std::string(argv[1])=="--emit-bad-role"
-     || std::string(argv[1])=="--emit-swapped" || std::string(argv[1])=="--emit-reversed")){
-  Options o;if(std::string(argv[1])=="--emit-bad-role")o.firstRole=3u;
-  if(std::string(argv[1])=="--emit-swapped")std::swap(o.first,o.second);
-  if(std::string(argv[1])=="--emit-reversed")o.reverse=true;const auto f=build(o);std::ofstream out(argv[2],std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(f.raw.m_rawBytes.data()),f.raw.m_rawBytes.size());return out?0:1;}
+ if(argc==3 && std::string(argv[1]).find("--emit-")==0){
+  const std::string flag(argv[1]);Options o;
+  if(flag.find("--emit-r13-")==0){o.legacy=true;o.r13=true;}
+  else if(flag.find("--emit-r14-")==0)o.legacy=true;
+  else if(flag.find("--emit-")!=0)return 2;
+  if(flag.find("bad-role")!=std::string::npos)o.firstRole=3u;
+  else if(flag.find("swapped")!=std::string::npos)std::swap(o.first,o.second);
+  else if(flag.find("reversed")!=std::string::npos)o.reverse=true;
+  else if(flag.find("body")==std::string::npos)return 2;
+  const auto f=build(o);std::ofstream out(argv[2],std::ios::binary|std::ios::trunc);
+  out.write(reinterpret_cast<const char*>(f.raw.m_rawBytes.data()),f.raw.m_rawBytes.size());return out?0:1;}
  if(argc==3 && (std::string(argv[1])=="--r13-dwg" || std::string(argv[1])=="--r14-dwg"))return live(argv[2],std::string(argv[1])=="--r13-dwg")?0:1;
  if(argc==3 && (std::string(argv[1])=="--r13-body" || std::string(argv[1])=="--r14-body"))return legacy(std::string(argv[1])=="--r13-body",argv[2])?0:1;
  if(argc!=1)return 2;if(!legacy(true)||!legacy(false))return 21;auto f=build();Result r;

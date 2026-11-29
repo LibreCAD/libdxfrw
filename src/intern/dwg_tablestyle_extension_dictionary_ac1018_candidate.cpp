@@ -1,5 +1,6 @@
 #include "dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
 #include "dwgbuffer.h"
+#include "dwg_xrecord_verified_source.h"
 #include <limits>
 namespace DwgTableStyleExtensionDictionaryAc1018Candidate {
 namespace {
@@ -81,5 +82,16 @@ bool inspectAc1012(const DRW_UnsupportedObject& raw,const DRW_Dictionary& typed,
 }
 bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_Dictionary& typed,Result& result) noexcept {
     return inspectProfile(raw,typed,result,DRW::AC1014);
+}
+bool inspectLegacyFromTicket(const DwgVerifiedTableCandidateTicket& ticket,
+    const DRW_UnsupportedObject& raw,const DRW_Dictionary& typed,Result& result) noexcept {
+    result={};
+    if(ticket.kind()!=DwgVerifiedTableCandidateKind::StyleExtensionDictionary
+        ||(ticket.version()!=DRW::AC1012 && ticket.version()!=DRW::AC1014)
+        ||ticket.version()!=raw.m_version||ticket.handle()!=raw.m_handle
+        ||ticket.classNumber()!=42u||ticket.offset()!=raw.m_objectOffset
+        ||ticket.frame().offset()!=ticket.offset()||ticket.frame().bodyBitSize()!=raw.m_bodyBitSize
+        ||ticket.frame().body()!=raw.m_rawBytes)return false;
+    return inspectProfile(raw,typed,result,ticket.version());
 }
 }
