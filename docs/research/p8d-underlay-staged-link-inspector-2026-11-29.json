@@ -20,5 +20,13 @@
     "scope": "For up to 4096 current-generation UNDERLAY entities with distinct nonzero source handles and no raw UNDERLAY carrier, dwg2dxf checks emitted definition links and kinds in both BLOCKS and ENTITIES against the writer source-to-output identity map. Unqualified source-less or raw-carrier sets keep the prior route without this assertion.",
     "validation": "Existing PDF/DGN/DWF graph controls pass with staged entity and definition inspection enabled, including new model/block section checks, ASCII/Binary reopen and source-less fallback; targeted inspector, adapter graph and IMAGE observer tests pass. Log SHA-256 458517ad0600daf57abc42ec9c494ba50bd403ba5134e62c7d4d1ed7382c0871.",
     "independent": "ezdxf 1.4.4 reads four scratch-only generated 2010/2018 ASCII/Binary outputs and checks all three entity kinds, definition and named-dictionary links, insertion, scale, rotation, flags, contrast, fade, path and sheet; audit reports zero errors and fixes. Receipt SHA-256 80d7b052fcaf02e42f8ac82465148001553d4809423b3a0c6bea94e6f7595185. Inverse clipping and native DWG producer semantics were not checked."
+  },
+  "ciInventoryRepair": {
+    "sourceReleaseFiles": 1526,
+    "frozenTestInventoryCount": 1411,
+    "inventoryChange": "Only libdxfrw_staged_underlay_links was added to the hosted-profile test-name inventory.",
+    "implementationDigestSha256": "aa94ef75953e04ccc4aa6a16632c37a48ffcfa79e0b1b083ef12ae54fd1fc728",
+    "validation": "A clean checkout passed source-release inventory, implementation digest, qualification workflow contract and hosted-profile CTest inventory checks.",
+    "supportClaimEffect": "none; prior qualification receipts remain bound to their own digests."
   }
 }
