@@ -79,8 +79,8 @@ below is still open, and its linked evidence defines the present boundary.
    It does not test coordinated corruption of both physical observers.
    A prior [native macOS save and fresh-process reopen](docs/research/p8d-librecad-native-material-lineweight-2026-11-28.json)
    also checks one generated AC1024 LINE and a 0.25-to-0.30 mm native Properties
-   edit on the preceding consumer/codec pair. The observed-group receipt also
-   and record-coverage receipts record native save, 0.25-to-0.30 mm Properties
+   edit on the preceding consumer/codec pair. The observed-group and record-coverage receipts also record native save,
+   0.25-to-0.30 mm Properties
    edit and fresh-process reopen with independent readback. Qualify broader fields and
    operations; track its separate Qt accessibility crash observation.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
@@ -199,8 +199,10 @@ below is still open, and its linked evidence defines the present boundary.
    construction and checks later-text recovery in both modes. The [58th patch](docs/research/p8-freecad-text-numeric-validation-2026-11-28.json)
    also rejects malformed or repeated selected text numbers, while preserving
    repeated MTEXT group-50 input. Its 60 selected macOS headless tests pass; a
-   current Linux run is pending. Requalify the changed candidate on Windows and
-   real Draft GUI. Extend annotation
+   current Linux run is pending. The [59th patch](docs/research/p8-freecad-dimension-numeric-validation-2026-11-28.json)
+   rejects malformed, duplicate, nonfinite and unit-overflowed selected
+   DIMENSION numbers, preserving same-file recovery in both import modes.
+   Requalify the changed candidate on Linux, Windows and real Draft GUI. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
