@@ -2747,6 +2747,13 @@ public:
   [[nodiscard]] DRW_DwgAc1024BlockNameProfile inspectAc1024DwgSourceName(
       const DRW_DwgAc1024PlanarSource &source,
       const DRW_DwgFramePublication &publication) const noexcept;
+  //! Correlate all modeled fields and physical handle spans for the narrow
+  //! observed model/paper profiles. The terminated form's six zero tail bits
+  //! remain semantically unclassified. CRC, graph and output qualification
+  //! require separate evidence; this result does not assert support.
+  [[nodiscard]] bool matchesAc1024DwgObservedRecord(
+      const DRW_DwgAc1024PlanarSource &source,
+      const DRW_DwgFramePublication &publication) const noexcept;
   void reset() {
     tType = DRW::BLOCK_RECORD;
     flags = 0;

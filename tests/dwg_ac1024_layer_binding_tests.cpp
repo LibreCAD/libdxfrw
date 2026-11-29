@@ -5,6 +5,7 @@
 #include "intern/dwgbufferw.h"
 #include "intern/dwgreader18.h"
 #include "intern/dwgobjectframe.h"
+#include "intern/drw_textcodec.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -53,6 +54,29 @@ class DwgBlockOwnershipTestAccess {
 public:
     static std::uint32_t blockHandle(const DRW_Block_Record& record) {
         return record.block;
+    }
+};
+
+class DRW_DwgBlockRecordWireAccess {
+public:
+    static bool parse(DRW_Block_Record& record,
+                      const std::vector<std::uint8_t>& bytes, std::uint32_t handleBits) {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1024, false);
+        dwgBuffer buffer(bytes.data(), bytes.size(), &codec);
+        if (!record.parseDwg(DRW::AC1024, &buffer, handleBits) || !buffer.isGood()) return false;
+        record.setDwgCommonLinkTailValidated(true);
+        return true;
+    }
+    static void changeBlockHandle(DRW_Block_Record& record) { ++record.block; }
+    static void changeEndHandle(DRW_Block_Record& record) { ++record.endBlock; }
+    static void changeEntityHandle(DRW_Block_Record& record) {
+        if (!record.entMap.empty()) ++record.entMap.front();
+    }
+    static std::uint32_t block(const DRW_Block_Record& record) { return record.block; }
+    static std::uint32_t end(const DRW_Block_Record& record) { return record.endBlock; }
+    static std::uint32_t entity(const DRW_Block_Record& record) {
+        return record.entMap.empty() ? 0u : record.entMap.front();
     }
 };
 
@@ -837,6 +861,7 @@ public:
     bool complete{false};
     bool valid{true};
     bool checkedExactMutations{false};
+    bool checkedBlockRecord{false};
     mutable std::size_t selections{0};
     std::map<std::uint32_t, std::string> publishedBlockNames;
     std::map<std::uint32_t, DRW_DwgFramePublication> publications;
@@ -948,6 +973,10 @@ public:
                 source.blockRecord->inspectAc1024DwgSourceName(source, publication->second) !=
                     DRW_DwgAc1024BlockNameProfile::TerminatedSixZeroTail)
                 valid = false;
+            if (publication != publications.end() && source.blockRecord) {
+                checkedBlockRecord = true;
+                valid = valid && source.blockRecord->matchesAc1024DwgObservedRecord(source, publication->second);
+            }
             if (mutateModelName && source.blockRecord->name == "*Model_Space") {
                 sawOriginalName = publishedBlockNames[source.handle] == "*model_Space";
             }
@@ -980,7 +1009,8 @@ static bool checkPlanarCapture(const std::filesystem::path& path) {
     auto read = [&] { return reader.readBuffer(bytes.data(), bytes.size(), &capture, false); };
     trace.stage = 1;
     if (!read() || !capture.complete || !capture.valid || capture.endCalls != 1
-        || capture.lineSources != 1 || capture.blockSources == 0 || !capture.checkedExactMutations) return false;
+        || capture.lineSources != 1 || capture.blockSources == 0 || !capture.checkedExactMutations
+        || !capture.checkedBlockRecord) return false;
     const int previousSources = capture.sourceCalls;
     trace.stage = 2;
     if (reader.readBuffer(nullptr, 0, &capture, false) || capture.complete
@@ -1089,13 +1119,33 @@ static bool checkBlockNameWitnesses() {
         return c <= '9' ? static_cast<unsigned>(c - '0') : static_cast<unsigned>(c - 'a' + 10);
     };
     for (const auto& witness : witnesses) {
+        struct WitnessTrace {
+            const Witness& witness;
+            int stage{0};
+            bool success{false};
+            ~WitnessTrace() { if (!success) std::cerr << "block witness=" << witness.name
+                << " profile=" << static_cast<int>(witness.profile) << " stage=" << stage << '\n'; }
+        } trace{witness};
         std::vector<std::uint8_t> body;
         const std::string hex = witness.hex;
         for (std::size_t i = 0; i < hex.size(); i += 2u)
             body.push_back(static_cast<std::uint8_t>((nibble(hex[i]) << 4u) | nibble(hex[i + 1u])));
         DRW_Block_Record record;
-        record.handle = witness.handle;
-        record.name = witness.name;
+        trace.stage = 1;
+        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits) ||
+            record.handle != witness.handle || record.name != witness.name) return false;
+        const bool model = witness.handle == 0x17u;
+        const bool terminated = witness.profile == Profile::TerminatedSixZeroTail;
+        if (record.parentHandle != 1u || record.flags != 64 || record.reactorCount() != 0 ||
+            record.extensionDictionaryFlag() != (terminated ? 0u : 1u) || record.xDictHandle != 0u ||
+            record.xrefBlockHandle.rawCode != DRW::DwgHardPointer || record.xrefBlockHandle.ref != 0u ||
+            record.xrefBlockHandle.size != 0u || record.basePoint.x != 0.0 || record.basePoint.y != 0.0 ||
+            record.basePoint.z != 0.0 || record.insUnits != 0 || record.canExplode || record.blockScaling != 0u ||
+            DRW_DwgBlockRecordWireAccess::block(record) != (model ? 0x1bu : 0x1du) ||
+            DRW_DwgBlockRecordWireAccess::end(record) != (model ? 0x1cu : 0x1eu) ||
+            record.entityMapCount() != (model ? 1u : 0u) ||
+            DRW_DwgBlockRecordWireAccess::entity(record) != (model ? (terminated ? 0x36u : 0xb207u) : 0u) ||
+            record.layoutHandle != (terminated ? 0u : (model ? 0xb238u : 0xb239u))) return false;
         DRW_DwgFramePublication publication;
         publication.m_version = DRW::AC1024;
         publication.m_handle = witness.handle;
@@ -1106,14 +1156,24 @@ static bool checkBlockNameWitnesses() {
         publication.m_encodedType = publication.m_resolvedType = DRW::DwgBlockRecordObjectType;
         publication.m_recordName = "block record";
         publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
+        publication.m_commonHandleDataValidated = true;
+        publication.m_commonLinkEvidence = DRW_DwgCommonLinkEvidence::Validated;
+        publication.m_parentHandle = record.parentHandle;
+        publication.m_numReactors = record.reactorCount();
+        publication.m_reactorHandles = record.reactorHandles;
+        publication.m_xDictFlag = record.extensionDictionaryFlag();
+        publication.m_xDictHandle = record.xDictHandle;
         DRW_DwgAc1024PlanarSource source{DRW_DwgAc1024PlanarSource::Kind::BlockRecord,
             witness.handle, 123u, 9u, DRW_DwgFrameOffsetSpace::DecodedBuffer,
             witness.handleBits, &body, nullptr, &record};
         const auto inspect = [&] { return record.inspectAc1024DwgSourceName(source, publication); };
-        if (inspect() != witness.profile) return false;
+        const auto observed = [&] { return record.matchesAc1024DwgObservedRecord(source, publication); };
+        trace.stage = 2;
+        if (inspect() != witness.profile || !observed()) return false;
         for (std::uint32_t bit = 0u; bit < witness.stringStart; ++bit) {
+            trace.stage = 3;
             body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
-            if (inspect() != Profile::Unmatched) return false;
+            if (inspect() != Profile::Unmatched || observed()) return false;
             body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
         }
         for (const auto bit : {witness.stringStart, witness.stringStart + 10u,
@@ -1123,10 +1183,19 @@ static bool checkBlockNameWitnesses() {
             body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
         }
         const std::uint32_t tailBit = witness.dataEnd - 18u;
+        trace.stage = 4;
         body[tailBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (tailBit % 8u));
         if (inspect() != Profile::Unmatched) return false;
         body[tailBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (tailBit % 8u));
+        for (std::uint32_t bit = witness.dataEnd; bit < body.size() * 8u; ++bit) {
+            trace.stage = 5;
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+            // The separate name-only proof intentionally ignores handle bytes.
+            if (inspect() != witness.profile || observed()) return false;
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        }
         ++source.ordinal;
+        trace.stage = 6;
         if (inspect() != Profile::Unmatched) return false;
         --source.ordinal;
         ++source.offset;
@@ -1153,16 +1222,55 @@ static bool checkBlockNameWitnesses() {
         record.name[1] = static_cast<char>(record.name[1] + ('a' - 'A'));
         if (inspect() != Profile::Unmatched) return false;
         record.name = witness.name;
+        ++record.flags;
+        trace.stage = 7;
+        if (observed()) return false;
+        --record.flags;
+        record.basePoint.x = -0.0;
+        if (observed()) return false;
+        record.basePoint.x = 0.0;
+        ++record.insUnits;
+        if (observed()) return false;
+        --record.insUnits;
+        record.previewData.push_back(0u);
+        if (observed()) return false;
+        record.previewData.clear();
+        DRW_DwgBlockRecordWireAccess::changeBlockHandle(record);
+        if (observed()) return false;
+        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
+        DRW_DwgBlockRecordWireAccess::changeEndHandle(record);
+        if (observed()) return false;
+        // Reset by reparsing after destructive test-only mutations.
+        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
+        if (record.entityMapCount() != 0u) {
+            DRW_DwgBlockRecordWireAccess::changeEntityHandle(record);
+            if (observed()) return false;
+            if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
+        }
         const auto last = body.back();
         body.pop_back();
         if (inspect() != Profile::Unmatched) return false;
         body.push_back(last);
         captureAllocationFailed = false;
+        trace.stage = 8;
         captureAllocationCountdown = 0;
         const auto failed = inspect();
         captureAllocationCountdown = -1;
         if (!captureAllocationFailed || failed != Profile::Unmatched || inspect() != witness.profile)
             return false;
+        trace.stage = 9;
+        for (long offset : {0L, 1L, 2L, 4L, 8L, 16L, 32L}) {
+            captureAllocationFailed = false;
+            captureAllocationCountdown = offset;
+            const bool accepted = observed();
+            captureAllocationCountdown = -1;
+            if (!captureAllocationFailed || accepted || !observed()) {
+                std::cerr << "block observed allocation offset=" << offset
+                          << " accepted=" << accepted << '\n';
+                return false;
+            }
+        }
+        trace.success = true;
     }
     return true;
 }

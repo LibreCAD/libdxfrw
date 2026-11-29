@@ -264,5 +264,13 @@
       "The result proves only the selected name span and context, not full BLOCK_RECORD fields, ownership graph, CRC or output.",
       "No fixture files were committed."
     ]
+  },
+  "observed_record_correlation": {
+    "scope": "Additive bounded correlation reparses the four observed AC1024 BLOCK_RECORD forms, compares modeled typed fields and checks the exact observed handle-token roles, widths, values and final padding. The name-only method is unchanged.",
+    "validation": "Focused generated and ODA source-authored byte controls, all handle-bit mutations, typed-state mutations and allocation-failure retries passed.",
+    "limits": [
+      "The generated six-bit pre-footer zero tail remains semantically unclassified; byte checking it does not establish its meaning.",
+      "CRC, target graph and output/native semantics are separate gates."
+    ]
   }
 }

@@ -205,7 +205,8 @@
     "The generated frame has 30 unexplained zeros before its no-string bit. The ODA frame lacks this gap but also omits the generated explicit null extension dictionary slot; it is not a byte-matched producer control.",
     "ODA conversion used audit off; resaving does not prove native application behavior or the semantics of omitted source bits. Do not promote full source support for the gap-bearing frame.",
     "The captured frame excludes file/page checksums; source capture and the independent trace supply frame CRC evidence. Whole-file graph, output dispositions, GUI and target readback remain separate.",
-    "The two examples are not the same drawing before and after conversion. Compare only the bounded control fields and stated slots."
+    "The two examples are not the same drawing before and after conversion. Compare only the bounded control fields and stated slots.",
+    "The observed count 1 uses the same 10-bit encoding as BS and BL, so these witnesses do not independently discriminate the count type; ODA v5.4.1 specifies BL, whereas the LibreDWG trace labels it BS."
   ],
   "next_steps": [
     "Constrain an AC1024 writer path to the exact 42-bit body plus five 64-bit handle tokens, retaining the already-written no-string bit. Reuse protected-frame transaction and preserve all other version/shape behavior.",
