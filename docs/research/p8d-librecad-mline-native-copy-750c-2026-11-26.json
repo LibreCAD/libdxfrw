@@ -22,5 +22,6 @@
     "This is a copy of an already-saved two-polyline MLINE projection, not proof of native MLINE object preservation or full-drawing losslessness.",
     "The initial cross-version save reported six omitted objects; native rendering and copy of this projection only are covered.",
     "The first accessibility activation result does not establish a product bug. Other MLINE profiles and platforms remain unqualified; no external or generated drawing was committed."
-  ]
+  ],
+  "followup": "The later p8d-librecad-polyline-xdata-translation-2026-11-28 receipt finds that presence-only XDATA checking missed stale group 1011 world positions on copies; this earlier receipt does not qualify transformed XDATA values."
 }

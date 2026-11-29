@@ -1,0 +1,32 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-polyline-xdata-translation-2026-11-28",
+  "supportClaimEffect": "none",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerHead": "f28dfc3e",
+  "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+  "finding": "In a native macOS copy of two locally generated AC1032 MLINE projection polylines, geometry moved by (10,0) but copied 1011 XDATA world positions remained unchanged. The prior receipt checked XDATA presence, not transformed values. An independent ezdxf verifier rejected the saved output.",
+  "nativeBefore": {
+    "inputSha256": "86fc82b0134a174ad0fe3d43325b54c9a207d54d49b5ecbd808a4dfed925eb19",
+    "outputSha256": "4fba2b60c71499245f878f47898f271e9ae55ab2f5dae1d36f0d84a1c1e130ef",
+    "consumerHead": "42561a9e",
+    "executableSha256": "f356f45978769f19a881dd8b6a3b08a42170e2a9548c99badbc470cca2200349",
+    "codecSha256": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "buildQualification": "Scratch app used the consumer head with only settings-organization and resource-directory namespace changes to avoid a blocked startup library scan. Its loaded codec source matches current libdxfrw src files; no exact unmodified-app claim.",
+    "verifier": "tools/research/verify_mline_projection_copy.py",
+    "verifierSha256": "91609959f86a87f20403f271aed435ce3c528d725cf464430d32d740ce0bb6b8",
+    "verifierBeforeLogSha256": "4b59b2df68767fec47c7a56d59f088e81d7578f176c931362a483b4dcc08fbb8"
+  },
+  "change": "The shared entity helper performs copy-on-write translation of valid 1011 coordinates; RS_Polyline::move calls it before moving geometry. Other tags, including 1010/1012/1013, are left unchanged for translation.",
+  "validation": {
+    "red": "Original code fails the focused copied-polyline regression: 1011 coordinates remain unchanged and the copied value shares the original pointer. Log SHA-256 9a8ddc3e889cb8b78b1b5d81f7499ca7d859850f0baa7b1fef4282abea08259a.",
+    "focused": "23 assertions in one test pass after the change, covering zero move, copy and in-place movement, 3D offset, source and sibling isolation, malformed 1011 and unaffected 1010/1012/1013. Log SHA-256 f4117254f8964f1aef0acbb0e9182690cd27305d6c0801413cb016f22d456fbc.",
+    "material": "Existing 27 MATERIAL tests pass 9480 assertions. Log SHA-256 2e84889a217fd51739c00fc7a53d1324619fbf9d213ff585e05db841e35695d7.",
+    "nativeAfter": "Pending rebuilt isolated-settings app and independent readback."
+  },
+  "limits": [
+    "Only polyline translation is implemented and covered. Other entity types and rotate, scale, mirror, stretch and numeric extremes require separate work.",
+    "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
+    "No drawing fixture is committed."
+  ]
+}
