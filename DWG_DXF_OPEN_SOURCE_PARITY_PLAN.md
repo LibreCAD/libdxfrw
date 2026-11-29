@@ -51,8 +51,10 @@ below is still open, and its linked evidence defines the present boundary.
    conflicts with destination preservation. [Corrected explicit retries](docs/research/p8d-librecad-material-explicit-retry-output-2026-11-28.json)
    also pass independent field and dictionary-ownership readback. The
    [non-simple and block color guard](docs/research/p8d-librecad-material-nonsimple-color-guard-2026-11-28.json)
-   closes explicit-replay bypasses by refusing unverified true colors; qualify
-   those profiles before admitting even matching inputs.
+   closes explicit-replay bypasses by refusing unverified true colors. A later
+   [0.25 mm POINT slice](docs/research/p8d-librecad-material-point-lineweight-2026-11-28.json)
+   admits that exact checked width on four versions; qualify other widths,
+   entities and block true-color profiles before admitting them.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to

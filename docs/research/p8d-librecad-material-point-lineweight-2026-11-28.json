@@ -1,0 +1,27 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-point-lineweight-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "d92c9ea0",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "scope": "Locally generated planar model-space POINT with sparse MATERIAL, true color 660510, conflicting ACI 1, and explicit DXF group 370 value 25, in AC1021, AC1024, AC1027 and AC1032.",
+  "observations": [
+    "The previous fail-closed implementation refused this otherwise valid non-default width. The selected source now passes only when physical group 370 and delivered LibreCAD width agree; existing source and color checks are retained.",
+    "Automatic and explicit replay, reopen and repeat save pass across the four versions. Injected inconsistent typed ACI or width, and an unsupported subsequent automatic width edit, refuse with destination preservation; correction and retry succeed.",
+    "Independent ezdxf 1.4.5 checks all eight generated outputs for version, POINT coordinates (1,2,0), group 370 value 25, ACI 1, true color 660510, and rooted MATERIAL ownership and membership; audits report zero errors and repairs.",
+    "The fast MATERIAL selection passed 26 cases and 7887 assertions on macOS ARM64; the bundled-codec filter translation unit compiled. The final test source differs from the compiled test only in a comment."
+  ],
+  "sha256": {
+    "testExecutable": "07e491cab910d3a1c324f022bd121995d00cb80829201a8d0dce6e5856938316",
+    "sharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "AC1021BothPolicies": "23ed50584f2fe78b4e2661cbb41b8e712f5b27944bd81b9d5c967479d0ea19ff",
+    "AC1024BothPolicies": "58bd1f9df020dfbacbd0c07b72733be1bffd83a5fa66ee03031f399faaa69932",
+    "AC1027BothPolicies": "15cb92c315f951ba77c400e0e7d835369c48a2209542ccf3b67506a85cd0c108",
+    "AC1032BothPolicies": "8ad1365a0611d42bbcbedae6bdcaffc7e1d1a9c9461d5a6e374795973d33b791"
+  },
+  "limitations": [
+    "One generated POINT, one explicit width and true-color source profile; other entities, widths, producer profiles, native appearance and platforms require separate qualification.",
+    "The earlier guard receipt describes the pre-extension refusal. No generated DXF fixture was committed."
+  ]
+}
