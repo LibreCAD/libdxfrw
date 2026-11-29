@@ -1685,7 +1685,12 @@ protected:
   ac1024LayerSources() const noexcept { return m_ac1024LayerSources; }
   std::optional<dwgHandle> ac1027HeaderMaterialSource() const noexcept {
     if (version != DRW::AC1027 || !m_haveDwgHeaderCurrentReferences
-        || !m_ac1027HeaderMaterialCrcValidated) return std::nullopt;
+        || !m_dwgHeaderMaterialCrcValidated) return std::nullopt;
+    return m_dwgHeaderCurrentReferences[4];
+  }
+  std::optional<dwgHandle> ac1024HeaderMaterialSource() const noexcept {
+    if (version != DRW::AC1024 || !m_haveDwgHeaderCurrentReferences
+        || !m_dwgHeaderMaterialCrcValidated) return std::nullopt;
     return m_dwgHeaderCurrentReferences[4];
   }
   [[nodiscard]] bool decodeDwgTemplate(DRW_Header& hdr,
@@ -2332,7 +2337,7 @@ public:
   std::array<dwgHandle, 20> m_dwgHeaderCurrentReferences{};
   std::unique_ptr<DRW_MLineStyle> m_dwgHeaderCurrentMLineStyle;
   bool m_haveDwgHeaderCurrentReferences{false};
-  bool m_ac1027HeaderMaterialCrcValidated{false};
+  bool m_dwgHeaderMaterialCrcValidated{false};
   std::optional<DRW_DwgAc1027LayerSource> m_ac1027DefaultLayerSource;
   std::vector<DRW_DwgAc1024LayerSource> m_ac1024LayerSources;
   bool m_dwgNodPublished{false};

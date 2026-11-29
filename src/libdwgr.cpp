@@ -5802,6 +5802,10 @@ bool dwgRW::processDwg() {
         if (const auto* layer = reader->ac1027DefaultLayerSource())
             sink->addDwgAc1027DefaultLayerSource(*layer);
     }
+    if (auto* sink = dynamic_cast<DRW_DwgAc1024HeaderMaterialSourceHandler*>(iface)) {
+        const auto source = reader->ac1024HeaderMaterialSource();
+        if (source) sink->addDwgAc1024HeaderMaterialSource(*source);
+    }
     if (auto* sink = dynamic_cast<DRW_DwgAc1024LayerSourceHandler*>(iface))
         for (const auto& layer : reader->ac1024LayerSources())
             sink->addDwgAc1024LayerSource(layer);

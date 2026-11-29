@@ -7691,7 +7691,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
                               std::uint64_t sectionOffset) {
   m_dwgNodReference.reset();
   m_haveDwgHeaderCurrentReferences = false;
-  m_ac1027HeaderMaterialCrcValidated = false;
+  m_dwgHeaderMaterialCrcValidated = false;
   m_dwgHeaderCurrentReferences = {};
   m_dwgHeaderCurrentMLineStyle.reset();
   mlineStyleNameMap.clear();
@@ -7803,7 +7803,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
       DRW_DBGH(calculated);
       DRW_DBG("\n");
       if (calculated == envelope.storedCrc)
-        m_ac1027HeaderMaterialCrcValidated = true;
+        m_dwgHeaderMaterialCrcValidated = true;
       if (calculated != envelope.storedCrc) {
         auto crcEnvelope = envelope;
         crcEnvelope.offset = envelope.payloadEnd;

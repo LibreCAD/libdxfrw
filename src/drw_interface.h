@@ -1108,6 +1108,14 @@ public:
   virtual void addDwgAc1027DefaultLayerSource(const DRW_DwgAc1027LayerSource& source) noexcept = 0;
 };
 
+//! Optional AC1024 HEADER evidence; it does not prove a field span or output.
+#define LIBDXFRW_HAS_DWG_AC1024_HEADER_MATERIAL_SOURCE 1
+class DRW_DwgAc1024HeaderMaterialSourceHandler {
+public:
+  virtual ~DRW_DwgAc1024HeaderMaterialSourceHandler() = default;
+  virtual void addDwgAc1024HeaderMaterialSource(const dwgHandle& source) noexcept = 0;
+};
+
 //! Optional AC1024 layer evidence; existing DRW_Interface vtables are unchanged.
 class DRW_DwgAc1024LayerSourceHandler {
 public:

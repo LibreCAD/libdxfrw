@@ -619,7 +619,11 @@ struct Adapter : LC3CompatCheck, DRW_DwgDefaultMaterialProvider, DRW_DwgDefaultP
     std::array<std::uint32_t,4> handles{};
     std::uint32_t plotStylePlaceholder=0;
 };
-struct Capture : LC3CompatCheck {
+struct Capture : LC3CompatCheck, DRW_DwgAc1024HeaderMaterialSourceHandler {
+    void addDwgAc1024HeaderMaterialSource(const dwgHandle& value) noexcept override {
+        ++headerMaterialCount;
+        headerMaterial = value;
+    }
     void addNamedObjectDictionary(const DRW_Dictionary& value) override {
         for (const auto& e:value.m_entries)
             if(e.m_name=="ACAD_MATERIAL" || e.m_name=="acad_material") root=e.m_handle;
@@ -757,6 +761,8 @@ struct Capture : LC3CompatCheck {
         return true;
     }
     std::uint32_t root=0,dictionary=0,owner=0,layerMaterial=0,layerPlotStyle=0,extraLayerMaterial=0;
+    unsigned headerMaterialCount=0;
+    dwgHandle headerMaterial;
     std::array<std::uint32_t,3> children{};
     std::vector<std::pair<std::string,std::uint32_t>> materials;
     std::vector<DRW_Material> parsedMaterials;
@@ -1036,7 +1042,8 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
            drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version);
 }
 bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool supplied,
-             DRW::Version version, std::uint32_t expectedPlotStyle=0u) {
+             DRW::Version version, std::uint32_t expectedPlotStyle=0u,
+             std::uint32_t expectedCurrent=0u) {
     dwgRW reader(path.c_str()); Capture capture;
     // AC1021/AC1024 decode the bounded nonprocedural body; AC1027 additionally
     // requires the exact generated default body/string profile. Retained raw
@@ -1046,7 +1053,13 @@ bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool s
     capture.requireRaw = version == DRW::AC1021 || version == DRW::AC1027;
     capture.rawVersion = version;
     const bool read = reader.read(&capture, false);
-    const bool matched = capture.matches(h, supplied, expectedPlotStyle);
+    const bool headerMatched = version == DRW::AC1024
+        ? capture.headerMaterialCount == 1u
+            && capture.headerMaterial.code == DRW::DwgHardPointer
+            && capture.headerMaterial.ref == (expectedCurrent ? expectedCurrent : h[2])
+            && capture.headerMaterial.ref64 == capture.headerMaterial.ref
+        : capture.headerMaterialCount == 0u;
+    const bool matched = capture.matches(h, supplied, expectedPlotStyle) && headerMatched;
     if (!read || !matched) {
         std::cerr << "inspect read=" << read << " match=" << matched
                   << " root=" << capture.root << " dict=" << capture.dictionary
@@ -2227,7 +2240,7 @@ int main(int argc,char**argv) {
             if (!output.write(&adapter,version,true)||!inspect(path,adapter.handles,false,version)) return 1;
         }
         adapter.mode=Mode::HeaderGlobal;
-        if(!output.write(&adapter,version,true)||!inspect(path,adapter.handles,false,version))return 1;
+        if(!output.write(&adapter,version,true)||!inspect(path,adapter.handles,false,version,0u,adapter.handles[3]))return 1;
         if(keep) std::filesystem::copy_file(path,dir/(version == DRW::AC1021 ? "graph-global-ac1021.dwg"
             : version == DRW::AC1024 ? "graph-global-ac1024.dwg" : "graph-global-ac1027.dwg"));
         for(Mode mode:{Mode::EarlyRoot,Mode::HeaderInvalid,Mode::EarlyMaterialClass,Mode::LateMaterialClass,

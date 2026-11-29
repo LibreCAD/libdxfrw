@@ -1,5 +1,6 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwgreader15.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -10,6 +11,17 @@
 #include <iterator>
 #include <string>
 #include <vector>
+
+class DwgCodePageTestAccess {
+public:
+ static bool readHeader(dwgReader& reader, DRW_Header& header,
+                        dwgBuffer& data, dwgBuffer& handles) {
+  return reader.readDwgHeader(header, &data, &handles);
+ }
+ static std::optional<dwgHandle> material(const dwgReader& reader) {
+  return reader.ac1024HeaderMaterialSource();
+ }
+};
 
 namespace {
 const std::array<std::uint8_t,16> begin = {{0xcf,0x7b,0x1f,0x23,0xfd,0xde,0x38,0xa9,0x5f,0x7c,0x68,0xb8,0x4e,0x6d,0x33,0x5f}};
@@ -51,8 +63,11 @@ public:
  bool finalizeDwgWrite() override{return ok;}
  dwgRW& out;bool fail=true,ok=false;
 };
-class Reader final:public LC3CompatCheck {
+class Reader final:public LC3CompatCheck, public DRW_DwgAc1024HeaderMaterialSourceHandler {
 public:
+ void addDwgAc1024HeaderMaterialSource(const dwgHandle& source) noexcept override {
+  ++materialReceipts; material=source;
+ }
  void addLine(const DRW_Line& p) override { handle=p.handle;good=p.basePoint.x==1&&p.basePoint.y==2&&p.basePoint.z==3&&p.secPoint.x==4&&p.secPoint.y==5&&p.secPoint.z==6; }
  void addHeader(const DRW_Header* h) override {
   handseed=h->getHandSeed();
@@ -64,6 +79,21 @@ public:
   }
  }
  bool good=false;std::uint32_t handseed=0,handle=0;std::array<std::string,4> current{};
+ unsigned materialReceipts=0;dwgHandle material;
+};
+class HeaderProbe final:public dwgReader15 {
+public:
+ explicit HeaderProbe(std::vector<std::uint8_t>& section, std::uint8_t maintenance)
+  :dwgReader15(std::make_unique<dwgBuffer>(section.data(),section.size()),nullptr) {
+  version=DRW::AC1024;appMaintenanceVersion=maintenance;decoder.setVersion(version,false);
+ }
+ bool readSection(std::vector<std::uint8_t>& section) {
+  DRW_Header header;
+  dwgBuffer data(section.data(),section.size(),&decoder);
+  dwgBuffer handles(section.data(),section.size(),&decoder);
+  return data.setPosition(16u) && DwgCodePageTestAccess::readHeader(*this,header,data,handles);
+ }
+ const auto& diagnostics() const { return m_integrityDiagnostics; }
 };
 }
 int main(int argc,char** argv) {
@@ -93,6 +123,27 @@ int main(int argc,char** argv) {
   }
   if(compatibility!=(v>=DRW::AC1027?1u:0u)||unclaimed||headerCrc) {
    std::cerr<<"unexpected header diagnostics "<<static_cast<int>(v)<<'\n';return 1;
+  }
+  if(r.materialReceipts != (v==DRW::AC1024 ? 1u : 0u)) return 1;
+  if(v==DRW::AC1024) {
+   const auto first=std::search(bytes.begin(),bytes.end(),begin.begin(),begin.end());
+   if(first==bytes.end() || std::distance(first,bytes.end())<16 || bytes.size()<=0x12u) return 1;
+   const auto close=std::search(first+16,bytes.end(),end.begin(),end.end());
+   if(close==bytes.end()) return 1;
+   std::vector<std::uint8_t> section(first,close+16);
+   HeaderProbe probe(section,bytes[0x12]);
+   if(!probe.readSection(section) || !DwgCodePageTestAccess::material(probe)) return 1;
+   section[section.size()-18u]^=1u;
+   const bool readDamaged=probe.readSection(section);
+   const auto& diagnostics=probe.diagnostics();
+   if(!readDamaged || DwgCodePageTestAccess::material(probe) ||
+      std::none_of(diagnostics.begin(), diagnostics.end(),
+       [](const auto& diagnostic) { return diagnostic.kind==DwgIntegrityCheckKind::HeaderSectionCrc; })) {
+    std::cerr<<"CRC mismatch did not suppress material evidence on tolerant read: read="<<readDamaged
+             <<" diagnostics="<<diagnostics.size()<<'\n';return 1;
+   }
+   section[section.size()-18u]^=1u;
+   if(!probe.readSection(section) || !DwgCodePageTestAccess::material(probe)) {std::cerr<<"material evidence retry failed\n";return 1;}
   }
  }
 }
