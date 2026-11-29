@@ -169,7 +169,7 @@ below is still open, and its linked evidence defines the present boundary.
    AC1024 array partial handoff](docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json)
    checks six lines in both FreeCAD modes; strict conversion remains blocked by
    the HEADER suffix and partial output is not whole-file proof. For the local
-   [56-patch FreeCAD draft](docs/research/p8-freecad-graph-3dface-units-2026-11-28.json),
+   [FreeCAD draft](docs/research/p8-freecad-graph-3dface-units-2026-11-28.json),
    preserve named child-layer visibility and color through block composition;
    the [nested 3DFACE test](docs/research/p8-freecad-nested-3dface-units-2026-11-28.json) checks tilted, reflected transforms in
    millimetres and inches against independent ezdxf matrices in both import
@@ -187,7 +187,11 @@ below is still open, and its linked evidence defines the present boundary.
    memoized normalized bounds and source-array rejection before composition.
    Qualify its visit and aggregate-work limits on large producer drawings;
    missing, cyclic, over-limit and annotation-only paths remain unqualified.
-   Extend annotation preflight, qualify kernel extremes and producer behavior,
+   The [57th patch](docs/research/p8-freecad-text-nonfinite-transform-2026-11-28.json)
+   refuses non-finite transformed TEXT positions, axes and heights before Draft
+   construction and checks later-text recovery in both modes. Requalify this
+   changed candidate on Linux, Windows and real Draft GUI. Extend annotation
+   preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
    from a finite scale or a fixed scale cutoff. Qualify additional geometry,
