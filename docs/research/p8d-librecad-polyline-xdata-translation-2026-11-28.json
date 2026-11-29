@@ -93,7 +93,8 @@
         "sourceSha256": "22f53f3d9319142a85d088a58e6afd23c47f45961872d4af1f622170ad546abe",
         "outputSha256": "8a588efc5d4c07f89dc1435ffd7fd8e4c4997732051edda84206683fc61e2ddf",
         "independentReadback": "ezdxf 1.4.5 independently verifies geometry and 1011/1012/1013 XDATA roles, remaining sidecar tags, wrong-angle refusal and retry; receipt SHA-256 75f3a0defbeab7930caf1d32626ef379aa7b397612a883a3f0276198b200f6a7.",
-        "limits": "One constructed profile and angle, no native reopen in this separate vector control; no producer or native AutoCAD semantic claim and no fixture committed."
+        "limits": "One constructed profile and angle; visual reopen plus independent XDATA readback only. No producer or native AutoCAD semantic claim, other operation, platform or fixture is implied.",
+        "nativeReopen": "A fresh isolated macOS instance opened the saved output and visibly rendered both rotated polylines. Its app bundle was copied from the current-codec app recorded above, assigned a distinct bundle identifier and ad-hoc re-signed; executable SHA-256 2009b7e29db2b7e8a666e8b43e1a7d14a8b6d865ef8aa58bafbec37ae720e597. The drawing output SHA-256 remained 8a588efc5d4c07f89dc1435ffd7fd8e4c4997732051edda84206683fc61e2ddf. A preceding open-panel automation attempt timed out; process sampling showed its app waiting in the panel modal loop, not a verified drawing crash."
       }
     },
     "graphicVariableCopy": {
