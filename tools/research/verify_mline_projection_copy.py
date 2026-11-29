@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a two-polyline native MLINE projection after a move, rotation or copy.
+"""Check a two-polyline native MLINE projection after a transform or copy.
 
 Requires ezdxf. This is a bounded DXF readback, not native MLINE proof.
 """
@@ -12,16 +12,25 @@ from pathlib import Path
 import ezdxf
 
 
-def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)):
-    if angle is None and (not math.isfinite(dx) or dx == 0.0):
+def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0), axis=None):
+    if angle is None and axis is None and (not math.isfinite(dx) or dx == 0.0):
         raise ValueError("expected a finite nonzero displacement")
     if angle is not None and (not math.isfinite(angle) or angle % 360.0 == 0.0
                               or not all(map(math.isfinite, center))):
         raise ValueError("expected a finite nonzero rotation and center")
+    if axis is not None and (not all(map(math.isfinite, axis))
+                             or math.hypot(axis[2] - axis[0], axis[3] - axis[1]) < 1e-9):
+        raise ValueError("expected a finite nondegenerate mirror axis")
 
     def xy(value, changed, position=True):
         if not changed:
             return value[0], value[1]
+        if axis is not None:
+            x1, y1, x2, y2 = axis
+            ox, oy = (x1, y1) if position else (0.0, 0.0)
+            vx, vy = x2 - x1, y2 - y1
+            projection = ((value[0] - ox) * vx + (value[1] - oy) * vy) / (vx * vx + vy * vy)
+            return 2 * (ox + projection * vx) - value[0], 2 * (oy + projection * vy) - value[1]
         if angle is None:
             return value[0] + (dx if position else 0.0), value[1]
         radians = math.radians(angle)
@@ -48,7 +57,9 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
                 other = list(item.get_points("xyseb"))
                 if len(vertices) == len(other) and all(
                     all(abs(x - y) < 1e-9 for x, y in zip(xy(a, changed), b[:2]))
-                    and a[2:] == b[2:] for a, b in zip(vertices, other)
+                    and a[2:4] == b[2:4]
+                    and abs(a[4] * (-1 if changed and axis is not None else 1) - b[4]) < 1e-9
+                    for a, b in zip(vertices, other)
                 ):
                     candidates.append(index)
             if len(candidates) != 1:
@@ -61,7 +72,7 @@ def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0)
             for old, new in zip(source_tags, target_tags):
                 if old.code != new.code:
                     raise ValueError("XDATA tag code changed")
-                if old.code == 1011 or (angle is not None and old.code in (1012, 1013)):
+                if old.code == 1011 or ((angle is not None or axis is not None) and old.code in (1012, 1013)):
                     positions += old.code == 1011
                     expected = (*xy(old.value, changed, old.code == 1011), old.value[2])
                     if any(not math.isfinite(a) or not math.isfinite(b) or abs(a - b) >= 1e-9
@@ -79,7 +90,9 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--dx", type=float, default=10.0)
     parser.add_argument("--move-only", action="store_true")
-    parser.add_argument("--rotate-degrees", type=float)
+    transform = parser.add_mutually_exclusive_group()
+    transform.add_argument("--rotate-degrees", type=float)
+    transform.add_argument("--mirror-axis", type=float, nargs=4, metavar=("X1", "Y1", "X2", "Y2"))
     parser.add_argument("--center", type=float, nargs=2, default=(0.0, 0.0))
     args = parser.parse_args()
     source, output = (ezdxf.readfile(path) for path in (args.source, args.output))
@@ -87,25 +100,28 @@ def main():
         audit = doc.audit()
         if audit.errors or audit.fixes:
             raise ValueError("independent DXF audit was not clean")
-    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center)
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis)
     # A wrong expected transform must fail, then unchanged input must pass.
     try:
         wrong_angle = None if args.rotate_degrees is None else args.rotate_degrees + 1.0
         if wrong_angle is not None and wrong_angle % 360.0 == 0.0:
             wrong_angle += 1.0
+        wrong_axis = None if args.mirror_axis is None else [args.mirror_axis[0] + 1, args.mirror_axis[1],
+                                                           args.mirror_axis[2] + 1, args.mirror_axis[3]]
         check(source, output, args.dx + 1.0, not args.move_only,
-              wrong_angle, args.center)
+              wrong_angle, args.center, wrong_axis)
     except ValueError:
         pass
     else:
         raise ValueError("wrong-transform control was accepted")
-    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center)
+    check(source, output, args.dx, not args.move_only, args.rotate_degrees, args.center, args.mirror_axis)
     print(json.dumps({"ok": True, "ezdxf": ezdxf.__version__, "dx": args.dx,
                       "sourceSha256": hashlib.sha256(args.source.read_bytes()).hexdigest(),
                       "outputSha256": hashlib.sha256(args.output.read_bytes()).hexdigest(),
-                      "mode": ("rotate" if args.rotate_degrees is not None else "move")
+                      "mode": ("mirror" if args.mirror_axis is not None else
+                               "rotate" if args.rotate_degrees is not None else "move")
                               + ("" if args.move_only else "-copy"),
-                      "rotateDegrees": args.rotate_degrees, "center": args.center,
+                      "rotateDegrees": args.rotate_degrees, "center": args.center, "mirrorAxis": args.mirror_axis,
                       "negativeAndRetry": "passed"}, indent=2, sort_keys=True))
 
 

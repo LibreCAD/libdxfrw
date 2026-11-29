@@ -81,10 +81,22 @@
       "green": "The base-copy, 0/1 ANGDIR import/export and formatter-sign, and polyline XDATA tests pass 81 assertions in four cases. Log SHA-256 26e1d6a7e1afba27c5554c8e1d318ccd02b7694128fb4e0a30ae5283e5828303.",
       "limits": "The base-copy test checks the modeled graphic variable helper in-process, not native application behavior or all format versions.",
       "finalMaterial": "After the angle-header changes, all 27 selected material cases pass 9480 assertions; log SHA-256 52276c4f5398aa698c49fbca3e574878c6a9ac526ad319abb09c9b0455e6c10f."
+    },
+    "mirror": {
+      "consumerHead": "1fadc392",
+      "authority": [
+        "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+        "https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-Core/files/GUID-595277C8-9B87-4CFB-A3AF-769537A22F3D.htm"
+      ],
+      "change": "The shared copy-on-write helper reflects 1011 world positions about the selected 2D axis and 1012/1013 vectors about a parallel origin axis, retaining Z. 1010 and malformed values are untouched.",
+      "red": "The selected mirror test failed 9 of 25 assertions before the change; log SHA-256 5cae0312a0add41bc8f0f3b02ca2a178e12919f37e5beb63e99b699e5d096879.",
+      "green": "The mirror, translation, rotation, ANGDIR and ANGBASE cases pass 106 assertions across five tests, including a degenerate-axis no-op, valid retry, inverse reflection and clone isolation; log SHA-256 9667283f31b501399df01a1882b8d7872cb11edaafbbf9d61ce4dcbd77964cd8.",
+      "independentControl": "An ezdxf 1.4.5 matrix independently agrees on the selected 3D position, displacement and direction about axis (2,3)-(3,4), preserving Z. Matrix receipt SHA-256 437fc898111649d187e20b34eb8c7625c777e9e31bfe59c7d0b0bd2a09360987. A scratch ezdxf-generated mirrored DXF also passes the verifier; wrong and degenerate axes are rejected before retry. Verifier SHA-256 fa871a40c115146891f37cbf53a90f6956e5dff557caf8bd3c26467e767ed281; readback receipt SHA-256 36dde730a970933d42b4fc108aae8cdaa0cb6989ed11838c5f0b43788f6fab8a.",
+      "limits": "No native mirror save/reopen is claimed; extreme, nonplanar and unusual axis profiles and other entity types remain open. The generated peer DXF is scratch-only."
     }
   },
   "limits": [
-    "Polyline translation and rotation are covered only as described. Other entity types and scale, mirror, stretch, numeric extremes and post-fix native angle-direction checks require separate work.",
+    "Polyline translation, rotation and in-memory mirroring are covered only as described. Other entity types and scale, stretch, unusual mirror axes, numeric extremes and post-fix native angle-direction checks require separate work.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
     "No drawing fixture is committed."
   ]
