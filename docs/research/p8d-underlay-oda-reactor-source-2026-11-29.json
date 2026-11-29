@@ -31,5 +31,14 @@
     "validation": "860 assertions in the focused underlay case cover matching reactor graph, wrong entity, wrong owner, duplicate and missing reactor, destination preservation and same-filter retry. Log SHA-256 cdcc31d85730aa339a20b8d4da7eadfb84e5d1448a38009c4286aa90790c95c4.",
     "independent": "ezdxf 1.4.4 independently checked nine generated AC1024 ASCII outputs for dictionary membership, owner and ordered dictionary/entity reactors with no audit errors or fixes. Receipt SHA-256 ece158fab5f600a3581d73bddba7293014b29bd365220052735572eb4975bdf0.",
     "limits": "Generated typed metadata is not full producer source validation. ODA source whole-drawing export remained refused on the preceding candidate, with raw-only MATERIAL and HEADER evidence still unqualified; no native rendering or editing claim."
+  },
+  "physicalMutationFollowup": {
+    "commit": "21f58866b",
+    "validation": "The same 12 cells now also reject a physically changed reactor target, a duplicated physical reactor and reordered expected reactors, with destination-preserving failure and corrected retry. Log SHA-256 c17e8553ec5b56c5c38cf859a3e222fd4064b7d629a346e12edcdcda007af1f8.",
+    "implementationDigestSha256": "b6806f6359c37bc1be6f43227e489919812c3a35140e3fbb831fb4bb68625ea3"
+  },
+  "currentProducerDisposition": {
+    "consumerCommit": "08216413",
+    "observation": "The ODA-produced AC1024 source imports with one underlay, one definition and three MATERIAL records. The current consumer refuses DXF output and retains an existing sentinel destination; the first triggering guard remains unisolated. Log SHA-256 b86345e8ab0c8439f28fa2ac745b2b303eca874d1c72f29130da4270afc49c2d."
   }
 }
