@@ -173,9 +173,9 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
     return decodeLegacy(raw,result);
 }
 void LegacyStylePair::reset() noexcept {
-    batch_.reset();dictionary_={};style_={};map_={};model_.reset();version_=DRW::UNKNOWNV;
-    space_=DRW_DwgFrameOffsetSpace::Unknown;dictionaryOrdinal_=mapOrdinal_=styleOrdinal_=0u;
-    dictionaryOffset_=mapOffset_=styleOffset_=0u;haveDictionary_=haveMap_=haveStyle_=failed_=false;
+    batch_.reset();dictionary_={};style_={};xrecord_={};map_={};model_.reset();version_=DRW::UNKNOWNV;
+    space_=DRW_DwgFrameOffsetSpace::Unknown;dictionaryOrdinal_=mapOrdinal_=styleOrdinal_=xrecordOrdinal_=0u;
+    dictionaryOffset_=mapOffset_=styleOffset_=xrecordOffset_=0u;haveDictionary_=haveMap_=haveStyle_=haveXRecord_=failed_=false;
 }
 bool LegacyStylePair::accept(const DwgVerifiedTableCandidateTicket& ticket) noexcept {
     const auto batch=ticket.batch();
@@ -207,6 +207,14 @@ bool LegacyStylePair::stageStyle(const DwgVerifiedTableCandidateTicket& ticket,
     }
     styleOffset_=ticket.offset();styleOrdinal_=ticket.ordinal();haveStyle_=true;return true;
 }
+bool LegacyStylePair::stageXRecord(const DwgVerifiedTableCandidateTicket& ticket,
+    const DRW_UnsupportedObject& raw,const DRW_XRecord& typed) noexcept {
+    if(haveXRecord_ || !accept(ticket)
+        || !DwgTableStyleRoundtripXRecordAc1018Candidate::inspectLegacyFromTicket(ticket,raw,typed,xrecord_)) {
+        failed_=true;return false;
+    }
+    xrecordOffset_=ticket.offset();xrecordOrdinal_=ticket.ordinal();haveXRecord_=true;return true;
+}
 bool LegacyStylePair::matches(std::uint32_t tableStyle,std::uint32_t roundtrip) const noexcept {
     return !failed_ && batch_ && haveDictionary_ && haveMap_ && model_
         && tableStyle && roundtrip && tableStyle!=DRW::NoHandle && roundtrip!=DRW::NoHandle
@@ -219,5 +227,12 @@ bool LegacyStylePair::matchesStyle(std::uint32_t roundtrip) const noexcept {
     return haveStyle_ && matches(style_.handle,roundtrip) && style_.xdictionary==dictionary_.handle
         && styleOffset_!=dictionaryOffset_ && styleOffset_!=mapOffset_
         && styleOrdinal_!=dictionaryOrdinal_ && styleOrdinal_!=mapOrdinal_;
+}
+bool LegacyStylePair::matchesXRecord() const noexcept {
+    return haveXRecord_ && matchesStyle(xrecord_.handle) && xrecord_.owner==dictionary_.handle
+        && xrecord_.reactor==dictionary_.handle && xrecordOffset_!=dictionaryOffset_
+        && xrecordOffset_!=mapOffset_ && xrecordOffset_!=styleOffset_
+        && xrecordOrdinal_!=dictionaryOrdinal_ && xrecordOrdinal_!=mapOrdinal_
+        && xrecordOrdinal_!=styleOrdinal_;
 }
 }

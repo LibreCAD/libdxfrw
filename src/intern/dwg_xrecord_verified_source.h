@@ -47,7 +47,7 @@ public:
     virtual void verifiedXRecord(const DwgVerifiedXRecordTicket&) noexcept = 0;
 };
 
-enum class DwgVerifiedTableCandidateKind : std::uint8_t { TableContent, DataTable, TableGeometry, ExtensionDictionary, TableEntity, TableStyle, StyleExtensionDictionary, CellStyleMap, LTypeControl, LTypeRecord, StyleControl, StyleRecord };
+enum class DwgVerifiedTableCandidateKind : std::uint8_t { TableContent, DataTable, TableGeometry, ExtensionDictionary, TableEntity, TableStyle, StyleExtensionDictionary, CellStyleMap, LTypeControl, LTypeRecord, StyleControl, StyleRecord, StyleRoundtripXRecord };
 
 // A reader-created identity shared only by tickets in one delivery batch.
 // Retaining the shared token prevents pointer reuse across later reads.
@@ -108,6 +108,7 @@ public:
     virtual bool wantsVerifiedLegacyCellStyleMap() const noexcept {return false;}
     virtual bool wantsVerifiedLegacyStyleDictionary() const noexcept {return false;}
     virtual bool wantsVerifiedLegacyTableStyle() const noexcept {return false;}
+    virtual bool wantsVerifiedLegacyStyleXRecord() const noexcept {return false;}
     virtual std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept {return 0u;}
     virtual bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept=0;
     virtual void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket&) noexcept=0;

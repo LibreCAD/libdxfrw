@@ -14135,7 +14135,9 @@ bool dwgReader::readDwgObjects(DRW_Interface &intfa, dwgBuffer *dbuf,
         && candidateSink->wantsVerifiedLegacyCellStyleMap();
     const bool legacyTableStyleSelected=legacyVersion && candidateSink
         && candidateSink->wantsVerifiedLegacyTableStyle();
-    if (read && !frameFailure && (version==DRW::AC1018 || legacyCellStyleSelected || legacyTableStyleSelected)
+    const bool legacyStyleXRecordSelected=legacyVersion && candidateSink
+        && candidateSink->wantsVerifiedLegacyStyleXRecord();
+    if (read && !frameFailure && (version==DRW::AC1018 || legacyCellStyleSelected || legacyTableStyleSelected || legacyStyleXRecordSelected)
         && lease.classification && lease.classification->resolvedClass
         && lease.classification->route==DwgFrameClassification::Route::Object
         && lease.classification->encodedType>=500
@@ -14151,6 +14153,8 @@ bool dwgReader::readDwgObjects(DRW_Interface &intfa, dwgBuffer *dbuf,
         verifiedTableKind=DwgVerifiedTableCandidateKind::TableStyle;
       else if ((version==DRW::AC1018 || legacyCellStyleSelected) && cls.recName=="CELLSTYLEMAP" && cls.className=="AcDbCellStyleMap")
         verifiedTableKind=DwgVerifiedTableCandidateKind::CellStyleMap;
+      else if (legacyStyleXRecordSelected && cls.recName=="XRECORD" && cls.className=="AcDbXrecord")
+        verifiedTableKind=DwgVerifiedTableCandidateKind::StyleRoundtripXRecord;
       if (verifiedTableKind)
         verifiedTableClass=static_cast<std::uint16_t>(lease.classification->encodedType);
     }
@@ -14218,7 +14222,8 @@ bool dwgReader::readDwgObjects(DRW_Interface &intfa, dwgBuffer *dbuf,
                 || *verifiedTableKind==DwgVerifiedTableCandidateKind::ExtensionDictionary
                 || *verifiedTableKind==DwgVerifiedTableCandidateKind::StyleExtensionDictionary
                 || *verifiedTableKind==DwgVerifiedTableCandidateKind::TableStyle
-                || *verifiedTableKind==DwgVerifiedTableCandidateKind::CellStyleMap)?4096u:1024u*1024u;
+                || *verifiedTableKind==DwgVerifiedTableCandidateKind::CellStyleMap
+                || *verifiedTableKind==DwgVerifiedTableCandidateKind::StyleRoundtripXRecord)?4096u:1024u*1024u;
         dwgBuffer sizeProbe=dbuf->forkIndependent();
         const bool positioned=sizeProbe.setPosition(verifiedOffset);
         const std::int32_t size=positioned?sizeProbe.getModularShort():-1;

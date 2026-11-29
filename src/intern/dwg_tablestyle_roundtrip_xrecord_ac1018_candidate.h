@@ -7,6 +7,7 @@
 #include "drw_objects.h"
 #include <array>
 #include <cstdint>
+class DwgVerifiedTableCandidateTicket;
 namespace DwgTableStyleRoundtripXRecordAc1018Candidate {
 struct Span { std::uint64_t begin{0u}, end{0u}; };
 struct Result {
@@ -19,5 +20,7 @@ struct Result {
 bool inspect(const DRW_UnsupportedObject&, const DRW_XRecord&, Result&) noexcept;
 bool inspectAc1012(const DRW_UnsupportedObject&, const DRW_XRecord&, Result&) noexcept;
 bool inspectAc1014(const DRW_UnsupportedObject&, const DRW_XRecord&, Result&) noexcept;
+bool inspectLegacyFromTicket(const DwgVerifiedTableCandidateTicket&,
+    const DRW_UnsupportedObject&,const DRW_XRecord&,Result&) noexcept;
 }
 #endif

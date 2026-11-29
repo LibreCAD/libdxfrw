@@ -51,27 +51,35 @@ public:
 };
 class LegacyPairSink final:public dx_iface {
 public:
-    bool wantMap=true,wantDictionary=true,wantStyle=true,allowStyle=true,duplicateMap=false,failMapAllocation=false,stagesOk=true;
-    std::optional<DRW_Dictionary> dictionary;std::optional<DRW_TableStyle> style;
-    std::optional<DRW_UnsupportedObject> dictionaryRaw,mapRaw,styleRaw;
+    bool wantMap=true,wantDictionary=true,wantStyle=true,wantXRecord=true,allowStyle=true,allowXRecord=true,duplicateMap=false,failMapAllocation=false,tamperXRecord=false,stagesOk=true;
+    std::optional<DRW_Dictionary> dictionary;std::optional<DRW_TableStyle> style;std::optional<DRW_XRecord> xrecord;
+    std::optional<DRW_UnsupportedObject> dictionaryRaw,mapRaw,styleRaw,xrecordRaw;
     DwgCellStyleMapAc1018Candidate::LegacyStylePair pair;
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override{return true;}
     bool wantsVerifiedLegacyStyleDictionary() const noexcept override{return true;}
     bool wantsVerifiedLegacyTableStyle() const noexcept override{return allowStyle;}
+    bool wantsVerifiedLegacyStyleXRecord() const noexcept override{return allowXRecord;}
     std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override{return 0xdbu;}
     bool wantsVerifiedTableCandidate(std::uint32_t h) const noexcept override {
-        return (h==0xdbu && wantDictionary)||(h==0xddu && wantMap)||(h==0x6bu && wantStyle);
+        return (h==0xdbu && wantDictionary)||(h==0xddu && wantMap)||(h==0x6bu && wantStyle)||(h==0xdcu && wantXRecord);
     }
     void addDictionary(const DRW_Dictionary& value) override {if(value.handle==0xdbu)dictionary=value;}
     void addTableStyle(const DRW_TableStyle& value) override {if(value.handle==0x6bu)style=value;}
+    void addXRecord(const DRW_XRecord& value) override {if(value.handle==0xdcu)xrecord=value;}
     void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
-        if(value.m_handle==0xdbu)dictionaryRaw=value;else if(value.m_handle==0xddu)mapRaw=value;else if(value.m_handle==0x6bu)styleRaw=value;
+        if(value.m_handle==0xdbu)dictionaryRaw=value;else if(value.m_handle==0xddu)mapRaw=value;else if(value.m_handle==0x6bu)styleRaw=value;else if(value.m_handle==0xdcu)xrecordRaw=value;
     }
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
         if(ticket.handle()==0xdbu && dictionary && dictionaryRaw)
             stagesOk=pair.stageDictionary(ticket,*dictionaryRaw,*dictionary) && stagesOk;
         else if(ticket.handle()==0x6bu && style && styleRaw)
             stagesOk=pair.stageStyle(ticket,*styleRaw,*style) && stagesOk;
+        else if(ticket.handle()==0xdcu && xrecord && xrecordRaw) {
+            if(tamperXRecord)try {auto bad=*xrecordRaw;bad.m_rawBytes.back()^=1u;
+                stagesOk=pair.stageXRecord(ticket,bad,*xrecord) && stagesOk;
+            } catch(...) {stagesOk=false;}
+            else stagesOk=pair.stageXRecord(ticket,*xrecordRaw,*xrecord) && stagesOk;
+        }
         else if(ticket.handle()==0xddu && mapRaw) {
             if(failMapAllocation)fault::remaining=0;
             const bool first=pair.stageMap(ticket,*mapRaw);fault::remaining=-1;stagesOk=first && stagesOk;
@@ -82,15 +90,18 @@ public:
 class DwgCodePageTestAccess {
 public:
     static bool runPair(dwgReader& reader,LegacyPairSink& sink,std::vector<std::uint8_t>& bytes,
-                        std::uint32_t mapOffset,std::uint32_t styleOffset,DRW::Version version,bool reverseDelivery=false) {
+                        std::uint32_t mapOffset,std::uint32_t styleOffset,std::uint32_t xrecordOffset,DRW::Version version,bool reverseDelivery=false) {
         reader.version=version;reader.decoder.setVersion(version,false);
         auto* cls=new DRW_Class;cls->classNum=508;cls->dwgType=508;cls->entityFlag=0;
         cls->recName="CELLSTYLEMAP";cls->className="AcDbCellStyleMap";reader.classesmap.emplace(508,cls);
         auto* styleClass=new DRW_Class;styleClass->classNum=505;styleClass->dwgType=505;styleClass->entityFlag=0;
         styleClass->recName="TABLESTYLE";styleClass->className="AcDbTableStyle";reader.classesmap.emplace(505,styleClass);
-        const std::array<objHandle,3> objects{{objHandle(42u,0xdbu,0u,1u,DRW_DwgFrameOffsetSpace::DecodedBuffer),
+        auto* xrecordClass=new DRW_Class;xrecordClass->classNum=515;xrecordClass->dwgType=515;xrecordClass->entityFlag=0;
+        xrecordClass->recName="XRECORD";xrecordClass->className="AcDbXrecord";reader.classesmap.emplace(515,xrecordClass);
+        const std::array<objHandle,4> objects{{objHandle(42u,0xdbu,0u,1u,DRW_DwgFrameOffsetSpace::DecodedBuffer),
             objHandle(508u,0xddu,mapOffset,2u,DRW_DwgFrameOffsetSpace::DecodedBuffer),
-            objHandle(505u,0x6bu,styleOffset,3u,DRW_DwgFrameOffsetSpace::DecodedBuffer)}};
+            objHandle(505u,0x6bu,styleOffset,3u,DRW_DwgFrameOffsetSpace::DecodedBuffer),
+            objHandle(515u,0xdcu,xrecordOffset,4u,DRW_DwgFrameOffsetSpace::DecodedBuffer)}};
         dwgBuffer buffer(bytes.data(),bytes.size(),nullptr);
         for(const auto& object:objects) {
             reader.objObjectMap.emplace(object.handle,object);
@@ -202,40 +213,53 @@ std::vector<std::uint8_t> sourceFrame(const std::vector<std::uint8_t>& body) {
     b.putRawShort16(b.crc16(0xc0c1u,0u,b.size()));return b.data();
 }
 int main(int argc,char** argv) {
-    if(argc==6 && std::string(argv[1])=="--join") {
-        std::ifstream mapFile(argv[2],std::ios::binary),dictFile(argv[3],std::ios::binary),styleFile(argv[4],std::ios::binary);
+    if(argc==7 && std::string(argv[1])=="--join") {
+        std::ifstream mapFile(argv[2],std::ios::binary),dictFile(argv[3],std::ios::binary),styleFile(argv[4],std::ios::binary),xrecordFile(argv[5],std::ios::binary);
         const std::vector<std::uint8_t> mapBody((std::istreambuf_iterator<char>(mapFile)),{}),
-            dictBody((std::istreambuf_iterator<char>(dictFile)),{}),styleBody((std::istreambuf_iterator<char>(styleFile)),{});
-        if(!mapFile||!dictFile||!styleFile||mapBody.empty()||dictBody.empty()||styleBody.empty())return 30;
-        const auto version=std::string(argv[5])=="r13"?DRW::AC1012:std::string(argv[5])=="r14"?DRW::AC1014:DRW::UNKNOWNV;
+            dictBody((std::istreambuf_iterator<char>(dictFile)),{}),styleBody((std::istreambuf_iterator<char>(styleFile)),{}),xrecordBody((std::istreambuf_iterator<char>(xrecordFile)),{});
+        if(!mapFile||!dictFile||!styleFile||!xrecordFile||mapBody.empty()||dictBody.empty()||styleBody.empty()||xrecordBody.empty())return 30;
+        const auto version=std::string(argv[6])=="r13"?DRW::AC1012:std::string(argv[6])=="r14"?DRW::AC1014:DRW::UNKNOWNV;
         if(version==DRW::UNKNOWNV)return 31;
         auto dict=sourceFrame(dictBody);auto map=sourceFrame(mapBody);const auto mapOffset=static_cast<std::uint32_t>(dict.size());
         dict.insert(dict.end(),map.begin(),map.end());const auto styleOffset=static_cast<std::uint32_t>(dict.size());
-        auto style=sourceFrame(styleBody);dict.insert(dict.end(),style.begin(),style.end());LegacyPairSink sink;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)
-            ||!sink.stagesOk||!sink.pair.matchesStyle(0xdcu)||sink.pair.matchesStyle(0xdeu)||sink.pair.matches(0x6cu,0xdcu))return 32;}
+        auto style=sourceFrame(styleBody);dict.insert(dict.end(),style.begin(),style.end());const auto xrecordOffset=static_cast<std::uint32_t>(dict.size());
+        auto xrecord=sourceFrame(xrecordBody);dict.insert(dict.end(),xrecord.begin(),xrecord.end());LegacyPairSink sink;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
+            ||!sink.stagesOk||!sink.pair.matchesXRecord()||sink.pair.matchesStyle(0xdeu)||sink.pair.matches(0x6cu,0xdcu))return 32;}
         sink.pair.reset();sink.stagesOk=true;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version,true)
-            ||!sink.stagesOk||!sink.pair.matchesStyle(0xdcu))return 38;}
-        sink.pair.reset();sink.stagesOk=true;sink.wantDictionary=false;sink.wantStyle=false;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)||!sink.stagesOk)return 33;}
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version,true)
+            ||!sink.stagesOk||!sink.pair.matchesXRecord())return 38;}
+        sink.pair.reset();sink.stagesOk=true;sink.wantDictionary=false;sink.wantStyle=false;sink.wantXRecord=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)||!sink.stagesOk)return 33;}
         sink.wantDictionary=true;sink.wantMap=false;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 34;}
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 34;}
         sink.pair.reset();sink.stagesOk=true;sink.wantMap=true;sink.wantStyle=false;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
             ||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu)||sink.pair.matchesStyle(0xdcu))return 40;}
         sink.wantMap=false;sink.wantDictionary=false;sink.wantStyle=true;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
             ||sink.stagesOk||sink.pair.matchesStyle(0xdcu))return 41;}
         sink.pair.reset();sink.stagesOk=true;sink.wantMap=true;sink.wantDictionary=true;sink.wantStyle=false;sink.duplicateMap=true;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 35;}
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 35;}
         sink.pair.reset();sink.stagesOk=true;sink.duplicateMap=false;sink.failMapAllocation=true;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 36;}
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)||sink.stagesOk||sink.pair.matches(0x6bu,0xdcu))return 36;}
         sink.pair.reset();sink.stagesOk=true;sink.failMapAllocation=false;sink.wantStyle=true;sink.allowStyle=false;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
             ||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu)||sink.pair.matchesStyle(0xdcu))return 39;}
-        sink.pair.reset();sink.stagesOk=true;sink.allowStyle=true;
-        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,version)||!sink.stagesOk||!sink.pair.matchesStyle(0xdcu))return 37;}
+        sink.pair.reset();sink.stagesOk=true;sink.allowStyle=true;sink.wantXRecord=true;sink.allowXRecord=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
+            ||!sink.stagesOk||!sink.pair.matchesStyle(0xdcu)||sink.pair.matchesXRecord())return 42;}
+        sink.pair.reset();sink.stagesOk=true;sink.allowXRecord=true;sink.wantXRecord=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
+            ||!sink.stagesOk||!sink.pair.matchesStyle(0xdcu)||sink.pair.matchesXRecord())return 43;}
+        sink.wantMap=false;sink.wantDictionary=false;sink.wantStyle=false;sink.wantXRecord=true;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
+            ||sink.stagesOk||sink.pair.matchesXRecord())return 44;}
+        sink.pair.reset();sink.stagesOk=true;sink.wantMap=sink.wantDictionary=sink.wantStyle=true;sink.tamperXRecord=true;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)
+            ||sink.stagesOk||sink.pair.matchesXRecord())return 45;}
+        sink.pair.reset();sink.stagesOk=true;sink.tamperXRecord=false;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,styleOffset,xrecordOffset,version)||!sink.stagesOk||!sink.pair.matchesXRecord())return 37;}
         return 0;
     }
     if(argc!=2 && argc!=3)return 2;if(!resourceSelectorGuards())return 20;

@@ -186,25 +186,29 @@ public:
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override{return true;}
     bool wantsVerifiedLegacyStyleDictionary() const noexcept override{return true;}
     bool wantsVerifiedLegacyTableStyle() const noexcept override{return true;}
+    bool wantsVerifiedLegacyStyleXRecord() const noexcept override{return true;}
     std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override{return dictionaryHandle;}
-    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==handle || id==dictionaryHandle || id==0x5fu;}
+    bool wantsVerifiedTableCandidate(std::uint32_t id) const noexcept override{return id==handle || id==dictionaryHandle || id==0x5fu || id==(expectedVersion==DRW::AC1012?0xbbu:0xbdu);}
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
         if(ticket.handle()==dictionaryHandle && dictionary && dictionaryRaw) {
             if(pair.stageDictionary(ticket,*dictionaryRaw,*dictionary))++dictionaryTickets;
         } else if(ticket.handle()==0x5fu && style && styleRaw) {
             if(pair.stageStyle(ticket,*styleRaw,*style))++styleTickets;
+        } else if(ticket.handle()==(expectedVersion==DRW::AC1012?0xbbu:0xbdu) && xrecord && xrecordRaw) {
+            if(pair.stageXRecord(ticket,*xrecordRaw,*xrecord))++xrecordTickets;
         } else if(ticket.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && ticket.handle()==handle
            && ticket.version()==expectedVersion && ticket.classNumber()==508u && count==1u
            && ticket.frame().body()==raw.m_rawBytes && pair.stageMap(ticket,raw))++tickets;
     }
     void addDictionary(const DRW_Dictionary& value) override {if(value.handle==dictionaryHandle)dictionary=value;}
     void addTableStyle(const DRW_TableStyle& value) override {if(value.handle==0x5fu)style=value;}
+    void addXRecord(const DRW_XRecord& value) override {if(value.handle==(expectedVersion==DRW::AC1012?0xbbu:0xbdu))xrecord=value;}
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
-        if(object.m_handle==handle){++count;raw=object;}else if(object.m_handle==dictionaryHandle)dictionaryRaw=object;else if(object.m_handle==0x5fu)styleRaw=object;
+        if(object.m_handle==handle){++count;raw=object;}else if(object.m_handle==dictionaryHandle)dictionaryRaw=object;else if(object.m_handle==0x5fu)styleRaw=object;else if(object.m_handle==(expectedVersion==DRW::AC1012?0xbbu:0xbdu))xrecordRaw=object;
     }
-    std::uint32_t handle,dictionaryHandle;DRW::Version expectedVersion;unsigned count=0,tickets=0,dictionaryTickets=0,styleTickets=0;
-    DRW_UnsupportedObject raw;std::optional<DRW_UnsupportedObject> dictionaryRaw,styleRaw;
-    std::optional<DRW_Dictionary> dictionary;std::optional<DRW_TableStyle> style;
+    std::uint32_t handle,dictionaryHandle;DRW::Version expectedVersion;unsigned count=0,tickets=0,dictionaryTickets=0,styleTickets=0,xrecordTickets=0;
+    DRW_UnsupportedObject raw;std::optional<DRW_UnsupportedObject> dictionaryRaw,styleRaw,xrecordRaw;
+    std::optional<DRW_Dictionary> dictionary;std::optional<DRW_TableStyle> style;std::optional<DRW_XRecord> xrecord;
     DwgCellStyleMapAc1018Candidate::LegacyStylePair pair;
 };
 bool legacySource(const char* path,bool r13=false){
@@ -217,9 +221,9 @@ bool legacySource(const char* path,bool r13=false){
     const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(capture.raw,result);
     std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched
              <<" candidateDecoded="<<static_cast<bool>(decoded)<<" sourceTickets="<<capture.tickets
-             <<" joined="<<capture.pair.matchesStyle(r13?0xbbu:0xbdu)<<'\n';
+             <<" joined="<<capture.pair.matchesXRecord()<<'\n';
     return matched && decoded && capture.tickets==1u && capture.dictionaryTickets==1u && capture.styleTickets==1u
-        && capture.pair.matchesStyle(r13?0xbbu:0xbdu) && decoded->m_cellStyles.size()==3u
+        && capture.xrecordTickets==1u && capture.pair.matchesXRecord() && decoded->m_cellStyles.size()==3u
         && result.dataEndBit==5286u && result.handleEndBit==5662u;
 }
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});

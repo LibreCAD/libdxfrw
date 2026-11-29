@@ -8,6 +8,7 @@
 #include "drw_objects.h"
 #include "dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
 #include "dwg_tablestyle_ac1018_candidate.h"
+#include "dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -41,8 +42,8 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
     const DwgVerifiedTableCandidateTicket&,const DRW_UnsupportedObject&,
     Result&) noexcept;
 
-// Proves bounded reciprocal TABLESTYLE/dictionary/map edges within one batch.
-// TABLESTYLE membership, XRECORD and resource targets need separate evidence.
+// Proves bounded reciprocal TABLESTYLE/dictionary/map/XRECORD edges in one batch.
+// TABLESTYLE membership and resource targets need separate evidence.
 class LegacyStylePair final {
 public:
     void reset() noexcept;
@@ -52,20 +53,24 @@ public:
         const DRW_UnsupportedObject&) noexcept;
     bool stageStyle(const DwgVerifiedTableCandidateTicket&,
         const DRW_UnsupportedObject&,const DRW_TableStyle&) noexcept;
+    bool stageXRecord(const DwgVerifiedTableCandidateTicket&,
+        const DRW_UnsupportedObject&,const DRW_XRecord&) noexcept;
     bool matches(std::uint32_t tableStyle,std::uint32_t roundtrip) const noexcept;
     bool matchesStyle(std::uint32_t roundtrip) const noexcept;
+    bool matchesXRecord() const noexcept;
 private:
     bool accept(const DwgVerifiedTableCandidateTicket&) noexcept;
     std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
     DwgTableStyleExtensionDictionaryAc1018Candidate::Result dictionary_;
     DwgTableStyleAc1018Candidate::Result style_;
+    DwgTableStyleRoundtripXRecordAc1018Candidate::Result xrecord_;
     Result map_;
     std::unique_ptr<DRW_CellStyleMap> model_;
     DRW::Version version_{DRW::UNKNOWNV};
     DRW_DwgFrameOffsetSpace space_{DRW_DwgFrameOffsetSpace::Unknown};
-    std::uint64_t dictionaryOrdinal_{0u},mapOrdinal_{0u},styleOrdinal_{0u};
-    std::uint32_t dictionaryOffset_{0u},mapOffset_{0u},styleOffset_{0u};
-    bool haveDictionary_{false},haveMap_{false},haveStyle_{false},failed_{false};
+    std::uint64_t dictionaryOrdinal_{0u},mapOrdinal_{0u},styleOrdinal_{0u},xrecordOrdinal_{0u};
+    std::uint32_t dictionaryOffset_{0u},mapOffset_{0u},styleOffset_{0u},xrecordOffset_{0u};
+    bool haveDictionary_{false},haveMap_{false},haveStyle_{false},haveXRecord_{false},failed_{false};
 };
 }
 #endif

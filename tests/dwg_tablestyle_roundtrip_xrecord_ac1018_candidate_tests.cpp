@@ -3,6 +3,7 @@
 #include <optional>
 #include <iostream>
 #include "intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h"
+#include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <algorithm>
 #include <cstdlib>
@@ -44,18 +45,23 @@ Data build(const Options& o={}) {
 }
 bool equal(const Result& a,const Result& b){if(a.handle!=b.handle || a.owner!=b.owner || a.reactor!=b.reactor || a.dataEndBit!=b.dataEndBit || a.ownerSpan.begin!=b.ownerSpan.begin || a.ownerSpan.end!=b.ownerSpan.end || a.reactorSpan.begin!=b.reactorSpan.begin || a.reactorSpan.end!=b.reactorSpan.end || a.extensionSpan.begin!=b.extensionSpan.begin || a.extensionSpan.end!=b.extensionSpan.end)return false;for(std::size_t i=0;i<a.entries.size();++i)if(a.entries[i].begin!=b.entries[i].begin || a.entries[i].end!=b.entries[i].end)return false;return true;}
 bool refused(const Data& f){Result r;r.handle=1u;r.entries[0].begin=5u;return !inspect(f.raw,f.typed,r) && r.handle==0u && r.entries[0].begin==0u;}
-class LegacyXRecordCapture final:public LC3CompatCheck {
+class LegacyXRecordCapture final:public LC3CompatCheck,public DwgVerifiedTableCandidateSink {
 public:
  explicit LegacyXRecordCapture(std::uint32_t value):id(value){}
+ bool wantsVerifiedLegacyStyleXRecord() const noexcept override{return true;}
+ bool wantsVerifiedTableCandidate(std::uint32_t value) const noexcept override{return value==id;}
+ void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+  if(typed && raw){Result result;if(inspectLegacyFromTicket(ticket,*raw,*typed,result)&&result.handle==id)++tickets;}
+ }
  void addXRecord(const DRW_XRecord& value) override {if(value.handle==id){++models;typed=value;}}
  void addUnsupportedObject(const DRW_UnsupportedObject& value) override {if(value.m_handle==id){++frames;raw=value;}}
- std::uint32_t id;unsigned models=0,frames=0;std::optional<DRW_XRecord> typed;std::optional<DRW_UnsupportedObject> raw;
+ std::uint32_t id;unsigned models=0,frames=0,tickets=0;std::optional<DRW_XRecord> typed;std::optional<DRW_UnsupportedObject> raw;
 };
 bool live(const char* path,bool r13){
  LegacyXRecordCapture sink(r13?0xbbu:0xbdu);dwgRW reader(path);
  if(!reader.read(&sink,false)||sink.models!=1u||sink.frames!=1u||!sink.typed||!sink.raw)return false;
  Result result;const bool ok=r13?inspectAc1012(*sink.raw,*sink.typed,result):inspectAc1014(*sink.raw,*sink.typed,result);
- std::cout<<(r13?"AC1012":"AC1014")<<" actual XRECORD raw/typed match="<<ok<<'\n';return ok;
+ std::cout<<(r13?"AC1012":"AC1014")<<" actual XRECORD raw/typed match="<<ok<<" sourceTickets="<<sink.tickets<<'\n';return ok && sink.tickets==1u;
 }
 bool legacy(bool r13,const char* path=nullptr) {
  Options o;o.legacy=true;o.r13=r13;o.self=r13?0xbbu:0xbdu;o.owner=o.reactor=r13?0xbau:0xbcu;
@@ -73,6 +79,9 @@ bool legacy(bool r13,const char* path=nullptr) {
 }
 }
 int main(int argc,char** argv){
+    if(argc==3 && (std::string(argv[1])=="--emit-r13-reader-body" || std::string(argv[1])=="--emit-r14-reader-body")){
+        Options o;o.legacy=true;o.r13=std::string(argv[1])=="--emit-r13-reader-body";const auto f=build(o);
+        std::ofstream out(argv[2],std::ios::binary);out.write(reinterpret_cast<const char*>(f.raw.m_rawBytes.data()),static_cast<std::streamsize>(f.raw.m_rawBytes.size()));return out?0:1;}
     if(argc==3 && (std::string(argv[1])=="--r13-dwg" || std::string(argv[1])=="--r14-dwg"))return live(argv[2],std::string(argv[1])=="--r13-dwg")?0:1;
     if(argc==3 && (std::string(argv[1])=="--r13-body" || std::string(argv[1])=="--r14-body"))return legacy(std::string(argv[1])=="--r13-body",argv[2])?0:1;
     if(!legacy(true)||!legacy(false))return 30;
