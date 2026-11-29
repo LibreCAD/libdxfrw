@@ -12984,8 +12984,8 @@ void testTableStyleMalformedCountDoesNotBlockFollowingObject(TestContext& t) {
         return;
     runControl(badSubtypeRoleFrame, true, 1u, {0xA101u},
                "wrong TABLESTYLE-specific owner role is a record failure");
-    runControl(badParentRoleFrame, false, 1u, {0xA101u},
-               "wrong common-parent role fails the section and preserves following-frame delivery");
+    runControl(badParentRoleFrame, true, 1u, {0xA101u},
+               "wrong common-parent role is a record failure and preserves following-frame delivery");
 }
 
 class PersistentManagerDispatchReader final : public dwgReader21 {
