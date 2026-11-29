@@ -55,9 +55,10 @@ below is still open, and its linked evidence defines the present boundary.
    [canonical lineweight slice](docs/research/p8d-librecad-material-canonical-lineweights-2026-11-28.json)
    admits the checked six-entity profile using shared width conversions; its
    matrix covers all 24 widths on AC1024 POINT and three boundary widths per
-   entity across four versions. Qualify noncanonical/BYBLOCK/default widths,
-   non-simple indexed source integrity, block-child widths and block true-color
-   profiles separately.
+   entity across four versions. The [unverified-width guard](docs/research/p8d-librecad-material-unverified-width-guard-2026-11-28.json)
+   refuses explicit group 370 in non-simple and block-child paths; prove absent
+   group-370 versus delivered width, then qualify these source/output profiles.
+   Qualify noncanonical/BYBLOCK/default widths and block true-color separately.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
