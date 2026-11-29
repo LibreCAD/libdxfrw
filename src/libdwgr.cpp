@@ -104,6 +104,14 @@ bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw
         dx_material_wire_detail::dictionary(raw, typed, root, version);
 }
 
+bool drwInspectDwgMaterialRootSourceFrame(const DRW_UnsupportedObject& raw,
+                                         const DRW_Dictionary& typed,
+                                         std::uint32_t materialDictionary,
+                                         DRW::Version version) noexcept {
+    return version == DRW::AC1024 &&
+        dx_material_wire_detail::rootDictionary(raw, typed, materialDictionary);
+}
+
 // Internal shared preflight, also enforced by the SOLID/TRACE DWG codecs.
 bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept;
 bool drwHasDwgTextAlignmentElevation(const DRW_Text& text) noexcept;

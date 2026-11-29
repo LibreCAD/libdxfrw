@@ -48,6 +48,7 @@
 
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_INSPECTOR 1
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_STATE_INSPECTOR 1
+#define LIBDXFRW_HAS_DWG_MATERIAL_ROOT_SOURCE_INSPECTOR 1
 
 /** Inspect the bounded AC1024/AC1027 MATERIAL source frame's identity,
  * common-object framing and owner/reactor handles against the typed callback.
@@ -66,6 +67,12 @@ bool drwInspectDwgMaterialDictionarySourceFrame(const DRW_UnsupportedObject& raw
                                                 const DRW_Dictionary& typed,
                                                 std::uint32_t root,
                                                 DRW::Version version) noexcept;
+/** Inspect a bounded AC1024 root dictionary's complete string and handle
+ * streams, including its ACAD_MATERIAL edge. Targets require separate proof. */
+bool drwInspectDwgMaterialRootSourceFrame(const DRW_UnsupportedObject& raw,
+                                         const DRW_Dictionary& typed,
+                                         std::uint32_t materialDictionary,
+                                         DRW::Version version) noexcept;
 
 class dwgReader;
 class dwgBuffer;

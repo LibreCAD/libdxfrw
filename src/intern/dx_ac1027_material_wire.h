@@ -155,6 +155,77 @@ inline bool dictionary(const DRW_UnsupportedObject& raw, const DRW_Dictionary& t
     return tail < 8u && handles.take(tail) == 0u && handles.good
         ? true : fail("handle tail");
 }
+
+// Selected AC1024 root: one complete ASCII-name string stream, null parent,
+// and soft-owner item tokens. The caller binds target objects independently.
+inline bool rootDictionary(const DRW_UnsupportedObject& raw,
+                           const DRW_Dictionary& typed,
+                           std::uint32_t materialDictionary) noexcept {
+    using namespace dx_raster_wire::detail;
+    if (raw.m_version != DRW::AC1024 || raw.m_objectType != 42 || raw.m_isEntity ||
+        raw.m_isCustomClass || !raw.m_handle || raw.m_handle == DRW::NoHandle ||
+        raw.m_handle != typed.handle || raw.m_parentHandle || typed.parentHandle ||
+        raw.m_numReactors || !raw.m_reactorHandles.empty() || raw.m_xDictFlag != 1u ||
+        raw.m_hasDataStorage || typed.reactorCount() || !typed.reactorHandles.empty() ||
+        typed.extensionDictionaryFlag() != 1u || typed.xDictHandle ||
+        typed.hasDataStorageBinaryData() || !typed.appData.empty() || !typed.extData.empty() ||
+        !typed.pendingAppIdResolutions.empty() || !typed.pendingLayerRefResolutions.empty() ||
+        typed.hardOwner != 0 || typed.cloning != 1 || !materialDictionary ||
+        materialDictionary == DRW::NoHandle || typed.m_entries.empty() ||
+        typed.m_entries.size() > 128u || raw.m_rawBytes.empty() ||
+        raw.m_rawBytes.size() > 16384u || !raw.m_bodyBitSize) return false;
+    unsigned materialEntries = 0;
+    for (std::size_t i = 0; i < typed.m_entries.size(); ++i) {
+        const auto& entry = typed.m_entries[i];
+        if (entry.m_name.empty() || entry.m_name.size() > 1024u || !entry.m_handle ||
+            entry.m_handle == DRW::NoHandle || entry.m_handle == raw.m_handle) return false;
+        if (entry.m_name == "ACAD_MATERIAL") {
+            if (++materialEntries != 1u || entry.m_handle != materialDictionary) return false;
+        }
+        for (std::size_t j = 0; j < i; ++j)
+            if (typed.m_entries[j].m_name == entry.m_name ||
+                typed.m_entries[j].m_handle == entry.m_handle) return false;
+    }
+    if (materialEntries != 1u) return false;
+    const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+    if (raw.m_bodyBitSize >= total) return false;
+    const auto end = total - raw.m_bodyBitSize;
+    if (end < 17u) return false;
+    Bits body{raw.m_rawBytes.data(), 0u, end};
+    const auto tag = body.take(2u);
+    const auto type = static_cast<std::uint32_t>(tag == 0u ? body.take(8u)
+        : tag == 1u ? body.take(8u) + 0x1f0u : body.little(2u));
+    const auto self = handle(body, 0u, 0u, true);
+    if (!body.good || type != 42u || self.value != raw.m_handle ||
+        body.shortValue() != 0u || body.longValue() != 0u || body.take(1u) != 1u ||
+        body.longValue() != typed.m_entries.size() || body.shortValue() != 1u ||
+        body.take(8u) != 0u || !body.good) return false;
+    Bits footer{raw.m_rawBytes.data(), end - 17u, end};
+    const auto size = static_cast<std::uint32_t>(footer.little(2u));
+    if (footer.take(1u) != 1u || !footer.good || (size & 0x8000u) != 0u || size > end - 17u ||
+        end - 17u - size != body.pos) return false;
+    Bits text{raw.m_rawBytes.data(), body.pos, end - 17u};
+    for (const auto& entry : typed.m_entries) {
+        const auto length = text.shortValue();
+        if (length != entry.m_name.size() && length != entry.m_name.size() + 1u) return false;
+        for (const char c : entry.m_name) {
+            const auto byte = static_cast<unsigned char>(c);
+            if (byte < 0x20u || byte > 0x7eu || text.little(2u) != byte) return false;
+        }
+        if (length > entry.m_name.size() && text.little(2u) != 0u) return false;
+    }
+    const auto textTail = text.end - text.pos;
+    if (textTail >= 8u || text.take(textTail) != 0u || !text.good) return false;
+    Bits handles{raw.m_rawBytes.data(), end, total};
+    const auto owner = handle(handles, 4u, raw.m_handle);
+    if (!handles.good || owner.role != 4u || owner.value != 0u) return false;
+    for (const auto& entry : typed.m_entries) {
+        const auto token = handle(handles, 2u, raw.m_handle);
+        if (!handles.good || token.role != 2u || token.value != entry.m_handle) return false;
+    }
+    const auto tail = handles.end - handles.pos;
+    return tail < 8u && handles.take(tail) == 0u && handles.good;
+}
 } // namespace dx_material_wire_detail
 
 namespace dx_ac1027_material_wire {

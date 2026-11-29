@@ -7,6 +7,7 @@
 #include "intern/drw_textcodec.h"
 #include "intern/dxfmaterial.h"
 #include "intern/dxf_staged_output.h"
+#include "intern/dx_raster_dwg_wire.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -948,6 +949,48 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
     const auto* raw = rawFor(dictionary->handle);
     if (version == DRW::AC1027)
         return raw && !drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version);
+    const auto root = std::find_if(capture.dictionaries.begin(), capture.dictionaries.end(),
+        [&](const DRW_Dictionary& item) { return item.handle == dictionary->parentHandle; });
+    if (root == capture.dictionaries.end()) return false;
+    const auto* rootRaw = rawFor(root->handle);
+    if (!rootRaw || !drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, version)) {
+        std::cerr << "source root mismatch raw=" << (rootRaw != nullptr) << '\n';
+        return false;
+    }
+    auto changedRoot = *root;
+    changedRoot.m_entries.front().m_handle++;
+    auto changedRaw = *rootRaw;
+    changedRaw.m_rawBytes.front() ^= 0xC0u;
+    if (drwInspectDwgMaterialRootSourceFrame(*rootRaw, changedRoot, dictionary->handle, version) ||
+        drwInspectDwgMaterialRootSourceFrame(changedRaw, *root, dictionary->handle, version) ||
+        drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle + 1u, version) ||
+        drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, DRW::AC1027) ||
+        !drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, version)) return false;
+    using namespace dx_raster_wire::detail;
+    const auto total = static_cast<std::uint32_t>(rootRaw->m_rawBytes.size() * 8u);
+    Bits handleStream{rootRaw->m_rawBytes.data(), total - rootRaw->m_bodyBitSize, total};
+    (void)handle(handleStream, 4u, root->handle);
+    bool changedRole = false;
+    for (const auto& entry : root->m_entries) {
+        const auto start = handleStream.pos;
+        (void)handle(handleStream, 2u, root->handle);
+        if (entry.m_name == "ACAD_MATERIAL") {
+            changedRaw = *rootRaw;
+            changedRaw.m_rawBytes.at(start / 8u) ^= static_cast<std::uint8_t>(1u << (7u - start % 8u));
+            changedRole = true;
+        }
+    }
+    if (!handleStream.good || !changedRole ||
+        drwInspectDwgMaterialRootSourceFrame(changedRaw, *root, dictionary->handle, version)) return false;
+    changedRaw = *rootRaw;
+    const auto extensionBit = total - rootRaw->m_bodyBitSize - 17u + 8u;
+    changedRaw.m_rawBytes.at(extensionBit / 8u) ^=
+        static_cast<std::uint8_t>(1u << (7u - extensionBit % 8u));
+    if (drwInspectDwgMaterialRootSourceFrame(changedRaw, *root, dictionary->handle, version)) return false;
+    changedRaw = *rootRaw;
+    changedRaw.m_rawBytes.pop_back();
+    if (drwInspectDwgMaterialRootSourceFrame(changedRaw, *root, dictionary->handle, version) ||
+        !drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, version)) return false;
     if (!raw || !drwInspectDwgMaterialDictionarySourceFrame(*raw, *dictionary, dictionary->parentHandle, version)) {
         std::cerr << "source dictionary mismatch raw=" << (raw != nullptr) << '\n';
         return false;
