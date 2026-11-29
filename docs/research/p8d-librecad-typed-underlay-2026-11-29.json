@@ -17,5 +17,14 @@
     "Native rendering, editing, transformed underlay output and external producer qualification remain open.",
     "Planar MTEXT compatibility is bounded; tilted planes, nonuniform scaling and attribute snapshots remain guarded."
   ],
-  "fixtures": "All evaluated drawing outputs are locally generated scratch files and are not committed."
+  "fixtures": "All evaluated drawing outputs are locally generated scratch files and are not committed.",
+  "blockFollowup": {
+    "consumerCommit": "851b75c7",
+    "finding": "The DXF block writer emitted an underlay preview as a polyline instead of reconstructing the underlay; the staged typed observer rejected the missing reference.",
+    "change": "For R2007 and later, reconstruct underlay sidecars inside named blocks and omit the consumed preview; R12 continues its prior path.",
+    "systemCodec": "1,583 assertions across nine focused cases; model/block reference and wrong-block-reference refusal, destination preservation and same-filter retry included. Log SHA-256 911de8f1dc6b0c457903d222bb0889b601e8b3b093dce0b2ffa953e75a9247f9.",
+    "bundledCodec": "2,525 assertions across seven cases; PDF/DGN/DWF block records covered by the class matrix. Log SHA-256 2a2da6f0dc1ee0f1392e7a6f1d537faff529868892848bc41a6668afd04710b5.",
+    "independent": "ezdxf 1.4.4 checked nine typed and nine raw generated AC1032 ASCII mixed model/block drawings for owning block records, shared definition and root dictionary membership, with zero audit errors or fixes. Receipt SHA-256 d6cd678caa1e195ec1c8d6b414a3d225db945c1c82b951a11dab36614a22baba (typed), 668073673f632b50792a216f0b9c036b3378fae2549a842b53fa2d58a64f97af (raw).",
+    "limits": "Generated output controls do not establish native rendering, external producer DWG semantics or unsupported graph profiles; no external or generated drawing is committed."
+  }
 }
