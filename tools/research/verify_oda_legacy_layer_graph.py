@@ -145,8 +145,8 @@ def standard_style_frame(dwgread, source, model):
             'extension': extension, 'xref': xref, 'name': name, 'font': font}
 
 
-def byblock_ltype_frame(dwgread, source, model):
-    """Independent bounded R13/R14 BYBLOCK LTYPE walk, not output proof."""
+def builtin_ltype_frame(dwgread, source, model):
+    """Independent bounded R13/R14 built-in LTYPE walk, not output proof."""
     own = model['handle'][-1]
     frame, offset, following = traced_frame(dwgread, source, own, 57)
     bits = Bits(frame)
@@ -165,8 +165,9 @@ def byblock_ltype_frame(dwgread, source, model):
         struct.unpack('<d', bits.little(8).to_bytes(8, 'little'))[0] if tag == 0 else None)
     alignment, count = bits.take(8), bits.take(8)
     area = bytes(bits.take(8) for _ in range(256))
-    if (reactors, name, flag, xref_index, dependent, description, pattern, alignment, count) != (
-            0, 'BYBLOCK', 1, 0, 0, '', 0., 65, 0) or any(area) or bits.position != end:
+    if name not in ('BYBLOCK', 'BYLAYER', 'CONTINUOUS') or name != model.get('name') \
+            or (reactors, flag, xref_index, dependent, description, pattern, alignment, count) != (
+                0, 1, 0, 0, '', 0., 65, 0) or any(area) or bits.position != end:
         raise ValueError('LTYPE source fields or data boundary mismatch')
     owner, extension, xref = bits.handle(4, own), bits.handle(3, own), bits.handle(5, own)
     if owner['value'] != model['ownerhandle'][-1] \
@@ -177,6 +178,12 @@ def byblock_ltype_frame(dwgread, source, model):
             'frameOffset': offset, 'frameSize': len(frame), 'crcValid': True,
             'nextFrame': following, 'bodyEndBit': end, 'owner': owner,
             'extension': extension, 'xref': xref, 'name': name}
+
+
+def byblock_ltype_frame(dwgread, source, model):
+    if model.get('name') != 'BYBLOCK':
+        raise ValueError('expected BYBLOCK')
+    return builtin_ltype_frame(dwgread, source, model)
 
 
 def symbol_control_frame(dwgread, source, model):

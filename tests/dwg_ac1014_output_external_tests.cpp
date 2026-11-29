@@ -407,7 +407,9 @@ public:
         return legacyRoundtripExtension(data, extension, model->handle, record,
                                         model->m_entries[0].m_name, "Standard")
             && legacyRoundtripExtension(data, 0x9au, 0x29u, 0x9bu, "STANDARD", "Standard")
-            && legacyRoundtripExtension(data, 0x9cu, 0x24u, 0x9du, "BYBLOCK", "ByBlock");
+            && legacyRoundtripExtension(data, 0x9cu, 0x24u, 0x9du, "BYBLOCK", "ByBlock")
+            && legacyRoundtripExtension(data, 0x9eu, 0x25u, 0x9fu, "BYLAYER", "ByLayer")
+            && legacyRoundtripExtension(data, 0xa0u, 0x26u, 0xa1u, "CONTINUOUS", "Continuous");
     }
     // Literal wire observation only; EED semantics and output remain unproved.
     static bool r13EedSource(const dx_data& data) {
@@ -527,8 +529,8 @@ class LegacyStyleJoinAdapter final : public dx_iface {
 public:
     LegacyStyleJoinAdapter(dx_data& data, DRW::Version version, bool resource = true)
         : data_(data), version_(version), resource_(resource) {}
-    bool joined() const noexcept { return tickets_ == (resource_ ? 8u : 4u)
-        && styleResource_ == resource_ && ltypeResource_ == resource_
+    bool joined() const noexcept { return tickets_ == (resource_ ? 10u : 4u)
+        && styleResource_ == resource_ && ltypeResources_ == (resource_ ? 7u : 0u)
         && styleControl_ == resource_ && ltypeControl_ == resource_ && sameBatch_
         && pair_.matchesXRecord() && styleOwner_ == 0x15u; }
 private:
@@ -542,7 +544,7 @@ private:
         return version_ == DRW::AC1012 ? 0xbau : 0xbcu;
     }
     bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override {
-        return handle == 0x02u || handle == 0x05u || handle == 0x24u || handle == 0x29u
+        return handle == 0x02u || handle == 0x05u || (handle >= 0x24u && handle <= 0x26u) || handle == 0x29u
             || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
             || handle == (version_ == DRW::AC1012 ? 0xbcu : 0xbeu)
             || handle == (version_ == DRW::AC1012 ? 0xbbu : 0xbdu);
@@ -566,14 +568,17 @@ private:
         }
         if (ticket.kind() == DwgVerifiedTableCandidateKind::LTypeRecord) {
             const auto* model = ticket.ltypeModel();
-            if (ticket.version() == version_ && ticket.classNumber() == 57u && ticket.handle() == 0x24u
+            const auto handle = ticket.handle();
+            const char* expected = handle == 0x24u ? "BYBLOCK" : handle == 0x25u ? "BYLAYER" : "CONTINUOUS";
+            if (ticket.version() == version_ && ticket.classNumber() == 57u && handle >= 0x24u && handle <= 0x26u
                 && ticket.frame().offset() == ticket.offset() && model && model->handle == ticket.handle()
-                && model->parentHandle == 0x02u && model->xDictHandle == 0x9cu
-                && dx_legacy_dwg_wire::byBlockLType(version_, ticket.frame().body(), *model)) {
+                && model->name == expected && model->parentHandle == 0x02u
+                && model->xDictHandle == 0x9cu + 2u * (handle - 0x24u)
+                && dx_legacy_dwg_wire::builtinLType(version_, ticket.frame().body(), *model)) {
                 auto changed = *model;
                 changed.alignment = 66;
-                if (dx_legacy_dwg_wire::byBlockLType(version_, ticket.frame().body(), changed)) return;
-                ltypeResource_ = true;
+                if (dx_legacy_dwg_wire::builtinLType(version_, ticket.frame().body(), changed)) return;
+                ltypeResources_ |= 1u << (handle - 0x24u);
                 ++tickets_;
             }
             return;
@@ -641,7 +646,8 @@ private:
     std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
     std::uint32_t styleOwner_{0u};
     unsigned tickets_{0u};
-    bool styleResource_{false}, ltypeResource_{false};
+    unsigned ltypeResources_{0u};
+    bool styleResource_{false};
     bool styleControl_{false}, ltypeControl_{false}, sameBatch_{true};
 };
 

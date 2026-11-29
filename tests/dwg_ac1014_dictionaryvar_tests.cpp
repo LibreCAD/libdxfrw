@@ -690,15 +690,18 @@ bool legacyStandardTextStyleControl(DRW::Version version) {
     return true;
 }
 
-bool legacyByBlockLTypeControl(DRW::Version version) {
+bool legacyBuiltinLTypeControl(DRW::Version version, unsigned index) {
+    const std::string names[] = {"BYBLOCK", "BYLAYER", "CONTINUOUS"};
+    if (index >= 3u) return false;
+    const auto end = static_cast<std::uint32_t>(2200u + (names[index].size() - 7u) * 8u);
     dwgBufferW w;
-    w.putObjType(version, 57u); w.putFixedHandle(0u, 1u, 0x24u); w.putBitShort(0u);
-    w.putRawLong32(2200u); w.putBitLong(0); putText(w, "BYBLOCK");
+    w.putObjType(version, 57u); w.putFixedHandle(0u, 1u, 0x24u + index); w.putBitShort(0u);
+    w.putRawLong32(end); w.putBitLong(0); putText(w, names[index]);
     w.putBit(1u); w.putBitShort(0u); w.putBit(0u); putText(w, "");
     w.putBitDouble(0.0); w.putRawChar8(65u); w.putRawChar8(0u);
     for (int i = 0; i < 256; ++i) w.putRawChar8(0u);
-    if (writtenBits(w) != 2200u) return false;
-    w.putFixedHandle(4u, 1u, 0x02u); w.putFixedHandle(3u, 1u, 0x9cu);
+    if (writtenBits(w) != end) return false;
+    w.putFixedHandle(4u, 1u, 0x02u); w.putFixedHandle(3u, 1u, 0x9cu + 2u * index);
     w.putFixedHandle(5u, 0u, 0u);
     const auto bytes = w.data();
     LineType model;
@@ -707,7 +710,7 @@ bool legacyByBlockLTypeControl(DRW::Version version) {
         return model.parseDwg(version, &buffer, 0u) && buffer.isGood();
     };
     const auto check = [&](const std::vector<std::uint8_t>& input) {
-        return dx_legacy_dwg_wire::byBlockLType(version, input, model);
+        return dx_legacy_dwg_wire::builtinLType(version, input, model);
     };
     if (!parse(bytes) || !check(bytes)) return false;
     model.length = -0.0;
@@ -1682,7 +1685,9 @@ bool ac1012DictionaryVarControl() {
 bool run() {
     if (!legacySymbolControl(DRW::AC1012, false) || !legacySymbolControl(DRW::AC1012, true)
         || !legacySymbolControl(DRW::AC1014, false) || !legacySymbolControl(DRW::AC1014, true)
-        || !legacyByBlockLTypeControl(DRW::AC1012) || !legacyByBlockLTypeControl(DRW::AC1014)
+        || !legacyBuiltinLTypeControl(DRW::AC1012, 0u) || !legacyBuiltinLTypeControl(DRW::AC1012, 1u)
+        || !legacyBuiltinLTypeControl(DRW::AC1012, 2u) || !legacyBuiltinLTypeControl(DRW::AC1014, 0u)
+        || !legacyBuiltinLTypeControl(DRW::AC1014, 1u) || !legacyBuiltinLTypeControl(DRW::AC1014, 2u)
         || !legacyStandardTextStyleControl(DRW::AC1012) || !legacyStandardTextStyleControl(DRW::AC1014)
         || !legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
         || !xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)

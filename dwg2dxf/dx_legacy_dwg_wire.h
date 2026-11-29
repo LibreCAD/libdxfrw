@@ -396,12 +396,12 @@ inline bool standardTextStyle(DRW::Version version, const std::vector<std::uint8
     return padding(bits);
 }
 
-// Selected legacy BYBLOCK LTYPE source; its control and extension targets
+// Selected legacy built-in LTYPE sources; control and extension targets
 // still need independent graph and output qualification.
-inline bool byBlockLType(DRW::Version version, const std::vector<std::uint8_t>& bytes,
+inline bool builtinLType(DRW::Version version, const std::vector<std::uint8_t>& bytes,
                          const DRW_LType& model) noexcept {
     if (!symbolResourceBase(version, bytes, model) || model.tType != DRW::LTYPE
-        || model.name != "BYBLOCK"
+        || (model.name != "BYBLOCK" && model.name != "BYLAYER" && model.name != "CONTINUOUS")
         || !model.desc.empty() || model.length != 0.0 || std::signbit(model.length)
         || model.alignment != 65 || model.size != 0
         || !model.path.empty() || !model.segments.empty() || !model.shapeHandles.empty()) return false;
