@@ -343,5 +343,14 @@
     "implementationDigestSha256": "6d8d36ecec9c6df35ec3a6fa57c2fd519e79784fdbb7dbd3fc10cca0cc143edb",
     "consumerCommit": "adca4b83",
     "consumerValidation": "The LibreCAD system-codec focused run imports the locally ODA-generated AC1024 source and checks all 23 corrected HEADER variable group codes; 1,116 assertions in seven cases pass. Log SHA-256 99566979536b3bba74b4bbe02c4cdc1c3e656198c2bdf0e7e69a95f577a69c50."
+  },
+  "legacySharedConsumerBinaryCompatibility20261129": {
+    "implementationDigestSha256": "1bdb6680959fe86609d9965cb1582cbb0b3cf150de72934ec4bb7fc60aaa9b45",
+    "scope": "An already-built LibreCAD system-codec test executable (its exact source commit is not established by this run) was loaded against a freshly rebuilt macOS ARM64 shared libdxfrw from the current codec source. DYLD_PRINT_LIBRARIES confirmed the exact codec path.",
+    "codecSha256": "7db374e13a78a5ff0f862274b7934a307ddae7684f2313df100a7455f05e75b1",
+    "consumerTestBinarySha256": "bbf8189a66edde6b9d49dd40944e4066a8ed7ea2078ece17d8f90376209d3f63",
+    "focusedValidation": "The [dimstyle] selector passed 197 assertions in 15 filter and roundtrip test cases; log SHA-256 f408c9090c9dce31e949025f5a8a94763f54406094ac9f142f9adb7fa27eb23e.",
+    "broaderRun": "The combined [dimstyle],[system-codec],[system-codec-extrusion],[system-codec-cross] run was manually terminated after exceeding the configured 120-second CTest limit; its partial log SHA-256 b351f8bd6fd8a76128f08b262ddc66315bbcff3b9a502db696fbe117ff81a246. It is not a passing broad run.",
+    "limits": "This is a focused previously built consumer-binary/shared-library compatibility check, not a current-consumer rebuild, a native GUI check, full AC1012 qualification or release parity."
   }
 }
