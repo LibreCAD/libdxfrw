@@ -56,8 +56,10 @@ below is still open, and its linked evidence defines the present boundary.
    The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
-   explicit 256). Recheck affected native profiles against the later consumer
-   guard, then qualify edits, producer profiles and other platforms separately.
+   explicit 256). The same two generated LINE profiles also pass native save,
+   fresh-process reopen and independent readback on the later consumer guard,
+   as recorded in the guard receipt. Qualify edits, producer profiles and other
+   platforms separately.
    For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
    widening the current guard; keep contextual ACI 7 without true color guarded.
