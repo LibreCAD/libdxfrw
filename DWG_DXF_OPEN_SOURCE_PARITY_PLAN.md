@@ -15,7 +15,7 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`e32416c6e6cc71b50bb6520fdfe85d43aeb0a903a39ec25b1002dc09bc7770f2`
+`7659faa36ce785c2f2a1f621b2d8c416feb88e8c3b45e1dee2c0a66f06e17b7b`
 (790 inputs, calculated in a clean tracked checkout after the reserved color and HEADER selector controls). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
@@ -137,7 +137,7 @@ below is still open, and its linked evidence defines the present boundary.
    larger bounded captures, retaining atomic refusal and retry. Qualify
    gradients, additional colors, tilted/elevated planes, native edits,
    rendering and independent producers. Reuse the [binary layout profile](docs/research/p8d-librecad3-checked-binary-replay-2026-11-26.json).
-7. **AC1012 and legacy source semantics.** Check malformed-selector failure propagation and retry for affected header and remaining entity paths across version profiles. Generated direct CMC and ENC controls now check reserved RGB/alpha BL selectors on AC1018–AC1032, one writer-framed AC1021 3D LINE rejects each malformed ENC selector and accepts a same-instance corrected retry, and an AC1015 HEADER rejects two CRC-repaired reserved selectors with same-reader corrected retry; these are codec controls, not producer qualification. Complete source and output graph
+7. **AC1012 and legacy source semantics.** Check malformed-selector failure propagation and retry for affected header and remaining entity paths across version profiles. Generated direct CMC and ENC controls now check reserved RGB/alpha BL selectors on AC1018–AC1032, one writer-framed AC1021 3D LINE rejects each malformed ENC selector and accepts a same-instance corrected retry, and generated AC1015–AC1032 HEADER sections reject two CRC-repaired reserved selectors with same-reader corrected retry; these are codec controls, not producer qualification. Complete source and output graph
    closure for the selected [generated R13/R14 controls](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json),
    [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json),
    and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json). A fresh [unlocked ODA witness](docs/research/p6-ac1012-oda-unlocked-case-observation-2026-11-28.json) records a case difference between an R14 MLINESTYLE dictionary key and its style name; the current candidate refuses both AC1012 controls because six dictionaries have an unqualified hard-ownership EED marker; the diagnostic now identifies this guard and the destination is preserved. The [AC1012 MLINESTYLE refusal](docs/research/p6-ac1012-mline-case-guard-2026-11-28.json) also follows a dictionary entry handle regardless of key/name spelling. Qualify the ownership projection and native merge semantics before broadening this source profile.

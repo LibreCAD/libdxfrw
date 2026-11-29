@@ -12139,29 +12139,22 @@ void testBoundedFork(TestContext& t) {
              "a calculated zero CRC is a real checksum value, not absence");
 }
 
-void testHeaderSectionBounds(TestContext& t) {
-    DRW_Header source;
-    source.addInt("LUNITS", 4, 70);
-    dwgWriter15 writer(nullptr, &source);
-    t.expect(writer.writeDwgHeader(), "full AC1015 HEADER generation succeeds");
-    const auto original = writer.buffer();
-    const std::uint32_t declared = original[16]
-        | (std::uint32_t(original[17]) << 8u)
-        | (std::uint32_t(original[18]) << 16u)
-        | (std::uint32_t(original[19]) << 24u);
-    const std::size_t crcOffset = 20u + declared;
-    t.expect(crcOffset + 18u == original.size(),
-             "HEADER RL delimits the complete payload before CRC and sentinel");
-    t.expect(headerTestCrc(original, 16u, crcOffset)
-                 == (original[crcOffset] | (std::uint16_t(original[crcOffset + 1u]) << 8u)),
-             "literal bit-wise CRC confirms the generated full HEADER span");
-    // Walk the R2000 HEADER prefix to the two BL fields following the four
-    // doubles and four legacy strings. Repair CRC after each selector mutation
-    // so a rejection exercises body parsing, not the section envelope.
+// Mutate the versioned HEADER BL prefix and independently repair its CRC.
+void checkHeaderReservedLongs(TestContext& t,
+                              const std::vector<std::uint8_t>& original,
+                              DRW::Version version, std::uint8_t maintenance) {
+    t.expect(original.size() >= 38u, "generated HEADER has a section envelope");
+    if (original.size() < 38u) return;
+    const auto crcOffset = original.size() - 18u;
     dwgBuffer prefix(original.data(), original.size());
     prefix.setPosition(20u);
+    if ((version >= DRW::AC1024 && maintenance > 3u)
+        || version >= DRW::AC1032) (void)prefix.getRawLong32();
+    if (version > DRW::AC1018) (void)prefix.getRawLong32();
+    if (version > DRW::AC1024) (void)prefix.getBitLongLong();
     for (unsigned i = 0; i < 4u; ++i) (void)prefix.getBitDouble();
-    for (unsigned i = 0; i < 4u; ++i) (void)prefix.getCP8Text();
+    if (version < DRW::AC1021)
+        for (unsigned i = 0; i < 4u; ++i) (void)prefix.getCP8Text();
     std::array<std::uint64_t, 2> longBits{};
     std::array<std::int32_t, 2> longValues{};
     for (std::size_t i = 0; i < longBits.size(); ++i) {
@@ -12173,7 +12166,7 @@ void testHeaderSectionBounds(TestContext& t) {
     t.expect(prefixValid, "generated HEADER prefix reaches the expected BL fields");
     if (prefixValid) {
         auto bytes = original;
-        HeaderSectionReader reader(bytes);
+        HeaderSectionReader reader(bytes, 0u, version, maintenance);
         DRW_Header parsed;
         t.expect(reader.readDwgHeader(parsed), "generated HEADER starts valid");
         for (const auto bit : longBits) {
@@ -12191,6 +12184,25 @@ void testHeaderSectionBounds(TestContext& t) {
                      "same HEADER reader accepts corrected selector on retry");
         }
     }
+}
+
+void testHeaderSectionBounds(TestContext& t) {
+    DRW_Header source;
+    source.addInt("LUNITS", 4, 70);
+    dwgWriter15 writer(nullptr, &source);
+    t.expect(writer.writeDwgHeader(), "full AC1015 HEADER generation succeeds");
+    const auto original = writer.buffer();
+    const std::uint32_t declared = original[16]
+        | (std::uint32_t(original[17]) << 8u)
+        | (std::uint32_t(original[18]) << 16u)
+        | (std::uint32_t(original[19]) << 24u);
+    const std::size_t crcOffset = 20u + declared;
+    t.expect(crcOffset + 18u == original.size(),
+             "HEADER RL delimits the complete payload before CRC and sentinel");
+    t.expect(headerTestCrc(original, 16u, crcOffset)
+                 == (original[crcOffset] | (std::uint16_t(original[crcOffset + 1u]) << 8u)),
+             "literal bit-wise CRC confirms the generated full HEADER span");
+    checkHeaderReservedLongs(t, original, DRW::AC1015, 0u);
     for (const std::string name : {"valid", "crc-flip", "crc-zero", "end-first",
             "end-zero", "begin-first", "truncated", "declared-zero",
             "declared-short", "declared-max", "declared-large"}) {
@@ -19255,6 +19267,11 @@ void testHeaderDateTimeEncoding(TestContext& t) {
 }
 
 void testHeaderVersionEnvelopes(TestContext& t) {
+    checkHeaderReservedLongs(t, makeHeaderSection<dwgWriter18>(t, "AC1018 reserved BL"), DRW::AC1018, 0u);
+    checkHeaderReservedLongs(t, makeHeaderSection<dwgWriter21>(t, "AC1021 reserved BL"), DRW::AC1021, 0u);
+    checkHeaderReservedLongs(t, makeHeaderSection<dwgWriter24>(t, "AC1024 reserved BL"), DRW::AC1024, 3u);
+    checkHeaderReservedLongs(t, makeHeaderSection<dwgWriter27>(t, "AC1027 reserved BL"), DRW::AC1027, 6u);
+    checkHeaderReservedLongs(t, makeHeaderSection<dwgWriter32>(t, "AC1032 reserved BL"), DRW::AC1032, 0u);
     checkHeaderVersionProfile(t,
         makeHeaderSection<dwgWriter15>(t, "AC1015"), DRW::AC1015, 0u, false,
         "AC1015");
@@ -25225,6 +25242,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--header-section-bounds") {
         TestContext focused;
         testHeaderSectionBounds(focused);
+        testHeaderVersionEnvelopes(focused);
         std::cout << "HEADER section boundaries and retry: "
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;

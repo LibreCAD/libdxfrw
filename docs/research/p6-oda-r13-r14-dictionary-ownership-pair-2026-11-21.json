@@ -526,5 +526,11 @@
     "scope": "A generated AC1015 section is walked through four doubles and four strings to the two BL prefix values (24 and 0). Each selector is changed to reserved 11 and the section CRC is independently recomputed. The same HEADER reader and destination reject each variant, clear stale variables, and accept the corrected section on retry.",
     "validation": "The focused HEADER section-boundary and corrected-retry executable passes; log SHA-256 5dc5f326629a8e45181bcfcbd97081bedc5616a67fb8e0b73e2dba6069c81498. Existing section CRC, boundary and retry controls run in the same invocation.",
     "limits": "A writer-generated AC1015 control only: the first mutation also removes a BL payload from the interpreted stream, whereas the zero-value mutation isolates the selector width. Other HEADER fields, versions, producer interoperability and remaining entity paths require separate qualification. No fixture or support claim added."
+  },
+  "reservedBitLongHeaderVersionMatrix20261129": {
+    "implementationDigestSha256": "7659faa36ce785c2f2a1f621b2d8c416feb88e8c3b45e1dee2c0a66f06e17b7b",
+    "scope": "A shared HEADER-prefix walker generates AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032 sections, respecting versioned size and string-stream framing. It checks the expected 24/0 BL fields, mutates each selector to 11, independently repairs the CRC, requires the same reader to reject and clear variables, and retries the corrected section.",
+    "validation": "Focused HEADER boundary and version-envelope controls pass on macOS ARM64; output SHA-256 5dc5f326629a8e45181bcfcbd97081bedc5616a67fb8e0b73e2dba6069c81498.",
+    "limits": "Writer-generated controls of two prefix fields only, not independently authored HEADERs, all other fields, AC1012/AC1014 or consumer interoperability. No fixture committed and no support claim promoted."
   }
 }
