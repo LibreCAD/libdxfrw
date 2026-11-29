@@ -14,6 +14,7 @@
 #include <iterator>
 #include <limits>
 #include <set>
+#include <sstream>
 #include <string>
 
 class DxIfaceStandardDwgCaptureTestAccess {
@@ -2031,7 +2032,33 @@ bool r13GeneratedGuard(const std::string& input, const std::filesystem::path& ou
         if (accepted) return false;
     }
     const std::string sentinel = "AC1012 strict destination preserved\n";
+    if (source.mLineStyles.size() != 1u) return false;
+    const auto& style = source.mLineStyles.front();
+    auto dictionary = std::find_if(source.dictionaries.begin(), source.dictionaries.end(),
+        [&style](const DRW_Dictionary& item) { return item.handle == style.parentHandle; });
+    if (dictionary == source.dictionaries.end()) return false;
+    auto entry = std::find_if(dictionary->m_entries.begin(), dictionary->m_entries.end(),
+        [&style](const DRW_Dictionary::Entry& item) { return item.m_handle == style.handle; });
+    if (entry == dictionary->m_entries.end() || entry->m_name != style.name) return false;
+    const auto originalName = entry->m_name;
+    auto caseVariant = originalName;
+    std::transform(caseVariant.begin(), caseVariant.end(), caseVariant.begin(),
+        [](unsigned char c) { return static_cast<char>(c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c); });
+    if (caseVariant == originalName) return false;
     for (const bool binary : {false, true}) {
+        entry->m_name = caseVariant;
+        { std::ofstream out(output, std::ios::binary | std::ios::trunc); out << sentinel; }
+        std::ostringstream diagnostics;
+        auto* previous = std::cerr.rdbuf(diagnostics.rdbuf());
+        const bool changedNameAccepted = adapter.fileExport(output.string(), DRW::AC1014,
+            binary, &source, true, false, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible, dx_dxfProxyGraphicsPolicy::Compatible,
+            dx_dwgReadCompletenessPolicy::RequireComplete);
+        std::cerr.rdbuf(previous);
+        if (changedNameAccepted || bytes(output) != sentinel
+            || diagnostics.str().find("AC1012 ACAD_MLINESTYLE dictionary duplicate-merge semantics lack native qualification")
+                == std::string::npos) return false;
+        entry->m_name = originalName;
         { std::ofstream out(output, std::ios::binary | std::ios::trunc); out << sentinel; }
         if (write(adapter, source, output.string(), binary) || bytes(output) != sentinel
             || !write(adapter, source, output.string(), binary, DRW::AC1014,

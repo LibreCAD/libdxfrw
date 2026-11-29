@@ -90746,8 +90746,11 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                                 && std::any_of(dictionary->m_entries.begin(),
                                     dictionary->m_entries.end(), [&style](
                                         const DRW_Dictionary::Entry& entry) {
-                                            return entry.m_handle == style.handle
-                                                && entry.m_name == style.name;
+                                            // A producer may spell the dictionary key and
+                                            // style name differently. Their handle/owner
+                                            // relationship is enough to retain this guard;
+                                            // it does not establish name equivalence.
+                                            return entry.m_handle == style.handle;
                                         });
                         });
             if (containsMlineStyle) {
