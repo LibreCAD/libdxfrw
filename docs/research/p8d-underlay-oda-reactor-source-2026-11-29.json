@@ -151,5 +151,13 @@
     "scope": "For the bounded AC1024 default-material profile, bind the root and ACAD_MATERIAL dictionary source frames, three typed snapshots, unique raw object publications and frame coverage before the existing output-carrier gate. Layer and material sources share the publication/coverage check. The source check does not itself authorize output.",
     "validation": "The ODA source reaches the existing LAYER material-carrier refusal after the unchanged source graph passes. A changed dictionary member or changed material source offset is rejected by the new source graph guard. The existing destination survives every failure; after correction the existing output gate still refuses. Focused system tests passed 996 assertions; log SHA-256 9c2a8b298f75eacf1fce35629946340970e799c6526e5099dafded88220a5642. The independently inspected source publication fields are logged at SHA-256 1f4a02c4f2cdcbb9ff0f548d84cdc1c26739a940d4c236be8502b68ee5c419aa.",
     "limits": "This does not prove unrelated root targets, all layer fields, staged output graph closure or successful conversion. No DWG/DXF fixture is committed."
+  },
+  "incompleteMaterialDxfRefusalSlice": {
+    "codecCommit": "7322c43a1",
+    "problem": "Before the fix, a typed MATERIAL reconstructed with a retained DWG raw body but without decoded semantic completeness was accepted for DXF output. In a scratch control based on the local ODA source, independent ezdxf readback found 4 explicit Global material attributes versus 50 for the complete decoded model; diffuse color and opacity were absent. Comparison log SHA-256 2389a12e2d2cd4e008c4bdfd9e30fd8fc982f12dec2684cd8d25f9fc695350e1; lossy pre-fix output SHA-256 8c10af74208250a89d2d9b1662f751eae4d6ad8b43009eaf23655f171ff0b559.",
+    "fix": "Reject typed DXF MATERIAL output when DWG raw data is retained but DWG semantic fields are incomplete. A complete typed model can still be written.",
+    "validation": "Three focused tests pass, including ASCII and binary destination-preserving failure, ignored callback failure, corrected same-writer retry with a complete material and fresh full modeled-body readback; log SHA-256 71efa45865afe50b262caca77e7685b43272a201533578dc506d00b1e578c4ec. The compact DXF material graph and generated default-material output controls also pass.",
+    "limits": "This prevents an identified omission; it does not establish source graph closure, native rendering or general DWG/DXF parity. No sample is committed.",
+    "implementationDigestSha256": "922230db85a1f7046412881d47f860ecc04ffad25fbb2a7f06fbd234436ac99e"
   }
 }
