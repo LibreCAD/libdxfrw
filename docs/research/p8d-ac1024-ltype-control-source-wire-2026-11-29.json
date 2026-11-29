@@ -1,0 +1,215 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-29",
+  "scope": "AC1024 selected LTYPE_CONTROL xdictionary, count, string/handle boundaries and distinguished standard linetype slots; evidence only",
+  "reference": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "section": "20.4.57 LINETYPE CONTROL (56)",
+    "authoritative_order": "Counted entries first, then BYLAYER and BYBLOCK; counted entries are soft ownership and final two are hard ownership."
+  },
+  "methods": {
+    "decoder": "LibreDWG dwgread 0.14 -v4 on the two files; both traces report matching frame CRC.",
+    "extraction": "Read-only C++ local helper reads DwgObjectFrame from the already decompressed OBJECTS section at each trace-reported offset, then a Python MSB-first walker records bit ranges. This capture uses libdxfrw; independent LibreDWG corroborates body/handle lengths, token bytes, names and CRC.",
+    "oda": "ODA File Converter Linux 27.10 ACAD2010 DWG resave, audit off, network-disabled container; the ODA resave and generated witness are different drawings."
+  },
+  "oda_resave_input": {
+    "path": "/private/tmp/ac1024-realworldscale-pair-20261129/ours/source.dwg",
+    "sha256": "19f397395c94fca1fe2460a3eec849e01eec3e93c64157ab649bf08c13390c80"
+  },
+  "frames": [
+    {
+      "label": "generated",
+      "source_path": "/private/tmp/p8d-selected-line-new-20261129/layer-binding-840584107718500/single-layer-reactors.dwg",
+      "source_sha256": "13de0a29952c90909fd7e35a27217b0c895c34f1c3761d1cde0c18158a5beeb0",
+      "decoded_object_offset": 4,
+      "body_bytes": 17,
+      "body_hex": "0e0041688080000000403021113110310f",
+      "body_sha256": "d194eb2e2e65de74d23aa768e325d99e79429d1786c6618abd9d579e926d5249",
+      "handle_and_padding_bits": 64,
+      "data_end_bit": 72,
+      "bit_ranges": {
+        "bot_type": [
+          0,
+          10
+        ],
+        "self_handle": [
+          10,
+          26
+        ],
+        "eed_size": [
+          26,
+          28
+        ],
+        "reactor_count": [
+          28,
+          30
+        ],
+        "xdict_missing_flag": [
+          30,
+          31
+        ],
+        "counted_entry_count": [
+          31,
+          41
+        ],
+        "source_unclassified_before_no_string_flag": [
+          41,
+          71
+        ],
+        "no_string_flag": [
+          71,
+          72
+        ],
+        "owner_soft_pointer": [
+          72,
+          80
+        ],
+        "xdict_hard_owner_typed_null": [
+          80,
+          88
+        ],
+        "continuous_soft_owner": [
+          88,
+          104
+        ],
+        "bylayer_hard_owner": [
+          104,
+          120
+        ],
+        "byblock_hard_owner": [
+          120,
+          136
+        ],
+        "terminal_padding": [
+          136,
+          136
+        ]
+      },
+      "xdict_missing": false,
+      "physical_handle_tokens": [
+        "4.0.0",
+        "3.0.0",
+        "2.1.11",
+        "3.1.10",
+        "3.1.0F"
+      ],
+      "libredwg_trace": {
+        "path": "/private/tmp/p8d-selected-line-new-20261129/libredwg.trace",
+        "sha256": "e43c61db1037bf8370f8a4b678f59f13a6b85ab7af39404a691d30cbb81b393e",
+        "crc_hex": "2F1F"
+      }
+    },
+    {
+      "label": "ODA resave",
+      "source_path": "/private/tmp/p8d-empty-dict-oda-resave-20261129/out/source.dwg",
+      "source_sha256": "7c25600480802066361f20480323890bee568e86c26c154605ac59ff08102097",
+      "decoded_object_offset": 47,
+      "body_bytes": 13,
+      "body_hex": "0e00416a809008444c440c43c0",
+      "body_sha256": "81bf417b08585c220f489e8558bb6e24e338e4ea393d4df5637f3dbffb01cd60",
+      "handle_and_padding_bits": 62,
+      "data_end_bit": 42,
+      "bit_ranges": {
+        "bot_type": [
+          0,
+          10
+        ],
+        "self_handle": [
+          10,
+          26
+        ],
+        "eed_size": [
+          26,
+          28
+        ],
+        "reactor_count": [
+          28,
+          30
+        ],
+        "xdict_missing_flag": [
+          30,
+          31
+        ],
+        "counted_entry_count": [
+          31,
+          41
+        ],
+        "source_unclassified_before_no_string_flag": [
+          41,
+          41
+        ],
+        "no_string_flag": [
+          41,
+          42
+        ],
+        "owner_soft_pointer": [
+          42,
+          50
+        ],
+        "continuous_soft_owner": [
+          50,
+          66
+        ],
+        "bylayer_hard_owner": [
+          66,
+          82
+        ],
+        "byblock_hard_owner": [
+          82,
+          98
+        ],
+        "terminal_padding": [
+          98,
+          104
+        ]
+      },
+      "xdict_missing": true,
+      "physical_handle_tokens": [
+        "4.0.0",
+        "2.1.11",
+        "3.1.10",
+        "3.1.0F"
+      ],
+      "libredwg_trace": {
+        "path": "/private/tmp/p8d-oda-resave-line-v4.log",
+        "sha256": "ed81f4b57e7a30083c5c0cf2d32b7e01469edc8955b4b5dc5ceac5e8ef2ab37b",
+        "crc_hex": "A5D4"
+      }
+    }
+  ],
+  "interpretation": {
+    "counted_entry": "CONTINUOUS, handle 0x11, role 2 soft ownership",
+    "ordered_standard_entries": [
+      {
+        "expected_name": "BYLAYER",
+        "handle": "0x10",
+        "role": "3 hard ownership"
+      },
+      {
+        "expected_name": "BYBLOCK",
+        "handle": "0x0F",
+        "role": "3 hard ownership"
+      }
+    ],
+    "peer_disagreement": "LibreDWG 0.14 labels the first final handle byblock and the second bylayer in both traces, but separately labels the LTYPE records at 0x10 BYLAYER and 0x0F BYBLOCK. ODA specification orders BYLAYER then BYBLOCK and is the local authority; ODA resave retained this byte order, which does not by itself establish ODA internal semantic assignment."
+  },
+  "prospective_writer_frame": {
+    "status": "PREDICTED_NOT_YET_GENERATED_OR_QUALIFIED",
+    "body_hex": "0e00416880900c08444c440c43c0",
+    "body_bytes": 14,
+    "data_end_bit": 42,
+    "handle_and_padding_bits": 70,
+    "method": "Preserve original generated first 42 bits (including no-string flag); merge original 64-bit handle stream immediately afterward; append six zero padding bits. Verify actual frame and independent peer before use."
+  },
+  "limits": [
+    "The generated frame has 30 unexplained zeros before its no-string bit. The ODA frame lacks this gap but also omits the generated explicit null extension dictionary slot; it is not a byte-matched producer control.",
+    "ODA conversion used audit off; resaving does not prove native application behavior or the semantics of omitted source bits. Do not promote full source support for the gap-bearing frame.",
+    "The captured frame excludes file/page checksums; source capture and the independent trace supply frame CRC evidence. Whole-file graph, output dispositions, GUI and target readback remain separate.",
+    "The two examples are not the same drawing before and after conversion. Compare only the bounded control fields and stated slots."
+  ],
+  "next_steps": [
+    "Constrain an AC1024 writer path to the exact 42-bit body plus five 64-bit handle tokens, retaining the already-written no-string bit. Reuse protected-frame transaction and preserve all other version/shape behavior.",
+    "Test role, target, count, type, source version and all bit near misses; allocation, collision, late-frame failure, destination rollback and retry. Independently inspect the newly generated predicted shape.",
+    "Retain strict refusal for generated gap-bearing frames; separately assess the ODA/LibreDWG standard-slot label disagreement and prove source/output graph closure."
+  ]
+}
