@@ -4395,7 +4395,15 @@ public:
     void writeBlockRecords() override {}
     void writeLTypes() override {}
     void writeLayers() override {}
-    void writeTextstyles() override {}
+    void writeTextstyles() override {
+        if (writer_ == nullptr || expectedVersion_ < DRW::AC1018)
+            return;
+        shapeStyle_.name = "LOCAL_SHAPE_FILE";
+        shapeStyle_.flags = 1;
+        shapeStyle_.font = "local-shape.shx";
+        if (!writer_->addTextstyle(&shapeStyle_))
+            shapeStyle_.handle = 0;
+    }
     void writeVports() override {
         // Keep the synthesized *ACTIVE record as the default-value control in
         // every generated DWG. Add one named record in AC1024 to prove that a
@@ -6295,8 +6303,8 @@ public:
             shape.m_thickness = 0.2;
             shape.m_shapeIndex = 7;
             shape.m_extrusion = DRW_Coord(0.0, 0.0, 1.0);
-            shape.m_shapeFileHandle = DRW::DwgStandardTextStyleHandle;
-            shape.m_styleName = "STANDARD";
+            shape.m_shapeFileHandle = shapeStyle_.handle;
+            shape.m_styleName = "LOCAL_SHAPE_FILE";
             wroteShape_ = writer_->writeShape(&shape)
                 && shape.handle == 0xF400u;
             DRW_Shape invalidShape = shape;
@@ -7104,6 +7112,11 @@ public:
                 && !data.m_enableFrameText
                 && data.mtext == nullptr;
     }
+    void addTextStyle(const DRW_Textstyle& data) override {
+        dx_iface::addTextStyle(data);
+        if (data.name == "LOCAL_SHAPE_FILE" && (data.flags & 1) != 0)
+            readShapeStyleHandle_ = data.handle;
+    }
     void addShape(const DRW_Shape& data) override {
         if (data.handle == 0xF400u)
             readShapeSeen_ = data.m_insertionPoint.x == 91.0
@@ -7116,8 +7129,9 @@ public:
                 && data.m_thickness == 0.2
                 && data.m_shapeIndex == 7
                 && data.m_extrusion.z == 1.0
-                && data.m_shapeFileHandle == DRW::DwgStandardTextStyleHandle
-                && data.m_styleName == "STANDARD";
+                && readShapeStyleHandle_ != 0
+                && data.m_shapeFileHandle == readShapeStyleHandle_
+                && data.m_styleName == "LOCAL_SHAPE_FILE";
     }
     void addMLine(const DRW_MLine* data) override {
         if (data == nullptr || data->handle != 0xF500u)
@@ -9452,6 +9466,8 @@ private:
     bool wroteGeoPositionMarker_ {false};
     bool rejectedMalformedGeoPositionMarker_ {false};
     bool wroteShape_ {false};
+    DRW_Textstyle shapeStyle_;
+    std::uint32_t readShapeStyleHandle_ {0};
     bool rejectedMalformedShape_ {false};
     bool wroteMLine_ {false};
     bool rejectedMalformedMLine_ {false};

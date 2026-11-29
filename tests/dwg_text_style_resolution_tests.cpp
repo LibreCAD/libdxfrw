@@ -18,7 +18,7 @@
 class DwgBlockRecordXrefWireTestAccess {
 public:
     static bool rejected(const dwgWriter15& writer, const DRW_Entity& entity) {
-        return writer.targetsUnnamedShapeStyle(entity);
+        return writer.targetsWrongStyleKind(entity);
     }
 };
 
@@ -149,6 +149,8 @@ public:
             style.setDwgCommonObjectState(0, 1, false);
         }
         styles[0].font = "first.shx"; styles[1].font = "second.shx";
+        namedShape.name = "NAMED_SHAPE"; namedShape.flags = 1; namedShape.font = "named.shx";
+        namedText.name = "NAMED_TEXT"; namedText.font = "text.ttf";
         failingStyle.flags = 1; failingStyle.font = std::string(2048u, 'q');
         emptyText.handle = 0xabcu;
     }
@@ -181,9 +183,17 @@ public:
                 return;
             allocationRolledBack = true;
         }
+        DRW_Textstyle badStandard; badStandard.name = "STANDARD"; badStandard.flags = 1;
+        badStandard.handle = 0x1357u;
+        if (out.addTextstyle(&badStandard) || badStandard.handle != 0x1357u) return;
         stylesOk = out.addTextstyle(&styles[0]) && out.addTextstyle(&styles[1])
+            && out.addTextstyle(&namedShape) && out.addTextstyle(&namedText)
             && styles[0].handle != 0u && styles[1].handle != 0u
             && styles[0].handle != styles[1].handle;
+        DRW_Textstyle wrongShape; wrongShape.name = "named_shape"; wrongShape.handle = 0x2468u;
+        DRW_Textstyle wrongText; wrongText.name = "named_text"; wrongText.flags = 1; wrongText.handle = 0x369au;
+        if (out.addTextstyle(&wrongShape) || wrongShape.handle != 0x2468u
+            || out.addTextstyle(&wrongText) || wrongText.handle != 0x369au) stylesOk = false;
     }
     void writeBlocks() override {
         blocksOk = false;
@@ -219,15 +229,31 @@ public:
         text.styleH.ref = styles[0].handle; text.styleH.ref64 = 0u;
         const auto saved = text.styleH;
         if (out.writeText(&text) || text.handle != originalHandle || !sameHandle(text.styleH, saved)) return;
+        text.styleH.ref = namedShape.handle;
+        const auto namedSaved = text.styleH;
+        if (out.writeText(&text) || text.handle != originalHandle || !sameHandle(text.styleH, namedSaved)) return;
+        text.styleH.ref = 0u; text.style = "named_shape";
+        const auto byNameSaved = text.styleH;
+        if (out.writeText(&text) || text.handle != originalHandle || !sameHandle(text.styleH, byNameSaved)) return;
+        DRW_Shape wrongShape; wrongShape.m_shapeIndex = 8u;
+        for (const auto handle : {DRW::DwgStandardTextStyleHandle, namedText.handle}) {
+            wrongShape.m_shapeFileHandle = handle;
+            if (out.writeShape(&wrongShape) || wrongShape.handle != 0u
+                || wrongShape.m_shapeFileHandle != handle) return;
+        }
         wrongKindRejected = true;
         if (rejectWrongKind) {
             wrongKindRejected = out.rollbackDwgWriteTransaction(outerTransaction);
             return;
         }
-        text.styleH.ref = DRW::DwgStandardTextStyleHandle;
+        text.style = "STANDARD"; text.styleH.ref = DRW::DwgStandardTextStyleHandle;
         text.styleH.ref64 = styles[0].handle; // Not serialized; keep existing compatibility.
         const auto staleWide = text.styleH;
         if (!out.writeText(&text) || !sameHandle(text.styleH, staleWide)) return;
+        DRW_Text named; named.text = "named-text-control"; named.height = 2.; named.style = "named_text";
+        if (!out.writeText(&named) || named.styleH.ref != 0u) return;
+        DRW_Text unknown; unknown.text = "unknown-text-control"; unknown.height = 2.; unknown.styleH.ref = 0xbeeeu;
+        if (!out.writeText(&unknown) || unknown.styleH.ref != 0xbeeeu) return;
         DRW_MText mtext; mtext.text = "mtext-style-control"; mtext.height = 2.;
         mtext.styleH.ref = styles[0].handle;
         if (out.writeMText(&mtext) || mtext.handle != 0u) return;
@@ -249,13 +275,18 @@ public:
             shapes[i].m_insertionPoint = {static_cast<double>(i + 1u), 2.0, 0.0};
             if (!out.writeShape(&shapes[i])) return;
         }
+        DRW_Shape namedShapeEntity; namedShapeEntity.m_shapeIndex = 132u;
+        namedShapeEntity.m_shapeFileHandle = namedShape.handle;
+        if (!out.writeShape(&namedShapeEntity)) return;
+        DRW_Shape unknownShape; unknownShape.m_shapeIndex = 133u; unknownShape.m_shapeFileHandle = 0xbeefu;
+        if (!out.writeShape(&unknownShape)) return;
         entitiesOk = true;
     }
     bool finalizeDwgWrite() override { return !rejectEmptyText && stylesOk && blocksOk && entitiesOk && classesOk; }
     dwgRW& out; DRW::Version revision;
     std::array<DRW_Textstyle, 2> styles;
     std::array<DRW_Shape, 2> shapes;
-    DRW_Textstyle failingStyle, emptyText;
+    DRW_Textstyle failingStyle, emptyText, namedShape, namedText;
     bool rejectEmptyText{true}, rejectWrongKind{true}, injectAllocation{true}, allocationRolledBack{false};
     bool emptyRejected{false}, wrongKindRejected{false}, stylesOk{false}, blocksOk{false}, entitiesOk{false}, classesOk{true};
     std::uint64_t outerTransaction{0u};
@@ -280,11 +311,14 @@ public:
     void addText(const DRW_Text& value) override {
         if (value.text == "text-style-control" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
             ++validTexts;
+        if (value.text == "named-text-control") namedTextHandle = value.styleH.ref;
+        if (value.text == "unknown-text-control") unknownTextHandle = value.styleH.ref;
     }
     void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
         if (value.m_recordName == "STYLE_CONTROL") { control = value; ++controls; }
     }
     unsigned validTexts{0u}, validMTexts{0u}, validAttdefs{0u}, validNestedAttdefs{0u}, controls{0u};
+    std::uint32_t namedTextHandle{0u}, unknownTextHandle{0u};
     DRW_DwgFramePublication control;
     std::map<std::uint32_t, DRW_Textstyle> styles;
     std::vector<DRW_Shape> shapes;
@@ -367,18 +401,19 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
         dwgRW reader(path.string().c_str());
         ShapeStyleReader actual;
         const bool readOk = reader.read(&actual, false);
-        if (!readOk || actual.styles.size() != 2u || actual.shapes.size() != 2u
+        if (!readOk || actual.styles.size() != 3u || actual.shapes.size() != 4u
+            || actual.namedTextHandle != author.namedText.handle || actual.unknownTextHandle != 0xbeeeu
             || actual.validTexts != 1u || actual.validMTexts != 1u || actual.validAttdefs != 1u
             || actual.validNestedAttdefs != (version >= DRW::AC1032 ? 1u : 0u) || actual.controls != 1u
             || actual.control.m_carrier != DRW_DwgFramePublication::Carrier::Control
-            || actual.control.m_controlHandles.size() != 3u
+            || actual.control.m_controlHandles.size() != 5u
             || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), first) != 1
             || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), second) != 1
             || std::count(actual.control.m_controlHandles.begin(), actual.control.m_controlHandles.end(), DRW::DwgStandardTextStyleHandle) != 1) {
             std::cerr << "read=" << readOk << " error=" << static_cast<int>(reader.getError()) << " styles=" << actual.styles.size() << " shapes=" << actual.shapes.size() << " texts=" << actual.validTexts << " mtexts=" << actual.validMTexts << " attdefs=" << actual.validAttdefs << " nested=" << actual.validNestedAttdefs << " controls=" << actual.controls << " control members=" << actual.control.m_controlHandles.size() << "\n";
             return false;
         }
-        for (std::size_t i = 0; i < actual.shapes.size(); ++i) {
+        for (std::size_t i = 0; i < author.styles.size(); ++i) {
             const auto& shape = actual.shapes[i];
             const auto style = actual.styles.find(shape.m_shapeFileHandle);
             if (style == actual.styles.end() || !style->second.name.empty()
@@ -386,6 +421,9 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
                 || shape.m_shapeIndex != 130u + i || shape.m_shapeFileHandle != author.styles[i].handle
                 || style->second.font != author.styles[i].font) return false;
         }
+        if (actual.shapes[2].m_shapeIndex != 132u || actual.shapes[2].m_shapeFileHandle != author.namedShape.handle
+            || actual.styles[author.namedShape.handle].name != "NAMED_SHAPE"
+            || actual.shapes[3].m_shapeIndex != 133u || actual.shapes[3].m_shapeFileHandle != 0xbeefu) return false;
         trace.ok = true;
     }
     return true;

@@ -7547,18 +7547,22 @@ std::uint32_t dwgWriter15::addLayer(const DRW_Layer& lay) {
     return h;
 }
 
-bool dwgWriter15::targetsUnnamedShapeStyle(const DRW_Entity& entity) const noexcept {
+dwgWriter15::StyleTargetKind dwgWriter15::styleTargetKind(std::uint32_t handle) const noexcept {
+    if (handle == DRW::DwgStandardTextStyleHandle)
+        return (m_haveStandardStyle && (m_standardStyle.flags & 1) != 0)
+            ? StyleTargetKind::Shape : StyleTargetKind::Text;
     // Pending STYLE records are appended using monotonic m_handles.next();
     // rollback restores a prior vector without reusing allocated handles.
-    const auto knownShapeHandle = [this](std::uint64_t handle) {
-        if (handle == 0u) return false;
-        const auto it = std::lower_bound(m_pendingStyles.cbegin(), m_pendingStyles.cend(), handle,
-            [](const auto& item, std::uint64_t value) { return item.first < value; });
-        return it != m_pendingStyles.cend() && it->first == handle
-            && it->second.name.empty() && (it->second.flags & 1) != 0;
-    };
-    const auto textTargetsShape = [&knownShapeHandle](const DRW_Text& text) {
-        return knownShapeHandle(text.styleH.ref);
+    const auto it = std::lower_bound(m_pendingStyles.cbegin(), m_pendingStyles.cend(), handle,
+        [](const auto& item, std::uint32_t value) { return item.first < value; });
+    if (it == m_pendingStyles.cend() || it->first != handle)
+        return StyleTargetKind::Unknown;
+    return (it->second.flags & 1) != 0 ? StyleTargetKind::Shape : StyleTargetKind::Text;
+}
+
+bool dwgWriter15::targetsWrongStyleKind(const DRW_Entity& entity) const noexcept {
+    const auto textTargetsShape = [this](const DRW_Text& text) {
+        return styleTargetKind(text.styleH.ref) == StyleTargetKind::Shape;
     };
     if (const auto* text = dynamic_cast<const DRW_Text*>(&entity)) {
         // ARCALIGNEDTEXT serializes a name, not its inherited STYLE handle.
@@ -7568,9 +7572,12 @@ bool dwgWriter15::targetsUnnamedShapeStyle(const DRW_Entity& entity) const noexc
         if (attr && m_version >= DRW::AC1032 && attr->m_attributeType > 1u
             && attr->mtext && textTargetsShape(*attr->mtext)) return true;
     }
-    const auto* marker = dynamic_cast<const DRW_GeoPositionMarker*>(&entity);
-    return marker && m_version >= DRW::AC1032 && marker->m_enableFrameText
-        && marker->mtext && textTargetsShape(*marker->mtext);
+    if (const auto* marker = dynamic_cast<const DRW_GeoPositionMarker*>(&entity)) {
+        if (m_version >= DRW::AC1032 && marker->m_enableFrameText
+            && marker->mtext && textTargetsShape(*marker->mtext)) return true;
+    }
+    const auto* shape = dynamic_cast<const DRW_Shape*>(&entity);
+    return shape && styleTargetKind(shape->m_shapeFileHandle) == StyleTargetKind::Text;
 }
 
 std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
@@ -7588,6 +7595,10 @@ std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
     }
     const auto existing = m_writingCtx.styleMap.find(upper);
     if (existing != m_writingCtx.styleMap.end()) {
+        const bool shapeStyle = (ts.flags & 1) != 0;
+        if ((existing->second == DRW::DwgStandardTextStyleHandle && shapeStyle)
+            || (styleTargetKind(existing->second) == StyleTargetKind::Shape) != shapeStyle)
+            return 0;
         if (existing->second == DRW::DwgStandardTextStyleHandle) {
             m_standardStyle = ts;
             m_haveStandardStyle = true;
@@ -8167,7 +8178,7 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
         }
     }
 
-    if (targetsUnnamedShapeStyle(*ent))
+    if (targetsWrongStyleKind(*ent))
         return false;
 
     // The case-folding allocation must happen before writer or caller state
@@ -8184,6 +8195,8 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
             && !text->style.empty()) {
             const auto styleIt = m_writingCtx.styleMap.find(toUpperCase(text->style));
             if (styleIt != m_writingCtx.styleMap.end()) {
+                if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
+                    return false;
                 resolvedText = text;
                 resolvedTextStyle = styleIt->second;
             }

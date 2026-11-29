@@ -428,7 +428,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
     if (ent == nullptr || objectWriteFailed() || blockControlEmitted())
         return false;
 
-    if (targetsUnnamedShapeStyle(*ent))
+    if (targetsWrongStyleKind(*ent))
         return false;
 
     // The case-folding allocation must happen before writer or caller state
@@ -445,6 +445,8 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
             && !text->style.empty()) {
             const auto styleIt = m_writingCtx.styleMap.find(toUpperCase(text->style));
             if (styleIt != m_writingCtx.styleMap.end()) {
+                if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
+                    return false;
                 resolvedText = text;
                 resolvedTextStyle = styleIt->second;
             }
