@@ -32,8 +32,10 @@ for mode in (2, 3):
     dimensions = []
     for obj in doc.Objects:
         if obj.Name.startswith("Dimension"):
-            dimensions.append({key: [getattr(obj, key).x, getattr(obj, key).y, getattr(obj, key).z]
-                               for key in ("Start", "End", "Dimline")})
+            values = {key: [getattr(obj, key).x, getattr(obj, key).y, getattr(obj, key).z]
+                      for key in ("Start", "End", "Dimline")}
+            values["Angle"] = obj.DxfRotation.Value
+            dimensions.append(values)
     print("DIMENSION_PEER_RESULT=" + json.dumps({"mode": mode, "dimensions": dimensions,
           "unsupported": stats["unsupportedFeatures"], "importModule": Import.__file__}), flush=True)
     App.closeDocument(doc.Name)
@@ -57,7 +59,7 @@ def main():
         doc = ezdxf.new("R2007")
         doc.units = 4
         block = doc.blocks.new("DIM_B", base_point=(4, 5))
-        block.add_linear_dim(base=(1, 2), p1=(0, 0), p2=(3, 0)).render()
+        block.add_linear_dim(base=(1, 2), p1=(0, 0), p2=(3, 0), angle=30).render()
         model = doc.modelspace()
         for point in ((10, 20), (30, 40)):
             model.add_blockref("DIM_B", point)
@@ -72,7 +74,7 @@ def main():
                 raise RuntimeError("unexpected ezdxf virtual entity inventory")
             dim = entities[0]
             expected.append({"Start": list(dim.dxf.defpoint2), "End": list(dim.dxf.defpoint3),
-                             "Dimline": list(dim.dxf.defpoint)})
+                             "Dimline": list(dim.dxf.defpoint), "Angle": dim.dxf.angle})
         expected.sort(key=lambda value: value["Start"])
         script = root / "probe.py"
         script.write_text(textwrap.dedent(RUNNER), encoding="utf-8")
@@ -90,6 +92,8 @@ def main():
             if result["unsupported"] or len(actual) != len(expected):
                 raise RuntimeError("FreeCAD did not retain the selected dimension inventory")
             for left, right in zip(actual, expected):
+                if not math.isclose(left["Angle"], right["Angle"], abs_tol=1e-9, rel_tol=0):
+                    raise RuntimeError("FreeCAD and ezdxf dimension angles differ")
                 for field in ("Start", "End", "Dimline"):
                     if len(left[field]) != 3 or any(not math.isclose(a, b, abs_tol=1e-9, rel_tol=0)
                                                      for a, b in zip(left[field], right[field])):

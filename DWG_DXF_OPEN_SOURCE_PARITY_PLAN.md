@@ -214,7 +214,9 @@ below is still open, and its linked evidence defines the present boundary.
    open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
    binds selected delayed loss reports to the source DIMENSION handle; the
    [63rd patch](docs/research/p8-freecad-text-source-diagnostics-2026-11-28.json)
-   does the same for selected deferred TEXT transform reports. Qualify
+   does the same for selected deferred TEXT transform reports. The [64th patch](docs/research/p8-freecad-dimension-angle-degrees-2026-11-28.json)
+   stores DIMENSION rotation in FreeCAD's degree-based property; a 30-degree
+   ezdxf control independently agrees for two translated instances. Qualify
    the current candidate on
    real Draft GUI; the [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
    and [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)

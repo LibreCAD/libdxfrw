@@ -65,5 +65,6 @@
     "ezdxf is an independent software implementation and generator, not an AutoCAD native producer witness. This validates selected property coordinates only, not native DIMENSION evaluation, rendering, OCS, or arbitrary transforms.",
     "The source hash is specific to this generation; regenerated DXF metadata can change it.",
     "Linux, Windows, and GUI qualification for the 63-patch candidate remains open."
-  ]
+  ],
+  "toolCommit": "6e99ee760"
 }

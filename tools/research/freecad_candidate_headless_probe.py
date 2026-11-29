@@ -60,6 +60,7 @@ EXTRA_TESTS = {
         "test_block_text_nonfinite_transform_then_valid",
         "test_text_invalid_numbers_then_valid",
         "test_dimension_invalid_numbers_then_valid",
+        "test_dimension_rotation_uses_degrees",
         "test_block_dimension_does_not_create_unplaced_object",
         "test_block_dimension_translation_instances",
         "test_block_dimension_translation_overflow_then_valid",
