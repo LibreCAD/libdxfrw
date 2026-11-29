@@ -472,5 +472,17 @@
       "Historical extra-bit group remains refused.",
       "No fixture files were committed."
     ]
+  },
+  "consumerCanonicalLineWitness20261129": {
+    "consumerCommit": "68aa699f",
+    "codecCommit": "9224ad4d9",
+    "sourceSha256": "13de0a29952c90909fd7e35a27217b0c895c34f1c3761d1cde0c18158a5beeb0",
+    "scope": "Generated AC1024 planar LINE/material witness using both selected canonical empty-group and LINE writer framing fixes.",
+    "validation": "Focused macOS ARM64 consumer source/geometry/census controls passed 331 assertions across five cases; LibreDWG independently decoded selected LINE geometry and layer. The executable was relinked from previously built consumer objects against the exact codec archive, not freshly rebuilt.",
+    "limits": [
+      "No full consumer rebuild or broad suite in this slice.",
+      "Physical LINE and BLOCK_RECORD source proof, styles/sidecars and complete output closure remain open.",
+      "No fixture files were committed."
+    ]
   }
 }
