@@ -64399,15 +64399,16 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
         || !data.dwgReadOutcome.attempted || !data.dwgReadOutcome.operationSucceeded
         || data.importGeneration == 0u
         || data.m_ac1024LayerGeneration != data.importGeneration
-        || data.m_ac1024LayerEvidenceFailed || data.layers.size() < 2u
+        || data.m_ac1024LayerEvidenceFailed || data.layers.empty()
         || data.layers.size() > kMaxAc1024LayerSourceRecords
         || data.m_ac1024LayerSources.size() != data.layers.size()
         || data.m_ac1024LayerPublications.size() != data.layers.size())
         return false;
     try {
         const bool extraLayer = data.layers.size() > 2u;
+        const bool needsControl = data.layers.size() != 2u;
         const auto& control = data.m_dwgLayerControlPublication;
-        if (extraLayer && (!data.m_ac1024NoExtensionLayerControlSource
+        if (needsControl && (!data.m_ac1024NoExtensionLayerControlSource
             || data.m_dwgLayerControlCaptureFailed
             || data.m_ac1024NoExtensionLayerControlCaptureFailed
             || !data.m_dwgLayerControlPublicationSeen
@@ -64435,7 +64436,7 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
         for (const DRW_Layer& layer : data.layers) {
             const auto key = layoutSymbolKey(layer.name);
             if (key.empty() || !names.insert(key).second
-                || (extraLayer && (layer.parentHandle != control.m_handle
+                || (needsControl && (layer.parentHandle != control.m_handle
                     || std::count(control.m_controlHandles.begin(),
                                   control.m_controlHandles.end(), layer.handle) != 1)))
                 return false;
@@ -64509,7 +64510,7 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
             if (!layerSourceEqual(decoded, *snapshot->second, DRW::AC1024))
                 return false;
         }
-        return seenZero && seenDefpoints;
+        return seenZero && (data.layers.size() == 1u || seenDefpoints);
     } catch (...) {
         return false;
     }
@@ -97881,7 +97882,7 @@ bool dx_iface::usesAc1024DefaultLayersProfile() const noexcept {
     return cData && hasStrictDxfExportLease(cData)
         && cData->sourceFormat == dx_source_format::DWG
         && cData->sourceVersion == DRW::AC1024
-        && cData->layers.size() >= 2u
+        && !cData->layers.empty()
         && cData->layers.size() <= kMaxAc1024LayerSourceRecords
         && m_extensionMaterialSources.size() == 3u
         && m_dwgDictionaryDefaultOutputSources.size() == 1u;

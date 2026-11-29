@@ -111,7 +111,7 @@ public:
     static bool checkMutations(dx_iface& iface, dx_data& data) {
         if (!complete(iface, data) || data.m_ac1024LayerSources.empty()
             || data.m_ac1024LayerPublications.empty() || data.layers.empty()) return false;
-        if (data.layers.size() > 2u) {
+        if (data.layers.size() != 2u) {
             if (!data.m_ac1024NoExtensionLayerControlSource) return false;
             auto& control = *data.m_ac1024NoExtensionLayerControlSource;
             auto& publication = data.m_dwgLayerControlPublication;
@@ -176,7 +176,7 @@ public:
         : output_(output), material_(material), layerShape_(layerShape), extraLayers_(extraLayers) {}
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     void writeHeader(DRW_Header& header) override {
-        if (extraLayers_ == 0) return;
+        if (extraLayers_ <= 0) return;
         header.addDouble("$DIMJOGANG", 0.73, 40);
         header.addInt("$DIMLWD", -2, 70);
         header.addInt("$DIMLWE", -3, 70);
@@ -238,6 +238,7 @@ public:
                     && layer.unknownHandle.code == (incompatible == 7 ? DRW::DwgHardPointer : 0u)
                     && layer.unknownHandle.rawCode == (incompatible == 8 ? DRW::DwgHardPointer : 0u);
             if (!layerZeroAdded) return;
+            if (extraLayers_ < 0) { added = true; return; }
             layer.handle = 0u;
         }
         layer.name = "Defpoints"; added = output_.addLayer(&layer);
@@ -252,12 +253,12 @@ public:
         }
     }
     void writeTextstyles() override {
-        if (extraLayers_ == 0) return;
+        if (extraLayers_ <= 0) return;
         textStyle_.name = "P6_CUSTOM_TEXT";
         textStyleAdded_ = output_.addTextstyle(&textStyle_);
     }
     void writeDimstyles() override {
-        if (extraLayers_ == 0 || !textStyleAdded_) return;
+        if (extraLayers_ <= 0 || !textStyleAdded_) return;
         dimStyle_.name = "P6_CUSTOM_DIM";
         dimStyle_.dimtxstyH.ref = textStyle_.handle;
         dimStyleAdded_ = output_.addDimstyle(&dimStyle_);
@@ -460,7 +461,7 @@ static bool checkOutput(const std::filesystem::path& input,
     ++publication.offset;
     if (!refuse()) return false;
     publication.offset = savedOffset;
-    if (expectedLayers > 2u) {
+    if (expectedLayers != 2u) {
         auto* control = DxIfaceStandardDwgCaptureTestAccess::layerControl(source);
         if (control == nullptr || control->m_raw.m_rawBytes.empty()) return false;
         auto& controlByte = control->m_raw.m_rawBytes.front();
@@ -468,6 +469,8 @@ static bool checkOutput(const std::filesystem::path& input,
         controlByte ^= 0x80u;
         if (!refuse()) return false;
         controlByte = savedControlByte;
+    }
+    if (expectedLayers > 2u) {
         auto dim = std::find_if(source.dimStyles.begin(), source.dimStyles.end(),
             [](const DRW_Dimstyle& item) { return item.name == "P6_CUSTOM_DIM"; });
         if (dim == source.dimStyles.end()) return false;
@@ -517,14 +520,15 @@ int main(int argc, char** argv) {
     const auto path = scratch / "generated.dwg";
     const auto materialPath = scratch / "material.dwg";
     const auto extraPath = scratch / "extra-layer.dwg";
+    const auto singlePath = scratch / "single-layer.dwg";
     const auto asciiPath = scratch / "layers-ascii.dxf";
     const auto binaryPath = scratch / "layers-binary.dxf";
-    struct Cleanup { std::filesystem::path file,materialFile,extra,ascii,binary,dir; bool keep; ~Cleanup() {
+    struct Cleanup { std::filesystem::path file,materialFile,extra,single,ascii,binary,dir; bool keep; ~Cleanup() {
         if (keep) return;
         std::error_code e; std::filesystem::remove(file,e);
-        std::filesystem::remove(materialFile,e); std::filesystem::remove(extra,e); std::filesystem::remove(ascii,e);
+        std::filesystem::remove(materialFile,e); std::filesystem::remove(extra,e); std::filesystem::remove(single,e); std::filesystem::remove(ascii,e);
         std::filesystem::remove(binary,e); std::filesystem::remove(dir,e);
-    }} cleanup{path,materialPath,extraPath,asciiPath,binaryPath,scratch,keep};
+    }} cleanup{path,materialPath,extraPath,singlePath,asciiPath,binaryPath,scratch,keep};
     dwgRW writer(path.string().c_str());
     BindingAuthor author(writer);
     if (!writer.write(&author, DRW::AC1024, false) || !author.added
@@ -583,6 +587,12 @@ int main(int argc, char** argv) {
         || !extraAuthor.textStyleAdded_ || !extraAuthor.dimStyleAdded_
         || !checkFile(extraPath, true, true) || !checkOutput(extraPath, asciiPath, false, 3u)
         || !checkOutput(extraPath, binaryPath, true, 3u)) return 1;
+    dwgRW singleWriter(singlePath.string().c_str());
+    BindingAuthor singleAuthor(singleWriter, true, 3, -1);
+    if (!singleWriter.reserveHandle(0xA11u) || !singleWriter.write(&singleAuthor, DRW::AC1024, false)
+        || !singleAuthor.added || !singleAuthor.registered_ || !singleAuthor.objects_
+        || !checkFile(singlePath, true) || !checkOutput(singlePath, asciiPath, false, 1u)
+        || !checkOutput(singlePath, binaryPath, true, 1u)) return 1;
     if (keep) std::cout << "AC1024_OUTPUT " << scratch.string() << '\n';
     return 0;
 }
