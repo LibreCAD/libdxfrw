@@ -73,6 +73,10 @@ below is still open, and its linked evidence defines the present boundary.
    corrected retry. The [record-coverage follow-up](docs/research/p8d-librecad-material-record-coverage-2026-11-28.json)
    binds each observed marker and contiguous field span through the next-record
    boundary; it rejects a hidden source thickness and checks same-adapter retry.
+   The [independent inventory control](docs/research/p8d-librecad-material-entity-inventory-2026-11-28.json)
+   also refuses omission of a first, middle or last POINT from delivery and
+   its physical entity observation, with destination preservation and retry.
+   It does not test coordinated corruption of both physical observers.
    A prior [native macOS save and fresh-process reopen](docs/research/p8d-librecad-native-material-lineweight-2026-11-28.json)
    also checks one generated AC1024 LINE and a 0.25-to-0.30 mm native Properties
    edit on the preceding consumer/codec pair. The observed-group receipt also
