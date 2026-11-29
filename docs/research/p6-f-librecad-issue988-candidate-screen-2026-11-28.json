@@ -1,0 +1,50 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-f-librecad-issue988-candidate-screen-2026-11-28",
+  "supportClaimEffect": "none",
+  "purpose": "Screen two public issue attachments for an organic DWG entity parse failure followed by published frames; this is not producer or semantic validation.",
+  "source": {
+    "issue": "https://github.com/LibreCAD/LibreCAD/issues/988",
+    "archive": "https://github.com/LibreCAD/LibreCAD/files/2087750/2000.zip",
+    "archiveSha256": "28b07cb163dfd67bcf6098fae2f2a68e6d952cf299666de10277a5afc3c5a608",
+    "producerIdentity": "not established",
+    "fixturePolicy": "downloaded and extracted only under /private/tmp; no drawing or derivative committed"
+  },
+  "tool": {
+    "path": "/private/tmp/libdxfrw-legacy-wire-ctest-20261128/dwg2dxf/dwg2dxf",
+    "sha256": "423c82ad6ea1a53ec65fbe698c4dcc431d7ff426dff7ff0277c594e2bcf26acf",
+    "sourceDirectory": "/Users/dli/dev/libdxfrw",
+    "versionQualification": "exact binary hash only; no claim the historical issue is resolved across builds"
+  },
+  "operation": "dwg2dxf input.dwg -y -v2018 scratch-output.dxf",
+  "samples": [
+    {
+      "originalName": "Suelo urbano022 PGOU Cullera-min.dwg",
+      "magic": "AC1015",
+      "sha256": "acd6b5b08954d155338651405c159ebdd3a49c5e1208a8f5bafe98b9e1f023a8",
+      "sourceFrames": 2064,
+      "publishedFrames": 2064,
+      "entityParseFailures": 0,
+      "objectParseFailures": 0,
+      "processExitCode": 1,
+      "logSha256": "b9dc59a6c330a43158bd48a5b61f686e2928f031a66b1736d80a781e9203a6d0"
+    },
+    {
+      "originalName": "Suelo urbano033 PGOU Cullera-min.dwg",
+      "magic": "AC1015",
+      "sha256": "e88e7eb0ed8047971bb8428fd32f854e8e1975dab35f24f0aee8315deaff68af",
+      "sourceFrames": 22010,
+      "publishedFrames": 22010,
+      "entityParseFailures": 0,
+      "objectParseFailures": 0,
+      "processExitCode": 1,
+      "logSha256": "46ac65a70b331f8d0efc50b87dfbf8671a89b813abbcfc039e71991ae5e28d35"
+    }
+  ],
+  "result": "Both input read operations reported success with zero entity and object parse failures. In each case the separate DXF conversion was refused because typed DWG ModelDocViewStyle serialization requires the exact source version; the AC1032 export was requested. The process failure is not an entity-parse failure and does not establish successful output.",
+  "limits": [
+    "Neither sample supplies the organic failed-entity condition for P6-F.",
+    "The issue attachment and its issue report do not independently identify the DWG producer or prove semantic validity.",
+    "No native open, DXF output, or whole-file preservation is claimed."
+  ]
+}
