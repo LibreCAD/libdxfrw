@@ -2,6 +2,7 @@
 #include "dx_iface.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwgbufferw.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -420,7 +421,63 @@ static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
         || group->second.parentHandle != root->first || group->second.cloning != 1
         || group->second.hardOwner != 0 || raw->second.m_rawBytes != expected
         || raw->second.m_bodyBitSize != 20u
-        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second))
+        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second)
+        || !group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, membership->second))
+        return false;
+    // A historical locally generated frame has 28 extra pre-flag bits. Keep
+    // the original correlation API compatible while the exact proof refuses it.
+    auto historical = raw->second;
+    historical.m_rawBytes = {0x0a, 0x80, 0x43, 0x6b, 0x20, 0x20, 0, 0, 0, 0, 0x41, 0x0c};
+    historical.m_objectSize = static_cast<std::uint32_t>(historical.m_rawBytes.size());
+    historical.m_bodyBitSize = 16u;
+    if (!group->second.matchesAc1024DwgFrame(historical, publication->second, membership->second)
+        || group->second.matchesAc1024EmptyDwgFrameExact(historical, publication->second, membership->second))
+        return false;
+    // BS cloning value 1 is legal in a two-byte payload too, but that longer
+    // wire profile has no independent witness and must not qualify as exact.
+    dwgBufferW alternative;
+    alternative.putObjType(DRW::AC1024, DRW_Dictionary::kDwgFixedType);
+    dwgHandle self; self.code = 0u; self.ref = group->first; self.ref64 = group->first;
+    alternative.putHandle(self);
+    alternative.putBitShort(0u); alternative.putBitLong(0); alternative.putBit(1u);
+    alternative.putBitLong(0); alternative.put2Bits(0u); alternative.putRawShort16(1u);
+    alternative.putRawChar8(0u); alternative.putBit(0u);
+    dwgHandle owner; owner.code = 4u; owner.ref = root->first; owner.ref64 = root->first;
+    alternative.putHandle(owner); alternative.alignToByte();
+    auto alternateFrame = raw->second;
+    alternateFrame.m_rawBytes = alternative.data();
+    alternateFrame.m_objectSize = static_cast<std::uint32_t>(alternateFrame.m_rawBytes.size());
+    if (!alternative.isGood() || alternateFrame.m_objectSize != 10u
+        || !group->second.matchesAc1024DwgFrame(alternateFrame, publication->second, membership->second)
+        || group->second.matchesAc1024EmptyDwgFrameExact(alternateFrame, publication->second, membership->second))
+        return false;
+    // Every bit in this exact selected frame is covered, including the flag,
+    // soft-pointer role and terminal padding. A corrected original retries.
+    for (std::size_t bit = 0; bit < raw->second.m_rawBytes.size() * 8u; ++bit) {
+        auto mutation = raw->second;
+        mutation.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(1u << (7u - bit % 8u));
+        if (group->second.matchesAc1024EmptyDwgFrameExact(mutation, publication->second, membership->second))
+            return false;
+    }
+    auto changedMembership = membership->second;
+    ++changedMembership.m_sourceMapOrdinal;
+    if (group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, changedMembership)
+        || !group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, membership->second))
+        return false;
+
+    // The ODA-produced empty group uses a different self/owner pair. Rebind
+    // synthetic receipts to its independently observed frame bytes to ensure
+    // the exact check is not tied to one drawing's handles.
+    auto odaTyped = group->second;
+    odaTyped.handle = 0x0cu; odaTyped.parentHandle = 0x0au;
+    auto odaRaw = raw->second;
+    odaRaw.m_handle = 0x0cu; odaRaw.m_parentHandle = 0x0au;
+    odaRaw.m_rawBytes = {0x0a, 0x80, 0x43, 0x2b, 0x20, 0x20, 0x04, 0x10, 0xa0};
+    auto odaPublication = publication->second;
+    odaPublication.m_handle = 0x0cu; odaPublication.m_parentHandle = 0x0au;
+    auto odaMembership = membership->second;
+    odaMembership.m_dictionaryHandle = 0x0cu;
+    if (!odaTyped.matchesAc1024EmptyDwgFrameExact(odaRaw, odaPublication, odaMembership))
         return false;
     // Refuse a corrupted owner role, and prove the original is still usable.
     auto bad = raw->second;

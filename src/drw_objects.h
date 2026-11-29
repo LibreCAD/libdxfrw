@@ -17,6 +17,7 @@
 
 #define LIBDXFRW_HAS_AC1015_PLOTSETTINGS_RAW_VERIFY 1
 #define LIBDXFRW_HAS_AC1024_DICTIONARY_SOURCE_VERIFY 1
+#define LIBDXFRW_HAS_AC1024_EMPTY_DICTIONARY_EXACT_VERIFY 1
 #define LIBDXFRW_HAS_AC1024_LAYER_CONTROL_SOURCE 1
 #define LIBDXFRW_HAS_AC1024_EMPTY_SORTENTS_SOURCE_VERIFY 1
 #define LIBDXFRW_HAS_AC1024_EMPTY_XRECORD_SOURCE_VERIFY 1
@@ -3804,6 +3805,14 @@ public:
   //! correlation evidence only: it does not establish source authenticity,
   //! whole-frame CRC, graph closure, output eligibility or native semantics.
   [[nodiscard]] bool matchesAc1024DwgFrame(
+      const DRW_UnsupportedObject &raw,
+      const DRW_DwgFramePublication &publication,
+      const DRW_DwgDictionaryMembership &membership) const noexcept;
+  //! Additionally verify every bit of the selected AC1024 empty dictionary
+  //! body using the witnessed 9-byte/20-handle-bit form, one-byte absolute
+  //! owner and terminal handle padding. This does not
+  //! establish frame CRC, owner graph closure, output or native semantics.
+  [[nodiscard]] bool matchesAc1024EmptyDwgFrameExact(
       const DRW_UnsupportedObject &raw,
       const DRW_DwgFramePublication &publication,
       const DRW_DwgDictionaryMembership &membership) const noexcept;

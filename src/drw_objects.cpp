@@ -33,6 +33,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwg_default_material.h"
+#include "intern/dx_raster_dwg_wire.h"
 #include "intern/dwgsortentsdiagnostic.h"
 #include "intern/drw_textcodec.h"
 #include "intern/drw_dbg.h"
@@ -11462,6 +11463,47 @@ bool DRW_Dictionary::matchesAc1024DwgFrame(
     } catch (...) {
         return false;
     }
+}
+
+bool DRW_Dictionary::matchesAc1024EmptyDwgFrameExact(
+    const DRW_UnsupportedObject &raw,
+    const DRW_DwgFramePublication &publication,
+    const DRW_DwgDictionaryMembership &membership) const noexcept {
+    // Keep the broader correlation API unchanged. This additional proof is
+    // limited to the independently observed empty AC1024 shape with an
+    // absolute soft-pointer parent.
+    if (!m_entries.empty() || cloning != 1 || hardOwner != 0
+        || raw.m_rawBytes.size() != 9u || raw.m_bodyBitSize != 20u
+        || !matchesAc1024DwgFrame(raw, publication, membership))
+        return false;
+
+    using namespace dx_raster_wire::detail;
+    const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+    if (raw.m_bodyBitSize >= total) return false;
+    const auto bodyEnd = total - raw.m_bodyBitSize;
+    Bits body{raw.m_rawBytes.data(), 0u, bodyEnd};
+    const auto tag = body.take(2u);
+    const auto type = tag == 0u ? body.take(8u)
+        : tag == 1u ? body.take(8u) + 0x1f0u : body.little(2u);
+    const auto self = dx_raster_wire::detail::handle(body, 0u, 0u, true);
+    if (!body.good || tag != 0u || type != kDwgFixedType
+        || self.length != 1u || self.value != raw.m_handle || body.pos != 26u
+        || body.shortValue() != 0u || body.pos != 28u
+        || body.longValue() != 0u || body.pos != 30u
+        || body.take(1u) != 1u || body.pos != 31u
+        || body.longValue() != 0u || body.pos != 33u
+        || body.shortValue() != 1u || body.pos != 43u
+        || body.take(8u) != 0u || body.pos != 51u
+        || body.take(1u) != 0u || !body.good
+        || body.pos != 52u || body.pos != bodyEnd)
+        return false;
+    Bits handles{raw.m_rawBytes.data(), bodyEnd, total};
+    const auto owner = dx_raster_wire::detail::handle(handles, 4u, raw.m_handle);
+    if (!handles.good || owner.role != 4u || owner.length != 1u
+        || owner.value != raw.m_parentHandle)
+        return false;
+    const auto padding = handles.end - handles.pos;
+    return padding < 8u && handles.take(padding) == 0u && handles.good;
 }
 
 bool DRW_Dictionary::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){

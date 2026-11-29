@@ -162,5 +162,13 @@
     "independentReader": "LibreDWG dwgread 0.14, no ERROR diagnostics, verifies dictionary CRC 5494, owner 0xC and immediately following LTYPE record",
     "traceSha256": "bf1618a08e35a9029a9048a40f1b443122e6c765f6492c7ef4fe1a38d4305854",
     "limits": "The frame evidence is not native AutoCAD qualification and does not authorize strict conversion of unknown suffixes or incomplete graphs."
+  },
+  "exactVerifierEvidence": {
+    "scope": "Additive capability-gated exact source-frame check for the selected AC1024 nine-byte/20-handle-bit empty DICTIONARY profile with one-byte self and soft parent. Existing broader correlation verifier is unchanged.",
+    "validation": "Focused generated source tests verify exact canonical bytes, alternate ODA-observed handle values, all 72 single-bit mutations, mismatched membership and corrected retry. Historical extra-bit and legal alternate-width cloning frames remain accepted by the broad correlation check but are refused by the exact check.",
+    "limits": [
+      "No CRC, ownership graph, output disposition or native semantics claim.",
+      "Other encodings, versions and producer profiles remain unqualified."
+    ]
   }
 }
