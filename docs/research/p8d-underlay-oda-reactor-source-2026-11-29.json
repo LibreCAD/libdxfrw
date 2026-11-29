@@ -141,5 +141,15 @@
     "scope": "For a non-null material reference on an AC1024 imported layer, require the retained frame, a unique matching source publication and coverage record, and the shared physical material-span inspector before the existing material-carrier gate. This is a refusal guard; it does not by itself authorize output.",
     "validation": "The focused system-codec selection passed 978 assertions, including both ODA layer material pointers, changed-target refusal and retry; log SHA-256 38c4b4d239d15cec06f8dd40d298bb6736e5b4ee16770eb109fdc6ee3ce3e0ed. Independent scratch publication inspection reports matching typed fixed-type LAYER frame receipts for both layers; log SHA-256 56ebce962ac87c5055198dfc0001867facd5b44bb9f41e6efaceb64b33f1b590.",
     "limits": "Material graph checks still gate output; this test does not establish whole-drawing export, other source layers or native behavior."
+  },
+  "consumerMaterialSourceGraphSlice": {
+    "consumerCommits": [
+      "6947f4fc",
+      "713824ba",
+      "0a3faabf"
+    ],
+    "scope": "For the bounded AC1024 default-material profile, bind the root and ACAD_MATERIAL dictionary source frames, three typed snapshots, unique raw object publications and frame coverage before the existing output-carrier gate. Layer and material sources share the publication/coverage check. The source check does not itself authorize output.",
+    "validation": "The ODA source reaches the existing LAYER material-carrier refusal after the unchanged source graph passes. A changed dictionary member or changed material source offset is rejected by the new source graph guard. The existing destination survives every failure; after correction the existing output gate still refuses. Focused system tests passed 996 assertions; log SHA-256 9c2a8b298f75eacf1fce35629946340970e799c6526e5099dafded88220a5642. The independently inspected source publication fields are logged at SHA-256 1f4a02c4f2cdcbb9ff0f548d84cdc1c26739a940d4c236be8502b68ee5c419aa.",
+    "limits": "This does not prove unrelated root targets, all layer fields, staged output graph closure or successful conversion. No DWG/DXF fixture is committed."
   }
 }
