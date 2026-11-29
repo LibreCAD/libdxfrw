@@ -9,16 +9,19 @@
   "observations": [
     "The isolated-settings candidate opened and displayed the selected input, saved it as DXF 2010, and displayed the exact saved path after reopening in a fresh process.",
     "Process inspection confirmed the selected hash-identified shared codec was loaded during save. The application was linked from existing candidate objects with a test-only organization-name substitution for settings isolation.",
-    "Independent ezdxf 1.4.5 readback of source and output found LINE endpoints (1,2,0) and (4,6,0), lineweight 25, ACI 1, true color 660510, and MATERIAL dictionary ownership and membership; audits report zero errors and fixes."
+    "Independent ezdxf 1.4.5 readback of source and output found LINE endpoints (1,2,0) and (4,6,0), lineweight 25, ACI 1, true color 660510, and MATERIAL dictionary ownership and membership; audits report zero errors and fixes.",
+    "From the reopened output, the Properties dialog changed the LINE width from 0.25 to 0.30 mm; a second Properties inspection confirmed 0.30 in memory before saving. Save As completed, and a fresh-process reopen showed 0.30 mm in Properties. Independent ezdxf readback confirms width 30, the original geometry, ACI/RGB and MATERIAL ownership, with zero audit errors or fixes.",
+    "A separate earlier attempt that included Escape after the dialog produced width 25; it is not counted as a successful edit. The successful attempt confirmed the changed value in memory and saved without that intervening action."
   ],
   "sha256": {
     "inputDxf": "480c7bb6b4777fedad7f5101d758bd815dc5bb9ae7e668c3899144f6311899f7",
     "savedDxf": "19d127fc553534876b10f809fa1b05efb7f3d3e1768fde149832ef39e7642e79",
     "testApplication": "faf779822a19dd4454c1c092660c291b38cb8fbefc17f332823c611e36852d2e",
-    "sharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de"
+    "sharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "editedDxf": "d8fc3ab93226610ad9bd3efc547e0da0db304f15bab2cf57a7d4218ce0cb695d"
   },
   "limitations": [
-    "One generated LINE, one width, one operation and one platform; no native AutoCAD producer semantics, edits, other widths or general interoperability claim.",
+    "One generated LINE, a 0.25-to-0.30 mm Properties edit, and one platform; no native AutoCAD producer semantics, other edits or widths, or general interoperability claim.",
     "No DXF fixture was committed."
   ]
 }
