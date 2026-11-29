@@ -16,10 +16,20 @@ path = Path(__file__).resolve().parents[1] / 'tools/research/replay_freecad_impo
 spec = importlib.util.spec_from_file_location('freecad_replay', path)
 replay = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(replay)
+sys.path.insert(0, str(path.parent))
+import apply_freecad_import_candidate as apply_candidate
 
 
 @unittest.skipUnless(shutil.which('git'), 'git is required for patch replay')
 class ReplayLineEndings(unittest.TestCase):
+    def test_checkout_line_endings_are_checked_without_accepting_content_changes(self):
+        source = b"one\ntwo\n"
+        self.assertTrue(apply_candidate.checkout_matches_archive(source, source))
+        self.assertTrue(apply_candidate.checkout_matches_archive(b"one\r\ntwo\r\n", source))
+        self.assertFalse(apply_candidate.checkout_matches_archive(b"one\r\ntwo\n", source))
+        self.assertFalse(apply_candidate.checkout_matches_archive(b"one\r\nother\r\n", source))
+        self.assertFalse(apply_candidate.checkout_matches_archive(b"one\r\ntwo\r\n", b"one\r\ntwo\n"))
+
     def test_latest_candidate_includes_draft_postprocessor(self):
         commit = '477a7041803823a1fcae528133cb07ee5533b1b2'
         self.assertIn('src/Mod/Draft/importDXF.py', replay.files_for_commit(commit))

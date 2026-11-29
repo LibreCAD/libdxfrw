@@ -36,6 +36,13 @@
     "candidateCommit": "6b1c25c93",
     "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
     "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
-    "status": "pending; no platform or rendered-dimension pass claimed"
+    "status": "Linux pending; first Windows retry failed before build because of checkout line endings; rerun with the checkout fix"
+  },
+  "windowsCheckoutFix": {
+    "failedRun": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
+    "failure": "The candidate application stopped before build because the Windows checkout contained CRLF for the newly included Draft source while the pinned archive contained LF.",
+    "change": "Check the archive against the exact HEAD Git blob, then accept either identical checkout bytes or an exclusively CRLF checkout of that LF-only blob. Check unstaged, staged and untracked paths separately before applying.",
+    "tests": "Five focused replay tests pass. In a disposable pinned checkout, a CRLF Draft file applies and replays all 66 patches. Changed tracked content and an untracked file were refused with original bytes intact; after correction, a CRLF retry succeeded. Refusal/retry log SHA-256 21c39852fa4668a45341d2c3ca09e4adb86eeb604bc0753591cd56bac546d3ad.",
+    "limits": "The Windows hosted run failed before building; no Windows GUI pass is claimed."
   }
 }

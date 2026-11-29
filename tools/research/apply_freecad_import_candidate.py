@@ -22,6 +22,16 @@ def git(root, *args, check=True):
                           text=True, check=check)
 
 
+def checkout_matches_archive(contents, archived):
+    """Accept exact bytes or a uniform CRLF checkout of an LF-only blob."""
+    if contents == archived:
+        return True
+    if b"\r" in archived or b"\r\n" not in contents:
+        return False
+    without_crlf = contents.replace(b"\r\n", b"")
+    return b"\n" not in without_crlf and b"\r" not in without_crlf and contents.replace(b"\r\n", b"\n") == archived
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", required=True, type=Path)
@@ -51,7 +61,9 @@ def apply_candidate(args, output):
         raise ValueError("source root must be the Git worktree root")
     if git(root, "rev-parse", "HEAD").stdout.strip() != expected["sourceCommit"]:
         raise ValueError("source checkout HEAD differs from the archive commit")
-    if git(root, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all").stdout:
+    if (git(root, "diff", "--name-only", "--ignore-submodules=all").stdout
+            or git(root, "diff", "--cached", "--name-only", "--ignore-submodules=all").stdout
+            or git(root, "ls-files", "--others", "--exclude-standard").stdout):
         raise ValueError("source checkout contains tracked or untracked changes")
     originals = {}
     for relative in files:
@@ -63,7 +75,10 @@ def apply_candidate(args, output):
         for relative, contents in originals.items():
             member = source_archive.getmember("FreeCAD-" + expected["sourceCommit"] + "/" + relative)
             source_file = source_archive.extractfile(member)
-            if source_file is None or source_file.read() != contents:
+            archived = source_file.read() if source_file is not None else None
+            blob = subprocess.run(["git", "-C", str(root), "cat-file", "blob", "HEAD:" + relative],
+                                  capture_output=True, check=True).stdout
+            if archived is None or blob != archived or not checkout_matches_archive(contents, archived):
                 raise ValueError("checkout source differs from archive: " + relative)
     try:
         for relative in files:
