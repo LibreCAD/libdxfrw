@@ -1380,8 +1380,10 @@ bool readProxyEntityOptionalBitLong(dwgBuffer& buffer, std::uint64_t endBit,
         if (!proxyEntityHasBits(buffer, endBit, 8))
             return false;
         value = static_cast<std::int32_t>(buffer.getRawChar8());
-    } else {
+    } else if (prefix == 2) {
         value = 0;
+    } else {
+        return false; // ODA §2.3 reserves BITLONG selector 11.
     }
     present = buffer.isGood();
     return present;

@@ -3999,7 +3999,7 @@ public:
         std::uint8_t payloadBitCount,
         const std::vector<std::uint8_t>& graphics,
         const std::vector<std::pair<std::uint8_t, std::uint32_t>>& objectIds,
-        bool malformedObjectId = false) {
+        bool malformedObjectId = false, int reservedBlField = 0) {
         if (payloadBitCount > 8u
             || payloadBitCount > payload.size() * 8u)
             return false;
@@ -4023,13 +4023,19 @@ public:
         // ODA v5.4.1 §20.4.90: class ID, version-dependent drawing-format
         // fields, original-data format, then opaque bits ending at the
         // detached string stream.
-        body.putBitLong(0x1234);
+        const auto putProxyBl = [&](int field, std::int32_t value) {
+            if (reservedBlField == field)
+                body.put2Bits(3u); // ODA §2.3: reserved BL selector.
+            else
+                body.putBitLong(value);
+        };
+        putProxyBl(1, 0x1234);
         m_objectStrings.putVariableText(m_version, "AcDbProxyEntity");
         if (m_version >= DRW::AC1032) {
-            body.putBitLong(0x1122); // R2018+ object DWG version.
-            body.putBitLong(0x3344); // R2018+ maintenance version.
+            putProxyBl(2, 0x1122); // R2018+ object DWG version.
+            putProxyBl(3, 0x3344); // R2018+ maintenance version.
         } else {
-            body.putBitLong(0x00102401); // Pre-R2018 packed drawing format.
+            putProxyBl(2, 0x00102401); // Pre-R2018 packed drawing format.
         }
         body.putBit(0u); // original data format: DWG
         for (std::uint8_t bit = 0; bit < payloadBitCount; ++bit) {
@@ -5005,7 +5011,45 @@ public:
     std::vector<DRW_Line> lines;
 };
 
+template <typename WriterBase, typename ReaderBase>
+void testProxyEntityReservedBitLongs(TestContext& t, DRW::Version version,
+                                     int fieldCount) {
+    DRW_Header header;
+    for (int field = 1; field <= fieldCount; ++field) {
+        std::ofstream output;
+        ProxyEntityDispatchFrameWriter<WriterBase> malformed(&output, &header);
+        ProxyEntityDispatchFrameWriter<WriterBase> valid(&output, &header);
+        const std::vector<std::uint8_t> payload{0xA0u};
+        const bool encoded = malformed.encodeProxyEntity(
+                0x940u, 0x400u, payload, 3u, {}, {}, false, field)
+            && valid.encodeProxyEntity(0x940u, 0x400u, payload, 3u, {}, {});
+        t.expect(encoded, "proxy reserved-selector and retry frames encode");
+        if (!encoded)
+            continue;
+        std::vector<std::uint8_t> invalidBytes = malformed.buffer();
+        std::vector<std::uint8_t> validBytes = valid.buffer();
+        dwgRW parent("");
+        ProxyEntityDispatchReader<ReaderBase> reader(invalidBytes, &parent,
+                                                      version);
+        ProxyEntityDispatchSink sink;
+        const bool rejected = !reader.readFrame(
+            invalidBytes, DRW_ProxyEntity::kDwgType, 0x940u, 0u, sink);
+        t.expect(rejected && sink.proxies.empty() && sink.rawEntities.empty(),
+                 "reserved proxy BL selector rejects before callbacks");
+        const bool retried = reader.readFrame(
+            validBytes, DRW_ProxyEntity::kDwgType, 0x940u, 0u, sink);
+        t.expect(retried && sink.proxies.size() == 1u
+                     && sink.rawEntities.size() == 1u
+                     && sink.proxies.front().m_proxyClassId == 0x1234,
+                 "corrected proxy BL frame succeeds on the same reader");
+    }
+}
+
 void testProxyEntityDispatch(TestContext& t) {
+    testProxyEntityReservedBitLongs<dwgWriter24, dwgReader24>(
+        t, DRW::AC1024, 2);
+    testProxyEntityReservedBitLongs<dwgWriter32, dwgReader32>(
+        t, DRW::AC1032, 3);
     constexpr std::uint32_t ownerHandle = 0x400u;
     constexpr std::uint32_t absentGraphicsHandle = 0x900u;
     constexpr std::uint32_t presentGraphicsHandle = 0x901u;
