@@ -116,5 +116,17 @@
     "validation": "A generated AC1024 root passes with wrong target, altered object type, changed ACAD_MATERIAL role, high-bit string-size extension and truncated-frame refusal plus retry; focused test SHA-256 470a0111837e28bea93d48382a3997c1ccc9d361a9adfdf458913ab4b529e2be. The locally generated ODA source passes the same inspector and changed-target/retry control; probe source SHA-256 23954c7b0e5e5390a682f7e62e93edbeec70edcbfcf766b41ed32a7fd5b1b53e, log SHA-256 4c07ef812423959a69b3f0e5ba37ee74e9dfc541545c9394849c0d9e34af042d. ODA v5.4.1 section 20.4.44 and the source-bound physical trace motivate the profile.",
     "limits": "This does not authorize regeneration of every root target or establish source layer roles, native behavior, output graph closure or full-file conversion. No DWG/DXF fixture is committed.",
     "implementationDigestSha256": "f6bb4be114b82f8b5769c117ffdcccafe8f46cae310929745061c66f687f4d55"
+  },
+  "ac1024LayerMaterialSourceSlice": {
+    "codecCommit": "ccd2e1204",
+    "scope": "Reparse a bounded AC1024 LAYER source frame and bind its recorded material-field span to the typed layer and exact non-null hard-pointer target. Frame publication provenance, other layer fields and target graph remain separate checks.",
+    "validation": "A generated source rejects wrong expected target, changed physical handle role and a truncated frame, then passes corrected retry; focused test log SHA-256 58c54fbff3e45cd504c125a872d2e152ce60f7bb68e7a52a4b792009a7759203. In the local ODA-produced source, layer 0 and Defpoints both pass with Global as target, reject a changed target and pass retry; probe source SHA-256 dc9a248ceb4cf738c35ad6356624e7839e20a0103bca269df1dee536d090b8ae and log SHA-256 904c87072c0aadc8bbe2d6aca0f0c82f54e269ef55bbeae2285164d901fcbef3. ODA v5.4.1 section 20.4.54 defines the layer handle stream.",
+    "limits": "This is source-field evidence, not layer-table completeness, native appearance, publication, output or whole-drawing qualification. No generated drawing is committed.",
+    "implementationDigestSha256": "c49b048cdc25d484c9d1d036da1ede4698e12a072e6cee44b516d23aa6dbc4af"
+  },
+  "consumerRootSourceSlice": {
+    "consumerCommit": "ac60dc5c",
+    "validation": "The consumer imported the local ODA AC1024 source and passed 60 assertions binding material snapshots, both dictionary receipts and the root wire inspector; log SHA-256 474b285027bf65141d299d7adef9a2bee174dbd2fd80519f4fc4c606c281f85d.",
+    "limits": "The test does not authorize material export or verify all other root targets."
   }
 }
