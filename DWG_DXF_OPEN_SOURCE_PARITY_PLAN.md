@@ -121,6 +121,9 @@ below is still open, and its linked evidence defines the present boundary.
    source definition/reactor identity, remaining XDATA targets and broader
    graphs. The [checked binary IMAGE profile](docs/research/p8d-librecad3-imagedef-xdata-binary-reopen-2026-11-27.json)
    is limited to its documented source graph; retain loss reports elsewhere.
+   The [Windows image and spline test fixes](docs/research/p8d-librecad3-windows-image-spline-tests-2026-11-28.json)
+   are pushed to PRs #461 and #462; verify their new hosted Windows runs before
+   treating the failures as resolved.
    Qualify picking, rendering, tilted planes, spline bounds, mixed-elevation
    intersections, edge-on ambiguity, extreme magnitudes and native GUI.
 6. **LibreCAD_3 layouts and MPOLYGON.** Extend checked replay to extra block
