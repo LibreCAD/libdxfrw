@@ -624,6 +624,13 @@ struct Capture : LC3CompatCheck, DRW_DwgAc1024HeaderMaterialSourceHandler {
         const std::array<const char*, 10> names{{"CAMERADISPLAY", "SOLIDHIST", "SHOWHIST",
             "LOFTNORMALS", "LIGHTGLYPHDISPLAY", "TILEMODELIGHTSYNCH", "DWFFRAME",
             "DGNFRAME", "INTERFERECOLOR", "CSHADOW"}};
+        const std::array<const char*, 13> extraNames{{"CEPSNTYPE", "SORTENTS", "INDEXCTL", "HIDETEXT",
+            "XCLIPFRAME", "DIMASSOC", "HALOGAP", "OBSCUREDLTYPE", "INTERSECTIONDISPLAY",
+            "FINGERPRINTGUID", "VERSIONGUID", "DIMALTMZS", "DIMMZS"}};
+        for (std::size_t i = 0; i < extraNames.size(); ++i) {
+            const auto found = header->vars.find(extraNames[i]);
+            extraHeaderGroups[i] = found != header->vars.end() && found->second ? found->second->code() : -1;
+        }
         for (std::size_t i = 0; i < names.size(); ++i) {
             const auto found = header->vars.find(names[i]);
             headerGroups[i] = found != header->vars.end() && found->second ? found->second->code() : -1;
@@ -773,6 +780,7 @@ struct Capture : LC3CompatCheck, DRW_DwgAc1024HeaderMaterialSourceHandler {
     unsigned headerMaterialCount=0;
     dwgHandle headerMaterial;
     std::array<int, 10> headerGroups{};
+    std::array<int, 13> extraHeaderGroups{};
     std::array<std::uint32_t,3> children{};
     std::vector<std::pair<std::string,std::uint32_t>> materials;
     std::vector<DRW_Material> parsedMaterials;
@@ -1070,7 +1078,10 @@ bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool s
             && capture.headerMaterial.ref64 == capture.headerMaterial.ref
         : capture.headerMaterialCount == 0u;
     const bool matched = capture.matches(h, supplied, expectedPlotStyle) && headerMatched
-        && capture.headerGroups == std::array<int, 10>{{290,280,280,280,280,280,280,280,62,280}};
+        && capture.headerGroups == std::array<int, 10>{{290,280,280,280,280,280,280,280,62,280}}
+        && capture.extraHeaderGroups == std::array<int, 13>{{380,280,280,280,
+            version > DRW::AC1021 ? 280 : 290,280,280,280,280,2,2,
+            version > DRW::AC1021 ? 1 : -1, version > DRW::AC1021 ? 1 : -1}};
     if (!read || !matched) {
         std::cerr << "inspect read=" << read << " match=" << matched
                   << " root=" << capture.root << " dict=" << capture.dictionary

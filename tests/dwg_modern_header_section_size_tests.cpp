@@ -60,6 +60,14 @@ public:
   header.addInt("$LIGHTGLYPHDISPLAY",2,280);header.addInt("$TILEMODELIGHTSYNCH",0,280);
   header.addInt("$DWFFRAME",2,280);header.addInt("$DGNFRAME",1,280);
   header.addInt("$INTERFERECOLOR",3,62);header.addInt("$CSHADOW",1,280);
+  header.addInt("$CEPSNTYPE",2,380);header.addInt("$SORTENTS",31,280);
+  header.addInt("$INDEXCTL",2,280);header.addInt("$HIDETEXT",1,280);
+  header.addInt("$XCLIPFRAME",1,280);header.addInt("$DIMASSOC",2,280);
+  header.addInt("$HALOGAP",3,280);header.addInt("$OBSCUREDLTYPE",2,280);
+  header.addInt("$INTERSECTIONDISPLAY",1,280);
+  header.addStr("$FINGERPRINTGUID","{11111111-1111-1111-1111-111111111111}",2);
+  header.addStr("$VERSIONGUID","{22222222-2222-2222-2222-222222222222}",2);
+  header.addStr("$DIMALTMZS","alt suffix",1);header.addStr("$DIMMZS","suffix",1);
  }
  void writeEntities() override {
   if(fail) {
@@ -87,6 +95,18 @@ public:
   const std::array<const char*,10> fields{{"CAMERADISPLAY","SOLIDHIST","SHOWHIST",
    "LOFTNORMALS","LIGHTGLYPHDISPLAY","TILEMODELIGHTSYNCH","DWFFRAME",
    "DGNFRAME","INTERFERECOLOR","CSHADOW"}};
+  const std::array<const char*,13> extraFields{{"CEPSNTYPE","SORTENTS","INDEXCTL",
+   "HIDETEXT","XCLIPFRAME","DIMASSOC","HALOGAP","OBSCUREDLTYPE",
+   "INTERSECTIONDISPLAY","FINGERPRINTGUID","VERSIONGUID","DIMALTMZS","DIMMZS"}};
+  for(std::size_t i=0;i<extraFields.size();++i) {
+   const auto it=h->vars.find(extraFields[i]);
+   extraGroups[i]=(it!=h->vars.end() && it->second) ? it->second->code() : -1;
+   if(it!=h->vars.end() && it->second) {
+    if(it->second->type()==DRW_Variant::INTEGER) extraValues[i]=it->second->i_val();
+    if(it->second->type()==DRW_Variant::STRING && it->second->content.s)
+     extraStrings[i]=*it->second->content.s;
+   }
+  }
   for(std::size_t i=0;i<fields.size();++i) {
    const auto it=h->vars.find(fields[i]);
    groups[i]=(it!=h->vars.end() && it->second) ? it->second->code() : -1;
@@ -98,6 +118,9 @@ public:
  unsigned materialReceipts=0;dwgHandle material;
  std::array<int,10> groups{};
  std::array<int,10> values{};
+ std::array<int,13> extraGroups{};
+ std::array<int,13> extraValues{};
+ std::array<std::string,13> extraStrings{};
 };
 class HeaderProbe final:public dwgReader15 {
 public:
@@ -155,6 +178,21 @@ int main(int argc,char** argv) {
    std::cerr<<"DWG HEADER callback values differ for version "<<static_cast<int>(v)<<':';
    for(const auto value:r.values) std::cerr<<' '<<value;
    std::cerr<<'\n';return 1;
+  }
+  const std::array<int,13> expectedExtra{{380,280,280,280,
+   v>DRW::AC1021?280:290,280,280,280,280,2,2,
+   v>DRW::AC1021?1:-1,v>DRW::AC1021?1:-1}};
+  if(r.extraGroups!=expectedExtra) {
+   std::cerr<<"DWG HEADER additional group codes differ for version "<<static_cast<int>(v)<<':';
+   for(const auto code:r.extraGroups) std::cerr<<' '<<code;
+   std::cerr<<'\n';return 1;
+  }
+  if(!std::equal(r.extraValues.begin(),r.extraValues.begin()+9,
+                  std::array<int,9>{{2,31,2,1,1,2,3,2,1}}.begin()) ||
+     r.extraStrings[9]!="{11111111-1111-1111-1111-111111111111}" ||
+     r.extraStrings[10]!="{22222222-2222-2222-2222-222222222222}" ||
+     (v>DRW::AC1021 && (r.extraStrings[11]!="alt suffix" || r.extraStrings[12]!="suffix"))) {
+   std::cerr<<"DWG HEADER additional values differ for version "<<static_cast<int>(v)<<'\n';return 1;
   }
   if(v==DRW::AC1024) {
    const auto first=std::search(bytes.begin(),bytes.end(),begin.begin(),begin.end());

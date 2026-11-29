@@ -3983,27 +3983,27 @@ bool DRW_Header::parseDwgBodyForReader(
         decodeDwgHeaderFlags(flags);
         storeVar("INSUNITS", new DRW_Variant(70, buf->getBitShort()));
         std::uint16_t cepsntype = buf->getBitShort();
-        storeVar("CEPSNTYPE", new DRW_Variant(70, cepsntype));
+        storeVar("CEPSNTYPE", new DRW_Variant(380, cepsntype));
         if (cepsntype == 3){
             CONTROL = hBbuf->getHandle();
             DRW_DBG("\nCPSNID HANDLE: "); DRW_DBGHL(CONTROL.code, CONTROL.size, CONTROL.ref);
         }
         if (version < DRW::AC1021) {//2004-
-            storeVar("FINGERPRINTGUID", new DRW_Variant(1, buf->getCP8Text()));
-            storeVar("VERSIONGUID", new DRW_Variant(1, buf->getCP8Text()));
+            storeVar("FINGERPRINTGUID", new DRW_Variant(2, buf->getCP8Text()));
+            storeVar("VERSIONGUID", new DRW_Variant(2, buf->getCP8Text()));
         }
     }
     if (version > DRW::AC1015) {//2004+
-        storeVar("SORTENTS", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("INDEXCTL", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("HIDETEXT", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("XCLIPFRAME", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("DIMASSOC", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("HALOGAP", new DRW_Variant(70, buf->getRawChar8()));
+        storeVar("SORTENTS", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("INDEXCTL", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("HIDETEXT", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("XCLIPFRAME", new DRW_Variant(version > DRW::AC1021 ? 280 : 290, buf->getRawChar8()));
+        storeVar("DIMASSOC", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("HALOGAP", new DRW_Variant(280, buf->getRawChar8()));
         storeVar("OBSCUREDCOLOR", new DRW_Variant(70, buf->getBitShort()));
         storeVar("INTERSECTIONCOLOR", new DRW_Variant(70, buf->getBitShort()));
-        storeVar("OBSCUREDLTYPE", new DRW_Variant(70, buf->getRawChar8()));
-        storeVar("INTERSECTIONDISPLAY", new DRW_Variant(70, buf->getRawChar8()));
+        storeVar("OBSCUREDLTYPE", new DRW_Variant(280, buf->getRawChar8()));
+        storeVar("INTERSECTIONDISPLAY", new DRW_Variant(280, buf->getRawChar8()));
         if (version < DRW::AC1021) {//2004-
             storeVar("PROJECTNAME", new DRW_Variant(1, buf->getCP8Text()));
         }
@@ -4091,15 +4091,15 @@ bool DRW_Header::parseDwgBodyForReader(
         storeVar("DIMPOST", new DRW_Variant(1, strings->getUCSText(false)));
         storeVar("DIMAPOST", new DRW_Variant(1, strings->getUCSText(false)));
         if (version > DRW::AC1021) {//2010+
-            storeVar("DIMALTMZS", new DRW_Variant(70, strings->getUCSText(false)));//RLZ: pending to verify//////////////
-            storeVar("DIMMZS", new DRW_Variant(70, strings->getUCSText(false)));//RLZ: pending to verify//////////////
+            storeVar("DIMALTMZS", new DRW_Variant(1, strings->getUCSText(false)));
+            storeVar("DIMMZS", new DRW_Variant(1, strings->getUCSText(false)));
         }
         storeVar("HYPERLINKBASE", new DRW_Variant(1, strings->getUCSText(false)));
         storeVar("STYLESHEET", new DRW_Variant(1, strings->getUCSText(false)));
-        storeVar("FINGERPRINTGUID", new DRW_Variant(1, strings->getUCSText(false)));
+        storeVar("FINGERPRINTGUID", new DRW_Variant(2, strings->getUCSText(false)));
         DRW_DBG("\nstring buf position: "); DRW_DBG(buf->getPosition());
         DRW_DBG("  string buf bit position: "); DRW_DBG(buf->getBitPos());
-        storeVar("VERSIONGUID", new DRW_Variant(1, strings->getUCSText(false)));
+        storeVar("VERSIONGUID", new DRW_Variant(2, strings->getUCSText(false)));
         DRW_DBG("\nstring buf position: "); DRW_DBG(buf->getPosition());
         DRW_DBG("  string buf bit position: "); DRW_DBG(buf->getBitPos());
         storeVar("PROJECTNAME", new DRW_Variant(1, strings->getUCSText(false)));
