@@ -5620,7 +5620,10 @@ bool dxfRW::inspectDxfUnderlayOutputDefinitionReactors(
                 while (!cursor.done()) {
                     if (!cursor.next(token)) return false;
                     if (!depth && token.code == 1001) xdata = true;
-                    if (xdata) continue;
+                    if (xdata) {
+                        if (token.code < 1000 || token.code > 1071) return false;
+                        continue;
+                    }
                     if (token.code == 102) {
                         if (!token.text.empty() && token.text.front() == '{') {
                             if (active || ++depth > 64u) return false;

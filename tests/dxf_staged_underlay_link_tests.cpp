@@ -46,6 +46,11 @@ struct Exporter : LC3CompatCheck {
             d.sheetName = "sheet" + std::to_string(i);
             d.reactorHandles = {static_cast<std::uint32_t>(d.parentHandle),
                                 static_cast<std::uint32_t>(0xA10 + i)};
+            if (d.extData.empty() &&
+                (!d.addExtData(std::make_unique<DRW_Variant>(1001, std::string("ACAD"))) ||
+                 !d.addExtData(std::make_unique<DRW_Variant>(1000, std::string("opaque"))))) {
+                ok = false; return;
+            }
             ok = writer.writeUnderlayDefinition(&d) && ok;
         }
     }
@@ -208,12 +213,36 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
             auto altered = view; altered.bytes = changed;
             return writer.inspectDxfUnderlayOutputDefinitionReactors(altered, reactors);
         }
+        if (mode == 29) {
+            std::string changed(view.bytes);
+            const auto observerProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+            dx_raster_output::Cursor cursor(changed, binary, observerProfile);
+            dx_raster_output::Token token;
+            std::size_t begin = 0;
+            std::string group;
+            bool inReactors = false, mutated = false;
+            while (!cursor.done()) {
+                const auto start = cursor.position();
+                if (!cursor.next(token)) return false;
+                if (!inReactors && token.code == 102 && token.text == "{ACAD_REACTORS") {
+                    begin = start; inReactors = true;
+                } else if (inReactors && token.code == 102 && token.text == "}") {
+                    group = changed.substr(begin, cursor.position() - begin); inReactors = false;
+                } else if (!group.empty() && token.code == 1001) {
+                    changed.insert(cursor.position(), group); mutated = true; break;
+                }
+            }
+            if (!mutated) return false;
+            auto altered = view; altered.bytes = changed;
+            return writer.inspectDxfUnderlayOutputDefinitionReactors(altered, reactors);
+        }
         return writer.inspectDxfUnderlayOutputDefinitionReactors(view, reactors);
     })) return false;
     if (!writer.write(&adapter, version, binary) || !adapter.ok) {
         std::cerr << "baseline failed, binary=" << binary << '\n'; return false;
     }
-    for (mode = 1; mode <= 28; ++mode) {
+    for (mode = 1; mode <= 29; ++mode) {
         { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << "sentinel"; }
         if (writer.write(&adapter, version, binary) || read(path) != "sentinel") {
             std::cerr << "refusal failed, binary=" << binary << " mode=" << mode << '\n'; return false;
