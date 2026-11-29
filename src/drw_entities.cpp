@@ -1989,21 +1989,9 @@ bool writeDwgHatchBoundaryHandles(
 bool readBoundedDwgObjectId(dwgBuffer& buffer, std::uint64_t endBit,
                             std::uint32_t baseHandle, dwgHandle& raw,
                             dwgHandle& resolved) {
-    if (!buffer.isGood() || currentDwgBit(&buffer) > endBit)
-        return false;
-
-    dwgBuffer rawProbe = buffer.forkIndependent();
-    raw = rawProbe.getHandle();
-    if (!rawProbe.isGood() || currentDwgBit(&rawProbe) > endBit)
-        return false;
-
-    dwgBuffer resolvedProbe = buffer.forkIndependent();
-    resolved = resolvedProbe.getOffsetHandle(baseHandle);
-    if (!resolvedProbe.isGood() || currentDwgBit(&resolvedProbe) > endBit)
-        return false;
-
-    buffer = resolvedProbe;
-    return true;
+    return dwgSafety::readBoundedHandlePair(
+        buffer, baseHandle, raw, resolved,
+        [endBit](const dwgBuffer& probe) { return currentDwgBit(&probe) <= endBit; });
 }
 
 bool readBoundedVariableText(dwgBuffer& buffer, std::uint64_t endBit,

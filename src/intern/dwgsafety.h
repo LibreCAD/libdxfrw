@@ -39,6 +39,26 @@ bool probeBitLongSelector(Buffer& probe, std::uint8_t& selector,
     return true;
 }
 
+// Preserve the physical token and its offset-resolved identity separately.
+// The caller supplies its own window and role policy; neither probe advances
+// the publishing cursor on failure.
+template <typename Buffer, typename Handle, typename InWindow>
+bool readBoundedHandlePair(Buffer& buffer, std::uint32_t baseHandle,
+                           Handle& raw, Handle& resolved, InWindow inWindow) {
+    if (!buffer.isGood() || !inWindow(buffer))
+        return false;
+    Buffer rawProbe = buffer.forkIndependent();
+    raw = rawProbe.getHandle();
+    if (!rawProbe.isGood() || !inWindow(rawProbe))
+        return false;
+    Buffer resolvedProbe = buffer.forkIndependent();
+    resolved = resolvedProbe.getOffsetHandle(baseHandle);
+    if (!resolvedProbe.isGood() || !inWindow(resolvedProbe))
+        return false;
+    buffer = resolvedProbe;
+    return true;
+}
+
 /// Ordered set of disjoint, non-empty half-open intervals [start, end).
 /// Insertions preserve adjacency and reject any overlap in O(log n). The
 /// comparator/allocator template parameters keep the helper independently

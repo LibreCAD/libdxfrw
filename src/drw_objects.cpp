@@ -810,25 +810,11 @@ bool readBoundedObjectHandle(dwgBuffer& buffer, std::uint32_t baseHandle,
 bool readBoundedObjectId(dwgBuffer& buffer, std::uint64_t endBit,
                          std::uint32_t baseHandle, dwgHandle& raw,
                          dwgHandle& resolved) {
-    std::uint64_t currentBit = 0;
-    if (!buffer.isGood() || !objectCurrentBit(buffer, currentBit)
-        || currentBit > endBit)
-        return false;
-
-    dwgBuffer rawProbe = buffer.forkIndependent();
-    raw = rawProbe.getHandle();
-    if (!rawProbe.isGood() || !objectCurrentBit(rawProbe, currentBit)
-        || currentBit > endBit)
-        return false;
-
-    dwgBuffer resolvedProbe = buffer.forkIndependent();
-    resolved = resolvedProbe.getOffsetHandle(baseHandle);
-    if (!resolvedProbe.isGood() || !objectCurrentBit(resolvedProbe, currentBit)
-        || currentBit > endBit)
-        return false;
-
-    buffer = resolvedProbe;
-    return true;
+    return dwgSafety::readBoundedHandlePair(
+        buffer, baseHandle, raw, resolved, [endBit](const dwgBuffer& probe) {
+            std::uint64_t currentBit = 0;
+            return objectCurrentBit(probe, currentBit) && currentBit <= endBit;
+        });
 }
 
 bool readBoundedObjectHandleList(
