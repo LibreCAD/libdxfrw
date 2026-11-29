@@ -10,6 +10,7 @@
 
 class dwgReader;
 class DRW_Table;
+class DRW_Block;
 
 class DwgVerifiedXRecordTicket final {
     friend class dwgReader;

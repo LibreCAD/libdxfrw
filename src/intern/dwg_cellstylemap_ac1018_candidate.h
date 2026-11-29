@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+class DwgVerifiedTableCandidateTicket;
 namespace DwgCellStyleMapAc1018Candidate {
 struct Ref {std::uint32_t target{0u};std::uint64_t startBit{0u},endBit{0u};};
 struct Style {
@@ -31,5 +32,10 @@ bool inspectAc1012(const DRW_UnsupportedObject&,const DRW_CellStyleMap&,Result&)
 // model is not a reader publication, source ticket, graph proof or output grant.
 std::unique_ptr<DRW_CellStyleMap> decodeLegacy(const DRW_UnsupportedObject&,
                                                Result&) noexcept;
+// Bind the decoded candidate to the exact reader-created frame, class and
+// source identity. The returned model remains provisional and mutable.
+std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
+    const DwgVerifiedTableCandidateTicket&,const DRW_UnsupportedObject&,
+    Result&) noexcept;
 }
 #endif

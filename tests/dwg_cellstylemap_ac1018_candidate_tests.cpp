@@ -188,7 +188,11 @@ public:
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
         if(ticket.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && ticket.handle()==handle
            && ticket.version()==expectedVersion && ticket.classNumber()==508u && count==1u
-           && ticket.frame().body()==raw.m_rawBytes)++tickets;
+           && ticket.frame().body()==raw.m_rawBytes){
+            DwgCellStyleMapAc1018Candidate::Result result;
+            if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(ticket,raw,result)
+               && result.handle==handle)++tickets;
+        }
     }
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
         if(object.m_handle==handle){++count;raw=object;}

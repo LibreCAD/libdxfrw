@@ -1,5 +1,6 @@
 #include "dwg_cellstylemap_ac1018_candidate.h"
 #include "dwgbuffer.h"
+#include "dwg_xrecord_verified_source.h"
 #include <cmath>
 #include <limits>
 class DwgCellStyleMapCandidateAccess {
@@ -158,5 +159,17 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacy(const DRW_UnsupportedObject& raw,
         }
         return decoded;
     } catch(...) {result={};return nullptr;}
+}
+std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
+    const DwgVerifiedTableCandidateTicket& ticket,const DRW_UnsupportedObject& raw,
+    Result& result) noexcept {
+    result={};
+    if(ticket.kind()!=DwgVerifiedTableCandidateKind::CellStyleMap
+        ||ticket.version()!=raw.m_version||ticket.handle()!=raw.m_handle
+        ||ticket.classNumber()!=raw.m_objectType||ticket.offset()!=raw.m_objectOffset
+        ||ticket.frame().offset()!=ticket.offset()
+        ||ticket.frame().bodyBitSize()!=raw.m_bodyBitSize
+        ||ticket.frame().body()!=raw.m_rawBytes)return nullptr;
+    return decodeLegacy(raw,result);
 }
 }

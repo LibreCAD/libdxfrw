@@ -19,7 +19,7 @@ public:
     std::optional<DRW_UnsupportedObject> raw;
     std::optional<DRW_DwgFramePublication> publication;
     bool duplicate=false;
-    bool selected=true,legacyEnabled=false;int tickets=0;
+    bool selected=true,legacyEnabled=false,bindingGood=false;int tickets=0;
     DRW::Version expectedVersion=DRW::AC1018;
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override {return legacyEnabled;}
     bool wantsVerifiedTableCandidate(std::uint32_t h) const noexcept override {return selected && h==0xddu;}
@@ -27,7 +27,21 @@ public:
         if(t.kind()==DwgVerifiedTableCandidateKind::CellStyleMap && t.handle()==0xddu
             && t.version()==expectedVersion && t.classNumber()==508u && t.offset()==0u && t.ordinal()==7u
             && t.space()==DRW_DwgFrameOffsetSpace::DecodedBuffer && raw
-            && t.frame().body()==raw->m_rawBytes)++tickets;
+            && t.frame().body()==raw->m_rawBytes){
+            ++tickets;
+            if(expectedVersion==DRW::AC1012 || expectedVersion==DRW::AC1014)try {
+                DwgCellStyleMapAc1018Candidate::Result r;
+                auto good=DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,*raw,r);
+                if(!good || r.handle!=t.handle())return;
+                auto bad=*raw;bad.m_rawBytes.back()^=1u;
+                if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,bad,r)||r.handle)return;
+                bad=*raw;bad.m_handle++;if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,bad,r)||r.handle)return;
+                bad=*raw;bad.m_objectType++;if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,bad,r)||r.handle)return;
+                bad=*raw;bad.m_objectOffset++;if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,bad,r)||r.handle)return;
+                bad=*raw;bad.m_version=DRW::AC1018;if(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,bad,r)||r.handle)return;
+                bindingGood=static_cast<bool>(DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(t,*raw,r));
+            } catch(...) {bindingGood=false;}
+        }
     }
 };
 class DwgCodePageTestAccess {
@@ -80,7 +94,7 @@ public:
             const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(*sink.raw,result);
             if(!decoded || result.handle!=0xddu || result.owner!=0xdbu)return false;
             if(mode==0 || (mode>=5 && mode<=10))return sink.tickets==0;
-            return mode==13 && sink.tickets==1;
+            return mode==13 && sink.tickets==1 && sink.bindingGood;
         }
         if(!read || !sink.model || !sink.raw || !sink.publication || sink.duplicate
             || status.m_disposition!=DRW_DwgFrameDisposition::Published || status.m_publicationCount!=1u)return false;
