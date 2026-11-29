@@ -104,5 +104,17 @@
     "producerControl": "The isolated ODA-sourced AC1024 graph also passed the staged inspector and fresh modeled-body readback; log SHA-256 556f28c0687a2fa91647bc093224fd3f1c52773334b12d370bc189b42c1556eb. The emitted output matches the separately ezdxf-audited file from defaultMaterialDxfOutputSlice.",
     "limits": "This verifies selected emitted material records, not exclusion of unrelated records, original graph closure, native semantics or whole-file conversion. No sample files are committed.",
     "implementationDigestSha256": "359e708771d29c993b3272efc13c5eea21f29280c9cbfb1b4444aaf321c2ceb5"
+  },
+  "consumerDictionarySourceSlice": {
+    "consumerCommit": "1c1784fe",
+    "scope": "The local ODA source passes LibreCAD frame and ordered-membership authorization for both the root and the ACAD_MATERIAL dictionary; the latter also matches the shared physical source inspector.",
+    "validation": "The opt-in source test passed 52 assertions including a changed dictionary target and corrected retry; log SHA-256 a83296a1ac8ef7053bdc858da12f6aefdd1838c3f9355ad36a676fe997eaf408. The dictionary membership receipt alone does not establish the physical role of the root entry."
+  },
+  "materialRootSourceSlice": {
+    "codecCommit": "846952286",
+    "scope": "A bounded AC1024 root-dictionary inspector checks the full modeled ASCII-name string stream, unique item identities, null owner and each physical soft-owner item role, including ACAD_MATERIAL. A high-bit string-size extension and unsupported root profiles refuse. Other source objects still need independent closure.",
+    "validation": "A generated AC1024 root passes with wrong target, altered object type, changed ACAD_MATERIAL role, high-bit string-size extension and truncated-frame refusal plus retry; focused test SHA-256 470a0111837e28bea93d48382a3997c1ccc9d361a9adfdf458913ab4b529e2be. The locally generated ODA source passes the same inspector and changed-target/retry control; probe source SHA-256 23954c7b0e5e5390a682f7e62e93edbeec70edcbfcf766b41ed32a7fd5b1b53e, log SHA-256 4c07ef812423959a69b3f0e5ba37ee74e9dfc541545c9394849c0d9e34af042d. ODA v5.4.1 section 20.4.44 and the source-bound physical trace motivate the profile.",
+    "limits": "This does not authorize regeneration of every root target or establish source layer roles, native behavior, output graph closure or full-file conversion. No DWG/DXF fixture is committed.",
+    "implementationDigestSha256": "f6bb4be114b82f8b5769c117ffdcccafe8f46cae310929745061c66f687f4d55"
   }
 }
