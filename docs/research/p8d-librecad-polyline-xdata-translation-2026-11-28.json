@@ -93,6 +93,13 @@
       "green": "The mirror, translation, rotation, ANGDIR and ANGBASE cases pass 106 assertions across five tests, including a degenerate-axis no-op, valid retry, inverse reflection and clone isolation; log SHA-256 9667283f31b501399df01a1882b8d7872cb11edaafbbf9d61ce4dcbd77964cd8.",
       "independentControl": "An ezdxf 1.4.5 matrix independently agrees on the selected 3D position, displacement and direction about axis (2,3)-(3,4), preserving Z. Matrix receipt SHA-256 437fc898111649d187e20b34eb8c7625c777e9e31bfe59c7d0b0bd2a09360987. A scratch ezdxf-generated mirrored DXF also passes the verifier; wrong and degenerate axes are rejected before retry. Verifier SHA-256 fa871a40c115146891f37cbf53a90f6956e5dff557caf8bd3c26467e767ed281; readback receipt SHA-256 36dde730a970933d42b4fc108aae8cdaa0cb6989ed11838c5f0b43788f6fab8a.",
       "limits": "No native mirror save/reopen is claimed; extreme, nonplanar and unusual axis profiles and other entity types remain open. The generated peer DXF is scratch-only."
+    },
+    "scaleSettings": {
+      "consumerHead": "6311aa26",
+      "finding": "The modify-scale action reloaded the saved Y factor into X, so saved (2,3) became (3,1) in the tested nonisotropic case.",
+      "change": "Load FactorY with setFactorY rather than setFactorX.",
+      "validation": "A locally compiled action-level probe used an isolated INI settings directory and the offscreen Qt platform. It observed (3,1) before and (2,3) after the fix; the touched consumer target rebuilt successfully. Probe source SHA-256 ac2d28f3c500d52050c813cf19bfc903f1c051701b837374ed0830d685adc4d1; red log SHA-256 7db431db8516984a1cf3f3f76a2ebe4f1f5d8a5d39a26f23b95dde057effb7b1; green log SHA-256 c71e7df1421139cdd4243c7f1b91859e1e491cca5d80cbbbb28b875d09537818.",
+      "limits": "One settings profile only; no native GUI scale, XDATA scaling, other transforms or support promotion is implied."
     }
   },
   "limits": [
