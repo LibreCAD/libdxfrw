@@ -140,6 +140,6 @@
     "consumerCommit": "342655a8",
     "scope": "For a non-null material reference on an AC1024 imported layer, require the retained frame, a unique matching source publication and coverage record, and the shared physical material-span inspector before the existing material-carrier gate. This is a refusal guard; it does not by itself authorize output.",
     "validation": "The focused system-codec selection passed 978 assertions, including both ODA layer material pointers, changed-target refusal and retry; log SHA-256 38c4b4d239d15cec06f8dd40d298bb6736e5b4ee16770eb109fdc6ee3ce3e0ed. Independent scratch publication inspection reports matching typed fixed-type LAYER frame receipts for both layers; log SHA-256 56ebce962ac87c5055198dfc0001867facd5b44bb9f41e6efaceb64b33f1b590.",
-    "limits": "The output remains refused at later material graph checks. Other source layers, whole-drawing closure and native behavior are not qualified."
+    "limits": "Material graph checks still gate output; this test does not establish whole-drawing export, other source layers or native behavior."
   }
 }
