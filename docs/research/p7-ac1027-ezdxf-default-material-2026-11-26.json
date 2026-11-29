@@ -121,5 +121,19 @@
     "validation": "The expanded generated regression failed before the change and passes for AC1024, AC1027 and AC1032, ASCII and binary. It covers malformed tails, wrong owner and name, no-policy refusal, typed-output and cross-version refusal, destination preservation, remapped raw output, readback and retry. Five focused material/graph/object checks pass; log SHA-256 7dc93378ab85fd53423f0bb923ca6549d7372706848f4db5f60d94417205ea71. An independent ezdxf 1.4.5 physical tag read compares 61 groups of each generated AC1032 ASCII/binary record: only self-handle 1F to F000 changes, and output audits report zero errors/fixes; log SHA-256 ce130834a3023deafcd0ab84b3d5d40f83970cdea7d60969fa504407ce68f3ed.",
     "consumer": "LibreCAD PR #3289 head adca4b8354e48419d6ee4a2a683e595231b83d8e in the isolated macOS ARM64 scratch build, relinked to candidate static archive SHA-256 9359b2ffdcfa304f80054482c910d4a1a213caf11808bae5e8df469370d7356b, opens and displays that full drawing after the fix; before it displayed BAD_CODE_PARSED. An edit/save attempt refused and the source hash remained unchanged. Executable SHA-256 43bd30929d32bb336540f340111fc446a1ccef78e3c62c6303932cb391a54b83.",
     "limits": "The peer checks cover isolated generated records; the observed full drawing is import-only and its complete source graph and consumer output remain unqualified. No native MATERIAL semantic interpretation, broader format support or fixture admission is claimed."
+  },
+  "ac1032GraphFollowup20261129": {
+    "codecCommit": "bbcd1a1e9",
+    "implementationDigestSha256": "b92e913158d54e4cd58a0a86b8324339363cea5d7c0cbc8f8cf78f6c4fe2d442",
+    "change": "The existing immutable baseline and typed/raw reconciliation gate admits the exact opted-in AC1032 61-group default MATERIAL shape. It still requires the exact source version and graph, unchanged ambiguous fields, matching typed modeled prefix, safe transcoding, staged inspections and atomic output.",
+    "tests": "The generated three-material graph previously failed reconciliation. Extended existing defaultRoundTrip tests pass AC1024/AC1027/AC1032, ASCII and binary, with and without handle collision, dictionary and typed/raw mutation, late mutation, wrong-version destination preservation, same-writer retry and safe cross-encoding. Focused sparse-material and graph CTests pass; log SHA-256 2fdacb36eea0708d4562dffd8f888f726a91b9a0ff71e93562e35b379689f86d. The scratch generator now creates AC1032 ASCII/binary sources and refuses an existing destination.",
+    "independentReadback": "A scratch-only copy of the graph harness retained collision-case input/output. ezdxf 1.4.5 physical tag reads compare all three 61-group MATERIAL records, with only the selected self-handle 1F to 6B changed. Selected material dictionary membership/owners, $CMATERIAL and RAWTEST LAYER references match the remapped graph for both encodings; audit has zero errors/fixes. Log SHA-256 8d06f75eea0ec6bc0dcf14bb2b3c90c95ea933f9cadccc6cd4fd3855176b666a; scratch harness SHA-256 6a8cca6190bbbfaa27e2d7eae54cc95f4433a586bca6eae9ee3694f5c9bac3ae.",
+    "witnesses": {
+      "asciiSourceSha256": "66641eeb989db0b111542a55358317fa35d2cb080c3f2ccac1d8f5d7285174ce",
+      "asciiOutputSha256": "1848bf8927330e6b62fbea18412e5054dfd59f20cdd0cc732da1bc812e0db7a9",
+      "binarySourceSha256": "3f3ea451c50146e6aea4c1dac6f2640240f8703759ce0efcfb8943a6cb6a1dce",
+      "binaryOutputSha256": "0334dbbc78d6be02a5a2d896f21bd32d21dbb7ec829504fe290609bcdbd16fd0"
+    },
+    "limits": "This is a locally generated selected graph with no entity geometry, not the broader ezdxf source that still refuses LibreCAD save. ezdxf may synthesize absent standard objects while loading; comparisons target the physical material tags and selected graph only. Native material semantics, other producers and whole-drawing support remain unqualified. No drawing fixture committed."
   }
 }
