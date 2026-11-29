@@ -72,6 +72,14 @@
       "red": "Four of 22 assertions failed before the fix, for both physical input values and both setter values. Log SHA-256 9322e80f969965f84ad1bf5b884209e0ef54ca006d514f08cc14a86d0bfc5d05.",
       "green": "All 22 assertions pass across setter, physical DXF header import, loading, and output for raw values 0 and 1. Log SHA-256 6ddab1f7be4a3c21a6f3418482dabe497129876c0f4c43e0f46480611d9b1766. Related polyline XDATA tests pass 47 assertions; log SHA-256 b0c32804ad10244ac6a0e1a4dc3ac6d2ad50475249663e07275033dafb0be0bc.",
       "limit": "The post-fix native GUI repeat timed out before output was verified. Counterclockwise and clockwise native edit, save and reopen remain open on the final head."
+    },
+    "graphicVariableCopy": {
+      "consumerHead": "e12f53a9",
+      "finding": "LC_GraphicVariables::saveToVars wrote the isometric-grid boolean into $ANGBASE using the wrong value type, and directly setting $ANGDIR did not update RS_Graphic's cached direction. No call site for this helper was found in the selected checkout.",
+      "change": "Use RS_Graphic angle setters for the stored base and counterclockwise flag, keeping both raw values and cached direction synchronized.",
+      "red": "The base-value test failed for both isometric-grid states: 2 of 6 assertions. Log SHA-256 73c9d90083b66cbed87dd05913d376e532f94c836dcf3828f89d7b96558d5f6b.",
+      "green": "The base-copy, 0/1 ANGDIR import/export and formatter-sign, and polyline XDATA tests pass 81 assertions in four cases. Log SHA-256 26e1d6a7e1afba27c5554c8e1d318ccd02b7694128fb4e0a30ae5283e5828303.",
+      "limits": "The base-copy test checks the modeled graphic variable helper in-process, not native application behavior or all format versions."
     }
   },
   "limits": [
