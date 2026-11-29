@@ -147,6 +147,13 @@
       "red": "The original two-section regression failed 14 of 28 assertions; log SHA-256 8b5ee961f0545b1dd60c542851dac27cdff0015bd24e567f7b43a4c81dbe29eb.",
       "green": "The final angle, LINE, polyline and POINT focused suite passed 348 assertions in eleven cases; log SHA-256 e7253d34df0ada2f77e2b04a7213c577f99c20629a87d4f36b8799287cf3de48. The POINT test covers both rotation overloads, scalar, copy isolation, inside/outside stretch points and inverse retry.",
       "limits": "No native POINT save/reopen, grip edits, nested-container behavior, 3D/nonplanar geometry or excluded scalar profile is qualified."
+    },
+    "linePointDxfEditRoundtrip": {
+      "consumerHead": "80bf7a22",
+      "scope": "The current system codec and LibreCAD filter export a locally constructed blank-document LINE and POINT with XDATA; a fresh filter imports, moves both by (10,0), writes AC1032 ASCII DXF, and a fresh filter reimports.",
+      "test": "28 assertions cover XDATA application names, physical groups 1011/1021/1031, and fresh reader callbacks. Log SHA-256 8050370acc86b8909ca05b254ea697364e82a48517ca010d6ce5a56e27b06f5f.",
+      "peer": "ezdxf 1.4.5 independently audits source and output without errors or fixes and checks both geometries and positions; an expected (11,0) movement is rejected followed by a successful (10,0) retry. Receipt SHA-256 4a8e3d76bc127cadcfa1392c68fb56b2902e36d83ed912d37cfa3f4f5787f2ad.",
+      "limits": "Only the two locally created LINE and POINT records and ASCII DXF movement are covered; no native GUI, other transforms, binary DXF or whole-drawing losslessness is claimed. Source and output drawings remain scratch-only."
     }
   },
   "limits": [
