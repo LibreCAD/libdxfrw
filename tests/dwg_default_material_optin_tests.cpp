@@ -5,6 +5,7 @@
 #include "intern/dwgwriter27.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/drw_textcodec.h"
+#include "intern/dxfmaterial.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
@@ -778,10 +779,81 @@ struct MaterialWireCapture : LC3CompatCheck {
     }
 };
 
+// Exercise a complete, locally generated default-material dictionary and its
+// typed DXF output without claiming that unrelated drawing graphs are closed.
+bool materialDxfOutputControls(const std::vector<DRW_Material>& source,
+                               const std::string& path, DRW::Version version) {
+    struct Writer : LC3CompatCheck {
+        dxfRW& writer;
+        std::vector<DRW_Material> materials;
+        bool emitted = false, fail = false;
+        Writer(dxfRW& w, const std::vector<DRW_Material>& values)
+            : writer(w), materials(values) {}
+        void writeObjects() override {
+            emitted = true;
+            for (auto& material : materials)
+                if (!writer.writeMaterial(&material)) emitted = false;
+        }
+        bool finalizeDxfWrite() override { return emitted && !fail; }
+    };
+    if (source.size() != 3u) return false;
+    for (const bool binary : {false, true}) {
+        const std::string outputPath = path + (binary ? ".materials-binary.dxf" : ".materials-ascii.dxf");
+        struct Cleanup {
+            std::string path;
+            ~Cleanup() { std::error_code error; std::filesystem::remove(path, error); }
+        } cleanup{outputPath};
+        dxfRW output(outputPath.c_str());
+        Writer adapter(output, source);
+        DRW_Dictionary dictionary;
+        dictionary.handle = 0xB00u;
+        dictionary.parentHandle = 0xCu;
+        for (std::size_t i = 0; i < adapter.materials.size(); ++i) {
+            auto& material = adapter.materials[i];
+            material.handle = static_cast<std::uint32_t>(0xA00u + i);
+            material.parentHandle = dictionary.handle;
+            material.reactorHandles = {dictionary.handle};
+            dictionary.m_entries.push_back({material.m_name, material.handle});
+        }
+        output.setNamedDictObjects({dictionary});
+        output.setRootDictEntries({{"ACAD_MATERIAL", output.toHexStrHandle(dictionary.handle)}});
+        { std::ofstream prior(outputPath, std::ios::binary); prior << "prior destination"; }
+        adapter.fail = true;
+        if (output.write(&adapter, version, binary)) return false;
+        { std::ifstream prior(outputPath, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(prior), {}) != "prior destination") return false; }
+        adapter.fail = false;
+        if (!output.write(&adapter, version, binary)) return false;
+        MaterialWireCapture readback;
+        dxfRW input(outputPath.c_str());
+        if (!input.read(&readback, false) || readback.materials.size() != 3u) return false;
+        for (const auto& expected : adapter.materials) {
+            const auto actual = std::find_if(readback.materials.begin(), readback.materials.end(),
+                [&](const DRW_Material& m) { return m.m_name == expected.m_name; });
+            if (actual == readback.materials.end() || actual->parentHandle != dictionary.handle ||
+                actual->reactorHandles != std::vector<std::uint32_t>{dictionary.handle} ||
+                !actual->hasCompleteDxfMapTransforms() || !dxfMaterial::sameBodyState(*actual, expected))
+                return false;
+        }
+        const auto actualDictionary = std::find_if(readback.dictionaries.begin(), readback.dictionaries.end(),
+            [&](const DRW_Dictionary& d) { return d.handle == dictionary.handle; });
+        if (actualDictionary == readback.dictionaries.end() ||
+            actualDictionary->parentHandle != dictionary.parentHandle ||
+            actualDictionary->m_entries.size() != 3u) return false;
+        for (const auto& entry : dictionary.m_entries)
+            if (std::count_if(actualDictionary->m_entries.begin(), actualDictionary->m_entries.end(),
+                    [&](const DRW_Dictionary::Entry& actual) {
+                        return actual.m_name == entry.m_name && actual.m_handle == entry.m_handle;
+                    }) != 1) return false;
+    }
+    return true;
+}
+
 bool materialSourceInspectorControls(const std::string& path, DRW::Version version) {
     MaterialWireCapture capture;
     dwgRW reader(path.c_str());
     if (!reader.read(&capture, false) || capture.materials.size() != 3u) return false;
+    if (!materialDxfOutputControls(capture.materials, path, version)) return false;
     const auto rawFor = [&](std::uint32_t handle) -> const DRW_UnsupportedObject* {
         const DRW_UnsupportedObject* result = nullptr;
         for (const auto& item : capture.raw) if (item.m_handle == handle) {
