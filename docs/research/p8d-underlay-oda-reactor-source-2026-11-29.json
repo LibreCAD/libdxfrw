@@ -196,5 +196,16 @@
     "cli": "Strict dwg2dxf now converts the separately generated planar source identified in generated2dMaterialCandidate; independent readback log SHA-256 df2efd85b02c16a14e9d279dd93edabf2c23b2114e92905b101e899b92536461 and output SHA-256 f1f84f49958ca0cae5cd72107b55bbb3ba8b109a4c108c07ef49ef40d4e82243.",
     "limits": "This is a bounded, self-generated source and CLI control. It does not establish LibreCAD DWG material replay, real-producer coverage, other entity types, native FreeCAD behavior or general parity. No fixture was committed.",
     "implementationDigestSha256": "3818885a7b5496a937ea1e19b110ed3e88daf18337f54193ca7050409616f8bb"
+  },
+  "absoluteReactorFreecadMacos": {
+    "codecCommit": "02d4d6d03",
+    "scope": "FreeCAD 1.1.4 revision 4fd3bf320d9566a27e60069fc8387448aaa3a094 on macOS 27.2.1 ARM64, headless application open and insert using the isolated CMake-installed converter through the actual Draft DWG-to-C++-DXF handoff.",
+    "source": "Scratch-generated planar AC1024 source from generated2dMaterialCandidate, SHA-256 19f397395c94fca1fe2460a3eec849e01eec3e93c64157ab649bf08c13390c80. Magic verified as AC1024; a historical test-harness scratch filename says AC1027 but does not indicate the source version.",
+    "observation": "Both operations returned the explicit application assertion marker and verified one valid straight line from (1,2,0) to (4,5,0). The converter output hash f1f84f49958ca0cae5cd72107b55bbb3ba8b109a4c108c07ef49ef40d4e82243 matches independent ezdxf readback; installed converter SHA-256 b77af47cca4c22c78dec0706c66f7e619ee767ca4ef115ac46a64a3944254d17.",
+    "logs": {
+      "openSha256": "61c31a279ae00118aad8960d22a8e6c2ce5ca4098082a86d3847fedc84453c21",
+      "insertSha256": "b27dbb18ee7aa1cc79d9ed0184d00fc72355e23e34ff98a252311a7e48aaf68d"
+    },
+    "limits": "No desktop GUI dispatch, rendering, editing, real-producer, Linux or Windows qualification is implied. FreeCAD geometry checks do not independently establish native preservation of CAD material semantics. No drawing fixture committed."
   }
 }
