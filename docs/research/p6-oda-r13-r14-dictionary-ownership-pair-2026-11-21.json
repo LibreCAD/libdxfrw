@@ -520,5 +520,11 @@
     "scope": "Unaligned generated CMC and inline ENC RGB/transparency reserved-selector controls cover AC1018, AC1021, AC1024, AC1027 and AC1032 with successful fresh-cursor retry and following-field alignment. A writer-framed AC1021 3D LINE separately corrupts its physical ENC RGB or transparency selector and verifies parse refusal plus corrected retry on the same LINE object.",
     "validation": "Four focused CTests pass, including both direct color tests, the framed LINE test and existing AC1012/AC1014 dictionary controls; log SHA-256 1a36101b4389e43d15ddfb059aa8f99f0b2412aa31df97383fc08443b427461a. The stale comment claiming the shared BL decoder accepts selector 11 has been corrected.",
     "limits": "The entity test is one generated AC1021 writer frame, not an independent producer witness. Remaining entity, HEADER, earlier-version and downstream consumer propagation remain open. No support claim or fixture is added."
+  },
+  "reservedBitLongHeaderControl20261129": {
+    "implementationDigestSha256": "e32416c6e6cc71b50bb6520fdfe85d43aeb0a903a39ec25b1002dc09bc7770f2",
+    "scope": "A generated AC1015 section is walked through four doubles and four strings to the two BL prefix values (24 and 0). Each selector is changed to reserved 11 and the section CRC is independently recomputed. The same HEADER reader and destination reject each variant, clear stale variables, and accept the corrected section on retry.",
+    "validation": "The focused HEADER section-boundary and corrected-retry executable passes; log SHA-256 5dc5f326629a8e45181bcfcbd97081bedc5616a67fb8e0b73e2dba6069c81498. Existing section CRC, boundary and retry controls run in the same invocation.",
+    "limits": "A writer-generated AC1015 control only: the first mutation also removes a BL payload from the interpreted stream, whereas the zero-value mutation isolates the selector width. Other HEADER fields, versions, producer interoperability and remaining entity paths require separate qualification. No fixture or support claim added."
   }
 }

@@ -12155,6 +12155,42 @@ void testHeaderSectionBounds(TestContext& t) {
     t.expect(headerTestCrc(original, 16u, crcOffset)
                  == (original[crcOffset] | (std::uint16_t(original[crcOffset + 1u]) << 8u)),
              "literal bit-wise CRC confirms the generated full HEADER span");
+    // Walk the R2000 HEADER prefix to the two BL fields following the four
+    // doubles and four legacy strings. Repair CRC after each selector mutation
+    // so a rejection exercises body parsing, not the section envelope.
+    dwgBuffer prefix(original.data(), original.size());
+    prefix.setPosition(20u);
+    for (unsigned i = 0; i < 4u; ++i) (void)prefix.getBitDouble();
+    for (unsigned i = 0; i < 4u; ++i) (void)prefix.getCP8Text();
+    std::array<std::uint64_t, 2> longBits{};
+    std::array<std::int32_t, 2> longValues{};
+    for (std::size_t i = 0; i < longBits.size(); ++i) {
+        longBits[i] = prefix.getPosition() * 8u + prefix.getBitPos();
+        longValues[i] = prefix.getBitLong();
+    }
+    const bool prefixValid = prefix.isGood() && longValues[0] == 24
+        && longValues[1] == 0;
+    t.expect(prefixValid, "generated HEADER prefix reaches the expected BL fields");
+    if (prefixValid) {
+        auto bytes = original;
+        HeaderSectionReader reader(bytes);
+        DRW_Header parsed;
+        t.expect(reader.readDwgHeader(parsed), "generated HEADER starts valid");
+        for (const auto bit : longBits) {
+            std::copy(original.begin(), original.end(), bytes.begin());
+            for (std::uint64_t i = 0; i < 2u; ++i)
+                bytes[(bit + i) / 8u] |= static_cast<std::uint8_t>(
+                    0x80u >> ((bit + i) % 8u));
+            const std::uint16_t crc = headerTestCrc(bytes, 16u, crcOffset);
+            bytes[crcOffset] = static_cast<std::uint8_t>(crc);
+            bytes[crcOffset + 1u] = static_cast<std::uint8_t>(crc >> 8u);
+            t.expect(!reader.readDwgHeader(parsed) && parsed.vars.empty(),
+                     "reserved HEADER BL selector refuses and clears variables");
+            std::copy(original.begin(), original.end(), bytes.begin());
+            t.expect(reader.readDwgHeader(parsed) && parsed.vars.count("LUNITS") == 1u,
+                     "same HEADER reader accepts corrected selector on retry");
+        }
+    }
     for (const std::string name : {"valid", "crc-flip", "crc-zero", "end-first",
             "end-zero", "begin-first", "truncated", "declared-zero",
             "declared-short", "declared-max", "declared-large"}) {
@@ -25186,6 +25222,13 @@ int runAssociativeRawCarrierRetention(const std::string& path) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--header-section-bounds") {
+        TestContext focused;
+        testHeaderSectionBounds(focused);
+        std::cout << "HEADER section boundaries and retry: "
+                  << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--r14-render-raw") {
         TestContext focused;
         testR14RenderRawRetention(focused);
