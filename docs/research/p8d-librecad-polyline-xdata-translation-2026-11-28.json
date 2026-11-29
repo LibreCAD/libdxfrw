@@ -197,6 +197,15 @@
       "green": "The combined focused suite passed 651 assertions in 22 cases; log SHA-256 7487a45e355bda34e00cd60deef8505849fe852a913c79bf3c7ea932389e201c. Controls include both rotate overloads, scale, mirror, inside/outside stretch metadata, partial existing behavior, virtual dispatch, exception recovery, clone isolation, unqualified-scale destination refusal and same-filter retry.",
       "readback": "A locally generated 2D SPLINE was written, freshly imported, moved by (5,-1), written as AC1032 ASCII DXF, and freshly reimported. ezdxf 1.4.4 independently audited both drawings without repairs, checked a control point and groups 1011/1012/1041, rejected a wrong displacement and accepted the corrected value; receipt SHA-256 225a54dab854f7a5aaac4d68c1d70c4882c45e2c5f3b6ebc9e12ffdbe678a139. Drawings are scratch-only.",
       "limits": "This does not qualify native interactive edits, other producers, binary DXF, partial SPLINE stretch geometry, shear, grip edits, nested containers, or nonplanar/3D spline output; the existing writer emits XY control coordinates. The guard applies only to the modeled scaling paths."
+    },
+    "ellipseTransform": {
+      "consumerHead": "d65d37ae",
+      "finding": "ELLIPSE move, four rotation overloads, scale and mirror changed geometry but retained the original spatial XDATA. Its inherited full stretch invokes move and needs the selection window applied to positions.",
+      "change": "Reuse the shared copy-on-write XDATA transforms and scale refusal for ELLIPSE, including both origin rotation overloads. Fully contained stretch uses the windowed, virtual-dispatch-preserving move helper; partial stretch retains its existing no-op. Degenerate major axes, singular factors and nonfinite factors retain and guard relevant XDATA.",
+      "red": "The initial selected ELLIPSE test failed 16 of 34 assertions; log SHA-256 e4dabd6fec2aa135318663954add8d3ba2ed4e9dc83d5074fa65929565b4f42a.",
+      "green": "The combined focused suite passed 716 assertions in 25 cases; log SHA-256 d36339e8024917f0e018e5e887b06546a8c4a5d0de9f1ae2316c4ba12bd6260b. Controls cover all four rotation overloads, move, mirror, scale, degenerate/singular guarding, inside/outside full stretch, partial behavior, virtual dispatch and exception recovery, cloning, destination-preserving refusal and retry.",
+      "readback": "A locally generated 2D ELLIPSE was written, freshly imported, moved by (5,-1), written as AC1032 ASCII DXF, and freshly reimported. ezdxf 1.4.4 audited both drawings without repairs, checked center, major axis, ratio and XDATA groups 1011/1012/1041, rejected a wrong displacement and accepted the corrected value; receipt SHA-256 dfd2e9c9a33ef6ff8c8dc7b34d34c138109719d8f7db928e9aec01894796898a. Drawings are scratch-only.",
+      "limits": "No native interactive edits, other producers, binary DXF, ELLIPSE shear, grip edits, nested containers, numerical extremes or 3D profile is qualified. The guard applies only to the modeled scaling paths."
     }
   },
   "limits": [
