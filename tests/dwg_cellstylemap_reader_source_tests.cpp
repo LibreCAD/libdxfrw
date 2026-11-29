@@ -77,7 +77,7 @@ public:
 class DwgCodePageTestAccess {
 public:
     static bool runPair(dwgReader& reader,LegacyPairSink& sink,std::vector<std::uint8_t>& bytes,
-                        std::uint32_t mapOffset,DRW::Version version) {
+                        std::uint32_t mapOffset,DRW::Version version,bool reverseDelivery=false) {
         reader.version=version;reader.decoder.setVersion(version,false);
         auto* cls=new DRW_Class;cls->classNum=508;cls->dwgType=508;cls->entityFlag=0;
         cls->recName="CELLSTYLEMAP";cls->className="AcDbCellStyleMap";reader.classesmap.emplace(508,cls);
@@ -95,6 +95,7 @@ public:
         reader.m_dwgFrameCoverageStatus=DRW_DwgFrameCoverageStatus::InProgress;
         if(!reader.readDwgObjects(sink,&buffer,DwgIntegrityAddressSpace::DecodedBuffer))return false;
         reader.m_dwgFrameCoverageStatus=DRW_DwgFrameCoverageStatus::FinalizedComplete;
+        if(reverseDelivery)std::reverse(reader.m_verifiedTableCandidates.begin(),reader.m_verifiedTableCandidates.end());
         reader.deliverVerifiedTableCandidates(sink);return true;
     }
     static bool run(dwgReader& reader,CellStyleSourceSink& sink,dwgBuffer& b,int mode,
@@ -204,6 +205,9 @@ int main(int argc,char** argv) {
         dict.insert(dict.end(),map.begin(),map.end());LegacyPairSink sink;
         {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)
             ||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu)||sink.pair.matches(0x6cu,0xdcu)||sink.pair.matches(0x6bu,0xdeu))return 32;}
+        sink.pair.reset();sink.stagesOk=true;
+        {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version,true)
+            ||!sink.stagesOk||!sink.pair.matches(0x6bu,0xdcu))return 38;}
         sink.pair.reset();sink.stagesOk=true;sink.wantDictionary=false;
         {dwgReader15 reader(nullptr,nullptr);if(!DwgCodePageTestAccess::runPair(reader,sink,dict,mapOffset,version)||!sink.stagesOk)return 33;}
         sink.wantDictionary=true;sink.wantMap=false;
