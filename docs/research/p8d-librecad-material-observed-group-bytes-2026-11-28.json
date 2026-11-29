@@ -18,17 +18,20 @@
     "bundledCodec": "The changed filter translation unit compiles against the bundled codec on the final source. This is a compile check, not a full bundled integration run."
   },
   "nativeMacosRecheck": {
-    "operation": "An isolated-settings candidate opened the prior generated AC1024 LINE output, saved it as DXF 2010, exited, and reopened the saved file in a fresh process. This rechecks save/reopen after the observed-group change; it does not repeat the earlier Properties edit.",
+    "operation": "An isolated-settings candidate opened the prior generated AC1024 LINE output, saved it as DXF 2010, exited, and reopened the saved file in a fresh process. On retry it changed the LINE Properties width from 0.25 to 0.30 mm, saved, exited, and reopened the edited file in a fresh process; the reopened Properties dialog displayed 0.30 mm.",
     "applicationSha256": "fc8aac75b30497fe7916e4c61208f5d35eca466901e2ada0ec9a37f10d94275e",
     "sharedCodecSha256": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
     "sourceDxfSha256": "19d127fc553534876b10f809fa1b05efb7f3d3e1768fde149832ef39e7642e79",
     "savedDxfSha256": "12fd4024655d9ead74216fd7e0111cf0bdd4588fc62025098abae80d5b9cdfa3",
+    "editedDxfSha256": "d8fc3ab93226610ad9bd3efc547e0da0db304f15bab2cf57a7d4218ce0cb695d",
     "independentReadback": "ezdxf 1.4.5 finds one model-space LINE, endpoints (1,2,0) and (4,6,0), group 370 value 25, ACI 1, RGB 660510, and MATERIAL A1 owned by dictionary A0; audit reports zero errors and fixes.",
-    "processCheck": "The reopened process loaded the selected shared libdxfrw. The app was linked from the candidate objects with the existing test-only settings isolation."
+    "editedReadback": "The same independent reader finds group 370 value 30 with the same geometry, color and MATERIAL ownership, zero audit errors or fixes. The resulting edited bytes match the earlier independently checked edited output hash.",
+    "processCheck": "The reopened process loaded the selected shared libdxfrw. The app was linked from the candidate objects with the existing test-only settings isolation.",
+    "accessibilityCrash": "One preceding attempt crashed while the automation inspected the open width selector. The macOS 27.2.1 crash report SHA-256 a109569e5a694e71408b723a6f05a160bec216e0ac3e616c8d7631eb819979b7 shows EXC_BAD_ACCESS in libqcocoa.dylib QMacAccessibilityElement accessibilitySelectedChildren during accessibility hierarchy retrieval. This local stack does not establish the underlying cause or associate it with the replay change. The successful retry selected and closed the popup before requesting the next accessibility snapshot."
   },
   "limits": [
     "This checks observed group spans in the selected ASCII simple-entity decision; it does not independently prove a complete source inventory, binary profile, all block-child paths or producer semantics.",
-    "The previous native macOS width-edit receipt predates this consumer change; the new recheck covers save/reopen, not a fresh Properties edit. Recheck other affected GUI profiles on the final consumer and codec pair.",
+    "The fresh edit check covers one generated LINE and one width change on macOS. Recheck other affected GUI profiles on the final consumer and codec pair, and investigate the accessibility crash separately if reproducible outside this automation interaction.",
     "No DWG or DXF fixture was committed."
   ]
 }
