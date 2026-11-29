@@ -381,5 +381,17 @@
       "The new test is guarded for older or bundled codecs, which were not rebuilt in this slice.",
       "No generated fixture is committed."
     ]
+  },
+  "consumerDwgReadEvidence20261129": {
+    "consumerCommit": "41babb1c",
+    "codecCommit": "1ef6d6aedd47ec27790a7cbd59c85f8c2c5c4874",
+    "scope": "A bounded write-once receipt retains DWG read success, version, frame coverage, semantic gaps and blocking or incomplete integrity diagnostics; the AC1024 material source check requires eligible same-version evidence. Missing older-codec observations cannot authorize the new path.",
+    "sourceSha256": "b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4",
+    "validation": "macOS ARM64 Release -O0 system-codec focused source, projection and material-opaque run: 125 assertions across four cases. The generated source produces an eligible receipt. Synthetic projection cases cover error and HEADER suffix, template categories, omitted/dropped/saturated reports, incomplete frames, skips, parse failures and version mismatch; write-once/reset and failed-import retry are covered. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "Source graph, complete output disposition, native producer semantics and platform qualification remain separate.",
+      "Codec build used for the system test is 1ef6d6aed; later proxy-object changes were not relinked in this slice.",
+      "No fixture files were committed."
+    ]
   }
 }
