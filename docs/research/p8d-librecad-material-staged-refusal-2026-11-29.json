@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kind": "librecad-dwg-material-staged-refusal",
+  "date": "2026-11-29",
+  "consumerCommit": "e4dde43efa69e6f19f57a979fedff72ab449eeeb",
+  "codecCommit": "cab5ebbeb",
+  "sourceSha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+  "sourceProvenance": "Locally authored generated DWG; no fixture committed.",
+  "selector": "[.dwg-planar-material-source]",
+  "result": {
+    "assertions": 470,
+    "cases": 1,
+    "logSha256": "a02c8c33942ed00d8edaa9d741db26a0fb7366f6b5eb8c001b5066e2a85e9cd8",
+    "observed": "ENTITIES LINE and OBJECTS material, source plot dictionary/placeholder reactors, root, group, and material dictionary checks pass before a deliberately rejecting finalizer. Source corruption and late reactor mutation refuse with destination preservation and corrected/unrelated same-filter retry."
+  },
+  "olderCodecFallback": {
+    "codecCommit": "1d477ab32",
+    "assertions": 459,
+    "cases": 1,
+    "logSha256": "5b2810b019e7128077308cfb439a3bc3711ae1ee81f4d322f9b7115ffb4cc9b6",
+    "observed": "Missing staged LINE API refuses at ENTITIES; destination and retry tests pass."
+  },
+  "compatibility": "Bundled and older-system filter+helper CMake builds, partial 8d4 three-TU and simulated missing-plot-capability two-TU compile checks pass; qmake project generation lists the helper.",
+  "limits": [
+    "The finalizer intentionally rejects publication. This is not whole-drawing closure, native interoperability, or a support claim.",
+    "The test input is local, not an automatic consumer CI fixture.",
+    "The ODA LTYPE_CONTROL producer/specification conflict remains open."
+  ],
+  "next": "Requalify with the final codec revision; automate the generated positive witness; close LTYPE/HEADER and whole-source dispositions before enabling publication."
+}
