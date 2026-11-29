@@ -4,8 +4,10 @@
 #include "intern/dwgbufferw.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgobjectframe.h"
+#include "intern/dwg_ac1024_ltype_control_wire.h"
 #include "intern/dwgwriter24.h"
 #include "drw_entities.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -857,6 +859,73 @@ bool dictionaryFrameRollback() {
       && conflict.nextGeneration() == generation;
 }
 
+bool ltypeControlPhysicalProof() {
+  // Locally generated two adjacent frames; no external drawing fixture.
+  const std::vector<std::uint8_t> expected{
+    0x0e,0x00,0x46,0x0e,0x00,0x41,0x68,0x80,0x90,0x0c,0x08,0x44,0x4c,0x44,0x0c,0x43,0xc0,0x0d,0x9c,
+    0x1d,0x00,0x18,0x0e,0x40,0x43,0xeb,0x48,0x20,0x08,0x42,0x10,0x02,0xc8,0x02,0x10,0x02,0x60,0x02,0x78,0x02,0x18,0x02,0x58,0x00,0x00,0x05,0x18,0x01,0x41,0x05,0x50,0xd5,0xc3};
+  auto bytes = expected;
+  dwgBuffer source(bytes.data(), bytes.size());
+  using namespace dwg_ac1024_ltype_control_wire;
+  Proof proof;
+  const auto inspect = [&] { return dwg_ac1024_ltype_control_wire::inspect(source, DRW::AC1024, 0u, proof); };
+  if (!source.setPosition(1u) || !inspect() || source.getPosition() != 1u
+      || proof.nextOffset != 19u || proof.control.body().size() != 14u) return false;
+  for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021, DRW::AC1027, DRW::AC1032}) {
+    if (dwg_ac1024_ltype_control_wire::inspect(source, version, 0u, proof)
+        || proof.nextOffset != 0u || source.getPosition() != 1u) return false;
+  }
+  const auto seal = [&](std::size_t begin, std::size_t end) {
+    std::uint16_t crc = 0xc0c1u;
+    for (std::size_t i = begin; i < end; ++i) {
+      crc ^= bytes[i];
+      for (unsigned bit = 0; bit < 8u; ++bit)
+        crc = static_cast<std::uint16_t>((crc >> 1u) ^ ((crc & 1u) ? 0xa001u : 0u));
+    }
+    bytes[end] = static_cast<std::uint8_t>(crc);
+    bytes[end + 1u] = static_cast<std::uint8_t>(crc >> 8u);
+  };
+  // Reseal each body change so rejection exercises the individual fields.
+  for (const unsigned bit : {0u, 10u, 22u, 26u, 28u, 30u, 31u, 40u, 41u,
+                             42u, 46u, 50u, 54u, 58u, 62u, 66u, 74u,
+                             78u, 82u, 90u, 94u, 98u, 106u, 111u}) {
+    std::copy(expected.begin(), expected.end(), bytes.begin());
+    bytes[3u + bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit & 7u));
+    seal(0u, 17u);
+    if (inspect() || proof.nextOffset != 0u || source.getPosition() != 1u) return false;
+  }
+  for (const unsigned bit : {0u, 9u, 10u, 22u}) {
+    std::copy(expected.begin(), expected.end(), bytes.begin());
+    bytes[22u + bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit & 7u));
+    seal(19u, 51u);
+    if (inspect()) return false;
+  }
+  std::copy(expected.begin(), expected.end(), bytes.begin()); bytes[17u] ^= 1u;
+  if (inspect()) return false;
+  std::copy(expected.begin(), expected.end(), bytes.begin()); bytes[51u] ^= 1u;
+  if (inspect()) return false;
+  std::copy(expected.begin(), expected.end(), bytes.begin());
+  if (!inspect()) return false;
+  for (std::size_t size = 0u; size < expected.size(); ++size) {
+    dwgBuffer truncated(expected.data(), size);
+    if (dwg_ac1024_ltype_control_wire::inspect(truncated, DRW::AC1024, 0u, proof)
+        || proof.nextOffset != 0u) return false;
+  }
+  // Legacy gap form is independently CRC-sealed but must not gain a ticket.
+  std::vector<std::uint8_t> legacy{0x11,0x00,0x40,0x0e,0x00,0x41,0x68,0x80,0x80,0x00,0x00,0x00,0x40,0x30,0x21,0x11,0x31,0x10,0x31,0x0f,0,0};
+  std::uint16_t crc = 0xc0c1u;
+  for (std::size_t i = 0; i < 20u; ++i) {
+    crc ^= legacy[i];
+    for (unsigned bit = 0; bit < 8u; ++bit)
+      crc = static_cast<std::uint16_t>((crc >> 1u) ^ ((crc & 1u) ? 0xa001u : 0u));
+  }
+  legacy[20] = static_cast<std::uint8_t>(crc); legacy[21] = static_cast<std::uint8_t>(crc >> 8u);
+  legacy.insert(legacy.end(), expected.begin() + 19u, expected.end());
+  dwgBuffer old(legacy.data(), legacy.size());
+  return !dwg_ac1024_ltype_control_wire::inspect(old, DRW::AC1024, 0u, proof)
+      && inspect() && source.getPosition() == 1u;
+}
+
 bool dictionaryFrameAssembly() {
   std::ofstream stream;
   DRW_Header header;
@@ -919,7 +988,7 @@ bool dictionaryFrameAssembly() {
 }
 } // namespace
 int main() {
-  if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()
+  if (!ltypeControlPhysicalProof() || !dictionaryFrameAssembly() || !dictionaryFrameRollback()
       || !entityLinetypeResolution() || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()
       || !blockRecordFrameAssembly()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {

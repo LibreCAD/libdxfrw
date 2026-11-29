@@ -6,6 +6,7 @@
 #include "intern/dwgreader18.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwg_fixed_handles.h"
+#include "intern/dwg_xrecord_verified_source.h"
 #include "intern/drw_textcodec.h"
 #include <algorithm>
 #include <array>
@@ -1280,6 +1281,68 @@ public:
     }
 };
 
+// An internal source-built consumer; this proves publication binding only.
+class LtypeControlCapture final : public LC3CompatCheck, public DwgVerifiedTableCandidateSink {
+public:
+    bool enabled{true};
+    bool failCaptureAllocation{false};
+    bool sawControl{false};
+    bool valid{true};
+    unsigned tickets{0u};
+    DRW_DwgFramePublication publication;
+    bool wantsVerifiedAc1024LTypeControl() const noexcept override {
+        if (enabled && failCaptureAllocation) captureAllocationCountdown = 0;
+        return enabled;
+    }
+    bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override {
+        return handle == DRW::DwgLtypeControlHandle;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle == DRW::DwgLtypeControlHandle) {
+            sawControl = true;
+            publication = value;
+        }
+    }
+    void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
+        ++tickets;
+        valid = valid && sawControl && ticket.kind() == DwgVerifiedTableCandidateKind::LTypeControl
+            && ticket.version() == DRW::AC1024 && ticket.classNumber() == DRW::DwgLTypeControlObjectType
+            && ticket.handle() == publication.m_handle && ticket.offset() == publication.m_sourceOffset
+            && ticket.ordinal() == publication.m_sourceMapOrdinal && ticket.space() == publication.m_sourceOffsetSpace
+            && ticket.frame().offset() == ticket.offset() && ticket.frame().body().size() == 14u
+            && ticket.frame().objectDataBitSize() == 42u && ticket.frame().handleStreamBitSize() == 70u
+            && publication.m_carrier == DRW_DwgFramePublication::Carrier::Control && ticket.batch()
+            && publication.m_controlHandles.size() == 3u
+            && publication.m_controlHandles[0] == DRW::DwgLtypeContinuousHandle
+            && publication.m_controlHandles[1] == DRW::DwgLtypeByLayerHandle
+            && publication.m_controlHandles[2] == DRW::DwgLtypeByBlockHandle;
+    }
+};
+static bool checkLtypeControlCapture(const std::filesystem::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
+    if (bytes.empty()) return false;
+    dwgRW reader(path.string().c_str());
+    LtypeControlCapture capture;
+    capture.enabled = false;
+    if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false) || capture.tickets != 0u) return false;
+    capture.enabled = true;
+    capture.sawControl = false;
+    if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false) || capture.tickets != 1u || !capture.valid) {
+        std::cerr << "LTYPE control ticket missing or invalid: " << capture.tickets << " " << capture.valid << "\n";
+        return false;
+    }
+    capture.failCaptureAllocation = true;
+    captureAllocationFailed = false;
+    if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false)
+        || !captureAllocationFailed || capture.tickets != 1u) return false;
+    capture.failCaptureAllocation = false;
+    if (reader.readBuffer(nullptr, 0u, &capture, false) || capture.tickets != 1u) return false;
+    capture.sawControl = false;
+    return reader.readBuffer(bytes.data(), bytes.size(), &capture, false)
+        && capture.tickets == 2u && capture.valid;
+}
+
 static bool checkPlanarCapture(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
@@ -1713,7 +1776,7 @@ int main(int argc, char** argv) {
         || !reactorAuthor.lineLinetypeUnchanged
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
         || !checkOutput(reactorPath, binaryPath, true, 1u, true)
-        || !checkPlanarCapture(reactorPath)) return 1;
+        || !checkPlanarCapture(reactorPath) || !checkLtypeControlCapture(reactorPath)) return 1;
     if (keep && !std::filesystem::copy_file(reactorPath, scratch / "selected-block-record.dwg", error)) return 1;
     reactorAuthor.lineCount = 17;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)

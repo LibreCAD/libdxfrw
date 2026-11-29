@@ -18,6 +18,7 @@
 #include "drw_reserve.h"
 #include "drw_textcodec.h"
 #include "dwgobjectframe.h"
+#include "dwg_ac1024_ltype_control_wire.h"
 #include "dwg_xrecord_verified_source.h"
 #include "dwg_table_model_ac1018_candidate.h"
 #include "dwgsafety.h"
@@ -8777,16 +8778,20 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
         }
       }
       const auto* tableSink = m_verifiedTableCandidateSink;
+      const bool ac1024LtypeSelected = version == DRW::AC1024 && tableSink
+          && descriptor.controlType == DRW::DwgLTypeControlObjectType
+          && tableSink->wantsVerifiedAc1024LTypeControl()
+          && tableSink->wantsVerifiedTableCandidate(object.handle);
       const bool legacyControlSelected = (version == DRW::AC1012 || version == DRW::AC1014)
           && tableSink && tableSink->wantsVerifiedTableCandidate(object.handle)
           && ((descriptor.controlType == DRW::DwgLTypeControlObjectType
                && tableSink->wantsVerifiedLegacyLTypeResource())
               || (descriptor.controlType == DRW::DwgStyleControlObjectType
                   && tableSink->wantsVerifiedLegacyStyleResource()));
-      if ((version == DRW::AC1018 || legacyControlSelected) &&
+      if ((version == DRW::AC1018 || legacyControlSelected || ac1024LtypeSelected) &&
           (descriptor.controlType == DRW::DwgLTypeControlObjectType ||
            descriptor.controlType == DRW::DwgStyleControlObjectType)) {
-        {
+        try {
           constexpr std::size_t maxBody = 4096u;
           const auto& source = sourceIt->source;
           const bool duplicate = std::any_of(m_verifiedTableCandidates.cbegin(),
@@ -8796,10 +8801,31 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
               });
           dwgBuffer probe = dbuf->forkIndependent();
           DwgObjectFrame frame;
+          dwg_ac1024_ltype_control_wire::Proof ac1024Proof;
+          bool frameValid = false;
+          if (ac1024LtypeSelected) {
+            const std::array<std::uint32_t, 3> expectedSlots{{
+                DRW::DwgLtypeContinuousHandle, DRW::DwgLtypeByLayerHandle,
+                DRW::DwgLtypeByBlockHandle}};
+            frameValid = source.offset == object.loc && object.handle == DRW::DwgLtypeControlHandle
+                && control.handle == object.handle && control.reactorCount() == 0
+                && control.extensionDictionaryFlag() == 0u && control.xDictHandle == DRW::NoHandle
+                && control.orderedHandleSlots.size() == expectedSlots.size()
+                && std::equal(control.orderedHandleSlots.begin(), control.orderedHandleSlots.end(),
+                              expectedSlots.begin())
+                && dwg_ac1024_ltype_control_wire::inspect(*dbuf, version, object.loc, ac1024Proof);
+            const auto following = ObjectMap.find(DRW::DwgLtypeByBlockHandle);
+            frameValid = frameValid && following != ObjectMap.end()
+                && following->second.loc == ac1024Proof.nextOffset;
+          } else {
+            frameValid = frame.readAt(probe, version, object.loc);
+          }
+          if (ac1024LtypeSelected && frameValid)
+            frame = std::move(ac1024Proof.control);
           if (m_verifiedTableCandidateFailed || duplicate
               || m_verifiedTableCandidates.size() >= maxVerifiedTableCandidateCount
               || m_verifiedTableCandidateBytes > maxBody
-              || !frame.readAt(probe, version, object.loc)
+              || !frameValid
               || frame.body().size() > maxBody
               || (legacyControlSelected && frame.body().size() > maxBody - m_verifiedTableCandidateBytes)) {
             m_verifiedTableCandidates.clear();
@@ -8826,6 +8852,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
               m_verifiedTableCandidateFailed = true;
             }
           }
+        } catch (...) {
+          if (!ac1024LtypeSelected) throw;
+          // This AC1024 source observation is optional; never fail the
+          // ordinary TABLES import because its advisory capture failed.
+          m_verifiedTableCandidates.clear();
+          m_verifiedTableCandidateBytes = 0u;
+          m_verifiedTableCandidateFailed = true;
         }
       }
     } catch (...) {

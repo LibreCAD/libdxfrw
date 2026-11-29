@@ -118,6 +118,9 @@ public:
     virtual bool wantsVerifiedLegacyStyleXRecord() const noexcept {return false;}
     virtual bool wantsVerifiedLegacyStyleResource() const noexcept {return false;}
     virtual bool wantsVerifiedLegacyLTypeResource() const noexcept {return false;}
+    // Private opt-in for the narrow generated AC1024 LTYPE_CONTROL frame;
+    // this is physical evidence, not a semantic or output capability.
+    virtual bool wantsVerifiedAc1024LTypeControl() const noexcept {return false;}
     virtual std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept {return 0u;}
     virtual bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept=0;
     virtual void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket&) noexcept=0;

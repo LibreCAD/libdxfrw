@@ -418,6 +418,7 @@ src/intern/drw_reserve.h
 src/intern/drw_symbol_casefold_data.h
 src/intern/drw_textcodec.cpp
 src/intern/drw_textcodec.h
+src/intern/dwg_ac1024_ltype_control_wire.h
 src/intern/dwg_ac1024_planar_line_wire.h
 src/intern/dwg_ac1024_space_block_wire.h
 src/intern/dwg_cellstylemap_ac1018_candidate.cpp
@@ -1476,6 +1477,7 @@ tools/research/p6_ac1032_tablecontent_byte_span.py
 tools/research/p6_ac1032_tablecontent_graph_capture.cpp
 tools/research/p6a_imagedef_witness.cs
 tools/research/p6a_imagedef_witness.csproj
+tools/research/p8d_ac1024_ltype_control_wire_walk.py
 tools/research/p8d_xdata_scale_witness.cs
 tools/research/p8d_xdata_scale_witness.csproj
 tools/research/package_ac1012_dictionary_witness.py
