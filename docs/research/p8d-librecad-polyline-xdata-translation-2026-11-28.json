@@ -206,6 +206,20 @@
       "green": "The combined focused suite passed 716 assertions in 25 cases; log SHA-256 d36339e8024917f0e018e5e887b06546a8c4a5d0de9f1ae2316c4ba12bd6260b. Controls cover all four rotation overloads, move, mirror, scale, degenerate/singular guarding, inside/outside full stretch, partial behavior, virtual dispatch and exception recovery, cloning, destination-preserving refusal and retry.",
       "readback": "A locally generated 2D ELLIPSE was written, freshly imported, moved by (5,-1), written as AC1032 ASCII DXF, and freshly reimported. ezdxf 1.4.4 audited both drawings without repairs, checked center, major axis, ratio and XDATA groups 1011/1012/1041, rejected a wrong displacement and accepted the corrected value; receipt SHA-256 dfd2e9c9a33ef6ff8c8dc7b34d34c138109719d8f7db928e9aec01894796898a. Drawings are scratch-only.",
       "limits": "No native interactive edits, other producers, binary DXF, ELLIPSE shear, grip edits, nested containers, numerical extremes or 3D profile is qualified. The guard applies only to the modeled scaling paths."
+    },
+    "privateGeometrySidecarRoles": {
+      "consumerHead": "f2f7d455",
+      "finding": "Private typed-geometry sidecars use XDATA-shaped codes for different meanings: POINT/CIRCLE/ARC group 1011 can be a normal, POINT 1041 is an axis angle, and SOLID/TRACE/3DFACE groups 1010\u20131013 are four positions. Applying application-XDATA rules corrupted normals or left source corners stale.",
+      "authority": [
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-747865D5-51F0-45F2-BEFE-9572DBC5B151.htm",
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E0C5F04E-D0C5-48F5-AC09-32733E8848F2.htm"
+      ],
+      "change": "A shared marker classification used by the filter and transform helpers distinguishes application XDATA, plane fields, four world-position corners and unqualified RAY/XLINE projections. Plane metadata is left intact for planar XY translation; unqualified plane edits and RAY/XLINE edits mark the entity for destination-preserving refusal. Four corners transform as positions. Nested 1001 strings inside XDATA braces are not treated as new application markers. A throwing stretch restores the prior sidecar and guard state.",
+      "red": "The initial role test failed 12 of 17 assertions; log SHA-256 f3cfbe3e36e25cf7415fcc76b538634bf20da4c3dadca3296bbe4bb83990a1c3.",
+      "green": "The combined focused run passed 856 assertions in 27 cases; log SHA-256 e3e4e8a90b13cb1d6d8e57fefeab1c87118ac403f5a9d07b7a1f3ed3c07a9417. Controls include nested markers, application groups before and after private groups, all four corner roles under move/rotate/scale/mirror, partial 3DFACE stretch, normal preservation, unqualified refusal, exception rollback and same-filter retry.",
+      "bundled": "The changed shared entity, SPLINE, ELLIPSE and filter objects compile against the bundled codec; compile log SHA-256 c6decfb19471b9eefea667189e6367c3cce10b283437f5fded49f0bac952e097. This is a targeted compile, not a bundled full build or test suite.",
+      "readback": "Scratch-only generated ASCII DXF before/after XY translation: negative-axial-normal CIRCLE, planar elevated SOLID, and tilted 3DFACE with edge flags 5. Fresh filter import and ezdxf 1.4.4 readback agree on the tested normal, center, all corners, elevations and flags with no audit repairs; receipt SHA-256 538ac45a62892c33790fb07f3b8a85ad0534e7ba7a3dc2de0cd4e3c1e727d9e9.",
+      "limits": "No native editing, DWG output, binary DXF, broad 3D geometry or transformed plane semantics are established. Plane rotation/scale/mirror, vertical plane movement and projected RAY/XLINE edits remain guarded. TEXT and MTEXT private OCS sidecars use their own group roles and need separate handling before these helpers can safely be wired to those entities."
     }
   },
   "limits": [
