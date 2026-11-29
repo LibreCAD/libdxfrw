@@ -6037,11 +6037,18 @@ void testFileLevelViewportHandlesSectionModern(TestContext& t) {
                   return left.second < right.second;
               });
     bool allFramesBounded = !framesByOffset.empty();
+    bool sawUnalignedHandleBits = false;
     std::string frameFailureReason = allFramesBounded
         ? std::string() : "empty emitted map";
     std::uint64_t priorFrameEnd = 0u;
-    std::unordered_map<std::uint32_t, std::size_t> frameBodySizes;
-    frameBodySizes.reserve(framesByOffset.size());
+    std::unordered_map<std::uint32_t, std::uint64_t> frameDataBitSizes;
+    frameDataBitSizes.reserve(framesByOffset.size());
+    const auto validHandleBits = [](std::int32_t bodySize, std::uint64_t bits) {
+        return bodySize > 0 && bits <= static_cast<std::uint64_t>(bodySize) * 8u;
+    };
+    t.expect(validHandleBits(9, 20u) && validHandleBits(9, 72u)
+                 && !validHandleBits(9, 73u) && !validHandleBits(0, 0u),
+             "AC1024 frame bounds accept unaligned handles but reject handle-bit overruns");
     for (const auto& entry : framesByOffset) {
         if (entry.second >= objectsSize || entry.second < priorFrameEnd) {
             allFramesBounded = false;
@@ -6057,11 +6064,9 @@ void testFileLevelViewportHandlesSectionModern(TestContext& t) {
         const std::uint64_t sizePrefix = framePrefix.getPosition();
         const std::uint64_t handleBits = framePrefix.getUModularChar();
         const std::uint64_t prefixSize = framePrefix.getPosition();
-        const std::uint64_t handleBytes = (handleBits + 7u) / 8u;
         if (!framePrefix.isGood() || bodySizeSigned <= 0 || prefixSize == 0u
             || prefixSize > bytesRemaining
-            || handleBits % 8u != 0u
-            || handleBytes > static_cast<std::uint64_t>(bodySizeSigned)
+            || !validHandleBits(bodySizeSigned, handleBits)
             || bytesRemaining - prefixSize < 2u
             || static_cast<std::uint64_t>(bodySizeSigned)
                 > bytesRemaining - prefixSize - 2u) {
@@ -6075,6 +6080,7 @@ void testFileLevelViewportHandlesSectionModern(TestContext& t) {
                 + std::to_string(bytesRemaining);
             break;
         }
+        sawUnalignedHandleBits = sawUnalignedHandleBits || handleBits % 8u != 0u;
         const std::uint64_t checksumOffset = entry.second + prefixSize
             + static_cast<std::uint64_t>(bodySizeSigned);
         dwgBuffer storedFrameCrcReader(
@@ -6097,12 +6103,14 @@ void testFileLevelViewportHandlesSectionModern(TestContext& t) {
             break;
         }
         priorFrameEnd = checksumOffset + 2u;
-        frameBodySizes.emplace(
-            entry.second, static_cast<std::size_t>(bodySizeSigned - handleBytes));
+        frameDataBitSizes.emplace(
+            entry.second, static_cast<std::uint64_t>(bodySizeSigned) * 8u - handleBits);
     }
     t.expect(allFramesBounded,
              "every AC1024 HANDLES offset lands on a bounded, nonoverlapping, CRC-valid OBJECTS frame ("
                  + frameFailureReason + ")");
+    t.expect(sawUnalignedHandleBits,
+             "generated AC1024 OBJECTS include a frame with an unaligned handle stream");
 
     bool receiptsCloseToFrames = frameReceipts.size() == generatedViewportCount
         && viewportFrames.size() == generatedViewportCount;
@@ -6114,20 +6122,19 @@ void testFileLevelViewportHandlesSectionModern(TestContext& t) {
         const auto relativeOffset = emitted.second >= objectBaseOffset
             ? emitted.second - objectBaseOffset
             : std::numeric_limits<std::uint32_t>::max();
-        const auto body = frameBodySizes.find(relativeOffset);
+        const auto body = frameDataBitSizes.find(relativeOffset);
         receiptsCloseToFrames = receipt.valid && receipt.generation != 0u
             && receipt.objectHandle == emitted.first
             && emitted.first == firstViewportHandle + index
-            && body != frameBodySizes.end()
-            && receipt.dataBitSize
-                == static_cast<std::uint64_t>(body->second) * 8u;
+            && body != frameDataBitSizes.end()
+            && receipt.dataBitSize == body->second;
         if (!receiptsCloseToFrames) {
             receiptFailureReason = "receipt index=" + std::to_string(index)
                 + " handle=" + std::to_string(emitted.first)
                 + " offset=" + std::to_string(relativeOffset)
                 + " dataBits=" + std::to_string(receipt.dataBitSize)
-                + " frameBodyBytes="
-                + (body == frameBodySizes.end()
+                + " frameDataBits="
+                + (body == frameDataBitSizes.end()
                     ? std::string("missing")
                     : std::to_string(body->second));
             break;
