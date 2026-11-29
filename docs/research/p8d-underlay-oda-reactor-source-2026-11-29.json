@@ -1,0 +1,22 @@
+{
+  "scope": "Locally authored PDF-underlay DXF converted to AC1024 DWG and back by installed ODA File Converter; selected source graph only",
+  "supportClaimEffect": "none",
+  "scratchInputs": {
+    "sourceDxfSha256": "aa6f4723ca2928cc4335394efc55d6bfec38590ff0212aa0e9c8a6101d5e11a7",
+    "odaDwgSha256": "7089f3431c8b79fe9bd2d0e47b880401d5042ecd7b0c30099ff0817ae60ed9e3",
+    "odaReturnedDxfSha256": "947076b42f658d2105276a740d73989769b6b09565320f5076bd399b67189456"
+  },
+  "observations": [
+    "LibreCAD candidate 5c332d22 imported the AC1024 DWG and received one typed UNDERLAY and one typed definition among 43 dictionaries. Definition 8B belongs to dictionary 8A, which is rooted at A under ACAD_PDFDEFINITIONS; it reports two reactors, path local-reference.pdf and sheet 1.",
+    "LibreDWG JSON independently reports dictionary 8A -> 8B and definition 8B owner 8A with soft-pointer reactors 8A and 8C; it leaves the entity as UNKNOWN_ENT. JSON SHA-256 1f8e4b6e416bef27b1bfc6a944a321c4a7ca01fc46355188.",
+    "ODA returned DXF physically contains PDFREFERENCE 8C pointing to definition 8B; definition 8B has ACAD_REACTORS 8A and 8C and owner 8A. ezdxf did not classify that producer-specific PDFREFERENCE as PDFUNDERLAY; do not treat its zero-query result as absence.",
+    "The consumer refused full DXF export; the cause was not isolated to a single guard. The reactor-bearing definition is independently outside the current typed-underlay preflight, and three MATERIAL objects were exposed as raw-only. The strict CLI independently refused because of unclaimed AC1024 HEADER bytes."
+  ],
+  "probeLogSha256": "5e5598ae2cd938fd36360ab828c432d1c5959ed276e0d0193c7f2274eb8c1faa",
+  "cliLogSha256": "9137aa908f2f1cd99fdc69ad7b15e96c15887c425e39ed028b968386cad9db36",
+  "next": "Add bounded staged definition-reactor inspection and role/identity remapping; accept a reactor profile only when the owner and referenced underlay entities are proven, with wrong/missing/duplicate target, destination-preserving failure and retry controls and independent output readback. Separately qualify the raw-only MATERIAL graph and HEADER suffix before full-file support.",
+  "limits": [
+    "Peer conversion and agreement do not prove native underlay rendering, editing or all source spans.",
+    "No external or generated drawing is committed."
+  ]
+}
