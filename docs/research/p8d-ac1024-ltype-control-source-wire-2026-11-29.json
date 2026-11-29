@@ -194,23 +194,85 @@
     "peer_disagreement": "LibreDWG 0.14 labels the first final handle byblock and the second bylayer in both traces, but separately labels the LTYPE records at 0x10 BYLAYER and 0x0F BYBLOCK. ODA specification orders BYLAYER then BYBLOCK and is the local authority; ODA resave retained this byte order, which does not by itself establish ODA internal semantic assignment."
   },
   "prospective_writer_frame": {
-    "status": "PREDICTED_NOT_YET_GENERATED_OR_QUALIFIED",
+    "status": "GENERATED_AND_PEER_READ_BOUNDED_PROFILE_ONLY",
     "body_hex": "0e00416880900c08444c440c43c0",
     "body_bytes": 14,
     "data_end_bit": 42,
     "handle_and_padding_bits": 70,
-    "method": "Preserve original generated first 42 bits (including no-string flag); merge original 64-bit handle stream immediately afterward; append six zero padding bits. Verify actual frame and independent peer before use."
+    "method": "Preserve the original generated first 42 bits including the already-present no-string flag, merge the original 64-bit handle stream, and append six terminal zero padding bits. Fixed-byte and transaction controls pass; the independent LibreDWG readback and ODA audit-off resave below remain bounded observations."
   },
   "limits": [
     "The generated frame has 30 unexplained zeros before its no-string bit. The ODA frame lacks this gap but also omits the generated explicit null extension dictionary slot; it is not a byte-matched producer control.",
     "ODA conversion used audit off; resaving does not prove native application behavior or the semantics of omitted source bits. Do not promote full source support for the gap-bearing frame.",
     "The captured frame excludes file/page checksums; source capture and the independent trace supply frame CRC evidence. Whole-file graph, output dispositions, GUI and target readback remain separate.",
     "The two examples are not the same drawing before and after conversion. Compare only the bounded control fields and stated slots.",
-    "The observed count 1 uses the same 10-bit encoding as BS and BL, so these witnesses do not independently discriminate the count type; ODA v5.4.1 specifies BL, whereas the LibreDWG trace labels it BS."
+    "The observed count 1 uses the same 10-bit encoding as BS and BL, so these witnesses do not independently discriminate the count type; ODA v5.4.1 specifies BL, whereas the LibreDWG trace labels it BS.",
+    "The corrected material-graph input and its ODA audit-off resave establish a successful bounded peer read, not native application behavior, ODA internal slot meanings, or full-file semantic identity. A separate generated default-graph input was refused as requiring recovery."
   ],
   "next_steps": [
-    "Constrain an AC1024 writer path to the exact 42-bit body plus five 64-bit handle tokens, retaining the already-written no-string bit. Reuse protected-frame transaction and preserve all other version/shape behavior.",
-    "Test role, target, count, type, source version and all bit near misses; allocation, collision, late-frame failure, destination rollback and retry. Independently inspect the newly generated predicted shape.",
-    "Retain strict refusal for generated gap-bearing frames; separately assess the ODA/LibreDWG standard-slot label disagreement and prove source/output graph closure."
-  ]
+    "Retain strict refusal for generated gap-bearing frames; separately assess the ODA/LibreDWG standard-slot label disagreement and prove source/output graph closure.",
+    "Keep ODA/LibreDWG standard-slot semantics and full graph/native output qualification separate; investigate the additional object framing failures in the refused default-graph drawing."
+  ],
+  "new_writer_qualification": {
+    "scope": "Selected AC1024 LTYPE_CONTROL framing only; no general DWG support or whole-file semantic identity claim.",
+    "implementation": "The exact 42-bit preamble and 64-bit role/target shape is merged at the existing no-string bit. Other versions and nonmatching shapes retain the old path; both control-emitter overloads checkpoint and roll back failures.",
+    "local_test": {
+      "build_dir": "/private/tmp/libdxfrw-planar-capture-20261129",
+      "ctests": [
+        "libdxfrw_dwg_ac1024_material_wire",
+        "libdxfrw_dwg_ac1024_layer_source_binding",
+        "libdxfrw_dwg_ltype_multiversion_count"
+      ],
+      "result": "3/3 passed; fixed-body, 19 near-miss controls, both checkpoint overloads, allocation and collision rollback, full facade late failure, destination sentinel and corrected retry."
+    },
+    "independent_reader": {
+      "tool": "GNU LibreDWG dwgread 0.14 -v4 -O JSON",
+      "binary_sha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+      "generated_file": "/private/tmp/ltype-canonical-witness-20261129/layer-binding-845128553895583/generated.dwg",
+      "generated_sha256": "bf1b2cae6ecbe81231ad1339e60f69e0fb1d86ec5a119c22bdcb22b99922a405",
+      "trace": "/private/tmp/ltype-canonical-peer-20261129.trace",
+      "trace_sha256": "c7a25032b804cbcf5cbfc5b393da8a0fdd1ece4d517aecd9c6a3401e05ee95ec",
+      "json_sha256": "d61cf3b00213a4f3c28a8bf4b0f5cd375d5d062f59e39eb9e810579784ac5723",
+      "exit_code": 0,
+      "control_observation": "14-byte body, data end 42, 70 handle/padding bits, existing typed-null xdict, physical tokens 4.0.0 / 3.0.0 / 2.1.11 / 3.1.10 / 3.1.0F, six zero pad bits, CRC 9C0D verified, subsequent records decoded."
+    },
+    "oda_runtime": {
+      "image": "libdxfrw-p6h-oda-linux-runtime:20261118, linux/amd64 emulated on macOS ARM64",
+      "network": "none",
+      "runtime_mount": "/private/tmp/ac1012-linux-oda-20261125/runtime mounted read-only at /oda",
+      "binary": "/oda/usr/bin/ODAFileConverter_27.10.0.0/ODAFileConverter",
+      "binary_sha256": "bda7c79a901be17d4e0a76ea6e9dfddb24b83601e98cf41d66c158a9c428ca24",
+      "command": "Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp; DISPLAY=:99 ODAFileConverter /io/in /io/out ACAD2010 DWG 0 0 <filename>",
+      "audit": "off"
+    },
+    "oda_failed_first_drawing": {
+      "input": "/private/tmp/ltype-canonical-oda-20261129/in/source.dwg",
+      "input_sha256": "bf1b2cae6ecbe81231ad1339e60f69e0fb1d86ec5a119c22bdcb22b99922a405",
+      "process_exit_code": 0,
+      "output_dwg": "not produced",
+      "error_file": "/private/tmp/ltype-canonical-oda-20261129/out/source.dwg.err",
+      "error_sha256": "aba61e18768e977b0042c652c8dabbba862e8700942c52ad193dd4e4a259c194",
+      "observation": "ODA reports improperly read dictionary C, text-style record 13, block/layer/text-style/view/UCS/viewport/regapp/dimstyle tables, block-begin 1B and 1D, block records 17 and 18, and layer 12; readFile reports the drawing requires recovery. LTYPE_CONTROL is not listed, which does not prove it was accepted."
+    },
+    "oda_successful_material_pair": {
+      "input": "/private/tmp/ltype-canonical-oda-20261129/in/single-layer.dwg",
+      "input_sha256": "98e4ffc4ec4ab3dbdf54fd650eb169fab2312a71d2b549c5c492e80122d8da88",
+      "output": "/private/tmp/ltype-canonical-oda-20261129/out/single-layer.dwg",
+      "output_sha256": "360ac33d54cc10eb52f47499368649c32ec846416752b406ff5b67e1963088a4",
+      "process_exit_code": 0,
+      "error_file": "none observed",
+      "peer_input_trace": "/private/tmp/ltype-canonical-single-source-20261129.trace",
+      "peer_input_trace_sha256": "03e3f34cdd06d868ade945d9ced2774edba3c5e5adaf906112cc8c3f644b29b3",
+      "peer_output_trace": "/private/tmp/ltype-canonical-single-oda-20261129.trace",
+      "peer_output_trace_sha256": "169e5ebe43144ac68d0512b0f9985430ea516afbd491ccc9643ce7381987b252",
+      "peer_input_json_sha256": "fa864bb42b1ec958040c784c52865a75296589710fe5903bbf4b0ab9d57363dd",
+      "peer_output_json_sha256": "bc04f8ec6e7bedd1782bb253f1083d2d8271865d4d68c15f70f6bbc9b6eecc16",
+      "peer_exit_codes": [
+        0,
+        0
+      ],
+      "control_comparison": "Both have data-end bit 42 and token sequence owner 4.0.0, counted 2.1.11, then 3.1.10 and 3.1.0F. Input is 14 bytes with explicit typed-null xdict 3.0.0, CRC 9C0D; ODA output is 13 bytes with xdict marked missing, CRC A5D4. Both have six terminal zero pad bits and decoded subsequent records. ODA made additional drawing changes; no whole-file semantic identity asserted."
+    },
+    "semantic_limit": "ODA \u00a720.4.57 specifies BYLAYER then BYBLOCK, while LibreDWG 0.14 labels the same final physical slots BYBLOCK then BYLAYER. The ODA resave retains physical token order but does not expose ODA internal slot meanings, so the disagreement remains unresolved."
+  }
 }

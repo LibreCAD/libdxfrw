@@ -42,6 +42,9 @@ public:
   static void armAfterSelectedPlanarLineFrame(dwgWriter15& writer) {
     writer.setWriteFailurePointForTest(dwgWriter15::kAfterSelectedPlanarLineFrame);
   }
+  static void armAfterSelectedLtypeControlFrame(dwgWriter15& writer) {
+    writer.setWriteFailurePointForTest(dwgWriter15::kAfterSelectedLtypeControlFrame);
+  }
   static bool consumed(const dwgWriter15& writer) {
     return writer.m_writeFailurePointForTest == 0u;
   }
@@ -230,6 +233,61 @@ public:
     return !objectWriteFailed();
   }
 
+  bool emitObservedLtypeControl(unsigned nearMiss = 0u, bool failAfterFrame = false,
+                                long failAllocation = -1) {
+    std::array<std::uint8_t, 6> body{{0x0e,0x00,0x41,0x68,0x80,0x80}};
+    std::vector<std::uint8_t> handles{0x40,0x30,0x21,0x11,0x31,0x10,0x31,0x0f};
+    const auto flipBody = [&](unsigned bit) { body[bit / 8u] ^= 0x80u >> (bit % 8u); };
+    switch (nearMiss) {
+    case 1u: flipBody(2u); break;   // type
+    case 2u: flipBody(18u); break;  // self
+    case 3u: flipBody(26u); break;  // EED
+    case 4u: flipBody(28u); break;  // reactors
+    case 5u: flipBody(30u); break;  // xdict flag
+    case 6u: flipBody(40u); break;  // count
+    case 7u: flipBody(41u); break;  // no-string flag
+    case 8u: handles[0] ^= 0x10u; break; // owner role
+    case 9u: handles[1] ^= 0x10u; break; // xdict role
+    case 10u: handles[2] ^= 0x10u; break; // counted role
+    case 11u: handles[3] ^= 0x01u; break; // counted target
+    case 12u: handles[4] ^= 0x10u; break; // BYLAYER role
+    case 13u: handles[5] ^= 0x01u; break; // BYLAYER target
+    case 14u: handles[6] ^= 0x10u; break; // BYBLOCK role
+    case 15u: handles[7] ^= 0x01u; break; // BYBLOCK target
+    case 16u: handles[2] = 0x22u; handles.insert(handles.begin() + 3, 0u); break;
+    default: break;
+    }
+    beginObject(nearMiss == 19u ? DRW::DwgViewControlHandle : DRW::DwgLtypeControlHandle);
+    for (unsigned bit = 0; bit < 42u; ++bit)
+      m_objectBody.putBit((body[bit / 8u] >> (7u - bit % 8u)) & 1u);
+    if (nearMiss == 17u) m_objectStrings.putBit(1u);
+    if (nearMiss == 18u) m_objectBody.putBit(0u);
+    m_objectHandles.putBytes(handles.data(), handles.size());
+    if (failAfterFrame)
+      DwgBlockRecordXrefWireTestAccess::armAfterSelectedLtypeControlFrame(*this);
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    finishObject();
+    allocationCountdown = -1;
+    return !objectWriteFailed();
+  }
+
+  bool emitSelectedControl(bool initializer, bool injectFailure, long failAllocation = -1) {
+    if (injectFailure)
+      DwgBlockRecordXrefWireTestAccess::armAfterSelectedLtypeControlFrame(*this);
+    const std::vector<std::uint32_t> children{
+      DRW::DwgLtypeContinuousHandle, DRW::DwgLtypeByLayerHandle, DRW::DwgLtypeByBlockHandle};
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    const bool emitted = initializer
+      ? emitControlObject(DRW::DwgLTypeControlObjectType, DRW::DwgLtypeControlHandle, 1u,
+                          {DRW::DwgLtypeContinuousHandle, DRW::DwgLtypeByLayerHandle,
+                           DRW::DwgLtypeByBlockHandle})
+      : emitControlObject(DRW::DwgLTypeControlObjectType, DRW::DwgLtypeControlHandle, 1u, children);
+    allocationCountdown = -1;
+    return emitted;
+  }
+
   std::size_t objectCount() const { return m_objectMap.size(); }
   std::uint64_t nextGeneration() const { return m_nextDwgObjectFrameGeneration; }
   bool hasEmitted(std::uint32_t handle) const {
@@ -239,13 +297,113 @@ public:
     DRW::DwgObjectFrameReceipt receipt;
     return getLastDwgObjectFrame(receipt);
   }
+  bool receiptPointsTo(std::uint32_t handle) const {
+    DRW::DwgObjectFrameReceipt receipt;
+    return getLastDwgObjectFrame(receipt) && receipt.objectHandle == handle;
+  }
   void reserveClassHandle(std::uint32_t handle) {
     m_dwgClassInstanceHandleOwners.emplace(handle, 500u);
   }
   bool hasReservedClassHandle(std::uint32_t handle) const {
     return m_dwgClassInstanceHandleOwners.count(handle) != 0u;
   }
+  bool hasControl(std::uint32_t handle) const {
+    return m_emittedDwgTableControlHandles.count(handle) != 0u;
+  }
 };
+
+bool ltypeControlFrameAssembly() {
+  struct Trace {
+    int stage{0};
+    unsigned index{0};
+    bool success{false};
+    ~Trace() { if (!success) std::cerr << "LTYPE control stage=" << stage << " index=" << index << '\n'; }
+  } trace;
+  std::ofstream stream;
+  DRW_Header header;
+  DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+  trace.stage = 1;
+  if (!writer.emitObservedLtypeControl()) return false;
+  const auto followingOffset = writer.buffer().size();
+  if (!writer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  dwgBuffer bytes(writer.buffer().data(), writer.buffer().size());
+  DwgObjectFrame control, following;
+  // ODA §20.4.57 assigns the last two roles in BYLAYER/BYBLOCK order.
+  // LibreDWG 0.14 labels the same physical slots in the opposite order.
+  static const std::vector<std::uint8_t> expected{
+    0x0e,0x00,0x41,0x68,0x80,0x90,0x0c,0x08,0x44,0x4c,0x44,0x0c,0x43,0xc0};
+  trace.stage = 2;
+  if (!control.readAt(bytes, DRW::AC1024, 0u) || control.body() != expected ||
+      control.handleStreamBitSize() != 70u ||
+      !following.readAt(bytes, DRW::AC1024, followingOffset)) return false;
+  for (unsigned nearMiss = 1u; nearMiss <= 19u; ++nearMiss) {
+    trace.stage = 3; trace.index = nearMiss;
+    DictionaryFrameWriter other(&stream, &header, DRW::AC1024);
+    if (!other.emitObservedLtypeControl(nearMiss)) return false;
+    dwgBuffer oldBytes(other.buffer().data(), other.buffer().size());
+    DwgObjectFrame oldFrame;
+    if (!oldFrame.readAt(oldBytes, DRW::AC1024, 0u) ||
+        oldFrame.body().size() != (nearMiss == 16u ? 18u : nearMiss == 17u ? 16u : 17u) ||
+        oldFrame.handleStreamBitSize() != (nearMiss == 16u ? 72u : 64u)) return false;
+  }
+  DictionaryFrameWriter newer(&stream, &header, DRW::AC1027);
+  trace.stage = 4;
+  if (!newer.emitObservedLtypeControl()) return false;
+  dwgBuffer newerBytes(newer.buffer().data(), newer.buffer().size());
+  DwgObjectFrame newerFrame;
+  if (!newerFrame.readAt(newerBytes, DRW::AC1027, 0u) ||
+      newerFrame.body().size() != 17u || newerFrame.handleStreamBitSize() != 64u) return false;
+  for (const bool initializer : {false, true}) {
+    trace.stage = 5; trace.index = initializer ? 1u : 0u;
+    DictionaryFrameWriter injected(&stream, &header, DRW::AC1024);
+    if (!injected.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto before = injected.buffer();
+    const auto generation = injected.nextGeneration();
+    if (injected.emitSelectedControl(initializer, true) ||
+        !DwgBlockRecordXrefWireTestAccess::consumed(injected) ||
+        injected.buffer() != before || injected.objectCount() != 1u ||
+        !injected.hasEmitted(0x44u) || injected.hasEmitted(DRW::DwgLtypeControlHandle) ||
+        injected.hasControl(DRW::DwgLtypeControlHandle) ||
+        injected.receiptValid() || injected.nextGeneration() != generation) return false;
+    unsigned failures = 0u;
+    bool completed = false;
+    for (long offset = 0; offset < 256; ++offset) {
+      trace.stage = 6; trace.index = static_cast<unsigned>(offset);
+      DictionaryFrameWriter candidate(&stream, &header, DRW::AC1024);
+      if (!candidate.emit(0x44u, 0x34u, 1u, 4u)) return false;
+      const auto snapshot = candidate.buffer();
+      const auto beforeGeneration = candidate.nextGeneration();
+      const bool emitted = candidate.emitSelectedControl(initializer, false, offset);
+      const bool triggered = allocationTriggered;
+      allocationCountdown = -1;
+      if (!triggered) {
+        completed = emitted && candidate.objectCount() == 2u &&
+            candidate.hasEmitted(DRW::DwgLtypeControlHandle) &&
+            candidate.hasControl(DRW::DwgLtypeControlHandle) && candidate.receiptValid();
+        break;
+      }
+      ++failures;
+      if (emitted || candidate.buffer() != snapshot || candidate.objectCount() != 1u ||
+          !candidate.hasEmitted(0x44u) || candidate.hasEmitted(DRW::DwgLtypeControlHandle) ||
+          candidate.hasControl(DRW::DwgLtypeControlHandle) ||
+          (candidate.receiptValid() && !candidate.receiptPointsTo(0x44u)) ||
+          candidate.nextGeneration() != beforeGeneration) return false;
+    }
+    if (!completed || failures == 0u) return false;
+  }
+  DictionaryFrameWriter conflict(&stream, &header, DRW::AC1024);
+  trace.stage = 7;
+  if (!conflict.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto prior = conflict.buffer();
+  const auto generation = conflict.nextGeneration();
+  conflict.reserveClassHandle(DRW::DwgLtypeControlHandle);
+  trace.success = !conflict.emitObservedLtypeControl() && conflict.buffer() == prior &&
+      conflict.objectCount() == 1u && conflict.hasEmitted(0x44u) &&
+      !conflict.hasEmitted(DRW::DwgLtypeControlHandle) &&
+      conflict.hasReservedClassHandle(DRW::DwgLtypeControlHandle) &&
+      !conflict.receiptValid() && conflict.nextGeneration() == generation;
+  return trace.success;
+}
 
 bool planarLineFrameAssembly() {
   std::ofstream stream;
@@ -448,7 +606,7 @@ bool dictionaryFrameAssembly() {
 } // namespace
 int main() {
   if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()
-      || !planarLineFrameAssembly()) return 1;
+      || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {
     DRW_Material typedMaterial;
     const auto m = material(version, typedMaterial);

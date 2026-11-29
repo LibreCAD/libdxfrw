@@ -48,6 +48,10 @@ public:
         writer.setDwgWriteFailurePointForTest(
             dwgRW::DwgWriteFailurePoint::AfterSelectedPlanarLineFrame);
     }
+    static void armAfterSelectedLtypeControlFrame(dwgRW& writer) {
+        writer.setDwgWriteFailurePointForTest(
+            dwgRW::DwgWriteFailurePoint::AfterSelectedLtypeControlFrame);
+    }
 };
 
 class DwgBlockOwnershipTestAccess {
@@ -328,6 +332,7 @@ public:
     }
     bool failAfterEmptyGroupFrame{false};
     bool failAfterPlanarLineFrame{false};
+    bool failAfterLtypeControlFrame{false};
     int lineCount{1};
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
@@ -355,6 +360,8 @@ public:
         if (autoPlot_ && header_ != nullptr) header_->addStr("$CMATERIAL", DRW::toHexStr(global), 347);
     }
     void writeDwgClasses() override {
+        if (failAfterLtypeControlFrame)
+            DwgWriteFailureTestAccess::armAfterSelectedLtypeControlFrame(output_);
         if (!material_) return;
         if (autoPlot_) { registered_ = true; return; }
         plotDictionary_ = DRW_DictionaryWithDefault{};
@@ -1316,6 +1323,13 @@ int main(int argc, char** argv) {
     dwgRW writer(path.string().c_str());
     BindingAuthor author(writer);
     const std::string sentinel = "preserve empty-group destination\n";
+    { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << sentinel; }
+    author.failAfterLtypeControlFrame = true;
+    if (writer.write(&author, DRW::AC1024, false)) return 1;
+    { std::ifstream f(path, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(f), {}) != sentinel) return 1; }
+    author.failAfterLtypeControlFrame = false;
+    if (!writer.write(&author, DRW::AC1024, false) || !checkFile(path, false)) return 1;
     { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << sentinel; }
     author.failAfterEmptyGroupFrame = true;
     if (writer.write(&author, DRW::AC1024, false)) return 1;

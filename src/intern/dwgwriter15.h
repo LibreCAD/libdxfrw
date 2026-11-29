@@ -380,11 +380,9 @@ protected:
     /// the offset-handle entries that get walked by the reader's
     /// `for (int i=0; i<numEntries; i++)` loop after the +2 phantom
     /// adjustment — so for LTYPE_CONTROL with a real CONTINUOUS entry
-    /// you pass numEntries=1 and childHandles={BYBLOCK, BYLAYER,
-    /// CONTINUOUS} (the +2 phantoms are part of the same offset-handle
-    /// sequence on the wire).  Handles are emitted as absolute soft
-    /// ownership references (code 2) so the reader's `getOffsetHandle`
-    /// returns them as-is.
+    /// you pass numEntries=1 and childHandles={CONTINUOUS, BYLAYER,
+    /// BYBLOCK}. The counted entry is a soft owner; the two final entries
+    /// are hard owners in the ODA §20.4.57 order.
     bool emitControlObject(std::uint16_t oType, std::uint32_t handle, std::uint32_t numEntries,
                            std::initializer_list<std::uint32_t> childHandles);
     bool emitControlObject(std::uint16_t oType, std::uint32_t handle, std::uint32_t numEntries,
@@ -845,6 +843,7 @@ protected:
     static constexpr std::uint8_t kAfterDefaultMaterialDictionary = 6;
     static constexpr std::uint8_t kAfterEmptyGroupFrame = 7;
     static constexpr std::uint8_t kAfterSelectedPlanarLineFrame = 8;
+    static constexpr std::uint8_t kAfterSelectedLtypeControlFrame = 9;
     bool consumeWriteFailurePointForTest(std::uint8_t point) noexcept {
         if (m_writeFailurePointForTest != point)
             return false;

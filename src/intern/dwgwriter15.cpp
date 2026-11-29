@@ -53,6 +53,19 @@ namespace {
 constexpr std::uint32_t kMaxDwgBlockRecordPreviewBytes = 0xA00000u;
 constexpr int kDwgBlockRecordFlagsMask = 0x7Fu;
 
+template <class Range>
+bool selectedAc1024LtypeControl(DRW::Version version, std::uint16_t type,
+                                std::uint32_t handle, std::uint32_t count,
+                                const Range& children) noexcept {
+    const std::array<std::uint32_t, 3> expected{{
+        DRW::DwgLtypeContinuousHandle, DRW::DwgLtypeByLayerHandle,
+        DRW::DwgLtypeByBlockHandle}};
+    return version == DRW::AC1024 && type == DRW::DwgLTypeControlObjectType &&
+        handle == DRW::DwgLtypeControlHandle && count == 1u &&
+        children.size() == expected.size() &&
+        std::equal(children.begin(), children.end(), expected.begin());
+}
+
 template <std::size_t N>
 bool canonicalHandleTailMatches(const DRW::DwgObjectFrameReceipt& frame,
     DRW::Version version, std::uint32_t handle, std::uint16_t objectType,
@@ -1155,7 +1168,8 @@ bool dwgWriter15::emitControlObject(
     m_emittedDwgTableControlHandles.insert(handle);
     return true;
     };
-    if (!scopedEmptyControl)
+    if (!scopedEmptyControl && !selectedAc1024LtypeControl(
+            m_version, typeCode, handle, numEntries, childHandles))
         return emit();
     CompoundWriteCheckpoint checkpoint;
     const auto previousGeneration = m_nextDwgObjectFrameGeneration;
@@ -1243,7 +1257,8 @@ bool dwgWriter15::emitControlObject(
     m_emittedDwgTableControlHandles.insert(handle);
     return true;
     };
-    if (!scopedEmptyControl)
+    if (!scopedEmptyControl && !selectedAc1024LtypeControl(
+            m_version, typeCode, handle, numEntries, childHandles))
         return emit();
     CompoundWriteCheckpoint checkpoint;
     const auto previousGeneration = m_nextDwgObjectFrameGeneration;

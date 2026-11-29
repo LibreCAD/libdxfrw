@@ -82,6 +82,41 @@ bool isAc1024PlanarLine(const dwgBufferW& body, const dwgBufferW& strings,
         Bits{body.data().data(), 0u, 328u},
         Bits{handles.data().data(), 0u, 40u}, currentHandle, false);
 }
+
+// ODA §20.4.57 and the independently observed source profile: the control
+// body already contains its no-string flag. Keep the ODA order of BYLAYER,
+// BYBLOCK; LibreDWG 0.14 labels these final two slots in the opposite order.
+bool isAc1024SelectedLtypeControl(const dwgBufferW& body,
+                                  const dwgBufferW& strings,
+                                  const dwgBufferW& handles,
+                                  std::uint32_t currentHandle) noexcept {
+    if (currentHandle != DRW::DwgLtypeControlHandle || body.bitCount() != 42u ||
+        strings.bitCount() != 0u || handles.bitCount() != 64u)
+        return false;
+    using namespace dx_raster_wire::detail;
+    Bits data{body.data().data(), 0u, 42u};
+    Bits refs{handles.data().data(), 0u, 64u};
+    const auto tag = data.take(2u);
+    const auto type = tag == 0u ? data.take(8u) : 0u;
+    const auto self = handle(data, 0u, 0u, true);
+    if (!data.good || tag != 0u || type != DRW::DwgLTypeControlObjectType ||
+        self.length != 1u || self.value != currentHandle || data.pos != 26u ||
+        data.shortValue() != 0u || data.pos != 28u || data.longValue() != 0u ||
+        data.pos != 30u || data.take(1u) != 0u || data.longValue() != 1u ||
+        data.pos != 41u || data.take(1u) != 0u || !data.good || data.pos != data.end)
+        return false;
+    const auto matches = [&](std::uint8_t role, std::uint8_t length,
+                             std::uint32_t expected) {
+        const auto token = handle(refs, role, currentHandle);
+        return refs.good && token.role == role && token.length == length && token.value == expected;
+    };
+    return matches(DRW::DwgSoftPointer, 0u, 0u) &&
+        matches(DRW::DwgHardOwnership, 0u, 0u) &&
+        matches(DRW::DwgSoftOwnership, 1u, DRW::DwgLtypeContinuousHandle) &&
+        matches(DRW::DwgHardOwnership, 1u, DRW::DwgLtypeByLayerHandle) &&
+        matches(DRW::DwgHardOwnership, 1u, DRW::DwgLtypeByBlockHandle) &&
+        refs.pos == refs.end;
+}
 } // namespace
 
 bool dwgWriter24::appendR2007StringStream(dwgBufferW& data,
@@ -576,6 +611,7 @@ void dwgWriter24::finishObject() {
     const bool exactStrings = exactLayer || exactMaterial;
     bool exactEmptyDictionary = false;
     bool exactPlanarLine = false;
+    bool exactLtypeControl = false;
     bool mergedFrame = exactEmptyControl || exactStrings;
     bool protectedFrame = exactEmptyControl || exactLayer;
     const auto exactFrameStart = m_buf.size();
@@ -604,9 +640,12 @@ void dwgWriter24::finishObject() {
     exactPlanarLine = m_version == DRW::AC1024
         && isAc1024PlanarLine(m_objectBody, m_objectStrings,
                               m_objectHandles, m_currentHandle);
-    mergedFrame = mergedFrame || exactEmptyDictionary || exactPlanarLine;
-    protectedFrame = protectedFrame || exactEmptyDictionary || exactPlanarLine;
-    if ((exactEmptyDictionary || exactPlanarLine)
+    exactLtypeControl = m_version == DRW::AC1024
+        && isAc1024SelectedLtypeControl(m_objectBody, m_objectStrings,
+                                        m_objectHandles, m_currentHandle);
+    mergedFrame = mergedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl;
+    protectedFrame = protectedFrame || exactEmptyDictionary || exactPlanarLine || exactLtypeControl;
+    if ((exactEmptyDictionary || exactPlanarLine || exactLtypeControl)
         && m_dwgClassInstanceHandleOwners.find(m_currentHandle)
             != m_dwgClassInstanceHandleOwners.end()) {
         failExactEmptyControl();
@@ -742,7 +781,7 @@ void dwgWriter24::finishObject() {
         mergedHandleBaseBit = m_objectBody.bitCount();
         m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
         m_objectBody.alignToByte();
-    } else if (exactEmptyControl) {
+    } else if (exactEmptyControl || exactLtypeControl) {
         mergedHandleBaseBit = m_objectBody.bitCount();
         m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
         m_objectBody.alignToByte();
@@ -827,6 +866,8 @@ void dwgWriter24::finishObject() {
         && consumeWriteFailurePointForTest(kAfterEmptyGroupFrame))
         throw std::bad_alloc();
     if (exactPlanarLine && consumeWriteFailurePointForTest(kAfterSelectedPlanarLineFrame))
+        throw std::bad_alloc();
+    if (exactLtypeControl && consumeWriteFailurePointForTest(kAfterSelectedLtypeControlFrame))
         throw std::bad_alloc();
     if (protectedFrame && !m_buf.isGood()) {
         failExactEmptyControl();
