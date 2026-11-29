@@ -98,6 +98,7 @@ def rotated_dimension_drawing():
 def probe_rotated_dimensions(options, source, scratch, tools_dir):
     import FreeCADGui as Gui
     import ImportGui
+    import importDXF
     path = Path(scratch) / "rotated-dimension.dxf"
     path.write_text(rotated_dimension_drawing(), encoding="ascii")
     options.SetBool("dxftext", True)
@@ -107,25 +108,37 @@ def probe_rotated_dimensions(options, source, scratch, tools_dir):
         options.SetInt("DxfImportMode", mode)
         doc = App.newDocument("GuiDimensionProbe")
         try:
+            previous = set(doc.Objects)
             stats = ImportGui.readDXF(str(path), doc.Name, True, source)
             doc.recompute()
-            dimensions = [obj for obj in doc.Objects if obj.Name.startswith("Dimension")]
+            placeholders = [obj for obj in doc.Objects if getattr(obj, "DxfEntityType", None) == "DIMENSION"]
+            assert len(placeholders) == 1, (mode, [obj.Name for obj in doc.Objects])
+            angle = placeholders[0].DxfRotation.Value
+            assert math.isclose(angle, 120, abs_tol=1e-9, rel_tol=0)
+            assert "Block DIMENSION unsupported" not in stats["unsupportedFeatures"]
+            importDXF.DxfDraftPostProcessor(doc, set(doc.Objects) - previous, mode).run()
+            doc.recompute()
+            dimensions = [obj for obj in doc.Objects if hasattr(obj, "Direction") and hasattr(obj, "Start")
+                          and hasattr(obj, "End") and hasattr(obj, "Dimline")]
             lines = [obj for obj in doc.Objects if obj.Name.startswith(("Shape", "Compound"))
                      and hasattr(obj, "Shape") and not obj.Shape.isNull() and len(obj.Shape.Edges) == 1]
             assert len(dimensions) == 1 and len(lines) == 1, (mode, [obj.Name for obj in doc.Objects])
-            assert "Block DIMENSION unsupported" not in stats["unsupportedFeatures"]
             dim = dimensions[0]
             for name, expected in (("Start", (15, 16, 0)), ("End", (15, 19, 0)),
                                    ("Dimline", (13, 17, 0))):
                 value = getattr(dim, name)
                 assert all(math.isclose(actual, expected_value, abs_tol=1e-9, rel_tol=0)
                            for actual, expected_value in zip((value.x, value.y, value.z), expected))
-            assert math.isclose(dim.DxfRotation.Value, 120, abs_tol=1e-9, rel_tol=0)
+            direction = dim.Direction
+            assert all(math.isclose(actual, expected_value, abs_tol=1e-9, rel_tol=0)
+                       for actual, expected_value in zip((direction.x, direction.y, direction.z),
+                                                         (-0.5, math.sqrt(3) / 2, 0)))
             assert dim.ViewObject.Visibility and lines[0].ViewObject.Visibility
             result = {"mode": mode, "start": [dim.Start.x, dim.Start.y, dim.Start.z],
                       "end": [dim.End.x, dim.End.y, dim.End.z],
                       "dimline": [dim.Dimline.x, dim.Dimline.y, dim.Dimline.z],
-                      "angle": dim.DxfRotation.Value, "visible": True}
+                      "angle": angle, "direction": [direction.x, direction.y, direction.z],
+                      "postprocessed": True, "visible": True}
             if os.environ.get("FREECAD_GUI_CAPTURE_DIR"):
                 capture_dir = Path(os.environ["FREECAD_GUI_CAPTURE_DIR"]) / f"dimension-mode-{mode}"
                 capture_dir.mkdir()
@@ -381,7 +394,8 @@ def run():
                   "freecadVersion": list(App.Version()), "pythonVersion": sys.version,
                   "qtPlatform": QtGui.QGuiApplication.platformName(),
                   "draftResourceModule": getattr(sys.modules.get("Draft_rc"), "__file__", None),
-                  "draftModule": Draft.__file__, "qtFrameworkImages": qt_frameworks,
+                  "draftModule": Draft.__file__, "draftPostprocessorModule": sys.modules["importDXF"].__file__,
+                  "qtFrameworkImages": qt_frameworks,
                   "windowsOpenGLModule": windows_opengl_module(),
                   "results": results, "dimensions": dimensions}
     except Exception:

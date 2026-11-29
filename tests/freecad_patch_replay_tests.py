@@ -20,6 +20,11 @@ spec.loader.exec_module(replay)
 
 @unittest.skipUnless(shutil.which('git'), 'git is required for patch replay')
 class ReplayLineEndings(unittest.TestCase):
+    def test_latest_candidate_includes_draft_postprocessor(self):
+        commit = '477a7041803823a1fcae528133cb07ee5533b1b2'
+        self.assertIn('src/Mod/Draft/importDXF.py', replay.files_for_commit(commit))
+        self.assertNotIn('src/Mod/Draft/importDXF.py', replay.files_for_commit('older'))
+
     def run_replay(self, data, preserve, expected_error=None):
         with tempfile.TemporaryDirectory(prefix='freecad-replay-test-') as temp:
             root = Path(temp)

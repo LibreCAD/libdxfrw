@@ -15,11 +15,14 @@ class GuiDiagnosticTests(unittest.TestCase):
         def row(mode):
             return {"mode": mode, "visible": True, "start": [15, 16, 0],
                     "end": [15, 19, 0], "dimline": [13, 17, 0], "angle": 120,
+                    "postprocessed": True, "direction": [-0.5, 0.8660254037844386, 0],
                     "pixelFiles": list(NAMES)}
         valid = [row(2), row(3)]
         validate_dimension_results(valid, True)
         for bad in ([row(2)], [row(3), row(2)], [row(2), {**row(3), "visible": False}],
                     [row(2), {**row(3), "angle": float("nan")}],
+                    [row(2), {**row(3), "direction": [0.814, 0.581, 0]}],
+                    [row(2), {**row(3), "postprocessed": False}],
                     [row(2), {**row(3), "start": [15, 16, 1]}],
                     [row(2), {**row(3), "pixelFiles": []}]):
             with self.assertRaises(ValueError):

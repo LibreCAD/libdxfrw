@@ -1,0 +1,35 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-draft-dimension-postprocess-angle-2026-11-29",
+  "supportClaimEffect": "none",
+  "freecadSourceCommit": "477a7041803823a1fcae528133cb07ee5533b1b2",
+  "candidatePatch": "docs/patches/freecad-p8-draft-dimension-angle-radians-2026-11-29.patch",
+  "patchSha256": "90f14bc311e926b4dd06d4bcad1ed89e9eb6c09565fde07b8055db71d5b937b9",
+  "hostedRun": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46223770498",
+    "result": "failed",
+    "reason": "The original DIMENSION probe called low-level ImportGui.readDXF and captured its unpostprocessed, non-rendering App::FeaturePython placeholder. Both dimension modes produced zero changed dimension pixels and 484 changed line pixels. The existing mesh control independently reports 2440 mesh pixels, 80 line pixels and zero restoration changes. The result does not establish a native FreeCAD dimension rendering failure.",
+    "guiReceiptSha256": "55c1275f40b6e7de915f1851a3d64803967722d5f8d483fb0f34fa2b64d8a6aa",
+    "macroStdoutSha256": "4054a180aeb8bd9c41d7c25d6a9a8b7e3ba260e7ea63f125e53e83d141ca7c59",
+    "postprocessing": "The normal DXF route runs DxfDraftPostProcessor after the low-level importer; the revised probe executes that same postprocessor before capture."
+  },
+  "angleDefect": {
+    "before": "The postprocessor passed PropertyAngle.Value, a degree value, directly to math.cos/sin as radians. For a 120-degree input the observed direction was (0.81418097052657, 0.5806111842123027, 0).",
+    "after": "Convert the degree value to radians before computing the direction. The actual postprocessor returned (-0.5, 0.8660254037844387, 0) for modes 2 and 3.",
+    "probeSha256": "c873f64a41ce5e5ca2e2d12cb95cb79ab5b0e59d46d224034533d700f52969cf",
+    "redLogSha256": "f3b3d11b7772e0cd5a72ffc639d4a58e944dfa79ddede71a96254549c304ffe3",
+    "greenLogSha256": "efc6318e32827bb4dd4ec2d5a470e48474205a74f40d6b26ff49fa4f834d0d6f",
+    "scope": "Local macOS ARM64 FreeCADCmd used a scratch PySide shim and two Qt library copies, and ran without GUI; this establishes only the selected in-process Python calculation and is not platform or rendering qualification."
+  },
+  "verification": {
+    "patchReplay": "66 ordered patches against the hash-bound 477a704 codeload source; six candidate source files match. Receipt SHA-256 0692e366dcc9930f4b9a8df115d2990caf9191122d8e1c33408fd022a7dfb6b2.",
+    "cleanApply": "Applied all six replayed files to a clean disposable pinned checkout with byte-for-byte replay match. Receipt SHA-256 54898ebfba2533f985f3cc12e916d3507906235d561e76a418b1eef876209885.",
+    "headless": "69 candidate tests pass on the 66-patch source with exact source replay and Git-base checks. Receipt SHA-256 7e3a3bd6938b8b25a4eac07129108c98e928e5cb7b5c7f53497f5ff6c8d1dd77.",
+    "guards": "Four replay tests and ten GUI diagnostic tests pass; altered direction and missing postprocessing are rejected. The older five-file archive is refused because it lacks the required Draft source.",
+    "fixtures": "The locally authored DXF control and CI artifacts remain outside the repository."
+  },
+  "limits": [
+    "The revised GUI and framebuffer checks have not yet passed on Linux or Windows.",
+    "The selected profile does not qualify other dimension types, tilted planes, non-rigid transformations, or broad FreeCAD support."
+  ]
+}

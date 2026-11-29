@@ -71,9 +71,11 @@ def validate_dimension_results(results, require_pixels):
     """Reject missing or altered rotated-dimension GUI results."""
     if not isinstance(results, list) or len(results) != 2:
         raise ValueError("GUI did not report both dimension modes")
-    expected = {"start": (15, 16, 0), "end": (15, 19, 0), "dimline": (13, 17, 0)}
+    expected = {"start": (15, 16, 0), "end": (15, 19, 0), "dimline": (13, 17, 0),
+                "direction": (-0.5, math.sqrt(3) / 2, 0)}
     for result, mode in zip(results, (2, 3)):
-        if not isinstance(result, dict) or result.get("mode") != mode or result.get("visible") is not True:
+        if (not isinstance(result, dict) or result.get("mode") != mode or result.get("visible") is not True
+                or result.get("postprocessed") is not True):
             raise ValueError("unexpected dimension mode or visibility")
         for key, vector in expected.items():
             actual = result.get(key)
@@ -203,12 +205,15 @@ def main():
         validate_dimension_results(report.get("dimensions"), args.require_pixels)
         importer = Path(report.get("importModule") or "").resolve(strict=True)
         draft = Path(report.get("draftModule") or "").resolve(strict=True)
+        postprocessor = Path(report.get("draftPostprocessorModule") or "").resolve(strict=True)
         draft_resource = Path(report.get("draftResourceModule") or "").resolve(strict=True)
         executable = Path(report.get("executable") or "").resolve(strict=True)
         if executable != command or not importer.is_file() or not common.within(importer, build):
             raise RuntimeError("FreeCAD GUI executable or ImportGui module differs from the build")
         if draft != (source / "src" / "Mod" / "Draft" / "Draft.py").resolve(strict=True):
             raise RuntimeError("FreeCAD loaded Draft from a different source")
+        if postprocessor != (source / "src" / "Mod" / "Draft" / "importDXF.py").resolve(strict=True):
+            raise RuntimeError("FreeCAD loaded the DXF postprocessor from a different source")
         if not draft_resource.is_file() or not common.within(draft_resource, resource_root):
             raise RuntimeError("FreeCAD loaded Draft resources outside the selected resource directory")
         if report.get("platform") != sys.platform or common.machine_name(report.get("machine", "")) != common.machine_name(platform.machine()):
@@ -229,7 +234,8 @@ def main():
                    "sourceReplay": source_receipt, "gitBaseVerified": git_base_verified,
                    "cmakeSourceRoot": homes[0], "cmakeCacheSha256": common.digest(cache),
                    "freecadSha256": common.digest(command), "importGuiSha256": common.digest(importer),
-                   "draftSha256": common.digest(draft), "draftResourceSha256": common.digest(draft_resource),
+                   "draftSha256": common.digest(draft), "draftPostprocessorSha256": common.digest(postprocessor),
+                   "draftResourceSha256": common.digest(draft_resource),
                    "draftResourceWithinBuild": common.within(draft_resource, build), "macroSha256": common.digest(MACRO),
                    "qtPlatformRequested": args.qt_platform, "requiredOpenGLSha256": opengl_digest,
                    "pixelEvidence": pixels, "dimensionPixelEvidence": dimension_pixels, "report": report}

@@ -1,0 +1,8 @@
+diff --git a/src/Mod/Draft/importDXF.py b/src/Mod/Draft/importDXF.py
+index 2424ee0059..f088935baf 100644
+--- a/src/Mod/Draft/importDXF.py
++++ b/src/Mod/Draft/importDXF.py
+@@ -4940 +4940,2 @@ class DxfDraftPostProcessor:
+-                            angle = placeholder.DxfRotation.Value  # Angle is in radians
++                            # PropertyAngle.Value is expressed in degrees.
++                            angle = math.radians(placeholder.DxfRotation.Value)

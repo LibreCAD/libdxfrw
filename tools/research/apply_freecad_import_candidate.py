@@ -2,7 +2,7 @@
 """Apply the replayed FreeCAD candidate to a clean disposable Git checkout.
 
 This modifies the selected checkout. It checks the pinned archive and tracked
-base, installs only the five replayed importer files, and restores their
+base, installs only the replayed candidate files, and restores their
 original bytes on an ordinary failure. Use a disposable checkout: abrupt
 termination, concurrent edits, ignored files and submodules are not covered.
 """
@@ -44,6 +44,9 @@ def apply_candidate(args, output):
     if prepared.returncode:
         raise RuntimeError("candidate source replay failed:\n" + prepared.stderr.strip())
     expected = json.loads(prepared.stdout)
+    files = replay.files_for_commit(expected["sourceCommit"])
+    if set(expected["outputSha256"]) != set(files):
+        raise ValueError("candidate replay returned an unexpected source-file inventory")
     if Path(git(root, "rev-parse", "--show-toplevel").stdout.strip()).resolve() != root:
         raise ValueError("source root must be the Git worktree root")
     if git(root, "rev-parse", "HEAD").stdout.strip() != expected["sourceCommit"]:
@@ -51,7 +54,7 @@ def apply_candidate(args, output):
     if git(root, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=all").stdout:
         raise ValueError("source checkout contains tracked or untracked changes")
     originals = {}
-    for relative in replay.FILES:
+    for relative in files:
         item = root / relative
         if not item.is_file() or item.is_symlink():
             raise ValueError("candidate source must be a regular file: " + relative)
@@ -63,7 +66,7 @@ def apply_candidate(args, output):
             if source_file is None or source_file.read() != contents:
                 raise ValueError("checkout source differs from archive: " + relative)
     try:
-        for relative in replay.FILES:
+        for relative in files:
             (root / relative).write_bytes((output / relative).read_bytes())
         compared = subprocess.run(replay_args + ["--candidate-root", str(root)],
                                   capture_output=True, text=True, check=False)
@@ -71,7 +74,7 @@ def apply_candidate(args, output):
             raise RuntimeError("candidate comparison failed:\n" + compared.stderr.strip())
         result = json.loads(compared.stdout)
         changed = set(git(root, "diff", "--name-only", "HEAD", "--ignore-submodules=all").stdout.splitlines())
-        if changed != set(replay.FILES):
+        if changed != set(files):
             raise ValueError("applied candidate changed an unexpected tracked-file set")
     except Exception as exc:
         failures = []

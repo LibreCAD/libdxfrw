@@ -2,7 +2,7 @@
 """Replay the ordered FreeCAD importer candidate against its source archive.
 
 This is a source-application check, not a build or interoperability claim. It
-reads five files from a hash-bound FreeCAD source archive into a disposable
+reads the selected files from a hash-bound FreeCAD source archive into a disposable
 directory, applies the patches there and optionally compares the result with a
 local candidate checkout, or exports to an explicitly supplied empty directory.
 It never changes the archive or candidate checkout.
@@ -38,6 +38,14 @@ FILES = (
     "src/Mod/Import/App/dxf/dxf.h",
     "src/Mod/Import/importtests/TestImportDXF.py",
 )
+EXTRA_FILES = {
+    "477a7041803823a1fcae528133cb07ee5533b1b2": ("src/Mod/Draft/importDXF.py",),
+}
+
+
+def files_for_commit(commit):
+    return FILES + EXTRA_FILES.get(commit, ())
+
 PATCHES = (
     "freecad-p8-default-solid-ocs-2026-11-15.patch",
     "freecad-p8-default-planar-3dface-2026-11-15.patch",
@@ -109,6 +117,7 @@ EXTRA_PATCHES = {
         "freecad-p8-text-source-diagnostics-2026-11-28.patch",
         "freecad-p8-dimension-angle-degrees-2026-11-28.patch",
         "freecad-p8-dimension-planar-rotation-2026-11-28.patch",
+        "freecad-p8-draft-dimension-angle-radians-2026-11-29.patch",
     ),
 }
 
@@ -134,14 +143,18 @@ def main():
     source_commit = ARCHIVES.get(archive_hash)
     if source_commit is None:
         raise ValueError("FreeCAD source archive SHA-256 does not match a recorded baseline")
+    files = files_for_commit(source_commit)
     patch_dir = args.patch_dir.resolve()
     patch_hashes = {}
     with tempfile.TemporaryDirectory(prefix="freecad-patch-replay-") as temp:
         root = Path(temp)
         crlf_files = []
         with tarfile.open(args.source_archive, "r:gz") as archive:
-            for relative in FILES:
-                member = archive.getmember("FreeCAD-" + source_commit + "/" + relative)
+            for relative in files:
+                try:
+                    member = archive.getmember("FreeCAD-" + source_commit + "/" + relative)
+                except KeyError as exc:
+                    raise ValueError("source archive lacks required candidate file: " + relative) from exc
                 if not member.isfile() or member.size > 20 * 1024 * 1024:
                     raise ValueError("unexpected archive entry: " + relative)
                 source = archive.extractfile(member)
@@ -178,9 +191,9 @@ def main():
                 actual_files.add(item.relative_to(root).as_posix())
             elif not item.is_dir():
                 raise ValueError("patch created an unexpected entry: " + str(item.relative_to(root)))
-        if actual_files != set(FILES):
+        if actual_files != set(files):
             raise ValueError("patch replay changed the expected source-file inventory")
-        output_hashes = {relative: digest(root / relative) for relative in FILES}
+        output_hashes = {relative: digest(root / relative) for relative in files}
         if args.candidate_root:
             for relative, expected in output_hashes.items():
                 if digest(args.candidate_root / relative) != expected:
@@ -189,7 +202,7 @@ def main():
             destination = args.output_dir.resolve(strict=True)
             if not destination.is_dir() or any(destination.iterdir()):
                 raise ValueError("output directory must exist and be empty")
-            for relative in FILES:
+            for relative in files:
                 target = destination / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as stream:
