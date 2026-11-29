@@ -29,14 +29,14 @@
     "fixtures": "The locally authored DXF control and CI artifacts remain outside the repository."
   },
   "limits": [
-    "The revised GUI and framebuffer checks have not yet passed on Linux or Windows.",
+    "The corrected Windows GUI/framebuffer run is still pending; Linux passed only the selected hosted profile.",
     "The selected profile does not qualify other dimension types, tilted planes, non-rigid transformations, or broad FreeCAD support."
   ],
   "pendingGuiQualification": {
     "candidateCommit": "6b1c25c93",
     "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
     "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
-    "status": "Linux and corrected Windows runs pending; the earlier Windows attempt failed before build",
+    "status": "Linux passed the bounded GUI/framebuffer profile; corrected Windows run pending",
     "windowsRetry": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
     "windowsRetryCommit": "926e460c4"
   },
@@ -46,5 +46,14 @@
     "change": "Check the archive against the exact HEAD Git blob, then accept either identical checkout bytes or an exclusively CRLF checkout of that LF-only blob. Check unstaged, staged and untracked paths separately before applying.",
     "tests": "Five focused replay tests pass. In a disposable pinned checkout, a CRLF Draft file applies and replays all 66 patches. Changed tracked content and an untracked file were refused with original bytes intact; after correction, a CRLF retry succeeded. Refusal/retry log SHA-256 21c39852fa4668a45341d2c3ca09e4adb86eeb604bc0753591cd56bac546d3ad.",
     "limits": "The Windows hosted run failed before building; no Windows GUI pass is claimed."
+  },
+  "linuxGuiQualification": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
+    "result": "passed",
+    "scope": "Hosted Ubuntu 24.04 x86_64, Xvfb/xcb, pinned 477a704 candidate and 66 replayed patches. Locally generated rotated linear DIMENSION inside a rigidly rotated INSERT, in C++ import modes 2 and 3; this tests the Draft postprocessor and framebuffer, not broad native CAD parity.",
+    "headless": "69 selected tests passed without failures or skips; receipt SHA-256 d5668e2086de18643ba105303be2cd46602026137b893473ad4032768c78a531.",
+    "gui": "Both modes produce start (15,16,0), end (15,19,0), dimension line (13,17,0), source angle 120 degrees and direction (-0.5,0.8660254037844387,0). Each dimension visibility transition changes 1106 pixels; an independent line changes 86; restoration changes zero. GUI receipt SHA-256 697cad61c01be8d122262ba72d5a117c625a4bb6c83addecd09428e9d0a6dc4a.",
+    "identity": "Six source files matched replay; candidate source and Git base were verified. Draft postprocessor SHA-256 122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5; GUI macro SHA-256 ba6312889f6b300305d0f7630fdaef0e6190214cfdfce6edfe9c02314c4402ba.",
+    "limits": "The framebuffer proves visibility changes for this constructed case, not independent text/layout accuracy, other dimension forms, native AutoCAD semantics or an interactive desktop workflow."
   }
 }
