@@ -5583,6 +5583,68 @@ bool dxfRW::inspectDxfUnderlayOutputDefinitions(
     try { return inspectUnderlayLinks(view, expected, true); } catch (...) { return false; }
 }
 
+bool dxfRW::inspectDxfUnderlayOutputDefinitionReactors(
+        const DxfObjectsWriteView& view,
+        const std::vector<DxfUnderlayDefinitionOutputReactors>& expected) const noexcept {
+    if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer || m_writeError ||
+        writer->hasWriteError() || view.version != version || version < DRW::AC1021 ||
+        view.binary != binFile || view.compatibilityProfile !=
+            (writer->classifierProfile() == DxfClassifierProfile::StandaloneSafe
+                ? DxfCompatibilityProfile::StandaloneSafe : DxfCompatibilityProfile::LibreCadMasterLegacy)) return false;
+    try {
+        const auto profile = view.compatibilityProfile == DxfCompatibilityProfile::StandaloneSafe
+            ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+        if (expected.size() > 4096u) return false;
+        std::map<std::uint32_t, const DxfUnderlayDefinitionOutputReactors*> selected;
+        std::size_t total = 0;
+        for (const auto& item : expected) {
+            if (!item.definition || item.definition == DRW::NoHandle ||
+                !selected.emplace(item.definition, &item).second ||
+                item.reactors.size() > 8192u - total) return false;
+            total += item.reactors.size();
+            std::set<std::uint32_t> unique;
+            for (const auto target : item.reactors)
+                if (!target || target == DRW::NoHandle || !unique.insert(target).second) return false;
+        }
+        std::set<std::uint32_t> seen;
+        return dx_raster_output::inspect(view.bytes, view.binary,
+            [&](std::string_view name, std::uint32_t handle, std::string_view body) {
+                if (name != "PDFDEFINITION" && name != "DGNDEFINITION" && name != "DWFDEFINITION") return true;
+                const auto item = selected.find(handle);
+                if (item == selected.end() || !seen.insert(handle).second) return false;
+                dx_raster_output::Cursor cursor(body, view.binary, profile);
+                dx_raster_output::Token token;
+                std::vector<std::uint32_t> reactors;
+                unsigned depth = 0, groups = 0;
+                bool active = false, xdata = false;
+                while (!cursor.done()) {
+                    if (!cursor.next(token)) return false;
+                    if (!depth && token.code == 1001) xdata = true;
+                    if (xdata) continue;
+                    if (token.code == 102) {
+                        if (!token.text.empty() && token.text.front() == '{') {
+                            if (active || ++depth > 64u) return false;
+                            if (depth == 1u && token.text == "{ACAD_REACTORS") {
+                                if (++groups != 1u) return false;
+                                active = true;
+                            }
+                        } else if (token.text == "}" && depth) {
+                            if (active) active = false;
+                            --depth;
+                        } else return false;
+                    } else if (active) {
+                        std::uint32_t target = 0;
+                        if (token.code != 330 || !dx_raster_output::integer(token.text, target, 16) ||
+                            !target || target == DRW::NoHandle || reactors.size() >= item->second->reactors.size()) return false;
+                        reactors.push_back(target);
+                    }
+                }
+                return depth == 0u && groups == (item->second->reactors.empty() ? 0u : 1u) &&
+                       reactors == item->second->reactors;
+            }, profile) && seen.size() == selected.size();
+    } catch (...) { return false; }
+}
+
 bool dxfRW::setDxfStagedOutputAuthentication(bool enabled) {
     if (!preflightDxfSetup() || m_wholeOperationActive || writer != nullptr)
         return failDxfWrite();

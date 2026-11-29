@@ -127,6 +127,7 @@ public:
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_REFERENCE_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_OBJECT_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_UNDERLAY_LINK_INSPECTOR 1
+#define LIBDXFRW_HAS_DXF_STAGED_UNDERLAY_REACTOR_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_DEFINITION_SCALAR_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_ENTITY_SCALAR_INSPECTOR 1
 #define LIBDXFRW_HAS_DXF_STAGED_IMAGE_POLYGON_INSPECTOR 1
@@ -475,6 +476,16 @@ public:
     bool inspectDxfUnderlayOutputDefinitions(
         const DxfObjectsWriteView& view,
         const std::vector<DxfUnderlayOutputLink>& expected) const noexcept;
+    struct DxfUnderlayDefinitionOutputReactors {
+        std::uint32_t definition{0u};
+        std::vector<std::uint32_t> reactors;
+    };
+    /** Verify the ordered emitted reactor handles of every staged UNDERLAY
+     * definition. This checks the physical group only; it does not establish
+     * target roles, dictionary membership, source provenance or publication. */
+    bool inspectDxfUnderlayOutputDefinitionReactors(
+        const DxfObjectsWriteView& view,
+        const std::vector<DxfUnderlayDefinitionOutputReactors>& expected) const noexcept;
     /**
      * Opt in to post-append verification of every generated DXF section body
      * against the transaction's staged file, including CLASSES. The final

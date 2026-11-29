@@ -43,6 +43,8 @@ struct Exporter : LC3CompatCheck {
             d.kind = static_cast<DRW_UnderlayDefinition::Kind>(i);
             d.filename = "sample" + std::to_string(i) + ".pdf";
             d.sheetName = "sheet" + std::to_string(i);
+            d.reactorHandles = {static_cast<std::uint32_t>(d.parentHandle),
+                                static_cast<std::uint32_t>(0xA10 + i)};
             ok = writer.writeUnderlayDefinition(&d) && ok;
         }
     }
@@ -159,12 +161,32 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
             auto altered = view; altered.bytes = changed;
             return writer.inspectDxfUnderlayOutputDefinitions(altered, links);
         }
-        return writer.inspectDxfUnderlayOutputDefinitions(view, links);
+        if (!writer.inspectDxfUnderlayOutputDefinitions(view, links)) return false;
+        std::vector<dxfRW::DxfUnderlayDefinitionOutputReactors> reactors;
+        for (int i = firstKind; i < 3; ++i) {
+            const auto& d = adapter.definitions[static_cast<std::size_t>(i)];
+            reactors.push_back({d.handle, {writer.remapHandle(static_cast<std::uint32_t>(d.parentHandle)),
+                                          adapter.references[static_cast<std::size_t>(i - firstKind)].handle}});
+        }
+        if (mode == 20) ++reactors.front().reactors.back();
+        if (mode == 21) reactors.front().reactors.pop_back();
+        if (mode == 22) reactors.front().reactors.push_back(reactors.front().reactors.back());
+        if (mode == 23) reactors.front().reactors.front() = 0;
+        if (mode == 24) reactors.push_back(reactors.front());
+        if (mode == 25) {
+            std::string changed(view.bytes);
+            const auto offset = changed.find("{ACAD_REACTORS");
+            if (offset == std::string::npos) return false;
+            changed[offset + 1] = 'X';
+            auto altered = view; altered.bytes = changed;
+            return writer.inspectDxfUnderlayOutputDefinitionReactors(altered, reactors);
+        }
+        return writer.inspectDxfUnderlayOutputDefinitionReactors(view, reactors);
     })) return false;
     if (!writer.write(&adapter, version, binary) || !adapter.ok) {
         std::cerr << "baseline failed, binary=" << binary << '\n'; return false;
     }
-    for (mode = 1; mode <= 19; ++mode) {
+    for (mode = 1; mode <= 25; ++mode) {
         { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << "sentinel"; }
         if (writer.write(&adapter, version, binary) || read(path) != "sentinel") {
             std::cerr << "refusal failed, binary=" << binary << " mode=" << mode << '\n'; return false;
