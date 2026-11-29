@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`fff1ab2b0bda4d84436229c16742c2bba31422ee9c4f5c3df7864bf540d3ffcb`
-(790 inputs, calculated in a clean tracked checkout after consolidating table-ticket frame matching). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`3b48c9268f42c296d682619a1ce93ea21dfddbd1edf3ac3afe8e05ec4895a37b`
+(790 inputs, calculated in a clean tracked checkout after the legacy parent-dictionary source check). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -140,6 +140,9 @@ below is still open, and its linked evidence defines the present boundary.
    closure for the selected [generated R13/R14 controls](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json),
    [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json),
    and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json). A fresh [unlocked ODA witness](docs/research/p6-ac1012-oda-unlocked-case-observation-2026-11-28.json) records a case difference between an R14 MLINESTYLE dictionary key and its style name; the current candidate refuses both AC1012 controls because six dictionaries have an unqualified hard-ownership EED marker; the diagnostic now identifies this guard and the destination is preserved. The [AC1012 MLINESTYLE refusal](docs/research/p6-ac1012-mline-case-guard-2026-11-28.json) also follows a dictionary entry handle regardless of key/name spelling. Qualify the ownership projection and native merge semantics before broadening this source profile.
+   The shared dictionary observer now checks the selected R13/R14 TABLESTYLE
+   parent frame, its non-null extension handle, entry and R13 ACAD EED; bind that
+   frame to the same-import TABLESTYLE graph and qualify the extension target.
    Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
    block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
    and ModelDocViewStyle independently for each source. The shared frame and
