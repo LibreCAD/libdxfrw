@@ -224,7 +224,7 @@ below is still open, and its linked evidence defines the present boundary.
    passed 66 tests, as did [61-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46213651857).
    [65-patch Linux](https://github.com/dxli/libdxfrw/actions/runs/46215092952)
    passed all 69 selected headless tests; [65-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46216220076)
-   is pending. Extend annotation
+   is pending. The 65-patch GUI and framebuffer runs have started on [Linux](https://github.com/dxli/libdxfrw/actions/runs/46218102060) and [Windows](https://github.com/dxli/libdxfrw/actions/runs/46218104152); their results remain pending. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
