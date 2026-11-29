@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`431f1c707f5d7da5346af52ae441f548ac8db2ac027b7f7593bd1c57cb1d04cc`
-(790 inputs, calculated in a clean tracked checkout after joining three legacy table style source nodes). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`55ddbaf3543170654899737712d1f13ebdf336da47dd5428d04e663d523a3b01`
+(790 inputs, calculated in a clean tracked checkout after observing legacy table style XRECORD siblings). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -161,7 +161,7 @@ below is still open, and its linked evidence defines the present boundary.
    graph forms, and additional source classes only with source, role, output and
    independent readback proof. For each admitted profile require physical
    reciprocal-link checks, destination-preserving refusal, corrected retry,
-   and native save/reopen evidence. The [current ownership-pair recheck](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) still refuses R13 at the native merge gate; its R14 incomplete disposition is a raw-only CELLSTYLEMAP attached to a TABLESTYLE extension. The [bounded R13/R14 observers](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) now share AC1018 field checks and match the selected real raw callbacks. The separately opted-in CRC/class/frame ticket can now bind a temporary typed candidate to the exact source frame; The matching R13/R14 TABLESTYLE extension dictionaries and CELLSTYLEMAP nodes now have a same-delivery reciprocal-link proof; the ticketed TABLESTYLE owner now joins reciprocally in the same source batch. Bind its dictionary membership and XRECORD sibling, close STYLE/LTYPE resources and output, and qualify native semantics before considering typed publication. Do not regenerate unchanged pairs without
+   and native save/reopen evidence. The [current ownership-pair recheck](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) still refuses R13 at the native merge gate; its R14 incomplete disposition is a raw-only CELLSTYLEMAP attached to a TABLESTYLE extension. The [bounded R13/R14 observers](docs/research/p6-oda-r13-r14-dictionary-ownership-pair-2026-11-21.json) now share AC1018 field checks and match the selected real raw callbacks. The separately opted-in CRC/class/frame ticket can now bind a temporary typed candidate to the exact source frame; The matching R13/R14 TABLESTYLE extension dictionaries and CELLSTYLEMAP nodes now have a same-delivery reciprocal-link proof; the ticketed TABLESTYLE owner now joins reciprocally in the same source batch. Bind its dictionary membership and the independently observed XRECORD sibling to same-read tickets, close STYLE/LTYPE resources and output, and qualify native semantics before considering typed publication. Do not regenerate unchanged pairs without
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
