@@ -318,6 +318,15 @@ public:
     bool writeSection(const DRW_Section& section);
 
 protected:
+    struct ScopedEntityLinetype {
+        explicit ScopedEntityLinetype(DRW_Entity &entity) noexcept;
+        ~ScopedEntityLinetype();
+        DRW_Entity &entity;
+        dwgHandle handle;
+        std::uint8_t flags;
+    };
+    /// Resolve named entity linetypes while keeping built-ins as DWG flags.
+    bool resolveEntityLinetype(DRW_Entity &entity);
     friend class DwgBlockRecordXrefWireTestAccess;
 
     /// Minimal state touched by one entity frame.  CompoundWriteCheckpoint

@@ -7993,6 +7993,40 @@ bool dwgWriter15::recordRawBlockOwnedEntity(
     return true;
 }
 
+dwgWriter15::ScopedEntityLinetype::ScopedEntityLinetype(DRW_Entity &value) noexcept
+    : entity(value), handle(value.lTypeH), flags(value.ltFlags) {}
+
+dwgWriter15::ScopedEntityLinetype::~ScopedEntityLinetype() {
+    entity.lTypeH = handle;
+    entity.ltFlags = flags;
+}
+
+bool dwgWriter15::resolveEntityLinetype(DRW_Entity &entity) {
+    // The entity encoder emits a 32-bit hard-pointer handle. Refuse a
+    // retained wide or inconsistent value rather than silently truncating it.
+    if (entity.lTypeH.ref64 != 0u && entity.lTypeH.ref64 != entity.lTypeH.ref)
+        return false;
+    const auto lineTypeName = toUpperCase(entity.lineType);
+    const bool special = lineTypeName.empty() || lineTypeName == "BYLAYER"
+        || lineTypeName == "BYBLOCK" || lineTypeName == "CONTINUOUS";
+    if (entity.lTypeH.ref == 0 && !special) {
+        const auto it = m_writingCtx.ltypeMap.find(lineTypeName);
+        if (it != m_writingCtx.ltypeMap.end())
+            entity.lTypeH.ref = it->second;
+    }
+    // A caller-supplied handle is explicit even when a parsed built-in flag
+    // or display name is still present. Preserve that identity for replay.
+    if (entity.lTypeH.ref != 0) {
+        entity.ltFlags = 3;
+    } else if (entity.ltFlags == 0) {
+        if (lineTypeName == "BYBLOCK")
+            entity.ltFlags = 1;
+        else if (lineTypeName == "CONTINUOUS")
+            entity.ltFlags = 2;
+    }
+    return true;
+}
+
 bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
 
     const bool modernPolylineChild = m_version == DRW::AC1018 && ent != nullptr
@@ -8166,28 +8200,11 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
     // BYLAYER/BYBLOCK/CONTINUOUS are common-header flags, not named LTYPE
     // references. Resolving them to table rows would turn the implicit state
     // into an explicit handle (and can change the encoded linetype semantics).
-    const auto lineTypeName = toUpperCase(ent->lineType);
-    const bool specialLineType = lineTypeName.empty()
-        || lineTypeName == "BYLAYER" || lineTypeName == "BYBLOCK"
-        || lineTypeName == "CONTINUOUS";
-    if (ent->lTypeH.ref == 0 && !specialLineType) {
-        auto ltUp = toUpperCase(ent->lineType);
-        auto it = m_writingCtx.ltypeMap.find(ltUp);
-        if (it != m_writingCtx.ltypeMap.end())
-            ent->lTypeH.ref = it->second;
-    }
-    // Drive ltFlags from resolved name/handle so encodeDwgCommon emits the
-    // correct BB and encodeDwgEntHandle emits lTypeH when needed.
-    if (ent->ltFlags == 0) {
-        const auto& ltUp = lineTypeName;
-        if (ent->lTypeH.ref != 0
-            && ltUp != "BYLAYER" && ltUp != "BYBLOCK" && ltUp != "CONTINUOUS"
-            && !ltUp.empty())
-            ent->ltFlags = 3;
-        else if (ltUp == "BYBLOCK")
-            ent->ltFlags = 1;
-        else if (ltUp == "CONTINUOUS")
-            ent->ltFlags = 2;
+    ScopedEntityLinetype linetypeScope(*ent);
+    if (!resolveEntityLinetype(*ent)) {
+        (void)fail();
+        markObjectWriteFailure();
+        return false;
     }
     if (ent->eType == DRW::MLINE) {
         auto *mline = dynamic_cast<DRW_MLine *>(ent);

@@ -21,7 +21,8 @@ struct Geometry {
 inline bool matches(dx_raster_wire::detail::Bits data,
                     dx_raster_wire::detail::Bits refs,
                     std::uint32_t currentHandle, bool strictWidths,
-                    Geometry* geometry = nullptr) noexcept {
+                    Geometry* geometry = nullptr,
+                    bool implicitByLayer = false) noexcept {
     using dx_raster_wire::detail::handle;
     const auto tag = data.take(2u);
     const auto type = tag == 0u ? data.take(8u) : 0u;
@@ -35,7 +36,7 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         || data.take(1u) != 0u || data.take(2u) != 2u
         || data.longValue() != 0u || !at(33u)
         || data.take(1u) != 0u || data.shortValue() != 256u || !at(36u)
-        || data.take(2u) != 1u || data.take(2u) != 3u
+        || data.take(2u) != 1u || data.take(2u) != (implicitByLayer ? 0u : 3u)
         || data.take(2u) != 0u || data.take(2u) != 0u
         || data.take(8u) != 0u || data.take(3u) != 0u
         || data.shortValue() != 0u || !at(57u) || data.take(8u) != 0x1du
@@ -55,14 +56,18 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         return false;
     const auto xdict = handle(refs, DRW::DwgHardOwnership, currentHandle);
     const auto layer = handle(refs, DRW::DwgHardPointer, currentHandle);
-    const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
-    if (!refs.good || refs.pos != refs.end
+    if (!refs.good
         || xdict.role != DRW::DwgHardOwnership || xdict.length != 0u
         || layer.role != DRW::DwgHardPointer || layer.length != 1u
-        || layer.value != DRW::DwgLayer0Handle
-        || ltype.role != DRW::DwgHardPointer || ltype.length != 1u
-        || ltype.value != DRW::DwgLtypeByLayerHandle)
+        || layer.value != DRW::DwgLayer0Handle)
         return false;
+    if (!implicitByLayer) {
+        const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
+        if (!refs.good || ltype.role != DRW::DwgHardPointer || ltype.length != 1u
+            || ltype.value != DRW::DwgLtypeByLayerHandle)
+            return false;
+    }
+    if (refs.pos != refs.end) return false;
     if (geometry) *geometry = decoded;
     return true;
 }

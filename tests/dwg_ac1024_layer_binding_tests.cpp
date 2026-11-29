@@ -5,8 +5,10 @@
 #include "intern/dwgbufferw.h"
 #include "intern/dwgreader18.h"
 #include "intern/dwgobjectframe.h"
+#include "intern/dwg_fixed_handles.h"
 #include "intern/drw_textcodec.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -90,6 +92,10 @@ public:
 
 class DrwEntityEncodeTestAccess {
 public:
+    static std::uint8_t linetypeFlags(const DRW_Entity& entity) { return entity.ltFlags; }
+    static void setLinetypeFlags(DRW_Entity& entity, std::uint8_t value) { entity.ltFlags = value; }
+    static dwgHandle linetypeHandle(const DRW_Entity& entity) { return entity.lTypeH; }
+    static void setLinetypeHandle(DRW_Entity& entity, const dwgHandle& value) { entity.lTypeH = value; }
     static void changeWideLinetype(DRW_Line& line) {
         line.lTypeH.ref64 += (std::uint64_t{1} << 32u);
     }
@@ -339,6 +345,18 @@ public:
     bool failAfterLtypeControlFrame{false};
     bool failAfterBlockRecordFrame{false};
     int lineCount{1};
+    std::string lineTypeName{"BYLAYER"};
+    std::uint32_t linePresetHandle{0};
+    std::uint8_t linePresetFlags{0};
+    bool linePresetWide{false};
+    bool lineLinetypeUnchanged{true};
+    void writeLTypes() override {
+        if (lineTypeName == "USER_DASH") {
+            DRW_LType custom;
+            custom.name = lineTypeName;
+            output_.addLType(&custom);
+        }
+    }
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
     void dwgDefaultPlotStyleGraphPlanned(std::uint32_t, std::uint32_t placeholder) override {
@@ -446,12 +464,30 @@ public:
         if (failAfterPlanarLineFrame)
             DwgWriteFailureTestAccess::armAfterSelectedPlanarLineFrame(output_);
         DRW_Line line;
+        line.lineType = lineTypeName;
+        dwgHandle initial;
+        if (linePresetHandle) {
+            initial.ref = linePresetHandle;
+            initial.ref64 = linePresetHandle;
+            initial.code = DRW::DwgHardPointer;
+            initial.rawCode = 0xau;
+            initial.size = 7u;
+            if (linePresetWide) initial.ref64 += (std::uint64_t{1} << 32u);
+        }
+        DrwEntityEncodeTestAccess::setLinetypeHandle(line, initial);
+        DrwEntityEncodeTestAccess::setLinetypeFlags(line, linePresetFlags);
         line.basePoint = {1., 2., 0.};
         line.secPoint = {4., 5., 0.};
         lineWritten_ = true;
         for (int i = 0; i < lineCount; ++i) {
             line.handle = 0u;
             lineWritten_ = output_.writeLine(&line) && lineWritten_;
+            const auto after = DrwEntityEncodeTestAccess::linetypeHandle(line);
+            lineLinetypeUnchanged = lineLinetypeUnchanged && line.lineType == lineTypeName
+                && after.ref == initial.ref && after.ref64 == initial.ref64
+                && after.code == initial.code && after.rawCode == initial.rawCode
+                && after.size == initial.size
+                && DrwEntityEncodeTestAccess::linetypeFlags(line) == linePresetFlags;
         }
     }
     void writeObjects() override {
@@ -508,6 +544,125 @@ private:
     DRW_DictionaryWithDefault plotDictionary_;
     DRW_AcDbPlaceholder plotPlaceholder_;
 };
+
+class LinetypeReadback final : public LC3CompatCheck {
+public:
+    void addLine(const DRW_Line& line) override {
+        ++count;
+        flags = DrwEntityEncodeTestAccess::linetypeFlags(line);
+        name = line.lineType;
+        handle = line.dwgLinetypeHandle();
+        wire = DrwEntityEncodeTestAccess::linetypeHandle(line);
+    }
+    void addLType(const DRW_LType& record) override {
+        if (record.name == "USER_DASH") customHandle = record.handle;
+    }
+    unsigned count{0};
+    std::uint8_t flags{255u};
+    std::string name;
+    std::uint32_t handle{0}, customHandle{0};
+    dwgHandle wire;
+};
+
+class LinetypeMinimalAuthor final : public LC3CompatCheck {
+public:
+    explicit LinetypeMinimalAuthor(dwgRW& writer, const char* linetype)
+        : output(writer), name(linetype) {}
+    void writeLTypes() override {
+        if (name == "USER_DASH") {
+            DRW_LType record;
+            record.name = name;
+            accepted = output.addLType(&record);
+        }
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.lineType = name;
+        line.basePoint = {1., 2., 0.}; line.secPoint = {4., 5., 0.};
+        accepted = output.writeLine(&line) && accepted;
+        unchanged = line.dwgLinetypeHandle() == 0u
+            && DrwEntityEncodeTestAccess::linetypeFlags(line) == 0u;
+    }
+    dwgRW& output;
+    std::string name;
+    bool accepted{true}, unchanged{false};
+};
+
+static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep) {
+    struct Example { const char *name; std::uint8_t flags; std::uint32_t preset; std::uint8_t oldFlags; };
+    for (const auto& example : {Example{"BYLAYER", 0u, 0u, 0u}, Example{"BYBLOCK", 1u, 0u, 0u},
+                                Example{"CONTINUOUS", 2u, 0u, 0u}, Example{"USER_DASH", 3u, 0u, 0u},
+                                Example{"BYBLOCK", 3u, DRW::DwgLtypeContinuousHandle, 1u}}) {
+        const auto file = scratch / (std::string("line-") + example.name + "-"
+                                     + std::to_string(example.preset) + ".dwg");
+        dwgRW writer(file.string().c_str());
+        BindingAuthor author(writer, true, 3, -1, true);
+        author.lineTypeName = example.name;
+        author.linePresetHandle = example.preset;
+        author.linePresetFlags = example.oldFlags;
+        if (!writer.write(&author, DRW::AC1024, false) || !author.lineWritten_
+            || !author.lineLinetypeUnchanged) return false;
+        dwgRW reader(file.string().c_str());
+        LinetypeReadback capture;
+        if (!reader.read(&capture, false) || capture.count != 1u || capture.flags != example.flags)
+            return false;
+        if (example.flags == 3u) {
+            const auto expectedHandle = example.preset ? example.preset : capture.customHandle;
+            if (!expectedHandle || capture.handle != expectedHandle || capture.wire.ref64 != expectedHandle
+                || capture.wire.code != DRW::DwgHardPointer || capture.wire.rawCode != DRW::DwgHardPointer
+                || capture.wire.size != 1u) return false;
+        } else if (capture.name != example.name || capture.handle != 0u) {
+            return false;
+        }
+        if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
+    }
+    const auto file = scratch / "line-wide-retry.dwg";
+    const std::string sentinel = "preserve wide linetype destination\n";
+    { std::ofstream out(file, std::ios::binary | std::ios::trunc); out << sentinel; }
+    dwgRW writer(file.string().c_str());
+    BindingAuthor author(writer, true, 3, -1, true);
+    author.lineTypeName = "BYBLOCK";
+    author.linePresetHandle = DRW::DwgLtypeContinuousHandle;
+    author.linePresetFlags = 1u;
+    author.linePresetWide = true;
+    if (writer.write(&author, DRW::AC1024, false) || !author.lineLinetypeUnchanged)
+        return false;
+    { std::ifstream in(file, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(in), {}) != sentinel) return false; }
+    author.linePresetWide = false;
+    if (!writer.write(&author, DRW::AC1024, false) || !author.lineLinetypeUnchanged)
+        return false;
+    dwgRW reader(file.string().c_str());
+    LinetypeReadback capture;
+    if (!reader.read(&capture, false) || capture.count != 1u || capture.flags != 3u
+        || capture.handle != DRW::DwgLtypeContinuousHandle) return false;
+    if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
+    for (const auto version : {DRW::AC1015, DRW::AC1027}) {
+        for (const auto& example : {Example{"BYLAYER", 0u, 0u, 0u},
+                                    Example{"BYBLOCK", 1u, 0u, 0u},
+                                    Example{"CONTINUOUS", 2u, 0u, 0u},
+                                    Example{"USER_DASH", 3u, 0u, 0u}}) {
+            const auto versionFile = scratch / ("line-version-" + std::to_string(version)
+                                                 + "-" + example.name + ".dwg");
+            dwgRW versionWriter(versionFile.string().c_str());
+            LinetypeMinimalAuthor versionAuthor(versionWriter, example.name);
+            if (!versionWriter.write(&versionAuthor, version, false)
+                || !versionAuthor.accepted || !versionAuthor.unchanged) return false;
+            dwgRW versionReader(versionFile.string().c_str());
+            LinetypeReadback versionCapture;
+            if (!versionReader.read(&versionCapture, false) || versionCapture.count != 1u
+                || versionCapture.flags != example.flags) return false;
+            if (example.flags == 3u) {
+                if (!versionCapture.customHandle || versionCapture.handle != versionCapture.customHandle)
+                    return false;
+            } else if (versionCapture.name != example.name || versionCapture.handle != 0u) {
+                return false;
+            }
+            if (!keep) { std::error_code ignored; std::filesystem::remove(versionFile, ignored); }
+        }
+    }
+    return true;
+}
 static bool hasCustomDimStyle(const dx_data& data) {
     const auto style = std::find_if(data.textStyles.begin(), data.textStyles.end(),
         [](const DRW_Textstyle& item) { return item.name == "P6_CUSTOM_TEXT"; });
@@ -922,16 +1077,22 @@ public:
                 checkedExactMutations = true;
                 // Fixed bytes come from the independently peer-read canonical
                 // generated frame; the production classifier is not the oracle.
-                const std::vector<std::uint8_t> expected{
+                const std::vector<std::uint8_t> explicitExpected{
                     0x04,0xc0,0x4d,0xa5,0x37,0x00,0x01,0x0e,0xc0,0x00,0x00,0x00,0x00,0x00,
                     0x3c,0x0f,0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0x04,0x00,0x00,0x00,0x00,
                     0x00,0x00,0x00,0x04,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x51,0x03,0x18,
                     0x28,0x89,0x28,0x88,0x00};
-                valid = valid && *source.body == expected;
+                const std::vector<std::uint8_t> implicitExpected{
+                    0x04,0xc0,0x4d,0xa5,0x34,0x00,0x01,0x0e,0xc0,0x00,0x00,0x00,0x00,0x00,
+                    0x3c,0x0f,0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0x04,0x00,0x00,0x00,0x00,
+                    0x00,0x00,0x00,0x04,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x51,0x03,0x18,
+                    0x28,0x89,0x00};
+                valid = valid && (*source.body == implicitExpected || *source.body == explicitExpected);
                 auto changed = source;
                 auto body = *source.body;
                 changed.body = &body;
-                for (const std::size_t bit : {26u, 33u, 66u, 328u, 329u, 337u, 353u, 375u}) {
+                for (const std::size_t bit : std::array<std::size_t, 8>{
+                         26u, 33u, 66u, 328u, 329u, 337u, 353u, source.body->size() * 8u - 1u}) {
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
                     valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
@@ -1295,6 +1456,8 @@ static bool checkBlockNameWitnesses() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--planar-capture")
+        return checkPlanarCapture(argv[2]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--physical")
         return checkFile(argv[2], true) ? 0 : 1;
     if (argc == 4 && std::string(argv[1]) == "--physical-output") {
@@ -1318,6 +1481,10 @@ int main(int argc, char** argv) {
     const auto scratch = directory / ("layer-binding-" + std::to_string(nonce));
     std::error_code error;
     if (!std::filesystem::create_directory(scratch, error)) return 1;
+    if (!checkLinetypeWrites(scratch, keep)) {
+        std::cerr << "DWG entity linetype write/readback failed\n";
+        return 1;
+    }
     if (!checkDimStyleVersions(scratch, keep)) return 1;
     const auto path = scratch / "generated.dwg";
     const auto materialPath = scratch / "material.dwg";
@@ -1415,7 +1582,8 @@ int main(int argc, char** argv) {
     const std::string lineSentinel = "preserve selected-line destination\n";
     { std::ofstream f(reactorPath, std::ios::binary | std::ios::trunc); f << lineSentinel; }
     reactorAuthor.failAfterPlanarLineFrame = true;
-    if (reactorWriter.write(&reactorAuthor, DRW::AC1024, false)) return 1;
+    if (reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
+        || !reactorAuthor.lineLinetypeUnchanged) return 1;
     { std::ifstream f(reactorPath, std::ios::binary);
       if (std::string(std::istreambuf_iterator<char>(f), {}) != lineSentinel) return 1; }
     reactorAuthor.failAfterPlanarLineFrame = false;
@@ -1426,6 +1594,7 @@ int main(int argc, char** argv) {
     reactorAuthor.failAfterBlockRecordFrame = false;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !reactorAuthor.added || !reactorAuthor.registered_ || !reactorAuthor.objects_ || !reactorAuthor.lineWritten_
+        || !reactorAuthor.lineLinetypeUnchanged
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
         || !checkOutput(reactorPath, binaryPath, true, 1u, true)
         || !checkPlanarCapture(reactorPath)) return 1;

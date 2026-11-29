@@ -5,6 +5,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwgwriter24.h"
+#include "drw_entities.h"
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -51,6 +52,12 @@ public:
   static bool consumed(const dwgWriter15& writer) {
     return writer.m_writeFailurePointForTest == 0u;
   }
+};
+
+class DrwEntityEncodeTestAccess {
+public:
+  static std::uint8_t flags(const DRW_Entity &entity) { return entity.ltFlags; }
+  static void setFlags(DRW_Entity &entity, std::uint8_t flags) { entity.ltFlags = flags; }
 };
 
 namespace {
@@ -174,6 +181,16 @@ public:
                         DRW::Version version)
       : dwgWriter24(stream, header) { m_version = version; }
 
+  bool resolvedLinetype(DRW_Entity &entity, std::uint8_t flags, std::uint32_t handle) {
+    ScopedEntityLinetype restore(entity);
+    return resolveEntityLinetype(entity) && DrwEntityEncodeTestAccess::flags(entity) == flags
+        && entity.dwgLinetypeHandle() == handle;
+  }
+
+  void seedLinetype(const std::string &name, std::uint32_t handle) {
+    m_writingCtx.ltypeMap[name] = handle;
+  }
+
   bool emit(std::uint32_t self, std::uint32_t owner, std::uint16_t cloning,
             std::uint8_t ownerRole, bool withEntry = false,
             long failAllocation = -1, bool failAfterFrame = false) {
@@ -202,7 +219,7 @@ public:
   }
 
   bool emitObservedPlanarLine(unsigned nearMiss = 0u, bool failAfterFrame = false,
-                              long failAllocation = -1) {
+                              long failAllocation = -1, bool implicitByLayer = false) {
     static constexpr std::array<std::uint8_t, 41> witnessedBody{{
       0x04, 0xc0, 0x4d, 0xa5, 0x37, 0x00, 0x01, 0x0e, 0xc0, 0x00, 0x00,
       0x00, 0x00, 0x00, 0x3c, 0x0f, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -211,6 +228,10 @@ public:
     static constexpr std::array<std::uint8_t, 5> witnessedHandles{{0x30, 0x51, 0x12, 0x51, 0x10}};
     auto body = witnessedBody;
     std::vector<std::uint8_t> handles(witnessedHandles.begin(), witnessedHandles.end());
+    if (implicitByLayer) {
+      body[4] &= 0xfcu; // common linetype flags 00: BYLAYER
+      handles.resize(3u); // no linetype handle for flags 00
+    }
     switch (nearMiss) {
     case 1u: body[5] ^= 0x10u; break; // changed common material flag
     case 2u: handles[0] ^= 0x10u; break; // xdict role
@@ -604,6 +625,41 @@ bool blockRecordFrameAssembly() {
   return true;
 }
 
+bool entityLinetypeResolution() {
+  std::ofstream stream;
+  DRW_Header header;
+  DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+  writer.seedLinetype("BYLAYER", DRW::DwgLtypeByLayerHandle);
+  writer.seedLinetype("BYBLOCK", DRW::DwgLtypeByBlockHandle);
+  writer.seedLinetype("CONTINUOUS", DRW::DwgLtypeContinuousHandle);
+  writer.seedLinetype("USER_DASH", 0x62u);
+  struct Example { const char *name; std::uint8_t flags; std::uint32_t handle; };
+  const Example examples[] = {{"", 0u, 0u}, {"ByLayer", 0u, 0u},
+      {"ByBlock", 1u, 0u}, {"Continuous", 2u, 0u}, {"user_dash", 3u, 0x62u}};
+  for (const auto &example : examples) {
+    DRW_Line line;
+    line.lineType = example.name;
+    if (!writer.resolvedLinetype(line, example.flags, example.handle)
+        || line.dwgLinetypeHandle() != 0u || DrwEntityEncodeTestAccess::flags(line) != 0u)
+      return false;
+  }
+  for (const auto *name : {"BYLAYER", "BYBLOCK", "CONTINUOUS"}) {
+    DRW_Line line;
+    line.lineType = name;
+    line.setDwgLinetypeHandle(0x63u);
+    if (!writer.resolvedLinetype(line, 3u, 0x63u)
+        || line.dwgLinetypeHandle() != 0x63u || DrwEntityEncodeTestAccess::flags(line) != 0u)
+      return false;
+  }
+  DRW_Line sourceFlags;
+  sourceFlags.lineType = "BYBLOCK";
+  sourceFlags.setDwgLinetypeHandle(0x63u);
+  DrwEntityEncodeTestAccess::setFlags(sourceFlags, 1u);
+  return writer.resolvedLinetype(sourceFlags, 3u, 0x63u)
+      && sourceFlags.dwgLinetypeHandle() == 0x63u
+      && DrwEntityEncodeTestAccess::flags(sourceFlags) == 1u;
+}
+
 bool planarLineFrameAssembly() {
   std::ofstream stream;
   DRW_Header header;
@@ -622,6 +678,13 @@ bool planarLineFrameAssembly() {
       || line.handleStreamBitSize() != 47u
       || !following.readAt(bytes, DRW::AC1024, followingOffset)
       || following.handleStreamBitSize() != 20u)
+    return false;
+  DictionaryFrameWriter implicit(&stream, &header, DRW::AC1024);
+  if (!implicit.emitObservedPlanarLine(0u, false, -1, true)) return false;
+  dwgBuffer implicitBytes(implicit.buffer().data(), implicit.buffer().size());
+  DwgObjectFrame implicitFrame;
+  if (!implicitFrame.readAt(implicitBytes, DRW::AC1024, 0u)
+      || implicitFrame.body().size() != 45u || implicitFrame.handleStreamBitSize() != 31u)
     return false;
   // Common flags, handle roles/targets/width, geometry and self mismatches
   // must all stay outside the selected path.
@@ -805,7 +868,7 @@ bool dictionaryFrameAssembly() {
 } // namespace
 int main() {
   if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()
-      || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()
+      || !entityLinetypeResolution() || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()
       || !blockRecordFrameAssembly()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {
     DRW_Material typedMaterial;

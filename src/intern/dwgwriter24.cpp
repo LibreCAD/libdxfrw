@@ -76,12 +76,14 @@ bool isAc1024EmptyDictionary(const dwgBufferW& body,
 bool isAc1024PlanarLine(const dwgBufferW& body, const dwgBufferW& strings,
                         const dwgBufferW& handles, std::uint32_t currentHandle) {
     if (body.bitCount() != 328u || strings.bitCount() != 0u
-        || handles.bitCount() != 40u)
+        || (handles.bitCount() != 24u && handles.bitCount() != 40u))
         return false;
     using dx_raster_wire::detail::Bits;
+    const bool implicitByLayer = handles.bitCount() == 24u;
     return dwg_ac1024_planar_line_wire::matches(
         Bits{body.data().data(), 0u, 328u},
-        Bits{handles.data().data(), 0u, 40u}, currentHandle, false);
+        Bits{handles.data().data(), 0u, static_cast<std::uint32_t>(handles.bitCount())},
+        currentHandle, false, nullptr, implicitByLayer);
 }
 
 // ODA §20.4.57 and the independently observed source profile: the control
@@ -484,10 +486,11 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
             ? it->second
             : static_cast<std::uint32_t>(0x12);
     }
-    if (ent->lTypeH.ref == 0 && !ent->lineType.empty()) {
-        if (auto it = m_writingCtx.ltypeMap.find(toUpperCase(ent->lineType));
-            it != m_writingCtx.ltypeMap.end())
-            ent->lTypeH.ref = it->second;
+    ScopedEntityLinetype linetypeScope(*ent);
+    if (!resolveEntityLinetype(*ent)) {
+        (void)fail();
+        markObjectWriteFailure();
+        return false;
     }
     if (ent->eType == DRW::MLINE) {
         auto *mline = dynamic_cast<DRW_MLine *>(ent);
