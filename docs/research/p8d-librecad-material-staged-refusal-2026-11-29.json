@@ -71,5 +71,15 @@
     "logSha256": "2a4fa168f19fe30228977ba7b9428b25a1a0a206882ff04bf27c419857a0552f",
     "observed": "Source root/group registration and final identity checks plus nonidentity named-dictionary remap, collision refusal, destination preservation and retry pass in ASCII/Binary controls. Root zero-owner is independently checked by the staged inspector because inventory owner zero is a wildcard.",
     "limits": "Real consumer output remains refused; source field completeness, full graph closure and LTYPE semantics remain open."
+  },
+  "currentMaterialHeaderFollowup": {
+    "consumerCommit": "248a130a7942f65fa8186afc8c1a12afe675199e",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 508,
+    "cases": 1,
+    "logSha256": "4119be25717147c2e9143417e072c4c2a962d685e10af77a65ea7d4dcf1a4e81",
+    "observed": "The selected source current-material target is projected into staged HEADER when the live variable is absent; a matching explicit value is accepted and conflicting or late-mutated values are refused. ASCII and Binary controls verify remapped group 347 and wrong or absent output, destination preservation and retries. Bundled, system and partial/no-plot compilation passed.",
+    "limits": "This closes the selected source-to-staged HEADER edge only; physical HEADER completeness, whole graph, LTYPE semantics and real consumer publication remain open."
   }
 }
