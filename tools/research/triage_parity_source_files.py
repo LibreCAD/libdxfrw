@@ -168,9 +168,11 @@ def report(root, revision):
     lock = json.loads(committed(root, commit, "metadata/libdxfrw-target-lock.json"))
     target = lock.get("libreCAD") if isinstance(lock, dict) else None
     target_commit = target.get("commit") if isinstance(target, dict) else None
+    target_repository = target.get("repository") if isinstance(target, dict) else None
     manifest_lock = lock.get("manifest") if isinstance(lock, dict) else None
     if not isinstance(lock, dict) or lock.get("schema") != 1 or not isinstance(target_commit, str) \
-            or not re.fullmatch(r"[0-9a-f]{40}", target_commit) or not isinstance(manifest_lock, dict):
+            or not re.fullmatch(r"[0-9a-f]{40}", target_commit) or not isinstance(manifest_lock, dict) \
+            or not isinstance(target_repository, str) or not target_repository.strip():
         raise ValueError("invalid committed source lock")
     manifest_path = manifest_lock.get("path")
     if manifest_path != "metadata/libdxfrw-target-source-manifest.txt":
@@ -242,7 +244,7 @@ def report(root, revision):
         for family in row["familyHints"]:
             by_family.setdefault(family, []).append(row["path"])
     return {"schema": 1, "kind": "parity-source-file-triage",
-            "candidateCommit": commit, "targetCommit": lock["libreCAD"]["commit"],
+            "candidateCommit": commit, "targetCommit": target_commit, "targetRepository": target_repository,
             "targetManifestSha256": lock["manifest"]["sha256"],
             "scope": "Committed source files and filename-based review hints only; not route proof, approval, or a support claim. Dirty, staged and untracked workspace files are excluded.",
             "counts": {"candidateSourceFiles": len(candidate), "targetSourceFiles": len(targets),

@@ -68,7 +68,8 @@ class TriageTest(unittest.TestCase):
         manifest_data = manifest.encode()
         self.put("metadata/libdxfrw-target-source-manifest.txt", manifest_data)
         self.put("metadata/libdxfrw-target-lock.json", json.dumps({
-            "schema": 1, "libreCAD": {"commit": "f" * 40, "sourceRoot": "libraries/libdxfrw/src"},
+            "schema": 1, "libreCAD": {"commit": "f" * 40, "sourceRoot": "libraries/libdxfrw/src",
+                                      "repository": "example:LibreCAD.git"},
             "manifest": {"entries": len(base), "path": "metadata/libdxfrw-target-source-manifest.txt",
                          "sha256": hashlib.sha256(manifest_data).hexdigest()}}).encode())
         self.put("metadata/adaptation-allowlist.json", json.dumps({
@@ -114,6 +115,15 @@ class TriageTest(unittest.TestCase):
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"manifest SHA-256 disagrees", result.stderr)
+        self.assertFalse(result.stdout)
+        lock["manifest"]["sha256"] = hashlib.sha256(
+            (self.repo / "metadata/libdxfrw-target-source-manifest.txt").read_bytes()).hexdigest()
+        lock["libreCAD"]["repository"] = " "
+        lock_path.write_text(json.dumps(lock))
+        self.commit()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"invalid committed source lock", result.stderr)
         self.assertFalse(result.stdout)
 
     def test_wrong_allowlist_target_fails_closed(self):
