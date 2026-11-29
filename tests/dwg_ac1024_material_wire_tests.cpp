@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <new>
+#include <utility>
 
 namespace {
 long allocationCountdown = -1;
@@ -58,6 +59,8 @@ class DrwEntityEncodeTestAccess {
 public:
   static std::uint8_t flags(const DRW_Entity &entity) { return entity.ltFlags; }
   static void setFlags(DRW_Entity &entity, std::uint8_t flags) { entity.ltFlags = flags; }
+  static dwgHandle wire(const DRW_Entity &entity) { return entity.lTypeH; }
+  static void setWire(DRW_Entity &entity, const dwgHandle &wire) { entity.lTypeH = wire; }
 };
 
 namespace {
@@ -655,9 +658,58 @@ bool entityLinetypeResolution() {
   sourceFlags.lineType = "BYBLOCK";
   sourceFlags.setDwgLinetypeHandle(0x63u);
   DrwEntityEncodeTestAccess::setFlags(sourceFlags, 1u);
-  return writer.resolvedLinetype(sourceFlags, 3u, 0x63u)
-      && sourceFlags.dwgLinetypeHandle() == 0x63u
-      && DrwEntityEncodeTestAccess::flags(sourceFlags) == 1u;
+  if (!writer.resolvedLinetype(sourceFlags, 3u, 0x63u)
+      || sourceFlags.dwgLinetypeHandle() != 0x63u
+      || DrwEntityEncodeTestAccess::flags(sourceFlags) != 1u) return false;
+  DRW_Line missing;
+  missing.lineType = "MISSING_DASH";
+  if (writer.resolvedLinetype(missing, 3u, 0u)
+      || missing.dwgLinetypeHandle() != 0u || DrwEntityEncodeTestAccess::flags(missing) != 0u)
+    return false;
+  DRW_Line stale;
+  stale.lineType = "BYLAYER";
+  DrwEntityEncodeTestAccess::setFlags(stale, 3u);
+  if (writer.resolvedLinetype(stale, 3u, 0u)
+      || stale.dwgLinetypeHandle() != 0u || DrwEntityEncodeTestAccess::flags(stale) != 3u)
+    return false;
+  DRW_Line named;
+  named.lineType = "user_dash";
+  DrwEntityEncodeTestAccess::setFlags(named, 3u);
+  if (!writer.resolvedLinetype(named, 3u, 0x62u)
+      || named.dwgLinetypeHandle() != 0u || DrwEntityEncodeTestAccess::flags(named) != 3u)
+    return false;
+  DRW_Line retargeted;
+  retargeted.lineType = "BYLAYER";
+  dwgHandle oldWire;
+  oldWire.ref = 0x10u; oldWire.ref64 = (std::uint64_t{1} << 32u) | 0x10u;
+  oldWire.code = 4u; oldWire.rawCode = 10u; oldWire.size = 5u;
+  DrwEntityEncodeTestAccess::setWire(retargeted, oldWire);
+  DrwEntityEncodeTestAccess::setFlags(retargeted, 3u);
+  retargeted.setDwgLinetypeHandle(0x63u);
+  auto wire = DrwEntityEncodeTestAccess::wire(retargeted);
+  if (wire.ref != 0x63u || wire.ref64 != 0x63u || wire.code != DRW::DwgHardPointer
+      || wire.rawCode != DRW::DwgHardPointer || wire.size != 0u
+      || !writer.resolvedLinetype(retargeted, 3u, 0x63u)) return false;
+  retargeted.setDwgLinetypeHandle(0u);
+  wire = DrwEntityEncodeTestAccess::wire(retargeted);
+  if (wire.ref != 0u || wire.ref64 != 0u || wire.code != 0u || wire.rawCode != 0u || wire.size != 0u
+      || DrwEntityEncodeTestAccess::flags(retargeted) != 0u
+      || !writer.resolvedLinetype(retargeted, 0u, 0u)) return false;
+  retargeted.lineType = "user_dash";
+  if (!writer.resolvedLinetype(retargeted, 3u, 0x62u)) return false;
+  for (const auto& item : {std::pair<const char*, std::uint8_t>{"BYBLOCK", 1u},
+                           {"CONTINUOUS", 2u}}) {
+    retargeted.lineType = item.first;
+    DrwEntityEncodeTestAccess::setFlags(retargeted, 3u);
+    retargeted.setDwgLinetypeHandle(0x63u);
+    retargeted.setDwgLinetypeHandle(0u);
+    if (DrwEntityEncodeTestAccess::flags(retargeted) != 0u
+        || !writer.resolvedLinetype(retargeted, item.second, 0u)
+        || DrwEntityEncodeTestAccess::flags(retargeted) != 0u) return false;
+  }
+  missing.setDwgLinetypeHandle(0x63u);
+  return writer.resolvedLinetype(missing, 3u, 0x63u)
+      && missing.dwgLinetypeHandle() == 0x63u && DrwEntityEncodeTestAccess::flags(missing) == 0u;
 }
 
 bool planarLineFrameAssembly() {

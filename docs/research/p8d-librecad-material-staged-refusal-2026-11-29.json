@@ -26,5 +26,30 @@
     "The test input is local, not an automatic consumer CI fixture.",
     "The ODA LTYPE_CONTROL producer/specification conflict remains open."
   ],
-  "next": "Requalify with the final codec revision; automate the generated positive witness; close LTYPE/HEADER and whole-source dispositions before enabling publication."
+  "next": "Requalify with the final codec revision; automate the generated positive witness; close LTYPE/HEADER and whole-source dispositions before enabling publication.",
+  "newerCodecRequalification": {
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "consumerCommit": "e4dde43efa69e6f19f57a979fedff72ab449eeeb",
+    "assertions": 470,
+    "cases": 1,
+    "selector": "[.dwg-planar-material-source]",
+    "logSha256": "ab7233962b22d501fb364d1c73cfe309863c0b8627a84fbdb74acd7dcc4e9c5d",
+    "observed": "Staged checks reach the deliberately rejecting finalizer; mutation, destination preservation and same-filter retries pass.",
+    "additionalControls": [
+      {
+        "profile": "older generated terminated-tail source",
+        "selector": "[.dwg-planar-material-source]",
+        "assertions": 449,
+        "cases": 1,
+        "logSha256": "9e3edf8ce0fe6a33fad496eee80a30102e6e73998f81778d7ae0ba363211380b"
+      },
+      {
+        "profile": "ODA-resaved BLOCK name source",
+        "selector": "[.dwg-block-name-oda]",
+        "assertions": 9,
+        "cases": 1,
+        "logSha256": "e25a166a8e47ffadfc32c08a9489943c255c4c69aa0ba61373e735da069f9a8f"
+      }
+    ]
+  }
 }

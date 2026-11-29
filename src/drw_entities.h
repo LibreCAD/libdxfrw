@@ -545,7 +545,14 @@ public:
     }
     void setDwgLinetypeHandle(std::uint32_t ref) noexcept {
         lTypeH.ref = ref;
-        lTypeH.code = ref == 0 ? 0 : 5;
+        lTypeH.ref64 = ref;
+        lTypeH.code = ref == 0 ? 0 : DRW::DwgHardPointer;
+        lTypeH.rawCode = ref == 0 ? 0 : DRW::DwgHardPointer;
+        lTypeH.size = 0;
+        // Clearing an explicit reference returns selection to the linetype
+        // name/default; keep an already explicit BYBLOCK/CONTINUOUS flag.
+        if (ref == 0 && ltFlags == 3u)
+            ltFlags = 0u;
     }
     [[nodiscard]] bool hasDwgAcDbColorHandle() const noexcept {
         return hasAcDbColorH;

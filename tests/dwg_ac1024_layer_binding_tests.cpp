@@ -18,8 +18,10 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 long captureAllocationCountdown = -1;
@@ -351,9 +353,9 @@ public:
     bool linePresetWide{false};
     bool lineLinetypeUnchanged{true};
     void writeLTypes() override {
-        if (lineTypeName == "USER_DASH") {
+        if (lineTypeName == "USER_DASH" || lineTypeName == "user_dash") {
             DRW_LType custom;
-            custom.name = lineTypeName;
+            custom.name = "USER_DASH";
             output_.addLType(&custom);
         }
     }
@@ -553,6 +555,7 @@ public:
         name = line.lineType;
         handle = line.dwgLinetypeHandle();
         wire = DrwEntityEncodeTestAccess::linetypeHandle(line);
+        snapshot = std::make_unique<DRW_Line>(line);
     }
     void addLType(const DRW_LType& record) override {
         if (record.name == "USER_DASH") customHandle = record.handle;
@@ -562,6 +565,24 @@ public:
     std::string name;
     std::uint32_t handle{0}, customHandle{0};
     dwgHandle wire;
+    std::unique_ptr<DRW_Line> snapshot;
+};
+
+class LinetypeReplayAuthor final : public LC3CompatCheck {
+public:
+    LinetypeReplayAuthor(dwgRW& writer, DRW_Line& value) : output(writer), line(value) {}
+    void writeEntities() override {
+        const auto before = DrwEntityEncodeTestAccess::linetypeHandle(line);
+        const auto oldFlags = DrwEntityEncodeTestAccess::linetypeFlags(line);
+        accepted = output.writeLine(&line);
+        const auto after = DrwEntityEncodeTestAccess::linetypeHandle(line);
+        unchanged = before.ref == after.ref && before.ref64 == after.ref64
+            && before.code == after.code && before.rawCode == after.rawCode
+            && before.size == after.size && DrwEntityEncodeTestAccess::linetypeFlags(line) == oldFlags;
+    }
+    dwgRW& output;
+    DRW_Line& line;
+    bool accepted{false}, unchanged{false};
 };
 
 class LinetypeMinimalAuthor final : public LC3CompatCheck {
@@ -578,13 +599,15 @@ public:
     void writeEntities() override {
         DRW_Line line;
         line.lineType = name;
+        DrwEntityEncodeTestAccess::setLinetypeFlags(line, presetFlags);
         line.basePoint = {1., 2., 0.}; line.secPoint = {4., 5., 0.};
         accepted = output.writeLine(&line) && accepted;
         unchanged = line.dwgLinetypeHandle() == 0u
-            && DrwEntityEncodeTestAccess::linetypeFlags(line) == 0u;
+            && DrwEntityEncodeTestAccess::linetypeFlags(line) == presetFlags;
     }
     dwgRW& output;
     std::string name;
+    std::uint8_t presetFlags{0};
     bool accepted{true}, unchanged{false};
 };
 
@@ -592,7 +615,9 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
     struct Example { const char *name; std::uint8_t flags; std::uint32_t preset; std::uint8_t oldFlags; };
     for (const auto& example : {Example{"BYLAYER", 0u, 0u, 0u}, Example{"BYBLOCK", 1u, 0u, 0u},
                                 Example{"CONTINUOUS", 2u, 0u, 0u}, Example{"USER_DASH", 3u, 0u, 0u},
-                                Example{"BYBLOCK", 3u, DRW::DwgLtypeContinuousHandle, 1u}}) {
+                                Example{"user_dash", 3u, 0u, 0u},
+                                Example{"BYBLOCK", 3u, DRW::DwgLtypeContinuousHandle, 1u},
+                                Example{"MISSING_DASH", 3u, DRW::DwgLtypeContinuousHandle, 0u}}) {
         const auto file = scratch / (std::string("line-") + example.name + "-"
                                      + std::to_string(example.preset) + ".dwg");
         dwgRW writer(file.string().c_str());
@@ -635,7 +660,68 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
     dwgRW reader(file.string().c_str());
     LinetypeReadback capture;
     if (!reader.read(&capture, false) || capture.count != 1u || capture.flags != 3u
-        || capture.handle != DRW::DwgLtypeContinuousHandle) return false;
+        || capture.handle != DRW::DwgLtypeContinuousHandle || !capture.snapshot) return false;
+    auto& parsed = *capture.snapshot;
+    auto relativeWide = DrwEntityEncodeTestAccess::linetypeHandle(parsed);
+    relativeWide.ref64 += (std::uint64_t{1} << 32u);
+    relativeWide.rawCode = 10u;
+    relativeWide.size = 5u;
+    DrwEntityEncodeTestAccess::setLinetypeHandle(parsed, relativeWide);
+    const auto replayFile = scratch / "line-setter-retry.dwg";
+    const std::string replaySentinel = "preserve setter retry destination\n";
+    { std::ofstream out(replayFile, std::ios::binary | std::ios::trunc); out << replaySentinel; }
+    dwgRW replayWriter(replayFile.string().c_str());
+    LinetypeReplayAuthor replayAuthor(replayWriter, parsed);
+    if (replayWriter.write(&replayAuthor, DRW::AC1024, false)
+        || replayAuthor.accepted || !replayAuthor.unchanged) return false;
+    { std::ifstream in(replayFile, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(in), {}) != replaySentinel) return false; }
+    parsed.setDwgLinetypeHandle(DRW::DwgLtypeContinuousHandle);
+    auto reset = DrwEntityEncodeTestAccess::linetypeHandle(parsed);
+    if (reset.ref != DRW::DwgLtypeContinuousHandle || reset.ref64 != reset.ref
+        || reset.code != DRW::DwgHardPointer || reset.rawCode != DRW::DwgHardPointer
+        || reset.size != 0u) return false;
+    if (!replayWriter.write(&replayAuthor, DRW::AC1024, false)
+        || !replayAuthor.accepted || !replayAuthor.unchanged) return false;
+    parsed.lineType = "BYLAYER";
+    parsed.setDwgLinetypeHandle(0u);
+    reset = DrwEntityEncodeTestAccess::linetypeHandle(parsed);
+    if (reset.ref || reset.ref64 || reset.code || reset.rawCode || reset.size
+        || DrwEntityEncodeTestAccess::linetypeFlags(parsed) != 0u) return false;
+    if (!replayWriter.write(&replayAuthor, DRW::AC1024, false)
+        || !replayAuthor.accepted || !replayAuthor.unchanged) return false;
+    dwgRW clearReader(replayFile.string().c_str());
+    LinetypeReadback clearCapture;
+    if (!clearReader.read(&clearCapture, false) || clearCapture.count != 1u
+        || clearCapture.flags != 0u || clearCapture.name != "BYLAYER" || clearCapture.handle)
+        return false;
+    std::string savedOutput;
+    { std::ifstream in(replayFile, std::ios::binary);
+      savedOutput.assign(std::istreambuf_iterator<char>(in), {}); }
+    DrwEntityEncodeTestAccess::setLinetypeFlags(parsed, 3u);
+    if (replayWriter.write(&replayAuthor, DRW::AC1024, false)
+        || replayAuthor.accepted || !replayAuthor.unchanged) return false;
+    { std::ifstream in(replayFile, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(in), {}) != savedOutput) return false; }
+    parsed.setDwgLinetypeHandle(DRW::DwgLtypeContinuousHandle);
+    if (!replayWriter.write(&replayAuthor, DRW::AC1024, false)
+        || !replayAuthor.accepted || !replayAuthor.unchanged) return false;
+    for (const auto& item : {std::pair<const char*, std::uint8_t>{"BYBLOCK", 1u},
+                             {"CONTINUOUS", 2u}}) {
+        parsed.lineType = item.first;
+        DrwEntityEncodeTestAccess::setLinetypeFlags(parsed, 3u);
+        parsed.setDwgLinetypeHandle(0u);
+        if (DrwEntityEncodeTestAccess::linetypeFlags(parsed) != 0u
+            || !replayWriter.write(&replayAuthor, DRW::AC1024, false)
+            || !replayAuthor.accepted || !replayAuthor.unchanged) return false;
+        dwgRW derivedReader(replayFile.string().c_str());
+        LinetypeReadback derived;
+        if (!derivedReader.read(&derived, false) || derived.count != 1u
+            || derived.flags != item.second || derived.name != item.first || derived.handle)
+            return false;
+        parsed.setDwgLinetypeHandle(DRW::DwgLtypeContinuousHandle);
+    }
+    if (!keep) { std::error_code ignored; std::filesystem::remove(replayFile, ignored); }
     if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
     for (const auto version : {DRW::AC1015, DRW::AC1027}) {
         for (const auto& example : {Example{"BYLAYER", 0u, 0u, 0u},
@@ -659,6 +745,36 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
                 return false;
             }
             if (!keep) { std::error_code ignored; std::filesystem::remove(versionFile, ignored); }
+        }
+    }
+    // Refuse names with no table record and explicit-handle flags with no
+    // handle. Each refusal must preserve both caller state and destination,
+    // then allow a corrected write using the same public facade.
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const bool staleFlags : {false, true}) {
+            const auto failureFile = scratch / ("line-missing-" + std::to_string(version)
+                                                 + (staleFlags ? "-flag.dwg" : "-name.dwg"));
+            const std::string original = "preserve missing linetype destination\n";
+            { std::ofstream out(failureFile, std::ios::binary | std::ios::trunc); out << original; }
+            dwgRW retryWriter(failureFile.string().c_str());
+            LinetypeMinimalAuthor retryAuthor(retryWriter, staleFlags ? "BYLAYER" : "MISSING_DASH");
+            retryAuthor.presetFlags = staleFlags ? 3u : 0u;
+            if (retryWriter.write(&retryAuthor, version, false)
+                || retryAuthor.accepted || !retryAuthor.unchanged) return false;
+            { std::ifstream in(failureFile, std::ios::binary);
+              if (std::string(std::istreambuf_iterator<char>(in), {}) != original) return false; }
+            retryAuthor.name = "BYLAYER";
+            retryAuthor.presetFlags = 0u;
+            retryAuthor.accepted = true;
+            if (!retryWriter.write(&retryAuthor, version, false)
+                || !retryAuthor.accepted || !retryAuthor.unchanged) return false;
+            dwgRW retryReader(failureFile.string().c_str());
+            LinetypeReadback retryCapture;
+            if (!retryReader.read(&retryCapture, false) || retryCapture.count != 1u
+                || retryCapture.flags != 0u || retryCapture.name != "BYLAYER"
+                || retryCapture.handle != 0u) return false;
+            if (!keep) { std::error_code ignored; std::filesystem::remove(failureFile, ignored); }
         }
     }
     return true;

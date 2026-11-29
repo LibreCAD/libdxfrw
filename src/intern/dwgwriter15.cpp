@@ -8011,9 +8011,14 @@ bool dwgWriter15::resolveEntityLinetype(DRW_Entity &entity) {
         || lineTypeName == "BYBLOCK" || lineTypeName == "CONTINUOUS";
     if (entity.lTypeH.ref == 0 && !special) {
         const auto it = m_writingCtx.ltypeMap.find(lineTypeName);
-        if (it != m_writingCtx.ltypeMap.end())
-            entity.lTypeH.ref = it->second;
+        if (it == m_writingCtx.ltypeMap.end() || it->second == 0u)
+            return false;
+        entity.lTypeH.ref = it->second;
     }
+    // Flag 11 requires a non-null LTYPE reference.  A missing named record
+    // or stale flag cannot be represented without inventing a line pattern.
+    if (entity.ltFlags == 3u && entity.lTypeH.ref == 0u)
+        return false;
     // A caller-supplied handle is explicit even when a parsed built-in flag
     // or display name is still present. Preserve that identity for replay.
     if (entity.lTypeH.ref != 0) {
