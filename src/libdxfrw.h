@@ -228,8 +228,11 @@ public:
     }
     /** Opt in to a bounded ledger of primary code-5/code-105 record identities.
      * Record scopes roll entries back when aborted; duplicate handles reject
-     * the staged write. The completed inventory is queryable only during
-     * finalizeDxfWrite(), before atomic publication. It observes the first
+     * the staged write. A write may also enable an internal ledger when a
+     * required output-graph integrity check needs one; record queries observe
+     * that effective ledger even when the caller did not opt in. The completed
+     * inventory is queryable during finalizeDxfWrite(), before atomic
+     * publication. It observes the first
      * post-identity group-330 value when present; entity callers may use it
      * to check an expected owner, but it does not prove other edge semantics. */
     void setDxfWriteRecordInventoryEnabled(

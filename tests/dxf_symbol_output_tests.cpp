@@ -466,11 +466,22 @@ void testDxfSourceTableIdentities(TestContext& t) {
                 DRW_XRecord record; record.handle = 0xA713u; record.parentHandle = 0xCu;
                 (void)dxfW->writeXRecord(&record);
             }
+            if (fault == 13u) {
+                DRW_XRecord record;
+                record.handle = dxfW->dxfWriteEmittedSourceTableHandle(0xA713u);
+                record.parentHandle = 0xCu;
+                collisionEmitted = record.handle != 0u && dxfW->writeXRecord(&record);
+                collisionCount = dxfW->dxfWriteRecordHandleCount(record.handle);
+            }
         }
         bool finalizeDxfWrite() override {
             if (!dx_iface::finalizeDxfWrite() || fault == 8u) return false;
             ++finalizations;
             const auto version = dxfW->getVersion();
+            // This test has no caller-supplied plot graph. R2000+ therefore
+            // enables the internal ledger for the generated default graph,
+            // even if the optional public inventory was not requested.
+            const bool effectiveInventory = inventory || version > DRW::AC1014;
             const std::pair<std::uint32_t, const char*> rows[] = {
                 {0xA710u, "LAYER"}, {0xA711u, "LAYER"}, {0xA712u, "APPID"},
                 {0xA713u, "APPID"}, {0xA714u, "STYLE"}, {0xA715u, "VPORT"}};
@@ -478,11 +489,15 @@ void testDxfSourceTableIdentities(TestContext& t) {
                 const auto emitted = dxfW->dxfWriteEmittedSourceTableHandle(row.first);
                 test.expect(emitted != 0u && (row.first != 0xA710u || emitted == 0x10u)
                     && (row.first != 0xA712u || emitted == 0x12u), "Actual staged table aliases include fixed built-ins");
+                test.expect(dxfW->dxfWriteRecordHandleCount(emitted) == (effectiveInventory ? 1u : 0u),
+                            "Record count reflects the effective optional or internally enabled inventory");
+                test.expect(dxfW->dxfWriteRecordHandleCount64(emitted) == (effectiveInventory ? 1u : 0u),
+                            "Wide record queries use the same effective inventory state");
                 const auto owner = row.first <= 0xA711u ? 2u : row.first <= 0xA713u ? 9u : row.first == 0xA714u ? 3u : 8u;
-                test.expect(dxfW->dxfWriteSourceTableHasIdentity(row.first, emitted, row.second) == inventory,
+                test.expect(dxfW->dxfWriteSourceTableHasIdentity(row.first, emitted, row.second) == effectiveInventory,
                             "Only unique actual TABLES identities with inventory enabled supply final receipts");
                 test.expect(dxfW->dxfWriteSourceTableHasIdentity(row.first, emitted, row.second, owner)
-                    == (inventory && (version > DRW::AC1014 || std::string(row.second) != "APPID")),
+                    == (effectiveInventory && (version > DRW::AC1014 || std::string(row.second) != "APPID")),
                     "Owner-aware table receipts check physically present versioned owners");
                 test.expect(!dxfW->dxfWriteSourceTableHasIdentity(row.first, emitted, "XRECORD")
                     && !dxfW->dxfWriteSourceTableHasIdentity(row.first, emitted + 1u, row.second)
@@ -498,7 +513,9 @@ void testDxfSourceTableIdentities(TestContext& t) {
             return true;
         }
         TestContext& test; dx_data data;
-        bool inventory{true}, plan{false}; unsigned fault{0u}, finalizations{0u};
+        bool inventory{true}, plan{false}, collisionEmitted{false};
+        unsigned fault{0u}, finalizations{0u};
+        std::size_t collisionCount{0u};
     } iface(t);
     const auto path = std::filesystem::temp_directory_path() / ("libdxfrw-table-identity-"
         + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
@@ -532,7 +549,24 @@ void testDxfSourceTableIdentities(TestContext& t) {
     iface.plan = false; codec.setHandleRemap({});
     for (const bool binary : {false, true}) {
         iface.inventory = false; codec.setDxfWriteRecordInventoryEnabled(false);
-        t.expect(codec.write(&iface, DRW::AC1032, binary), "Ordinary no-inventory table output remains compatible");
+        t.expect(codec.write(&iface, DRW::AC1014, binary),
+                 "R14 output without a mandatory plot graph keeps record inventory disabled");
+        t.expect(codec.write(&iface, DRW::AC1032, binary),
+                 "Default plot graph enables actual-record checks without a public inventory request");
+        const std::string collisionSentinel = "INTERNAL_INVENTORY_COLLISION_DESTINATION";
+        { std::ofstream previous(path, std::ios::binary | std::ios::trunc); previous << collisionSentinel; }
+        iface.fault = 13u; iface.collisionEmitted = false; iface.collisionCount = 0u;
+        const bool collisionWrite = codec.write(&iface, DRW::AC1032, binary);
+        std::ifstream collisionInput(path, std::ios::binary);
+        const std::string retained((std::istreambuf_iterator<char>(collisionInput)),
+                                   std::istreambuf_iterator<char>());
+        collisionInput.close();
+        t.expect(!collisionWrite && iface.collisionEmitted && iface.collisionCount == 2u
+                     && retained == collisionSentinel,
+                 "Internal default-graph inventory rejects a physically emitted duplicate without public opt-in");
+        iface.fault = 0u;
+        t.expect(codec.write(&iface, DRW::AC1032, binary),
+                 "Corrected same-codec retry succeeds with internal inventory and no public opt-in");
         iface.inventory = true; codec.setDxfWriteRecordInventoryEnabled(true);
         for (unsigned fault = 1u; fault <= 12u; ++fault) {
             const std::string sentinel = "TABLE_IDENTITY_DESTINATION_UNCHANGED";
@@ -553,7 +587,7 @@ void testDxfSourceTableIdentities(TestContext& t) {
             ++refusals;
         }
     }
-    std::cout << "Source table identity cells=" << cells << " atomic refusal/retries=" << refusals << " no-inventory controls=2\n";
+    std::cout << "Source table identity cells=" << cells << " atomic refusal/retries=" << refusals << " effective-inventory controls=4\n";
 }
 
 void testDxfSourceLinetypeTargets(TestContext& t) {
@@ -598,10 +632,15 @@ void testDxfSourceLinetypeTargets(TestContext& t) {
         void writeObjects() override { if (fault == 5u) (void)dxfW->writeXRecord(nullptr); }
         bool finalizeDxfWrite() override {
             if (!dx_iface::finalizeDxfWrite() || fault == 6u) return false;
+            const bool effectiveInventory = inventory || dxfW->getVersion() > DRW::AC1014;
             for (const auto source : {0xC410u, 0xC411u, 0xC412u, 0xC413u}) {
                 const auto target = dxfW->dxfWriteSourceLinetypeTargetHandle(source);
-                test.expect(target != 0u && dxfW->dxfWriteRecordHasIdentity(target, "LTYPE", "TABLES") == inventory
-                    && dxfW->dxfWriteRecordHasOwner(target, 5u) == (inventory && dxfW->getVersion() > DRW::AC1012),
+                test.expect(dxfW->dxfWriteRecordHandleCount(target) == (effectiveInventory ? 1u : 0u),
+                            "LTYPE record count reflects effective inventory availability");
+                test.expect(dxfW->dxfWriteRecordHandleCount64(target) == (effectiveInventory ? 1u : 0u),
+                            "Wide LTYPE queries use the same effective inventory state");
+                test.expect(target != 0u && dxfW->dxfWriteRecordHasIdentity(target, "LTYPE", "TABLES") == effectiveInventory
+                    && dxfW->dxfWriteRecordHasOwner(target, 5u) == (effectiveInventory && dxfW->getVersion() > DRW::AC1012),
                     "Tentative LTYPE target needs separate actual record/type/owner evidence");
             }
             return true;
@@ -663,7 +702,10 @@ void testDxfSourceLinetypeTargets(TestContext& t) {
     }
     for (const bool binary : {false, true}) {
         iface.inventory = false; codec.setDxfWriteRecordInventoryEnabled(false); codec.setDxfTablesWriteInspector({});
-        t.expect(codec.write(&iface, DRW::AC1027, binary), "Source target registry does not fabricate disabled record inventory");
+        t.expect(codec.write(&iface, DRW::AC1014, binary),
+                 "R14 source targets do not fabricate disabled record inventory");
+        t.expect(codec.write(&iface, DRW::AC1027, binary),
+                 "Default plot graph enables real LTYPE-record checks without a public inventory request");
         iface.inventory = true; codec.setDxfWriteRecordInventoryEnabled(true);
         for (unsigned fault = 1u; fault <= 10u; ++fault) {
             const std::string sentinel = "SOURCE_LTYPE_TARGET_DESTINATION_UNCHANGED";
@@ -692,7 +734,7 @@ void testDxfSourceLinetypeTargets(TestContext& t) {
             ++refusals;
         }
     }
-    std::cout << "Source LTYPE target cells=" << cells << " atomic refusal/retries=" << refusals << " no-inventory controls=2\n";
+    std::cout << "Source LTYPE target cells=" << cells << " atomic refusal/retries=" << refusals << " effective-inventory controls=4\n";
 }
 
 void testDwgLtypeControlOutputBinding(TestContext& t) {
