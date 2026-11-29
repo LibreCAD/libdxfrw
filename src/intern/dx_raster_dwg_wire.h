@@ -2,6 +2,8 @@
 #ifndef DX_RASTER_DWG_WIRE_H
 #define DX_RASTER_DWG_WIRE_H
 
+#include "dwg_wire_bits.h"
+
 // Independent, allocation-free byte observer for ODA v5.4.1 sections 2,
 // 20.1, 20.4.81,20.4.82 and28. No production buffer, parser, writer or decoder.
 // Input is an already extracted object body, excluding MS/UMC/CRC. Container
@@ -116,46 +118,7 @@ inline Profile profile(unsigned revision, Kind kind, const Proof& proof) noexcep
 }
 
 namespace detail {
-struct Bits {
-    const std::uint8_t* bytes;
-    std::uint32_t pos, end;
-    bool good{true};
-    std::uint64_t take(unsigned count) noexcept {
-        if (!good || count > 64u || pos > end || count > end - pos) {
-            good = false; return 0u;
-        }
-        std::uint64_t value = 0u;
-        for (unsigned n = 0; n < count; ++n, ++pos)
-            value = (value << 1u) | ((bytes[pos / 8u] >> (7u - pos % 8u)) & 1u);
-        return value;
-    }
-    std::uint64_t little(unsigned count) noexcept {
-        if (count > 8u) { good = false; return 0u; }
-        std::uint64_t value = 0u;
-        for (unsigned n = 0; n < count; ++n) value |= take(8u) << (8u * n);
-        return value;
-    }
-    std::uint32_t shortValue() noexcept {
-        switch (take(2u)) {
-        case 0: return static_cast<std::uint32_t>(little(2u));
-        case 1: return static_cast<std::uint32_t>(take(8u));
-        case 2: return 0u;
-        default: return 256u;
-        }
-    }
-    std::uint32_t longValue() noexcept {
-        switch (take(2u)) {
-        case 0: return static_cast<std::uint32_t>(little(4u));
-        case 1: return static_cast<std::uint32_t>(take(8u));
-        case 2: return 0u;
-        default: good = false; return 0u; // BL tag11 is unused, not BS's256
-        }
-    }
-    bool skip(std::uint32_t count) noexcept {
-        if (!good || pos > end || count > end - pos) { good = false; return false; }
-        pos += count; return true;
-    }
-};
+using Bits = dwg_wire::Bits;
 inline void span(Proof& proof, Field field, std::uint32_t begin, std::uint32_t end) noexcept {
     proof.fields[static_cast<std::size_t>(field)] = {begin, end, true};
 }

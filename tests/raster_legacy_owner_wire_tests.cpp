@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "intern/dwg_wire_bits.h"
 #include "dx_raster_dwg_wire.h"
 #include "intern/dwgbufferw.h"
 #include <cstdint>
@@ -56,6 +57,26 @@ int main() {
     const auto expect = [&failures](bool ok, const char* message) {
         if (!ok) { std::cerr << message << '\n'; ++failures; }
     };
+    // Exercise the shared cursor directly as well as through the legacy wire observer.
+    const std::uint8_t scalar[] = {0x6bu, 0x34u, 0x12u};
+    dwg_wire::Bits exact{scalar, 1u, 4u};
+    expect(exact.take(3u) == 6u && exact.good && exact.pos == 4u,
+           "unaligned read at the exact window boundary must succeed");
+    expect(exact.take(1u) == 0u && !exact.good && exact.pos == 4u,
+           "one-bit-short window must fail without advancing");
+    dx_raster_wire::detail::Bits little{scalar, 8u, 24u};
+    expect(little.little(2u) == 0x1234u && little.good && little.pos == 24u,
+           "raster alias must preserve little-endian reads");
+    const std::uint8_t reserved[] = {0xc0u};
+    dwg_wire::Bits shortBits{reserved, 0u, 2u};
+    dwg_wire::Bits longBits{reserved, 0u, 2u};
+    expect(shortBits.shortValue() == 256u && shortBits.good,
+           "BS selector 11 must remain 256");
+    expect(longBits.longValue() == 0u && !longBits.good,
+           "reserved BL selector 11 must remain invalid");
+    dwg_wire::Bits tooWide{scalar, 0u, 24u};
+    expect(tooWide.take(65u) == 0u && !tooWide.good && tooWide.pos == 0u,
+           "oversized bit reads must fail without advancing");
     const auto check = [](const std::vector<std::uint8_t>& bytes,
                           unsigned revision, std::uint32_t type = 528u) {
         return observe(bytes.data(), bytes.size(), revision,

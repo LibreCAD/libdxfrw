@@ -449,6 +449,7 @@ src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp
 src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h
 src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp
 src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h
+src/intern/dwg_wire_bits.h
 src/intern/dwg_xrecord_verified_source.h
 src/intern/dwgappinfo.h
 src/intern/dwgbuffer.cpp
