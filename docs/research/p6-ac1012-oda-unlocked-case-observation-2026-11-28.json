@@ -18,11 +18,13 @@
     "rerun": "Fresh scratch generation, ODA AC1012 conversion and AC1014/AC1015 exports and ezdxf readback completed; R14 has absent 281 in 22 dictionaries; R2000 has 281=1 in 48. Two TEST_DICT frames have the same SHA-256 f9433ac6db8666a7c1bd4e973cb84e3023a1f30a7312982a13d5cec3a14ee328.",
     "candidate": "Current candidate refused both ODA AC1012 sources at standard-object source-model preflight and preserved the pre-existing output; do not count this as output qualification.",
     "fullScratchReceiptSha256": "41ac5af7200b54ddd7e762a7c62f60ed886e884bbff53936d3789960b1d1d7d1",
-    "logSha256": "3cbc529a737fb4f78df8716d51c31040ff34bcef8295112f8f57c9b714c6d119"
+    "logSha256": "3cbc529a737fb4f78df8716d51c31040ff34bcef8295112f8f57c9b714c6d119",
+    "refusalDiagnosis": "LibreDWG JSON reports TREAT_AS_HARD=1 on handles 2D, 95, 97, AA, AC, AE. A matching-build libdxfrw callback probe finds the same six dictionaries unsafe under the existing R13 ownership-marker guard, with decoded hardOwner=0. The diagnostic now names that guard; no projection was enabled. LibreDWG JSON SHA-256 7d45dcd1e3272186a5a44bf312b3c010363cd4ee1a2a0e5591965788414e9e37; probe log SHA-256 31ddd5c9e8083361927ebffbdb5ef105eaebeaf42d8d5d1ab3e1f374b3f97929.",
+    "diagnosticChecks": "Fresh dwg2dxf build passed; two separate process attempts on the ODA R13 input report the ownership marker refusal and preserve the same destination, and a separate R14 source successfully replaces it. Check log SHA-256 b96e1a68c823a6bebb26e39ab4d3fa3b1dd08377cfe9dd88abf5e170f6c592fc. The focused dictionary cloning source CTest passes after building its target. This is not a same-writer retry."
   },
   "limits": [
     "Probe opt-in only records a bounded ASCII case variation; native API semantics, general name encoding, collision and clone behavior remain open.",
-    "Both ODA-generated examples remain refused by strict candidate output; diagnose the model mismatch before considering an expanded profile.",
+    "Both ODA-generated examples remain refused by strict candidate output due to unqualified AC1012 hard-ownership marker projection; output and native semantics remain open.",
     "No scratch drawing is committed."
   ]
 }

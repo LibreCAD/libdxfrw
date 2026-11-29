@@ -32764,17 +32764,19 @@ bool dx_iface::hasLegacyDictionaryWireSource(
         mlineOwner, m_activeDwgEedLayerByteOrder, layer);
 }
 
-bool dx_iface::hasUnchangedStandardDwgObjectSources() const noexcept {
-    if (cData == nullptr)
-        return false;
-    if (cData->sourceFormat == dx_source_format::DWG
-        && cData->sourceVersion == DRW::AC1012
-        && ((cData->hasNamedObjectDictionary
-             && !dx_legacy_dwg_wire::r13OwnershipMarkerSafe(cData->namedObjectDictionary))
-            || std::any_of(cData->dictionaries.begin(), cData->dictionaries.end(),
+static bool r13DictionaryOwnershipMarkersSafe(const dx_data& data) noexcept {
+    return data.sourceFormat != dx_source_format::DWG
+        || data.sourceVersion != DRW::AC1012
+        || ((!data.hasNamedObjectDictionary
+             || dx_legacy_dwg_wire::r13OwnershipMarkerSafe(data.namedObjectDictionary))
+            && std::none_of(data.dictionaries.begin(), data.dictionaries.end(),
                 [](const DRW_Dictionary& dictionary) {
                     return !dx_legacy_dwg_wire::r13OwnershipMarkerSafe(dictionary);
-                })))
+                }));
+}
+
+bool dx_iface::hasUnchangedStandardDwgObjectSources() const noexcept {
+    if (cData == nullptr || !r13DictionaryOwnershipMarkersSafe(*cData))
         return false;
     if (cData->m_standardDwgObjectFrames.empty())
         return true; // Fresh authored state has no invented source receipt.
@@ -90776,6 +90778,11 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     if (cData->hasStandardDwgObjectPayloadFailure()) {
         reportPreflightFailure(
             "standard DWG object raw/typed payload correlation failed");
+        return false;
+    }
+    if (!r13DictionaryOwnershipMarkersSafe(*cData)) {
+        reportPreflightFailure(
+            "AC1012 dictionary ownership marker output behavior is not qualified");
         return false;
     }
     if (!hasUnchangedStandardDwgObjectSources()) {

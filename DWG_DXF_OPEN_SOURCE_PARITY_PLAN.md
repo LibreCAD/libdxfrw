@@ -138,7 +138,7 @@ below is still open, and its linked evidence defines the present boundary.
 7. **AC1012 and legacy source semantics.** Complete source and output graph
    closure for the selected [generated R13/R14 controls](docs/research/p6-legacy-layout-bounded-xrecord-graph-2026-11-28.json),
    [source-distinct acadrust pair](docs/research/p6-ac1012-acadrust-layout-peer-2026-11-28.json),
-   and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json). A fresh [unlocked ODA witness](docs/research/p6-ac1012-oda-unlocked-case-observation-2026-11-28.json) records a case difference between an R14 MLINESTYLE dictionary key and its style name; the current candidate refuses both AC1012 controls at standard-object source-model preflight while preserving the destination. Diagnose that refusal before broadening this source profile.
+   and [ODA pair](docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json). A fresh [unlocked ODA witness](docs/research/p6-ac1012-oda-unlocked-case-observation-2026-11-28.json) records a case difference between an R14 MLINESTYLE dictionary key and its style name; the current candidate refuses both AC1012 controls because six dictionaries have an unqualified hard-ownership EED marker; the diagnostic now identifies this guard and the destination is preserved. Qualify that projection before broadening this source profile.
    Bind CLASS census and proxy behavior, EED, the empty-name root, layout and
    block-record backlinks, viewport ownership, extension dictionaries, XRECORDs,
    and ModelDocViewStyle independently for each source. The shared frame and
