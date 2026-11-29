@@ -111,5 +111,15 @@
     "The raw-only behavior is limited to the exact checked shape and existing opted-in consumer policy. It is not a typed MATERIAL semantic mapping or native renderer proof.",
     "The independent raw-body comparison uses a locally authored source; it does not qualify the full peer-generated file or general MATERIAL support.",
     "The complete narrow control is still refused by a separate LAYER plot-style gate. Wide source/owner/reference output remains unsupported. No drawings are committed."
-  ]
+  ],
+  "ac1032Followup20261129": {
+    "codecCommit": "6d443fb07",
+    "implementationDigestSha256": "d77fa216d712e498d00d37b3a3e36876720e8183c6373e0030da6f9cc3ba8e80",
+    "authority": "Autodesk MATERIAL DXF group table documents 76 after group 44, while ezdxf 1.4.5 emits the duplicate 73; https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E540C5BB-E166-44FA-B36C-5C739878B272.htm",
+    "finding": "A locally generated ezdxf 1.4.5 AC1032 drawing with two polylines and three default MATERIAL records failed codec and LibreCAD import at the second group 73. Each record has the previously bounded 61-group shape. Source SHA-256 aa61c1e0cfba58370884478bc19551139084bdf78d9518de1ac7af036c51cbe5.",
+    "change": "The existing exact raw-only opt-in shape also admits AC1032. It does not assign semantics to the ambiguous group; the complete shape, default identity, owner/reactor, policy and same-version raw output checks remain mandatory. AC1018 and AC1021 controls still refuse.",
+    "validation": "The expanded generated regression failed before the change and passes for AC1024, AC1027 and AC1032, ASCII and binary. It covers malformed tails, wrong owner and name, no-policy refusal, typed-output and cross-version refusal, destination preservation, remapped raw output, readback and retry. Five focused material/graph/object checks pass; log SHA-256 7dc93378ab85fd53423f0bb923ca6549d7372706848f4db5f60d94417205ea71. An independent ezdxf 1.4.5 physical tag read compares 61 groups of each generated AC1032 ASCII/binary record: only self-handle 1F to F000 changes, and output audits report zero errors/fixes; log SHA-256 ce130834a3023deafcd0ab84b3d5d40f83970cdea7d60969fa504407ce68f3ed.",
+    "consumer": "LibreCAD PR #3289 head adca4b8354e48419d6ee4a2a683e595231b83d8e in the isolated macOS ARM64 scratch build, relinked to candidate static archive SHA-256 9359b2ffdcfa304f80054482c910d4a1a213caf11808bae5e8df469370d7356b, opens and displays that full drawing after the fix; before it displayed BAD_CODE_PARSED. An edit/save attempt refused and the source hash remained unchanged. Executable SHA-256 43bd30929d32bb336540f340111fc446a1ccef78e3c62c6303932cb391a54b83.",
+    "limits": "The peer checks cover isolated generated records; the observed full drawing is import-only and its complete source graph and consumer output remain unqualified. No native MATERIAL semantic interpretation, broader format support or fixture admission is claimed."
+  }
 }

@@ -87,6 +87,13 @@
         "verifierSha256": "fa871a40c115146891f37cbf53a90f6956e5dff557caf8bd3c26467e767ed281",
         "independentReadback": "ezdxf 1.4.5 verifies each rotation against its immediate input, including both polylines, 1011 positions, 1013 directions and remaining sidecar tags, with wrong-transform rejection and corrected retry. Positive receipt SHA-256 98810f9b2be308a8f4154dbdff7ad465eb2705d53863322624ccc1b9f1599068; negative receipt SHA-256 39af5829b584194eeff6296d3b7f2acfe44caf15d71f21aee63b191305c74358.",
         "limits": "The generated drawing contains no 1012 vectors. The two directions are sequential, not independent producer cases. The preceding trial linked an older static archive and is excluded from current-codec qualification. This observes a selected 2D polyline projection and ASCII DXF profile, not MLINE reconstruction, other edits, native AutoCAD semantics, other platforms, or overall support. No fixture committed."
+      },
+      "native1012Vector20261129": {
+        "scope": "A scratch copy of the existing locally generated AC1032 two-polyline source was minimally extended with one nonzero 1012 vector per polyline. With the same current-codec macOS scratch app recorded above, select both, rotate in place +90 degrees around (2,3), and save.",
+        "sourceSha256": "22f53f3d9319142a85d088a58e6afd23c47f45961872d4af1f622170ad546abe",
+        "outputSha256": "8a588efc5d4c07f89dc1435ffd7fd8e4c4997732051edda84206683fc61e2ddf",
+        "independentReadback": "ezdxf 1.4.5 independently verifies geometry and 1011/1012/1013 XDATA roles, remaining sidecar tags, wrong-angle refusal and retry; receipt SHA-256 75f3a0defbeab7930caf1d32626ef379aa7b397612a883a3f0276198b200f6a7.",
+        "limits": "One constructed profile and angle, no native reopen in this separate vector control; no producer or native AutoCAD semantic claim and no fixture committed."
       }
     },
     "graphicVariableCopy": {
