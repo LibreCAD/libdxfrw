@@ -8843,17 +8843,32 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
-    if (version == DRW::AC1018 && descriptor.recordType == DRW::DwgLTypeObjectType
-        && std::find(verifiedLtypeRows.cbegin(), verifiedLtypeRows.cend(), object.handle)
-            != verifiedLtypeRows.cend()) {
+    const bool legacyLtypeSelected = (version == DRW::AC1012 || version == DRW::AC1014)
+        && m_verifiedTableCandidateSink != nullptr
+        && m_verifiedTableCandidateSink->wantsVerifiedLegacyLTypeResource()
+        && m_verifiedTableCandidateSink->wantsVerifiedTableCandidate(object.handle);
+    if (descriptor.recordType == DRW::DwgLTypeObjectType
+        && ((version == DRW::AC1018
+             && std::find(verifiedLtypeRows.cbegin(), verifiedLtypeRows.cend(), object.handle)
+                 != verifiedLtypeRows.cend()) || legacyLtypeSelected)) {
       const auto sourceIt = std::find_if(erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
           [&object](const auto& e) { return e.source.handle == object.handle; });
       auto* ltype = dynamic_cast<DRW_LType*>(record.get());
       DwgObjectFrame candidateFrame;dwgBuffer candidateBuffer=dbuf->forkIndependent();
-      if (sourceIt == erasedObjectHandles.crend() || !ltype
+      const bool duplicate = legacyLtypeSelected && std::any_of(
+          m_verifiedTableCandidates.cbegin(), m_verifiedTableCandidates.cend(),
+          [&object](const VerifiedTableCandidatePending& pending) { return pending.handle == object.handle; });
+      const bool boundedLegacyModel = !legacyLtypeSelected || (ltype && ltype->name.size() <= 256u
+          && ltype->desc.size() <= 256u && ltype->path.empty() && ltype->segments.empty()
+          && ltype->shapeHandles.empty() && ltype->synchronizedLengthCount() == 0u
+          && ltype->retainedSegmentTextCount() == 0u && ltype->extData.empty() && ltype->appData.empty()
+          && ltype->pendingAppIdResolutions.empty() && ltype->pendingLayerRefResolutions.empty());
+      if (sourceIt == erasedObjectHandles.crend() || !ltype || duplicate || !boundedLegacyModel
           || !candidateFrame.readAt(candidateBuffer, version, object.loc)
-          || candidateFrame.body().size() > 4096u || m_verifiedTableCandidates.size() >= maxVerifiedTableCandidateCount) {
-        m_verifiedTableCandidates.clear();m_verifiedTableCandidateFailed=true;
+          || candidateFrame.body().size() > 4096u || m_verifiedTableCandidates.size() >= maxVerifiedTableCandidateCount
+          || (legacyLtypeSelected && (m_verifiedTableCandidateFailed || m_verifiedTableCandidateBytes > 4096u
+              || candidateFrame.body().size() > 4096u - m_verifiedTableCandidateBytes))) {
+        m_verifiedTableCandidates.clear();m_verifiedTableCandidateBytes=0u;m_verifiedTableCandidateFailed=true;
       } else {
         try {
           VerifiedTableCandidatePending pending;pending.kind=DwgVerifiedTableCandidateKind::LTypeRecord;
@@ -8863,13 +8878,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           pending.frame=std::move(candidateFrame);pending.ltypeModel=std::make_shared<DRW_LType>(*ltype);
           m_verifiedTableCandidateBytes+=pending.frame.body().size();
           m_verifiedTableCandidates.push_back(std::move(pending));
-        } catch (...) {m_verifiedTableCandidates.clear();m_verifiedTableCandidateFailed=true;}
+        } catch (...) {m_verifiedTableCandidates.clear();m_verifiedTableCandidateBytes=0u;m_verifiedTableCandidateFailed=true;}
       }
     }
-    if ((version == DRW::AC1018
-         || ((version == DRW::AC1012 || version == DRW::AC1014)
-             && m_verifiedTableCandidateSink != nullptr
-             && m_verifiedTableCandidateSink->wantsVerifiedLegacyStyleResource()))
+    const bool legacyStyleSelected = (version == DRW::AC1012 || version == DRW::AC1014)
+        && m_verifiedTableCandidateSink != nullptr
+        && m_verifiedTableCandidateSink->wantsVerifiedLegacyStyleResource();
+    if ((version == DRW::AC1018 || legacyStyleSelected)
         && descriptor.recordType == DRW::DwgStyleObjectType) {
       auto* sink = m_verifiedTableCandidateSink;
       if (sink != nullptr && sink->wantsVerifiedTableCandidate(object.handle)) {
@@ -8886,8 +8901,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
             [&object](const VerifiedTableCandidatePending& pending) {
               return pending.handle == object.handle;
             });
+        const bool boundedLegacyModel = !legacyStyleSelected || (style && style->name.size() <= 256u
+            && style->font.size() <= 256u && style->bigFont.size() <= 256u
+            && style->extData.empty() && style->appData.empty()
+            && style->pendingAppIdResolutions.empty() && style->pendingLayerRefResolutions.empty());
         if (sourceIt == erasedObjectHandles.crend() || style == nullptr
-            || m_verifiedTableCandidateFailed || duplicate
+            || m_verifiedTableCandidateFailed || duplicate || !boundedLegacyModel
             || m_verifiedTableCandidates.size() >= maxVerifiedTableCandidateCount
             || frame.body().size() > maxBody
             || m_verifiedTableCandidateBytes > maxBody

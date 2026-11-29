@@ -38,6 +38,10 @@ class TextStyle final : public DRW_Textstyle {
 public:
     using DRW_Textstyle::parseDwg;
 };
+class LineType final : public DRW_LType {
+public:
+    using DRW_LType::parseDwg;
+};
 
 class XRecord final : public DRW_XRecord {
 public:
@@ -671,10 +675,48 @@ bool legacyStandardTextStyleControl(DRW::Version version) {
         return dx_legacy_dwg_wire::standardTextStyle(version, input, model);
     };
     if (!parse(bytes) || !check(bytes)) return false;
+    model.height = -0.0;
+    if (check(bytes)) return false;
+    model.height = 0.0;
     for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
         auto changed = bytes;
         changed[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
         if (check(changed) != (bit >= bytes.size() * 8u - 6u)) return false;
+    }
+    for (std::size_t size = 0; size < bytes.size(); ++size) {
+        const std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + size);
+        if (check(truncated) || parse(truncated) || !parse(bytes) || !check(bytes)) return false;
+    }
+    return true;
+}
+
+bool legacyByBlockLTypeControl(DRW::Version version) {
+    dwgBufferW w;
+    w.putObjType(version, 57u); w.putFixedHandle(0u, 1u, 0x24u); w.putBitShort(0u);
+    w.putRawLong32(2200u); w.putBitLong(0); putText(w, "BYBLOCK");
+    w.putBit(1u); w.putBitShort(0u); w.putBit(0u); putText(w, "");
+    w.putBitDouble(0.0); w.putRawChar8(65u); w.putRawChar8(0u);
+    for (int i = 0; i < 256; ++i) w.putRawChar8(0u);
+    if (writtenBits(w) != 2200u) return false;
+    w.putFixedHandle(4u, 1u, 0x02u); w.putFixedHandle(3u, 1u, 0x9cu);
+    w.putFixedHandle(5u, 0u, 0u);
+    const auto bytes = w.data();
+    LineType model;
+    const auto parse = [&](const std::vector<std::uint8_t>& input) {
+        dwgBuffer buffer(input.data(), input.size());
+        return model.parseDwg(version, &buffer, 0u) && buffer.isGood();
+    };
+    const auto check = [&](const std::vector<std::uint8_t>& input) {
+        return dx_legacy_dwg_wire::byBlockLType(version, input, model);
+    };
+    if (!parse(bytes) || !check(bytes)) return false;
+    model.length = -0.0;
+    if (check(bytes)) return false;
+    model.length = 0.0;
+    for (std::size_t bit = 0; bit < bytes.size() * 8u; ++bit) {
+        auto changed = bytes;
+        changed[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (check(changed)) return false;
     }
     for (std::size_t size = 0; size < bytes.size(); ++size) {
         const std::vector<std::uint8_t> truncated(bytes.begin(), bytes.begin() + size);
@@ -1609,7 +1651,8 @@ bool ac1012DictionaryVarControl() {
 }
 
 bool run() {
-    if (!legacyStandardTextStyleControl(DRW::AC1012) || !legacyStandardTextStyleControl(DRW::AC1014)
+    if (!legacyByBlockLTypeControl(DRW::AC1012) || !legacyByBlockLTypeControl(DRW::AC1014)
+        || !legacyStandardTextStyleControl(DRW::AC1012) || !legacyStandardTextStyleControl(DRW::AC1014)
         || !legacyExtNamesControl(DRW::AC1012) || !legacyExtNamesControl(DRW::AC1014)
         || !xrecordLegacyCodepageSubstitution() || !xrecordLiteralEscapeRoundtrip() || !xrecordTextScalarGuard() || !typedXRecordWriteGuard() || !noncanonicalXRecordBooleanRawFallback() || !byteXRecordWriteGuard() || !signedXRecordWriteGuard() || !legacySignedXRecordControl() || !sharedLegacyFrameControl() || !eedLayerWriteOrderControl() || !legacyDictionaryWithDefaultControl() || !r13DictionaryEedControl() || !r13DictionaryEedControl(true) || !r13DictionaryEedControl(false, true) || !r13DictionaryEedControl(false, false, true) || !r13DictionaryEedControl(false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, true) || !r13DictionaryEedControl(false, false, false, false, false, false, true)
         || !r13DictionaryEedControl(false, false, false, false, false, false, false, true)

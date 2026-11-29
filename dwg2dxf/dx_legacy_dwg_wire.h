@@ -327,28 +327,42 @@ inline bool dictionary(const DRW_UnsupportedObject& raw,
         [](std::uint16_t, std::uint16_t) noexcept { return false; }, mlineOwner);
 }
 
+template<class TableRecord>
+bool symbolResourceBase(DRW::Version version, const std::vector<std::uint8_t>& bytes,
+                        const TableRecord& model) noexcept {
+    return supported(version) && !bytes.empty() && bytes.size() <= 4096u
+        && model.handle != 0u && model.handle != DRW::NoHandle && model.flags == 64
+        && model.parentHandle != 0u && model.parentHandle != DRW::NoHandle
+        && model.parentHandle != model.handle && model.xDictHandle != 0u && model.xDictHandle != DRW::NoHandle
+        && model.reactorCount() == 0 && model.reactorHandles.empty() && model.extData.empty()
+        && model.appData.empty() && !model.hasDataStorageBinaryData()
+        && model.pendingAppIdResolutions.empty() && model.pendingLayerRefResolutions.empty()
+        && model.xrefBlockHandle.ref64 == 0u && model.xrefBlockHandle.ref == 0u;
+}
+
+template<class TableRecord>
+bool symbolResourcePrefix(Bits& bits, DRW::Version version, std::uint32_t type,
+                          const TableRecord& model, std::uint32_t& end) noexcept {
+    return frameStart(bits, version, type, model.handle, 0u, [](Bits& source) noexcept {
+        return source.shortValue() == 0u && source.good;
+    }, end) && text(bits, model.name) && bits.take(1u) == 1u
+        && bits.shortValue() == 0u && bits.take(1u) == 0u;
+}
+
 // ODA backsave STANDARD STYLE source profile; caller binds its reader ticket,
 // control and extension targets, graph, source identity and output separately.
 inline bool standardTextStyle(DRW::Version version, const std::vector<std::uint8_t>& bytes,
                               const DRW_Textstyle& model) noexcept {
-    if (!supported(version) || bytes.empty() || bytes.size() > 4096u
-        || model.tType != DRW::STYLE || model.handle == 0u || model.handle == DRW::NoHandle
-        || model.name != "STANDARD" || model.flags != 64 || model.parentHandle == 0u
-        || model.parentHandle == DRW::NoHandle || model.parentHandle == model.handle
-        || model.xDictHandle == 0u || model.xDictHandle == DRW::NoHandle
-        || model.reactorCount() != 0 || !model.reactorHandles.empty()
-        || !model.extData.empty() || !model.appData.empty() || model.hasDataStorageBinaryData()
-        || !model.pendingAppIdResolutions.empty() || !model.pendingLayerRefResolutions.empty()
-        || model.height != 0.0 || model.width != 1.0 || model.oblique != 0.0
+    if (!symbolResourceBase(version, bytes, model) || model.tType != DRW::STYLE
+        || model.name != "STANDARD"
+        || model.height != 0.0 || std::signbit(model.height) || model.width != 1.0
+        || model.oblique != 0.0 || std::signbit(model.oblique)
         || model.genFlag != 0 || model.fontFamily != 0 || model.lastHeight != 2.5
-        || model.font != "txt" || !model.bigFont.empty()
-        || model.xrefBlockHandle.ref64 != 0u || model.xrefBlockHandle.ref != 0u) return false;
+        || model.font != "txt" || !model.bigFont.empty()) return false;
     Bits bits{bytes.data(), 0u, static_cast<std::uint32_t>(bytes.size() * 8u)};
     std::uint32_t end = 0u;
-    if (!frameStart(bits, version, 53u, model.handle, 0u, [](Bits& source) noexcept {
-            return source.shortValue() == 0u && source.good;
-        }, end) || !text(bits, model.name) || bits.take(1u) != 1u || bits.shortValue() != 0u
-        || bits.take(1u) != 0u || bits.take(1u) != 0u || bits.take(1u) != 0u
+    if (!symbolResourcePrefix(bits, version, 53u, model, end)
+        || bits.take(1u) != 0u || bits.take(1u) != 0u
         || !bitDouble(bits, model.height) || !bitDouble(bits, model.width)
         || !bitDouble(bits, model.oblique) || bits.take(8u) != static_cast<unsigned>(model.genFlag)
         || !bitDouble(bits, model.lastHeight) || !text(bits, model.font) || !text(bits, model.bigFont)
@@ -356,6 +370,27 @@ inline bool standardTextStyle(DRW::Version version, const std::vector<std::uint8
                                           model.reactorHandles, model.xDictHandle)
         || !absoluteReference(bits, 5u, model.handle, 0u)) return false;
     return padding(bits);
+}
+
+// Selected legacy BYBLOCK LTYPE source; its control and extension targets
+// still need independent graph and output qualification.
+inline bool byBlockLType(DRW::Version version, const std::vector<std::uint8_t>& bytes,
+                         const DRW_LType& model) noexcept {
+    if (!symbolResourceBase(version, bytes, model) || model.tType != DRW::LTYPE
+        || model.name != "BYBLOCK"
+        || !model.desc.empty() || model.length != 0.0 || std::signbit(model.length)
+        || model.alignment != 65 || model.size != 0
+        || !model.path.empty() || !model.segments.empty() || !model.shapeHandles.empty()) return false;
+    Bits bits{bytes.data(), 0u, static_cast<std::uint32_t>(bytes.size() * 8u)};
+    std::uint32_t end = 0u;
+    if (!symbolResourcePrefix(bits, version, 57u, model, end)
+        || !text(bits, model.desc) || !bitDouble(bits, model.length)
+        || bits.take(8u) != 65u || bits.take(8u) != 0u) return false;
+    for (std::size_t i = 0; i < 256u; ++i)
+        if (bits.take(8u) != 0u || !bits.good) return false;
+    return bits.pos == end && commonTail(bits, model.handle, model.parentHandle,
+                                        model.reactorHandles, model.xDictHandle)
+        && absoluteReference(bits, 5u, model.handle, 0u) && padding(bits);
 }
 
 // Bounded R13/R14 custom XRECORD source profile: one ASCII group-1 value

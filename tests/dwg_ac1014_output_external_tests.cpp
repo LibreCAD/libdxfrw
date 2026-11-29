@@ -515,8 +515,8 @@ class LegacyStyleJoinAdapter final : public dx_iface {
 public:
     LegacyStyleJoinAdapter(dx_data& data, DRW::Version version, bool resource = true)
         : data_(data), version_(version), resource_(resource) {}
-    bool joined() const noexcept { return tickets_ == (resource_ ? 5u : 4u)
-        && styleResource_ == resource_ && sameBatch_
+    bool joined() const noexcept { return tickets_ == (resource_ ? 6u : 4u)
+        && styleResource_ == resource_ && ltypeResource_ == resource_ && sameBatch_
         && pair_.matchesXRecord() && styleOwner_ == 0x15u; }
 private:
     bool wantsVerifiedLegacyCellStyleMap() const noexcept override { return true; }
@@ -524,17 +524,32 @@ private:
     bool wantsVerifiedLegacyTableStyle() const noexcept override { return true; }
     bool wantsVerifiedLegacyStyleXRecord() const noexcept override { return true; }
     bool wantsVerifiedLegacyStyleResource() const noexcept override { return resource_; }
+    bool wantsVerifiedLegacyLTypeResource() const noexcept override { return resource_; }
     std::uint32_t verifiedStyleExtensionDictionarySelection() const noexcept override {
         return version_ == DRW::AC1012 ? 0xbau : 0xbcu;
     }
     bool wantsVerifiedTableCandidate(std::uint32_t handle) const noexcept override {
-        return handle == 0x29u || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
+        return handle == 0x24u || handle == 0x29u || handle == 0x5fu || handle == verifiedStyleExtensionDictionarySelection()
             || handle == (version_ == DRW::AC1012 ? 0xbcu : 0xbeu)
             || handle == (version_ == DRW::AC1012 ? 0xbbu : 0xbdu);
     }
     void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket& ticket) noexcept override {
         if (!batch_) batch_ = ticket.batch();
         if (!batch_ || batch_ != ticket.batch()) { sameBatch_ = false; return; }
+        if (ticket.kind() == DwgVerifiedTableCandidateKind::LTypeRecord) {
+            const auto* model = ticket.ltypeModel();
+            if (ticket.version() == version_ && ticket.classNumber() == 57u && ticket.handle() == 0x24u
+                && ticket.frame().offset() == ticket.offset() && model && model->handle == ticket.handle()
+                && model->parentHandle == 0x02u && model->xDictHandle == 0x9cu
+                && dx_legacy_dwg_wire::byBlockLType(version_, ticket.frame().body(), *model)) {
+                auto changed = *model;
+                changed.alignment = 66;
+                if (dx_legacy_dwg_wire::byBlockLType(version_, ticket.frame().body(), changed)) return;
+                ltypeResource_ = true;
+                ++tickets_;
+            }
+            return;
+        }
         if (ticket.kind() == DwgVerifiedTableCandidateKind::StyleRecord) {
             const auto* model = ticket.styleModel();
             if (ticket.version() == version_ && ticket.classNumber() == 53u && ticket.handle() == 0x29u
@@ -566,7 +581,9 @@ private:
             const auto model = DwgCellStyleMapAc1018Candidate::decodeLegacyFromTicket(ticket, *raw, result);
             if (model && std::all_of(result.styles.begin(), result.styles.end(),
                     [](const DwgCellStyleMapAc1018Candidate::Style& style) {
-                        return style.textStyle.target == 0x29u;
+                        return style.textStyle.target == 0x29u
+                            && std::all_of(style.linetypes.begin(), style.linetypes.end(),
+                                [](const DwgCellStyleMapAc1018Candidate::Ref& ref) { return ref.target == 0x24u; });
                     }) && pair_.stageMap(ticket, *raw)) ++tickets_;
         } else if (ticket.kind() == DwgVerifiedTableCandidateKind::StyleExtensionDictionary) {
             for (const auto& model : data_.dictionaries)
@@ -596,7 +613,7 @@ private:
     std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch_;
     std::uint32_t styleOwner_{0u};
     unsigned tickets_{0u};
-    bool styleResource_{false}, sameBatch_{true};
+    bool styleResource_{false}, ltypeResource_{false}, sameBatch_{true};
 };
 
 namespace {

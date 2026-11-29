@@ -145,6 +145,40 @@ def standard_style_frame(dwgread, source, model):
             'extension': extension, 'xref': xref, 'name': name, 'font': font}
 
 
+def byblock_ltype_frame(dwgread, source, model):
+    """Independent bounded R13/R14 BYBLOCK LTYPE walk, not output proof."""
+    own = model['handle'][-1]
+    frame, offset, following = traced_frame(dwgread, source, own, 57)
+    bits = Bits(frame)
+    def text():
+        length = bits.bs()
+        if length > 255:
+            raise ValueError('LTYPE text exceeds profile')
+        return bytes(bits.take(8) for _ in range(length)).rstrip(b'\0').decode('ascii')
+    if bits.bs() != 57 or bits.handle(0, own=True)['value'] != own or bits.bs() != 0:
+        raise ValueError('LTYPE identity or EED mismatch')
+    end, reactors = bits.little(4), bits.bl()
+    name, flag, xref_index, dependent = text(), bits.take(1), bits.bs(), bits.take(1)
+    description = text()
+    tag = bits.take(2)
+    pattern = 0. if tag == 2 else 1. if tag == 1 else (
+        struct.unpack('<d', bits.little(8).to_bytes(8, 'little'))[0] if tag == 0 else None)
+    alignment, count = bits.take(8), bits.take(8)
+    area = bytes(bits.take(8) for _ in range(256))
+    if (reactors, name, flag, xref_index, dependent, description, pattern, alignment, count) != (
+            0, 'BYBLOCK', 1, 0, 0, '', 0., 65, 0) or any(area) or bits.position != end:
+        raise ValueError('LTYPE source fields or data boundary mismatch')
+    owner, extension, xref = bits.handle(4, own), bits.handle(3, own), bits.handle(5, own)
+    if owner['value'] != model['ownerhandle'][-1] \
+            or extension['value'] != model['xdicobjhandle'][-1] \
+            or xref['role'] != 5 or xref['value'] != 0 or len(frame) * 8 - bits.position >= 8:
+        raise ValueError('LTYPE source tail differs from peer')
+    return {'handle': own, 'frameSha256': hashlib.sha256(frame).hexdigest(),
+            'frameOffset': offset, 'frameSize': len(frame), 'crcValid': True,
+            'nextFrame': following, 'bodyEndBit': end, 'owner': owner,
+            'extension': extension, 'xref': xref, 'name': name}
+
+
 def class_frame(source, classes, selected_type):
     """Walk the complete R13/R14 class section and bind one class record."""
     data = source.read_bytes()
