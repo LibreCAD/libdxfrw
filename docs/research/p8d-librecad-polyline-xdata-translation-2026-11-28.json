@@ -120,6 +120,15 @@
       "green": "The combined angle and XDATA suite passes 188 assertions across eight tests, covering nonuniform and reflected coordinate factors, inverse retry, positive uniform scalar factors, malformed and negative values, and source/sibling isolation; log SHA-256 e88e344a832046c37217017219ad3cb5159769b07d709695ec86135f44aaac0e.",
       "peer": "An ezdxf 1.4.5 Matrix44 independently agrees with both selected coordinate examples; receipt SHA-256 d31793d79f82efbe387f6d4437a7289499279e2b9162f5ed146bfb779906e893. Its XDATA transform scales the selected nonnegative scalar examples under (2,2,2) and (2,2,1); receipt SHA-256 cdf35e8f428bdb96a5209b4caf0ae726cb908cafa26bb58eb7293f301585285b. The peer documents its scalar routine as suitable for uniform scaling; the XY-only observation does not establish native semantics.",
       "limits": "No native scale save/reopen, nonuniform/zero/negative-factor scalar semantics, negative or nonfinite scalar semantics, numeric extremes, other entity types or whole-file support is claimed."
+    },
+    "lineTransform": {
+      "consumerHead": "8f07b88d",
+      "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+      "finding": "LINE move, rotation, scale and mirror changed geometry without transforming retained 1011/1012/1013 values.",
+      "change": "Reuse the shared copy-on-write helpers in the move, rotation (origin and center overloads), scale (origin and center overloads), and mirror methods. The bounded scalar behavior and open scalar cases are identical to the polyline scale receipt.",
+      "red": "Before the change, the seven-section LINE regression failed 30 of 87 assertions; log SHA-256 cd28cece58691d1babc1af1fd0d7920d4122ea872a535ad3c1655ee93f80ede1.",
+      "green": "With a 1e-12 absolute tolerance for trigonometric zero, the combined LINE, polyline and angle suite passes 275 assertions in nine cases; log SHA-256 d47fb6a86ad934e8e774f6debf3c1bc39fec1be25cd08461ade8f5e071e7388b. Tests include clone isolation and malformed XDATA.",
+      "limits": "No LINE native save/reopen, stretch, grip edit, nonplanar geometry, unsupported scalar profile, or other entity type is qualified."
     }
   },
   "limits": [
