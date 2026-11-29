@@ -928,6 +928,7 @@ tests/object_physical_controls.h
 tests/p4_advmaterial_writer_controls.h
 tests/p4_layerstates_real_writer_controls.h
 tests/p4_layout_output_controls.h
+tests/parity_source_file_triage_tests.py
 tests/partial_viewing_index_objects_allocation_tests.cpp
 tests/persistent_manager_test_helpers.h
 tests/plotsettings_objects_allocation_tests.cpp
@@ -1494,6 +1495,7 @@ tools/research/test_decode_dxf_sat1.py
 tools/research/test_freecad_candidate_gui_diagnostics.py
 tools/research/test_legacy_dwg_dictionary_wire.py
 tools/research/test_make_legacy_layout_projection_diagnostic.py
+tools/research/triage_parity_source_files.py
 tools/research/verify_ac1018_mline_source.py
 tools/research/verify_ac1021_field_oda_resave.py
 tools/research/verify_ac1021_metric_field_spans.py
