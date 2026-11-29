@@ -28,12 +28,13 @@
     "peerToolCommit": "a768658a8",
     "peerToolFollowup": "The tool docstring now describes planar instances. Its current SHA-256 is 59fdc395bca9a464dd6cf2f98b8ee1c62bcb747c570c2420d455297b66d2b8e4; a fresh 45-degree run passed (receipt SHA-256 30c01d3baecfef760649c89e74560250f5200c4a37da25f30799417472db42e0), and non-finite rotation input is rejected.",
     "linux65": "Hosted Linux x86_64 replay of all 65 patches verified source base and passed all 69 selected tests, with no failures or skips: https://github.com/dxli/libdxfrw/actions/runs/46215092952 . Artifact receipt SHA-256 5a86dc1efb41e5d65946ff68b77fe3394b4a75336b2b3e2e65c1ef5682cc1319.",
-    "windows65": "Hosted Windows x64 replay of all 65 patches verified source base and passed all 69 selected tests, with no failures or skips: https://github.com/dxli/libdxfrw/actions/runs/46216220076 . Artifact receipt SHA-256 f1e59cbf349cbffef3cb40f24f13835e1b5ae2eb2b4099e7c99a5aa48118080c; Import module SHA-256 864c739061aa2adc29a21be9804d6b0bd1124ee19ecef9123badbea0ced7f375."
+    "windows65": "Hosted Windows x64 replay of all 65 patches verified source base and passed all 69 selected tests, with no failures or skips: https://github.com/dxli/libdxfrw/actions/runs/46216220076 . Artifact receipt SHA-256 f1e59cbf349cbffef3cb40f24f13835e1b5ae2eb2b4099e7c99a5aa48118080c; Import module SHA-256 864c739061aa2adc29a21be9804d6b0bd1124ee19ecef9123badbea0ced7f375.",
+    "linux65Gui": "Hosted Linux x86_64 GUI run https://github.com/dxli/libdxfrw/actions/runs/46218102060 replayed all 65 patches on base 477a704 and passed 69 headless tests plus 10 selected GUI cases. With xcb under a virtual display, framebuffer controls report 2440 mesh-changed pixels, 80 line-changed pixels and zero changed pixels after restoration. GUI receipt SHA-256 707b8b59744283671d1ffe312f548eb9e374521076e7f49741a53498469807c9; headless receipt SHA-256 c30fb31d3e645fbaca55e753f7500cb15552d4ae5ede70eaf217aec8b3887cd8."
   },
   "limits": [
     "The accepted rotation matrix uses a stated floating-point tolerance. General scale, reflection, tilted planes, rotated aligned dimensions, and unmodeled dimension semantics remain refused or unqualified.",
     "The peer proves selected coordinate and angle agreement, not native rendering or evaluation.",
-    "Native GUI qualification for the 65-patch candidate remains open; Linux and Windows results are focused and headless.",
+    "The Linux GUI/framebuffer profile covers selected mesh, layer and color cases, not DIMENSION rendering. Windows GUI and broader native behavior remain open.",
     "No generated DWG or DXF fixture was committed."
   ]
 }
