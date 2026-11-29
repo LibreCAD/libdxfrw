@@ -52,7 +52,20 @@
 #include "intern/drw_reserve.h"
 #include "intern/dwgutil.h"
 #include "intern/dx_ac1027_material_wire.h"
+#include "intern/dx_ac1027_plotstyle_wire.h"
 #include "intern/dxfmaterial.h"
+
+bool drwInspectDwgAc1024PlotStyleSourceFrame(const DRW_UnsupportedObject& raw,
+                                             bool dictionary, std::uint32_t owner,
+                                             std::uint32_t placeholder) noexcept {
+    if (!raw.m_handle || raw.m_handle == DRW::NoHandle || !owner || owner == DRW::NoHandle
+        || !placeholder || placeholder == DRW::NoHandle || raw.m_handle == owner
+        || (dictionary ? (raw.m_handle == placeholder || owner == placeholder)
+                       : raw.m_handle != placeholder)) return false;
+    return dx_ac1024_plotstyle_wire::matches(raw, dictionary, owner, placeholder)
+        || dx_ac1024_plotstyle_wire::matchesOneReactor(raw, dictionary, owner, placeholder)
+        || dx_ac1024_plotstyle_wire::matchesAbsoluteOneReactor(raw, dictionary, owner, placeholder);
+}
 
 bool drwInspectDwgMaterialSourceFrame(const DRW_UnsupportedObject& raw,
                                       const DRW_Material& typed,

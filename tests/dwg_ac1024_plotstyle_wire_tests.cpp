@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "dx_ac1027_plotstyle_wire.h"
+#include "libdwgr.h"
 #include "intern/dwgbufferw.h"
 #include "intern/drw_textcodec.h"
 #include <array>
@@ -115,6 +116,8 @@ int main() {
                 raw, dictionary, owner, 0xB202u);
         };
         if (!matches(generated.raw)
+            || !drwInspectDwgAc1024PlotStyleSourceFrame(generated.raw, dictionary, owner, 0xB202u)
+            || drwInspectDwgAc1024PlotStyleSourceFrame(generated.raw, dictionary, owner, 0xB203u)
             || dx_ac1024_plotstyle_wire::matchesOneReactor(generated.raw, dictionary, owner, 0xB202u))
             return 1;
         for (std::size_t index = 0; index < (dictionary ? 3u : 1u); ++index) {
@@ -127,7 +130,7 @@ int main() {
         if (matches(changed)) return 1;
         changed = generated.raw;
         changed.m_reactorHandles.front() ^= 1u;
-        if (matches(changed)) return 1;
+        if (matches(changed) || drwInspectDwgAc1024PlotStyleSourceFrame(changed, dictionary, owner, 0xB202u)) return 1;
         changed = generated.raw;
         changed.m_rawBytes.pop_back();
         if (matches(changed) || !matches(generated.raw)) return 1;
@@ -139,6 +142,8 @@ int main() {
                 raw, dictionary, dictionary ? 10u : 18u, 19u);
         };
         if (!matches(generated.raw)
+            || !drwInspectDwgAc1024PlotStyleSourceFrame(generated.raw, dictionary,
+                                                       dictionary ? 10u : 18u, 19u)
             || dx_ac1024_plotstyle_wire::matches(
                 generated.raw, dictionary, dictionary ? 10u : 18u, 19u))
             return 1;
@@ -171,6 +176,8 @@ int main() {
         };
         if (!matches(generated.raw))
             return 1;
+        if (version == DRW::AC1024 && !drwInspectDwgAc1024PlotStyleSourceFrame(
+                generated.raw, dictionary, dictionary ? 10u : 18u, 19u)) return 1;
         auto wrongVersion = generated.raw;
         wrongVersion.m_version = version == DRW::AC1024 ? DRW::AC1027 : DRW::AC1024;
         if (matches(wrongVersion)) return 1;

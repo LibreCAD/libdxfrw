@@ -500,6 +500,7 @@ EXTRA_DIST = \
     src/intern/dwgwriterlayoutvalidation.cpp \
     src/intern/dwgwriterlayoutvalidation.h \
     src/intern/dx_ac1027_material_wire.h \
+    src/intern/dx_ac1027_plotstyle_wire.h \
     src/intern/dx_raster_dwg_wire.h \
     src/intern/dxf_ac1027_bound_layer.h \
     src/intern/dxf_raster_output.h \

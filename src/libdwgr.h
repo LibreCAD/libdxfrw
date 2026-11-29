@@ -50,6 +50,15 @@
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_STATE_INSPECTOR 1
 #define LIBDXFRW_HAS_DWG_MATERIAL_ROOT_SOURCE_INSPECTOR 1
 #define LIBDXFRW_HAS_DWG_AC1024_LAYER_MATERIAL_INSPECTOR 1
+#define LIBDXFRW_HAS_DWG_AC1024_PLOTSTYLE_SOURCE_INSPECTOR 1
+
+/** Check a bounded AC1024 Normal plot-style dictionary or placeholder
+ * source frame, including its owner and reactor handle roles. The caller
+ * must independently bind class, source publication and graph identities;
+ * this inspection does not authorize output. */
+bool drwInspectDwgAc1024PlotStyleSourceFrame(const DRW_UnsupportedObject& raw,
+                                             bool dictionary, std::uint32_t owner,
+                                             std::uint32_t placeholder) noexcept;
 
 /** Inspect the bounded AC1024/AC1027 MATERIAL source frame's identity,
  * common-object framing and owner/reactor handles against the typed callback.
