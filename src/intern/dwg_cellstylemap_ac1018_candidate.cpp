@@ -164,12 +164,7 @@ std::unique_ptr<DRW_CellStyleMap> decodeLegacyFromTicket(
     const DwgVerifiedTableCandidateTicket& ticket,const DRW_UnsupportedObject& raw,
     Result& result) noexcept {
     result={};
-    if(ticket.kind()!=DwgVerifiedTableCandidateKind::CellStyleMap
-        ||ticket.version()!=raw.m_version||ticket.handle()!=raw.m_handle
-        ||ticket.classNumber()!=raw.m_objectType||ticket.offset()!=raw.m_objectOffset
-        ||ticket.frame().offset()!=ticket.offset()
-        ||ticket.frame().bodyBitSize()!=raw.m_bodyBitSize
-        ||ticket.frame().body()!=raw.m_rawBytes)return nullptr;
+    if(!ticket.matchesRaw(DwgVerifiedTableCandidateKind::CellStyleMap,raw))return nullptr;
     return decodeLegacy(raw,result);
 }
 void LegacyStylePair::reset() noexcept {

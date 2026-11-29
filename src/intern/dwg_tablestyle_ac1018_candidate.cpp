@@ -124,12 +124,8 @@ bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,
 bool inspectLegacyFromTicket(const DwgVerifiedTableCandidateTicket& ticket,
     const DRW_UnsupportedObject& raw,const DRW_TableStyle& typed,Result& result) noexcept {
     result={};
-    if(ticket.kind()!=DwgVerifiedTableCandidateKind::TableStyle
-        ||(ticket.version()!=DRW::AC1012 && ticket.version()!=DRW::AC1014)
-        ||ticket.version()!=raw.m_version||ticket.handle()!=raw.m_handle
-        ||ticket.classNumber()!=raw.m_objectType||ticket.offset()!=raw.m_objectOffset
-        ||ticket.frame().offset()!=ticket.offset()||ticket.frame().bodyBitSize()!=raw.m_bodyBitSize
-        ||ticket.frame().body()!=raw.m_rawBytes)return false;
+    if((ticket.version()!=DRW::AC1012 && ticket.version()!=DRW::AC1014)
+        ||!ticket.matchesRaw(DwgVerifiedTableCandidateKind::TableStyle,raw))return false;
     return inspectProfile(raw,typed,result,ticket.version());
 }
 }

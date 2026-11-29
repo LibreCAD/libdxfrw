@@ -83,6 +83,13 @@ public:
     const DRW_LType* ltypeModel() const noexcept {return ltypeModel_;}
     const DRW_Textstyle* styleModel() const noexcept {return styleModel_;}
     std::shared_ptr<const DwgVerifiedTableCandidateBatch> batch() const noexcept {return batch_;}
+    bool matchesRaw(DwgVerifiedTableCandidateKind expected,
+                    const DRW_UnsupportedObject& raw) const noexcept {
+        return kind_==expected && version_==raw.m_version && handle_==raw.m_handle
+            && classNumber_==raw.m_objectType && offset_==raw.m_objectOffset
+            && frame_.offset()==offset_ && frame_.bodyBitSize()==raw.m_bodyBitSize
+            && frame_.body()==raw.m_rawBytes;
+    }
 private:
     DwgVerifiedTableCandidateKind kind_;
     DRW::Version version_;
