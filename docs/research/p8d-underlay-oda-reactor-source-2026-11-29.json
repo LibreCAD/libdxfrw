@@ -212,7 +212,21 @@
     "codecCommit": "4e1a90048",
     "scope": "Move the existing version-aware plot-style wire decoder into the library and expose an optional AC1024 source-frame inspector for dictionary and placeholder owner/reactor roles, validating target identities. The CLI continues to use the same shared implementation. Callers must separately verify class, source publication, model and output graph.",
     "validation": "Three focused physical wire, generated layer transaction and plot-style graph tests pass; SHA-256 a3263f111a0321fc0f2468bdb1022546682c2f2bacefb02bafdbfda1a6c24250. A separate C++ consumer compiled and linked against an isolated installed library and rejected an empty source frame. Source inventory includes 1,529 files.",
-    "limits": "This does not enable LibreCAD output or establish real-producer, native FreeCAD or general parity. The earlier native FreeCAD check used codec commit 02d4d6d03 and must be rechecked if affected by this extraction.",
+    "limits": "This does not enable LibreCAD output or establish real-producer coverage or general parity. Current-codec macOS FreeCAD open and insert were rechecked separately.",
     "implementationDigestSha256": "f7bd07a3258a9d4eb9d80bc1cb8c100ec477ca4e77c2c2e1bdf98f16b26d7a26"
+  },
+  "currentCodecFreecadMacosRecheck": {
+    "codecCommit": "4e1a90048",
+    "observation": "FreeCAD 1.1.4 macOS ARM64 headless Draft DWG open and insert both pass the generated AC1024 planar LINE endpoint check using the current isolated installed converter, SHA-256 11de370900cc25d284165fc9b1be84c51c8bfb03e63f26005876cfc4f3fdeb4b.",
+    "openLogSha256": "afb60a26f9ec0c837b0904b0ce41a196e45881e25713cc7116b1522d4ea8cffb",
+    "insertLogSha256": "e68bb1d288ac34e3babb443e70fe82d48b288c9eb8bd5ec3bbaa93ad469183ce",
+    "limits": "These are headless application geometry checks, not desktop GUI, native material semantics, producer breadth or Linux/Windows qualification."
+  },
+  "consumerPlotStyleSourceBindingSlice": {
+    "consumerCommit": "2d974cf2",
+    "codecCommit": "4e1a90048",
+    "scope": "Bind the AC1024 plot-style dictionary and placeholder companion to the rooted material graph, source publication coverage, typed membership and shared physical owner/reactor checks before considering the existing material carrier path. This remains source-only and does not authorize export.",
+    "validation": "The focused system-codec link based on the prior passing consumer archive and rebuilt filter/test objects passed 1,047 assertions in six cases, covering local ODA and generated AC1024 source layouts, wrong source frame, preserved destination and restored-source retry; log SHA-256 598e9ab67cb6e52715eb553246013f4d234119b6b55addb15146460bcd5678db. A bundled-codec filter compile passed: log SHA-256 8338474bff954bd13641872d4fdca82f974457fd45119ff0030bb9095b296eb6.",
+    "limits": "The normal full consumer build was not rerun for this focused slice. A first attempt linked an older archive and crashed; it was discarded, then the matching previous consumer archive was used. Output still refuses at the material-carrier gate, and no native LibreCAD export or general support is claimed. No fixtures were committed."
   }
 }
