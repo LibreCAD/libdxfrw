@@ -416,5 +416,17 @@
       "The tested system codec predates later proxy and inventory changes; requalify final integration.",
       "No fixture files were committed."
     ]
+  },
+  "consumerLtypeMembership20261129": {
+    "consumerCommit": "2c442ec3",
+    "codecCommit": "1ef6d6aedd47ec27790a7cbd59c85f8c2c5c4874",
+    "sourceSha256": "b33d6fb75d54c660fd77b10266480826a49962344608590ec9663de60a8a14e4",
+    "scope": "The selected AC1024 profile checks exactly three canonical linetypes against the unique LTYPE_CONTROL and coverage-matched typed LTYPE publications. Read-scoped sticky state detects duplicate typed and control callbacks before map overwrite.",
+    "validation": "System-codec focused generated source/read-evidence/material-opaque selection passed 181 assertions across five cases, including wrong child type/owner, duplicate deliveries, restored retry and real-source callback counts. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "Control extension-dictionary tail, exact source-wire disposition and complete output closure remain open.",
+      "The codec tested predates later proxy and inventory changes.",
+      "No fixtures were committed."
+    ]
   }
 }
