@@ -769,12 +769,19 @@ struct Capture : LC3CompatCheck {
     DRW::Version rawVersion=DRW::AC1021;
 };
 
-struct MaterialWireCapture : LC3CompatCheck {
+struct MaterialWireCapture : LC3CompatCheck, DRW_DwgAc1024LayerSourceHandler {
     std::vector<DRW_Material> materials;
     std::vector<DRW_Dictionary> dictionaries;
+    std::vector<DRW_Layer> layers;
+    std::vector<DRW_DwgAc1024LayerSource> layerSources;
     std::vector<DRW_UnsupportedObject> raw;
+    bool layerCaptureFailed = false;
     void addMaterial(const DRW_Material& material) override { materials.push_back(material); }
     void addDictionary(const DRW_Dictionary& dictionary) override { dictionaries.push_back(dictionary); }
+    void addLayer(const DRW_Layer& layer) override { layers.push_back(layer); }
+    void addDwgAc1024LayerSource(const DRW_DwgAc1024LayerSource& source) noexcept override {
+        try { layerSources.push_back(source); } catch (...) { layerCaptureFailed = true; }
+    }
     void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
         if (object.m_recordName == "MATERIAL" || object.m_objectType == 42)
             raw.push_back(object);
@@ -966,6 +973,27 @@ bool materialSourceInspectorControls(const std::string& path, DRW::Version versi
         drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle + 1u, version) ||
         drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, DRW::AC1027) ||
         !drwInspectDwgMaterialRootSourceFrame(*rootRaw, *root, dictionary->handle, version)) return false;
+    if (capture.layerCaptureFailed || capture.layerSources.empty()) return false;
+    for (const auto& layerSource : capture.layerSources) {
+        const auto layer = std::find_if(capture.layers.begin(), capture.layers.end(),
+            [&](const DRW_Layer& value) { return value.handle == layerSource.m_raw.m_handle; });
+        if (layer == capture.layers.end() || !layer->materialHandle.ref ||
+            !drwInspectDwgAc1024LayerMaterialSource(layerSource.m_raw, *layer, layer->materialHandle.ref) ||
+            drwInspectDwgAc1024LayerMaterialSource(layerSource.m_raw, *layer, layer->materialHandle.ref + 1u))
+            return false;
+        const auto span = std::find_if(layer->dwgHandleFieldSpans().begin(), layer->dwgHandleFieldSpans().end(),
+            [](const DRW_DwgSubrecordRange& value) { return value.m_name == "material"; });
+        if (span == layer->dwgHandleFieldSpans().end()) return false;
+        auto bad = layerSource.m_raw;
+        const auto bit = span->m_startBit;
+        bad.m_rawBytes.at(bit / 8u) ^= static_cast<std::uint8_t>(1u << (7u - bit % 8u));
+        if (drwInspectDwgAc1024LayerMaterialSource(bad, *layer, layer->materialHandle.ref)) return false;
+        bad = layerSource.m_raw;
+        bad.m_rawBytes.pop_back();
+        if (drwInspectDwgAc1024LayerMaterialSource(bad, *layer, layer->materialHandle.ref) ||
+            !drwInspectDwgAc1024LayerMaterialSource(layerSource.m_raw, *layer, layer->materialHandle.ref))
+            return false;
+    }
     using namespace dx_raster_wire::detail;
     const auto total = static_cast<std::uint32_t>(rootRaw->m_rawBytes.size() * 8u);
     Bits handleStream{rootRaw->m_rawBytes.data(), total - rootRaw->m_bodyBitSize, total};

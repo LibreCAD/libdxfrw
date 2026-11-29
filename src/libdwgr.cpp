@@ -112,6 +112,56 @@ bool drwInspectDwgMaterialRootSourceFrame(const DRW_UnsupportedObject& raw,
         dx_material_wire_detail::rootDictionary(raw, typed, materialDictionary);
 }
 
+bool drwInspectDwgAc1024LayerMaterialSource(const DRW_UnsupportedObject& raw,
+                                            const DRW_Layer& typed,
+                                            std::uint32_t material) noexcept {
+    if (raw.m_version != DRW::AC1024 || raw.m_objectType != 51 || raw.m_isEntity ||
+        raw.m_isCustomClass || !raw.m_handle || raw.m_handle == DRW::NoHandle ||
+        raw.m_handle != typed.handle || raw.m_parentHandle != typed.parentHandle ||
+        raw.m_rawBytes.empty() || raw.m_rawBytes.size() > 1024u || !raw.m_bodyBitSize ||
+        raw.m_bodyBitSize >= raw.m_rawBytes.size() * 8u || !material || material == DRW::NoHandle ||
+        typed.materialHandle.rawCode != DRW::DwgHardPointer ||
+        typed.materialHandle.code != DRW::DwgHardPointer || typed.materialHandle.ref != material ||
+        typed.materialHandle.ref64 != material) return false;
+    try {
+        DRW_TextCodec codec;
+        codec.setVersion(DRW::AC1024, false);
+        codec.resetAccumulatedDecodeIssues();
+        dwgBuffer buffer(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
+        struct SourceLayer : DRW_Layer { using DRW_Layer::parseDwg; } parsed;
+        if (!parsed.parseDwg(DRW::AC1024, &buffer, raw.m_bodyBitSize) || !buffer.isGood() ||
+            codec.accumulatedDecodeIssues() || parsed.handle != typed.handle ||
+            parsed.parentHandle != typed.parentHandle || parsed.name != typed.name ||
+            parsed.materialHandle.rawCode != DRW::DwgHardPointer ||
+            parsed.materialHandle.code != DRW::DwgHardPointer ||
+            parsed.materialHandle.ref != material || parsed.materialHandle.ref64 != material) return false;
+        const auto findMaterial = [](const DRW_Layer& layer) -> const DRW_DwgSubrecordRange* {
+            const DRW_DwgSubrecordRange* result = nullptr;
+            for (const auto& span : layer.dwgHandleFieldSpans()) if (span.m_name == "material") {
+                if (result) return nullptr;
+                result = &span;
+            }
+            return result;
+        };
+        const auto* original = findMaterial(typed);
+        const auto* current = findMaterial(parsed);
+        const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+        if (!original || !current || !original->m_parseComplete || !current->m_parseComplete ||
+            original->m_version != DRW::AC1024 || current->m_version != DRW::AC1024 ||
+            original->m_rawHandleCode != DRW::DwgHardPointer ||
+            current->m_rawHandleCode != DRW::DwgHardPointer ||
+            original->m_startBit != current->m_startBit || original->m_bitSize != current->m_bitSize ||
+            current->m_startBit > total || current->m_bitSize > total - current->m_startBit ||
+            current->m_startBit < total - raw.m_bodyBitSize) return false;
+        using namespace dx_raster_wire::detail;
+        Bits bits{raw.m_rawBytes.data(), static_cast<std::uint32_t>(current->m_startBit),
+                  static_cast<std::uint32_t>(current->m_startBit + current->m_bitSize)};
+        const auto token = handle(bits, DRW::DwgHardPointer, raw.m_handle);
+        return bits.good && bits.pos == bits.end && token.role == DRW::DwgHardPointer &&
+            token.value == material;
+    } catch (...) { return false; }
+}
+
 // Internal shared preflight, also enforced by the SOLID/TRACE DWG codecs.
 bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept;
 bool drwHasDwgTextAlignmentElevation(const DRW_Text& text) noexcept;

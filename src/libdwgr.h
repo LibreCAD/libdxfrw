@@ -49,6 +49,7 @@
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_INSPECTOR 1
 #define LIBDXFRW_HAS_DWG_MATERIAL_SOURCE_STATE_INSPECTOR 1
 #define LIBDXFRW_HAS_DWG_MATERIAL_ROOT_SOURCE_INSPECTOR 1
+#define LIBDXFRW_HAS_DWG_AC1024_LAYER_MATERIAL_INSPECTOR 1
 
 /** Inspect the bounded AC1024/AC1027 MATERIAL source frame's identity,
  * common-object framing and owner/reactor handles against the typed callback.
@@ -73,6 +74,12 @@ bool drwInspectDwgMaterialRootSourceFrame(const DRW_UnsupportedObject& raw,
                                          const DRW_Dictionary& typed,
                                          std::uint32_t materialDictionary,
                                          DRW::Version version) noexcept;
+/** Reparse one bounded AC1024 LAYER frame and verify its material hard-pointer
+ * field and source span against the typed record. Frame provenance, remaining
+ * layer fields and the target object still require separate validation. */
+bool drwInspectDwgAc1024LayerMaterialSource(const DRW_UnsupportedObject& raw,
+                                            const DRW_Layer& typed,
+                                            std::uint32_t material) noexcept;
 
 class dwgReader;
 class dwgBuffer;
