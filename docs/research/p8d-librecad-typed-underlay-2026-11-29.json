@@ -8,7 +8,8 @@
     "test_log_sha256": "277343c9386ec07473f6606f6f99a775fb3f9748a18de203e2772b6cc39fc91d",
     "independent": "ezdxf 1.4.4 checked 36 generated AC1032 ASCII DXFs across PDF, DGN, DWF and two PDF definitions; checked reference/definition identity, dictionary membership and ownership, fields, and zero audit errors/fixes",
     "peer_receipt_sha256": "d3d5aee3613107df8c93b8ce057d7d0f9d31eea5826f317df6c13f8de4d3a675",
-    "bundled_codec": "full compatibility build and focused tests running at time of this receipt"
+    "bundled_codec": "2,471 assertions in 7 focused cases on the exact consumer commit; R12 and planar/tilted text controls included",
+    "bundled_test_log_sha256": "7753a33ed1f3b328a6f4012f97a31a127a3f468b7ac3b65bdff99f78fee329cc"
   },
   "limits": [
     "Generated typed metadata is not evidence of physical DWG source semantics.",
