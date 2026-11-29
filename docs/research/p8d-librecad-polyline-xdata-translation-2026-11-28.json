@@ -3,7 +3,7 @@
   "id": "p8d-librecad-polyline-xdata-translation-2026-11-28",
   "supportClaimEffect": "none",
   "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
-  "consumerHead": "f28dfc3e",
+  "consumerHead": "aef1b9a1",
   "authority": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
   "finding": "In a native macOS copy of two locally generated AC1032 MLINE projection polylines, geometry moved by (10,0) but copied 1011 XDATA world positions remained unchanged. The prior receipt checked XDATA presence, not transformed values. An independent ezdxf verifier rejected the saved output.",
   "nativeBefore": {
@@ -209,7 +209,7 @@
     },
     "privateGeometrySidecarRoles": {
       "consumerHead": "f2f7d455",
-      "finding": "Private typed-geometry sidecars use XDATA-shaped codes for different meanings: POINT/CIRCLE/ARC group 1011 can be a normal, POINT 1041 is an axis angle, and SOLID/TRACE/3DFACE groups 1010\u20131013 are four positions. Applying application-XDATA rules corrupted normals or left source corners stale.",
+      "finding": "Private typed-geometry sidecars use XDATA-shaped codes for different meanings: POINT/CIRCLE/ARC group 1011 can be a normal, POINT 1041 is an axis angle, and SOLID/TRACE/3DFACE groups 1010–1013 are four positions. Applying application-XDATA rules corrupted normals or left source corners stale.",
       "authority": [
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-747865D5-51F0-45F2-BEFE-9572DBC5B151.htm",
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E0C5F04E-D0C5-48F5-AC09-32733E8848F2.htm"
@@ -234,11 +234,23 @@
       "readback": "Scratch-only ASCII DXF before/after XY movement of one TEXT and one MTEXT, each with XDATA and nonzero elevation. Fresh LibreCAD import and ezdxf 1.4.4 independently check the moved XDATA positions, insertions, elevations and MTEXT axis; ezdxf audited both without repairs. Receipt SHA-256 6d58fff02cfbe5f2389f32968ba45ebc8118ac28d90ef9782972af965c410041.",
       "bundled": "The changed entity, TEXT, MTEXT and filter objects compiled against the bundled codec; log SHA-256 82888553ed9586cbc73a2a6b03f8de84b165233900234fe51772d63af9cf8781.",
       "limits": "Rotation, scaling, mirror, grip edits, native interactive behavior, binary DXF, nested ATTRIB semantics and broad text layout remain unqualified; their pre-existing behavior is not covered by this slice. The TEXT test checks its base elevation, not the unused baseline alignment-point elevation."
+    },
+    "underlayEditAndCarrierGuard": {
+      "consumerHead": "aef1b9a1",
+      "authority": "Autodesk UNDERLAY DXF group reference https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3EC8FBCC-A85A-4B0B-93CD-C6C785959077.htm: insertion and clip coordinates are OCS; extrusion is WCS.",
+      "finding": "A transformed UNDERLAY preview polyline retained its old private position, scale, angle and clip data, so reconstruction saved the old UNDERLAY. A synthetic typed-only definition also produced a missing 340 target because DXF output replays physical definitions but does not write typed-only definitions.",
+      "change": "Treat the private UNDERLAY sidecar as unqualified for changed edits, preserving clean zero moves and proven disjoint ordinary line-only polyline stretches. Before DXF output require exactly one same-version, same-kind raw definition carrier for each emitted underlay in scanned model/block containers. Refuse missing, wrong-kind, duplicate or different-version carriers before opening the destination.",
+      "red": "The edit controls failed before the sidecar guard. Red log SHA-256 41752977ad0059a184ea6c348bec34f367059eabe3757dd3472aeb10f60667f0.",
+      "green": "The combined selected tests passed 1200 assertions in 30 cases. Controls cover move, rotation, scaling, mirror, full and partial stretch, custom stretch dispatch, no-op, existing destination, missing/wrong/duplicate/version-mismatched definition carriers and same-filter recovery. Log SHA-256 d9e61684ad4f2800818982d13fd356fb7e02c23e49373b66689c4eaf7f5a1b92.",
+      "readback": "A locally authored rooted AC1032 PDFUNDERLAY graph and seven retry outputs were inspected by ezdxf 1.4.4. Each reference resolves to its PDFDEFINITION in the named root dictionary, has insertion (10,20,3), and reports no audit errors or fixes. Source SHA-256 b215ae09404a9efa1faf8f71069cfc65a926baec17a4328384774ae9488d1e00; output SHA-256 039974dc4f3a0724f30de034a56a546372ee4352d6cbced5efbfea3d4fee241e. The test also reimports each retry output with a fresh LibreCAD filter.",
+      "bundled": "The changed filter and entity objects compiled against the bundled codec; log SHA-256 c4b3b932b201d0d0fc174ccc23013af94cdd284f3b2d4f2b117d5f512a0cbf9f.",
+      "limits": "This is a safety guard and a single constructed ASCII DXF profile, not transformed UNDERLAY support, full graph closure, typed DWG-to-DXF definition output, native interactive undo, binary DXF or general DWG/DXF interoperability proof. Carrier presence alone does not prove its dictionary ownership, collision handling or eventual emission. Those require separate staged-output graph validation."
     }
   },
   "limits": [
     "Native angle, mirror, stretch and scale save/reopen; interactive undo; unhandled entity/operation paths; unusual axes/windows and numeric extremes require separate work. The scale-export guard is limited to its described edit and traversal paths.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
-    "No drawing fixture is committed."
+    "No drawing fixture is committed.",
+    "The UNDERLAY carrier check is necessary but not a proof of rooted definition graph closure or eventual output; typed-only DWG-to-DXF definitions and edited UNDERLAY reconstruction remain open."
   ]
 }
