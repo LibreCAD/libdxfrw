@@ -256,5 +256,13 @@
     "Implement a narrowly scoped bounded AC1024 BLOCK_HEADER name inspector over already-captured frame bytes and declared handle bits; correlate type, self handle and source publication. Match exact supported model/paper spelling and explicitly admit only individually witnessed terminator/tail profiles.",
     "Use shared bit/stream helpers where possible. Add generated and ODA byte controls, case-only and name-unit mutation, string-size/footer truncation and overlap, invalid type/self, excess units and nonzero/unexpected tail controls, plus unchanged-state/retry tests. Do not commit external DWG fixtures.",
     "Keep strict output refused until independent physical LINE geometry, complete graph and output/readback checks are available."
-  ]
+  ],
+  "name_verifier_evidence": {
+    "scope": "Additive original-name-only verifier distinguishes the four observed generated and ODA-resaved model/paper source profiles. It checks source/publication identity, exact witnessed prefix and name/footer/tail spans.",
+    "validation": "Focused source-authored byte-vector and generated callback tests cover each profile, all prefix-bit mutations, name/footer/tail and identity mutations, truncation, allocation failure and corrected retry.",
+    "limits": [
+      "The result proves only the selected name span and context, not full BLOCK_RECORD fields, ownership graph, CRC or output.",
+      "No fixture files were committed."
+    ]
+  }
 }

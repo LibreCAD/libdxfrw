@@ -495,5 +495,15 @@
       "The wider codec and consumer profiles remain unqualified.",
       "No DWG or DXF fixtures were committed."
     ]
+  },
+  "consumerExactLineIntegration20261129": {
+    "consumerCommit": "46e8b82b",
+    "codecCommit": "8d4fa7fa5",
+    "scope": "The selected consumer source gate runs the exact LINE verifier on the borrowed callback and binds retained bytes, 47-bit suffix and publication identity to the proof.",
+    "validation": "Corrected and old-gap witness runs each passed 400 assertions/five cases; the former required exact proof, the latter required refusal. Mutations cover borrowed raw/typed/publication and retained bytes/bit count/publication, with restoration and retry. Bundled and older-system filter objects compiled.",
+    "limits": [
+      "Other LINE profiles, style/sidecars, BLOCK_RECORD physical spans and complete source/output disposition remain open.",
+      "No DWG/DXF fixture files were committed."
+    ]
   }
 }

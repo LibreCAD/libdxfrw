@@ -5974,6 +5974,98 @@ bool DRW_Layer::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     }
 }
 
+DRW_DwgAc1024BlockNameProfile DRW_Block_Record::inspectAc1024DwgSourceName(
+    const DRW_DwgAc1024PlanarSource &source,
+    const DRW_DwgFramePublication &publication) const noexcept {
+    using Profile = DRW_DwgAc1024BlockNameProfile;
+    using dx_raster_wire::detail::Bits;
+    const auto fail = Profile::Unmatched;
+    if (source.kind != DRW_DwgAc1024PlanarSource::Kind::BlockRecord ||
+        source.blockRecord != this || source.line || !source.body ||
+        handle == DRW::NoHandle || handle != source.handle || tType != DRW::BLOCK_RECORD ||
+        (source.offsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile &&
+         source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer) ||
+        publication.m_version != DRW::AC1024 || !publication.m_hasSourceLocation ||
+        publication.m_handle != handle || publication.m_sourceOffset != source.offset ||
+        publication.m_sourceMapOrdinal != source.ordinal ||
+        publication.m_sourceOffsetSpace != source.offsetSpace ||
+        publication.m_encodedType != DRW::DwgBlockRecordObjectType ||
+        publication.m_resolvedType != DRW::DwgBlockRecordObjectType ||
+        publication.m_isEntity || publication.m_isCustomClass ||
+        publication.m_recordName != "block record" || !publication.m_className.empty() ||
+        publication.m_classStreamOrdinal || !publication.m_controlHandles.empty() ||
+        publication.m_carrier != DRW_DwgFramePublication::Carrier::Typed)
+        return fail;
+    const bool model = name == "*Model_Space";
+    const bool paper = name == "*Paper_Space";
+    if (!model && !paper) return fail;
+
+    Profile profile = fail;
+    std::uint32_t dataEnd = 0u, stringStart = 0u;
+    // These exact pre-string prefixes are observed controls, not a claim to
+    // classify arbitrary BLOCK_HEADER bodies. The self value is checked
+    // separately below, so its one-byte payload may differ.
+    static constexpr std::uint8_t modelTerminated[] =
+        {0x0c,0x40,0x45,0xe9,0x01,0x01,0xa8,0x02,0x80,0x08};
+    static constexpr std::uint8_t paperTerminated[] =
+        {0x0c,0x40,0x46,0x29,0x02,0xa8,0x02,0x80,0x08};
+    static constexpr std::uint8_t modelUnterminated[] =
+        {0x0c,0x40,0x45,0xeb,0x01,0x01,0xa8,0x02,0x80,0x08};
+    static constexpr std::uint8_t paperUnterminated[] =
+        {0x0c,0x40,0x46,0x2b,0x02,0xa8,0x02,0x80,0x08};
+    const std::uint8_t *expectedPrefix = nullptr;
+    if (model && source.body->size() == 51u && source.bodyBitSize == 88u) {
+        profile = Profile::TerminatedSixZeroTail; dataEnd = 320u; stringStart = 75u;
+        expectedPrefix = modelTerminated;
+    } else if (paper && source.body->size() == 48u && source.bodyBitSize == 72u) {
+        profile = Profile::TerminatedSixZeroTail; dataEnd = 312u; stringStart = 67u;
+        expectedPrefix = paperTerminated;
+    } else if (model && source.body->size() == 51u && source.bodyBitSize == 110u) {
+        profile = Profile::UnterminatedNoTail; dataEnd = 298u; stringStart = 75u;
+        expectedPrefix = modelUnterminated;
+    } else if (paper && source.body->size() == 47u && source.bodyBitSize == 86u) {
+        profile = Profile::UnterminatedNoTail; dataEnd = 290u; stringStart = 67u;
+        expectedPrefix = paperUnterminated;
+    } else return fail;
+    if (source.body->size() * 8u - source.bodyBitSize != dataEnd) return fail;
+    const auto *bytes = source.body->data();
+    Bits prefix{bytes, 0u, stringStart};
+    const auto tag = prefix.take(2u);
+    const auto type = tag == 0u ? prefix.take(8u) : 0u;
+    const auto self = dx_raster_wire::detail::handle(prefix, 0u, 0u, true);
+    if (!prefix.good || tag != 0u || type != DRW::DwgBlockRecordObjectType ||
+        self.length != 1u || self.value != handle || prefix.pos != 26u)
+        return fail;
+    for (std::uint32_t bit = 0u; bit < stringStart; ++bit) {
+        if (bit >= 18u && bit < 26u) continue; // independently bound self byte
+        const auto mask = static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if ((bytes[bit / 8u] & mask) != (expectedPrefix[bit / 8u] & mask))
+            return fail;
+    }
+    try {
+        dwgBuffer buffer(bytes, source.body->size());
+        std::uint64_t start = 0u, end = 0u;
+        if (!buffer.getR2007StringStreamBounds(dataEnd, start, end) ||
+            start != stringStart || end != dataEnd - 17u)
+            return fail;
+        Bits footer{bytes, dataEnd - 17u, dataEnd};
+        const auto expectedSize = profile == Profile::TerminatedSixZeroTail ? 228u : 206u;
+        if (footer.little(2u) != expectedSize || footer.take(1u) != 1u || !footer.good)
+            return fail;
+        Bits strings{bytes, stringStart, dataEnd - 17u};
+        const bool terminated = profile == Profile::TerminatedSixZeroTail;
+        if (strings.take(2u) != 1u || strings.take(8u) != (terminated ? 13u : 12u))
+            return fail;
+        for (const char c : name)
+            if (strings.little(2u) != static_cast<unsigned char>(c)) return fail;
+        if ((terminated && strings.little(2u) != 0u) ||
+            strings.take(2u) != 2u || strings.take(2u) != 2u ||
+            (terminated && strings.take(6u) != 0u) || !strings.good || strings.pos != strings.end)
+            return fail;
+        return profile;
+    } catch (...) { return fail; }
+}
+
 bool DRW_Block_Record::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
     const auto fail = [this, buf]() {

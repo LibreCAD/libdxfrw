@@ -943,6 +943,11 @@ public:
                 && source.blockRecord->handle == source.handle
                 && publishedBlockNames.count(source.handle) == 1u
                 && !source.blockRecord->name.empty();
+            const auto publication = publications.find(source.handle);
+            if (publication == publications.end() || !source.blockRecord ||
+                source.blockRecord->inspectAc1024DwgSourceName(source, publication->second) !=
+                    DRW_DwgAc1024BlockNameProfile::TerminatedSixZeroTail)
+                valid = false;
             if (mutateModelName && source.blockRecord->name == "*Model_Space") {
                 sawOriginalName = publishedBlockNames[source.handle] == "*model_Space";
             }
@@ -1060,6 +1065,108 @@ static bool checkPlanarQuota(const std::filesystem::path& path) {
     return reader.read(&capture, false) && capture.endCalls == 1;
 }
 
+static bool checkBlockNameWitnesses() {
+    using Profile = DRW_DwgAc1024BlockNameProfile;
+    struct Witness {
+        const char* hex;
+        const char* name;
+        std::uint32_t handle, handleBits, dataEnd, stringStart;
+        Profile profile;
+    };
+    // Bounded body vectors recorded in the independent LibreDWG/ODA source
+    // receipt. They are not complete DWG files or producer-identity proofs.
+    const Witness witnesses[] = {
+        {"0c4045e90101a802800869500268037803200328036002f80298038003080318032800000501c80141013050311b3136311c50",
+         "*Model_Space", 0x17u, 88u, 320u, 75u, Profile::TerminatedSixZeroTail},
+        {"0c40462902a802800869500280030803800328039002f80298038003080318032800000501c80141013050311d311e50",
+         "*Paper_Space", 0x18u, 72u, 312u, 67u, Profile::TerminatedSixZeroTail},
+        {"0c4045eb0101a802800861500268037803200328036002f8029803800308031803280567005040540c46ccac81cc4714ac8e00",
+         "*Model_Space", 0x17u, 110u, 298u, 75u, Profile::UnterminatedNoTail},
+        {"0c40462b02a802800861500280030803800328039002f8029803800308031803280567005040540c474c4794ac8e40",
+         "*Paper_Space", 0x18u, 86u, 290u, 67u, Profile::UnterminatedNoTail}
+    };
+    const auto nibble = [](char c) -> unsigned {
+        return c <= '9' ? static_cast<unsigned>(c - '0') : static_cast<unsigned>(c - 'a' + 10);
+    };
+    for (const auto& witness : witnesses) {
+        std::vector<std::uint8_t> body;
+        const std::string hex = witness.hex;
+        for (std::size_t i = 0; i < hex.size(); i += 2u)
+            body.push_back(static_cast<std::uint8_t>((nibble(hex[i]) << 4u) | nibble(hex[i + 1u])));
+        DRW_Block_Record record;
+        record.handle = witness.handle;
+        record.name = witness.name;
+        DRW_DwgFramePublication publication;
+        publication.m_version = DRW::AC1024;
+        publication.m_handle = witness.handle;
+        publication.m_hasSourceLocation = true;
+        publication.m_sourceOffset = 123u;
+        publication.m_sourceMapOrdinal = 9u;
+        publication.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+        publication.m_encodedType = publication.m_resolvedType = DRW::DwgBlockRecordObjectType;
+        publication.m_recordName = "block record";
+        publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
+        DRW_DwgAc1024PlanarSource source{DRW_DwgAc1024PlanarSource::Kind::BlockRecord,
+            witness.handle, 123u, 9u, DRW_DwgFrameOffsetSpace::DecodedBuffer,
+            witness.handleBits, &body, nullptr, &record};
+        const auto inspect = [&] { return record.inspectAc1024DwgSourceName(source, publication); };
+        if (inspect() != witness.profile) return false;
+        for (std::uint32_t bit = 0u; bit < witness.stringStart; ++bit) {
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+            if (inspect() != Profile::Unmatched) return false;
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        }
+        for (const auto bit : {witness.stringStart, witness.stringStart + 10u,
+                               witness.dataEnd - 17u, witness.dataEnd - 1u}) {
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+            if (inspect() != Profile::Unmatched) return false;
+            body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        }
+        const std::uint32_t tailBit = witness.dataEnd - 18u;
+        body[tailBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (tailBit % 8u));
+        if (inspect() != Profile::Unmatched) return false;
+        body[tailBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (tailBit % 8u));
+        ++source.ordinal;
+        if (inspect() != Profile::Unmatched) return false;
+        --source.ordinal;
+        ++source.offset;
+        if (inspect() != Profile::Unmatched) return false;
+        --source.offset;
+        ++source.handle;
+        if (inspect() != Profile::Unmatched) return false;
+        --source.handle;
+        source.offsetSpace = DRW_DwgFrameOffsetSpace::Unknown;
+        if (inspect() != Profile::Unmatched) return false;
+        source.offsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+        ++source.bodyBitSize;
+        if (inspect() != Profile::Unmatched) return false;
+        --source.bodyBitSize;
+        publication.m_version = DRW::AC1027;
+        if (inspect() != Profile::Unmatched) return false;
+        publication.m_version = DRW::AC1024;
+        publication.m_encodedType = DRW::DwgLayerObjectType;
+        if (inspect() != Profile::Unmatched) return false;
+        publication.m_encodedType = DRW::DwgBlockRecordObjectType;
+        publication.m_isCustomClass = true;
+        if (inspect() != Profile::Unmatched) return false;
+        publication.m_isCustomClass = false;
+        record.name[1] = static_cast<char>(record.name[1] + ('a' - 'A'));
+        if (inspect() != Profile::Unmatched) return false;
+        record.name = witness.name;
+        const auto last = body.back();
+        body.pop_back();
+        if (inspect() != Profile::Unmatched) return false;
+        body.push_back(last);
+        captureAllocationFailed = false;
+        captureAllocationCountdown = 0;
+        const auto failed = inspect();
+        captureAllocationCountdown = -1;
+        if (!captureAllocationFailed || failed != Profile::Unmatched || inspect() != witness.profile)
+            return false;
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--physical")
         return checkFile(argv[2], true) ? 0 : 1;
@@ -1071,6 +1178,10 @@ int main(int argc, char** argv) {
     }
     const bool keep = (argc == 3 || argc == 4) && std::string(argv[1]) == "--keep";
     if (argc != 2 && !keep) return 2;
+    if (!checkBlockNameWitnesses()) {
+        std::cerr << "AC1024 block name witness failure\n";
+        return 1;
+    }
     const std::string mode = argc == 4 ? argv[3] : "3";
     if (mode.size() != 1u || mode[0] < '0' || mode[0] > '3') return 2;
     const int layerShape = mode[0] - '0';

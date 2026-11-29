@@ -777,6 +777,7 @@ struct DRW_DwgAc1024LayerSource {
 };
 
 struct DRW_DwgFramePublication;
+struct DRW_DwgAc1024PlanarSource;
 
 //! Provisional CRC-checked AC1024 LAYER_CONTROL body for an opt-in reader.
 //! Every published non-null layer member must match the source body. The H
@@ -2726,12 +2727,26 @@ private:
  *  Class to handle block record table entries
  *  @author Rallaz
  */
+//! Observed AC1024 BLOCK_HEADER entry-name stream forms. These values do not
+//! establish any other BLOCK_RECORD field, graph, or output semantics.
+enum class DRW_DwgAc1024BlockNameProfile : std::uint8_t {
+  Unmatched,
+  TerminatedSixZeroTail,
+  UnterminatedNoTail
+};
+
 class DRW_Block_Record : public DRW_TableEntry {
   SETOBJFRIENDS
   friend class DRW::internal::DxfBlockRecordDecoder;
   friend class DRW_DwgBlockRecordWireAccess;
 public:
   DRW_Block_Record() { reset(); }
+  //! Classify only the original model/paper-space name in a captured AC1024
+  //! source and matching publication. The source view is borrowed; callers
+  //! must independently establish import completion and graph relationships.
+  [[nodiscard]] DRW_DwgAc1024BlockNameProfile inspectAc1024DwgSourceName(
+      const DRW_DwgAc1024PlanarSource &source,
+      const DRW_DwgFramePublication &publication) const noexcept;
   void reset() {
     tType = DRW::BLOCK_RECORD;
     flags = 0;
