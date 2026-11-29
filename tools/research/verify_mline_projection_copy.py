@@ -12,15 +12,27 @@ from pathlib import Path
 import ezdxf
 
 
+def perpendicular_axis(axis):
+    x1, y1, x2, y2 = axis
+    length = math.hypot(x2 - x1, y2 - y1)
+    if not all(map(math.isfinite, axis)) or not math.isfinite(length) or length < 1e-9:
+        raise ValueError("expected a finite nondegenerate mirror axis")
+    nx, ny = -(y2 - y1) / length, (x2 - x1) / length
+    shifted = [x1 + nx, y1 + ny, x2 + nx, y2 + ny]
+    offset = nx * (shifted[0] - x1) + ny * (shifted[1] - y1)
+    if not all(map(math.isfinite, shifted)) or not math.isfinite(offset) or offset == 0.0:
+        raise ValueError("cannot represent a distinct negative-control axis")
+    return shifted
+
+
 def check(source, output, dx, keep_originals=True, angle=None, center=(0.0, 0.0), axis=None):
     if angle is None and axis is None and (not math.isfinite(dx) or dx == 0.0):
         raise ValueError("expected a finite nonzero displacement")
     if angle is not None and (not math.isfinite(angle) or angle % 360.0 == 0.0
                               or not all(map(math.isfinite, center))):
         raise ValueError("expected a finite nonzero rotation and center")
-    if axis is not None and (not all(map(math.isfinite, axis))
-                             or math.hypot(axis[2] - axis[0], axis[3] - axis[1]) < 1e-9):
-        raise ValueError("expected a finite nondegenerate mirror axis")
+    if axis is not None:
+        perpendicular_axis(axis)
 
     def xy(value, changed, position=True):
         if not changed:
@@ -106,8 +118,7 @@ def main():
         wrong_angle = None if args.rotate_degrees is None else args.rotate_degrees + 1.0
         if wrong_angle is not None and wrong_angle % 360.0 == 0.0:
             wrong_angle += 1.0
-        wrong_axis = None if args.mirror_axis is None else [args.mirror_axis[0] + 1, args.mirror_axis[1],
-                                                           args.mirror_axis[2] + 1, args.mirror_axis[3]]
+        wrong_axis = None if args.mirror_axis is None else perpendicular_axis(args.mirror_axis)
         check(source, output, args.dx + 1.0, not args.move_only,
               wrong_angle, args.center, wrong_axis)
     except ValueError:

@@ -116,7 +116,15 @@
       "red": "The selected mirror test failed 9 of 25 assertions before the change; log SHA-256 5cae0312a0add41bc8f0f3b02ca2a178e12919f37e5beb63e99b699e5d096879.",
       "green": "The mirror, translation, rotation, ANGDIR and ANGBASE cases pass 106 assertions across five tests, including a degenerate-axis no-op, valid retry, inverse reflection and clone isolation; log SHA-256 9667283f31b501399df01a1882b8d7872cb11edaafbbf9d61ce4dcbd77964cd8.",
       "independentControl": "An ezdxf 1.4.5 matrix independently agrees on the selected 3D position, displacement and direction about axis (2,3)-(3,4), preserving Z. Matrix receipt SHA-256 437fc898111649d187e20b34eb8c7625c777e9e31bfe59c7d0b0bd2a09360987. A scratch ezdxf-generated mirrored DXF also passes the verifier; wrong and degenerate axes are rejected before retry. Verifier SHA-256 fa871a40c115146891f37cbf53a90f6956e5dff557caf8bd3c26467e767ed281; readback receipt SHA-256 36dde730a970933d42b4fc108aae8cdaa0cb6989ed11838c5f0b43788f6fab8a.",
-      "limits": "No native mirror save/reopen is claimed; extreme, nonplanar and unusual axis profiles and other entity types remain open. The generated peer DXF is scratch-only."
+      "limits": "One generated horizontal native mirror save/reopen now passes the bounded control below; extreme, nonplanar and unusual axis profiles, other entity types and native AutoCAD behavior remain open.",
+      "nativeHorizontal20261129": {
+        "scope": "With the current-codec macOS scratch consumer recorded in native1012Vector20261129, reopen the +90-degree 1012-vector drawing, select both polylines, mirror in place about (0,0)–(1,0) preserving source attributes/layer, save as a separate AC1032 DXF, and reopen/render it in the same app.",
+        "sourceSha256": "8a588efc5d4c07f89dc1435ffd7fd8e4c4997732051edda84206683fc61e2ddf",
+        "outputSha256": "7d7d278bd343852fdea52839286f213614c2d17ca7d487252ed5b7c06b6e425f",
+        "independentReadback": "ezdxf 1.4.5 audits source/output and checks both polylines, bulges, 1011 positions, 1012/1013 vectors and remaining tags; it rejects a different horizontal axis and passes corrected retry. Receipt SHA-256 6aa739e644d08e6ba42c7341d702d350b9b60f402cd2e7d5311f346f94821d29.",
+        "negativeControlFix": "The previous verifier shifted the negative axis along X, which leaves a horizontal line unchanged and therefore falsely reported an accepted wrong transform. It now shifts perpendicularly, refuses nonfinite/degenerate or unrepresentable shifts, and passes independent horizontal, vertical and diagonal axis controls. Updated verifier SHA-256 67d9313e7a50b82b85ba9a9dfb901807e0f2cd6856f21bdcb441981bfc969cb2. Earlier diagonal-only evidence retains its own verifier identity.",
+        "limits": "One generated horizontal mirror and sequential input profile; no native AutoCAD semantics, MLINE reconstruction, other axes/operations/platforms or support promotion. No fixture committed."
+      }
     },
     "scaleSettings": {
       "consumerHead": "6311aa26",
