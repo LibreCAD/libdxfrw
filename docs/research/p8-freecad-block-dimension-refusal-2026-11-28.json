@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-block-dimension-refusal-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "60 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-block-dimension-refusal-2026-11-28.patch",
+  "patchSha256": "18bbdbdf29eaf53109bb9504f045bc28866bfb3458780ec945aac9512c056dc1",
+  "problem": "A DIMENSION parsed in a BLOCK creates an App::FeaturePython document object immediately, then the block collector cannot incorporate it. The unplaced dimension remains in the document even when instances have different transformations.",
+  "change": "When importing annotations inside a block definition, skip this dimension before creating a document object and report Block DIMENSION unsupported. Direct dimensions continue through their previous path. This intentionally does not implement block dimension instancing.",
+  "validation": {
+    "baseline": "With one block INSERT and a later direct DIMENSION, the preceding candidate created two dimension objects instead of one in both import modes.",
+    "baselineLogSha256": "2a6760a05454773ae621a4dc9a23e61a31258a76647f75bfad7b652a91647ec3",
+    "focused": "On macOS ARM64, a block with two INSERTs reports one unsupported block dimension and creates no stray block dimension; a later direct DIMENSION is retained in both modes. Five controls including dimension numeric validation and orientation and nested annotation base points pass.",
+    "focusedLogSha256": "64a95ce948100bc2362d7586c30fb9303fd67c0353546e915578af93a47bd00f",
+    "macosSelected": "62 selected headless tests pass with zero failures or skips.",
+    "macosLogSha256": "d9d133619bbea3dc336768038b5fcbe7cfdae54616be6087a2412759f9e9b12f",
+    "importModuleSha256": "e5f18ed7d825d4b7477f9f0770f96ab0dab7d04234f5c6920c68aacd74d6701b",
+    "patchReplay": "All 60 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass."
+  },
+  "limits": [
+    "Block DIMENSION geometry is intentionally omitted and reported, not instanced; correct dimensions, transformations, rendering and nested/array semantics remain open.",
+    "The check is limited to selected generated ASCII controls; Linux, Windows and real GUI qualification for this candidate remain open.",
+    "No DWG or DXF fixture was committed."
+  ]
+}

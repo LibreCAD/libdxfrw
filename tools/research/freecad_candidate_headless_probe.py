@@ -60,6 +60,7 @@ EXTRA_TESTS = {
         "test_block_text_nonfinite_transform_then_valid",
         "test_text_invalid_numbers_then_valid",
         "test_dimension_invalid_numbers_then_valid",
+        "test_block_dimension_does_not_create_unplaced_object",
         "test_nested_block_text_shear_is_reported",
         "test_block_insert_arrays_geometry_and_text",
         "test_block_insert_array_invalid_then_valid",

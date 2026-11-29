@@ -203,7 +203,11 @@ below is still open, and its linked evidence defines the present boundary.
    rejects malformed, duplicate, nonfinite and unit-overflowed selected
    DIMENSION numbers, preserving same-file recovery in both import modes.
    A [59-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46212983666)
-   is pending; qualify Windows and real Draft GUI. Extend annotation
+   is pending. The [60th patch](docs/research/p8-freecad-block-dimension-refusal-2026-11-28.json)
+   prevents an unplaced object from a block DIMENSION and reports the loss;
+   implement and independently qualify correct instancing for block transforms,
+   nesting and arrays. Qualify the current candidate on Linux, Windows and real
+   Draft GUI. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
