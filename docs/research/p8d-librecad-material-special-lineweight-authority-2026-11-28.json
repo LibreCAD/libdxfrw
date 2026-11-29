@@ -1,0 +1,29 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-special-lineweight-authority-2026-11-28",
+  "supportClaimEffect": "none",
+  "scope": "Source authority and local code screen for BYLAYER, BYBLOCK and DEFAULT entity lineweights; no support promotion.",
+  "sources": [
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2021/ENU/AutoCAD-LT/files/GUID-E1B15CA7-C45D-4845-B1A6-2520F6F911F3.htm",
+      "finding": "CELWEIGHT describes -1 as BYLAYER, -2 as BYBLOCK and -3 as DEFAULT; DEFAULT is controlled by LWDEFAULT."
+    },
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2023/ENG/AutoCAD-Core/files/GUID-4B33ACD3-F6DD-4CB5-8C55-D6D0D7130905.htm",
+      "finding": "BYBLOCK uses a default before grouping and inherits the block setting after insertion."
+    },
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2022/ENU/OARX-ManagedRefGuide/files/OARX-ManagedRefGuide-Autodesk_AutoCAD_DatabaseServices_LineWeight.html",
+      "finding": "The managed LineWeight enumeration distinguishes ByBlock and ByLineWeightDefault."
+    },
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A.htm",
+      "finding": "The HEADER table gives conflicting BYLAYER/BYBLOCK descriptions for DIMLWD. Do not transpose that dimension-specific table into general entity group-370 semantics without resolution."
+    }
+  ],
+  "localObservations": [
+    "The LibreCAD candidate has explicit width mappings and BYBLOCK ancestry resolution, including INSERT pen composition. A case-insensitive source search found LWDEFAULT only in dimension-style comments, not an identified header/render path; this search is not proof that every indirect path is absent.",
+    "The selected MATERIAL profile admits canonical nonnegative widths and BYLAYER. BYBLOCK and DEFAULT remain guarded until their contextual rendering, header dependencies, output, fresh readback and native behavior are proved."
+  ],
+  "nextDiscriminator": "Use locally generated source pairs with distinct LWDEFAULT values and nested INSERT lineweights; capture original group 370, source HEADER, resolved native display/plot behavior, output and independent readback. Test changed inputs and atomic refusal/retry. Keep DIMLWD authority separate."
+}
