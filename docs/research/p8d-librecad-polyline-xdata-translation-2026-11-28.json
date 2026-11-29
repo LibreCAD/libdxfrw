@@ -63,10 +63,19 @@
         "negative": "Expected +90 is rejected, observed -90 passes; wrong-angle and corrupted-direction controls are rejected before retry.",
         "angleEntryLimit": "The automation displayed and also keyboard-entered 90, but the two saved outputs both show -90 in world coordinates. The angle input/basis behavior has not been independently isolated; do not use this observation to claim a UI angle-sign defect or that +90 was applied."
       }
+    },
+    "angleDirectionFix": {
+      "consumerHead": "b00fda17",
+      "authority": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A.htm",
+      "finding": "The native source has ANGDIR=0, but its 90 degree angle entry produced an observed clockwise transform. Inspection found RS_Graphic interpreted the raw value directly as a counterclockwise flag and wrote the same flag back; DXF defines 0 as counterclockwise and 1 as clockwise. LC_GraphicVariables already used the inverse mapping.",
+      "change": "Invert the mapping both when loading the drawing and when setting its angle direction. This changes interpretation of previously written ANGDIR values to the standard meaning; no attempt is made to infer historical author intent.",
+      "red": "Four of 22 assertions failed before the fix, for both physical input values and both setter values. Log SHA-256 9322e80f969965f84ad1bf5b884209e0ef54ca006d514f08cc14a86d0bfc5d05.",
+      "green": "All 22 assertions pass across setter, physical DXF header import, loading, and output for raw values 0 and 1. Log SHA-256 6ddab1f7be4a3c21a6f3418482dabe497129876c0f4c43e0f46480611d9b1766. Related polyline XDATA tests pass 47 assertions; log SHA-256 b0c32804ad10244ac6a0e1a4dc3ac6d2ad50475249663e07275033dafb0be0bc.",
+      "limit": "The post-fix native GUI repeat timed out before output was verified. Counterclockwise and clockwise native edit, save and reopen remain open on the final head."
     }
   },
   "limits": [
-    "Polyline translation and rotation are covered only as described. Other entity types and scale, mirror, stretch, numeric extremes and the UI angle-entry/basis discrepancy require separate work.",
+    "Polyline translation and rotation are covered only as described. Other entity types and scale, mirror, stretch, numeric extremes and post-fix native angle-direction checks require separate work.",
     "Native proof concerns a locally generated MLINE projection, not native MLINE reconstruction or whole-file losslessness.",
     "No drawing fixture is committed."
   ]
