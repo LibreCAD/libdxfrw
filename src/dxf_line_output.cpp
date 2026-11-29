@@ -7,12 +7,25 @@
 #include <typeinfo>
 
 namespace {
+// Built-in DXF linetype names are ASCII case-insensitive. Keep this bounded
+// to BYLAYER rather than imposing a collation rule on arbitrary names.
+bool isByLayer(std::string_view name) noexcept {
+    constexpr std::string_view canonical = "BYLAYER";
+    if (name.size() != canonical.size()) return false;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(name[i]);
+        const unsigned char upper = c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c;
+        if (upper != static_cast<unsigned char>(canonical[i])) return false;
+    }
+    return true;
+}
+
 // This is a deliberately bounded first profile. Broader appearance, text and
 // sidecar handling require their own source and staged-output evidence.
 bool isPlainPlanarLine(const DRW_Line& line) {
     if (typeid(line) != typeid(DRW_Line) || line.eType != DRW::LINE ||
         line.space != DRW::ModelSpace || line.layer.empty() ||
-        line.lineType != "BYLAYER" || line.color != DRW::ColorByLayer ||
+        !isByLayer(line.lineType) || line.color != DRW::ColorByLayer ||
         line.lWeight != DRW_LW_Conv::widthByLayer || line.ltypeScale != 1.0 ||
         !line.visible || line.material != DRW::MaterialByLayer ||
         line.plotStyle != DRW::DefaultPlotStyle || line.color24 != -1 ||
@@ -73,7 +86,7 @@ bool matchesLine(std::string_view body, bool binary, dx_raster_output::Profile p
         } else if (subclass == 1) {
             switch (token.code) {
             case 8: if (!mark(Layer) || token.type != Kind::Text || token.text != expected.layer) return false; break;
-            case 6: if (!mark(Ltype) || token.type != Kind::Text || token.text != "BYLAYER") return false; break;
+            case 6: if (!mark(Ltype) || token.type != Kind::Text || !isByLayer(token.text)) return false; break;
             case 62: if (!number(Color, DRW::ColorByLayer)) return false; break;
             case 370: if (!number(Weight, DRW_LW_Conv::lineWidth2dxfInt(DRW_LW_Conv::widthByLayer))) return false; break;
             case 48: if (!real(Scale, 1.0)) return false; break;
