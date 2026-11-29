@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`eaaf7f382292833be6f0983a8beaadb83e4bc7fbd1f6d25095e3f8953cd5813a`
-(790 inputs, calculated in a clean tracked checkout after adding AC1024 HEADER material source evidence). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`dd80eaf4ad10170a8b86eefda57ab7aabc876b6cbc67caaf61f54713cf889f4e`
+(790 inputs, calculated in a clean tracked checkout after preserving the checked AC1024 current material in CLI output). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,529 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
@@ -165,7 +165,7 @@ below is still open, and its linked evidence defines the present boundary.
    a discriminating question or promote scratch-only bypasses.
 8. **Integration and FreeCAD.** Recheck affected profiles against final heads
    of LibreCAD PR #3289, LibreCAD_3 PRs #460–#463 and the codec.
-   The [single-layer AC1024 CLI slices](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now convert generated default-material and plot-style profiles, including one planar LINE and a source-bound absolute-reactor pair, with ASCII/Binary and independent readback. FreeCAD 1.1.4 macOS ARM64 headless open and insert verify the generated LINE endpoints through the installed converter; qualify real producers, broader entities, GUI use and other platforms separately.
+   The [single-layer AC1024 CLI slices](docs/research/p8d-underlay-oda-reactor-source-2026-11-29.json) now convert generated default-material and plot-style profiles, including one planar LINE, a source-bound absolute-reactor pair and the current-material reference, with ASCII/Binary and independent readback. FreeCAD 1.1.4 macOS ARM64 headless open and insert verify the generated LINE endpoints through the installed converter; qualify real producers, broader entities, GUI use and other platforms separately.
    The [prior
    LibreCAD consumer CI](docs/research/p8-librecad-3289-ci-3ae13642-2026-11-28.json)
    passed selected hosted builds and focused lanes; the newer color-fallback
