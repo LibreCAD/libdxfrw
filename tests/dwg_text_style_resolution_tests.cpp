@@ -323,6 +323,64 @@ public:
     std::map<std::uint32_t, DRW_Textstyle> styles;
     std::vector<DRW_Shape> shapes;
 };
+
+class HeaderStyleWriter final : public LC3CompatCheck {
+public:
+    explicit HeaderStyleWriter(dwgRW& writer) : out(writer) {
+        shape.name = "HEADER_SHAPE"; shape.flags = 1; shape.font = "shape.shx";
+        text.name = "HEADER_TEXT"; text.font = "text.ttf";
+    }
+    void writeHeader(DRW_Header& header) override {
+        header.addStr(key, bad ? "header_shape" : "header_text", 7);
+    }
+    void writeTextstyles() override {
+        stylesOk = out.addTextstyle(&shape) && out.addTextstyle(&text);
+    }
+    bool finalizeDwgWrite() override { return stylesOk; }
+    dwgRW& out;
+    DRW_Textstyle shape, text;
+    std::string key;
+    bool bad{true}, stylesOk{false};
+};
+
+class HeaderStyleReader final : public LC3CompatCheck {
+public:
+    void addHeader(const DRW_Header* header) override {
+        if (!header) return;
+        for (const auto& key : {"TEXTSTYLE", "DIMTXSTY"}) {
+            const auto it = header->vars.find(key);
+            if (it != header->vars.end() && it->second && it->second->c_str())
+                values[key] = it->second->c_str();
+        }
+    }
+    std::map<std::string, std::string> values;
+};
+
+bool headerStyleKinds(const std::filesystem::path& path) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const auto& key : {"$TEXTSTYLE", "$DIMTXSTY"}) {
+            const std::string sentinel = "preserve wrong-kind header destination";
+            { std::ofstream prior(path, std::ios::binary | std::ios::trunc); prior << sentinel; }
+            dwgRW writer(path.string().c_str());
+            HeaderStyleWriter author(writer); author.key = key;
+            if (writer.write(&author, version, false) || !author.stylesOk
+                || writer.getLastDiagnostic().code != "dwg-header-handseed") return false;
+            { std::ifstream input(path, std::ios::binary);
+              if (std::string(std::istreambuf_iterator<char>(input), {}) != sentinel) return false; }
+            author.bad = false;
+            if (!writer.write(&author, version, false)) return false;
+            dwgRW reader(path.string().c_str());
+            HeaderStyleReader actual;
+            if (!reader.read(&actual, false) || actual.values[key + 1] != "HEADER_TEXT") {
+                std::cerr << "header style retry/readback failed version="
+                          << static_cast<int>(version) << " key=" << key << "\n";
+                return false;
+            }
+        }
+    }
+    return true;
+}
 bool unnamedShapeStyleReferenceGuards() {
     std::ofstream unused; DRW_Header header; dwgWriter32 writer(&unused, &header);
     DRW_Textstyle style; style.flags = 1; style.font = "guard.shx";
@@ -432,7 +490,8 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
 int main(){
     auto path=std::filesystem::temp_directory_path()/("dwg-text-style-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");
     struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove(p,e);}} cleanup{path};
-    if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)) return 1;
+    if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)
+        || !headerStyleKinds(path)) return 1;
     for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
         dwgRW w(path.string().c_str());Writer author(w,version);
         if(!w.write(&author,version,true)||!author.ok){std::cerr<<"write failed "<<static_cast<int>(version)<<'\n';return 1;}

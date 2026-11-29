@@ -1006,6 +1006,9 @@ bool dwgWriter15::planHeaderCurrentReferences(
                        == m_emittedDwgTableRecordHandles.end()) {
                 return false;
             }
+            if ((i == 1u || i == 4u)
+                && styleTargetKind(target->second) == StyleTargetKind::Shape)
+                return false;
             result[i] = target->second;
         } else {
             const auto target = m_userBlockHandles.find(toUpperCase(name));
