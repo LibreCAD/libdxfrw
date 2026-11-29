@@ -225,7 +225,7 @@ below is still open, and its linked evidence defines the present boundary.
    passed 66 tests, as did [61-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46213651857).
    [65-patch Linux](https://github.com/dxli/libdxfrw/actions/runs/46215092952)
    and [65-patch Windows](https://github.com/dxli/libdxfrw/actions/runs/46216220076)
-   each passed all 69 selected headless tests. The 65-patch [Linux GUI and framebuffer run](https://github.com/dxli/libdxfrw/actions/runs/46218102060) passed 10 selected mesh, layer and color cases; it does not cover DIMENSION rendering. The [Windows GUI run](https://github.com/dxli/libdxfrw/actions/runs/46218104152) remains pending. Extend annotation
+   each passed all 69 selected headless tests. The 65-patch [Linux GUI and framebuffer run](https://github.com/dxli/libdxfrw/actions/runs/46218102060) passed 10 selected mesh, layer and color cases; it does not cover DIMENSION rendering. The [Windows GUI run](https://github.com/dxli/libdxfrw/actions/runs/46218104152) remains pending. The GUI smoke harness now includes a prepared two-mode rotated-DIMENSION visibility and optional framebuffer probe; it has passed local guard tests but has not yet run against the candidate. Run it on Linux, investigate any failure, then qualify Windows on the same frozen inputs. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety

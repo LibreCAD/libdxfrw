@@ -7,6 +7,7 @@ record the display backend when interpreting the result.
 """
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -64,6 +65,29 @@ def analyze_pixel_files(run_dir):
             frames.append(image.convert("RGB").tobytes())
         hashes[name] = common.digest(path)
     return {**analyze_rgb_frames(320, 240, frames), "imageSha256": hashes}
+
+
+def validate_dimension_results(results, require_pixels):
+    """Reject missing or altered rotated-dimension GUI results."""
+    if not isinstance(results, list) or len(results) != 2:
+        raise ValueError("GUI did not report both dimension modes")
+    expected = {"start": (15, 16, 0), "end": (15, 19, 0), "dimline": (13, 17, 0)}
+    for result, mode in zip(results, (2, 3)):
+        if not isinstance(result, dict) or result.get("mode") != mode or result.get("visible") is not True:
+            raise ValueError("unexpected dimension mode or visibility")
+        for key, vector in expected.items():
+            actual = result.get(key)
+            if not isinstance(actual, list) or len(actual) != 3 or any(
+                not isinstance(a, (int, float)) or isinstance(a, bool) or not math.isfinite(a)
+                or not math.isclose(a, b, abs_tol=1e-9, rel_tol=0) for a, b in zip(actual, vector)
+            ):
+                raise ValueError("unexpected rotated dimension coordinates")
+        angle = result.get("angle")
+        if (not isinstance(angle, (int, float)) or isinstance(angle, bool)
+                or not math.isfinite(angle) or not math.isclose(angle, 120, abs_tol=1e-9, rel_tol=0)):
+            raise ValueError("unexpected rotated dimension angle")
+        if require_pixels and result.get("pixelFiles") != list(PIXEL_FILES):
+            raise ValueError("dimension framebuffer sequence was not reported")
 
 
 def gui_diagnostic_failures(stdout, stderr):
@@ -176,6 +200,7 @@ def main():
             raise RuntimeError("GUI smoke probe failed: " + str(report.get("error", "unknown error")))
         if report.get("guiUp") != 1 or report.get("profile") != "smoke" or [x.get("case") for x in report.get("results", [])] != list(CASES):
             raise RuntimeError("FreeCAD GUI did not complete the exact smoke profile")
+        validate_dimension_results(report.get("dimensions"), args.require_pixels)
         importer = Path(report.get("importModule") or "").resolve(strict=True)
         draft = Path(report.get("draftModule") or "").resolve(strict=True)
         draft_resource = Path(report.get("draftResourceModule") or "").resolve(strict=True)
@@ -197,6 +222,8 @@ def main():
         if args.require_pixels and report["results"][0].get("detail", {}).get("pixelFiles") != list(PIXEL_FILES):
             raise RuntimeError("GUI did not report the requested framebuffer sequence")
         pixels = analyze_pixel_files(run_dir) if args.require_pixels else None
+        dimension_pixels = ({str(mode): analyze_pixel_files(run_dir / f"dimension-mode-{mode}")
+                             for mode in (2, 3)} if args.require_pixels else None)
         receipt = {"ok": True, "scope": ("focused GUI view-property and framebuffer checks" if pixels
                                          else "focused GUI view-property checks; no pixel-rendering claim"),
                    "sourceReplay": source_receipt, "gitBaseVerified": git_base_verified,
@@ -205,7 +232,7 @@ def main():
                    "draftSha256": common.digest(draft), "draftResourceSha256": common.digest(draft_resource),
                    "draftResourceWithinBuild": common.within(draft_resource, build), "macroSha256": common.digest(MACRO),
                    "qtPlatformRequested": args.qt_platform, "requiredOpenGLSha256": opengl_digest,
-                   "pixelEvidence": pixels, "report": report}
+                   "pixelEvidence": pixels, "dimensionPixelEvidence": dimension_pixels, "report": report}
     except Exception as exc:
         receipt = {"ok": False, "error": str(exc)}
     (run_dir / "receipt.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")

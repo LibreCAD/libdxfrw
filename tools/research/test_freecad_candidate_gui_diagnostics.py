@@ -7,10 +7,25 @@ import unittest
 
 from freecad_framebuffer_capture import NAMES, capture
 from run_freecad_candidate_gui_probe import (analyze_rgb_frames, gui_diagnostic_failures,
-                                              require_windows_opengl)
+                                              require_windows_opengl, validate_dimension_results)
 
 
 class GuiDiagnosticTests(unittest.TestCase):
+    def test_dimension_report_requires_both_modes_and_expected_values(self):
+        def row(mode):
+            return {"mode": mode, "visible": True, "start": [15, 16, 0],
+                    "end": [15, 19, 0], "dimline": [13, 17, 0], "angle": 120,
+                    "pixelFiles": list(NAMES)}
+        valid = [row(2), row(3)]
+        validate_dimension_results(valid, True)
+        for bad in ([row(2)], [row(3), row(2)], [row(2), {**row(3), "visible": False}],
+                    [row(2), {**row(3), "angle": float("nan")}],
+                    [row(2), {**row(3), "start": [15, 16, 1]}],
+                    [row(2), {**row(3), "pixelFiles": []}]):
+            with self.assertRaises(ValueError):
+                validate_dimension_results(bad, True)
+        validate_dimension_results([row(2), {**row(3), "pixelFiles": []}], False)
+
     def test_unhandled_exception_is_rejected_from_either_stream(self):
         message = ("Unhandled Base::Exception caught in GUIApplication::notify.\n"
                    "The error message is: Access violation\n")

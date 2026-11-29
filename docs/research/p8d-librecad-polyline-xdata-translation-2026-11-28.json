@@ -79,7 +79,8 @@
       "change": "Use RS_Graphic angle setters for the stored base and counterclockwise flag, keeping both raw values and cached direction synchronized.",
       "red": "The base-value test failed for both isometric-grid states: 2 of 6 assertions. Log SHA-256 73c9d90083b66cbed87dd05913d376e532f94c836dcf3828f89d7b96558d5f6b.",
       "green": "The base-copy, 0/1 ANGDIR import/export and formatter-sign, and polyline XDATA tests pass 81 assertions in four cases. Log SHA-256 26e1d6a7e1afba27c5554c8e1d318ccd02b7694128fb4e0a30ae5283e5828303.",
-      "limits": "The base-copy test checks the modeled graphic variable helper in-process, not native application behavior or all format versions."
+      "limits": "The base-copy test checks the modeled graphic variable helper in-process, not native application behavior or all format versions.",
+      "finalMaterial": "After the angle-header changes, all 27 selected material cases pass 9480 assertions; log SHA-256 52276c4f5398aa698c49fbca3e574878c6a9ac526ad319abb09c9b0455e6c10f."
     }
   },
   "limits": [

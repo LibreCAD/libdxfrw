@@ -13,6 +13,7 @@ captures visibility frames for independent pixel analysis by the runner.
 """
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -75,6 +76,67 @@ def color_drawing(mixed):
     tags.extend([(0, "LINE"), (8, "0"), (62, 3), (10, 30), (20, 0), (30, 0),
                  (11, 32), (21, 0), (31, 0), (0, "ENDSEC"), (0, "EOF")])
     return "".join(f"{code}\n{value}\n" for code, value in tags)
+
+
+def rotated_dimension_drawing():
+    """A locally authored block with one rotated linear dimension and a line."""
+    tags = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, "AC1021"),
+            (9, "$INSUNITS"), (70, 4), (0, "ENDSEC"), (0, "SECTION"), (2, "BLOCKS"),
+            (0, "BLOCK"), (8, "0"), (2, "*D1"), (70, 1), (10, 0), (20, 0),
+            (0, "LINE"), (8, "0"), (10, 0), (20, 0), (11, 3), (21, 0),
+            (0, "ENDBLK"), (8, "0"),
+            (0, "BLOCK"), (8, "0"), (2, "B"), (70, 0), (10, 4), (20, 5),
+            (0, "DIMENSION"), (8, "0"), (2, "*D1"), (11, 1), (21, 1), (70, 0), (10, 1), (20, 2),
+            (13, 0), (23, 0), (14, 3), (24, 0), (50, 30),
+            (0, "ENDBLK"), (8, "0"), (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES"),
+            (0, "INSERT"), (8, "0"), (2, "B"), (10, 10), (20, 20), (50, 90),
+            (0, "LINE"), (8, "0"), (10, 20), (20, 10), (11, 25), (21, 10),
+            (0, "ENDSEC"), (0, "EOF")]
+    return "".join(f"{code}\n{value}\n" for code, value in tags)
+
+
+def probe_rotated_dimensions(options, source, scratch, tools_dir):
+    import FreeCADGui as Gui
+    import ImportGui
+    path = Path(scratch) / "rotated-dimension.dxf"
+    path.write_text(rotated_dimension_drawing(), encoding="ascii")
+    options.SetBool("dxftext", True)
+    options.SetBool("dxfUseDraftVisGroups", False)
+    results = []
+    for mode in (2, 3):
+        options.SetInt("DxfImportMode", mode)
+        doc = App.newDocument("GuiDimensionProbe")
+        try:
+            stats = ImportGui.readDXF(str(path), doc.Name, True, source)
+            doc.recompute()
+            dimensions = [obj for obj in doc.Objects if obj.Name.startswith("Dimension")]
+            lines = [obj for obj in doc.Objects if obj.Name.startswith(("Shape", "Compound"))
+                     and hasattr(obj, "Shape") and not obj.Shape.isNull() and len(obj.Shape.Edges) == 1]
+            assert len(dimensions) == 1 and len(lines) == 1, (mode, [obj.Name for obj in doc.Objects])
+            assert "Block DIMENSION unsupported" not in stats["unsupportedFeatures"]
+            dim = dimensions[0]
+            for name, expected in (("Start", (15, 16, 0)), ("End", (15, 19, 0)),
+                                   ("Dimline", (13, 17, 0))):
+                value = getattr(dim, name)
+                assert all(math.isclose(actual, expected_value, abs_tol=1e-9, rel_tol=0)
+                           for actual, expected_value in zip((value.x, value.y, value.z), expected))
+            assert math.isclose(dim.DxfRotation.Value, 120, abs_tol=1e-9, rel_tol=0)
+            assert dim.ViewObject.Visibility and lines[0].ViewObject.Visibility
+            result = {"mode": mode, "start": [dim.Start.x, dim.Start.y, dim.Start.z],
+                      "end": [dim.End.x, dim.End.y, dim.End.z],
+                      "dimline": [dim.Dimline.x, dim.Dimline.y, dim.Dimline.z],
+                      "angle": dim.DxfRotation.Value, "visible": True}
+            if os.environ.get("FREECAD_GUI_CAPTURE_DIR"):
+                capture_dir = Path(os.environ["FREECAD_GUI_CAPTURE_DIR"]) / f"dimension-mode-{mode}"
+                capture_dir.mkdir()
+                framebuffer = runpy.run_path(str(Path(tools_dir) / "freecad_framebuffer_capture.py"))
+                result["pixelFiles"] = framebuffer["capture"](
+                    Gui.activeDocument().activeView(), dim.ViewObject, lines[0].ViewObject,
+                    capture_dir, QtCore.QCoreApplication.processEvents, wait_for_render)
+            results.append(result)
+        finally:
+            App.closeDocument(doc.Name)
+    return results
 
 
 def run():
@@ -313,6 +375,7 @@ def run():
                                     "unsupported": stats["unsupportedFeatures"]})
                 finally:
                     App.closeDocument(doc.Name)
+            dimensions = probe_rotated_dimensions(options, source, scratch, tools_dir)
         result = {"ok": True, "profile": profile, "guiUp": App.GuiUp, "importModule": ImportGui.__file__,
                   "executable": sys.executable, "platform": sys.platform, "machine": platform.machine(),
                   "freecadVersion": list(App.Version()), "pythonVersion": sys.version,
@@ -320,7 +383,7 @@ def run():
                   "draftResourceModule": getattr(sys.modules.get("Draft_rc"), "__file__", None),
                   "draftModule": Draft.__file__, "qtFrameworkImages": qt_frameworks,
                   "windowsOpenGLModule": windows_opengl_module(),
-                  "results": results}
+                  "results": results, "dimensions": dimensions}
     except Exception:
         result["error"] = traceback.format_exc()
     finally:
