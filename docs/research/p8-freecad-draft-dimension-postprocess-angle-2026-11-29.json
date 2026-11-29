@@ -29,14 +29,14 @@
     "fixtures": "The locally authored DXF control and CI artifacts remain outside the repository."
   },
   "limits": [
-    "The corrected Windows GUI/framebuffer run is still pending; Linux passed only the selected hosted profile.",
+    "Linux and Windows passed only the selected hosted GUI/framebuffer profiles; interactive native desktop workflows remain open.",
     "The selected profile does not qualify other dimension types, tilted planes, non-rigid transformations, or broad FreeCAD support."
   ],
   "pendingGuiQualification": {
     "candidateCommit": "6b1c25c93",
     "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
     "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
-    "status": "Linux passed the bounded GUI/framebuffer profile; corrected Windows run pending",
+    "status": "Linux and corrected Windows runs passed the bounded GUI/framebuffer profile; broader native qualification remains open.",
     "windowsRetry": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
     "windowsRetryCommit": "926e460c4"
   },
@@ -45,7 +45,7 @@
     "failure": "The candidate application stopped before build because the Windows checkout contained CRLF for the newly included Draft source while the pinned archive contained LF.",
     "change": "Check the archive against the exact HEAD Git blob, then accept either identical checkout bytes or an exclusively CRLF checkout of that LF-only blob. Check unstaged, staged and untracked paths separately before applying.",
     "tests": "Five focused replay tests pass. In a disposable pinned checkout, a CRLF Draft file applies and replays all 66 patches. Changed tracked content and an untracked file were refused with original bytes intact; after correction, a CRLF retry succeeded. Refusal/retry log SHA-256 21c39852fa4668a45341d2c3ca09e4adb86eeb604bc0753591cd56bac546d3ad.",
-    "limits": "The Windows hosted run failed before building; no Windows GUI pass is claimed."
+    "limits": "The original Windows run failed before building; the subsequent corrected run passed only the bounded profile below."
   },
   "linuxGuiQualification": {
     "url": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
@@ -55,5 +55,14 @@
     "gui": "Both modes produce start (15,16,0), end (15,19,0), dimension line (13,17,0), source angle 120 degrees and direction (-0.5,0.8660254037844387,0). Each dimension visibility transition changes 1106 pixels; an independent line changes 86; restoration changes zero. GUI receipt SHA-256 697cad61c01be8d122262ba72d5a117c625a4bb6c83addecd09428e9d0a6dc4a.",
     "identity": "Six source files matched replay; candidate source and Git base were verified. Draft postprocessor SHA-256 122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5; GUI macro SHA-256 ba6312889f6b300305d0f7630fdaef0e6190214cfdfce6edfe9c02314c4402ba.",
     "limits": "The framebuffer proves visibility changes for this constructed case, not independent text/layout accuracy, other dimension forms, native AutoCAD semantics or an interactive desktop workflow."
+  },
+  "windowsGuiQualification": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
+    "result": "passed",
+    "scope": "Hosted Windows Server 2022 x86_64 with Qt Windows platform and software OpenGL, pinned 477a704 candidate and 66 replayed patches. Locally generated rotated linear DIMENSION inside a rigidly rotated INSERT, C++ import modes 2 and 3.",
+    "headless": "69 selected tests passed with no failures, errors or skips; receipt SHA-256 75b7fc7c4604cf47631913caf50776a8361ffcaaf570359c855af9e1f37123bb.",
+    "gui": "Both modes produced start (15,16,0), end (15,19,0), dimension line (13,17,0), source angle 120 degrees and direction (-0.5,0.8660254037844387,0). Each dimension visibility transition changed 1118 pixels; an independent line changed 88; restoration changed zero. GUI receipt SHA-256 fd3deae9110ffa145e089cf3786cabce98364a05737d3a0950da409340b117d0.",
+    "identity": "Six source files matched the replay; candidate source and Git base were verified. Draft postprocessor SHA-256 122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5; GUI macro SHA-256 ba6312889f6b300305d0f7630fdaef0e6190214cfdfce6edfe9c02314c4402ba; required software OpenGL SHA-256 b49b87248f6bb496318a7cbde469dd60c9ff6938b2a11bdb01fd9777c1d884a3.",
+    "limits": "The framebuffer establishes visibility changes for this constructed case, not independent text/layout accuracy, other dimension forms, native AutoCAD semantics or an interactive desktop workflow."
   }
 }
