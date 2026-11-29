@@ -2,7 +2,7 @@
   "schema": "libdxfrw.research-receipt.v1",
   "id": "p8d-ac1024-empty-group-wire-comparison-2026-11-29",
   "date": "2026-11-29",
-  "status": "GENERATED_AND_ODA_PROFILES_DIFFER_EXTRA_BODY_BITS_UNCLASSIFIED",
+  "status": "AC1024_SELECTED_EMPTY_DICTIONARY_WRITER_PROFILE_CORROBORATED_OTHER_PROFILES_OPEN",
   "supportClaimEffect": "none",
   "question": "Can the existing AC1024 empty-DICTIONARY verifier establish a complete physical span for the generated ACAD_GROUP record?",
   "primaryAuthority": {
@@ -139,5 +139,28 @@
     "Do not admit strict output, discard unknown bits, alter general parser behavior or promote a support claim on this evidence.",
     "No drawing fixture files were committed."
   ],
-  "next": "Obtain producer/version authority or a discriminating native open/edit/save/reopen test on checksum-valid body-bit mutations. Until then keep the generated strict-output path gated on exact physical source disposition and graph closure."
+  "next": "Obtain producer/version authority or a discriminating native open/edit/save/reopen test on checksum-valid body-bit mutations. Until then keep the generated strict-output path gated on exact physical source disposition and graph closure.",
+  "odaResaveOfGenerated": {
+    "sourceSha256": "19f397395c94fca1fe2460a3eec849e01eec3e93c64157ab649bf08c13390c80",
+    "sourceMeaning": "The locally generated AC1024 source in generated above, not the separately authored ODA source.",
+    "converter": "ODA File Converter 27.10 Linux AMD64, emulated in a network-disabled local Docker image with Xvfb",
+    "converterSha256": "bda7c79a901be17d4e0a76ea6e9dfddb24b83601e98cf41d66c158a9c428ca24",
+    "command": "xvfb-run -a ODAFileConverter /io/in /io/out ACAD2010 DWG 0 0 \"*.dwg\"",
+    "audit": "off",
+    "outputSha256": "7c25600480802066361f20480323890bee568e86c26c154605ac59ff08102097",
+    "sourceHandle": "0xD",
+    "sourceOwner": "0xC",
+    "rawBytesHex": "0a80436b20200410c0",
+    "handleStreamBits": 20,
+    "observation": "The resave retains the empty group dictionary identity and modeled values while emitting the no-string flag directly at bit 51, the owner [52,68), then four handle-stream padding bits. The audit-on attempt did not produce output and is not treated as evidence.",
+    "limits": "One producer, audit off. ODA added other standard dictionaries during resave; this checks the selected group record only, not whole-drawing semantic identity."
+  },
+  "writerChangeEvidence": {
+    "scope": "R2010 AC1024 one-byte self and owner, empty DICTIONARY, no EED/reactors/extension/string stream, cloning 1, hard owner 0. Other shapes and versions retain their existing assembly.",
+    "freshGeneratedDwGSha256": "b378d38aeab22cfaa1a81f0a577e753c6e5c1ca8631ec91e6ea0e791adf6a101",
+    "wireBytesHex": "0a80436b20200410c0",
+    "independentReader": "LibreDWG dwgread 0.14, no ERROR diagnostics, verifies dictionary CRC 5494, owner 0xC and immediately following LTYPE record",
+    "traceSha256": "bf1618a08e35a9029a9048a40f1b443122e6c765f6492c7ef4fe1a38d4305854",
+    "limits": "The frame evidence is not native AutoCAD qualification and does not authorize strict conversion of unknown suffixes or incomplete graphs."
+  }
 }

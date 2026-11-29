@@ -16,9 +16,11 @@
 #include "dwgbuffer.h"
 #include "dwg_fixed_handles.h"
 #include "dwg_default_material.h"
+#include "dx_raster_dwg_wire.h"
 #include "../drw_entities.h"
 #include <cctype>
 #include <limits>
+#include <new>
 
 namespace {
 static std::string toUpperCase(const std::string& s) {
@@ -26,6 +28,43 @@ static std::string toUpperCase(const std::string& s) {
     for (auto& c : r)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return r;
+}
+
+// ODA §20.1 and the AC1024 ODA resave place the absent-string bit directly
+// after this complete empty DICTIONARY body; its owner can start unaligned.
+// Keep other dictionary shapes on their existing framing path.
+bool isAc1024EmptyDictionary(const dwgBufferW& body,
+                             const dwgBufferW& strings,
+                             const dwgBufferW& handles,
+                             std::uint32_t currentHandle) {
+    if (strings.bitCount() != 0u || body.bitCount() != 51u
+        || handles.bitCount() != 16u)
+        return false;
+    using namespace dx_raster_wire::detail;
+    Bits data{body.data().data(), 0u, 51u};
+    Bits refs{handles.data().data(), 0u, 16u};
+    const auto tag = data.take(2u);
+    const auto type = tag == 0u ? data.take(8u)
+        : tag == 1u ? data.take(8u) + 0x1f0u : data.little(2u);
+    const auto self = handle(data, 0u, 0u, true);
+    const auto eed = data.shortValue();
+    const auto reactors = data.longValue();
+    const auto missingXdict = data.take(1u);
+    const auto entries = data.longValue();
+    const auto cloning = data.shortValue();
+    const auto hardOwner = data.take(8u);
+    const auto owner = handle(refs, DRW::DwgSoftPointer, currentHandle);
+    return data.good && refs.good
+        && type == DRW_Dictionary::kDwgFixedType && self.role == 0u
+        && self.length == 1u
+        && self.value == currentHandle && currentHandle != 0u
+        && currentHandle != DRW::NoHandle && eed == 0 && reactors == 0
+        && missingXdict == 1u && entries == 0 && cloning == 1u
+        && hardOwner == 0u
+        && data.pos == body.bitCount()
+        && owner.role == DRW::DwgSoftPointer && owner.length == 1u
+        && owner.value != 0u && owner.value != DRW::NoHandle
+        && owner.value != currentHandle && refs.pos == handles.bitCount();
 }
 } // namespace
 
@@ -519,8 +558,9 @@ void dwgWriter24::finishObject() {
                      m_defaultMaterialHandles.end(), m_currentHandle)
                != m_defaultMaterialHandles.end();
     const bool exactStrings = exactLayer || exactMaterial;
-    const bool mergedFrame = exactEmptyControl || exactStrings;
-    const bool protectedFrame = exactEmptyControl || exactLayer;
+    bool exactEmptyDictionary = false;
+    bool mergedFrame = exactEmptyControl || exactStrings;
+    bool protectedFrame = exactEmptyControl || exactLayer;
     const auto exactFrameStart = m_buf.size();
     const auto exactObjectMapSize = m_objectMap.size();
     const auto exactGeneration = m_nextDwgObjectFrameGeneration;
@@ -541,6 +581,17 @@ void dwgWriter24::finishObject() {
         m_writeError = true;
     };
     try {
+    exactEmptyDictionary = m_version == DRW::AC1024
+        && isAc1024EmptyDictionary(m_objectBody, m_objectStrings,
+                                   m_objectHandles, m_currentHandle);
+    mergedFrame = mergedFrame || exactEmptyDictionary;
+    protectedFrame = protectedFrame || exactEmptyDictionary;
+    if (exactEmptyDictionary
+        && m_dwgClassInstanceHandleOwners.find(m_currentHandle)
+            != m_dwgClassInstanceHandleOwners.end()) {
+        failExactEmptyControl();
+        return;
+    }
     if (exactEmptyControl) {
             dwgBuffer data(m_objectBody.data().data(), m_objectBody.size());
             dwgBuffer handles(m_objectHandles.data().data(), m_objectHandles.size());
@@ -679,6 +730,15 @@ void dwgWriter24::finishObject() {
             failExactEmptyControl();
             return;
         }
+    } else if (exactEmptyDictionary) {
+        m_objectBody.putBit(0u); // no string stream
+        mergedHandleBaseBit = m_objectBody.bitCount();
+        m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
+        m_objectBody.alignToByte();
+        if (!m_objectBody.isGood()) {
+            failExactEmptyControl();
+            return;
+        }
     } else if (!appendR2007StringStream(m_objectBody, m_objectStrings, true)) {
         m_writeError = true;
         m_objectStrings.reset();
@@ -743,6 +803,9 @@ void dwgWriter24::finishObject() {
     // CRC covers MS prefix + UMC bs + body bytes.
     std::uint16_t crc = m_buf.crc16(0xC0C1, frameStart, bodyStart + totalBytes);
     m_buf.putRawShort16(crc);
+    if (exactEmptyDictionary && m_currentHandle == DRW::DwgAcadGroupDictionaryHandle
+        && consumeWriteFailurePointForTest(kAfterEmptyGroupFrame))
+        throw std::bad_alloc();
     if (protectedFrame && !m_buf.isGood()) {
         failExactEmptyControl();
         return;

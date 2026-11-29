@@ -2,8 +2,47 @@
 #include "dx_ac1027_material_wire.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgbuffer.h"
+#include "intern/dwgobjectframe.h"
+#include "intern/dwgwriter24.h"
 #include <array>
 #include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <new>
+
+namespace {
+long allocationCountdown = -1;
+bool allocationTriggered = false;
+}
+
+void* operator new(std::size_t size) {
+  if (allocationCountdown >= 0) {
+    if (allocationCountdown-- == 0) {
+      allocationCountdown = -1;
+      allocationTriggered = true;
+      throw std::bad_alloc();
+    }
+  }
+  if (void* ptr = std::malloc(size == 0u ? 1u : size)) return ptr;
+  throw std::bad_alloc();
+}
+void* operator new[](std::size_t size) { return ::operator new(size); }
+void operator delete(void* ptr) noexcept { std::free(ptr); }
+void operator delete[](void* ptr) noexcept { std::free(ptr); }
+void operator delete(void* ptr, std::size_t) noexcept { std::free(ptr); }
+void operator delete[](void* ptr, std::size_t) noexcept { std::free(ptr); }
+
+class DwgBlockRecordXrefWireTestAccess {
+public:
+  static void armAfterEmptyGroupFrame(dwgWriter15& writer) {
+    writer.setWriteFailurePointForTest(dwgWriter15::kAfterEmptyGroupFrame);
+  }
+  static bool consumed(const dwgWriter15& writer) {
+    return writer.m_writeFailurePointForTest == 0u;
+  }
+};
 
 namespace {
 void appendBits(dwgBufferW &out, const dwgBufferW &source) {
@@ -119,8 +158,172 @@ Generated dictionary(DRW::Version version, DRW_Dictionary &typed) {
 void flip(std::vector<std::uint8_t> &bytes, std::uint64_t bit) {
   bytes[bit / 8u] ^= static_cast<std::uint8_t>(1u << (7u - (bit & 7u)));
 }
+
+class DictionaryFrameWriter final : public dwgWriter24 {
+public:
+  DictionaryFrameWriter(std::ofstream *stream, DRW_Header *header,
+                        DRW::Version version)
+      : dwgWriter24(stream, header) { m_version = version; }
+
+  bool emit(std::uint32_t self, std::uint32_t owner, std::uint16_t cloning,
+            std::uint8_t ownerRole, bool withEntry = false,
+            long failAllocation = -1, bool failAfterFrame = false) {
+    beginObject(self);
+    m_objectBody.putObjType(m_version, DRW_Dictionary::kDwgFixedType);
+    putHandle(m_objectBody, 0u, self);
+    m_objectBody.putBitShort(0u); // no EED
+    m_objectBody.putBitLong(0);   // no reactors
+    m_objectBody.putBit(1u);      // no extension dictionary
+    if (m_version > DRW::AC1024) m_objectBody.putBit(0u);
+    m_objectBody.putBitLong(withEntry ? 1 : 0);
+    m_objectBody.putBitShort(cloning);
+    m_objectBody.putRawChar8(0u);
+    if (withEntry) {
+      m_objectStrings.putVariableText(m_version, "ENTRY");
+    }
+    putHandle(m_objectHandles, ownerRole, owner);
+    if (withEntry) putHandle(m_objectHandles, 2u, 0x31u);
+    if (failAfterFrame)
+      DwgBlockRecordXrefWireTestAccess::armAfterEmptyGroupFrame(*this);
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    finishObject();
+    allocationCountdown = -1;
+    return !objectWriteFailed();
+  }
+
+  std::size_t objectCount() const { return m_objectMap.size(); }
+  std::uint64_t nextGeneration() const { return m_nextDwgObjectFrameGeneration; }
+  bool hasEmitted(std::uint32_t handle) const {
+    return m_emittedDwgObjectHandles.count(handle) != 0u;
+  }
+  bool receiptValid() const {
+    DRW::DwgObjectFrameReceipt receipt;
+    return getLastDwgObjectFrame(receipt);
+  }
+  void reserveClassHandle(std::uint32_t handle) {
+    m_dwgClassInstanceHandleOwners.emplace(handle, 500u);
+  }
+  bool hasReservedClassHandle(std::uint32_t handle) const {
+    return m_dwgClassInstanceHandleOwners.count(handle) != 0u;
+  }
+};
+
+bool dictionaryFrameRollback() {
+  std::ofstream stream;
+  DRW_Header header;
+  unsigned failureCount = 0;
+  bool reachedSuccess = false;
+  for (long offset = 0; offset < 64; ++offset) {
+    DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+    if (!writer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto prior = writer.buffer();
+    const auto generation = writer.nextGeneration();
+    if (!writer.receiptValid() || writer.objectCount() != 1u) return false;
+    const bool emitted = writer.emit(0x45u, 0x34u, 1u, 4u, false, offset);
+    const bool triggered = allocationTriggered;
+    allocationCountdown = -1;
+    if (!triggered) {
+      reachedSuccess = emitted && writer.objectCount() == 2u
+          && writer.hasEmitted(0x45u) && writer.receiptValid();
+      break;
+    }
+    ++failureCount;
+    if (emitted || writer.buffer() != prior || writer.objectCount() != 1u
+        || !writer.hasEmitted(0x44u) || writer.hasEmitted(0x45u)
+        || writer.receiptValid() || writer.nextGeneration() != generation)
+      return false;
+  }
+  if (!reachedSuccess || failureCount == 0u) return false;
+  std::cout << "empty dictionary frame allocation failures rolled back: "
+            << failureCount << '\n';
+  DictionaryFrameWriter injected(&stream, &header, DRW::AC1024);
+  if (!injected.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto beforeInjected = injected.buffer();
+  const auto injectedGeneration = injected.nextGeneration();
+  if (injected.emit(DRW::DwgAcadGroupDictionaryHandle,
+                    DRW::DwgNamedObjectsDictionaryHandle,
+                    1u, 4u, false, -1, true)
+      || !DwgBlockRecordXrefWireTestAccess::consumed(injected)
+      || injected.buffer() != beforeInjected || injected.objectCount() != 1u
+      || injected.hasEmitted(DRW::DwgAcadGroupDictionaryHandle)
+      || injected.receiptValid() || injected.nextGeneration() != injectedGeneration)
+    return false;
+  DictionaryFrameWriter conflict(&stream, &header, DRW::AC1024);
+  if (!conflict.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto prior = conflict.buffer();
+  const auto generation = conflict.nextGeneration();
+  conflict.reserveClassHandle(0x45u);
+  return !conflict.emit(0x45u, 0x34u, 1u, 4u)
+      && conflict.buffer() == prior && conflict.objectCount() == 1u
+      && conflict.hasEmitted(0x44u) && !conflict.hasEmitted(0x45u)
+      && conflict.hasReservedClassHandle(0x45u) && !conflict.receiptValid()
+      && conflict.nextGeneration() == generation;
+}
+
+bool dictionaryFrameAssembly() {
+  std::ofstream stream;
+  DRW_Header header;
+  DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+  if (!writer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto followingOffset = writer.buffer().size();
+  if (!writer.emit(0x45u, 0x34u, 1u, 4u)) return false;
+  dwgBuffer file(writer.buffer().data(), writer.buffer().size());
+  DwgObjectFrame first, following;
+  if (!first.readAt(file, DRW::AC1024, 0u)
+      || !following.readAt(file, DRW::AC1024, followingOffset)
+      || first.handleStreamBitSize() != 20u
+      || following.handleStreamBitSize() != 20u
+      || first.body().size() != 9u || following.body().size() != 9u)
+    return false;
+  // Two adjacent frames must retain distinct handles and the same owner.
+  const auto check = [](const DwgObjectFrame& frame, std::uint32_t self) {
+    dwgBuffer data(frame.body().data(), frame.body().size());
+    const auto type = data.getObjType(DRW::AC1024);
+    const auto own = data.getHandle();
+    if (type != 42u || own.ref != self || data.getBitShort() != 0u
+        || data.getBitLong() != 0 || data.getBit() != 1u
+        || data.getBitLong() != 0 || data.getBitShort() != 1u
+        || data.getRawChar8() != 0u || data.getBit() != 0u
+        || data.getPosition() * 8u + data.getBitPos() != 52u)
+      return false;
+    const auto owner = data.getHandle();
+    if (!data.isGood() || owner.code != 4u || owner.ref != 0x34u
+        || data.getPosition() * 8u + data.getBitPos() != 68u)
+      return false;
+    for (unsigned n = 0; n < 4u; ++n)
+      if (data.getBit() != 0u) return false;
+    return data.isGood();
+  };
+  if (!check(first, 0x44u) || !check(following, 0x45u)) return false;
+
+  // A different cloning policy, a non-soft owner, a nonempty dictionary and
+  // AC1027 do not qualify for the new AC1024 selected-body framing.
+  for (const auto& trial : std::array<std::pair<std::uint16_t, std::uint8_t>, 2>{{{2u, 4u}, {1u, 5u}}}) {
+    DictionaryFrameWriter other(&stream, &header, DRW::AC1024);
+    if (!other.emit(0x44u, 0x34u, trial.first, trial.second)) return false;
+    dwgBuffer bytes(other.buffer().data(), other.buffer().size());
+    DwgObjectFrame frame;
+    if (!frame.readAt(bytes, DRW::AC1024, 0u)
+        || frame.handleStreamBitSize() != 16u || frame.body().size() != 12u)
+      return false;
+  }
+  DictionaryFrameWriter nonempty(&stream, &header, DRW::AC1024);
+  if (!nonempty.emit(0x44u, 0x34u, 1u, 4u, true)) return false;
+  dwgBuffer nonemptyBytes(nonempty.buffer().data(), nonempty.buffer().size());
+  DwgObjectFrame nonemptyFrame;
+  if (!nonemptyFrame.readAt(nonemptyBytes, DRW::AC1024, 0u)
+      || nonemptyFrame.handleStreamBitSize() != 32u) return false;
+  DictionaryFrameWriter newer(&stream, &header, DRW::AC1027);
+  if (!newer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  dwgBuffer newerBytes(newer.buffer().data(), newer.buffer().size());
+  DwgObjectFrame newerFrame;
+  return newerFrame.readAt(newerBytes, DRW::AC1027, 0u)
+      && newerFrame.handleStreamBitSize() == 16u && newerFrame.body().size() == 12u;
+}
 } // namespace
 int main() {
+  if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {
     DRW_Material typedMaterial;
     const auto m = material(version, typedMaterial);

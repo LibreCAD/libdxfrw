@@ -10,7 +10,16 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <string>
+
+class DwgWriteFailureTestAccess {
+public:
+    static void armAfterEmptyGroupFrame(dwgRW& writer) {
+        writer.setDwgWriteFailurePointForTest(
+            dwgRW::DwgWriteFailurePoint::AfterEmptyGroupFrame);
+    }
+};
 
 class DxIfaceStandardDwgCaptureTestAccess {
 public:
@@ -187,6 +196,11 @@ public:
                            int extraLayers = 0, bool autoPlot = false)
         : output_(output), material_(material), layerShape_(layerShape),
           extraLayers_(extraLayers), autoPlot_(autoPlot) {}
+    void writeAppId() override {
+        if (failAfterEmptyGroupFrame)
+            DwgWriteFailureTestAccess::armAfterEmptyGroupFrame(output_);
+    }
+    bool failAfterEmptyGroupFrame{false};
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
     void dwgDefaultPlotStyleGraphPlanned(std::uint32_t, std::uint32_t placeholder) override {
@@ -370,6 +384,53 @@ static bool hasDimensionHeaderValues(const DRW_Header& header, bool hasJogAngle)
         && dimLwe && dimLwe->type() == DRW_Variant::INTEGER && dimLwe->i_val() == -3
         && (!hasJogAngle || (dimJog && dimJog->type() == DRW_Variant::DOUBLE
             && std::abs(dimJog->d_val() - 0.73) < 1e-12));
+}
+
+// ODA 27.10 independently resaves this generated empty ACAD_GROUP in this
+// exact AC1024 wire form. The owner starts immediately after the no-string
+// flag and the final four bits belong to the handle-stream alignment.
+static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
+    struct Capture final : LC3CompatCheck {
+        std::map<std::uint32_t, DRW_Dictionary> dictionaries;
+        std::map<std::uint32_t, DRW_UnsupportedObject> raw;
+        std::map<std::uint32_t, DRW_DwgFramePublication> publications;
+        std::map<std::uint32_t, DRW_DwgDictionaryMembership> memberships;
+        void addDictionary(const DRW_Dictionary& v) override { dictionaries.emplace(v.handle, v); }
+        void addUnsupportedObject(const DRW_UnsupportedObject& v) override { raw.emplace(v.m_handle, v); }
+        void addDwgFramePublication(const DRW_DwgFramePublication& v) override { publications.emplace(v.m_handle, v); }
+        void addDwgDictionaryMembership(const DRW_DwgDictionaryMembership& v) override { memberships.emplace(v.m_dictionaryHandle, v); }
+    } capture;
+    const std::string filename = path.string();
+    dwgR reader(filename.c_str());
+    if (!reader.read(&capture, false) || reader.getVersion() != DRW::AC1024)
+        return false;
+    const auto group = capture.dictionaries.find(DRW::DwgAcadGroupDictionaryHandle);
+    const auto root = capture.dictionaries.find(DRW::DwgNamedObjectsDictionaryHandle);
+    const auto raw = capture.raw.find(DRW::DwgAcadGroupDictionaryHandle);
+    const auto publication = capture.publications.find(DRW::DwgAcadGroupDictionaryHandle);
+    const auto membership = capture.memberships.find(DRW::DwgAcadGroupDictionaryHandle);
+    if (group == capture.dictionaries.end() || root == capture.dictionaries.end()
+        || raw == capture.raw.end() || publication == capture.publications.end()
+        || membership == capture.memberships.end()) return false;
+    const auto groupEntry = std::find_if(root->second.m_entries.begin(), root->second.m_entries.end(),
+        [](const DRW_Dictionary::Entry& e) { return e.m_name == "ACAD_GROUP"; });
+    const std::vector<std::uint8_t> expected{0x0a, 0x80, 0x43, 0x6b, 0x20, 0x20, 0x04, 0x10, 0xc0};
+    if (groupEntry == root->second.m_entries.end()
+        || groupEntry->m_handle != group->first || !group->second.m_entries.empty()
+        || group->second.parentHandle != root->first || group->second.cloning != 1
+        || group->second.hardOwner != 0 || raw->second.m_rawBytes != expected
+        || raw->second.m_bodyBitSize != 20u
+        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second))
+        return false;
+    // Refuse a corrupted owner role, and prove the original is still usable.
+    auto bad = raw->second;
+    bad.m_rawBytes[6] ^= 0x08u;
+    if (group->second.matchesAc1024DwgFrame(bad, publication->second, membership->second)
+        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second))
+        return false;
+    // The source ordinal directly after the group frame must still publish.
+    return std::any_of(capture.publications.begin(), capture.publications.end(),
+        [&](const auto& item) { return item.second.m_sourceMapOrdinal == publication->second.m_sourceMapOrdinal + 1u; });
 }
 
 static bool checkFile(const std::filesystem::path& path, bool expectMaterial,
@@ -623,8 +684,15 @@ int main(int argc, char** argv) {
     }} cleanup{path,materialPath,extraPath,singlePath,reactorPath,asciiPath,binaryPath,scratch,keep};
     dwgRW writer(path.string().c_str());
     BindingAuthor author(writer);
+    const std::string sentinel = "preserve empty-group destination\n";
+    { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << sentinel; }
+    author.failAfterEmptyGroupFrame = true;
+    if (writer.write(&author, DRW::AC1024, false)) return 1;
+    { std::ifstream f(path, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(f), {}) != sentinel) return 1; }
+    author.failAfterEmptyGroupFrame = false;
     if (!writer.write(&author, DRW::AC1024, false) || !author.added
-        || !checkFile(path, false)) return 1;
+        || !checkFile(path, false) || !checkEmptyGroupFrame(path)) return 1;
     dwgRW materialWriter(materialPath.string().c_str());
     BindingAuthor materialAuthor(materialWriter, true, layerShape);
     if (!materialWriter.reserveHandle(0xA11u)) return 1;
