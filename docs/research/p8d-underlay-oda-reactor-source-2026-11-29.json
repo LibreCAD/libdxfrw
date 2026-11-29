@@ -332,5 +332,16 @@
       "globalInsert": "07a0df41f6128836fe3980ca03ac6d5261c9846d0c76ee0477712290f3424dd7"
     },
     "limits": "Geometry import only; GUI, native material semantics, producers and other platforms remain open."
+  },
+  "additionalHeaderCallbackGroupCodeFix": {
+    "codecCommit": "1405d54b5",
+    "problem": "A subsequent source census identified incorrect callback codes for CEPSNTYPE, SORTENTS, INDEXCTL, HIDETEXT, XCLIPFRAME, DIMASSOC, HALOGAP, OBSCUREDLTYPE, INTERSECTIONDISPLAY, FINGERPRINTGUID, VERSIONGUID, DIMALTMZS and DIMMZS. A generated AC1018 regression reproduced codes 70 70 70 70 70 70 70 70 70 1 1 for the first eleven fields.",
+    "fix": "Correct only metadata; XCLIPFRAME uses 290 through AC1021 and 280 from AC1024, as in the existing DXF writer. No DWG field order or values changed.",
+    "authority": "ODA v5.4.1 section 9 defines the corresponding DWG field types and version boundaries. LibreDWG DXF header definitions and the existing writer specify group codes; the ODA-generated AC1024 DXF independently corroborates most present fields (observation log SHA-256 3213a9eb855cd00b8d9efc5516b944897b3bf5000cb79c5c32298b0c302f5e08). Autodesk DXF documentation lists HIDETEXT and XCLIPFRAME as 290 without the later version distinction, in contrast with the observed ODA AC1024 output, LibreDWG and the existing writer; independent AutoCAD versioned output remains desirable.",
+    "validation": "Generated AC1018, AC1024, AC1027 and AC1032 exercise nondefault integer and string values and versioned groups; a separate generated material test checks AC1021, AC1024 and AC1027. Focused three-test codec run passed. Log SHA-256 02ab18042460d362f3ce2698113c511730572512d4b4b2fe08a526bbc156756a.",
+    "limits": "This is a bounded metadata correction and does not establish full header coverage, output conformance to every producer, or resolve REALWORLDSCALE. No fixtures committed.",
+    "implementationDigestSha256": "6d8d36ecec9c6df35ec3a6fa57c2fd519e79784fdbb7dbd3fc10cca0cc143edb",
+    "consumerCommit": "adca4b83",
+    "consumerValidation": "The LibreCAD system-codec focused run imports the locally ODA-generated AC1024 source and checks all 23 corrected HEADER variable group codes; 1,116 assertions in seven cases pass. Log SHA-256 99566979536b3bba74b4bbe02c4cdc1c3e656198c2bdf0e7e69a95f577a69c50."
   }
 }
