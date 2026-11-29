@@ -15,10 +15,10 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`2fd00741fcb0eef9a8e8080e2053cfb1dc3ac821374c319ee2b34e57930d0aba`
-(786 inputs, calculated in a clean tracked checkout after the AC1012 guard change). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`92aa64ed826971009e98d31270a837a810453fc4a474866d58db2c82c4e7427e`
+(786 inputs, calculated in a clean tracked checkout after the replay-test change). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
-separate. The source-release inventory now includes 1,521 tracked files;
+separate. The source-release inventory now includes 1,522 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a
 CTest, refresh the frozen inventory using the hosted configuration, verify the
 exact name delta, and refresh the implementation digest. Recheck affected
