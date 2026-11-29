@@ -1,0 +1,69 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-mline-helix-shape-parity-triage-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_SOURCE_AND_EXISTING_EVIDENCE_REVIEW",
+  "supportClaimEffect": "none",
+  "scope": "C0 source, interface and consumer disposition triage for MLINE/MLINESTYLE, HELIX and SHAPE/SHX. A route or callback is not an interoperability claim.",
+  "revisions": {
+    "librecadMaster": "7fb90e338687619dcde4de33b8d8f5aae96d0eea",
+    "librecadBundledCodec": "libraries/libdxfrw at LibreCAD master above",
+    "standaloneMaster": "d68fb1ed937ad2a74a54f6208277ec10a1b031b0",
+    "standaloneCandidateExamined": "3cd00f8e1783770285d71d4a4220988d4b91cea6",
+    "migrationLockLibreCAD": "2043e5254fbf71729e97bd54e48a184153161ff2",
+    "migrationLockStandalone": "0af63c3e07f01af6877c0904008177a454c22848",
+    "qualification": "The migration lock is historical. Current integration must recheck both remote heads and compare their actual source and route inventories."
+  },
+  "sharedRoutes": {
+    "pinnedMasters": "Both pinned codecs expose optional addMLine, addMLineStyle, addShape and addHelix callbacks, typed DXF and DWG dispatch, and DXF/DWG writer entry points. A writer entry point does not establish support for every version, entity profile or dependent graph.",
+    "inspection": "git grep over the exact LibreCAD and standalone commits; consumer behavior checked in the exact LibreCAD filter and the separate current candidate. No new drawings or runtime tests were produced for this source review."
+  },
+  "mline": {
+    "consumerInput": "The pinned LibreCAD filter has no native MLINE object. It decomposes the callback to one polyline per element, storing LibreCAD_MLINE XDATA for attempted reconstruction; empty vertices and zero element count are ignored. MLINESTYLE is cached by name when its callback arrives.",
+    "consumerOutput": "The filter attempts to reconstruct an MLINE from annotated polylines and writes typed MLINESTYLE objects. R12 omission and other unsupported or unresolved graph paths remain distinct from preservation.",
+    "orderGap": "The pinned and current-candidate addMLine look up the cache immediately. The DXF reader processes sections in file order, and an ordinary MLINE in ENTITIES can precede its MLINESTYLE in OBJECTS. In that case the consumer uses evenly spaced fallback offsets before the actual style is delivered. Existing source-bound evidence records a two-element top-justified example where offsets +0.5/-0.5 imply effective 0/-1 while the fallback gives -0.5/+0.5. This source-level finding still needs a reproducible fresh application-level geometry test.",
+    "extremaGap": "Even with a matching cached style, top and bottom reference extrema start at zero. For top offsets [-2,-1], the intended maximum is -1 but the code uses 0; for bottom offsets [1,2], the intended minimum is 1 but the code uses 0. These observations follow from the code's own justification rule and should be validated with focused source-backed geometry tests.",
+    "followUp": "Resolve styles after sufficient input is available without losing the original model or block container and entity order; bound retained state and define explicit missing, duplicate and mismatched-style dispositions. Initialize extrema from a real element for top/bottom, leaving middle at zero. Generate minimal OBJECTS-before/after-ENTITIES controls, both same-sign extrema cases, blocks, missing/duplicate styles, malformed input, reimport/reset, and save/retry controls; verify vertices, XDATA and output graph. Full native editing, Copy and GUI qualification remain separate.",
+    "evidence": [
+      "docs/research/p8d-mline-source-bound-gui-candidate-2026-11-18.json",
+      "docs/research/p8d-mline-staged-inspector-port-2026-11-19.json",
+      "docs/research/p8d-mline-installed-style-write-contract-2026-11-18.json",
+      "docs/research/p8d-librecad-mline-copy-not-preserved-2026-11-23.json",
+      "docs/research/p8-librecad3-mline-import-loss-2026-11-16.json"
+    ],
+    "libreCAD3Limit": "The documented MLINE loss-report change is a local unmerged consumer candidate; it reports omitted geometry and is not rendering or editing support."
+  },
+  "helix": {
+    "pinnedDefault": "Both pinned masters define the inline DRW_Interface::addHelix default as a no-op. LibreCAD's pinned adapter overrides it and calls addSpline, discarding HELIX-specific axis/turn metadata in its entity model.",
+    "candidateDifference": "Commit c6d01172c29627f248c7e76330493a33a830827f changes the default to addSpline(data), so a rebuilt consumer implementing addSpline but not addHelix gets one additional spline callback per HELIX. DXF processHelix and DWG typed HELIX dispatch call addHelix once; a typed override does not automatically receive the fallback. A consumer that itself calls both can still duplicate geometry.",
+    "abiNuance": "The default body is inline and can be incorporated into the consumer-compiled vtable. An old binary retaining the old default may behave differently from a rebuilt adapter against the same shared library. A source-level non-pure default does not establish behavioral or binary compatibility; test the actual toolchain and shared-library combinations.",
+    "decision": "Retain the currently implemented fallback pending a coordinated downstream decision because reverting it would remove the only representation from spline-only adapters that have adopted it. Document the behavior as a lossy approximation. If exact pinned no-op behavior is required, first add explicit consumer handling and then restore the no-op or introduce an explicitly opted-in fallback in a coordinated compatibility change; do not alter typed 3D callbacks.",
+    "followUp": "Test old-binary/new-library and rebuilt adapters, DWG as well as DXF, exactly-once typed and spline-only delivery, block placement, ext mode, import-loss reporting and saved record type. Establish independent native HELIX geometry and metadata evidence separately before a preservation claim.",
+    "evidence": [
+      "docs/research/p6-dxf-spline-helix-preserving-dispatch-2026-11-10.json",
+      "docs/research/p6-dxf-helix-version-matrix-allocation-2026-11-13.json",
+      "docs/research/p8-3d-consumer-helix-fields-2026-11-12.json",
+      "docs/research/p8-librecad3-helix-spline-consumer-2026-11-10.json",
+      "docs/research/p8-lc3-helix-carrier-graph-prototype-2026-11-10.json",
+      "tests/dxf_spline_helix_dispatch_tests.cpp"
+    ],
+    "evidenceLimit": "The LibreCAD_3 HELIX save/reopen experiment used a scratch consumer snapshot and saves as SPLINE; its typed-carrier prototype is scratch-only and does not authorize replay. Generated self-readback does not independently qualify native geometry."
+  },
+  "shapeShx": {
+    "consumerInput": "The pinned LibreCAD addShape retains bounded source metadata and owner context but does not construct a renderable RS shape entity. SHX glyph rendering and editing are therefore not established by this callback.",
+    "consumerOutput": "The pinned export path resolves shape names using SHX files searched near the stored source, current drawing and destination, including basename fallback, and attempts typed shape output where metadata and resources permit. Missing, invalid and conflicting resources require explicit disposition; resource lookup alone is not proof of glyph fidelity.",
+    "followUp": "Exercise missing or unreadable SHX, invalid/duplicate index/name, competing search locations and Save As relocation with source metadata and user-visible omission/refusal checks; verify output identity and same-filter failure/retry. Treat actual SHX glyph evaluation and native render/edit/reopen as a separate qualified scope.",
+    "evidence": [
+      "docs/research/p6-legacy-shape-hard-pointer-acadrust-controls-2026-11-21.json",
+      "docs/research/p6-shape-dwg-encoder-allocation-rollback-retry-2026-11-10.json",
+      "docs/research/p8-librecad3-shape-import-loss-2026-11-16.json"
+    ],
+    "evidenceLimit": "The legacy generated pointer-role and peer controls do not qualify an actual SHX glyph. The LibreCAD_3 loss-report change is local and unmerged."
+  },
+  "fixturePolicy": "This review adds no DWG or DXF files. Future controls must use already admitted repository files or create drawings locally from scratch.",
+  "limits": [
+    "This is one bounded family triage, not completion of C0 or a complete file/route comparison.",
+    "Existing receipts describe their own revisions, fixtures, platforms and limitations; they are not requalification of the current candidate.",
+    "No claimed support level, external-only gate or package status is promoted."
+  ]
+}
