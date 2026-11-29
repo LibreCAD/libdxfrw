@@ -505,5 +505,15 @@
       "Other LINE profiles, style/sidecars, BLOCK_RECORD physical spans and complete source/output disposition remain open.",
       "No DWG/DXF fixture files were committed."
     ]
+  },
+  "consumerExactBlockNames20261129": {
+    "consumerCommit": "2300ec0f",
+    "codecCommit": "b06247ee1",
+    "scope": "The selected source gate binds the additive name-only classifier result to exact retained bytes, bit count, frame publication and one model/one paper record. Missing capability fails closed.",
+    "validation": "macOS ARM64 generated terminated-name source passed 433 assertions/five cases; separate ODA-resaved unterminated source passed six assertions/one case. Intermediate codec without the name classifier passed 431 assertions/five cases with the selected gate refused. Full current-codec build and bundled/older/intermediate filter compilation passed.",
+    "limits": [
+      "Only observed original name streams are classified; remaining BLOCK_RECORD fields, graph and output semantics remain open.",
+      "No drawing fixtures were committed."
+    ]
   }
 }
