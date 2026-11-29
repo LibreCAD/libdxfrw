@@ -1009,6 +1009,7 @@ private:
         AfterEndBlockFrame = 4,
         AfterFirstBlockOwnedEntity = 5,
         AfterEmptyGroupFrame = 7,
+        AfterSelectedPlanarLineFrame = 8,
     };
 
     void setDwgWriteFailurePointForTest(DwgWriteFailurePoint point);

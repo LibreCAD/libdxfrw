@@ -19,6 +19,8 @@
 #include "dx_raster_dwg_wire.h"
 #include "../drw_entities.h"
 #include <cctype>
+#include <cmath>
+#include <cstring>
 #include <limits>
 #include <new>
 
@@ -65,6 +67,54 @@ bool isAc1024EmptyDictionary(const dwgBufferW& body,
         && owner.role == DRW::DwgSoftPointer && owner.length == 1u
         && owner.value != 0u && owner.value != DRW::NoHandle
         && owner.value != currentHandle && refs.pos == handles.bitCount();
+}
+
+// The independently compared AC1024 planar LINE profile has no detached
+// strings. Keep its no-string flag adjacent to its bounded handle stream.
+// Restrict admission to the observed common flags and full-RD coordinates;
+// every other LINE remains on the established framing path.
+bool isAc1024PlanarLine(const dwgBufferW& body, const dwgBufferW& strings,
+                        const dwgBufferW& handles, std::uint32_t currentHandle) {
+    if (body.bitCount() != 328u || strings.bitCount() != 0u
+        || handles.bitCount() != 40u)
+        return false;
+    using namespace dx_raster_wire::detail;
+    Bits data{body.data().data(), 0u, 328u};
+    Bits refs{handles.data().data(), 0u, 40u};
+    const auto tag = data.take(2u);
+    const auto type = tag == 0u ? data.take(8u) : 0u;
+    const auto self = handle(data, 0u, 0u, true);
+    if (!data.good || tag != 0u || type != 19u || self.length != 1u
+        || self.value != currentHandle || currentHandle == DRW::NoHandle
+        || data.shortValue() != 0u || data.take(1u) != 0u
+        || data.take(2u) != 2u || data.longValue() != 0u
+        || data.take(1u) != 0u || data.shortValue() != 256u
+        || data.take(2u) != 1u || data.take(2u) != 3u
+        || data.take(2u) != 0u || data.take(2u) != 0u
+        || data.take(8u) != 0u || data.take(3u) != 0u
+        || data.shortValue() != 0u || data.take(8u) != 0x1du
+        || data.pos != 65u || data.take(1u) != 1u)
+        return false;
+    const auto finiteDouble = [&data]() {
+        const std::uint64_t bits = data.little(8u);
+        double value = 0.;
+        std::memcpy(&value, &bits, sizeof(value));
+        return data.good && std::isfinite(value);
+    };
+    if (!finiteDouble() || data.take(2u) != 3u || !finiteDouble()
+        || !finiteDouble() || data.take(2u) != 3u || !finiteDouble()
+        || data.take(1u) != 1u || data.take(1u) != 1u
+        || !data.good || data.pos != data.end)
+        return false;
+    const auto xdict = handle(refs, DRW::DwgHardOwnership, currentHandle);
+    const auto layer = handle(refs, DRW::DwgHardPointer, currentHandle);
+    const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
+    return refs.good && refs.pos == refs.end
+        && xdict.role == DRW::DwgHardOwnership && xdict.length == 0u
+        && layer.role == DRW::DwgHardPointer && layer.length == 1u
+        && layer.value == DRW::DwgLayer0Handle
+        && ltype.role == DRW::DwgHardPointer && ltype.length == 1u
+        && ltype.value == DRW::DwgLtypeByLayerHandle;
 }
 } // namespace
 
@@ -559,6 +609,7 @@ void dwgWriter24::finishObject() {
                != m_defaultMaterialHandles.end();
     const bool exactStrings = exactLayer || exactMaterial;
     bool exactEmptyDictionary = false;
+    bool exactPlanarLine = false;
     bool mergedFrame = exactEmptyControl || exactStrings;
     bool protectedFrame = exactEmptyControl || exactLayer;
     const auto exactFrameStart = m_buf.size();
@@ -584,9 +635,12 @@ void dwgWriter24::finishObject() {
     exactEmptyDictionary = m_version == DRW::AC1024
         && isAc1024EmptyDictionary(m_objectBody, m_objectStrings,
                                    m_objectHandles, m_currentHandle);
-    mergedFrame = mergedFrame || exactEmptyDictionary;
-    protectedFrame = protectedFrame || exactEmptyDictionary;
-    if (exactEmptyDictionary
+    exactPlanarLine = m_version == DRW::AC1024
+        && isAc1024PlanarLine(m_objectBody, m_objectStrings,
+                              m_objectHandles, m_currentHandle);
+    mergedFrame = mergedFrame || exactEmptyDictionary || exactPlanarLine;
+    protectedFrame = protectedFrame || exactEmptyDictionary || exactPlanarLine;
+    if ((exactEmptyDictionary || exactPlanarLine)
         && m_dwgClassInstanceHandleOwners.find(m_currentHandle)
             != m_dwgClassInstanceHandleOwners.end()) {
         failExactEmptyControl();
@@ -730,7 +784,7 @@ void dwgWriter24::finishObject() {
             failExactEmptyControl();
             return;
         }
-    } else if (exactEmptyDictionary) {
+    } else if (exactEmptyDictionary || exactPlanarLine) {
         m_objectBody.putBit(0u); // no string stream
         mergedHandleBaseBit = m_objectBody.bitCount();
         m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
@@ -805,6 +859,8 @@ void dwgWriter24::finishObject() {
     m_buf.putRawShort16(crc);
     if (exactEmptyDictionary && m_currentHandle == DRW::DwgAcadGroupDictionaryHandle
         && consumeWriteFailurePointForTest(kAfterEmptyGroupFrame))
+        throw std::bad_alloc();
+    if (exactPlanarLine && consumeWriteFailurePointForTest(kAfterSelectedPlanarLineFrame))
         throw std::bad_alloc();
     if (protectedFrame && !m_buf.isGood()) {
         failExactEmptyControl();

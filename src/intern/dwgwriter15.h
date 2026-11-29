@@ -844,6 +844,7 @@ protected:
     static constexpr std::uint8_t kAfterDefaultPlotStyleDictionary = 5;
     static constexpr std::uint8_t kAfterDefaultMaterialDictionary = 6;
     static constexpr std::uint8_t kAfterEmptyGroupFrame = 7;
+    static constexpr std::uint8_t kAfterSelectedPlanarLineFrame = 8;
     bool consumeWriteFailurePointForTest(std::uint8_t point) noexcept {
         if (m_writeFailurePointForTest != point)
             return false;

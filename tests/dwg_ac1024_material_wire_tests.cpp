@@ -39,6 +39,9 @@ public:
   static void armAfterEmptyGroupFrame(dwgWriter15& writer) {
     writer.setWriteFailurePointForTest(dwgWriter15::kAfterEmptyGroupFrame);
   }
+  static void armAfterSelectedPlanarLineFrame(dwgWriter15& writer) {
+    writer.setWriteFailurePointForTest(dwgWriter15::kAfterSelectedPlanarLineFrame);
+  }
   static bool consumed(const dwgWriter15& writer) {
     return writer.m_writeFailurePointForTest == 0u;
   }
@@ -192,6 +195,41 @@ public:
     return !objectWriteFailed();
   }
 
+  bool emitObservedPlanarLine(unsigned nearMiss = 0u, bool failAfterFrame = false,
+                              long failAllocation = -1) {
+    static constexpr std::array<std::uint8_t, 41> witnessedBody{{
+      0x04, 0xc0, 0x4d, 0xa5, 0x37, 0x00, 0x01, 0x0e, 0xc0, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x3c, 0x0f, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x0c,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x51, 0x03}};
+    static constexpr std::array<std::uint8_t, 5> witnessedHandles{{0x30, 0x51, 0x12, 0x51, 0x10}};
+    auto body = witnessedBody;
+    std::vector<std::uint8_t> handles(witnessedHandles.begin(), witnessedHandles.end());
+    switch (nearMiss) {
+    case 1u: body[5] ^= 0x10u; break; // changed common material flag
+    case 2u: handles[0] ^= 0x10u; break; // xdict role
+    case 3u: handles[1] ^= 0x10u; break; // layer role
+    case 4u: handles[2] ^= 0x01u; break; // layer target
+    case 5u: handles[3] ^= 0x10u; break; // linetype role
+    case 6u: handles[4] ^= 0x01u; break; // linetype target
+    case 7u: handles[1] = 0x52u; handles.insert(handles.begin() + 2, 0u); break;
+    case 8u: body[8] ^= 0x40u; break; // nonzero-Z flag
+    case 9u: body[3] ^= 0x40u; break; // self token mismatches current handle
+    case 10u: body[4] ^= 0x40u; break; // missing-xdict flag
+    default: break;
+    }
+    beginObject(0x36u);
+    m_objectBody.putBytes(body.data(), body.size());
+    m_objectHandles.putBytes(handles.data(), handles.size());
+    if (failAfterFrame)
+      DwgBlockRecordXrefWireTestAccess::armAfterSelectedPlanarLineFrame(*this);
+    allocationCountdown = failAllocation;
+    allocationTriggered = false;
+    finishObject();
+    allocationCountdown = -1;
+    return !objectWriteFailed();
+  }
+
   std::size_t objectCount() const { return m_objectMap.size(); }
   std::uint64_t nextGeneration() const { return m_nextDwgObjectFrameGeneration; }
   bool hasEmitted(std::uint32_t handle) const {
@@ -208,6 +246,92 @@ public:
     return m_dwgClassInstanceHandleOwners.count(handle) != 0u;
   }
 };
+
+bool planarLineFrameAssembly() {
+  std::ofstream stream;
+  DRW_Header header;
+  DictionaryFrameWriter writer(&stream, &header, DRW::AC1024);
+  if (!writer.emitObservedPlanarLine()) return false;
+  const auto followingOffset = writer.buffer().size();
+  if (!writer.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  dwgBuffer bytes(writer.buffer().data(), writer.buffer().size());
+  DwgObjectFrame line, following;
+  static const std::vector<std::uint8_t> expected{
+    0x04,0xc0,0x4d,0xa5,0x37,0x00,0x01,0x0e,0xc0,0x00,0x00,0x00,0x00,0x00,
+    0x3c,0x0f,0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0x04,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x00,0x04,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x51,0x03,0x18,
+    0x28,0x89,0x28,0x88,0x00};
+  if (!line.readAt(bytes, DRW::AC1024, 0u) || line.body() != expected
+      || line.handleStreamBitSize() != 47u
+      || !following.readAt(bytes, DRW::AC1024, followingOffset)
+      || following.handleStreamBitSize() != 20u)
+    return false;
+  // Common flags, handle roles/targets/width, geometry and self mismatches
+  // must all stay outside the selected path.
+  for (unsigned nearMiss = 1u; nearMiss <= 10u; ++nearMiss) {
+    DictionaryFrameWriter other(&stream, &header, DRW::AC1024);
+    if (!other.emitObservedPlanarLine(nearMiss)) return false;
+    dwgBuffer oldBytes(other.buffer().data(), other.buffer().size());
+    DwgObjectFrame oldFrame;
+    if (!oldFrame.readAt(oldBytes, DRW::AC1024, 0u)
+        || oldFrame.body().size() != (nearMiss == 7u ? 50u : 49u)
+        || oldFrame.handleStreamBitSize() != (nearMiss == 7u ? 48u : 40u))
+      return false;
+  }
+  DictionaryFrameWriter newer(&stream, &header, DRW::AC1027);
+  if (!newer.emitObservedPlanarLine()) return false;
+  dwgBuffer newerBytes(newer.buffer().data(), newer.buffer().size());
+  DwgObjectFrame newerFrame;
+  if (!newerFrame.readAt(newerBytes, DRW::AC1027, 0u)
+      || newerFrame.body().size() != 49u || newerFrame.handleStreamBitSize() != 40u)
+    return false;
+  DictionaryFrameWriter injected(&stream, &header, DRW::AC1024);
+  if (!injected.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto before = injected.buffer();
+  const auto generation = injected.nextGeneration();
+  if (injected.emitObservedPlanarLine(0u, true)
+      || !DwgBlockRecordXrefWireTestAccess::consumed(injected)
+      || injected.buffer() != before || injected.objectCount() != 1u
+      || !injected.hasEmitted(0x44u) || injected.hasEmitted(0x36u)
+      || injected.receiptValid() || injected.nextGeneration() != generation)
+    return false;
+  unsigned failures = 0u;
+  bool completed = false;
+  for (long offset = 0; offset < 64; ++offset) {
+    DictionaryFrameWriter candidate(&stream, &header, DRW::AC1024);
+    if (!candidate.emit(0x44u, 0x34u, 1u, 4u)) return false;
+    const auto beforeFailure = candidate.buffer();
+    const auto beforeGeneration = candidate.nextGeneration();
+    const bool emitted = candidate.emitObservedPlanarLine(0u, false, offset);
+    const bool triggered = allocationTriggered;
+    allocationCountdown = -1;
+    if (!triggered) {
+      completed = emitted && candidate.objectCount() == 2u
+          && candidate.hasEmitted(0x36u) && candidate.receiptValid();
+      break;
+    }
+    ++failures;
+    if (emitted || candidate.buffer() != beforeFailure
+        || candidate.objectCount() != 1u || !candidate.hasEmitted(0x44u)
+        || candidate.hasEmitted(0x36u) || candidate.receiptValid()
+        || candidate.nextGeneration() != beforeGeneration)
+      return false;
+  }
+  if (!completed || failures == 0u) return false;
+  std::cout << "selected LINE frame allocation failures rolled back: "
+            << failures << '\n';
+  DictionaryFrameWriter conflict(&stream, &header, DRW::AC1024);
+  if (!conflict.emit(0x44u, 0x34u, 1u, 4u)) return false;
+  const auto prior = conflict.buffer();
+  const auto priorGeneration = conflict.nextGeneration();
+  conflict.reserveClassHandle(0x36u);
+  return !conflict.emitObservedPlanarLine()
+      && DwgBlockRecordXrefWireTestAccess::consumed(injected)
+      && conflict.buffer() == prior && conflict.objectCount() == 1u
+      && conflict.hasEmitted(0x44u) && !conflict.hasEmitted(0x36u)
+      && conflict.hasReservedClassHandle(0x36u) && !conflict.receiptValid()
+      && conflict.nextGeneration() == priorGeneration;
+}
 
 bool dictionaryFrameRollback() {
   std::ofstream stream;
@@ -323,7 +447,8 @@ bool dictionaryFrameAssembly() {
 }
 } // namespace
 int main() {
-  if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()) return 1;
+  if (!dictionaryFrameAssembly() || !dictionaryFrameRollback()
+      || !planarLineFrameAssembly()) return 1;
   for (const auto version : {DRW::AC1024, DRW::AC1027}) {
     DRW_Material typedMaterial;
     const auto m = material(version, typedMaterial);

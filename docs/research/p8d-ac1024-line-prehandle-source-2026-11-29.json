@@ -2,7 +2,7 @@
   "schema": "libdxfrw.research-receipt.v1",
   "id": "p8d-ac1024-line-prehandle-source-2026-11-29",
   "date": "2026-11-29",
-  "status": "SOURCE_SPECIFIC_BODY_SPANS_CONFIRMED_OTHER_COMMON_FIELDS_DIFFER",
+  "status": "SELECTED_AC1024_LINE_WRITER_BODY_CORROBORATED_OTHER_PROFILES_OPEN",
   "supportClaimEffect": "none",
   "scope": "Selected planar LINE in locally generated AC1024 default-material source, and ODA resave of that exact input. The corrected writer file is a separate generated run after the empty-dictionary framing change.",
   "authority": {
@@ -106,5 +106,20 @@
     "No native AutoCAD edit/save/reopen or independent semantic classification of the 24 bits was performed. No drawing fixture was committed.",
     "Do not promote support or admit strict output based on this observation."
   ],
-  "next": "Capture source-bound typed and raw LINE plus BLOCK_RECORD evidence through a bounded opt-in transaction; separately classify or preserve the complete pre-handle span and compare handles and remaining common fields before any strict-output admission."
+  "next": "Capture source-bound typed and raw LINE plus BLOCK_RECORD evidence through a bounded opt-in transaction; separately classify or preserve the complete pre-handle span and compare handles and remaining common fields before any strict-output admission.",
+  "selectedWriterCorrection": {
+    "source": "fresh AC1024 generated candidate after bounded writer change; scratch only",
+    "dwgSha256": "13de0a29952c90909fd7e35a27217b0c895c34f1c3761d1cde0c18158a5beeb0",
+    "lineBodySha256": "f97095422c58254f6bb2f6c37e02342b55ee8cea25b2db4f672fecca38e1f19d",
+    "lineBodyBytes": 47,
+    "dataEndBit": 329,
+    "handleBitsIncludingPadding": 47,
+    "identity": "handle 0x36, modelspace, xdict typed-null (3.0.0), layer 0x12, explicit BYLAYER linetype 0x10",
+    "reader": "GNU LibreDWG 0.14 -v4, exit 0",
+    "traceSha256": "e43c61db1037bf8370f8a4b678f59f13a6b85ab7af39404a691d30cbb81b393e",
+    "jsonSha256": "86b172839aeaf06a8170778ce7d79005d105fe462ce1bb5ac2fa0bd11bef94a4",
+    "observed": "No +23 missing span; data/handle boundary 41.1 bytes; zero thickness/default extrusion, original endpoints and common flags; frame CRC 9969 verified and following objects decoded.",
+    "normalizedLineComparison": "From LibreDWG JSON select the only LINE and remove only size and bitsize; sorted compact JSON is identical before and after, SHA-256 b8ae7f5b9e48b044b4854f6dd2c9461f940927b9925f6d8006fb4c33ee14154d.",
+    "scope": "Only AC1024 one-byte-self modelspace LINE with the independently walked 328-bit planar data shape, no EED/reactors/proxy, no strings, typed-null xdictionary and witnessed layer/ltype handle roles. No claim on other entities, versions, geometry encodings or consumers."
+  }
 }

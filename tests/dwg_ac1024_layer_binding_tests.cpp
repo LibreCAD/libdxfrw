@@ -20,6 +20,10 @@ public:
         writer.setDwgWriteFailurePointForTest(
             dwgRW::DwgWriteFailurePoint::AfterEmptyGroupFrame);
     }
+    static void armAfterSelectedPlanarLineFrame(dwgRW& writer) {
+        writer.setDwgWriteFailurePointForTest(
+            dwgRW::DwgWriteFailurePoint::AfterSelectedPlanarLineFrame);
+    }
 };
 
 class DxIfaceStandardDwgCaptureTestAccess {
@@ -202,6 +206,7 @@ public:
             DwgWriteFailureTestAccess::armAfterEmptyGroupFrame(output_);
     }
     bool failAfterEmptyGroupFrame{false};
+    bool failAfterPlanarLineFrame{false};
     bool wantsDwgDefaultMaterialGraph() const override { return material_; }
     bool wantsDwgDefaultPlotStyleGraph() const override { return autoPlot_; }
     void dwgDefaultPlotStyleGraphPlanned(std::uint32_t, std::uint32_t placeholder) override {
@@ -302,6 +307,8 @@ public:
     }
     void writeEntities() override {
         if (!autoPlot_) return;
+        if (failAfterPlanarLineFrame)
+            DwgWriteFailureTestAccess::armAfterSelectedPlanarLineFrame(output_);
         DRW_Line line;
         line.basePoint = {1., 2., 0.};
         line.secPoint = {4., 5., 0.};
@@ -812,6 +819,13 @@ int main(int argc, char** argv) {
         || !checkOutput(singlePath, binaryPath, true, 1u)) return 1;
     dwgRW reactorWriter(reactorPath.string().c_str());
     BindingAuthor reactorAuthor(reactorWriter, true, 3, -1, true);
+    const std::string lineSentinel = "preserve selected-line destination\n";
+    { std::ofstream f(reactorPath, std::ios::binary | std::ios::trunc); f << lineSentinel; }
+    reactorAuthor.failAfterPlanarLineFrame = true;
+    if (reactorWriter.write(&reactorAuthor, DRW::AC1024, false)) return 1;
+    { std::ifstream f(reactorPath, std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(f), {}) != lineSentinel) return 1; }
+    reactorAuthor.failAfterPlanarLineFrame = false;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !reactorAuthor.added || !reactorAuthor.registered_ || !reactorAuthor.objects_ || !reactorAuthor.lineWritten_
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
