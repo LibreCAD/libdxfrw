@@ -159,5 +159,12 @@
     "validation": "Three focused tests pass, including ASCII and binary destination-preserving failure, ignored callback failure, corrected same-writer retry with a complete material and fresh full modeled-body readback; log SHA-256 71efa45865afe50b262caca77e7685b43272a201533578dc506d00b1e578c4ec. The compact DXF material graph and generated default-material output controls also pass.",
     "limits": "This prevents an identified omission; it does not establish source graph closure, native rendering or general DWG/DXF parity. No sample is committed.",
     "implementationDigestSha256": "922230db85a1f7046412881d47f860ecc04ffad25fbb2a7f06fbd234436ac99e"
+  },
+  "consumerIncompleteMaterialRefusalSlice": {
+    "consumerCommit": "8fed2074",
+    "problem": "The bundled codec wrote an unreferenced retained DWG MATERIAL summary as a name-only DXF object and replaced an existing destination. The from-scratch regression reproduced the failure; red log SHA-256 d175cb2d576be92fe4e3ea8327d14ddeb2ef620370ade160cbb2760f4b6ce95c.",
+    "fix": "Refuse the typed DXF path for a retained DWG raw MATERIAL summary until a separately qualified complete output path exists. Existing raw DXF replay remains selected by its own path.",
+    "validation": "Bundled tests passed 298 assertions, including refusal, destination preservation and same-filter retry; log SHA-256 a1ed24a7eb52df0d0055003579d6514492d49aece9714e6bdaa70c1b412bf2a0. The shared-codec selection passed 1001 assertions, including the same regression and local ODA source controls; log SHA-256 4d0cfe34440a7ca338c02f12f10b9a0e952a2e3e0e51a82e4ebf9bb930f873d9.",
+    "limits": "This preserves the destination rather than qualifying DWG material export. Other versions and source profiles remain subject to their existing gates; no drawing fixture was committed."
   }
 }
