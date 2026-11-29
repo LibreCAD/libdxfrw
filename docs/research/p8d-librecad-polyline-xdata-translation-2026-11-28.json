@@ -250,6 +250,16 @@
         "change": "Collect referenced handles once, then scan retained objects once; reject references of different underlay kinds sharing one definition handle.",
         "focused": "462 assertions across five selected cases passed; log SHA-256 23617f3c507fcb95656dd3f82b72bc2c5f47221fb6725b1d7198dd8795929bca.",
         "bundled": "Changed filter object compiled; log SHA-256 8338474bff954bd13641872d4fdca82f974457fd45119ff0030bb9095b296eb6."
+      },
+      "nativeUndo": {
+        "consumerHead": "071de21b",
+        "platform": "macOS ARM64 isolated settings and resource-directory scratch app",
+        "appSha256": "c9ba1ccb2be60e07304bd8d44505f0a6867700495f706973ded65bff594a7b47",
+        "procedure": "Opened the locally constructed AC1032 PDFUNDERLAY source, selected its sole preview polyline, interactively moved it in place and attempted DXF 2018 Save As. The save was refused and no requested target appeared. Undid the move, saved DXF 2018 to a fresh scratch path, closed and visibly reopened it.",
+        "sourceSha256": "b215ae09404a9efa1faf8f71069cfc65a926baec17a4328384774ae9488d1e00",
+        "outputSha256": "0afa8a18e386cf640013149531aa7ee397be9702cbcf201c8add1587562a78d7",
+        "independentReadback": "ezdxf 1.4.4 found one PDFUNDERLAY at (10,20,3), with handle 340 resolving to PDFDEFINITION 30 owned by dictionary 2F, itself in root ACAD_PDFDEFINITIONS. Zero audit errors and fixes. The input hash was unchanged.",
+        "limits": "One interactive move and undo on a constructed source with no actual PDF content; no claim of visual PDF rendering, transformed output, other edit paths, other versions or platforms."
       }
     }
   },
