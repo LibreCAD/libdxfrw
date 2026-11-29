@@ -1197,8 +1197,9 @@ bool readBitLongLongWithinBody(dwgBuffer *buf, DRW::Version version,
     return true;
 }
 
-bool readBitShortWithinBody(dwgBuffer *buf, DRW::Version version,
-                            std::uint32_t objSize, std::int32_t& value) {
+bool readBitShortWithinBodyImpl(dwgBuffer *buf, DRW::Version version,
+                                std::uint32_t objSize, std::int32_t& value,
+                                bool signedValue) {
     if (!dictionaryBitRangeAvailable(buf, version, objSize, 2))
         return false;
 
@@ -1211,10 +1212,15 @@ bool readBitShortWithinBody(dwgBuffer *buf, DRW::Version version,
     if (!dictionaryBitRangeAvailable(&probe, version, objSize, payloadBits))
         return false;
 
-    if (code == 0)
-        value = static_cast<std::int32_t>(probe.getRawShort16());
-    else if (code == 1)
-        value = static_cast<std::int32_t>(probe.getRawChar8());
+    if (code == 0) {
+        const auto raw = probe.getRawShort16();
+        value = signedValue ? static_cast<std::int16_t>(raw)
+                            : static_cast<std::int32_t>(raw);
+    } else if (code == 1) {
+        const auto raw = probe.getRawChar8();
+        value = signedValue ? static_cast<std::int8_t>(raw)
+                            : static_cast<std::int32_t>(raw);
+    }
     else if (code == 2)
         value = 0;
     else
@@ -1226,33 +1232,14 @@ bool readBitShortWithinBody(dwgBuffer *buf, DRW::Version version,
     return true;
 }
 
+bool readBitShortWithinBody(dwgBuffer *buf, DRW::Version version,
+                            std::uint32_t objSize, std::int32_t& value) {
+    return readBitShortWithinBodyImpl(buf, version, objSize, value, false);
+}
+
 bool readSBitShortWithinBody(dwgBuffer *buf, DRW::Version version,
                              std::uint32_t objSize, std::int32_t& value) {
-    if (!dictionaryBitRangeAvailable(buf, version, objSize, 2))
-        return false;
-
-    dwgBuffer probe = buf->forkIndependent();
-    const std::uint8_t code = probe.get2Bits();
-    if (!probe.isGood())
-        return false;
-
-    const std::uint64_t payloadBits = code == 0 ? 16u : code == 1 ? 8u : 0u;
-    if (!dictionaryBitRangeAvailable(&probe, version, objSize, payloadBits))
-        return false;
-
-    if (code == 0)
-        value = static_cast<std::int16_t>(probe.getRawShort16());
-    else if (code == 1)
-        value = static_cast<std::int8_t>(probe.getRawChar8());
-    else if (code == 2)
-        value = 0;
-    else
-        value = 256;
-
-    if (!probe.isGood())
-        return false;
-    *buf = probe;
-    return true;
+    return readBitShortWithinBodyImpl(buf, version, objSize, value, true);
 }
 
 bool readBitWithinBody(dwgBuffer *buf, DRW::Version version,

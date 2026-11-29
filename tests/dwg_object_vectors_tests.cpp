@@ -3648,7 +3648,10 @@ bool patchBitLongAt(std::vector<std::uint8_t>& bytes,
 bool makeLegacyTableStyleFrame(
     const std::array<std::int32_t, 3>& unitTypes, TableStyleFrame& frame,
     std::array<std::uint64_t, 3>& unitOffsets, int wrongRowHandleIndex = -1,
-    std::uint8_t wrongRowHandleRole = DRW::DwgHardPointer) {
+    std::uint8_t wrongRowHandleRole = DRW::DwgHardPointer,
+    const std::array<int, 3>& alignments = {{1, 1, 1}},
+    const std::array<int, 3>& lineweights = {{0, 0, 0}},
+    std::array<std::uint64_t, 6>* shortOffsets = nullptr) {
     constexpr DRW::Version version = DRW::AC1021;
     DRW_TextCodec codec;
     codec.setVersion(version, false);
@@ -3661,7 +3664,7 @@ bool makeLegacyTableStyleFrame(
         DRW_TableStyleRowStyle& row = source.m_rowStyles[index];
         row.m_textStyleHandle = 0xA300u;
         row.m_textHeight = 2.5;
-        row.m_textAlignment = 1;
+        row.m_textAlignment = alignments[index];
         row.m_textColor = 0;
         row.m_fillColor = 0;
         row.m_valueDataType = 0;
@@ -3674,7 +3677,7 @@ bool makeLegacyTableStyleFrame(
         row.m_borders.resize(6u);
         for (DRW_TableStyleBorder& border : row.m_borders) {
             border.m_color = 0;
-            border.m_lineWeight = 0;
+            border.m_lineWeight = lineweights[index];
         }
     }
 
@@ -3718,11 +3721,17 @@ bool makeLegacyTableStyleFrame(
     (void)bodyWalk.getBit();
     for (std::size_t rowIndex = 0; rowIndex < unitOffsets.size(); ++rowIndex) {
         (void)bodyWalk.getBitDouble();
+        if (shortOffsets)
+            (*shortOffsets)[2u * rowIndex] = bodyWalk.getPosition() * 8u
+                + bodyWalk.getBitPos();
         (void)bodyWalk.getBitShort();
         (void)bodyWalk.getCmColor(version);
         (void)bodyWalk.getCmColor(version);
         (void)bodyWalk.getBit();
         for (int border = 0; border < 6; ++border) {
+            if (shortOffsets && border == 0)
+                (*shortOffsets)[2u * rowIndex + 1u] = bodyWalk.getPosition() * 8u
+                    + bodyWalk.getBitPos();
             (void)bodyWalk.getSBitShort();
             (void)bodyWalk.getBit();
             (void)bodyWalk.getCmColor(version);
@@ -3746,6 +3755,8 @@ bool makeLegacyTableStyleFrame(
     object.putBitLong(0); // no reactors
     object.putBit(1u); // no extension-dictionary handle
     const std::uint64_t bodyStartBit = object.bitCount();
+    if (shortOffsets)
+        for (auto& offset : *shortOffsets) offset += bodyStartBit;
     appendBits(object, body);
     object.alignToByte();
 
@@ -5556,6 +5567,69 @@ void testTableStyleHandleRoles(TestContext& t) {
             }
         }
     }
+}
+
+void testLegacyTableStyleShortSelectors(TestContext& t) {
+    struct Case {
+        std::array<int, 3> alignments;
+        std::array<int, 3> lineweights;
+        std::array<int, 3> expectedWeights;
+        std::array<std::uint8_t, 6> selectors;
+    };
+    const std::array<Case, 2> cases{{
+        {{{0, 128, 256}}, {{-1, 128, 256}}, {{-1, -128, 256}},
+          {{2, 0, 1, 1, 3, 3}}},
+        {{{65535, 255, 1}}, {{-32768, 255, 1}}, {{-32768, -1, 1}},
+          {{0, 0, 1, 1, 1, 1}}},
+    }};
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1021, false);
+    bool sawUnaligned = false;
+    for (const auto& item : cases) {
+        TableStyleFrame frame;
+        std::array<std::uint64_t, 3> unitOffsets{};
+        std::array<std::uint64_t, 6> shortOffsets{};
+        if (!makeLegacyTableStyleFrame({{0, 1, 8}}, frame, unitOffsets,
+                                       -1, DRW::DwgHardPointer,
+                                       item.alignments, item.lineweights,
+                                       &shortOffsets)) {
+            t.expect(false, "legacy TABLESTYLE short-selector frame builds");
+            continue;
+        }
+        for (std::size_t i = 0; i < shortOffsets.size(); ++i) {
+            dwgBuffer walk(frame.bytes.data(), frame.bytes.size(), &codec);
+            const auto offset = shortOffsets[i];
+            sawUnaligned = sawUnaligned || (offset % 8u != 0u);
+            const bool seek = walk.setPosition(offset / 8u);
+            walk.setBitPos(static_cast<std::uint8_t>(offset % 8u));
+            t.expect(seek && walk.isGood() && walk.get2Bits() == item.selectors[i],
+                     "TABLESTYLE generated signed/unsigned selector matches wire");
+        }
+        TableStyleCodecProbe parsed;
+        const auto read = [&](const std::vector<std::uint8_t>& bytes) {
+            dwgBuffer input(bytes.data(), bytes.size(), &codec);
+            return parsed.parseDwg(DRW::AC1021, &input, frame.handleBits)
+                && input.isGood();
+        };
+        const bool ok = read(frame.bytes);
+        t.expect(ok && parsed.m_rowStyles.size() == 3u,
+                 "TABLESTYLE signed/unsigned selector frame parses");
+        if (ok && parsed.m_rowStyles.size() == 3u) {
+            for (std::size_t i = 0; i < 3u; ++i) {
+                const auto& row = parsed.m_rowStyles[i];
+                t.expect(row.m_textAlignment == item.alignments[i]
+                             && row.m_borders.size() == 6u
+                             && row.m_borders[0].m_lineWeight == item.expectedWeights[i]
+                             && row.m_valueUnitType == (i == 0u ? 0 : i == 1u ? 1 : 8),
+                         "TABLESTYLE preserves short interpretation and following fields");
+            }
+        }
+        auto truncated = frame.bytes;
+        truncated.resize(static_cast<std::size_t>((shortOffsets[5] + 1u) / 8u));
+        t.expect(!read(truncated) && read(frame.bytes),
+                 "TABLESTYLE truncated frame refuses and same model retries");
+    }
+    t.expect(sawUnaligned, "TABLESTYLE short selectors include unaligned fields");
 }
 
 void testLegacyTableStyleUnitTypeDomains(TestContext& t) {
@@ -33631,6 +33705,7 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--tablestyle-legacy-unit-type-domains") {
         TestContext context;
+        testLegacyTableStyleShortSelectors(context);
         testLegacyTableStyleUnitTypeDomains(context);
         std::cout << "AC1021 legacy TABLESTYLE unit-type domains: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
