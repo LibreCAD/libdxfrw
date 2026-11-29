@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a two-polyline native MLINE projection and one translated copy.
+"""Check a two-polyline native MLINE projection after a move or copy.
 
 Requires ezdxf. This is a bounded DXF readback, not native MLINE proof.
 """
@@ -12,21 +12,21 @@ from pathlib import Path
 import ezdxf
 
 
-def check(source, output, dx):
+def check(source, output, dx, keep_originals=True):
     if not math.isfinite(dx) or dx == 0.0:
         raise ValueError("expected a finite nonzero displacement")
     original = list(source.modelspace())
     remaining = list(output.modelspace())
     if source.dxfversion != "AC1032" or output.dxfversion != "AC1032":
         raise ValueError("expected DXF 2018 inputs")
-    if len(original) != 2 or len(remaining) != 4:
-        raise ValueError("expected two originals and two copies")
+    if len(original) != 2 or len(remaining) != (4 if keep_originals else 2):
+        raise ValueError("unexpected polyline count")
     positions = 0
     for entity in original:
         if entity.dxftype() != "LWPOLYLINE":
             raise ValueError("unexpected source entity")
         vertices = list(entity.get_points("xyseb"))
-        for shift in (0.0, dx):
+        for shift in ((0.0, dx) if keep_originals else (dx,)):
             candidates = []
             for index, item in enumerate(remaining):
                 if item.dxftype() != "LWPOLYLINE":
@@ -64,24 +64,26 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--dx", type=float, default=10.0)
+    parser.add_argument("--move-only", action="store_true")
     args = parser.parse_args()
     source, output = (ezdxf.readfile(path) for path in (args.source, args.output))
     for doc in (source, output):
         audit = doc.audit()
         if audit.errors or audit.fixes:
             raise ValueError("independent DXF audit was not clean")
-    check(source, output, args.dx)
+    check(source, output, args.dx, not args.move_only)
     # A wrong expected displacement must fail, then unchanged input must pass.
     try:
-        check(source, output, args.dx + 1.0)
+        check(source, output, args.dx + 1.0, not args.move_only)
     except ValueError:
         pass
     else:
         raise ValueError("wrong-displacement control was accepted")
-    check(source, output, args.dx)
+    check(source, output, args.dx, not args.move_only)
     print(json.dumps({"ok": True, "ezdxf": ezdxf.__version__, "dx": args.dx,
                       "sourceSha256": hashlib.sha256(args.source.read_bytes()).hexdigest(),
                       "outputSha256": hashlib.sha256(args.output.read_bytes()).hexdigest(),
+                      "mode": "move" if args.move_only else "copy",
                       "negativeAndRetry": "passed"}, indent=2, sort_keys=True))
 
 

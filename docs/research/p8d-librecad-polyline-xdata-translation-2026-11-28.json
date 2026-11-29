@@ -34,6 +34,14 @@
       "verifierSha256": "f585f491d65672c384888fd3a4baaee546a624009b88758bc8568f920749b0e2",
       "verifierReceiptSha256": "5c8b831540bc0a877dcb3027f28b2f3302dbd96338785346e9e713fb3b53234c",
       "independentReadback": "ezdxf 1.4.5 audited both files with no errors or fixes and matched all original and translated polyline vertices, all 1011 position coordinates, and every other LibreCAD_MLINE XDATA tag. A wrong expected displacement is refused and the correct input passes again."
+    },
+    "nativeMoveAfter": {
+      "scope": "Using the same isolated macOS ARM64 app and input as nativeAfter, move both selected polylines by (10,0) without retaining originals, save AC1032 DXF, close and visibly reopen.",
+      "outputSha256": "7a4210c217f1b5bd1b4db8874306847c2e58e7cd433d0905e100b702b6e151a4",
+      "verifier": "tools/research/verify_mline_projection_copy.py",
+      "verifierSha256": "44f2de8aa74a29851b8f9ea9fb745ecaaeb3a63004bda79f7704518f21006415",
+      "verifierReceiptSha256": "81f275949b084c1b073e45678b27a4e79a5dcc32052c90979456d92450ff3cd6",
+      "independentReadback": "ezdxf 1.4.5 reports zero audit errors or fixes and confirms exactly two translated LWPOLYLINEs, their 1011 positions and all other sidecar tags. The wrong-displacement control is refused, followed by a successful retry. The saved output contains polylines; this does not prove MLINE reconstruction."
     }
   },
   "limits": [
