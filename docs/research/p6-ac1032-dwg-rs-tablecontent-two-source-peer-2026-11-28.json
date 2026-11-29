@@ -24,7 +24,7 @@
       "dwgSha256": "348b4f0a33c4d97d1a78a695b189a0a6223a43fd64c0615f3b7a5e967c9224c8",
       "dxfSha256": "9f35b9edeeba207db905e59fb2642effdc72ae2438519e4f821f85473564b7e2",
       "tableContent": "0x9B: 456 values compared, zero differ, three omitted by DXF; probe does not decode handle roles.",
-      "tableEntity": "0x7A and 0x7C: 85 counted values compared, zero differ, eight omitted; handles/table style are not decoded. The separate file-order comparison against objects reports 24 differences but does not bind graph identity.",
+      "tableEntity": "0x7A and 0x7C: 85 counted values compared, zero differ, eight omitted; handles/table style are not decoded. The separate file-order comparison reports 24 differences, but compares 0x7A with 0x9B even though the paired DXF graph associates 0x9B with 0x7C; see p6-ac1032-table-owner-paired-peer-2026-11-28.json.",
       "tableContentLogSha256": "b77614512a93d96634a109b1c62b4a60b615b3da5fde809652fa25f4d69dbb13",
       "tableEntityLogSha256": "f7655642f374bd8af565c3e877dc13d381608a94451e4babff26284f5dec8fa0",
       "candidateStrings": [
@@ -88,7 +88,7 @@
     ],
     "tracePatch": "tools/research/dwg_rs_tablevalue_trace.patch",
     "tracePatchSha256": "273dc3e42c4c3f967f5725efe16eb40b6934fe8f8ea2b953a37195528937dd80",
-    "instructions": "In a disposable checkout at the pinned peer commit, run its unmodified probe_tablecontent and probe_acad_table examples against each hash-matched pair. Copy dwg_rs_tablevalue_probe.rs to examples/local_tablevalue_probe.rs and dwg_rs_object_frame_probe.rs to examples/local_object_frame_probe.rs, apply the zero-context trace patch with git apply --unidiff-zero, and run the value and frame probes on the GeometryHelper pair. Pass that source and extracted scratch frame to the local Python span checker. The instrumentation only logs the cursor around the existing string read. The Python checker also corrupts a candidate byte in memory and verifies a corrected-input retry."
+    "instructions": "In a disposable checkout at the pinned peer commit, run its unmodified probe_tablecontent and probe_acad_table examples against each hash-matched pair. Copy dwg_rs_tablevalue_probe.rs to examples/local_tablevalue_probe.rs and dwg_rs_object_frame_probe.rs to examples/local_object_frame_probe.rs, apply the zero-context trace patch with git apply --unidiff-zero, and run the value and frame probes on the GeometryHelper pair. Pass that source and extracted scratch frame to the local Python span checker. The generalized frame probe takes the hexadecimal handle as its third argument. The instrumentation only logs the cursor around the existing string read. The Python checker also corrupts a candidate byte in memory and verifies a corrected-input retry."
   },
   "limits": [
     "These are peer-decoder and paired-DXF comparisons, not independent AutoCAD API-state evidence; the sources, expected DXFs, and decoder policy have shared lineage and have not been audited as fully independent.",

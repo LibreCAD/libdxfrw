@@ -1,0 +1,56 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-ac1032-table-owner-paired-peer-2026-11-28",
+  "supportClaimEffect": "none",
+  "gate": "P6-C",
+  "source": {
+    "priorReceipt": "docs/research/p6-ac1032-dwg-rs-tablecontent-two-source-peer-2026-11-28.json",
+    "dwgSha256": "348b4f0a33c4d97d1a78a695b189a0a6223a43fd64c0615f3b7a5e967c9224c8",
+    "dxfSha256": "9f35b9edeeba207db905e59fb2642effdc72ae2438519e4f821f85473564b7e2",
+    "producerLimit": "The paired files are attributed by their repository to an AutoCAD 2021 probe, but the original native API state is not available."
+  },
+  "dxfGraph": {
+    "scope": "Physical records in the paired ASCII DXF, not proof of the original DWG graph.",
+    "tableOrder": [
+      "0x7A",
+      "0x7C"
+    ],
+    "tableContentOrder": [
+      "0x9B"
+    ],
+    "edges": [
+      "0x7C extension dictionary 0xAC",
+      "0xAC ACAD_XREC_ROUNDTRIP hard-owned entry 0xAD",
+      "0xAD group 360 points to 0x9B and group 361 to 0x9C",
+      "0x9B and 0x9C have owner 0xAD"
+    ],
+    "ownerProbe": "tools/research/p6_ac1032_table_roundtrip_owner_probe.py",
+    "ownerProbeSha256": "518e8a1a504e266b0310180db4cc96e8d9a447838b39cae2c6848791aedc246c",
+    "receiptSha256": "9025f908d273c688b3dee13824cf53048a80f9346798731fd4e0864f329897a2",
+    "negativeAndRetry": "Three in-memory mutations of the dictionary, XRECORD and object-owner edges are refused; the original records pass again."
+  },
+  "peerCorrection": {
+    "finding": "The unmodified peer pairs objects by file order and compares first table 0x7A with sole TABLECONTENT 0x9B. The paired DXF instead associates 0x9B with second table 0x7C; the earlier 24 uncounted differences cannot be interpreted as a same-table comparison.",
+    "pairingPatch": "tools/research/dwg_rs_gh2021_table_pairing.patch",
+    "pairingPatchSha256": "a08ca0a44cd872e2fa11d71d4f8b7c8d6a2637b830a515768f079e9b0e7c8948",
+    "scope": "This scratch-only patch hardcodes the mapping for this exact hash-bound pair. It is not a general graph resolver.",
+    "result": "The adjusted peer reports 152 matching values and two uncounted comparator differences involving an extra ACAD_ROUNDTRIP_2008_CELL_CHECKSUM custom-data item; the second message follows the changed marker sequence. Its exit code excludes these diagnostics, and handle roles are not decoded.",
+    "logSha256": "aec0c7ca0bc30baee15a136cde523995dab4f60507df4963b62dfbac5fec7f8e"
+  },
+  "physicalCandidateSpans": {
+    "frameExtractor": "tools/research/dwg_rs_object_frame_probe.rs",
+    "frameExtractorSha256": "c0a7a611e3f74d26542af2000e5c853b7d75da9540619d7f9b927e151a2baf0d",
+    "standalone": "DWG handle 0x9B, frame SHA-256 6540feb716bfe1052662d0682220d18242c4b9749edb40e722f50f26a7ae2b65; candidate Head [550,640), x [1412,1454); peer string-stream boundary 1796 bits.",
+    "embedded": "DWG handle 0x7C, frame SHA-256 9a554fec3ffe0edd0cff6cbf2df24522e7129c1d2f6b2812a8da2d247d3a8617; candidate Head [13248,13338), x [15428,15470); peer string-stream boundary 16552 bits.",
+    "verification": "The independent Python bit checker verifies matching byte-count/UTF-16 payloads, flags=6, type=4 and unit=0 in both peer-extracted frames. Mutated data is refused and the original passes again. Positions, frame extraction and string boundaries are selected by the peer.",
+    "checker": "tools/research/p6_ac1032_tablecontent_byte_span.py",
+    "checkerSha256": "4bb43e6d8e3811307021d817bd9e91678555f2bd11c029376019fe024e860e67",
+    "receiptSha256": "febebd05afc54039340fab0de65e5d6f52914cc737522d9709248ed94b8056b5"
+  },
+  "limits": [
+    "The handle association is proved only in the paired DXF. The peer does not decode the original DWG reference roles or establish native API state.",
+    "The two selected candidates do not establish all cell, custom-data, checksum, boundary or output semantics. The comparison log contains diagnostic mismatches and must not be summarized as all values matching.",
+    "ODA v5.4.1 remains authoritative and its Unicode string-stream rule conflicts with the candidate data-stream encoding. Keep raw retention and strict refusal until the discrepancy and graph/output gates are resolved.",
+    "No external DWG or DXF fixture or derivative is committed."
+  ]
+}
