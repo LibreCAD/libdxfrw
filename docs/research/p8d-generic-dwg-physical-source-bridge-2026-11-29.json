@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "BOUNDED_PHYSICAL_EVIDENCE_BRIDGE_ONLY",
+  "interface": "A separately installed opt-in facet selects a numeric schema/kind and receives one fixed-width value receipt. Existing DRW_Interface and planar vtables are unchanged. Reserved fields are zero. Consumers clear prior state before every read attempt, reject duplicates, and bind source identities to independently delivered frame publications.",
+  "selected_profile": "Schema 1/kind 1 is the selected locally generated AC1024 LTYPE_CONTROL frame and immediately adjacent object-map-bound LTYPE frame. The receipt identifies the control handle, decoded AcDbObjects offset and zero-based object-map ordinal, plus the related handle and decoded offset. The existing strict physical verifier and final source-frame coverage ledger independently bind both identities. It does not assign semantic names to the special slots.",
+  "transaction": "Delivery follows a successful whole read and finalized complete frame coverage. Opt-out, unavailable proof, selector exception, or callback exception do not change the ordinary read result. A malformed input can still fail its ordinary read; a missing receipt does not establish evidence. The internal source-built candidate queue is independent; a combined consumer exercises both facets.",
+  "tests": [
+    "Focused generated CTests: libdxfrw_dwg_ac1024_layer_source_binding, libdxfrw_dwg_physical_source_file_retry, and libdxfrw_dwg_ac1024_material_wire.",
+    "A public-header consumer tests opt-out, throwing selector and delivery, successful receipt bound to both source publications, invalid-buffer failure and same-facade retry.",
+    "The live-file CTest creates its drawing from scratch, swaps the two special control tokens with the frame and enclosing page checksums resealed, confirms ordinary mutated-file read succeeds without a receipt, then rereads the original on the same facade and recovers the receipt. Its mutator checks the selected physical frame and uses existing checksum helpers; it is not an independent producer or semantic oracle.",
+    "On macOS ARM64 a consumer compiled against installed public headers and linked to the newly installed shared library passed the original/mutation/original retry. A LibreCAD_3-shaped adapter compiled against the previous DRW_Interface header and linked against the new shared library read the selected drawing and observed its LINE. This is an old-header/new-library control, not a previously built binary or Windows/Linux ABI qualification."
+  ],
+  "non_claims": [
+    "No output gate or support claim is opened; the documented specification/producer special-slot semantic conflict remains unresolved.",
+    "This is not a LibreCAD system-codec adapter integration, native application test, independent semantic proof, or qualification of other source profiles or DWG versions.",
+    "No DWG or DXF fixture is committed; runtime drawings and mutations are scratch-only."
+  ],
+  "related_receipts": [
+    "docs/research/p8d-ac1024-ltype-control-physical-proof-2026-11-29.json",
+    "docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json"
+  ]
+}

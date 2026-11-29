@@ -1282,14 +1282,26 @@ public:
 };
 
 // An internal source-built consumer; this proves publication binding only.
-class LtypeControlCapture final : public LC3CompatCheck, public DwgVerifiedTableCandidateSink {
+class LtypeControlCapture final : public LC3CompatCheck, public DwgVerifiedTableCandidateSink,
+                                  public DRW_DwgPhysicalSourceEvidenceHandler {
 public:
     bool enabled{true};
+    bool publicEnabled{false};
+    unsigned publicCalls{0u};
     bool failCaptureAllocation{false};
     bool sawControl{false};
     bool valid{true};
     unsigned tickets{0u};
     DRW_DwgFramePublication publication;
+    bool selectDwgPhysicalSourceEvidence(std::uint16_t schema, std::uint16_t kind) const override {
+        return publicEnabled && schema == DRW_DWG_PHYSICAL_SOURCE_SCHEMA_1
+            && kind == DRW_DWG_PHYSICAL_SOURCE_AC1024_LTYPE_CONTROL;
+    }
+    void addDwgPhysicalSourceEvidence(const DRW_DwgPhysicalSourceEvidence& value) override {
+        ++publicCalls;
+        valid = valid && sawControl && value.handle == publication.m_handle
+            && value.offset == publication.m_sourceOffset && value.ordinal == publication.m_sourceMapOrdinal;
+    }
     bool wantsVerifiedAc1024LTypeControl() const noexcept override {
         if (enabled && failCaptureAllocation) captureAllocationCountdown = 0;
         return enabled;
@@ -1318,6 +1330,8 @@ public:
             && publication.m_controlHandles[2] == DRW::DwgLtypeByBlockHandle;
     }
 };
+bool checkPublicPhysicalSourceConsumer(const char* path);
+
 static bool checkLtypeControlCapture(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
@@ -1327,20 +1341,23 @@ static bool checkLtypeControlCapture(const std::filesystem::path& path) {
     capture.enabled = false;
     if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false) || capture.tickets != 0u) return false;
     capture.enabled = true;
+    capture.publicEnabled = true;
     capture.sawControl = false;
-    if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false) || capture.tickets != 1u || !capture.valid) {
+    if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false) || capture.tickets != 1u || capture.publicCalls != 1u || !capture.valid) {
         std::cerr << "LTYPE control ticket missing or invalid: " << capture.tickets << " " << capture.valid << "\n";
         return false;
     }
+    capture.publicEnabled = false;
     capture.failCaptureAllocation = true;
     captureAllocationFailed = false;
     if (!reader.readBuffer(bytes.data(), bytes.size(), &capture, false)
         || !captureAllocationFailed || capture.tickets != 1u) return false;
     capture.failCaptureAllocation = false;
     if (reader.readBuffer(nullptr, 0u, &capture, false) || capture.tickets != 1u) return false;
+    capture.publicEnabled = true;
     capture.sawControl = false;
     return reader.readBuffer(bytes.data(), bytes.size(), &capture, false)
-        && capture.tickets == 2u && capture.valid;
+        && capture.tickets == 2u && capture.publicCalls == 2u && capture.valid;
 }
 
 static bool checkPlanarCapture(const std::filesystem::path& path) {
@@ -1776,7 +1793,8 @@ int main(int argc, char** argv) {
         || !reactorAuthor.lineLinetypeUnchanged
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
         || !checkOutput(reactorPath, binaryPath, true, 1u, true)
-        || !checkPlanarCapture(reactorPath) || !checkLtypeControlCapture(reactorPath)) return 1;
+        || !checkPlanarCapture(reactorPath) || !checkLtypeControlCapture(reactorPath)
+        || !checkPublicPhysicalSourceConsumer(reactorPath.string().c_str())) return 1;
     if (keep && !std::filesystem::copy_file(reactorPath, scratch / "selected-block-record.dwg", error)) return 1;
     reactorAuthor.lineCount = 17;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)

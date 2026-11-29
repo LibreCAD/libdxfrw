@@ -54,6 +54,7 @@ library_include_HEADERS = \
     drw_base.h \
     drw_classes.h \
     drw_datastorage.h \
+    drw_dwg_physical_source.h \
     drw_entities.h \
     drw_dxf_extrusion.h \
     drw_header.h \

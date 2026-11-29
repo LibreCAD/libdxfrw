@@ -19,6 +19,7 @@
 #define LIBDXFRW_HAS_EXPERIMENTAL_EMPTY_NAMED_SORTENTS 1
 #define LIBDXFRW_HAS_DWG_AC1024_LAYER_SOURCE 1
 #define LIBDXFRW_HAS_DWG_AC1024_PLANAR_SOURCE 1
+#define LIBDXFRW_HAS_DWG_PHYSICAL_SOURCE_EVIDENCE 1
 #define LIBDXFRW_HAS_DWG_AC1024_PLANAR_LINE_EXACT 1
 #define LIBDXFRW_HAS_DWG_AC1024_BLOCK_SOURCE_NAME 1
 #define LIBDXFRW_HAS_DWG_AC1024_BLOCK_OBSERVED_RECORD 1
@@ -50,6 +51,7 @@
 #include "drw_entities.h"
 #include "drw_header.h"
 #include "drw_objects.h"
+#include "drw_dwg_physical_source.h"
 
 class DRW_Class;
 class DRW_Attdef;

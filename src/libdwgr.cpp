@@ -1295,6 +1295,7 @@ bool dwgRW::readInstalledReader() {
     if (isOk && error == DRW::BAD_NONE && iface != nullptr) {
         reader->deliverVerifiedXRecord(*iface);
         reader->deliverVerifiedTableCandidates(*iface);
+        reader->deliverPhysicalSourceEvidence();
         reader->deliverVerifiedTableCacheSources(*iface);
     }
     reader->deliverPlanarSources(isOk && error == DRW::BAD_NONE);

@@ -1242,6 +1242,10 @@ private:
   // Only dwgRW may flush after successful whole-read completion.
   void deliverVerifiedXRecord(DRW_Interface& target) noexcept;
   void deliverVerifiedTableCandidates(DRW_Interface& target) noexcept;
+  void deliverPhysicalSourceEvidence() noexcept;
+  DRW_DwgPhysicalSourceEvidenceHandler *m_physicalSourceSink{nullptr};
+  std::optional<DRW_DwgPhysicalSourceEvidence> m_physicalSourceEvidence;
+  bool m_physicalSourceFailed{false};
   void deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept;
   struct PlanarSourcePending {
     DRW_DwgAc1024PlanarSource::Kind kind;

@@ -8782,6 +8782,47 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           && descriptor.controlType == DRW::DwgLTypeControlObjectType
           && tableSink->wantsVerifiedAc1024LTypeControl()
           && tableSink->wantsVerifiedTableCandidate(object.handle);
+      const auto verifyAc1024LtypeControl = [&](dwg_ac1024_ltype_control_wire::Proof& proof) {
+        const auto& source = sourceIt->source;
+        const std::array<std::uint32_t, 3> slots{{DRW::DwgLtypeContinuousHandle,
+            DRW::DwgLtypeByLayerHandle, DRW::DwgLtypeByBlockHandle}};
+        if (version != DRW::AC1024 || source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+            || source.offset != object.loc
+            || object.handle != DRW::DwgLtypeControlHandle || control.handle != object.handle
+            || control.reactorCount() != 0 || control.extensionDictionaryFlag() != 0u
+            || control.xDictHandle != DRW::NoHandle || control.orderedHandleSlots.size() != slots.size()
+            || !std::equal(control.orderedHandleSlots.begin(), control.orderedHandleSlots.end(), slots.begin())
+            || !dwg_ac1024_ltype_control_wire::inspect(*dbuf, version, object.loc, proof)) return false;
+        const auto following = ObjectMap.find(DRW::DwgLtypeByBlockHandle);
+        return following != ObjectMap.end() && following->second.loc == proof.nextOffset;
+      };
+      if (version == DRW::AC1024 && descriptor.controlType == DRW::DwgLTypeControlObjectType
+          && parent && parent->iface) {
+        auto* sink = dynamic_cast<DRW_DwgPhysicalSourceEvidenceHandler*>(parent->iface);
+        if (sink) {
+          try {
+            if (sink->selectDwgPhysicalSourceEvidence(DRW_DWG_PHYSICAL_SOURCE_SCHEMA_1,
+                    DRW_DWG_PHYSICAL_SOURCE_AC1024_LTYPE_CONTROL)) {
+              m_physicalSourceSink = sink;
+              dwg_ac1024_ltype_control_wire::Proof proof;
+              if (m_physicalSourceFailed || m_physicalSourceEvidence
+                  || !verifyAc1024LtypeControl(proof)) {
+                m_physicalSourceEvidence.reset();
+                m_physicalSourceFailed = true;
+              } else {
+                const auto& source = sourceIt->source;
+                m_physicalSourceEvidence = DRW_DwgPhysicalSourceEvidence{
+                    DRW_DWG_PHYSICAL_SOURCE_SCHEMA_1, DRW_DWG_PHYSICAL_SOURCE_AC1024_LTYPE_CONTROL,
+                    static_cast<std::uint16_t>(version), object.handle, source.offset,
+                    source.ordinal, static_cast<std::uint8_t>(source.offsetSpace), DRW::DwgLtypeByBlockHandle, static_cast<std::uint32_t>(proof.nextOffset)};
+              }
+            }
+          } catch (...) {
+            m_physicalSourceEvidence.reset();
+            m_physicalSourceFailed = true;
+          }
+        }
+      }
       const bool legacyControlSelected = (version == DRW::AC1012 || version == DRW::AC1014)
           && tableSink && tableSink->wantsVerifiedTableCandidate(object.handle)
           && ((descriptor.controlType == DRW::DwgLTypeControlObjectType
@@ -8804,19 +8845,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           dwg_ac1024_ltype_control_wire::Proof ac1024Proof;
           bool frameValid = false;
           if (ac1024LtypeSelected) {
-            const std::array<std::uint32_t, 3> expectedSlots{{
-                DRW::DwgLtypeContinuousHandle, DRW::DwgLtypeByLayerHandle,
-                DRW::DwgLtypeByBlockHandle}};
-            frameValid = source.offset == object.loc && object.handle == DRW::DwgLtypeControlHandle
-                && control.handle == object.handle && control.reactorCount() == 0
-                && control.extensionDictionaryFlag() == 0u && control.xDictHandle == DRW::NoHandle
-                && control.orderedHandleSlots.size() == expectedSlots.size()
-                && std::equal(control.orderedHandleSlots.begin(), control.orderedHandleSlots.end(),
-                              expectedSlots.begin())
-                && dwg_ac1024_ltype_control_wire::inspect(*dbuf, version, object.loc, ac1024Proof);
-            const auto following = ObjectMap.find(DRW::DwgLtypeByBlockHandle);
-            frameValid = frameValid && following != ObjectMap.end()
-                && following->second.loc == ac1024Proof.nextOffset;
+            frameValid = verifyAc1024LtypeControl(ac1024Proof);
           } else {
             frameValid = frame.readAt(probe, version, object.loc);
           }
@@ -14375,6 +14404,32 @@ void dwgReader::deliverVerifiedXRecord(DRW_Interface& target) noexcept {
         candidate.ordinal,candidate.space,candidate.frame);
     sink->verifiedXRecord(ticket);
   }
+}
+
+void dwgReader::deliverPhysicalSourceEvidence() noexcept {
+  if (!m_physicalSourceSink || !m_physicalSourceEvidence || m_physicalSourceFailed
+      || m_objectParseFailures != 0u || m_entityParseFailures != 0u
+      || m_dwgFrameCoverageIntegrityViolation
+      || m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::FinalizedComplete) return;
+  const auto& evidence = *m_physicalSourceEvidence;
+  const auto index = m_dwgSourceFrameIndexes.find(evidence.handle);
+  if (index == m_dwgSourceFrameIndexes.end() || index->second >= m_dwgSourceFrameLedger.size()) return;
+  const auto& entry = m_dwgSourceFrameLedger[index->second];
+  if (entry.m_sourceOffset != evidence.offset || entry.m_sourceMapOrdinal != evidence.ordinal
+      || static_cast<std::uint8_t>(entry.m_sourceOffsetSpace) != evidence.offsetSpace
+      || entry.m_disposition != DRW_DwgFrameDisposition::Published || entry.m_publicationCount != 1u)
+    return;
+  const auto relatedIndex = m_dwgSourceFrameIndexes.find(evidence.relatedHandle);
+  if (relatedIndex == m_dwgSourceFrameIndexes.end()
+      || relatedIndex->second >= m_dwgSourceFrameLedger.size()) return;
+  const auto& related = m_dwgSourceFrameLedger[relatedIndex->second];
+  if (related.m_sourceOffset != evidence.relatedOffset
+      || static_cast<std::uint8_t>(related.m_sourceOffsetSpace) != evidence.offsetSpace
+      || related.m_disposition != DRW_DwgFrameDisposition::Published
+      || related.m_publicationCount != 1u) return;
+  try { m_physicalSourceSink->addDwgPhysicalSourceEvidence(evidence); } catch (...) {}
+  m_physicalSourceEvidence.reset();
+  m_physicalSourceSink = nullptr;
 }
 
 void dwgReader::deliverVerifiedTableCandidates(DRW_Interface& target) noexcept {

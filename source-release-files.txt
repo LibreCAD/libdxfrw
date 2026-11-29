@@ -394,6 +394,7 @@ src/drw_classes.cpp
 src/drw_classes.h
 src/drw_datastorage.cpp
 src/drw_datastorage.h
+src/drw_dwg_physical_source.h
 src/drw_dxf_capabilities.h
 src/drw_dxf_extrusion.h
 src/drw_entities.cpp
@@ -720,6 +721,9 @@ tests/dwg_modern_header_section_size_tests.cpp
 tests/dwg_modern_repeated_header_tests.cpp
 tests/dwg_mtext_rotation_direction_tests.cpp
 tests/dwg_object_vectors_tests.cpp
+tests/dwg_physical_source_consumer.cpp
+tests/dwg_physical_source_file_retry.cmake
+tests/dwg_physical_source_file_retry.cpp
 tests/dwg_plotstyle_nod_admission_tests.cpp
 tests/dwg_pointcloudex_cropped_fields_tests.cpp
 tests/dwg_polyline_1018_1024_membership_tests.cpp
@@ -1421,6 +1425,7 @@ tools/research/legacy_layout_projection_probe.cpp
 tools/research/librecad3-point-layer-merge-2026-11-27.patch
 tools/research/make_legacy_layout_projection_diagnostic.py
 tools/research/mutate_ac1024_header_suffix_traced.py
+tools/research/mutate_ac1024_ltype_control_slots.py
 tools/research/objectarx_witness.lsp
 tools/research/objectarx_witness_scan.py
 tools/research/p4_forum_ltype_oda_compare.py

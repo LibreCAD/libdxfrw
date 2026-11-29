@@ -747,8 +747,18 @@ add_test(NAME libdxfrw_dwg_dictionary_cloning_source
 set_tests_properties(libdxfrw_dwg_dictionary_cloning_source PROPERTIES
     LABELS "fast;dwg;dictionary;source;fixture" TIMEOUT 30)
 
+# Invoked by the scratch whole-file mutation harness; no binary fixtures.
+add_executable(libdxfrw_dwg_physical_source_file_retry
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_file_retry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_consumer.cpp)
+target_compile_features(libdxfrw_dwg_physical_source_file_retry PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_physical_source_file_retry PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_physical_source_file_retry PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_physical_source_file_retry PRIVATE dxfrw)
+
 add_executable(libdxfrw_dwg_ac1024_layer_binding_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_layer_binding_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_consumer.cpp
     ${_libdxfrw_test_adapter_source})
 target_compile_features(libdxfrw_dwg_ac1024_layer_binding_tests PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_ac1024_layer_binding_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
@@ -7657,6 +7667,16 @@ set_tests_properties(libdxfrw_dimassoc_duplicate_dxf PROPERTIES LABELS "dxf;fast
 
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
+    add_test(NAME libdxfrw_dwg_physical_source_file_retry
+        COMMAND ${CMAKE_COMMAND}
+            "-DGENERATOR=$<TARGET_FILE:libdxfrw_dwg_ac1024_layer_binding_tests>"
+            "-DRETRY=$<TARGET_FILE:libdxfrw_dwg_physical_source_file_retry>"
+            "-DMUTATOR=${CMAKE_SOURCE_DIR}/tools/research/mutate_ac1024_ltype_control_slots.py"
+            "-DPYTHON=${Python3_EXECUTABLE}"
+            "-DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/physical-source-file-retry-scratch"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_file_retry.cmake)
+    set_tests_properties(libdxfrw_dwg_physical_source_file_retry PROPERTIES
+        LABELS "dwg;fast;generated;source;transaction" TIMEOUT 30)
     add_test(NAME libdxfrw_legacy_dictionary_wire_audit
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/research/test_legacy_dwg_dictionary_wire.py)
     set_tests_properties(libdxfrw_legacy_dictionary_wire_audit PROPERTIES
