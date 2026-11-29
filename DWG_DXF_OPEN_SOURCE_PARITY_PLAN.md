@@ -15,8 +15,8 @@ advisory, and excluded. Completed slice history and validation remain in
 `docs/research/` and Git history.
 
 The current test-inclusive implementation digest is
-`b6806f6359c37bc1be6f43227e489919812c3a35140e3fbb831fb4bb68625ea3`
-(787 inputs, calculated in a clean tracked checkout after the underlay reactor corruption controls). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
+`5e9c40c647b028c2b12e312dc57a3163621d0e34447f287e2b1096ee4584cf12`
+(787 inputs, calculated in a clean tracked checkout after the underlay reactor XDATA boundary control). The [repaired fast and focused native CI](docs/research/p8-codec-ci-81c85b891-2026-11-28.json)
 passed on an earlier digest; current-head checks and source release remain
 separate. The source-release inventory now includes 1,526 tracked files;
 current CI must verify the refreshed inventory and digest. After registering a

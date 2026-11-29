@@ -40,5 +40,10 @@
   "currentProducerDisposition": {
     "consumerCommit": "08216413",
     "observation": "The ODA-produced AC1024 source imports with one underlay, one definition and three MATERIAL records. The current consumer refuses DXF output and retains an existing sentinel destination; the first triggering guard remains unisolated. Log SHA-256 b86345e8ab0c8439f28fa2ac745b2b303eca874d1c72f29130da4270afc49c2d."
+  },
+  "xdataBoundaryFollowup": {
+    "commit": "7441a543b",
+    "validation": "A physical duplicate reactor group injected after XDATA is rejected in all 12 generated cells, with destination-preserving failure and corrected retry. Valid XDATA remains accepted. Log SHA-256 835c98e1795db0667c83b9538df0360c1015421731aaa68c0f1b250b8739c82c.",
+    "implementationDigestSha256": "5e9c40c647b028c2b12e312dc57a3163621d0e34447f287e2b1096ee4584cf12"
   }
 }
