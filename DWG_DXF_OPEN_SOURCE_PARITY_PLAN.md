@@ -49,11 +49,16 @@ below is still open, and its linked evidence defines the present boundary.
    replay. The [delivery consistency corrections](docs/research/p8d-librecad-material-explicit-aci-consistency-2026-11-28.json)
    are required: automatic and explicit replay reject typed/physical color
    conflicts with destination preservation. [Corrected explicit retries](docs/research/p8d-librecad-material-explicit-retry-output-2026-11-28.json)
-   also pass independent field and dictionary-ownership readback.
-   The [current consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
+   also pass independent field and dictionary-ownership readback. The
+   [non-simple and block color guard](docs/research/p8d-librecad-material-nonsimple-color-guard-2026-11-28.json)
+   closes explicit-replay bypasses by refusing unverified true colors; qualify
+   those profiles before admitting even matching inputs.
+   The [earlier consumer and codec native macOS save/reopen](docs/research/p8d-librecad-native-material-current-pair-2026-11-28.json)
    preserves generated AC1024 LINEs, their MATERIAL ownership and explicit
    conflicting or omitted BYLAYER fallbacks (the latter is canonicalized to
-   explicit 256). Qualify edits, producer profiles and other platforms separately. For palette-coincident RGB, distinguish
+   explicit 256). Recheck affected native profiles against the later consumer
+   guard, then qualify edits, producer profiles and other platforms separately.
+   For palette-coincident RGB, distinguish
    retained true color from an intentional same-RGB indexed-color edit before
    widening the current guard; keep contextual ACI 7 without true color guarded.
    Address other entities, escaped/non-ASCII text, and producer bodies with
