@@ -106,6 +106,7 @@ EXTRA_PATCHES = {
         "freecad-p8-block-dimension-refusal-2026-11-28.patch",
         "freecad-p8-translation-dimension-instances-2026-11-28.patch",
         "freecad-p8-dimension-source-diagnostics-2026-11-28.patch",
+        "freecad-p8-text-source-diagnostics-2026-11-28.patch",
     ),
 }
 

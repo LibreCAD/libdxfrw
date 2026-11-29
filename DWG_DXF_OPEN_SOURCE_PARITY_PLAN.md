@@ -210,7 +210,9 @@ below is still open, and its linked evidence defines the present boundary.
    and allows annotation-only blocks to expand in both import modes. Rotation,
    scaling, reflection, other dimension semantics and producer evidence remain
    open; unsupported transforms are reported. The [62nd patch](docs/research/p8-freecad-dimension-source-diagnostics-2026-11-28.json)
-   binds selected delayed loss reports to the source DIMENSION handle. Qualify
+   binds selected delayed loss reports to the source DIMENSION handle; the
+   [63rd patch](docs/research/p8-freecad-text-source-diagnostics-2026-11-28.json)
+   does the same for selected deferred TEXT transform reports. Qualify
    the current candidate on
    real Draft GUI; the [62-patch Linux run](https://github.com/dxli/libdxfrw/actions/runs/46213855338)
    and [61-patch Windows run](https://github.com/dxli/libdxfrw/actions/runs/46213651857)
