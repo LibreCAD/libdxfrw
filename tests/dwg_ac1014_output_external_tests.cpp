@@ -370,6 +370,48 @@ public:
         return true;
     }
 
+    static bool legacyRootTableStyleSource(const dx_data& data) {
+        const auto found = data.m_standardDwgObjectFrames.find({data.importGeneration, 0x0au});
+        if (found == data.m_standardDwgObjectFrames.end()) return false;
+        const auto& frame = found->second;
+        const auto* model = dynamic_cast<const DRW_Dictionary*>(frame.typedBaseline.get());
+        const auto extension = data.sourceVersion == DRW::AC1012 ? 0xc9u : 0xcbu;
+        if (!model || frame.generation != data.importGeneration || !frame.payloadMatched
+            || !frame.sourceProfileBound || !frame.hasNoObservedTextDecodeIssues()
+            || model->parentHandle != 0u || model->xDictHandle != extension
+            || model->m_entries.size() != 19u) return false;
+        std::set<std::string> names;
+        std::set<std::uint32_t> handles;
+        bool selected = false, variable = false;
+        for (const auto& entry : model->m_entries) {
+            if (!names.insert(entry.m_name).second || !handles.insert(entry.m_handle).second) return false;
+            if (entry.m_name == "ACAD_TABLESTYLE") selected = entry.m_handle == 0x15u;
+            if (entry.m_name == "ACDBVARIABLEDICTIONARY") variable = entry.m_handle == 0x87u;
+        }
+        if (!selected || !variable) return false;
+        const auto app = [&data](std::uint32_t handle, const std::string& name) noexcept {
+            return handle == 0x2au && name == "ACAD" && unchangedAppId(data, handle, name);
+        };
+        const auto page = [](std::uint16_t be, std::uint16_t le) noexcept {
+            return be == 45u && le == 0x2d00u;
+        };
+        const auto check = [&](const DRW_UnsupportedObject& raw, std::uint32_t expected) {
+            return dx_legacy_dwg_wire::observeDictionaryEed(raw, *model, true, app, page,
+                false, DRW::DwgEedLayerByteOrder::LegacyLittleEndian,
+                dx_legacy_dwg_wire::NoLayerSource{}, {expected, 0u});
+        };
+        if (!check(frame.raw, extension) || check(frame.raw, 0u)) return false;
+        for (std::size_t size = 0; size < frame.raw.m_rawBytes.size(); ++size) {
+            auto damaged = frame.raw;
+            damaged.m_rawBytes.resize(size);
+            damaged.m_objectSize = static_cast<std::uint32_t>(size);
+            if (check(damaged, extension) || !check(frame.raw, extension)) return false;
+        }
+        return legacyRoundtripExtension(data, extension, model->handle,
+            data.sourceVersion == DRW::AC1012 ? 0xcau : 0xccu,
+            "ACDBVARIABLEDICTIONARY", "AcDbVariableDictionary");
+    }
+
     // Only selected ODA-produced source frames, not an output qualification.
     static bool legacyTableStyleDictionarySource(const dx_data& data) {
         const auto found = data.m_standardDwgObjectFrames.find({data.importGeneration, 0x15u});
@@ -2122,12 +2164,14 @@ bool legacyTableStyleDictionarySource(const std::string& input) {
     LegacyStyleJoinAdapter reader(data, version);
     if (!reader.fileImport(input, &data, false)
         || !reader.joined()
+        || !DxIfaceStandardDwgCaptureTestAccess::legacyRootTableStyleSource(data)
         || !DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(data)
         || !strictOutputRefuses(reader, data)) return false;
     dx_data withoutResource;
     LegacyStyleJoinAdapter ordinary(withoutResource, version, false);
     return ordinary.fileImport(input, &withoutResource, false)
         && ordinary.joined()
+        && DxIfaceStandardDwgCaptureTestAccess::legacyRootTableStyleSource(withoutResource)
         && DxIfaceStandardDwgCaptureTestAccess::legacyTableStyleDictionarySource(withoutResource);
 }
 
