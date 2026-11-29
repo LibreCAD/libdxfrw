@@ -127,14 +127,23 @@ bool legacyGenerated(const char* path=nullptr,bool r13=false){
     const std::uint64_t begins[]{88u,1802u,3556u},ends[]{1802u,3556u,5286u};
     for(std::size_t i=0;i<3u;++i)if(r.styles[i].startBit!=begins[i]||r.styles[i].endBit!=ends[i]
         ||r.styles[i].textStyle.target!=0x29u)return false;
+    const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r);
+    if(!decoded||decoded->m_cellStyles.size()!=3u||r.handle!=o.self){
+        std::cerr<<"legacy candidate typed decode failed\n";return false;
+    }
     const auto original=raw.m_rawBytes;
     for(std::size_t n=0;n<original.size();++n){raw.m_rawBytes.assign(original.begin(),original.begin()+n);
-        raw.m_objectSize=static_cast<std::uint32_t>(n);r.handle=1u;if(inspect(r)||!clear(r))return false;}
+        raw.m_objectSize=static_cast<std::uint32_t>(n);r.handle=1u;if(inspect(r)||!clear(r))return false;
+        r.handle=1u;if(DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r)||!clear(r))return false;}
     raw=build(o);o.xdictRole=4u;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
     o.xdictRole=3u;o.xdict=true;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
     o.xdict=false;o.lateBorder=true;raw=build(o);r.handle=1u;if(inspect(r)||!clear(r))return false;
     o.lateBorder=false;
-    const auto rejected=[&](const Options& change){raw=build(change);r.handle=1u;return !inspect(r)&&clear(r);};
+    const auto rejected=[&](const Options& change){raw=build(change);r.handle=1u;
+        if(inspect(r)||!clear(r))return false;
+        r.handle=1u;const auto bad=DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r);
+        if(bad||!clear(r))std::cerr<<"legacy bad decode accepted\n";
+        return !bad&&clear(r);};
     auto bad=o;bad.ownerRole=5u;if(!rejected(bad))return false;
     bad=o;bad.reactorRole=5u;if(!rejected(bad))return false;
     bad=o;bad.textRole=4u;if(!rejected(bad))return false;
@@ -142,6 +151,10 @@ bool legacyGenerated(const char* path=nullptr,bool r13=false){
     bad=o;bad.adjustment=-1;if(!rejected(bad))return false;
     bad=o;bad.adjustment=1;if(!rejected(bad))return false;
     bad=o;bad.badPadding=true;if(!rejected(bad))return false;
+    raw=build(o);raw.m_className="Other";r.handle=1u;
+    if(DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r)||!clear(r))return false;
+    raw=build(o);++raw.m_objectSize;r.handle=1u;
+    if(DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r)||!clear(r))return false;
     raw=build(o);if(!inspect(r))return false;
     model.m_cellStyles[1].m_contentFormat.m_textHeight=4.5;
     if(inspect(r)||!clear(r))return false;
@@ -150,6 +163,16 @@ bool legacyGenerated(const char* path=nullptr,bool r13=false){
     raw.m_xDictFlag=0u;if(!inspect(r))return false;
     raw.m_xDictFlag=1u;if(inspect(r)||!clear(r))return false;
     raw=build(o);if(!inspect(r))return false;
+    fault::active=true;fault::count=0;
+    const auto initial=DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r);
+    fault::active=false;const auto allocations=fault::count;
+    if(!initial||allocations<4u)return false;
+    for(const auto i:{std::size_t{0},std::size_t{1},std::size_t{2},allocations/4u,
+                      allocations/2u,3u*allocations/4u,allocations-1u}){
+        fault::left=static_cast<long>(i);r.handle=1u;
+        const auto failed=DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r);fault::left=-1;
+        if(failed||!clear(r)||!DwgCellStyleMapAc1018Candidate::decodeLegacy(raw,r)){
+            std::cerr<<"legacy decode allocation fault index="<<i<<" total="<<allocations<<" success="<<static_cast<bool>(failed)<<'\n';return false;}}
     if(DwgCellStyleMapAc1018Candidate::inspect(raw,model,r)||!clear(r))return false;
     const bool wrongVersion=r13 ? DwgCellStyleMapAc1018Candidate::inspectAc1014(raw,model,r)
         : DwgCellStyleMapAc1018Candidate::inspectAc1012(raw,model,r);
@@ -171,8 +194,11 @@ bool legacySource(const char* path,bool r13=false){
     Result result;
     const bool matched=r13 ? DwgCellStyleMapAc1018Candidate::inspectAc1012(capture.raw,typed(o),result)
         : DwgCellStyleMapAc1018Candidate::inspectAc1014(capture.raw,typed(o),result);
-    std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched<<'\n';
-    return matched && result.dataEndBit==5286u && result.handleEndBit==5662u;
+    const auto decoded=DwgCellStyleMapAc1018Candidate::decodeLegacy(capture.raw,result);
+    std::cout<<(r13?"AC1012":"AC1014")<<" actual raw callback matched reconstructed selected fields="<<matched
+             <<" candidateDecoded="<<static_cast<bool>(decoded)<<'\n';
+    return matched && decoded && decoded->m_cellStyles.size()==3u
+        && result.dataEndBit==5286u && result.handleEndBit==5662u;
 }
 bool physical(const char* path){std::ifstream in(path,std::ios::binary);auto raw=build();raw.m_rawBytes.assign(std::istreambuf_iterator<char>(in),{});
     raw.m_objectSize=static_cast<std::uint32_t>(raw.m_rawBytes.size());Result r;

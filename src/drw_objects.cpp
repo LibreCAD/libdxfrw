@@ -2630,7 +2630,11 @@ bool readTableStyleCellStyle(DRW::Version version, dwgBuffer *buf,
         return readBitDoubleWithinBody(buf, version, bodySize, value)
             && std::isfinite(value);
     };
-    const auto readColor = [buf, strBuf, version, bodySize, stringSize](
+    // The separately checked legacy CELLSTYLEMAP backsave profile carries
+    // the later packed CMC form; ordinary legacy objects keep their own form.
+    const DRW::Version colorVersion = legacyCellStyleMap && version < DRW::AC1018
+        ? DRW::AC1018 : version;
+    const auto readColor = [buf, strBuf, colorVersion, bodySize, stringSize](
             int& value, DRW_TableStyleCmcColor& cmc) {
         std::uint32_t parsed = 0;
         std::int32_t rgb = -1;
@@ -2639,7 +2643,7 @@ bool readTableStyleCellStyle(DRW::Version version, dwgBuffer *buf,
         std::uint8_t method = 0, flags = 0;
         std::uint16_t reservedIndex = 0;
         std::uint32_t packedDwgColor = 0u;
-        if (!readCmColorWithinBounds(buf, strBuf ? strBuf : buf, version,
+        if (!readCmColorWithinBounds(buf, strBuf ? strBuf : buf, colorVersion,
                                      bodySize, stringSize, parsed, &rgb,
                                      &name, &bookName, &hasRgb, &method,
                                      &flags, &reservedIndex,
@@ -21964,6 +21968,11 @@ bool DRW_CellStyleMap::finalizeDxf() const noexcept {
 }
 
 bool DRW_CellStyleMap::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    return parseDwgImpl(version, buf, bs, false);
+}
+
+bool DRW_CellStyleMap::parseDwgImpl(DRW::Version version, dwgBuffer *buf,
+                                    std::uint32_t bs, bool legacyCandidate){
     reset();
     const auto fail = [this, buf]() {
         if (buf != nullptr)
@@ -21971,7 +21980,8 @@ bool DRW_CellStyleMap::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
         reset();
         return false;
     };
-    if (buf == nullptr)
+    if (buf == nullptr || (legacyCandidate && version != DRW::AC1012
+                                         && version != DRW::AC1014))
         return fail();
 
     try {
@@ -22038,7 +22048,7 @@ bool DRW_CellStyleMap::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
                 version > DRW::AC1018 ? hBuf : nullptr,
                 bodyEnd, stringEnd,
                 style, &subrecordRanges, handleEndBit,
-                version == DRW::AC1018)) {
+                version == DRW::AC1018 || legacyCandidate)) {
             DRW_DBG("CELLSTYLEMAP cell style parse incomplete\n");
             return fail();
         }

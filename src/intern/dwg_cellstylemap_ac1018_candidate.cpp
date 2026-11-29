@@ -2,6 +2,13 @@
 #include "dwgbuffer.h"
 #include <cmath>
 #include <limits>
+class DwgCellStyleMapCandidateAccess {
+public:
+    static bool parse(DRW_CellStyleMap& model, DRW::Version version,
+                      dwgBuffer& buffer) {
+        return model.parseDwgImpl(version, &buffer, 0u, true);
+    }
+};
 namespace DwgCellStyleMapAc1018Candidate {
 namespace {
 std::uint64_t bit(const dwgBuffer& b) noexcept{return b.getPosition()*8u+b.getBitPos();}
@@ -34,17 +41,21 @@ bool handle(dwgBuffer& b,std::uint8_t role,Ref& out) {
     if(!b.isGood()||h.rawCode!=role||!h.size||!h.ref64||h.ref64>std::numeric_limits<std::uint32_t>::max())return false;
     out.target=static_cast<std::uint32_t>(h.ref64);out.endBit=bit(b);return true;
 }
+bool eligibleRaw(const DRW_UnsupportedObject& raw,DRW::Version version) noexcept {
+    return raw.m_version==version && !raw.m_isEntity && raw.m_isCustomClass
+        && raw.m_hasClassDefinition && !raw.m_hasDataStorage
+        && raw.m_recordName=="CELLSTYLEMAP" && raw.m_className=="AcDbCellStyleMap"
+        && raw.m_objectType>=500 && raw.m_objectType<=std::numeric_limits<std::int16_t>::max()
+        && raw.m_handle && raw.m_handle!=DRW::NoHandle
+        && !raw.m_rawBytes.empty() && raw.m_rawBytes.size()<=4096u
+        && raw.m_objectSize==raw.m_rawBytes.size() && raw.m_bodyBitSize==0u;
+}
 }
 static bool inspectProfile(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result,
                            DRW::Version version) noexcept {
     result={};
     const bool legacy = version == DRW::AC1012 || version == DRW::AC1014;
-    if(raw.m_version!=version||raw.m_isEntity||!raw.m_isCustomClass||!raw.m_hasClassDefinition
-        ||raw.m_hasDataStorage||raw.m_recordName!="CELLSTYLEMAP"||raw.m_className!="AcDbCellStyleMap"
-        ||raw.m_objectType<500||raw.m_objectType>std::numeric_limits<std::int16_t>::max()
-        ||!raw.m_handle||raw.m_handle==DRW::NoHandle||raw.m_rawBytes.empty()||raw.m_rawBytes.size()>4096u
-        ||raw.m_objectSize!=raw.m_rawBytes.size()||raw.m_bodyBitSize!=0u
-        ||typed.tType!=DRW::CELLSTYLEMAP||typed.handle!=raw.m_handle||typed.hasDataStorageBinaryData()
+    if(!eligibleRaw(raw,version)||typed.tType!=DRW::CELLSTYLEMAP||typed.handle!=raw.m_handle||typed.hasDataStorageBinaryData()
         ||!typed.extData.empty()||!typed.appData.empty()||typed.reactorCount()!=1
         ||typed.extensionDictionaryFlag()!=(legacy ? 0u : 1u)||typed.xDictHandle!=0u||typed.reactorHandles.size()!=1u
         ||typed.m_cellStyles.size()!=3u)return false;
@@ -132,5 +143,20 @@ bool inspectAc1014(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& type
 }
 bool inspectAc1012(const DRW_UnsupportedObject& raw,const DRW_CellStyleMap& typed,Result& result) noexcept {
     return inspectProfile(raw,typed,result,DRW::AC1012);
+}
+std::unique_ptr<DRW_CellStyleMap> decodeLegacy(const DRW_UnsupportedObject& raw,
+                                               Result& result) noexcept {
+    result={};
+    if((raw.m_version!=DRW::AC1012 && raw.m_version!=DRW::AC1014)
+        ||!eligibleRaw(raw,raw.m_version))return nullptr;
+    try {
+        auto decoded=std::make_unique<DRW_CellStyleMap>();
+        dwgBuffer buffer(raw.m_rawBytes.data(),raw.m_rawBytes.size(),nullptr);
+        if(!DwgCellStyleMapCandidateAccess::parse(*decoded,raw.m_version,buffer)
+            ||!inspectProfile(raw,*decoded,result,raw.m_version)) {
+            result={};return nullptr;
+        }
+        return decoded;
+    } catch(...) {result={};return nullptr;}
 }
 }

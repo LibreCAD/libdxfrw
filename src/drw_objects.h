@@ -6396,6 +6396,7 @@ private:
 //! Class to handle CELLSTYLEMAP (AcDbCellStyleMap).
 class DRW_CellStyleMap : public DRW_TableEntry {
   SETOBJFRIENDS
+  friend class DwgCellStyleMapCandidateAccess;
 public:
   DRW_CellStyleMap() { reset(); }
   void reset() {
@@ -6443,6 +6444,8 @@ public:
   std::vector<DRW_DwgSubrecordRange> m_subrecordRanges;
 
 private:
+  bool parseDwgImpl(DRW::Version version, dwgBuffer *buf,
+                    std::uint32_t bs, bool legacyCandidate);
   enum class DxfSection : std::uint8_t {
     None,
     Table,
