@@ -19,11 +19,15 @@
     {
       "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A.htm",
       "finding": "The HEADER table gives conflicting BYLAYER/BYBLOCK descriptions for DIMLWD. Do not transpose that dimension-specific table into general entity group-370 semantics without resolution."
+    },
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-Core/files/GUID-969FE4A6-C30D-44DE-AFD4-A81B53F175F6.htm",
+      "finding": "LWDEFAULT is stored in the application registry, not the drawing; its initial value is 25 hundredths of a millimetre."
     }
   ],
   "localObservations": [
     "The LibreCAD candidate has explicit width mappings and BYBLOCK ancestry resolution, including INSERT pen composition. A case-insensitive source search found LWDEFAULT only in dimension-style comments, not an identified header/render path; this search is not proof that every indirect path is absent.",
-    "The selected MATERIAL profile admits canonical nonnegative widths and BYLAYER. BYBLOCK and DEFAULT remain guarded until their contextual rendering, header dependencies, output, fresh readback and native behavior are proved."
+    "The selected MATERIAL profile admits canonical nonnegative widths and BYLAYER. BYBLOCK and DEFAULT remain guarded until contextual rendering, application default-setting behavior, output, fresh readback and native behavior are proved."
   ],
-  "nextDiscriminator": "Use locally generated source pairs with distinct LWDEFAULT values and nested INSERT lineweights; capture original group 370, source HEADER, resolved native display/plot behavior, output and independent readback. Test changed inputs and atomic refusal/retry. Keep DIMLWD authority separate."
+  "nextDiscriminator": "Hold a generated drawing fixed while varying the native application LWDEFAULT setting (for example 25 and 53) and nested INSERT lineweights; record application/build/settings, original group 370, resolved display/plot behavior, output and independent readback. Do not invent a $LWDEFAULT drawing header. Test changed inputs and atomic refusal/retry. Keep DIMLWD authority separate."
 }

@@ -62,8 +62,9 @@ below is still open, and its linked evidence defines the present boundary.
    -1 through retry and repeat save for selected ASCII sources. Qualify binary,
    wider source/output profiles, noncanonical/BYBLOCK widths and block
    true-color separately. The [special-width authority screen](docs/research/p8d-librecad-material-special-lineweight-authority-2026-11-28.json)
-   identifies LWDEFAULT and block inheritance as prerequisites for BYBLOCK and
-   DEFAULT; use distinct defaults and nested INSERTs as discriminating inputs.
+   identifies application-level LWDEFAULT and block inheritance as prerequisites
+   for BYBLOCK and DEFAULT. Hold the drawing fixed while varying application
+   defaults and nested INSERTs; LWDEFAULT is not a drawing-header variable.
    The [appearance-byte slice](docs/research/p8d-librecad-material-appearance-source-bytes-2026-11-28.json)
    binds selected simple-profile ACI, RGB and width spans to the original ASCII
    source. A [native macOS save and fresh-process reopen](docs/research/p8d-librecad-native-material-lineweight-2026-11-28.json)
