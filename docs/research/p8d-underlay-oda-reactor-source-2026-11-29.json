@@ -88,5 +88,13 @@
     "validation": "The system-codec selection passed 876 existing material/underlay assertions (log SHA-256 91db9b64689ca6a17167759e28065568a8982989d4337569b030bda750bbcf7a); the locally generated ODA AC1024 snapshot test passed 44 assertions, including source-state equality, altered diffuse value refusal and retry (log SHA-256 61d4164f9225240c7e9418a0426a5f1e1cf46ed5866ed6394b1e447c12a2dcbc).",
     "limits": "The guard alone does not establish producer semantics or graph closure. The opt-in test exercises source-state binding, not successful full-file export. No DWG/DXF fixture is committed.",
     "bundledCompatibility": "Bundled-codec build and focused underlay case passed 293 assertions; the source-state feature is absent and the existing fallback remains in use. Test log SHA-256 d1ba80a652a3d811277cc0d78f1f4ef948b9d2fe97dfb7afa9bb2401826dcdae."
+  },
+  "defaultMaterialDxfOutputSlice": {
+    "codecCommit": "0540c6607",
+    "scope": "Generated AC1024 and AC1027 default MATERIAL sources are written as a rooted three-member DXF dictionary in ASCII and binary; typed material body fields, owners, reactors, dictionary entries, destination preservation and same-writer retry are checked by fresh libdxfrw readback. This is a selected codec graph, not a full drawing conversion or staged-output observer.",
+    "validation": "Focused regression passed in 5.61 seconds; log SHA-256 9839924aa333570211575925935f611ba100fa14c54c336165b982bfd8165bdb. A separate scratch-only AC1024 output from the local ODA-produced source round-tripped all three modeled bodies through libdxfrw (probe source SHA-256 01d44e17577598887495154883b4295341733c4d804828a7933d1d77aa3e7e1b; log SHA-256 1ee322ed65861ae398fae135a3813a0b7866b209fd0b8e5c37433d3033dabe39).",
+    "independent": "ezdxf 1.4.5 independently found the three dictionary members, owners, reactors, names and selected scalar fields, with zero audit errors or fixes; log SHA-256 1dddecbeabb0688fea6e34a66b76d697e8eb42c8d864354024bab8af2470db8e. The output SHA-256 is 6f551236760ae5a990ef9f2e071a3166ffcea981657461de5cbf60b6b15035f0.",
+    "limits": "The source-material handles were reassigned for the isolated output graph. This does not verify original root/layer references, native rendering, full-file conversion, staged physical spans or general material semantics. No DWG/DXF sample is committed.",
+    "implementationDigestSha256": "a1b1516318be508f3789409ae4cacc4b3d1e9123c52ec15fb54b6346b3371d73"
   }
 }
