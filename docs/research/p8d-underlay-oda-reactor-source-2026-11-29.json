@@ -53,5 +53,13 @@
     "independent": "LibreDWG JSON reports PDF definition 0x30 owned by dictionary 0x2F with reactors 0x2F and 0x31. Layer 0 and Defpoints point to Global MATERIAL 0x21; dictionary 0xE owns the Global, ByLayer and ByBlock materials. JSON SHA-256 58b1950c0aec212d27ebc68c7947de3cbb842550ce27fe750ef5fae4be7bdb72.",
     "diagnostic": "A temporary instrumented build of consumer 08216413 confirms the underlay graph passes its preflight and the first observed refusal is the unresolved LAYER material carrier check; the destination sentinel is preserved. Diagnostic log SHA-256 a97b285b35d0182e794a2192bc92ca5ff8f7465fbe3d1d735b4978bbb2b74303. Instrumentation was removed.",
     "limits": "This isolates one refusal, not all later gates; raw-only MATERIAL contents, source graph closure, HEADER suffix, native rendering and full-file conversion remain unqualified. No sample files are committed."
+  },
+  "materialSourceFollowup": {
+    "codecCandidate": "7cec6f698",
+    "source": "Minimal ODA-generated AC1024 DWG identified in minimalSourceFollowup.",
+    "observation": "The current codec reports complete DWG semantic fields for Global 0x21, ByLayer 0x20 and ByBlock 0x1F, each with owner/reactor 0xE and a retained 550-bit raw body. The codec callback probe and LibreDWG peer agree on identities and selected semantic values; the specific AutoCAD-2016 default-body replay predicate remains false. Probe source SHA-256 050ab81f56eed8de30468a2ec0b29153693a20fdc0a10fc5f71ceb59094d575a; log SHA-256 787a8baa6978065dd76857905e002df2fdf6e844c78b750347d38b33aa948307.",
+    "consumerGap": "LC_DwgAdvancedMetadata::addMaterial currently keeps name, description, common references and raw body but not the decoded semantic fields; materialFromMetadata reconstructs that summary and setDwgRawData clears the codec semantic-complete marker. Existing material carrier preflight requires separate, verified graph and output evidence.",
+    "next": "Add a bounded, immutable and codec-compatible capture of complete typed DWG material state without enabling replay. Bind it to physical source frames and dictionary/owner/reactor/layer references; then reuse shared material field and staged graph checks for an exact selected output profile with atomic refusal and retry. Do not equate a paired DXF or equal defaults with complete native semantics.",
+    "limits": "The local ODA source and LibreDWG peer are not independent native producer/rendering evidence; no support claim is promoted."
   }
 }
