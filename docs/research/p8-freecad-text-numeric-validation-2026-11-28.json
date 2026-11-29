@@ -14,14 +14,16 @@
   "validation": {
     "baseline": "The new scratch-authored malformed-position, malformed-height, repeated-height and malformed-rotation controls all reach fake Draft in both import modes on the preceding candidate, so the new test fails in each mode.",
     "baselineLogSha256": "8bef3fda1e83954c693a526a20db6b795ca471e7a8a1f1cc68a4e00a34e5d910",
-    "after": "The rebuilt macOS ARM64 headless importer rejects all four bad texts, reports their loss, and imports subsequent valid TEXT and repeated-group-50 MTEXT in both modes. Six adjacent overflow, height, OCS, shear and array controls also pass: seven tests with no failures or skips.",
+    "after": "The rebuilt macOS ARM64 headless importer rejects all four bad texts, reports their loss, and imports subsequent valid TEXT and a synthetic repeated-group-50 MTEXT in both modes. Six adjacent overflow, height, OCS, shear and array controls also pass: seven tests with no failures or skips.",
     "afterLogSha256": "9eab376b749e22205a19cf0781d48f307d95c0bd8f753485588cdec14b5ea601",
     "importModuleSha256": "1692187a3dbf3f438e8bf4bcb5a6929a89f05a6fd50fc4ec99c0e04877fc2397",
-    "patchReplay": "All 58 patches replay on the pinned source archive and match all five candidate files; three patch-replay unit tests pass."
+    "patchReplay": "All 58 patches replay on the pinned source archive and match all five candidate files; three patch-replay unit tests pass.",
+    "macosSelected": "All 60 selected headless tests pass with zero failures or skips, including annotation-budget and nested-geometry controls. Log SHA-256 4b47f90e3fb32839252d5b48a6b0859c56f158aed7e2c06d1072da67619ea6fa.",
+    "linuxCandidateRun": "https://github.com/dxli/libdxfrw/actions/runs/46211867893 was dispatched against the 58-patch candidate; result pending."
   },
   "limits": [
     "This validates selected numeric input only. MTEXT column and direction semantics, other text fields, native Draft rendering and producer-authored files remain open.",
-    "The running Linux and Windows headless jobs apply the earlier 57-patch candidate. Requalify this changed candidate before promotion.",
+    "The earlier Linux and Windows run applies the 57-patch candidate. The changed candidate's Linux run is pending and Windows has not yet run; requalify before promotion.",
     "No generated DWG or DXF fixture was committed."
   ]
 }

@@ -194,8 +194,9 @@ below is still open, and its linked evidence defines the present boundary.
    refuses non-finite transformed TEXT positions, axes and heights before Draft
    construction and checks later-text recovery in both modes. The [58th patch](docs/research/p8-freecad-text-numeric-validation-2026-11-28.json)
    also rejects malformed or repeated selected text numbers, while preserving
-   repeated MTEXT group-50 input. Requalify this changed candidate on Linux,
-   Windows and real Draft GUI. Extend annotation
+   repeated MTEXT group-50 input. Its 60 selected macOS headless tests pass; a
+   current Linux run is pending. Requalify the changed candidate on Windows and
+   real Draft GUI. Extend annotation
    preflight, qualify kernel extremes and producer behavior,
    and account for conservative refusals. Recheck source diagnostics, array
    atomicity and finite transforms as the profile expands. Do not infer safety
