@@ -19,10 +19,11 @@
     "newHead": "fd24aac0",
     "finding": "The rational SPLINE test keeps its input stream open when rewriting and deleting the file; the failed-output retry test keeps its destination input stream open while the writer tries to replace it.",
     "change": "Close those streams before the rewrite and retry; preserve the original weight, failure, destination and readback assertions.",
-    "localValidation": "Both affected tests pass on macOS ARM64 using the rebuilt consumer test target. New Windows CI is pending."
+    "localValidation": "Both affected tests pass on macOS ARM64 using the rebuilt consumer test target.",
+    "windowsValidation": "Hosted BuildWindows job https://github.com/LibreCAD/LibreCAD_3/actions/runs/46211222017/job/141185147833 passed at head fd24aac0. Its log explicitly records RationalSplineKeepsWeightsOnSave and InvalidSplineWeightsPreserveDestinationAndAllowRetry as passing. Log SHA-256 3254e8d237262d11c694fb6bb5351e628afe66f7eef6271d614bc19252ba5d50. BuildWindowsPersistence also passed."
   },
   "limits": [
-    "These are targeted test-harness changes, not production format changes. PR 461 Windows build passed; PR 462 Windows build remains in progress. Wider Windows qualification is separate.",
+    "These are targeted test-harness changes, not production format changes. Both PR 461 and 462 Windows builds passed. Wider Windows qualification is separate.",
     "PRs 461 and 462 still depend on PR 460 as documented by the plan."
   ]
 }
