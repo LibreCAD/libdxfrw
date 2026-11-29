@@ -8,6 +8,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -173,6 +174,7 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
         if (mode == 22) reactors.front().reactors.push_back(reactors.front().reactors.back());
         if (mode == 23) reactors.front().reactors.front() = 0;
         if (mode == 24) reactors.push_back(reactors.front());
+        if (mode == 27) std::swap(reactors.front().reactors[0], reactors.front().reactors[1]);
         if (mode == 25) {
             std::string changed(view.bytes);
             const auto offset = changed.find("{ACAD_REACTORS");
@@ -181,12 +183,37 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
             auto altered = view; altered.bytes = changed;
             return writer.inspectDxfUnderlayOutputDefinitionReactors(altered, reactors);
         }
+        if (mode == 26 || mode == 28) {
+            std::string changed(view.bytes);
+            const auto observerProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+            dx_raster_output::Cursor cursor(changed, binary, observerProfile);
+            dx_raster_output::Token token;
+            bool inReactors = false, mutated = false;
+            while (!cursor.done()) {
+                const auto start = cursor.position();
+                if (!cursor.next(token)) return false;
+                if (token.code == 102 && token.text == "{ACAD_REACTORS") inReactors = true;
+                else if (inReactors && token.code == 330 && !token.text.empty()) {
+                    if (mode == 28) changed.insert(cursor.position(), changed.substr(start, cursor.position() - start));
+                    else {
+                        const auto offset = static_cast<std::size_t>(token.text.data() - changed.data());
+                        changed[offset] = changed[offset] == 'A' ? 'B' : 'A';
+                    }
+                    mutated = true;
+                    break;
+                }
+            }
+            if (!mutated) return false;
+            auto altered = view; altered.bytes = changed;
+            return writer.inspectDxfUnderlayOutputDefinitionReactors(altered, reactors);
+        }
         return writer.inspectDxfUnderlayOutputDefinitionReactors(view, reactors);
     })) return false;
     if (!writer.write(&adapter, version, binary) || !adapter.ok) {
         std::cerr << "baseline failed, binary=" << binary << '\n'; return false;
     }
-    for (mode = 1; mode <= 25; ++mode) {
+    for (mode = 1; mode <= 28; ++mode) {
         { std::ofstream f(path, std::ios::binary | std::ios::trunc); f << "sentinel"; }
         if (writer.write(&adapter, version, binary) || read(path) != "sentinel") {
             std::cerr << "refusal failed, binary=" << binary << " mode=" << mode << '\n'; return false;
