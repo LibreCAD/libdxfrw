@@ -96,5 +96,13 @@
     "independent": "ezdxf 1.4.5 independently found the three dictionary members, owners, reactors, names and selected scalar fields, with zero audit errors or fixes; log SHA-256 1dddecbeabb0688fea6e34a66b76d697e8eb42c8d864354024bab8af2470db8e. The output SHA-256 is 6f551236760ae5a990ef9f2e071a3166ffcea981657461de5cbf60b6b15035f0.",
     "limits": "The source-material handles were reassigned for the isolated output graph. This does not verify original root/layer references, native rendering, full-file conversion, staged physical spans or general material semantics. No DWG/DXF sample is committed.",
     "implementationDigestSha256": "a1b1516318be508f3789409ae4cacc4b3d1e9123c52ec15fb54b6346b3371d73"
+  },
+  "defaultMaterialStagedOutputSlice": {
+    "codecCommit": "304a2cea2",
+    "scope": "Reuse a single canonical material-field collector in the CLI and a new bounded staged inspector. For three same-version AC1024/AC1027 default DWG material models, inspect exact staged group sequence, values, remapped identities, owner and one reactor per record. The caller must separately bind source, root and dictionary graph, and referenced layers.",
+    "validation": "Generated AC1024/AC1027 controls cover ASCII/Binary and both classifier profiles, selected typed state, owner/reactor links and dictionary readback. Wrong expected value, missing reactor, changed owner, duplicated expectation, duplicated/changed physical field and wrong version all preserve the destination before same-writer retry; a finalization failure is also checked. The focused pair passed; log SHA-256 c5627b158a4fcfff277df1c20dba86caeb59f2a0c77e90a534e5a04c81edffcf. Existing material-normal role controls passed, log SHA-256 12093ebea330dd048bd8dc952a610b0b421f032a36a7ac58802c89c95f5ed252.",
+    "producerControl": "The isolated ODA-sourced AC1024 graph also passed the staged inspector and fresh modeled-body readback; log SHA-256 556f28c0687a2fa91647bc093224fd3f1c52773334b12d370bc189b42c1556eb. The emitted output matches the separately ezdxf-audited file from defaultMaterialDxfOutputSlice.",
+    "limits": "This verifies selected emitted material records, not exclusion of unrelated records, original graph closure, native semantics or whole-file conversion. No sample files are committed.",
+    "implementationDigestSha256": "359e708771d29c993b3272efc13c5eea21f29280c9cbfb1b4444aaf321c2ceb5"
   }
 }
