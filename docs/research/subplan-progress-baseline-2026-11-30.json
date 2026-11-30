@@ -13,12 +13,12 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline four broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline five broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
       "remaining": [
-        "C0.1",
+        "C0.1.remaining",
         "C0.2.remaining",
         "C0.3",
         "C0.4",
@@ -93,6 +93,13 @@
           ],
           "priorImplementationCommits": [
             "13152d5d9"
+          ]
+        },
+        {
+          "id": "C0.1.container-review",
+          "scope": "Compare and hash-bind four DWG container/header helper files against the pinned LibreCAD target; record behavior differences and unresolved qualification.",
+          "evidence": [
+            "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json"
           ]
         }
       ]
@@ -233,6 +240,13 @@
       "replacementRemaining": "R1.2.remaining",
       "replacementCompleted": "R1.2.range",
       "reason": "Record a verified implementation slice separately from its uncompleted residual scope; the retired parent is not counted."
+    },
+    {
+      "type": "split",
+      "retired": "C0.1",
+      "replacementRemaining": "C0.1.remaining",
+      "replacementCompleted": "C0.1.container-review",
+      "reason": "The four helper reviews are complete; the residual retains all other source, adaptation, feature and consumer-route reconciliation."
     }
   ]
 }
