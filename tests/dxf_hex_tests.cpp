@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "intern/dxf_hex.h"
+
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <string>
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L
+#include <charconv>
+#include <system_error>
+#include <sstream>
+#include "drw_header.h"
+#include "intern/dxfreader.h"
+#define LIBDXFRW_TEST_HAS_CHARCONV 1
+#endif
+
+namespace {
+template <typename UInt>
+bool expect(const std::string& text, bool valid, UInt expected) {
+    const UInt sentinel = static_cast<UInt>(37);
+    UInt actual = sentinel;
+    const bool success = DxfHex::parse(text.data(), text.data() + text.size(), actual);
+    if (success != valid || actual != (valid ? expected : sentinel)) {
+        std::cerr << "hex parse mismatch: input size=" << text.size() << '\n';
+        return false;
+    }
+    return true;
+}
+
+#ifdef LIBDXFRW_TEST_HAS_CHARCONV
+template <typename UInt>
+bool compare(const std::string& text) {
+    const UInt sentinel = static_cast<UInt>(37);
+    UInt actual = sentinel;
+    UInt reference = sentinel;
+    const char* first = text.data();
+    const char* last = first + text.size();
+    const auto parsed = std::from_chars(first, last, reference, 16);
+    const bool expected = parsed.ec == std::errc{} && parsed.ptr == last;
+    const bool success = DxfHex::parse(first, last, actual);
+    return success == expected && (expected ? actual == reference : actual == sentinel);
+}
+
+bool checkReader(const std::string& text, bool typed, bool raw,
+                 std::uint32_t expected) {
+    // Group 1 is a text carrier so the reader does not prevalidate it as a
+    // handle before the two independently scoped handle queries below.
+    std::istringstream stream("1\n" + text + "\n");
+    dxfReaderAscii reader(&stream);
+    int code = 0;
+    return reader.readRec(&code) && code == 1 &&
+        reader.isValidHandleString() == typed &&
+        reader.isValidHandleLexeme() == raw &&
+        reader.getHandleString() == (typed ? expected : 0u);
+}
+
+bool checkHeader(const std::string& text, bool valid, std::uint32_t expected) {
+    DRW_Header header;
+    header.addStr("$INTERFEREOBJVS", text, 345);
+    std::uint32_t handle = 77;
+    bool present = false;
+    const bool success = header.getDxfVisualStyleReferenceHandle(
+        "$INTERFEREOBJVS", handle, present);
+    return success == valid && (valid ? present && handle == expected : !present && handle == 0u);
+}
+#endif
+}
+
+int main() {
+    using U32 = std::uint32_t;
+    using U64 = std::uint64_t;
+    if (!expect<U32>("", false, 0) || !expect<U32>("0", true, 0) ||
+        !expect<U32>("aB3", true, 0xAB3u) ||
+        !expect<U32>("FFFFFFFF", true, (std::numeric_limits<U32>::max)()) ||
+        !expect<U32>("100000000", false, 0) ||
+        !expect<U32>("0000000000000000000001", true, 1) ||
+        !expect<U64>("FFFFFFFFFFFFFFFF", true, (std::numeric_limits<U64>::max)()) ||
+        !expect<U64>("10000000000000000", false, 0) ||
+        !expect<U64>("0000000000000000000000000001", true, 1) ||
+        !expect<U64>("+1", false, 0) || !expect<U64>("-1", false, 0) ||
+        !expect<U64>(" 1", false, 0) || !expect<U64>("0x1", false, 0) ||
+        !expect<U64>("1G", false, 0) ||
+        !expect<U64>(std::string("12\0A", 4), false, 0))
+        return 1;
+
+    // The buffer is intentionally not null-terminated at the selected end.
+    const char bounded[] = {'A', '1', 'f', 'G'};
+    U32 value = 0;
+    if (!DxfHex::parse(bounded, bounded + 3, value) || value != 0xA1Fu)
+        return 2;
+
+#ifdef LIBDXFRW_TEST_HAS_CHARCONV
+    // Reader 32-bit projection and raw 64-bit lexeme deliberately use
+    // different width policies. Header target references narrow only after
+    // a complete 64-bit parse and an independent model-width check.
+    if (!checkReader("FFFFFFFF", true, true, 0xFFFFFFFFu) ||
+        !checkReader("100000000", false, true, 0) ||
+        !checkReader("FFFFFFFFFFFFFFFF", false, true, 0) ||
+        !checkReader("00000000000000001", true, false, 1) ||
+        !checkReader("0x1", false, false, 0) ||
+        !checkReader("1G", false, false, 0) ||
+        !checkHeader("FFFFFFFF", true, 0xFFFFFFFFu) ||
+        !checkHeader("100000000", false, 0) ||
+        !checkHeader("00000000000000001", false, 0) ||
+        !checkHeader("0x1", false, 0)) {
+        std::cerr << "DXF reader or HEADER handle policy mismatch\n";
+        return 4;
+    }
+    // Differentially compare complete-token acceptance and successful values;
+    // unlike from_chars, this helper promises not to mutate output on failure.
+    std::uint32_t seed = 0x41D3E5F7u;
+    for (std::size_t size = 0; size <= 32; ++size) {
+        for (unsigned sample = 0; sample < 4000; ++sample) {
+            std::string text(size, '\0');
+            for (char& c : text) {
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                // Mix valid hexadecimal characters with arbitrary bytes.
+                const char* hex = "0123456789abcdefABCDEF";
+                c = (seed & 3u) ? hex[seed % 22u] : static_cast<char>(seed >> 24);
+            }
+            if (!compare<U32>(text) || !compare<U64>(text)) {
+                std::cerr << "hex differential mismatch: size=" << size
+                          << " sample=" << sample << '\n';
+                return 3;
+            }
+        }
+    }
+#endif
+    return 0;
+}

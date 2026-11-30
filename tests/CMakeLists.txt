@@ -7802,3 +7802,21 @@ target_include_directories(libdxfrw_dxf_staged_hatch_graph_tests PRIVATE ${CMAKE
 target_link_libraries(libdxfrw_dxf_staged_hatch_graph_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dxf_staged_hatch_graph COMMAND libdxfrw_dxf_staged_hatch_graph_tests)
 set_tests_properties(libdxfrw_dxf_staged_hatch_graph PROPERTIES LABELS "dxf;fast;hatch;transaction;generated" TIMEOUT 30)
+
+# This private helper deliberately compiles without any C++17 dependency.
+# The C++17 build additionally compares its token contract with from_chars.
+foreach(_dxf_hex_standard IN ITEMS 14 17)
+    add_executable(libdxfrw_dxf_hex_cxx${_dxf_hex_standard}_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/dxf_hex_tests.cpp)
+    set_target_properties(libdxfrw_dxf_hex_cxx${_dxf_hex_standard}_tests PROPERTIES
+        CXX_STANDARD ${_dxf_hex_standard} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(libdxfrw_dxf_hex_cxx${_dxf_hex_standard}_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_compile_options(libdxfrw_dxf_hex_cxx${_dxf_hex_standard}_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    if(_dxf_hex_standard EQUAL 17)
+        target_link_libraries(libdxfrw_dxf_hex_cxx17_tests PRIVATE dxfrw)
+    endif()
+    add_test(NAME libdxfrw_dxf_hex_cxx${_dxf_hex_standard}
+        COMMAND libdxfrw_dxf_hex_cxx${_dxf_hex_standard}_tests)
+    set_tests_properties(libdxfrw_dxf_hex_cxx${_dxf_hex_standard} PROPERTIES
+        LABELS "fast;dxf;numeric;compatibility" TIMEOUT 15)
+endforeach()

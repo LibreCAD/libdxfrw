@@ -26,6 +26,7 @@
 #include "intern/dxfreader.h"
 #include "intern/dxfwriter.h"
 #include "intern/dxfcode.h"
+#include "intern/dxf_hex.h"
 #include "intern/drw_dimvar_migration.h"
 #include "intern/drw_dbg.h"
 #include "intern/dwgbuffer.h"
@@ -223,9 +224,7 @@ bool parseDxfHeaderVisualStyleReferenceValue(const DRW_Variant* value,
     std::uint64_t parsedHandle = 0;
     const char* begin = text.data();
     const char* end = begin + text.size();
-    const std::from_chars_result result =
-        std::from_chars(begin, end, parsedHandle, 16);
-    if (result.ec != std::errc{} || result.ptr != end
+    if (!DxfHex::parse(begin, end, parsedHandle)
         || parsedHandle > (std::numeric_limits<std::uint32_t>::max)())
         return false;
     handle = static_cast<std::uint32_t>(parsedHandle);
@@ -245,9 +244,7 @@ bool unknownHeaderHandleIsNull(int code, const DRW_Variant* value) noexcept {
     std::uint64_t handle = 0;
     const char* begin = text.data();
     const char* end = begin + text.size();
-    const std::from_chars_result result =
-        std::from_chars(begin, end, handle, 16);
-    if (result.ec != std::errc{} || result.ptr != end)
+    if (!DxfHex::parse(begin, end, handle))
         return false;
     return role == DxfHandleRole::Arbitrary || role == DxfHandleRole::Self
         || handle == 0;

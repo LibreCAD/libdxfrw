@@ -13,7 +13,6 @@
 #include <cerrno>
 #include <array>
 #include <algorithm>
-#include <charconv>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -26,6 +25,7 @@
 #include <locale>
 #include "dxfreader.h"
 #include "dxfnumber.h"
+#include "dxf_hex.h"
 #include "dxfcode.h"
 #include "drw_textcodec.h"
 #include "drw_dbg.h"
@@ -38,8 +38,7 @@ bool parseDxfHandle(const std::string &text, std::uint32_t &value) {
         return false;
     const char *begin = text.data();
     const char *end = begin + text.size();
-    const auto result = std::from_chars(begin, end, value, 16);
-    return result.ec == std::errc{} && result.ptr == end;
+    return DxfHex::parse(begin, end, value);
 }
 
 bool parseDxfHandleLexeme(const std::string &text, std::uint64_t &value) {
@@ -50,8 +49,7 @@ bool parseDxfHandleLexeme(const std::string &text, std::uint64_t &value) {
         return false;
     const char *begin = text.data();
     const char *end = begin + text.size();
-    const auto result = std::from_chars(begin, end, value, 16);
-    return result.ec == std::errc{} && result.ptr == end;
+    return DxfHex::parse(begin, end, value);
 }
 
 bool isDxfHexString(const std::string &text) {

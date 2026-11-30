@@ -131,6 +131,7 @@ dist_noinst_HEADERS = \
     intern/dxfblockchildren.h \
     intern/dxfblockdelivery.h \
     intern/dxfblockrecord.h \
+    intern/dxf_hex.h \
     intern/dxfcode.h \
     intern/dxfcompound.h \
     intern/dxfentitiesauth.h \

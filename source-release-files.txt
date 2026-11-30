@@ -508,6 +508,7 @@ src/intern/dx_ac1027_material_wire.h
 src/intern/dx_ac1027_plotstyle_wire.h
 src/intern/dx_raster_dwg_wire.h
 src/intern/dxf_ac1027_bound_layer.h
+src/intern/dxf_hex.h
 src/intern/dxf_raster_output.h
 src/intern/dxf_staged_output.h
 src/intern/dxf_symbol_name_key.h
@@ -778,6 +779,7 @@ tests/dxf_fixture_tests.cpp
 tests/dxf_fourth_corner_tests.cpp
 tests/dxf_hatch_boundary_payload_tests.cpp
 tests/dxf_hatch_pattern_angle_units_tests.cpp
+tests/dxf_hex_tests.cpp
 tests/dxf_layer_color_order_tests.cpp
 tests/dxf_legacy_extrusion_conversion_tests.cpp
 tests/dxf_legacy_extrusion_ezdxf.py
