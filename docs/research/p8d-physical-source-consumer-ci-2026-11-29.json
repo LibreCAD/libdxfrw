@@ -14,5 +14,12 @@
     "The new Ubuntu-hosted workflow has not run; its clean build is estimated at 5\u201315 minutes and has a 30-minute timeout.",
     "The pin is a reachable fork commit until upstream integration; update it at the final integration and rerun.",
     "No fixture is committed or uploaded, no output gate is opened, and no semantic or format support claim is promoted."
-  ]
+  ],
+  "gccRepairFollowup": {
+    "consumerCommit": "85899b3e418428e6dd4191557b569bd1f80a4af5",
+    "codecPinnedCommit": "b41580b922b3517a50baf5798e401e61448fb964",
+    "localResult": "Exact committed codec rebuilt with GCC 16 -O3 -Wall -Wextra -pedantic -Werror, IPO OFF, and separately with AppleClang for the system consumer. Generated source, mutation and same-filter retry harness passed in 2.12 seconds.",
+    "logSha256": "0a6103d0fc9889857a099312cf00bcc82b264f58ca10f505d7785c95c21d61ea",
+    "limits": "The replacement hosted GCC 13 workflow has not yet run; no native semantic or support claim follows."
+  }
 }
