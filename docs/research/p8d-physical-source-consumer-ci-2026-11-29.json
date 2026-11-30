@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "LOCAL_HARNESS_PASS_HOSTED_PENDING",
+  "status": "HOSTED_GENERATED_WITNESS_PASS",
   "consumerCommit": "d3edd08a980004431088fa73ac2a80f242116f77",
   "codecPinnedCommit": "11edd9548f0705834ab01f3c188210f277ab1502",
   "scope": "Dedicated Linux system-codec CI job builds the pinned codec and generator, creates the selected AC1024 source and checksum-resealed slot mutation in a temporary directory, and runs the actual consumer physical-receipt and same-filter retry controls. The separately scoped material gate remains refused for the implicit-BYLAYER generator profile.",
@@ -28,5 +28,15 @@
     "change": "Use the locally validated Release -O0 -DNDEBUG consumer flags and 45-minute timeout; the codec remains -O3 with IPO off and no warning suppression.",
     "localEvidence": "The exact-b415 system consumer was previously built with those consumer flags and passed the generated-source, mutation and retry harness.",
     "limits": "Replacement hosted job is pending; this lane does not establish optimized-consumer qualification."
+  },
+  "hostedPass": {
+    "consumerCommit": "738fd4244568b09e349c5b3ba6b4f8bb1fd9bad2",
+    "codecCommit": "b41580b922b3517a50baf5798e401e61448fb964",
+    "run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46331196153",
+    "job": 141561167475,
+    "result": "success",
+    "total": "24m20s",
+    "consumerBuild": "18m29s",
+    "scope": "Optimized GCC codec and unoptimized system consumer passed generated-source, checksum-resealed mutation and retry. This is not optimized-consumer or LTYPE semantic qualification."
   }
 }
