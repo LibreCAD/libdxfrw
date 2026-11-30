@@ -1361,7 +1361,7 @@ bool proxyEntityHasBits(const dwgBuffer& buffer, std::uint64_t endBit,
                         std::uint64_t count) {
     if (!takeTableCandidateWork()) return false;
     const std::uint64_t current = currentDwgBit(&buffer);
-    return current <= endBit && count <= endBit - current;
+    return dwgSafety::range(current, count, endBit);
 }
 
 bool readProxyEntityOptionalBitLong(dwgBuffer& buffer, std::uint64_t endBit,
@@ -2490,7 +2490,7 @@ std::uint64_t surfaceDwgBit(const dwgBuffer& buffer) {
 bool surfaceDwgHasBits(const dwgBuffer& buffer, std::uint64_t endBit,
                        std::uint64_t count) {
     const std::uint64_t current = surfaceDwgBit(buffer);
-    return current <= endBit && count <= endBit - current;
+    return dwgSafety::range(current, count, endBit);
 }
 
 bool surfaceDwgReadBit(dwgBuffer& buffer, std::uint64_t endBit,

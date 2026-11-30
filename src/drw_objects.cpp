@@ -1129,11 +1129,11 @@ bool dictionaryBitRangeAvailable(const dwgBuffer *buf, DRW::Version version,
 
     const std::uint64_t currentBit = bytePosition * 8 + buf->getBitPos();
     const std::uint64_t totalBits = byteCount * 8;
-    if (currentBit > totalBits || bitCount > totalBits - currentBit)
+    if (!dwgSafety::range(currentBit, bitCount, totalBits))
         return false;
 
     if (version >= DRW::AC1012 && objSize != 0
-        && (currentBit > objSize || bitCount > objSize - currentBit))
+        && !dwgSafety::range(currentBit, bitCount, objSize))
         return false;
     return true;
 }
