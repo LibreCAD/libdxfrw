@@ -27,6 +27,7 @@
 #undef private
 #include "intern/dxfwriter.h"
 #include "intern/dwgreader.h"
+#include "intern/dwgobjectframe.h"
 #include "intern/dwgwriter27.h"
 #include "intern/dwgwriter32.h"
 #include "intern/dwg_fixed_handles.h"
@@ -7677,6 +7678,7 @@ struct FieldFrame {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0};
     std::uint64_t handleStartBit {0};
+    std::uint64_t detachedTailBits {0};
 };
 
 bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
@@ -7699,7 +7701,8 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
                     bool append34BitBodyTail = false,
                     const char* childKeyOverride = nullptr,
                     bool literalUnit12Strings = false,
-                    bool omitUnit12CachedString = false) {
+                    bool omitUnit12CachedString = false,
+                    unsigned detachedTailCase = 0u) {
     constexpr std::uint32_t fieldHandle = 0xA100u;
 
     DRW_TextCodec codec;
@@ -8044,13 +8047,38 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
     object.putBitLong(0); // no reactors
     object.putBit(1u); // no extension dictionary handle
     appendBits(object, body);
-    object.alignToByte();
 
-    strings.alignToByte();
-    object.putBytes(strings.data().data(), strings.size());
-    for (int bit = 0; bit < 7; ++bit)
+    const std::uint64_t expectedStringBits = strings.bitCount();
+    if (detachedTailCase == 1u)
+        strings.putVariableText(version, "UNCLAIMED_DETACHED_TEXT");
+    if (detachedTailCase >= 2u && detachedTailCase <= 4u) {
+        // Case 4 can encode an empty TU as selector 00 plus raw short zero.
+        const unsigned tailBits = detachedTailCase == 4u ? 18u : 800u;
+        for (unsigned bit = 0; bit < tailBits; ++bit)
+            strings.putBit(0u);
+        if (detachedTailCase == 3u)
+            strings.putBit(1u);
+    }
+    if (detachedTailCase == 6u)
+        for (unsigned bit = 0; bit < 8u; ++bit)
+            strings.putBit(0u);
+    if (detachedTailCase == 5u || detachedTailCase == 6u) {
+        const unsigned desired = detachedTailCase == 5u ? 0u : 7u;
+        const unsigned bodyPadding = static_cast<unsigned>(
+            (desired + 8u - ((object.bitCount() + strings.bitCount()) & 7u)) & 7u);
+        for (unsigned bit = 0; bit < bodyPadding; ++bit)
+            object.putBit(0u);
+    } else {
+        object.alignToByte();
+    }
+    const std::uint64_t logicalStringBits = strings.bitCount();
+    appendBits(object, strings);
+    const auto paddingBits = static_cast<unsigned>(
+        (7u - (object.bitCount() & 7u)) & 7u);
+    for (unsigned bit = 0; bit < paddingBits; ++bit)
         object.putBit(0u);
-    const std::uint64_t encodedStringBits = strings.size() * 8u + 7u;
+    const std::uint64_t encodedStringBits = logicalStringBits + paddingBits;
+    frame.detachedTailBits = encodedStringBits - expectedStringBits;
     if (encodedStringBits > std::numeric_limits<std::uint16_t>::max())
         return false;
     object.putRawShort16(static_cast<std::uint16_t>(encodedStringBits));
@@ -8294,6 +8322,57 @@ void testFieldUnit12DwgStringFraming(TestContext& t) {
                      && parsed.m_childValues[0].m_key == "TYPED_CHILD"
                      && parsed.m_childValues[0].m_value.m_valueString == "43",
                  "FIELD unit-12 value string and following values stay aligned");
+
+        const auto makeTail = [&](unsigned tail, FieldFrame& output) {
+            return makeFieldFrame(
+                false, false, output, false, false, false, false, version,
+                false, false, false, 0, 1, 0, -1, 1024, false, false, -1,
+                false, nullptr, true, false, tail);
+        };
+        FieldFrame sevenZeroTail;
+        const bool sevenBuilt = makeTail(5u, sevenZeroTail);
+        dwgBuffer sevenZeros(sevenZeroTail.bytes.data(), sevenZeroTail.bytes.size(), &codec);
+        t.expect(sevenBuilt && sevenZeroTail.detachedTailBits == 7u
+                     && parsed.parseDwg(version, &sevenZeros, sevenZeroTail.handleBits)
+                     && sevenZeros.isGood() && parsed.hasCompleteDwgPayload(),
+                 "FIELD accepts the selected seven-bit zero alignment control");
+        for (unsigned tail : {1u, 2u, 3u, 4u, 6u}) {
+            FieldFrame unclaimed;
+            const bool builtTail = makeTail(tail, unclaimed);
+            dwgBuffer badTail(unclaimed.bytes.data(), unclaimed.bytes.size(), &codec);
+            const bool raw = builtTail && (tail != 6u || unclaimed.detachedTailBits == 8u)
+                && parsed.parseDwg(version, &badTail, unclaimed.handleBits)
+                && badTail.isGood() && !parsed.hasCompleteDwgPayload()
+                && parsed.parentHandle == 0xA200u;
+            dwgBuffer retryTail(frame.bytes.data(), frame.bytes.size(), &codec);
+            const bool retriedTail = parsed.parseDwg(version, &retryTail, frame.handleBits)
+                && retryTail.isGood() && parsed.hasCompleteDwgPayload()
+                && parsed.m_value.m_valueString == "ROOT_CAD"
+                && parsed.m_childValues.size() == 1u;
+            t.expect(raw && retriedTail,
+                     "FIELD retains an unclaimed detached tail as raw and retries the clean frame");
+            if (tail == 1u && builtTail) {
+                dwgBufferW envelope(&codec);
+                envelope.putModularShort(static_cast<std::int32_t>(unclaimed.bytes.size()));
+                if (version > DRW::AC1021)
+                    envelope.putUModularChar(unclaimed.handleBits);
+                envelope.putBytes(unclaimed.bytes.data(), unclaimed.bytes.size());
+                envelope.putRawShort16(envelope.crc16(0xC0C1u, 0u, envelope.size()));
+                auto damaged = envelope.data();
+                damaged.back() ^= 1u;
+                DwgObjectFrame objectFrame;
+                dwgBuffer brokenEnvelope(damaged.data(), damaged.size(), &codec);
+                const bool rejected = !objectFrame.readAt(brokenEnvelope, version, 0u);
+                dwgBuffer goodEnvelope(envelope.data().data(), envelope.size(), &codec);
+                const bool framed = objectFrame.readAt(goodEnvelope, version, 0u);
+                dwgBuffer framedBody(objectFrame.body().data(), objectFrame.body().size(), &codec);
+                const bool incomplete = framed
+                    && parsed.parseDwg(version, &framedBody, objectFrame.bodyBitSize())
+                    && framedBody.isGood() && !parsed.hasCompleteDwgPayload();
+                t.expect(rejected && incomplete,
+                         "CRC-checked FIELD frame preserves the unclaimed tail as raw after retry");
+            }
+        }
 
         FieldFrame truncated;
         const bool truncatedBuilt = makeFieldFrame(

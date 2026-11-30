@@ -13083,6 +13083,15 @@ bool DRW_Field::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
 
     if (!bodyFits())
         return fail();
+    if (version > DRW::AC1018) {
+        // Keep unexplained detached-string data raw. A short zero tail matches
+        // current writer alignment; it does not prove semantic completeness.
+        dwgBuffer stringTail = bodyStringBuf->forkIndependent();
+        if (!consumeZeroPaddingWithinBounds(&stringTail, stringEnd, 7u)) {
+            DRW_DBG("FIELD has unmodeled detached-string data; keeping raw shell\n");
+            return finishSoft();
+        }
+    }
     *buf = *bodyBuf;
     if (stringBuf != buf)
         *stringBuf = *bodyStringBuf;
