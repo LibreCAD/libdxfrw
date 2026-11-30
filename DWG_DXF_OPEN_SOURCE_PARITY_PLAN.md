@@ -45,6 +45,8 @@ C0.2 has completed the private hexadecimal and TABLECONTENT portability slices a
 
 The FreeCAD replay preserves separate historical and current archive profiles, and the downstream candidate now refuses malformed SOLID corners; integration and native qualification remain open. [SOLID evidence](docs/research/p8-freecad-solid-strict-corners-2026-11-30.json) [Replay evidence](docs/research/p8-freecad-archive-specific-patch-replay-profiles-2026-11-30.json)
 
+FreeCAD's macOS headless Draft open and insert preserved a generated nonzero-Z AC1021 LINE in individual and fused modes using the installed `7c1a1eb44` converter. Both CLI checks passed. The current converter, clean downstream build and native GUI workflows still need qualification. [Installed converter evidence](docs/research/p8-freecad-pr106-ac1021-installed-headless-2026-11-30.json)
+
 R1 has a bounded-field contract audit and a first shared range-predicate slice; broader rollback and version-specific validation remain open. [Audit](docs/research/r1-bounded-field-contract-audit-2026-11-30.md)
 
 The AC1021 TABLE producer selector now refuses ambiguous version/identity inputs; TABLE graph and output qualification remain open. [Profile evidence](docs/research/p5-ac1021-appinfo-identity-boundary-2026-11-30.json)
