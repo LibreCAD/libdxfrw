@@ -1439,6 +1439,7 @@ EXTRA_DIST = \
     tools/research/p4d_layout_reopen.cs \
     tools/research/p4d_layout_reopen.csproj \
     tools/research/p5_ac1018_appid_sibling_scratch_instrument.py \
+    tools/research/p5_ac1018_cell_style_acadrust_probe.rs \
     tools/research/p5_ac1018_cellstylemap_binding_probe.cpp \
     tools/research/p5_ac1018_cellstylemap_candidate_live_probe.cpp \
     tools/research/p5_ac1018_ltype_pair_candidate_live_probe.cpp \
