@@ -3654,8 +3654,12 @@ public:
 
 class ModelerDispatchFrameWriter final : public dwgWriter27 {
 public:
-    ModelerDispatchFrameWriter(std::ofstream* stream, DRW_Header* header)
-        : dwgWriter27(stream, header) {}
+    ModelerDispatchFrameWriter(std::ofstream* stream, DRW_Header* header,
+                               DRW::Version version = DRW::AC1027)
+        : dwgWriter27(stream, header) {
+        m_version = version;
+        configureTextCodec();
+    }
 
     bool encodeEmptySolid(std::uint32_t handle, std::uint32_t ownerHandle) {
         ModelerDispatchSource source(DRW::E3DSOLID);
@@ -3764,7 +3768,7 @@ public:
             return false;
         body.putBit(0u); // nonempty modeler data; SAB is in AcDs
         body.putBit(0u); // modeler-data unknown bit
-        body.putBitShort(168u); // opaque AC1027-local field, not SAB version
+        body.putBitShort(m_version > DRW::AC1024 ? 168u : 1u);
         body.putBit(0u); // empty R2007+ string stream
         body.alignToByte();
         if (!body.isGood()
@@ -3780,6 +3784,16 @@ public:
             m_objectHandles.putRawChar8(0u); // unclaimed second byte
         } else if (tailMode == 4)
             m_objectHandles.putRawChar8(0u); // full zero byte is not alignment
+        else if (tailMode >= 5 && tailMode <= 8) {
+            // Five-byte H, including representable and unrepresentable values.
+            m_objectHandles.putRawChar8(0x35u);
+            m_objectHandles.putRawChar8(tailMode >= 7 ? 0u : 1u);
+            m_objectHandles.putRawChar8(tailMode == 8 ? 0xffu : 0u);
+            m_objectHandles.putRawChar8(tailMode == 8 ? 0xffu : 0u);
+            m_objectHandles.putRawChar8(tailMode == 8 ? 0xffu : tailMode == 6 ? 0u : 0xcau);
+            m_objectHandles.putRawChar8(tailMode == 8 ? 0xffu : tailMode == 6 ? 0u : 0xfeu);
+        } else if (tailMode == 9)
+            m_objectHandles.putRawChar8(0x30u); // existing typed-null H
 
         finishObject();
         return !objectWriteFailed() && m_buf.isGood() && !m_buf.data().empty();
@@ -4928,6 +4942,12 @@ public:
     bool throwLine = false;
     std::vector<DRW_Line> lines;
     std::vector<DRW_DwgFramePublication> publications;
+};
+
+class ModelerHistoryDirectProbe final : public DRW_ModelerGeometry {
+public:
+    ModelerHistoryDirectProbe() : DRW_ModelerGeometry(DRW::E3DSOLID) {}
+    using DRW_ModelerGeometry::parseDwg;
 };
 
 class RawObjectRecordingSink : public dx_iface {
@@ -9468,6 +9488,66 @@ void testModelerUnclassifiedHandleTail(TestContext& t) {
                      && sink.modeler.front().entity.m_hasDwgHistoryHandleField
                      && sink.modeler.front().entity.m_historyHandle == 0xCAFEu,
                  "3DSOLID retains existing typed history behavior");
+    }
+    for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+      for (const int mode : {5, 6, 7, 8, 9}) {
+        std::ofstream widthOutput;
+        DRW_Header widthHeader;
+        ModelerDispatchFrameWriter widthWriter(&widthOutput, &widthHeader, version);
+        const bool built = widthWriter.encodeAcDsModeler(
+                DRW::E3DSOLID, 38u, first, owner, {}, mode)
+            && widthWriter.encodeAcDsModeler(DRW::E3DSOLID, 38u, corrected, owner, {}, 1)
+            && widthWriter.encodeLine(following, owner);
+        t.expect(built && widthWriter.objectOffsets().size() == 3u,
+                 "3DSOLID history-width frames build");
+        if (!built || widthWriter.objectOffsets().size() != 3u) continue;
+        auto widthBytes = widthWriter.buffer();
+        const auto& offsets = widthWriter.objectOffsets();
+        dwgRW widthParent("");
+        ProxyEntityDispatchReader<dwgReader27> widthReader(
+            widthBytes, &widthParent, version);
+        ModelerTailDispatchSink widthSink;
+        bool frameFailure = false;
+        const bool read = widthReader.readFrame(widthBytes, 38u, first,
+                                                offsets[0].second, widthSink, &frameFailure);
+        const bool representable = mode >= 7;
+        const std::uint32_t expected = mode == 9 ? 0u : mode == 8 ? UINT32_MAX : 0xCAFEu;
+        t.expect(read == representable
+                     && widthSink.modeler.size() == (representable ? 1u : 0u)
+                     && widthSink.rawEntityCallbacks.size() == (representable ? 1u : 0u)
+                     && (!representable
+                         || (widthSink.modeler.front().entity.m_historyHandle == expected
+                             && widthSink.modeler.front().entity.m_dwgHistoryHandleField.ref64 == expected)),
+                 "3DSOLID only publishes representable history identity");
+        const auto directRead = [&](ModelerHistoryDirectProbe& direct,
+                                    std::uint32_t offset) {
+            dwgBuffer envelope(widthBytes.data(), widthBytes.size());
+            DwgObjectFrame frame;
+            if (!frame.readAt(envelope, version, offset)) return false;
+            dwgBuffer body(frame.body().data(), frame.body().size());
+            if (body.getObjType(version) != 38) return false;
+            body.resetPosition();
+            return direct.parseDwg(version, &body, frame.bodyBitSize());
+        };
+        ModelerHistoryDirectProbe direct;
+        direct.m_historyHandle = 123u;
+        const bool directParsed = directRead(direct, offsets[0].second);
+        t.expect(directParsed == representable
+                     && (representable ? direct.m_historyHandle == expected
+                         : direct.m_historyHandle == 0u && !direct.m_hasDwgHistoryHandleField),
+                 "direct modeler parse resets a rejected wide history reference");
+        t.expect(directRead(direct, offsets[1].second)
+                     && direct.m_historyHandle == 0xCAFEu,
+                 "same modeler retries after history-width refusal");
+        const bool retry = widthReader.readFrame(widthBytes, 38u, corrected,
+                                                 offsets[1].second, widthSink, &frameFailure);
+        const bool lineRead = widthReader.readFrame(widthBytes, 19u, following,
+                                                    offsets[2].second, widthSink, &frameFailure);
+        t.expect(retry && lineRead && !frameFailure && !widthSink.modeler.empty()
+                     && widthSink.modeler.back().entity.m_historyHandle == 0xCAFEu
+                     && widthSink.lines.size() == 1u,
+                 "3DSOLID width failure leaves corrected and following frames readable");
+    }
     }
     std::ofstream blockOutput;
     DRW_Header blockHeader;

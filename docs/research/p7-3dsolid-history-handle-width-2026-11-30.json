@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "2e161222d24b5750b2ba2056c611f566e52e256a",
+  "scope": "Reject unrepresentable DWG 3DSOLID history handle identities before 32-bit typed publication; do not infer role or native semantics.",
+  "authority": "ODA Open Design Specification for .dwg files v5.4.1 \u00a72.13 specifies variable-length handle references and \u00a720.4.41 identifies the R2007+ history H.",
+  "counterexample": {
+    "profile": "Locally generated AC1027 3DSOLID frame",
+    "token": "35 01 00 00 CA FE",
+    "before": "The exact decoded ref64 was 0x10000CAFE while the exposed m_historyHandle was 0xCAFE.",
+    "scratch_source_sha256": "ac3cf90da88b32cc8ab7d8e1f6d05d864860dad33d124f229ab72e065cb3c4a0",
+    "fixture": "in-memory/generated only; no drawing committed"
+  },
+  "implementation": "Reuse existing bounded H decode and reject ref64 above UINT32_MAX before assigning the 32-bit history or committing the handle cursor; the existing parser failure resets state and follows the existing per-record failure/continuation path.",
+  "validation": [
+    {
+      "command": "/private/tmp/libdxfrw-r1-bitshort-20261129/libdxfrw_dwg_reader_matrix_tests --acds-record-dispositions",
+      "result": "PASS",
+      "log_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431",
+      "coverage": "Generated AC1024/AC1027/AC1032 frames; wide nonzero and low-zero aliases, representable five-byte zero-extension and UINT32_MAX, typed null, direct reset and same-object retry, reader retry and following LINE. Existing absent/padding REGION/BODY profiles also remain covered."
+    },
+    {
+      "command": "/private/tmp/libdxfrw-r1-bitshort-20261129/libdxfrw_dwg_local_roundtrip --modeler-sat-v1-extraction",
+      "result": "PASS",
+      "log_sha256": "953d86087f472d8710ab2dfbdabfe7796af9adc4bc48d04932354f48707996b5",
+      "coverage": "Existing AC1021 inline frame builder with generated wide/nonzero and low-zero history, representable zero-extension, typed null, direct reset and same-object retry; also original AC1015/AC1018 SAT-v1 controls."
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-r1-bitshort-20261129 -R '^dwg2dxf_cli_idbuffer_recovery$' --output-on-failure",
+      "result": "1/1 passed",
+      "log_sha256": "b3a5ac48c11b52c9023cde2741e96e5ab7a14450f608553790c93dcc12bcc009",
+      "coverage": "Existing unrelated CLI record-recovery regression; does not prove this particular 3DSOLID whole-file route."
+    }
+  ],
+  "limits": [
+    "No native producer or whole-file wide-history witness, real adapter strict/partial-output or raw-retention qualification.",
+    "The existing parser does not resolve relative history-code base semantics; this width check does not establish target identity for those codes.",
+    "No new claim about role, ownership, history graph, ACIS geometry or native application support."
+  ],
+  "source_sha256": {
+    "src/drw_entities.cpp": "45fb4456bebe5f103b6150539ad5d317e357c7ed0f440cba491584780a9fdb4b",
+    "tests/dwg_reader_matrix_tests.cpp": "9781554aa1ca1eca09ea5cdeb0ee2f1c8686b99da8005e8eec4a14cbc09fce67",
+    "tests/dwg_local_roundtrip_tests.cpp": "99f2c5e2ca4cf8382e658adbd8ddf4a197a8469b90aebad7a50e2ca896db4e80"
+  }
+}

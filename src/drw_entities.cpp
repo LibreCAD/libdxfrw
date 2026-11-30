@@ -11506,7 +11506,10 @@ bool DRW_ModelerGeometry::parseDwgHistoryHandleField(
 
     dwgBuffer probe = buffer.forkIndependent();
     dwgHandle parsed;
-    if (!readBoundedDwgHandle(probe, endBit, 0u, false, parsed))
+    // The exposed history identity is 32-bit; do not alias a wider H to
+    // an unrelated target (or to null) when publishing the typed entity.
+    if (!readBoundedDwgHandle(probe, endBit, 0u, false, parsed)
+        || parsed.ref64 > std::numeric_limits<std::uint32_t>::max())
         return false;
     const std::uint64_t finishBit = currentDwgBit(&probe);
     if (finishBit < startBit || finishBit > endBit)

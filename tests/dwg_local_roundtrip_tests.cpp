@@ -24194,7 +24194,8 @@ bool buildModelerInlineSabFrame(DRW::Version version,
                                 std::vector<std::uint8_t>& bytes,
                                 std::uint32_t& handleBitSize,
                                 std::uint64_t* payloadStartBit = nullptr,
-                                std::uint64_t* bodyEndBit = nullptr) {
+                                std::uint64_t* bodyEndBit = nullptr,
+                                const std::vector<std::uint8_t>* history = nullptr) {
     constexpr std::uint16_t modelerObjectType = 38; // §20.4.41 3DSOLID
     LocalModelerGeometry source(DRW::E3DSOLID);
     source.setDwgType(modelerObjectType);
@@ -24252,6 +24253,10 @@ bool buildModelerInlineSabFrame(DRW::Version version,
         if (!source.encodeDwgEntHandle(version, &body)
             || !body.isGood())
             return false;
+        if (history != nullptr && version == DRW::AC1021) {
+            for (const auto byte : *history)
+                body.putRawChar8(byte);
+        }
         if (version == DRW::AC1018)
             body.putRawChar8(0xD7u); // following-record sentinel
         if (!body.isGood())
@@ -24271,6 +24276,39 @@ bool buildModelerInlineSabFrame(DRW::Version version,
     handleBitSize = static_cast<std::uint32_t>(handles.size() * 8u);
     bytes = body.data();
     bytes.insert(bytes.end(), handles.data().begin(), handles.data().end());
+    return true;
+}
+
+bool runModelerAc1021HistoryWidth() {
+    const std::vector<std::uint8_t> payload{0xa5u};
+    const std::vector<std::uint8_t> good{0x35u, 0u, 0u, 0u, 0xcau, 0xfeu};
+    std::vector<std::uint8_t> goodFrame;
+    std::uint32_t handleBits = 0;
+    if (!buildModelerInlineSabFrame(DRW::AC1021, payload, goodFrame,
+                                    handleBits, nullptr, nullptr, &good))
+        return false;
+    LocalModelerGeometry parsed(DRW::E3DSOLID);
+    for (const auto& token : {std::vector<std::uint8_t>{0x35u, 1u, 0u, 0u, 0xcau, 0xfeu},
+                              std::vector<std::uint8_t>{0x35u, 1u, 0u, 0u, 0u, 0u},
+                              good, std::vector<std::uint8_t>{0x30u}}) {
+        std::vector<std::uint8_t> frame;
+        if (!buildModelerInlineSabFrame(DRW::AC1021, payload, frame,
+                                        handleBits, nullptr, nullptr, &token))
+            return false;
+        dwgBuffer buffer(frame.data(), frame.size());
+        const bool expected = token.size() == 1u || token[1] == 0u;
+        const bool read = parsed.parseDwg(DRW::AC1021, &buffer, handleBits);
+        const std::uint32_t reference = token.size() == 1u ? 0u : 0xcafeu;
+        if (read != expected || (!read && (buffer.isGood() || parsed.m_historyHandle != 0u))
+            || (read && (!parsed.m_hasDwgHistoryHandleField
+                         || parsed.m_historyHandle != reference
+                         || parsed.m_dwgHistoryHandleField.ref64 != reference)))
+            return false;
+        dwgBuffer retry(goodFrame.data(), goodFrame.size());
+        if (!parsed.parseDwg(DRW::AC1021, &retry, 0u)
+            || parsed.m_historyHandle != 0xcafeu)
+            return false;
+    }
     return true;
 }
 
@@ -45832,8 +45870,9 @@ int main(int argc, char** argv) {
         return passed ? 0 : 1;
     } else if (argc == 2
         && std::string(argv[1]) == "--modeler-sat-v1-extraction") {
-        const bool passed = runModelerDwgSatV1Extraction();
-        std::cout << "AC1015/AC1018 SAT-v1 extraction and chunk-cut controls: "
+        const bool passed = runModelerDwgSatV1Extraction()
+            && runModelerAc1021HistoryWidth();
+        std::cout << "AC1015/AC1018 SAT-v1 extraction and AC1021 history-width controls: "
                   << (passed ? "PASS" : "FAIL") << '\n';
         return passed ? 0 : 1;
     } else if (argc == 2
