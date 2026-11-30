@@ -11,6 +11,7 @@
 #include <system_error>
 #include <sstream>
 #include "drw_header.h"
+#include "intern/dxf_staged_output.h"
 #include "intern/dxfreader.h"
 #define LIBDXFRW_TEST_HAS_CHARCONV 1
 #endif
@@ -28,6 +29,16 @@ bool expect(const std::string& text, bool valid, UInt expected) {
     return true;
 }
 
+template <typename UInt>
+bool expectPrefix(const std::string& text, std::size_t digits, UInt expected) {
+    const UInt sentinel = static_cast<UInt>(37);
+    UInt actual = sentinel;
+    const char* first = text.data();
+    const char* parsed = DxfHex::parsePrefix(first, first + text.size(), actual);
+    return parsed == (digits != 0u ? first + digits : nullptr)
+        && actual == (digits != 0u ? expected : sentinel);
+}
+
 #ifdef LIBDXFRW_TEST_HAS_CHARCONV
 template <typename UInt>
 bool compare(const std::string& text) {
@@ -37,9 +48,14 @@ bool compare(const std::string& text) {
     const char* first = text.data();
     const char* last = first + text.size();
     const auto parsed = std::from_chars(first, last, reference, 16);
-    const bool expected = parsed.ec == std::errc{} && parsed.ptr == last;
+    const bool prefixExpected = parsed.ec == std::errc{};
+    const bool expected = prefixExpected && parsed.ptr == last;
     const bool success = DxfHex::parse(first, last, actual);
-    return success == expected && (expected ? actual == reference : actual == sentinel);
+    UInt prefix = sentinel;
+    const char* consumed = DxfHex::parsePrefix(first, last, prefix);
+    return success == expected && (expected ? actual == reference : actual == sentinel)
+        && consumed == (prefixExpected ? parsed.ptr : nullptr)
+        && prefix == reference;
 }
 
 bool checkReader(const std::string& text, bool typed, bool raw,
@@ -63,6 +79,27 @@ bool checkHeader(const std::string& text, bool valid, std::uint32_t expected) {
     const bool success = header.getDxfVisualStyleReferenceHandle(
         "$INTERFEREOBJVS", handle, present);
     return success == valid && (valid ? present && handle == expected : !present && handle == 0u);
+}
+
+struct HeaderReference {
+    bool valid;
+    bool present;
+    std::uint64_t handle;
+};
+
+bool checkHeaderHandleQueries(const std::string& text, const HeaderReference& material,
+                              const HeaderReference& plot) {
+    DRW_Header header;
+    header.addStr("$CMATERIAL", text, 347);
+    header.addStr("$CEPSNID", text, 390);
+    std::uint32_t materialHandle = 77u;
+    std::uint64_t plotHandle = 77u;
+    bool materialPresent = false;
+    bool plotPresent = false;
+    return header.getDxfMaterialReferenceHandle(materialHandle, materialPresent) == material.valid
+        && materialPresent == material.present && materialHandle == material.handle
+        && header.getDxfPlotStyleIdHandle(plotHandle, plotPresent) == plot.valid
+        && plotPresent == plot.present && plotHandle == plot.handle;
 }
 #endif
 }
@@ -102,6 +139,15 @@ int main() {
         !expect<U64>("1G", false, 0) ||
         !expect<U64>(std::string("12\0A", 4), false, 0))
         return 1;
+    if (!expectPrefix<U32>("", 0, 0) ||
+        !expectPrefix<U32>("+1", 0, 0) ||
+        !expectPrefix<U32>("000ABG", 5, 0xABu) ||
+        !expectPrefix<U32>("000FFFFFFFF!", 11, 0xFFFFFFFFu) ||
+        !expectPrefix<U32>("100000000!", 0, 0) ||
+        !expectPrefix<U64>(std::string("12\0A", 4), 2, 0x12u) ||
+        !expectPrefix<U64>("FFFFFFFFFFFFFFFFZ", 16, (std::numeric_limits<U64>::max)()) ||
+        !expectPrefix<U64>("10000000000000000Z", 0, 0))
+        return 8;
 
     // The buffer is intentionally not null-terminated at the selected end.
     const char bounded[] = {'A', '1', 'f', 'G'};
@@ -144,8 +190,25 @@ int main() {
         std::cerr << "DXF reader or HEADER handle policy mismatch\n";
         return 4;
     }
-    // Differentially compare complete-token acceptance and successful values;
-    // unlike from_chars, this helper promises not to mutate output on failure.
+    if (!checkHeaderHandleQueries("00000000FFFFFFFF",
+            {true, true, 0xFFFFFFFFu}, {true, true, 0xFFFFFFFFu}) ||
+        !checkHeaderHandleQueries("FFFFFFFFFFFFFFFF",
+            {false, true, 0u}, {true, true, (std::numeric_limits<U64>::max)()}) ||
+        !checkHeaderHandleQueries("0x1", {false, true, 0u}, {false, false, 0u}) ||
+        !checkHeaderHandleQueries("Ab3G", {false, true, 0xAB3u}, {false, false, 0xAB3u}) ||
+        !checkHeaderHandleQueries(std::string("12\0A", 4),
+            {false, true, 0x12u}, {true, true, 0x12u}) ||
+        !checkHeaderHandleQueries("00000000000000001", {false, true, 0u}, {false, false, 0u})) {
+        std::cerr << "DXF HEADER material or plot handle state mismatch\n";
+        return 9;
+    }
+    std::uint64_t handle = 77u;
+    if (dx_standard_output::handleValue(DRW_Variant(330, std::string("ab!")), handle)
+        || handle != 0xABu)
+        return 10;
+
+    // Compare successful prefix output and consumption with from_chars.
+    // Complete-token failure must still leave the caller's output untouched.
     std::uint32_t seed = 0x41D3E5F7u;
     for (std::size_t size = 0; size <= 32; ++size) {
         for (unsigned sample = 0; sample < 4000; ++sample) {

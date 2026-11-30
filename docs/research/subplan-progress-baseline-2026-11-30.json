@@ -13,13 +13,13 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline twelve broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline thirteen broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
       "remaining": [
         "C0.1.remaining",
-        "C0.2.remaining-after-staged-handles",
+        "C0.2.remaining-after-header-handles",
         "C0.3",
         "C0.4",
         "C0.5",
@@ -80,6 +80,13 @@
           "scope": "Retain wholly bounded LAYER_INDEX records with overwide entries as byte-exact raw data. Verify typed, raw, truncated, later-frame and retry outcomes in six generated DWG versions and independently reopen eligible partial outputs.",
           "evidence": [
             "docs/research/p6-layer-index-wide-whole-drawing-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "C0.2.header-handle-prefix",
+          "scope": "Use shared C++14 hexadecimal parsing for HEADER material and plot-style handles and staged handle values, preserving partial-prefix and output-state semantics.",
+          "evidence": [
+            "docs/research/p0-cxx14-header-handle-prefix-2026-11-30.json"
           ]
         },
         {
@@ -286,6 +293,13 @@
     "priorImplementationCommits": "optional; the tracking commit is available from Git history"
   },
   "scopeChanges": [
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-staged-handles",
+      "replacementRemaining": "C0.2.remaining-after-header-handles",
+      "replacementCompleted": "C0.2.header-handle-prefix",
+      "reason": "The public HEADER query and staged handle conversions are verified while the complete language and ABI work remains."
+    },
     {
       "type": "split",
       "retired": "C0.6",

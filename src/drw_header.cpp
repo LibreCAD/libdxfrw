@@ -15,7 +15,6 @@
 #include "drw_header.h"
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -2760,9 +2759,8 @@ bool DRW_Header::getDxfMaterialReferenceHandle(
     const std::string_view text(*value->content.s);
     if (text.empty() || text.size() > 16u)
         return false;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(),
-                                         handle, 16);
-    return parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size();
+    const char* end = text.data() + text.size();
+    return DxfHex::parsePrefix(text.data(), end, handle) == end;
 }
 
 bool DRW_Header::canWriteDxfMaterialReference(DRW::Version target) const noexcept {
@@ -3187,11 +3185,8 @@ bool DRW_Header::getDxfPlotStyleIdHandle(std::uint64_t& handle,
     const std::string_view text(variant->c_str());
     if (text.empty() || text.size() > 16u)
         return false;
-    const char* begin = text.data();
-    const char* end = begin + text.size();
-    const std::from_chars_result result =
-        std::from_chars(begin, end, handle, 16);
-    if (result.ec != std::errc{} || result.ptr != end)
+    const char* end = text.data() + text.size();
+    if (DxfHex::parsePrefix(text.data(), end, handle) != end)
         return false;
     present = true;
     return true;

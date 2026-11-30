@@ -467,6 +467,10 @@
       "independentDxfReadbacks": 40,
       "focusedCtestsPassed": 5
     },
+    "broaderPartialReadFollowup": {
+      "result": "The full --partial-read-only Python suite passed when invoked directly. Its CTest run exceeded the configured 90-second timeout on this host. The separate IDBUFFER and LAYER_INDEX CLI recovery selectors passed under CTest.",
+      "directLogSha256": "c25fa79e3b607141e6338578000c0a4880d52f51b5e53d513698777461114b39"
+    },
     "independentPhysicalFramesVerified": 15,
     "independentDwgFilesRead": 24,
     "localScratchDirectory": "/private/tmp/libdxfrw-layer-index-whole.gIHze5",

@@ -685,8 +685,8 @@ inline bool handleValue(const DRW_Variant& value, std::uint64_t& result) noexcep
     }
     if (value.type() != DRW_Variant::STRING || value.content.s == nullptr) return false;
     const auto& text = *value.content.s;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), result, 16);
-    return !text.empty() && parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size();
+    const char* end = text.data() + text.size();
+    return !text.empty() && DxfHex::parsePrefix(text.data(), end, result) == end;
 }
 
 template <class Mapper> bool referenceEqual(std::uint32_t source, std::uint32_t actual,
