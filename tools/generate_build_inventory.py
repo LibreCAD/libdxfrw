@@ -30,6 +30,13 @@ RESEARCH_INPUTS = {
     "docs/research/visualstyle-slot-map-readiness-2026-10-15.json",
     "docs/research/visualstyle-slot-evidence-grades-2026-10-16.json",
 }
+
+EXECUTION_PLANS = {
+    "DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md",
+    "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
+    "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
+    "REFACTORING_IMPLEMENTATION_PLAN.md",
+}
 GENERATED_RELEASE = {
     "Makefile.in", "src/Makefile.in", "dwg2dxf/Makefile.in", "configure",
     "aclocal.m4", "ar-lib", "compile", "config.guess", "config.sub",
@@ -72,7 +79,7 @@ def cmake_list(text: str, key: str, prefix: str = "${CMAKE_CURRENT_LIST_DIR}/") 
 def in_release(name: str) -> bool:
     # Keep append-only execution evidence out of its own archive/hash cycle.
     # The explicit reports are inputs to shipped tests or research tools.
-    return (name != "DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md"
+    return (name not in EXECUTION_PLANS
             and (not name.startswith("docs/research/") or name in RESEARCH_INPUTS))
 
 
@@ -182,7 +189,14 @@ def self_test() -> None:
         else:
             raise AssertionError(bad)
     assert not in_release("docs/research/new-receipt.json")
-    assert not in_release("DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md")
+    expected_plans = {
+        "DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md",
+        "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
+        "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
+        "REFACTORING_IMPLEMENTATION_PLAN.md",
+    }
+    assert EXECUTION_PLANS == expected_plans
+    assert all(not in_release(p) for p in expected_plans)
     assert all(in_release(p) for p in RESEARCH_INPUTS)
     assert in_release("docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json")
     assert paths(["package/m4/lt~obsolete.m4"], generated_archive=True)
@@ -190,6 +204,16 @@ def self_test() -> None:
         root = Path(directory)
         assert tracked(root) is None
         (root / "src").mkdir()
+        (root / "dwg2dxf").mkdir()
+        (root / "libdxfrw_sources.cmake").write_text(
+            "set(LIBDXFRW_SOURCES \n)\nset(LIBDXFRW_PUBLIC_HEADERS \n)\n"
+            "set(LIBDXFRW_PRIVATE_HEADERS \n)\n")
+        (root / "dwg2dxf/source-files.cmake").write_text(
+            "set(LIBDXFRW_CLI_SOURCES \n)\nset(LIBDXFRW_CLI_HEADERS \n)\n")
+        (root / "CMakeLists.txt").write_text("set(libdxfrw_transitive_hdrs \n)\n")
+        release = set(generated(root, sorted(expected_plans | {"README.md"}))
+                      ["source-release-files.txt"].splitlines())
+        assert "README.md" in release and not (release & expected_plans)
         (root / "src/a.cpp").write_bytes(b"// authored source\n")
         cases = [("good", "package/src/a.cpp", b"// authored source\n"),
                  ("bytes", "package/src/a.cpp", b"// changed source\n"),
