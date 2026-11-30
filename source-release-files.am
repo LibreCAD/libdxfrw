@@ -705,6 +705,7 @@ EXTRA_DIST = \
     tests/dwg_hatch_ellipse_edge_dwg_tests.cpp \
     tests/dwg_hatch_encoder_allocation_tests.cpp \
     tests/dwg_hatch_pattern_angle_units_tests.cpp \
+    tests/dwg_idbuffer_rc_range_tests.cpp \
     tests/dwg_legacy_block_content_chain_libredwg.py \
     tests/dwg_legacy_block_content_chain_tests.cpp \
     tests/dwg_legacy_extrusion_oda_ezdxf.py \

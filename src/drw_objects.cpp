@@ -25342,7 +25342,8 @@ bool DRW_DictionaryWithDefault::isDwgPayloadValid(
 bool DRW_IDBuffer::encodeDwg(DRW::Version version, dwgBufferW *buf,
                               dwgBufferW *strBuf,
                               dwgBufferW *handleBuf) const {
-    if (buf == nullptr || objIds.size() > kMaxObjectIds
+    if (buf == nullptr || classVersion < 0 || classVersion > 0xff
+        || objIds.size() > kMaxObjectIds
         || !dwgSafety::validReactorCount(numReactors)
         || reactorHandles.size() > dwgSafety::MaxReactorCount
         || xDictFlag > 1)
