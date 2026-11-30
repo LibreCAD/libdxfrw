@@ -46,7 +46,8 @@
     "systemLogSha256": "fa62f895d17fe493766d2b15a612e65f213980eecf1c77adc0e88543868443cd",
     "installedSystemArchive": "/private/tmp/lc-facet-codec-install-20261129/lib/libdxfrw.a",
     "installedSystemArchiveSha256": "b1fb5c0e321c1439262a0c6e2b20e699fdb6ecbb864faefceab88e388307561c",
-    "limits": "Existing macOS ARM64 configured builds; system archive is the installed package above, not established as current repository HEAD. The generated input is created from scratch and not committed."
+    "limits": "Existing macOS ARM64 configured builds; system archive is the installed package above, not established as current repository HEAD. The generated input is created from scratch and not committed.",
+    "commit": "107f47c0"
   },
   "exactStandalone": {
     "command": "/private/tmp/libdxfrw-r1-bitshort-20261129/libdxfrw_gbk_codepage_tests --iso8859-4",

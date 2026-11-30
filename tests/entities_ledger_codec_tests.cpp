@@ -105,6 +105,146 @@ const std::string doc =
       return 1;                                                                \
     }                                                                          \
   } while (0)
+// Test-only correspondence for the selected generated OLE source. It does
+// not establish owner meaning, output support, or native layout semantics.
+struct OleObservation { std::uint32_t handle, owner; int space, type; };
+struct OleDelivery { std::uint64_t scope; std::size_t index; DRW_DxfEntitiesDeliveryEvent event; };
+struct OleReceiver final : Receiver {
+  std::vector<OleObservation> ole;
+  std::vector<OleDelivery> begun, ended;
+  bool active = false, orderValid = true, suppressCallback = false;
+  unsigned callbackCount = 0;
+  void recordCallback() {
+    if (!suppressCallback && (!active || ++callbackCount != 1u)) orderValid = false;
+  }
+  void addOle2Frame(const DRW_Ole2Frame &v) override {
+    recordCallback();
+    ole.push_back({v.handle, v.parentHandle, v.space, static_cast<int>(v.eType)});
+  }
+  void addOleFrame(const DRW_OleFrame &v) override {
+    recordCallback();
+    ole.push_back({v.handle, v.parentHandle, v.space, static_cast<int>(v.eType)});
+  }
+  void beginDxfEntitiesDelivery(std::uint64_t scope, std::size_t index,
+                                const DRW_DxfEntitiesDeliveryEvent &event) override {
+    if (active) orderValid = false;
+    active = true; callbackCount = 0;
+    begun.push_back({scope, index, event});
+  }
+  void endDxfEntitiesDelivery(std::uint64_t scope, std::size_t index,
+                              const DRW_DxfEntitiesDeliveryEvent &event) override {
+    if (!active || callbackCount != 1u) orderValid = false;
+    active = false;
+    ended.push_back({scope, index, event});
+  }
+  void clearOle() {
+    reset(); ole.clear(); begun.clear(); ended.clear();
+    active = false; orderValid = true; callbackCount = 0; suppressCallback = false;
+  }
+};
+std::string oleDocument(const std::string &extra = {}, const char *version = "AC1018") {
+  return std::string("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\n") + version +
+      "\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+      "0\nOLE2FRAME\n5\n300\n102\n{ACAD_REACTORS\n330\nABC\n102\n}\n330\n1F\n" + extra +
+      "100\nAcDbEntity\n67\n0\n410\nModel\n8\n0\n100\nAcDbOle2Frame\n70\n2\n3\nClient\n"
+      "10\n1\n20\n6\n30\n0\n11\n5\n21\n2\n31\n0\n71\n2\n72\n0\n73\n3\n90\n3\n310\n00FF10\n1\nOLE\n"
+      "0\nOLEFRAME\n5\n301\n330\n1E\n100\nAcDbEntity\n67\n1\n410\nLayout1\n8\n0\n"
+      "100\nAcDbOleFrame\n70\n2\n90\n3\n310\n00FF10\n1\nOLE\n0\nENDSEC\n0\nEOF\n";
+}
+bool sameOleEvent(const DRW_DxfEntitiesDeliveryEvent &a, const DRW_DxfEntitiesDeliveryEvent &b) {
+  return a.dispatch == b.dispatch && a.callback == b.callback && a.origin == b.origin &&
+      a.entityType == b.entityType && a.handle == b.handle && a.owner == b.owner && a.hasValue == b.hasValue;
+}
+bool selectedOleBinding(dxfRW &reader, const OleReceiver &sink, const std::string &input) {
+  const auto state = reader.dxfEntitiesDeliveryState();
+  if (!state.complete || state.failed || !sink.orderValid || sink.active ||
+      sink.physical.size() != 1u || sink.manifests.size() != 1u ||
+      sink.tickets.size() != 1u || sink.mtickets.size() != 1u || !sink.tickets[0] ||
+      sink.tickets[0] != sink.mtickets[0] || !reader.dxfEntitiesSourceMatches(sink.physical[0], sink.tickets[0]) ||
+      !reader.dxfEntitiesManifestMatches(sink.manifests[0], sink.mtickets[0])) return false;
+  const auto &source = sink.physical[0]; const auto &manifest = sink.manifests[0];
+  if (source.status != S::Status::Complete || manifest.status != M::Status::Complete ||
+      source.scopeId != manifest.scopeId || source.records.size() != 2u || manifest.dispatches.size() != 2u ||
+      manifest.events.size() != 2u || sink.ole.size() != 2u || sink.begun.size() != 2u || sink.ended.size() != 2u)
+    return false;
+  for (std::size_t i = 0; i < 2u; ++i) {
+    const auto &record = source.records[i]; const auto &dispatch = manifest.dispatches[i];
+    const auto &event = manifest.events[i];
+    if (record.name != (i ? "OLEFRAME" : "OLE2FRAME") || record.groups.size() != record.rawValues.size() ||
+        record.groups.size() != record.spans.size() || record.marker.endOffset < record.marker.beginOffset ||
+        record.marker.endOffset > input.size() ||
+        input.substr(record.marker.beginOffset, record.marker.endOffset - record.marker.beginOffset) != "0\n" + record.name + "\n" ||
+        dispatch.begin.ordinal != record.marker.ordinal || dispatch.begin.beginOffset != record.marker.beginOffset ||
+        dispatch.end.ordinal != record.endOrdinal || dispatch.end.beginOffset != record.endOffset ||
+        dispatch.firstEvent != i || dispatch.events != 1u || event.dispatch != i || !event.hasValue ||
+        event.origin != DRW_DxfEntitiesDeliveryEvent::Origin::Parser || event.handle != sink.ole[i].handle ||
+        event.owner != sink.ole[i].owner || event.entityType != sink.ole[i].type ||
+        sink.begun[i].scope != source.scopeId || sink.ended[i].scope != source.scopeId ||
+        sink.begun[i].index != i || sink.ended[i].index != i ||
+        !sameOleEvent(event, sink.begun[i].event) || !sameOleEvent(event, sink.ended[i].event) ||
+        event.callback != (i ? DRW_DxfEntitiesCallback::addOleFrame : DRW_DxfEntitiesCallback::addOle2Frame)) return false;
+    unsigned self = 0, owner = 0, space = 0, layout = 0; int depth = 0; bool common = false, body = false;
+    for (std::size_t n = 0; n < record.groups.size(); ++n) {
+      const int code = record.groups[n].code(); const auto &raw = record.rawValues[n]; const auto &span = record.spans[n];
+      if (span.endOffset > input.size() || span.endOffset < span.beginOffset ||
+          input.substr(span.beginOffset, span.endOffset - span.beginOffset) != std::to_string(code) + "\n" + raw + "\n") return false;
+      if (code == 102) {
+        if (!raw.empty() && raw[0] == '{') ++depth;
+        else if (raw == "}" && depth > 0) --depth;
+        else return false;
+        continue;
+      }
+      if (depth) continue;
+      if (code == 100) {
+        if (raw == "AcDbEntity" && !common && !body) common = true;
+        else if (raw == (i ? "AcDbOleFrame" : "AcDbOle2Frame") && common && !body) body = true;
+        else return false;
+      } else if (code == 5) { if (common || raw != (i ? "301" : "300")) return false; ++self; }
+      else if (code == 330) { if (common || raw != (i ? "1E" : "1F")) return false; ++owner; }
+      else if (code == 67) { if (!common || body || raw != (i ? "1" : "0")) return false; ++space; }
+      else if (code == 410) { if (!common || body || raw != (i ? "Layout1" : "Model")) return false; ++layout; }
+    }
+    if (depth || !common || !body || self != 1u || owner != 1u || space != 1u || layout != 1u ||
+        sink.ole[i].handle != (i ? 0x301u : 0x300u) || sink.ole[i].owner != (i ? 0x1Eu : 0x1Fu) ||
+        sink.ole[i].space != static_cast<int>(i)) return false;
+  }
+  return true;
+}
+int testOleSourceBinding() {
+  dxfRW reader("unused-ole-source.dxf"); OleReceiver sink; sink.codec = &reader;
+  CHECK(reader.enableDxfEntitiesDeliveryLedger());
+  auto input = oleDocument();
+  CHECK(reader.readAscii(&sink, false, input) && selectedOleBinding(reader, sink, input));
+  const auto oldTicket = sink.tickets[0];
+  auto changed = sink.physical[0];
+  for (std::size_t i = 0; i < changed.records[0].groups.size(); ++i)
+    if (changed.records[0].groups[i].code() == 410) { changed.records[0].rawValues[i] = "Changed"; break; }
+  CHECK(!reader.dxfEntitiesSourceMatches(changed, sink.tickets[0]));
+  auto changedManifest = sink.manifests[0]; changedManifest.events[0].handle++;
+  CHECK(!reader.dxfEntitiesManifestMatches(changedManifest, sink.mtickets[0]));
+  // Withhold the callback observation while retaining an otherwise valid read.
+  sink.clearOle(); sink.suppressCallback = true;
+  CHECK(reader.readAscii(&sink, false, input) && sink.tickets.size() == 1u && sink.tickets[0] &&
+        reader.dxfEntitiesSourceMatches(sink.physical[0], sink.tickets[0]) && !selectedOleBinding(reader, sink, input));
+  // Duplicates are in the common scope, outside the nested reactor group.
+  sink.clearOle(); input = oleDocument("330\n1F\n");
+  CHECK(reader.readAscii(&sink, false, input) && sink.tickets.size() == 1u && sink.tickets[0] &&
+        reader.dxfEntitiesSourceMatches(sink.physical[0], sink.tickets[0]) && !selectedOleBinding(reader, sink, input));
+  for (const auto &field : {std::string("67\n0\n"), std::string("410\nModel\n")}) {
+    sink.clearOle(); input = oleDocument();
+    const auto pos = input.find(field); CHECK(pos != std::string::npos); input.insert(pos, field);
+    CHECK(reader.readAscii(&sink, false, input) && sink.tickets.size() == 1u && sink.tickets[0] &&
+          reader.dxfEntitiesSourceMatches(sink.physical[0], sink.tickets[0]) && !selectedOleBinding(reader, sink, input));
+  }
+  sink.clearOle(); input = oleDocument();
+  CHECK(reader.readAscii(&sink, false, input) && selectedOleBinding(reader, sink, input));
+  CHECK(!reader.dxfEntitiesSourceMatches(sink.physical[0], oldTicket));
+  sink.clearOle(); input = oleDocument({}, "AC1024");
+  CHECK(reader.readAscii(&sink, false, input) && sink.physical.size() == 1u && sink.tickets.size() == 1u &&
+        sink.mtickets.size() == 1u && !sink.tickets[0] && !sink.mtickets[0]);
+  return 0;
+}
+
 int main() {
   dxfRW reader("/tmp/unused.dxf");
   Receiver h;
@@ -405,6 +545,7 @@ int main() {
   state = reader.dxfEntitiesDeliveryState();
   CHECK(state.complete && state.scopes == 0 && state.deliveryScopes == 0 &&
         h.order == "PP");
+  CHECK(testOleSourceBinding() == 0);
   std::cout
       << "mutations=" << mutations
       << " sections=2 forged_tickets=8 cross_reader=1 reentrant=1 "

@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-29",
+  "scope": "Generated AC1018 ASCII OLE/OLE2 source observation only",
+  "test": "libdxfrw_entities_ledger_codec",
+  "result": "1/1 passed",
+  "test_source_sha256": "c9308af7e690ee273e6eafb176efd2199f3357de81757fab99117e304f531917",
+  "log_sha256": "5dee5feb32bb980d0b8c90f5948afba75f01ac160001291a213b337b98b10055",
+  "controls": [
+    "Authenticated physical source and manifest tickets match both typed OLE callback identities and actual begin/callback/end ordering.",
+    "Source spans and common-scope 330/67/410 fields are checked while a reactor-group 330 is excluded.",
+    "Duplicate owner, space and layout groups fail the test-only selected classifier; source and manifest mutation and stale ticket are refused.",
+    "AC1024 control obtains no authenticated ticket; corrected read retries on the same reader."
+  ],
+  "limits": [
+    "The generated ASCII vector is not independent producer, binary transport, semantic owner/layout, output or native OLE evidence.",
+    "The scope classifier is test-only and does not authorize output.",
+    "Existing generic ledger tests cover other quota and retry mechanics; this slice does not qualify the BLOCKS path."
+  ]
+}
