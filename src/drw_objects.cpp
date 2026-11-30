@@ -1217,9 +1217,8 @@ bool readBitShortWithinBodyImpl(dwgBuffer *buf, DRW::Version version,
         value = signedValue ? static_cast<std::int16_t>(raw)
                             : static_cast<std::int32_t>(raw);
     } else if (code == 1) {
-        const auto raw = probe.getRawChar8();
-        value = signedValue ? static_cast<std::int8_t>(raw)
-                            : static_cast<std::int32_t>(raw);
+        // BITSHORT's byte form is unsigned even for signed destinations.
+        value = static_cast<std::int32_t>(probe.getRawChar8());
     }
     else if (code == 2)
         value = 0;

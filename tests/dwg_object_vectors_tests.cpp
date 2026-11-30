@@ -5576,15 +5576,20 @@ void testLegacyTableStyleShortSelectors(TestContext& t) {
         std::array<int, 3> expectedWeights;
         std::array<std::uint8_t, 6> selectors;
     };
-    const std::array<Case, 2> cases{{
-        {{{0, 128, 256}}, {{-1, 128, 256}}, {{-1, -128, 256}},
+    const std::array<Case, 4> cases{{
+        {{{0, 128, 256}}, {{-1, 128, 256}}, {{-1, 128, 256}},
           {{2, 0, 1, 1, 3, 3}}},
-        {{{65535, 255, 1}}, {{-32768, 255, 1}}, {{-32768, -1, 1}},
+        {{{65535, 255, 1}}, {{-32768, 255, 1}}, {{-32768, 255, 1}},
           {{0, 0, 1, 1, 1, 1}}},
+        {{{140, 158, 200}}, {{140, 158, 200}}, {{140, 158, 200}},
+          {{1, 1, 1, 1, 1, 1}}},
+        {{{211, 0, 256}}, {{211, -2, -3}}, {{211, -2, -3}},
+          {{1, 1, 2, 0, 3, 0}}},
     }};
     DRW_TextCodec codec;
     codec.setVersion(DRW::AC1021, false);
     bool sawUnaligned = false;
+    bool sawUnalignedHighSignedByte = false;
     for (const auto& item : cases) {
         TableStyleFrame frame;
         std::array<std::uint64_t, 3> unitOffsets{};
@@ -5600,6 +5605,10 @@ void testLegacyTableStyleShortSelectors(TestContext& t) {
             dwgBuffer walk(frame.bytes.data(), frame.bytes.size(), &codec);
             const auto offset = shortOffsets[i];
             sawUnaligned = sawUnaligned || (offset % 8u != 0u);
+            if (i % 2u == 1u && item.selectors[i] == 1u
+                && item.lineweights[i / 2u] >= 128
+                && item.lineweights[i / 2u] <= 255 && offset % 8u != 0u)
+                sawUnalignedHighSignedByte = true;
             const bool seek = walk.setPosition(offset / 8u);
             walk.setBitPos(static_cast<std::uint8_t>(offset % 8u));
             t.expect(seek && walk.isGood() && walk.get2Bits() == item.selectors[i],
@@ -5630,6 +5639,8 @@ void testLegacyTableStyleShortSelectors(TestContext& t) {
                  "TABLESTYLE truncated frame refuses and same model retries");
     }
     t.expect(sawUnaligned, "TABLESTYLE short selectors include unaligned fields");
+    t.expect(sawUnalignedHighSignedByte,
+             "TABLESTYLE high-byte signed field includes an unaligned selector-01");
 }
 
 void testLegacyTableStyleUnitTypeDomains(TestContext& t) {

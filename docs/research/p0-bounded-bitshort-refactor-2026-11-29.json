@@ -19,5 +19,6 @@
     "A direct exact-end/one-bit-short bounded-field test remains open; the truncation control cuts within a field but does not assert a one-bit boundary.",
     "Entity/object cross-family helper consolidation and any signed-selector semantic change remain separate.",
     "No format support claim is promoted; no fixture was committed."
-  ]
+  ],
+  "laterCorrection": "The separate selector-01 signed byte correction is recorded in docs/research/p5-dwg-signed-bitshort-byte-2026-11-29.json; this receipt describes the earlier behavior-preserving refactor only."
 }

@@ -151,9 +151,8 @@ void dwgBufferW::putBitShort(std::uint16_t v) {
 }
 
 void dwgBufferW::putSBitShort(std::int16_t v) {
-    // Reader's getSBitShort returns signed; same compression rules but
-    // the 8-bit shortcut sign-extends.  For round-trip safety only use
-    // the shortcut when the value fits an unsigned byte (0..255).
+    // The one-byte form is unsigned, even for signed BITSHORT values.
+    // Negative values use the two-byte form.
     if (v == 0) {
         put2Bits(0b10);
     } else if (v == 256) {
