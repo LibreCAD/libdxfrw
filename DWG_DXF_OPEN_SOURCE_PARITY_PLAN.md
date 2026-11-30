@@ -43,6 +43,8 @@ The FreeCAD replay now preserves the separate historical and current archive pro
 
 R1 has a bounded-field contract audit and a first shared range-predicate slice; broader rollback and version-specific validation remain open. [Audit](docs/research/r1-bounded-field-contract-audit-2026-11-30.md)
 
+The AC1021 TABLE producer selector now refuses ambiguous version/identity inputs; TABLE graph and output qualification remain open. [Profile evidence](docs/research/p5-ac1021-appinfo-identity-boundary-2026-11-30.json)
+
 Start with the ready independent slices in each sub-plan. The source inventory and the C++14/ABI assessment can proceed beside local correctness fixes. C1 source proof, C2's operation plan and C3's staged audit are parallelizable; a positive C4 consumer route needs all three for the same source/profile. Continue P4–P7 producer capture and P8 platform work independently; an unavailable witness blocks only its own acceptance. Freeze and release through P8-G after implementation and eligible evidence are complete. Do not wait for an external witness before starting unrelated ready work.
 
 ## Refactoring and API sub-plan

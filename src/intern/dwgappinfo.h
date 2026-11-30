@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cctype>
 #include <string>
+#include <set>
 
 namespace dwgAppInfo {
 
@@ -93,48 +94,110 @@ private:
     std::size_t m_position{0u};
 };
 
-inline bool readAttribute(const std::string& xml, const char *name,
-                          std::string& value) {
-    const std::string key{name};
-    std::size_t position = 0u;
-    while ((position = xml.find(key, position)) != std::string::npos) {
-        const bool leftBoundary = position == 0u
-            || !(std::isalnum(static_cast<unsigned char>(xml[position - 1u]))
-                 || xml[position - 1u] == '_');
-        std::size_t cursor = position + key.size();
-        if (!leftBoundary) {
-            position = cursor;
-            continue;
-        }
-        while (cursor < xml.size()
-               && std::isspace(static_cast<unsigned char>(xml[cursor])))
-            ++cursor;
-        if (cursor == xml.size() || xml[cursor] != '=') {
-            position = cursor;
-            continue;
-        }
-        ++cursor;
-        while (cursor < xml.size()
-               && std::isspace(static_cast<unsigned char>(xml[cursor])))
-            ++cursor;
-        const bool escapedDelimiter = cursor + 1u < xml.size()
-            && xml[cursor] == '\\'
-            && (xml[cursor + 1u] == '"' || xml[cursor + 1u] == '\'');
-        if (escapedDelimiter)
-            ++cursor;
-        if (cursor == xml.size()
-            || (xml[cursor] != '"' && xml[cursor] != '\''))
+// Read only one ProductInformation element. Searching arbitrary substrings can
+// mistake another element, a quoted value, or a suffixed attribute for producer
+// identity. Unrecognized identity syntax keeps the profile unqualified; this
+// narrow scanner is not a general XML validator or producer authentication.
+inline bool readProductIdentity(const std::string& xml, std::string& product,
+                                std::string& registry) {
+    std::size_t pos = 0u;
+    const auto skipSpace = [&]() {
+        while (pos < xml.size()
+               && std::isspace(static_cast<unsigned char>(xml[pos])))
+            ++pos;
+    };
+    skipSpace();
+    const bool wrapped = pos < xml.size() && xml[pos] == '"';
+    if (wrapped)
+        ++pos;
+    const std::string tag = "<ProductInformation";
+    if (xml.compare(pos, tag.size(), tag) != 0)
+        return false;
+    pos += tag.size();
+    bool haveProduct = false;
+    bool haveRegistry = false;
+    std::set<std::string> attributeNames;
+    bool selfClosing = false;
+    for (;;) {
+        const std::size_t beforeSpace = pos;
+        skipSpace();
+        if (pos >= xml.size())
             return false;
-        const char quote = xml[cursor++];
-        const std::size_t end = escapedDelimiter
-            ? xml.find(std::string("\\") + quote, cursor)
-            : xml.find(quote, cursor);
-        if (end == std::string::npos)
+        if (xml[pos] == '>') {
+            ++pos;
+            break;
+        }
+        if (xml[pos] == '/' && pos + 1u < xml.size() && xml[pos + 1u] == '>') {
+            pos += 2u;
+            selfClosing = true;
+            break;
+        }
+        if (pos == beforeSpace)
             return false;
-        value.assign(xml, cursor, end - cursor);
-        return true;
+        const std::size_t keyStart = pos;
+        const unsigned char first = static_cast<unsigned char>(xml[pos]);
+        if (!std::isalpha(first) && first != '_' && first != ':')
+            return false;
+        while (pos < xml.size()) {
+            const unsigned char c = static_cast<unsigned char>(xml[pos]);
+            if (!std::isalnum(c) && c != '_' && c != '-' && c != ':' && c != '.')
+                break;
+            ++pos;
+        }
+        if (pos == keyStart)
+            return false;
+        const std::string key = xml.substr(keyStart, pos - keyStart);
+        if (!attributeNames.insert(key).second)
+            return false;
+        skipSpace();
+        if (pos == xml.size() || xml[pos++] != '=')
+            return false;
+        skipSpace();
+        const bool escaped = pos < xml.size() && xml[pos] == '\\';
+        if (escaped)
+            ++pos;
+        if (pos == xml.size() || (xml[pos] != '\'' && xml[pos] != '"'))
+            return false;
+        const char quote = xml[pos++];
+        const std::size_t valueStart = pos;
+        while (pos < xml.size()) {
+            if (escaped && xml[pos] == '\\' && pos + 1u < xml.size()
+                && xml[pos + 1u] == quote)
+                break;
+            if (!escaped && xml[pos] == quote)
+                break;
+            if (xml[pos] == '<' || xml[pos] == '\0')
+                return false;
+            ++pos;
+        }
+        if (pos == xml.size())
+            return false;
+        if (key == "name") {
+            if (haveProduct)
+                return false;
+            product.assign(xml, valueStart, pos - valueStart);
+            haveProduct = true;
+        } else if (key == "registry_version") {
+            if (haveRegistry)
+                return false;
+            registry.assign(xml, valueStart, pos - valueStart);
+            haveRegistry = true;
+        }
+        pos += escaped ? 2u : 1u;
     }
-    return false;
+    if (!selfClosing) {
+        skipSpace();
+        const std::string close = "</ProductInformation>";
+        if (xml.compare(pos, close.size(), close) != 0)
+            return false;
+        pos += close.size();
+    }
+    if (wrapped) {
+        if (pos == xml.size() || xml[pos++] != '"')
+            return false;
+    }
+    skipSpace();
+    return pos == xml.size() && haveProduct && haveRegistry;
 }
 
 inline bool isAutoCad2007Version(const std::string& version) noexcept {
@@ -160,6 +223,8 @@ inline bool isAutoCad2007Version(const std::string& version) noexcept {
         if (end == std::string::npos)
             break;
         begin = end + 1u;
+        if (begin == version.size())
+            return false;
     }
     return component == 4u;
 }
@@ -167,8 +232,9 @@ inline bool isAutoCad2007Version(const std::string& version) noexcept {
 } // namespace detail
 
 /// Classify only the explicitly identified AutoCAD 2007 AppInfo profile.
-/// Unknown, malformed, contradictory, or later product versions remain
-/// unqualified. The caller must separately bound and validate the DWG section.
+/// Unrecognized or contradictory identity fields and later product versions
+/// remain unqualified. This metadata is not authenticated. The caller must
+/// separately bound and validate the DWG section.
 inline R21ProducerProfile classifyR21Producer(
     const std::uint8_t *data, std::size_t size) noexcept {
     constexpr std::size_t maxAppInfoBytes = 64u * 1024u;
@@ -195,15 +261,12 @@ inline R21ProducerProfile classifyR21Producer(
             return R21ProducerProfile::Unknown;
 
         std::string product;
-        if (!cursor.readUtf16(&product)
-            || product.find("<ProductInformation") == std::string::npos)
+        if (!cursor.readUtf16(&product))
             return R21ProducerProfile::Unknown;
 
         std::string productName;
         std::string registryVersion;
-        if (!detail::readAttribute(product, "name", productName)
-            || !detail::readAttribute(product, "registry_version",
-                                      registryVersion)
+        if (!detail::readProductIdentity(product, productName, registryVersion)
             || productName != "AutoCAD" || registryVersion != "17.0")
             return R21ProducerProfile::Unknown;
 

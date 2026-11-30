@@ -30,7 +30,8 @@ void appendChecksum(std::vector<std::uint8_t>& bytes) {
 
 std::vector<std::uint8_t> makeAppInfo(
     const std::string& version, const std::string& product,
-    const std::string& registryVersion = "17.0") {
+    const std::string& registryVersion = "17.0",
+    const std::string& rawProduct = {}) {
     std::vector<std::uint8_t> bytes;
     appendUInt32(bytes, 2u);
     appendUtf16(bytes, "AppInfoDataList");
@@ -40,9 +41,11 @@ std::vector<std::uint8_t> makeAppInfo(
     appendChecksum(bytes);
     appendUtf16(bytes, "Autodesk DWG.");
     appendChecksum(bytes);
-    appendUtf16(bytes, "\"<ProductInformation name =\\\"" + product
-        + "\\\" registry_version=\\\"" + registryVersion
-        + "\\\"/>\"");
+    appendUtf16(bytes, rawProduct.empty()
+        ? "\"<ProductInformation name =\\\"" + product
+            + "\\\" registry_version=\\\"" + registryVersion
+            + "\\\"/>\""
+        : rawProduct);
     return bytes;
 }
 
@@ -72,6 +75,42 @@ int main() {
     auto malformedVersion = makeAppInfo("17.0.release", "AutoCAD");
     passed = expect("malformed product version", malformedVersion,
                     Profile::Unknown) && passed;
+    for (const char* version : {"17.0.48.0.", "17.0.48.",
+                                "17.0..0", "17.0.48.0.1"}) {
+        passed = expect("malformed dotted version", makeAppInfo(version, "AutoCAD"),
+                        Profile::Unknown) && passed;
+    }
+    const auto expectProduct = [&](const char* name, const char* xml,
+                                   Profile expected) {
+        return expect(name, makeAppInfo("17.0.48.0", "", "17.0", xml), expected);
+    };
+    passed = expectProduct("plain reordered attributes",
+        "<ProductInformation registry_version='17.0' name='AutoCAD'/>",
+        Profile::AutoCAD2007) && passed;
+    passed = expectProduct("unrelated element attributes",
+        "<Other name='AutoCAD' registry_version='17.0'/><ProductInformation name='Teigha' registry_version='3.3'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("attribute prefix collision",
+        "<ProductInformation other-name='AutoCAD' name='Teigha' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("duplicate product name",
+        "<ProductInformation name='AutoCAD' name='Teigha' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("attribute in quoted value",
+        "<ProductInformation note=\"name='AutoCAD'\" name='Teigha' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("duplicate unrelated attribute",
+        "<ProductInformation x='1' x='2' name='AutoCAD' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("invalid attribute name",
+        "<ProductInformation 123='x' name='AutoCAD' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("invalid embedded element",
+        "<ProductInformation x='<Other/>' name='AutoCAD' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
+    passed = expectProduct("element name prefix collision",
+        "<ProductInformationExtra name='AutoCAD' registry_version='17.0'/>",
+        Profile::Unknown) && passed;
     auto otherProduct = makeAppInfo("17.0.48.0", "Teigha");
     passed = expect("other product", otherProduct, Profile::Unknown) && passed;
     auto conflictingRegistry = makeAppInfo("17.0.48.0", "AutoCAD", "17.1");
@@ -88,6 +127,16 @@ int main() {
     passed = expect("truncated section", truncated, Profile::Unknown)
         && passed;
     passed = dwgAppInfo::classifyR21Producer(nullptr, 0u) == Profile::Unknown
+        && passed;
+    for (std::size_t size = 0; size < autoCad2007.size(); ++size) {
+        if (dwgAppInfo::classifyR21Producer(autoCad2007.data(), size)
+            != Profile::Unknown) {
+            std::cerr << "truncated producer profile accepted at " << size << '\n';
+            passed = false;
+            break;
+        }
+    }
+    passed = expect("corrected retry", autoCad2007, Profile::AutoCAD2007)
         && passed;
 
     if (!passed)

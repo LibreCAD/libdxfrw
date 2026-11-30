@@ -148,6 +148,8 @@ These are alternatives for independent parallel slices, not a serial dependency 
 
 ### P5-I · AC1021 TABLE/FIELD graph
 
+The AutoCAD 2007 selector now rejects malformed dotted versions and identity-attribute collisions; the hash-bound Autodesk sample still reaches its producer profile. The limited scanner and unauthenticated metadata cannot establish TABLE support or identity provenance. [Profile boundary](docs/research/p5-ac1021-appinfo-identity-boundary-2026-11-30.json)
+
 1. [P5-I.1] **Input/owner:** Use the linked 171-cell source spans and General-value conflict; establish the P5-B FIELD-output prerequisite and inventory TABLE-wide tail, style/reference and anonymous-block fallback owners.
 2. [P5-I.2] **Implementation:** Bind 156 typed-null slots and 15 FIELD pointers separately from the later hard-owner list; reuse role-aware graph remapping and retain the 2D anonymous-block fallback. Resolve the General-value envelope independently.
 3. [P5-I.3] **Checks:** Run `libdxfrw_ac1021_table_content_reference_roles`; test null/non-null, wrong role, missing target, following boundaries, strict ASCII/Binary, rollback/retry and independently inspect graph/output. Compare native rendering and fallback.
