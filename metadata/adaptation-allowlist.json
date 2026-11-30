@@ -305,12 +305,12 @@
       "sha256": "d205496093c4fd94b32147d5e35604dfb4622d7c8e51585a14becbb9557e1e92"
     },
     {
-      "blob": "133932e797a5cd7a2336de775860d4a13ae4c1e3",
-      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "blob": "38f9d4ee608b716b22d653e4904f9aaa6233ccdd",
+      "evidence": "docs/research/p0-cxx14-hex-prefix-source-review-2026-11-30.json",
       "family": "DXF transport / numeric and value primitives",
       "mode": "100644",
       "path": "src/intern/dxf_hex.h",
-      "sha256": "1b9654cc55297641b55eaf8b301d399ef2bfb0d6610adfbea6e24cb1e39aaa44"
+      "sha256": "16462ff825214836e479f9ec56b4d905d23f716b8a651950eb04ca321888adab"
     },
     {
       "blob": "1f6959013d7f3e8b8382abd3db7ff1da0e990d7d",
