@@ -10778,6 +10778,10 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
         bool emittedHandle(std::uint32_t value) const {
             return hasEmittedDwgObjectHandle(value);
         }
+        std::uint32_t emitTestStyle(const DRW_Textstyle& style) {
+            const std::uint32_t handle = addTextstyle(style);
+            return handle != 0u && emitStyleRecord(handle, style) ? handle : 0u;
+        }
 
         bool serializeClassDefinition(std::uint16_t classNumber,
                                       dwgBufferW& output) {
@@ -13429,6 +13433,22 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
         if (transaction == 0u)
             return false;
 
+        DRW_Textstyle textStyle;
+        textStyle.name = "TABLE_ROW_TEXT";
+        textStyle.font = "text.ttf";
+        textStyle.setDwgCommonObjectState(0, 1, false);
+        DRW_Textstyle shapeStyle;
+        shapeStyle.name = "TABLE_ROW_SHAPE";
+        shapeStyle.flags = 1;
+        shapeStyle.font = "shape.shx";
+        shapeStyle.setDwgCommonObjectState(0, 1, false);
+        const auto textStyleHandle = tableFacadeWriter->emitTestStyle(textStyle);
+        const auto shapeStyleHandle = tableFacadeWriter->emitTestStyle(shapeStyle);
+        if (textStyleHandle == 0u || shapeStyleHandle == 0u) {
+            (void)tableFacade.rollbackDwgWriteTransaction(transaction);
+            return false;
+        }
+
         const bool tableStyleRootRegistered =
             tableFacade.registerDwgNamedObjectDictionaryEntry(
                 "ACAD_TABLESTYLE", tableFacadeStyleDictionaryHandle);
@@ -13641,6 +13661,44 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             const bool closedTableGraph = graphScopeClosed
                 && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
             const bool expectedTableGraphClosure = true;
+            // Name-bearing cases exercise only the graph predicate; the
+            // current AC1018 TABLE encoder rejects nonempty row names.
+            const auto checkRowStyleKinds = [&]() {
+                constexpr std::array<std::uint32_t, 3> flags{{
+                    0x00020000u, 0x00040000u, 0x00080000u}};
+                const auto savedFlags = table.m_tableOverrideFlags;
+                const auto savedHandles = table.m_tableRowTextStyleHandles;
+                const auto savedNames = table.m_tableRowTextStyleNames;
+                bool valid = true;
+                for (std::size_t i = 0u; i < flags.size(); ++i) {
+                    table.m_tableOverrideFlags = savedFlags | flags[i];
+                    for (const bool withName : {false, true}) {
+                        table.m_tableRowTextStyleHandles[i] = shapeStyleHandle;
+                        table.m_tableRowTextStyleNames[i] = withName
+                            ? "table_row_shape" : "";
+                        const bool refused =
+                            !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                        t.expect(refused, "TABLE row " + std::to_string(i)
+                            + (withName ? " named" : " handle-only")
+                            + " shape STYLE is refused");
+                        valid = refused && valid;
+                        table.m_tableRowTextStyleHandles[i] = textStyleHandle;
+                        table.m_tableRowTextStyleNames[i] = withName
+                            ? "table_row_text" : "";
+                        const bool accepted =
+                            tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                        t.expect(accepted, "TABLE row " + std::to_string(i)
+                            + (withName ? " named" : " handle-only")
+                            + " text STYLE is accepted");
+                        valid = accepted && valid;
+                    }
+                    table.m_tableRowTextStyleHandles = savedHandles;
+                    table.m_tableRowTextStyleNames = savedNames;
+                }
+                table.m_tableOverrideFlags = savedFlags;
+                return valid && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            };
+            const bool rowStyleKindsCorrect = checkRowStyleKinds();
             const bool unresolvedTableRowTextStyle =
                 unresolvedTableRowTextStyleRefused();
             const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
@@ -13686,6 +13744,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.plotStyle = savedPlotStyle;
             if (!geometryWritten || !graphScopeClosed
                 || closedTableGraph != expectedTableGraphClosure
+                || !rowStyleKindsCorrect
                 || !unresolvedTableRowTextStyle
                 || !danglingAcDbColorRefused
                 || !mismatchedLayerRefused || !unresolvedLinetypeRefused

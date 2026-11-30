@@ -1816,7 +1816,8 @@ bool dwgWriter15::hasClosedAc1018TableBlockGraph(
         }
         if (target == 0u || target == DRW::NoHandle
             || target == table.handle || target == table.m_tableStyleHandle
-            || !hasEmittedDwgObjectHandle(target))
+            || !hasEmittedDwgObjectHandle(target)
+            || styleTargetKind(target) == StyleTargetKind::Shape)
             return false;
         const std::size_t styleNameMatches = static_cast<std::size_t>(
             std::count_if(m_writingCtx.styleMap.cbegin(),

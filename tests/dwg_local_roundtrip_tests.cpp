@@ -42401,7 +42401,23 @@ public:
     }
     void writeLTypes() override {}
     void writeLayers() override {}
-    void writeTextstyles() override {}
+    void writeTextstyles() override {
+        if (rowStyleKindMode == 0)
+            return;
+        DRW_Textstyle shape;
+        shape.name = "TABLE_ROW_SHAPE"; shape.font = "shape.shx"; shape.flags = 1;
+        DRW_Textstyle text;
+        text.name = "TABLE_ROW_TEXT"; text.font = "text.ttf";
+        if (!m_writer->addTextstyle(&shape) || !m_writer->addTextstyle(&text)) {
+            ready = false;
+            return;
+        }
+        table.m_tableOverrideFlags |= 0x00020000u;
+        table.m_tableRowTextStyleHandles[0] =
+            rowStyleKindMode == 1 ? shape.handle : text.handle;
+        // The current AC1018 TABLE encoder permits retained handles only.
+        table.m_tableRowTextStyleNames[0].clear();
+    }
     void writeVports() override {}
     void writeDimstyles() override {}
     void writeAppId() override {}
@@ -42507,6 +42523,7 @@ public:
     DRW_DbColor dbColor;
     DRW_Table table;
     bool ready {false};
+    int rowStyleKindMode {0}; // 0: existing profile; 1: shape; 2: text
 
     void setOmitTableStyleRoot(bool omit) noexcept {
         m_omitTableStyleRoot = omit;
@@ -42755,6 +42772,28 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
         producer.setOmitTableStyleRoot(false);
         producer.useParsedBlockRecordMetadata(true);
         producer.useParsedProxyCache(true);
+        if (!emitDbColor && !emitExtension && !emitZeroMaskRanges) {
+            producer.rowStyleKindMode = 1;
+            const bool wrongKindRefused =
+                !output.write(&producer, DRW::AC1018, true)
+                && output.getLastDiagnostic().code == "dwg-table-graph-closure";
+            std::ifstream stream(path, std::ios::binary);
+            const std::string preserved((std::istreambuf_iterator<char>(stream)),
+                                        std::istreambuf_iterator<char>());
+            if (!wrongKindRefused || preserved != sentinel
+                || producer.table.blockRecH.ref != 0u
+                || producer.table.handle != 0xA720u) {
+                std::cerr << "TABLE row shape STYLE refusal was not atomic: refused="
+                          << wrongKindRefused << " diagnostic="
+                          << output.getLastDiagnostic().code << " preserved="
+                          << (preserved == sentinel) << " block="
+                          << producer.table.blockRecH.ref << " handle="
+                          << producer.table.handle << '\n';
+                return false;
+            }
+            // The ordinary successful write below retries this same facade.
+            producer.rowStyleKindMode = 2;
+        }
     }
     if (emitExtension) {
         const std::string sentinel = "preserve destination during extension refusal\n";
@@ -42945,7 +42984,8 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
         || !table->m_semanticContentComplete
         || table->m_tableOverrideFlags
             != (emitZeroMaskRanges && !emitZeroMaskScalarOverrides
-                    ? 0u : 0x0071C000u)
+                    ? 0u : (0x0071C000u
+                        | (producer.rowStyleKindMode == 2 ? 0x00020000u : 0u)))
         || table->m_tableRowAlignmentOverrides
             != (emitZeroMaskRanges && !emitZeroMaskScalarOverrides
                     ? std::array<int, 3>{{0, 0, 0}}
@@ -42961,6 +43001,15 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
         || !table->m_content.m_rows[0].m_cells[1].m_isMerged
         || !table->m_content.m_rows[0].m_cells[2].m_isMerged) {
         return false;
+    }
+    if (producer.rowStyleKindMode == 2) {
+        const auto matches = std::count_if(readData.textStyles.cbegin(),
+            readData.textStyles.cend(), [&](const DRW_Textstyle& style) {
+                return style.name == "TABLE_ROW_TEXT" && (style.flags & 1) == 0
+                    && style.handle == table->m_tableRowTextStyleHandles[0];
+            });
+        if (matches != 1 || table->m_tableRowTextStyleHandles[0] == 0u)
+            return false;
     }
     const std::array<double, 3> expectedTableColumnWidths {{
         152.0, 152.0, 152.0
