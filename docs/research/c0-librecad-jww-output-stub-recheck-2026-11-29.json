@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-29",
+  "scope": "LibreCAD JWW export and the proposed XREF OLE loss guard",
+  "librecadCommit": "4e5b0963ad13400cccd1b59b5a20b5e1d9636a43",
+  "source": {
+    "path": "libraries/jwwlib/src/dl_jww.cpp",
+    "sha256": "049eba6867447eb13246608ca60e30f4ef05d9b93961d42e217326e2638d8de3",
+    "observation": "DL_Jww::out unconditionally returns NULL. RS_FilterJWW::fileExport calls it and returns false when it receives null, before a writer can output the drawing."
+  },
+  "localControl": {
+    "configuration": "LibreCAD system-codec test executable with an experimental, subsequently removed JWW preflight; the clean XREF carried no OLE marker",
+    "selector": "[ole][xref]",
+    "log": "/private/tmp/c0-iso88594-bundled/jww-test-system.log",
+    "logSha256": "d5967572d5f4fed85fd2d6047fb78173952f3317266a7a8ba704427a1e51345d",
+    "result": "The clean JWW export returned false and logged that it could not write the file; the tentative assertion that it would succeed failed. The experimental guard did not trigger for that control."
+  },
+  "disposition": "The experimental JWW guard and its tests were removed. No JWW OLE data-loss reproduction or JWW output support is established. Reassess the XREF OLE preflight if JWW output is implemented, including destination preservation, removal/retry and real output controls.",
+  "limits": "The local failing control is not a successful JWW output or a complete JWW interoperability or destination-preservation test. The separately committed DXF/DWG XREF OLE protections are outside this observation."
+}
