@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-30",
+  "scope": "Bounded AC1021+ REGION/BODY unclassified handle-tail detection and raw-only disposition; no semantic support promotion.",
+  "baseline_commit": "7d28c787f2c4fefca2ce318b4e874df279f51526",
+  "reference": {
+    "specification": "Open Design Specification for .dwg files v5.4.1, section 20.4.41",
+    "observation": "History ID is listed after common handles for R2007+ modeler entities; no role or graph semantics are inferred."
+  },
+  "real_source_screen": {
+    "source": "https://github.com/realDragonium/dwg-verifier/blob/master/fixtures/libredwg/example_2013.dwg",
+    "sha256": "ce80953e4881899cde8c42b97919feb2697259554ca54dc4005b19068a12c18f",
+    "provenance": "Public source; original producer unknown. Local scratch only; drawing not committed.",
+    "observations": [
+      "REGION 0x176 has two nonzero alignment bits after its last common handle; REGION 0x37d ends on the byte boundary. Both remain typed in this bounded source screen.",
+      "3DSOLID 0x2e1 has a following handle, but this does not establish REGION/BODY history semantics."
+    ],
+    "trace_sha256": "6b7f9b24e5d4fdd0cc0888afecf5c5ccc905bf3e5a37270f631ccc404adb7b61"
+  },
+  "implementation": [
+    "Preserve absent and exact-alignment profiles, including nonzero pad bits. Retain a longer unclassified REGION/BODY handle tail as an incomplete span without assigning an ID or role.",
+    "Publish its original frame as an unvalidated raw-only entity, with no typed modeler callback. Count an incomplete entity only after successful raw callback and frame publication, once per event. Use the existing diagnostic; do not reuse the OBJECTS-only skip counter.",
+    "Reject direct DXF output of the incomplete marker. No 3DSOLID history behavior is changed. Fixed-record raw callback and frame-publication names remain consistently empty."
+  ],
+  "validation": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "reader": {
+      "command": "cmake --build /private/tmp/libdxfrw-r1-bitshort-20261129 --target libdxfrw_dwg_reader_matrix_tests -j4; /private/tmp/libdxfrw-r1-bitshort-20261129/libdxfrw_dwg_reader_matrix_tests --acds-record-dispositions",
+      "result": "PASS",
+      "log_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431",
+      "controls": "Generated REGION/BODY absent, nonzero/zero extra tail, truncated tail, raw bytes, subsequent frame and same-reader retry; typed 3DSOLID control; coverage/raw name correlation; no-op old callback; callback exceptions; discarded journal; repeated same publication event; real block-walk publication and callback-failure paths. A failed callback is independently counted by the existing walker: raw-callback failure produces one failed-record count, and failure of the subsequent LINE produces one failed-record count plus the already published REGION loss."
+    },
+    "adjacent": {
+      "result": "3/3 passed before final publication-name correction",
+      "log_sha256": "6b0aa9d8e04f21d20062ce86e37e030cc44319c40db062a622c60a3d69c566da"
+    },
+    "adapter": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-planar-capture-20261129 -R '^libdxfrw_dwg_modeler_tail_adapter$' --output-on-failure",
+      "scope": "Injected incomplete marker on constructed DXF-origin modeler data, REGION/BODY and ASCII/Binary under both option values; sentinel preservation and corrected same-writer/fresh-reader retry. Does not exercise whole-file DWG import or partial eligibility.",
+      "result": "1/1 passed against final codec",
+      "log_sha256": "e4609f573df16238ccb92ffd92fd30e472a227ba2eea5778f3c962c8bb99da10"
+    }
+  },
+  "limitations": [
+    "No native producer nonnull REGION/BODY history witness, role or graph semantics established.",
+    "No whole-file unclassified-tail DWG to real adapter strict/partial output test; explicit partial omission behavior remains unqualified.",
+    "LibreCAD source inspection confirms it consumes the existing entity-failure count; no GUI warning execution was performed. Applications ignoring diagnostics may not warn.",
+    "No injected lease-retirement failure was tested. Raw-frame retention does not qualify AcDs graph associations, ACIS semantics, or 3D output.",
+    "No external fixture is included or committed."
+  ],
+  "source_sha256": {
+    "src/drw_entities.cpp": "001b689c4f251389021d49ca9930b700d9752d19a3c199c4045b7fc6f0262e0e",
+    "src/drw_entities.h": "8592837efc074a0853463eb8091455e70a3f3161e871d9e0ab591d97cc582d5e",
+    "src/intern/dwgreader.cpp": "6eb13b17869d26021711c45f35e4af403be9e0b756aa9616915e9860e2de3a61",
+    "src/intern/dwgreader.h": "d4dd3049ababc61991b04a18e8b3f92a12b78e61311f4be0b4e9688ce0f28d99",
+    "src/libdwgr.h": "d05731bff97be4709f3b30eb894af0dc70e10858779d2a2696fc8f2f9e5dff37",
+    "src/libdxfrw.cpp": "67b3434a2d4f3655c8091d16082e471544be2785c7528af6f692969d9fba315e",
+    "tests/dwg_reader_matrix_tests.cpp": "e77629c9a8da0f19df9c94a5251db4731a79066a6e911d1b812dcca31866eb74",
+    "tests/dwg_modeler_tail_adapter_tests.cpp": "9036a18db507a64971313352ccc24bcd13eba0c5afc56ce7746e8eb2f878b7bd",
+    "tests/CMakeLists.txt": "18da7a8b262790766dc9c0950e07455e4aa8ebbd23a57bcac5e47adeba40fdca"
+  }
+}

@@ -722,6 +722,7 @@ EXTRA_DIST = \
     tests/dwg_ltype_multiversion_count_tests.cpp \
     tests/dwg_ltype_table_ticket_tests.cpp \
     tests/dwg_material_replay_refusal_tests.cpp \
+    tests/dwg_modeler_tail_adapter_tests.cpp \
     tests/dwg_modern_header_default_tests.cpp \
     tests/dwg_modern_header_section_size_tests.cpp \
     tests/dwg_modern_repeated_header_tests.cpp \

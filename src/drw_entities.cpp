@@ -11814,6 +11814,20 @@ bool DRW_ModelerGeometry::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t
             DRW_DBG(parsedHistoryHandleFieldSpan.m_bitSize);
             DRW_DBG(")\n");
         }
+    } else if ((eType == DRW::REGION || eType == DRW::BODY)
+               && v > DRW::AC1018) {
+        // The history slot for these families is not yet independently
+        // qualified. Retain the raw frame and record any bits beyond byte
+        // alignment as an unclassified tail, without interpreting them as H.
+        const std::uint64_t startBit = currentDwgBit(&handleProbe);
+        if (startBit > handleEndBit)
+            return fail();
+        const std::uint64_t alignmentBits = (8u - (startBit & 7u)) & 7u;
+        if (handleEndBit - startBit > alignmentBits) {
+            parsedHistoryHandleFieldSpan.m_startBit = startBit;
+            parsedHistoryHandleFieldSpan.m_bitSize = handleEndBit - startBit;
+            parsedHistoryHandleFieldSpan.m_version = v;
+        }
     }
 
     if (handleProbe.size() > std::numeric_limits<std::uint32_t>::max())

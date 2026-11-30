@@ -385,13 +385,13 @@ bool dwgReader::DwgEntityOutput::appendEndBlock(const DRW_Block &data) {
 
 bool dwgReader::DwgEntityOutput::appendFramePublication(
     dwgReader &reader, const DRW_DwgFramePublication &publication,
-    DwgFramePublicationArtifacts artifacts) {
+    DwgFramePublicationArtifacts artifacts, bool incompleteEntity) {
   class FramePublicationEvent final : public Event {
   public:
     explicit FramePublicationEvent(
         const DRW_DwgFramePublication &eventPublication,
-        DwgFramePublicationArtifacts eventArtifacts)
-        : m_publication(eventPublication) {
+        DwgFramePublicationArtifacts eventArtifacts, bool eventIncompleteEntity)
+        : m_publication(eventPublication), m_incompleteEntity(eventIncompleteEntity) {
       if (eventArtifacts.dictionaryMembership != nullptr)
         m_dictionaryMembership.emplace(*eventArtifacts.dictionaryMembership);
       if (eventArtifacts.typedReference != nullptr)
@@ -410,7 +410,7 @@ bool dwgReader::DwgEntityOutput::appendFramePublication(
     }
 
     bool replay(dwgReader &eventReader, DRW_Interface &target) const override {
-      return eventReader.publishDwgFramePublication(
+      const bool published = eventReader.publishDwgFramePublication(
           target, m_publication,
           {m_dictionaryMembership.has_value() ? &*m_dictionaryMembership
                                               : nullptr,
@@ -423,6 +423,12 @@ bool dwgReader::DwgEntityOutput::appendFramePublication(
            m_dictionaryWithDefaultMembership.has_value()
                ? &*m_dictionaryWithDefaultMembership
                : nullptr});
+      if (published && m_incompleteEntity && !m_counted) {
+        m_counted = true;
+        if (eventReader.m_entityParseFailures != std::numeric_limits<std::size_t>::max())
+          ++eventReader.m_entityParseFailures;
+      }
+      return published;
     }
 
     bool hasSource() const noexcept override { return true; }
@@ -437,6 +443,8 @@ bool dwgReader::DwgEntityOutput::appendFramePublication(
 
   private:
     DRW_DwgFramePublication m_publication;
+    bool m_incompleteEntity;
+    mutable bool m_counted{false};
     std::optional<DRW_DwgDictionaryMembership> m_dictionaryMembership;
     std::optional<DRW_DwgTypedReference> m_typedReference;
     std::optional<DRW_DwgBlockReachability> m_blockReachability;
@@ -448,7 +456,7 @@ bool dwgReader::DwgEntityOutput::appendFramePublication(
   };
   (void)reader;
   return append(
-      std::make_unique<FramePublicationEvent>(publication, artifacts));
+      std::make_unique<FramePublicationEvent>(publication, artifacts, incompleteEntity));
 }
 
 bool dwgReader::DwgEntityOutput::appendFrameCompletion() {
@@ -12588,6 +12596,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
     m_activeEntityFrameCapture = &framePublication;
     bool framePublicationPublished = false;
     bool compoundFrameHandled = false;
+    bool incompleteEntity = false;
     class ProxyOutputSink final : public DRW_ProxyGraphicSink {
     public:
       ProxyOutputSink(DwgEntityOutput &output,
@@ -13158,44 +13167,29 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
-      case dwgType::REGION: {
-        DRW_ModelerGeometry e(DRW::REGION);
-        if (entryParse(e, buff, bs, ret)) {
-          linkDataStorage(e);
-          e.m_objectSize = static_cast<std::uint32_t>(size);
-          e.m_rawBytes = std::move(tmpByteStr);
-          DRW_UnsupportedObject raw = makeRawEntity(
-              oType, nullptr, e.hasDataStorageBinaryData(), DRW::NoHandle, &e,
-              true, &e.m_rawBytes);
-          output.appendModelerGeometry(std::move(e));
-          output.appendUnsupportedObject(std::move(raw));
-        }
-        break;
-      }
-      case dwgType::SOLID3D: {
-        DRW_ModelerGeometry e(DRW::E3DSOLID);
-        if (entryParse(e, buff, bs, ret)) {
-          linkDataStorage(e);
-          e.m_objectSize = static_cast<std::uint32_t>(size);
-          e.m_rawBytes = std::move(tmpByteStr);
-          DRW_UnsupportedObject raw = makeRawEntity(
-              oType, nullptr, e.hasDataStorageBinaryData(), DRW::NoHandle, &e,
-              true, &e.m_rawBytes);
-          output.appendModelerGeometry(std::move(e));
-          output.appendUnsupportedObject(std::move(raw));
-        }
-        break;
-      }
+      case dwgType::REGION:
+      case dwgType::SOLID3D:
       case dwgType::BODY: {
-        DRW_ModelerGeometry e(DRW::BODY);
+        const DRW::ETYPE modelerType = oType == dwgType::REGION ? DRW::REGION
+            : oType == dwgType::BODY ? DRW::BODY : DRW::E3DSOLID;
+        DRW_ModelerGeometry e(modelerType);
         if (entryParse(e, buff, bs, ret)) {
-          linkDataStorage(e);
           e.m_objectSize = static_cast<std::uint32_t>(size);
           e.m_rawBytes = std::move(tmpByteStr);
+          const bool rawOnly = modelerType != DRW::E3DSOLID
+              && !e.m_dwgHistoryHandleFieldSpan.m_parseComplete
+              && e.m_dwgHistoryHandleFieldSpan.m_bitSize != 0u;
+          if (!rawOnly)
+            linkDataStorage(e);
           DRW_UnsupportedObject raw = makeRawEntity(
               oType, nullptr, e.hasDataStorageBinaryData(), DRW::NoHandle, &e,
-              true, &e.m_rawBytes);
-          output.appendModelerGeometry(std::move(e));
+              !rawOnly, &e.m_rawBytes);
+          if (rawOnly) {
+            raw.m_typedPayloadValidated = false;
+            incompleteEntity = true;
+          } else {
+            output.appendModelerGeometry(std::move(e));
+          }
           output.appendUnsupportedObject(std::move(raw));
         }
         break;
@@ -13962,7 +13956,9 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                      ? DRW_DwgFramePublication::Carrier::TypedAndRaw
                      : DRW_DwgFramePublication::Carrier::Raw)
               : DRW_DwgFramePublication::Carrier::Typed;
-      if (!output.appendFramePublication(*this, framePublication.publication))
+      if (!output.appendFramePublication(*this, framePublication.publication,
+                                         DwgFramePublicationArtifacts(),
+                                         incompleteEntity))
         ret = false;
     }
     if (!ret) {

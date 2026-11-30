@@ -1191,6 +1191,8 @@ public:
     // Appended source evidence for the R2007+ 3DSOLID History ID H field.
     // This preserves its encoded role/value and parser handle-stream span;
     // it does not establish a DXF ownership mapping or ACIS semantics.
+    // For REGION/BODY, an incomplete nonempty span with no field records an
+    // unclassified handle tail; the original bytes remain in the raw frame.
     bool m_hasDwgHistoryHandleField = false;
     dwgHandle m_dwgHistoryHandleField{};
     DRW_DwgSubrecordRange m_dwgHistoryHandleFieldSpan;

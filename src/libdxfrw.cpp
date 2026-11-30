@@ -19597,6 +19597,13 @@ bool dxfRW::writeModelerGeometry(DRW_ModelerGeometry *ent) {
         return rejectDxfWriteWithReason(
             "3DSOLID/REGION/BODY",
             "runtime type or public entity tag is not exact");
+    if ((ent->eType == DRW::REGION || ent->eType == DRW::BODY)
+        && !ent->m_hasDwgHistoryHandleField
+        && !ent->m_dwgHistoryHandleFieldSpan.m_parseComplete
+        && ent->m_dwgHistoryHandleFieldSpan.m_bitSize != 0u)
+        return rejectDxfWriteWithReason(
+            "3DSOLID/REGION/BODY",
+            "unclassified DWG modeler handle tail has no qualified DXF mapping");
     // The DWG modeler frame may carry a separate display wireframe and
     // viewport silhouettes after its ACIS payload. DXF has no qualified
     // mapping for those fields; emitting only SAT/SAB would silently discard

@@ -916,10 +916,10 @@ public:
     bool hasRecognizedSourceCodePage() const noexcept {
         return m_hasRecognizedSourceCodePage;
     }
-    /// Per-entity parseDwg failures accumulated during the load. These
-    /// are warnings — the file still loads with the surviving entities.
-    /// Zero on a clean load. Surface alongside the entity count so users
-    /// know how many entities were skipped.
+    /// Entities whose typed decoding failed or was incomplete during the
+    /// load. An incomplete entity may still have a retained raw frame. These
+    /// warnings leave the file readable with the surviving typed entities;
+    /// surface the count so users know drawing geometry may be missing.
     size_t getEntityParseFailures() const;
     /// Records listed in BLOCK_CONTROL but absent from the DWG object map.
     size_t getDanglingBlockRecords() const;

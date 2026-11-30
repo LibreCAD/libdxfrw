@@ -3748,7 +3748,8 @@ public:
     bool encodeAcDsModeler(DRW::ETYPE entityType, std::uint16_t objectType,
                            std::uint32_t handle,
                            std::uint32_t ownerHandle,
-                           std::vector<std::uint32_t> reactors = {}) {
+                           std::vector<std::uint32_t> reactors = {},
+                           int tailMode = 0) {
         ModelerDispatchSource source(entityType);
         source.setObjectType(objectType);
         source.handle = handle;
@@ -3769,6 +3770,16 @@ public:
         if (!body.isGood()
             || !source.encodeHandles(m_version, body, m_objectHandles))
             return false;
+
+        if (tailMode == 1)
+            m_objectHandles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0xCAFEu);
+        else if (tailMode == 2)
+            m_objectHandles.putRawChar8(0x55u); // incomplete H payload
+        else if (tailMode == 3) {
+            m_objectHandles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0xCAFEu);
+            m_objectHandles.putRawChar8(0u); // unclaimed second byte
+        } else if (tailMode == 4)
+            m_objectHandles.putRawChar8(0u); // full zero byte is not alignment
 
         finishObject();
         return !objectWriteFailed() && m_buf.isGood() && !m_buf.data().empty();
@@ -4808,6 +4819,35 @@ public:
         objHandle object(type, handle, offset);
         return this->readDwgEntity(&input, object, sink, frameFailure);
     }
+    std::size_t incompleteEntities() const { return this->m_entityParseFailures; }
+    bool journalFrame(std::vector<std::uint8_t>& bytes, std::uint32_t type,
+                      std::uint32_t handle, std::uint32_t offset,
+                      DRW_Interface& sink, bool replay, bool coverage,
+                      bool replayPublicationTwice = false) {
+        if (coverage) {
+            this->m_dwgSourceFrameIndexes.clear();
+            this->m_dwgSourceFrameLedger.clear();
+            DRW_DwgFrameCoverageEntry entry;
+            entry.m_handle = handle; entry.m_sourceOffset = offset;
+            entry.m_sourceMapOrdinal = 0u;
+            entry.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+            this->m_dwgSourceFrameIndexes.emplace(handle, 0u);
+            this->m_dwgSourceFrameLedger.push_back(entry);
+            this->m_dwgFrameCoverageStatus = DRW_DwgFrameCoverageStatus::InProgress;
+        }
+        dwgBuffer input(bytes.data(), bytes.size(), &this->decoder);
+        objHandle object(type, handle, offset, 0u);
+        object.sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+        typename ReaderBase::DwgBlockJournalOutput journal(*this);
+        if (!this->readDwgEntityWithOutput(&input, object, sink, journal)) return false;
+        if (!replay) return true;
+        try {
+            if (!journal.replay(sink)) return false;
+            return !replayPublicationTwice
+                || (journal.size() != 0u && journal.replayEvent(
+                    journal.size() - 1u, sink, nullptr, nullptr));
+        } catch (...) { return false; }
+    }
 };
 
 class ModelerDispatchSink : public dx_iface {
@@ -4864,8 +4904,30 @@ public:
 class AcDsOrderDispatchSink final : public ModelerDispatchSink {
 public:
     void addLine(const DRW_Line& value) override { lines.push_back(value); }
-
     std::vector<DRW_Line> lines;
+};
+
+class ModelerTailDispatchSink final : public ModelerDispatchSink {
+public:
+    void addLine(const DRW_Line& value) override {
+        if (throwLine) throw std::runtime_error("line callback");
+        lines.push_back(value);
+    }
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        if (throwRaw) throw std::runtime_error("raw callback");
+        if (legacyNoop) return DRW_Interface::addUnsupportedObject(value);
+        ModelerDispatchSink::addUnsupportedObject(value);
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (throwPublication) throw std::runtime_error("publication callback");
+        publications.push_back(value);
+    }
+    bool throwRaw = false;
+    bool throwPublication = false;
+    bool legacyNoop = false;
+    bool throwLine = false;
+    std::vector<DRW_Line> lines;
+    std::vector<DRW_DwgFramePublication> publications;
 };
 
 class RawObjectRecordingSink : public dx_iface {
@@ -9293,6 +9355,156 @@ void testModelerAcDsRegionDispatch(TestContext& t) {
     t.expect(reader.dataStorageLinkFailures() == 0u
                  && reader.dataStorageOrphans() == 0u,
              "dispatched REGION consumes exactly one generated AcDs record");
+}
+
+void testModelerUnclassifiedHandleTail(TestContext& t) {
+    constexpr std::uint32_t first = 0xA30u, corrected = 0xA31u;
+    constexpr std::uint32_t following = 0xA32u, owner = 0x730u;
+    for (const auto type : {DRW::REGION, DRW::BODY}) {
+        const auto objectType = type == DRW::REGION ? 37u : 39u;
+        for (const int mode : {0, 1, 2, 3, 4}) {
+            std::ofstream output;
+            DRW_Header header;
+            ModelerDispatchFrameWriter writer(&output, &header);
+            const bool built = writer.encodeAcDsModeler(type, objectType, first, owner, {}, mode)
+                && writer.encodeAcDsModeler(type, objectType, corrected, owner)
+                && writer.encodeLine(following, owner);
+            t.expect(built && writer.objectOffsets().size() == 3u,
+                     "REGION/BODY tail and following frames build");
+            if (!built || writer.objectOffsets().size() != 3u) continue;
+            auto bytes = writer.buffer();
+            dwgRW parent("");
+            ProxyEntityDispatchReader<dwgReader27> reader(bytes, &parent, DRW::AC1027);
+            ModelerTailDispatchSink sink;
+            const auto& offsets = writer.objectOffsets();
+            bool failed = false;
+            const bool firstRead = reader.readFrame(bytes, objectType, first, offsets[0].second, sink, &failed);
+            const bool rawOnly = mode != 0;
+            t.expect(firstRead && !failed && sink.rawEntityCallbacks.size() == 1u
+                         && sink.modeler.size() == (rawOnly ? 0u : 1u)
+                         && reader.incompleteEntities() == (rawOnly ? 1u : 0u),
+                     "unclassified tail is delivered raw only and reported");
+            if (!sink.rawEntityCallbacks.empty()) {
+                const auto& raw = sink.rawEntityCallbacks.front();
+                dwgBuffer stream(bytes.data(), bytes.size());
+                DwgObjectFrame original;
+                const bool readOriginal = original.readAt(stream, DRW::AC1027, offsets[0].second);
+                t.expect(readOriginal && raw.m_rawBytes == original.body()
+                             && raw.m_handle == first && raw.m_objectType == objectType
+                             && (!rawOnly || (raw.m_recordName.empty() && !raw.m_typedPayloadValidated)),
+                         "raw callback retains exact unqualified source frame");
+            }
+            const bool retry = reader.readFrame(bytes, objectType, corrected, offsets[1].second, sink, &failed);
+            const bool lineRead = reader.readFrame(bytes, 19u, following, offsets[2].second, sink, &failed);
+            t.expect(retry && lineRead && !failed && !sink.modeler.empty()
+                         && sink.modeler.back().entity.handle == corrected
+                         && !sink.modeler.back().entity.m_hasDwgHistoryHandleField
+                         && sink.modeler.back().entity.m_dwgHistoryHandleFieldSpan.m_bitSize == 0u
+                         && sink.lines.size() == 1u && sink.lines.front().handle == following,
+                     "same-reader clean retry and following LINE remain readable");
+        }
+    }
+
+    std::ofstream output;
+    DRW_Header header;
+    ModelerDispatchFrameWriter writer(&output, &header);
+    if (!writer.encodeAcDsModeler(DRW::REGION, 37u, first, owner, {}, 1)) {
+        t.expect(false, "journaled REGION tail frame builds");
+        return;
+    }
+    auto bytes = writer.buffer();
+    const auto offset = writer.objectOffsets().front().second;
+    for (const bool coverage : {false, true}) {
+        dwgRW parent("");
+        ProxyEntityDispatchReader<dwgReader27> reader(bytes, &parent, DRW::AC1027);
+        ModelerTailDispatchSink sink;
+        t.expect(reader.journalFrame(bytes, 37u, first, offset, sink, false, coverage)
+                     && reader.incompleteEntities() == 0u && sink.rawEntityCallbacks.empty(),
+                 "discarded journal does not report or deliver skipped entity");
+        sink.throwRaw = true;
+        t.expect(!reader.journalFrame(bytes, 37u, first, offset, sink, true, coverage)
+                     && reader.incompleteEntities() == 0u,
+                 "raw callback failure does not count a committed loss");
+        sink.throwRaw = false;
+        if (coverage) {
+            sink.throwPublication = true;
+            t.expect(!reader.journalFrame(bytes, 37u, first, offset, sink, true, true)
+                         && reader.incompleteEntities() == 0u,
+                     "publication callback failure does not count a committed loss");
+            sink.throwPublication = false;
+            ModelerTailDispatchSink correlated;
+            const bool published = reader.journalFrame(
+                bytes, 37u, first, offset, correlated, true, true);
+            t.expect(published && reader.incompleteEntities() == 1u
+                         && correlated.rawEntityCallbacks.size() == 1u
+                         && correlated.publications.size() == 1u
+                         && correlated.publications[0].m_carrier
+                             == DRW_DwgFramePublication::Carrier::Raw
+                         && correlated.publications[0].m_recordName
+                             == correlated.rawEntityCallbacks[0].m_recordName,
+                     "committed raw frame and publication share their identity");
+        }
+        sink.legacyNoop = true;
+        t.expect(reader.journalFrame(bytes, 37u, first, offset, sink, true, coverage,
+                                     !coverage)
+                     && reader.incompleteEntities() == (coverage ? 2u : 1u)
+                     && sink.modeler.empty(),
+                 "legacy no-op raw callback and repeated receipt report one skipped entity");
+    }
+    std::ofstream solidOutput;
+    DRW_Header solidHeader;
+    ModelerDispatchFrameWriter solidWriter(&solidOutput, &solidHeader);
+    const bool solidBuilt = solidWriter.encodeAcDsModeler(
+        DRW::E3DSOLID, 38u, first, owner, {}, 1);
+    t.expect(solidBuilt, "3DSOLID typed-history control builds");
+    if (solidBuilt) {
+        auto solidBytes = solidWriter.buffer();
+        dwgRW parent("");
+        ProxyEntityDispatchReader<dwgReader27> reader(solidBytes, &parent, DRW::AC1027);
+        ModelerTailDispatchSink sink;
+        t.expect(reader.readFrame(solidBytes, 38u, first,
+                                  solidWriter.objectOffsets().front().second, sink)
+                     && reader.incompleteEntities() == 0u && sink.modeler.size() == 1u
+                     && sink.modeler.front().entity.m_hasDwgHistoryHandleField
+                     && sink.modeler.front().entity.m_historyHandle == 0xCAFEu,
+                 "3DSOLID retains existing typed history behavior");
+    }
+    std::ofstream blockOutput;
+    DRW_Header blockHeader;
+    ModelerDispatchFrameWriter blockWriter(&blockOutput, &blockHeader);
+    const bool blockBuilt = blockWriter.encodeAcDsModeler(
+        DRW::REGION, 37u, first, owner, {}, 1)
+        && blockWriter.encodeLine(following, owner);
+    t.expect(blockBuilt, "block-scoped REGION and LINE frames build");
+    if (blockBuilt) {
+        for (const int failure : {0, 1, 2}) {
+            auto source = blockWriter.buffer();
+            dwgRW parent("");
+            ModelerDispatchReader reader(
+                std::make_unique<dwgBuffer>(source.data(), source.size()), &parent);
+            reader.setFormatVersion(DRW::AC1027);
+            auto blockOwner = std::make_unique<DRW_Block_Record>();
+            DRW_Block_Record* block = blockOwner.get();
+            block->handle = owner; block->name = "MODELERTAIL";
+            DwgBlockOwnershipTestAccess::setEntityHandles(*block, {first, following});
+            reader.blockRecordmap.emplace(owner, block);
+            (void)blockOwner.release();
+            const auto& offsets = blockWriter.objectOffsets();
+            reader.ObjectMap.emplace(first, objHandle(37u, first, offsets[0].second));
+            reader.ObjectMap.emplace(following, objHandle(19u, following, offsets[1].second));
+            ModelerTailDispatchSink sink;
+            sink.throwRaw = failure == 1;
+            sink.throwLine = failure == 2;
+            dwgBuffer input(source.data(), source.size());
+            const bool walked = reader.walkBlockRecordEntities(block, &input, sink, owner, owner);
+            // A failed callback also contributes the walker's existing
+            // failed-record count; a published REGION contributes one more.
+            t.expect(walked == (failure == 0)
+                         && reader.entityParseFailures() == (failure == 2 ? 2u : 1u)
+                         && sink.modeler.empty(),
+                     "block journal counts published loss and separate callback failures");
+        }
+    }
 }
 
 void testModelerAcDsRecordDispositions(TestContext& t) {
@@ -26277,6 +26489,7 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string(argv[1]) == "--acds-record-dispositions") {
         TestContext focused;
+        testModelerUnclassifiedHandleTail(focused);
         testModelerAcDsRecordDispositions(focused);
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
@@ -26395,6 +26608,7 @@ int main(int argc, char** argv) {
     testModelerInsertTargetResolution(context);
     testModelerAcDsBodyDispatch(context);
     testModelerAcDsRegionDispatch(context);
+    testModelerUnclassifiedHandleTail(context);
     testModelerAcDsRecordDispositions(context);
     testModelerAcDsOverlappingRecordHeaders(context);
     testModelerAcDsDataIndexOrder(context);

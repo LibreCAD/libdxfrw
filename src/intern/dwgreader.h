@@ -1397,7 +1397,8 @@ protected:
     appendFramePublication(dwgReader &reader,
                            const DRW_DwgFramePublication &publication,
                            DwgFramePublicationArtifacts artifacts =
-                               DwgFramePublicationArtifacts());
+                               DwgFramePublicationArtifacts(),
+                           bool incompleteEntity = false);
     [[nodiscard]] bool appendFrameCompletion();
 
   protected:
@@ -2296,8 +2297,8 @@ public:
   /// chain.  scaleFactor() == drawingUnits / paperUnits.
   std::unordered_map<std::uint32_t, DRW_Scale> scaleMap;
 
-  /// Per-entity parseDwg failures accumulated across readDwgBlocks /
-  /// readDwgEntities and walkBlockRecordEntities.
+  /// Failed or incomplete typed entity decodes accumulated across
+  /// readDwgBlocks / readDwgEntities and walkBlockRecordEntities.
   /// These are reported as warnings — they do not fail the section.
   /// Section-level (structural) failures still propagate via the
   /// bool return from each section method.
