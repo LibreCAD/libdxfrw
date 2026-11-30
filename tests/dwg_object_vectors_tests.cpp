@@ -6332,13 +6332,18 @@ bool makeMLineStyleFrame(DRW::Version version,
                          MLineStyleFrame& frame) {
     dwgBufferW object;
     object.putObjType(version, 73u); // fixed MLINESTYLE object type
+    const bool explicitObjectSize = version >= DRW::AC1015 && version < DRW::AC1024;
+    const std::uint64_t objectSizeBit = object.bitCount();
+    if (explicitObjectSize)
+        object.putRawLong32(0u);
     dwgHandle ownHandle;
     ownHandle.ref = source.handle;
     object.putHandle(ownHandle);
     object.putBitShort(0u); // no EED
     object.putBitLong(static_cast<std::int32_t>(
         source.reactorHandles.size()));
-    object.putBit(source.extensionDictionaryFlag());
+    if (version > DRW::AC1015)
+        object.putBit(source.extensionDictionaryFlag());
     if (version > DRW::AC1024)
         object.putBit(0u); // no R2013+ AcDs binary data
     appendBits(object, bodyData);
@@ -6348,16 +6353,22 @@ bool makeMLineStyleFrame(DRW::Version version,
     strings.alignToByte();
     frame.bodyBytes = bodyData.data();
     frame.stringBytes = strings.data();
-    if (!strings.data().empty())
-        object.putBytes(strings.data().data(), strings.size());
-    for (int bit = 0; bit < 7; ++bit)
-        object.putBit(0u);
-    const std::uint64_t stringBitSize = strings.size() * 8u + 7u;
-    if (stringBitSize > std::numeric_limits<std::uint16_t>::max())
-        return false;
-    object.putRawShort16(static_cast<std::uint16_t>(stringBitSize));
-    object.putBit(1u); // bounded R2007+ string stream
-    object.alignToByte();
+    if (version > DRW::AC1018) {
+        if (!strings.data().empty())
+            object.putBytes(strings.data().data(), strings.size());
+        for (int bit = 0; bit < 7; ++bit)
+            object.putBit(0u);
+        const std::uint64_t stringBitSize = strings.size() * 8u + 7u;
+        if (stringBitSize > std::numeric_limits<std::uint16_t>::max())
+            return false;
+        object.putRawShort16(static_cast<std::uint16_t>(stringBitSize));
+        object.putBit(1u); // bounded R2007+ string stream
+        object.alignToByte();
+    }
+
+    if (explicitObjectSize)
+        object.patchRawLong32AtBit(objectSizeBit,
+                                   static_cast<std::uint32_t>(object.bitCount()));
 
     frame.handleStartBit = static_cast<std::uint64_t>(object.size()) * 8u;
     dwgBufferW handles = handleData;
@@ -6979,7 +6990,73 @@ void testMLineStyleR2018HandleRoles(TestContext& t) {
              "AC1032 MLINESTYLE succeeds after same-object truncation retry");
 }
 
+void testMLineStyleInlineSignedIndices(TestContext& t) {
+    const std::array<int, 10> indices{{0, 127, 128, 200, 255, 256,
+                                       -1, -2, -32768, 32766}};
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        MLineStyleCodecProbe source;
+        source.handle = 0xA100u;
+        source.parentHandle = 0xA200u;
+        source.setDwgCommonObjectState(0, 0, false);
+        source.name = "INLINE_INDEX_CONTROL";
+        source.description = "generated signed BS indices";
+        for (std::size_t i = 0; i < indices.size(); ++i) {
+            DRW_MLineElement element;
+            element.offset = static_cast<double>(i);
+            element.linetypeIndex = indices[i];
+            source.elements.push_back(element);
+        }
+        dwgBufferW body(&codec), strings(&codec), handles(&codec);
+        MLineStyleFrame frame;
+        const bool built = source.encodeDwg(version, &body, &strings, &handles)
+            && makeMLineStyleFrame(version, source, body, strings, handles, frame);
+        const auto label = "MLINESTYLE version "
+            + std::to_string(static_cast<int>(version));
+        t.expect(built, label + " inline-index frame builds");
+        if (!built)
+            continue;
+
+        const auto read = [&](MLineStyleCodecProbe& target,
+                              const MLineStyleFrame& inputFrame) {
+            dwgBuffer input(inputFrame.bytes.data(), inputFrame.bytes.size(), &codec);
+            return target.parseDwg(version, &input, inputFrame.handleBits)
+                && input.isGood();
+        };
+        MLineStyleCodecProbe parsed;
+        const bool parsedOk = read(parsed, frame);
+        bool valuesOk = parsedOk && parsed.parentHandle == source.parentHandle
+            && parsed.elements.size() == indices.size()
+            && parsed.getLinetypeHandleSpans().empty();
+        for (std::size_t i = 0; valuesOk && i < indices.size(); ++i)
+            valuesOk = parsed.elements[i].linetypeIndex == indices[i]
+                && parsed.elements[i].offset == static_cast<double>(i);
+        dwgBuffer handleWire(frame.handleBytes.data(), frame.handleBytes.size(), &codec);
+        const auto owner = handleWire.getHandle();
+        const auto xdict = handleWire.getHandle();
+        const auto sentinel = handleWire.getHandle();
+        t.expect(valuesOk && handleWire.isGood()
+                     && owner.ref == source.parentHandle && xdict.ref == 0u
+                     && sentinel.rawCode == DRW::DwgHardPointer
+                     && sentinel.ref == 0xCAFEu,
+                 label + " retains high and negative indices and following handles");
+
+        MLineStyleFrame truncated = frame;
+        truncated.bytes.resize(static_cast<std::size_t>(frame.handleStartBit / 8u + 1u));
+        truncated.handleBits = 8u;
+        const bool refused = !read(parsed, truncated);
+        const bool retried = read(parsed, frame)
+            && parsed.elements.size() == indices.size()
+            && parsed.elements[2].linetypeIndex == 128
+            && parsed.elements[8].linetypeIndex == -32768;
+        t.expect(refused && retried, label + " retries after a truncated handle tail");
+    }
+}
+
 void testMLineStyleCmcRetention(TestContext& t) {
+    testMLineStyleInlineSignedIndices(t);
     struct ColorCase {
         std::uint32_t scalar;
         std::int32_t rgb;
@@ -20904,6 +20981,43 @@ void testAc1015PlusDimstyleBodyHandleRoles(TestContext& t) {
             source.dimltex1H.ref = fields[7].second;
             source.dimltex2H.ref = fields[8].second;
         }
+        const int savedDimlwd = source.dimlwd;
+        const int savedDimlwe = source.dimlwe;
+        for (const auto& widths : {std::pair<int, int>{140, 158}, {200, 211},
+                                   {-1, -2}, {-3, 0}, {128, 255}}) {
+            source.dimlwd = widths.first;
+            source.dimlwe = widths.second;
+            DimstyleFrame widthFrame;
+            const bool widthBuilt = makeFrame(version, source, fields, -1, false,
+                                              widthFrame);
+            DimstyleCodecProbe widthParsed;
+            const bool widthRead = widthBuilt && parse(version, widthParsed, widthFrame);
+            const bool widthValid = widthRead
+                && widthParsed.dimlwd == widths.first
+                && widthParsed.dimlwe == widths.second
+                && widthParsed.xrefBlockHandle.ref == fields[0].second
+                && widthParsed.dimtxstyH.ref == fields[1].second
+                && widthParsed.dwgHandleFieldSpans().size() == fields.size();
+            t.expect(widthValid, std::string("DIMSTYLE ") + versionName(version)
+                + " preserves signed lineweights and following handles "
+                + std::to_string(widths.first) + "/" + std::to_string(widths.second));
+            if (widthValid) {
+                DimstyleFrame truncated = widthFrame;
+                const auto finalStart = widthParsed.dwgHandleFieldSpans().back().m_startBit;
+                truncated.bytes.resize(static_cast<std::size_t>((finalStart + 7u) / 8u));
+                truncated.handleBits = static_cast<std::uint32_t>(
+                    finalStart - widthFrame.handleStartBit);
+                const bool refused = !parse(version, widthParsed, truncated);
+                const bool retried = parse(version, widthParsed, widthFrame)
+                    && widthParsed.dimlwd == widths.first
+                    && widthParsed.dimlwe == widths.second
+                    && widthParsed.dimtxstyH.ref == fields[1].second;
+                t.expect(refused && retried, std::string("DIMSTYLE ")
+                    + versionName(version) + " retries lineweights after truncated handle tail");
+            }
+        }
+        source.dimlwd = savedDimlwd;
+        source.dimlwe = savedDimlwe;
         DimstyleFrame frame;
         const bool built = makeFrame(version, source, fields, -1, false,
                                      frame);
