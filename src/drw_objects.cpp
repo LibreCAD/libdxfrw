@@ -1936,16 +1936,24 @@ std::uint32_t readObjectHandleRef(
 bool readObjectHandleRefTransactional(dwgBuffer *hdlBuf,
                                       std::uint32_t& value,
                                       std::uint64_t endBit =
-                                          std::numeric_limits<std::uint64_t>::max()) {
+                                          std::numeric_limits<std::uint64_t>::max(),
+                                      bool requireRepresentable = false) {
     if (hdlBuf == nullptr || !hdlBuf->isGood())
         return false;
     dwgBuffer probe = hdlBuf->forkIndependent();
     dwgHandle parsed;
-    if (!readBoundedObjectHandle(probe, 0, false, parsed, endBit))
+    if (!readBoundedObjectHandle(probe, 0, false, parsed, endBit)
+        || (requireRepresentable
+            && parsed.ref64 > std::numeric_limits<std::uint32_t>::max()))
         return false;
     value = parsed.ref;
     *hdlBuf = probe;
     return true;
+}
+
+bool readRepresentableObjectHandleRefTransactional(
+        dwgBuffer *buf, std::uint32_t& value, std::uint64_t endBit) {
+    return readObjectHandleRefTransactional(buf, value, endBit, true);
 }
 
 bool hasDwgHandleReferenceRole(const dwgHandle& handle,
@@ -18818,8 +18826,8 @@ bool DRW_Background::parseDwg(DRW::Version version, dwgBuffer *buf,
         std::uint64_t handleEndBit = 0;
         std::uint32_t parsedHandle = 0;
         if (!this->getDwgHandleEndBit(version, *handleBuf, handleEndBit)
-            || !readObjectHandleRefTransactional(handleBuf, parsedHandle,
-                                                 handleEndBit))
+            || !readRepresentableObjectHandleRefTransactional(
+                handleBuf, parsedHandle, handleEndBit))
             return fail();
         if (kind == Ibl)
             secondaryBackgroundHandle = parsedHandle;
@@ -24323,12 +24331,9 @@ bool DRW_LayerIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
         return fail();
     dwgBuffer handleProbe = *hBuf;
     for (auto& e : parsedEntries) {
-        dwgHandle entryHandle;
-        if (!readBoundedObjectHandle(handleProbe, 0u, false, entryHandle,
-                                     handleEndBit)
-            || entryHandle.ref64 > std::numeric_limits<std::uint32_t>::max())
+        if (!readRepresentableObjectHandleRefTransactional(
+                &handleProbe, e.entryHandle, handleEndBit))
             return fail();
-        e.entryHandle = entryHandle.ref;
     }
     *hBuf = handleProbe;
     if (!buf->isGood() || !bodyStringBuf->isGood() || !hBuf->isGood())
@@ -27180,14 +27185,8 @@ bool DRW_ObjectContextData::parseDwg(DRW::Version version, dwgBuffer *buf, std::
             value = 0;
             return true;
         }
-        dwgBuffer probe = hBuff.forkIndependent();
-        dwgHandle parsed;
-        if (!readBoundedObjectHandle(probe, 0, false, parsed, handleEndBit)
-            || parsed.ref64 > std::numeric_limits<std::uint32_t>::max())
-            return false;
-        value = parsed.ref;
-        hBuff = probe;
-        return true;
+        return readRepresentableObjectHandleRefTransactional(
+            &hBuff, value, handleEndBit);
     };
     std::uint32_t scaleHandle = 0;
     if (!readOptionalHandle(scaleHandle))

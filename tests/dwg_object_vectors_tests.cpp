@@ -7947,15 +7947,36 @@ void testEnColorReservedFlagsRefusal(TestContext& t) {
 
 bool makeBackgroundFrame(DRW::Version version, std::uint16_t objectType,
                          const BackgroundCodecProbe& source,
-                         BackgroundFrame& frame) {
+                         BackgroundFrame& frame,
+                         std::uint64_t selectedReference = 0,
+                         int selectedWidth = -1,
+                         std::uint8_t selectedRole = DRW::DwgHardPointer) {
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     dwgBufferW objectData(&codec), strings(&codec), handles(&codec);
     if (!source.encodeDwg(version, &objectData, &strings, &handles))
         return false;
+    if (selectedWidth >= 0) {
+        if (handles.handleOccurrences().empty()) return false;
+        const auto occurrence = handles.handleOccurrences().back();
+        if (occurrence.startBit % 8u || occurrence.endBit % 8u) return false;
+        auto bytes = handles.data();
+        auto position = bytes.erase(bytes.begin() + occurrence.startBit / 8u,
+                                    bytes.begin() + occurrence.endBit / 8u);
+        dwgBufferW token;
+        token.putFixedHandle(selectedRole, static_cast<std::uint8_t>(selectedWidth),
+                             selectedReference);
+        bytes.insert(position, token.data().begin(), token.data().end());
+        dwgBufferW replacement(&codec);
+        replacement.putBytes(bytes.data(), bytes.size());
+        handles = std::move(replacement);
+    }
 
     dwgBufferW object(&codec);
     object.putObjType(version, objectType);
+    const std::uint64_t objectSizeBit = object.bitCount();
+    if (version <= DRW::AC1021)
+        object.putRawLong32(0u);
     dwgHandle objectHandle;
     objectHandle.ref = source.handle;
     object.putHandle(objectHandle);
@@ -7984,6 +8005,9 @@ bool makeBackgroundFrame(DRW::Version version, std::uint16_t objectType,
         || handles.bitCount() > std::numeric_limits<std::uint32_t>::max())
         return false;
     frame.objectEndBit = object.bitCount();
+    if (version <= DRW::AC1021)
+        object.patchRawLong32AtBit(objectSizeBit,
+                                   static_cast<std::uint32_t>(frame.objectEndBit));
     frame.handleBits = static_cast<std::uint32_t>(handles.bitCount());
     object.putBytes(handles.data().data(), handles.size());
     frame.bytes = object.data();
@@ -10196,7 +10220,74 @@ void testFieldOversizedChildValueCount(TestContext& t) {
     }
 }
 
+void testBackgroundHandleWidths(TestContext& t) {
+    struct Case {
+        std::uint64_t reference;
+        std::uint8_t width;
+        std::uint8_t role;
+        bool accepted;
+    };
+    const Case cases[] = {
+        {UINT64_C(0x10000A500), 5, DRW::DwgHardPointer, false},
+        {UINT64_C(0x100000000), 5, DRW::DwgNullReference, false},
+        {UINT64_C(0xA500), 5, DRW::DwgHardPointer, true},
+        {UINT64_C(0xA500), 2, DRW::DwgSoftPointer, true},
+        {0, 0, DRW::DwgNullReference, true},
+    };
+    for (const auto version : {DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        for (const auto kind : {DRW_Background::Ibl, DRW_Background::Skylight}) {
+            BackgroundCodecProbe source;
+            source.handle = 0xA100u;
+            source.parentHandle = 0xA200u;
+            source.setDwgCommonObjectState(0, 1, false);
+            source.m_kind = kind;
+            source.m_classVersion = 1;
+            source.m_secondaryBackgroundHandle = 0xA500u;
+            source.m_sunHandle = 0xA500u;
+            const auto type = kind == DRW_Background::Ibl
+                ? DRW_Background::kDwgClassNumIbl
+                : DRW_Background::kDwgClassNumSkylight;
+            BackgroundCodecProbe parsed;
+            parsed.m_kind = kind;
+            for (const auto& item : cases) {
+                BackgroundFrame frame;
+                const bool built = makeBackgroundFrame(
+                    version, type, source, frame, item.reference, item.width,
+                    item.role);
+                t.expect(built, "BACKGROUND width vector builds");
+                if (!built) continue;
+                dwgBuffer wire(frame.bytes.data(), frame.bytes.size());
+                const bool positioned = setBitPosition(wire, frame.objectEndBit);
+                (void)wire.getHandle(); // common owner
+                const dwgHandle target = wire.getHandle();
+                t.expect(positioned && wire.isGood()
+                             && target.ref64 == item.reference
+                             && target.rawCode == item.role,
+                         "BACKGROUND selected wire reference is exact");
+                DRW_TextCodec codec; codec.setVersion(version, false);
+                dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+                const bool ok = parsed.parseDwg(version, &input, frame.handleBits);
+                t.expect(ok == item.accepted,
+                         "BACKGROUND refuses unrepresentable reference");
+                if (ok) {
+                    const auto ref = kind == DRW_Background::Ibl
+                        ? parsed.m_secondaryBackgroundHandle : parsed.m_sunHandle;
+                    t.expect(ref == item.reference && parsed.parentHandle == 0xA200u,
+                             "BACKGROUND retains representable target and owner");
+                } else {
+                    t.expect(!input.isGood() && parsed.handle == 0u
+                                 && parsed.m_secondaryBackgroundHandle == 0u
+                                 && parsed.m_sunHandle == 0u,
+                             "BACKGROUND clears refused frame");
+                }
+            }
+        }
+    }
+}
+
 void testBackgroundObjectHandleStream(TestContext& t) {
+    testBackgroundHandleWidths(t);
     constexpr DRW::Version version = DRW::AC1024;
     constexpr std::uint32_t objectHandle = 0xA100u;
     constexpr std::uint32_t parentHandle = 0xA200u;
