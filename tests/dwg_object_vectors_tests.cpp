@@ -7758,6 +7758,36 @@ struct FieldFrame {
     std::uint64_t detachedTailBits {0};
 };
 
+// AC1015/AC1018 use inline body strings and a separately bounded handle tail.
+// A zero object-size word is a synthetic compatibility control only.
+bool makeLegacyFieldFrame(DRW::Version version, bool zeroSize, bool extraHandle,
+                          std::vector<std::uint8_t>& bytes) {
+    DRW_TextCodec codec; codec.setVersion(version, false);
+    FieldCodecProbe source;
+    source.handle = 0xA100u; source.parentHandle = 0xA200u;
+    source.setDwgCommonObjectState(0, version > DRW::AC1015 ? 1 : 0, false);
+    source.m_evaluatorId = "ACAD"; source.m_fieldCode = "FIELD";
+    source.m_formatString = "0.0"; source.m_evaluationStatusFlags = 2;
+    source.m_value.m_dataType = 1; source.m_value.m_value.addInt(91, 42);
+    source.m_value.m_unitType = 12; source.m_valueString = "42";
+    source.m_valueStringLength = 2;
+    source.m_childHandles = {0xA710u}; source.m_objectHandles = {0xA720u};
+    dwgBufferW body(&codec), strings(&codec), handles(&codec), object(&codec);
+    if (!source.encodeDwg(version, &body, &strings, &handles)) return false;
+    object.putObjType(version, 1u);
+    const std::size_t sizeBit = object.bitCount(); object.putRawLong32(0u);
+    dwgHandle self; self.ref = source.handle; object.putHandle(self);
+    object.putBitShort(0u); object.putBitLong(0);
+    if (version > DRW::AC1015) object.putBit(1u);
+    appendBits(object, body);
+    object.patchRawLong32AtBit(sizeBit, zeroSize ? 0u
+        : static_cast<std::uint32_t>(object.bitCount()));
+    object.putBytes(handles.data().data(), handles.size());
+    if (extraHandle) { object.putRawChar8(0x51u); object.putRawChar8(0x42u); }
+    while ((object.bitCount() & 7u) != 0u) object.putBit(1u);
+    bytes = object.data(); return object.isGood();
+}
+
 bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
                     FieldFrame& frame, bool unknownChildValue = false,
                     bool negativeChildValueCount = false,
@@ -8380,6 +8410,44 @@ void testFieldObjectEncoderAllocationRollback(TestContext& t) {
 }
 
 void testFieldUnit12DwgStringFraming(TestContext& t) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018}) {
+        for (const bool zeroSize : {false, true}) {
+            std::vector<std::uint8_t> clean, extra;
+            const bool built = makeLegacyFieldFrame(version, zeroSize, false, clean)
+                && makeLegacyFieldFrame(version, zeroSize, true, extra);
+            t.expect(built && !clean.empty(), "legacy FIELD control frames build");
+            if (!built || clean.empty()) continue;
+            DRW_TextCodec codec; codec.setVersion(version, false);
+            FieldCodecProbe parsed;
+            dwgBuffer good(clean.data(), clean.size(), &codec);
+            t.expect(parsed.parseDwg(version, &good, 0u)
+                         && parsed.hasCompleteDwgPayload()
+                         && parsed.parentHandle == 0xA200u
+                         && parsed.m_childHandles == std::vector<std::uint32_t>{0xA710u}
+                         && parsed.m_objectHandles == std::vector<std::uint32_t>{0xA720u},
+                     "legacy FIELD known handles and nonzero alignment padding parse");
+            dwgBuffer tailed(extra.data(), extra.size(), &codec);
+            t.expect(parsed.parseDwg(version, &tailed, 0u)
+                         && !parsed.hasCompleteDwgPayload()
+                         && parsed.parentHandle == 0xA200u,
+                     "legacy FIELD unclaimed tail retains raw shell and correct owner");
+            dwgBuffer retry(clean.data(), clean.size(), &codec);
+            t.expect(parsed.parseDwg(version, &retry, 0u)
+                         && parsed.hasCompleteDwgPayload()
+                         && parsed.parentHandle == 0xA200u,
+                     "legacy FIELD same-object retry restores complete payload");
+            auto shortened = clean; shortened.pop_back();
+            dwgBuffer truncated(shortened.data(), shortened.size(), &codec);
+            t.expect(!parsed.parseDwg(version, &truncated, 0u)
+                         && !parsed.hasCompleteDwgPayload(),
+                     "legacy FIELD truncated required reference fails and resets");
+            dwgBuffer retryTruncated(clean.data(), clean.size(), &codec);
+            t.expect(parsed.parseDwg(version, &retryTruncated, 0u)
+                         && parsed.hasCompleteDwgPayload()
+                         && parsed.parentHandle == 0xA200u,
+                     "legacy FIELD same-object retry succeeds after truncation");
+        }
+    }
     for (const DRW::Version version : {DRW::AC1021, DRW::AC1024}) {
         FieldFrame frame;
         const bool built = makeFieldFrame(

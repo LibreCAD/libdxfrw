@@ -13156,13 +13156,17 @@ bool DRW_Field::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
         parsedObjectHandles.push_back(objectH.ref);
     }
 
-    // For the selected R2007+ path, retain unclaimed handle tails as raw.
-    // ODA §20.1 permits arbitrary values in the exact byte-alignment bits.
-    // Earlier inline profiles retain their existing cursor/fallback behavior.
-    if (version >= DRW::AC1021 &&
+    // Retain unclaimed handle tails as raw. ODA §20.1 permits arbitrary
+    // values in the exact byte-alignment bits.
+    if (version >= DRW::AC1015 &&
         !consumeObjectHandleAlignmentPaddingWithinBounds(&fieldHandleBuffer,
-                                                         handleEndBit))
+                                                         handleEndBit)) {
+        // Earlier body and handle cursors alias. Restore the existing saved
+        // pre-handle cursor before finishSoft checks and rereads common links.
+        if (version < DRW::AC1021)
+            *buf = handleStorage;
         return finishSoft();
+    }
 
     if (!buf->isGood() || !stringBuf->isGood() || !fieldHandleBuffer.isGood())
         return fail();

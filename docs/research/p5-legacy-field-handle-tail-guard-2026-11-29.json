@@ -1,0 +1,50 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-11-29",
+  "scope": "AC1015/AC1018 legacy inline FIELD handle-tail fallback; no support promotion",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "20.1",
+      "20.4.76"
+    ],
+    "note": "The FIELD class property specifies DWG R18 (AC1018); AC1015 and zero object-size words are existing compatibility paths, not producer qualification. The common object handle stream ends at the byte boundary with unspecified padding-bit values."
+  },
+  "finding": "Generated valid frames with an additional bounded hard pointer were previously marked complete. A naive late call to finishSoft without restoring the cursor caused failures for normal-size profiles, and produced a wrong owner in a zero-size AC1015 control.",
+  "fix": "On an unclaimed tail, restore the existing pre-handle handleStorage cursor before the common finishSoft path for legacy versions. Use the existing exact-alignment helper and preserve the correct common owner. No additional cursor allocation or public interface is added.",
+  "generatedValidation": {
+    "versions": [
+      "AC1015",
+      "AC1018"
+    ],
+    "controls": [
+      "Nonzero and synthetic zero object-size headers",
+      "Correct child/object references and arbitrary-valued terminal alignment",
+      "Extra 51 42 handle is incomplete and retains owner 0xA200",
+      "Required-reference truncation fails and resets",
+      "Same-instance retry succeeds after unclaimed tail and after truncation"
+    ],
+    "scope": "Encoder/parser-generated vectors; not independent native producer evidence.",
+    "focusedSelector": "prior 18 FIELD and graph CTests, with both static executables rebuilt/relinked",
+    "result": "18/18 pass",
+    "log": "/private/tmp/p5-field-tail-observation-20261129/legacy-focused.log",
+    "sha256": "ce8f6050b4bfc7ae6cfb7ff60ab984e0428d5ce339b658922489a2eb3bffc97b"
+  },
+  "localSources": {
+    "ac1018": "Two original local AC1018 files import, but contain no typed FIELD or FIELDLIST, so provide no FIELD-producer qualification.",
+    "ac1015": "The only local AC1015 candidate fails at the table stage; it provides no FIELD observation.",
+    "regression": "Three local AC1021 sources retain the earlier 96/86/29 typed FIELDs and one FIELDLIST each.",
+    "results": "/private/tmp/p5-field-tail-observation-20261129/legacy-import-final.json",
+    "sha256": "a4b372975d5208270801bd62c64159ae239efe629657a582a7152a15eef1130f"
+  },
+  "sourceHashes": {
+    "src/drw_objects.cpp": "a321a5a70e721a930a4bfb4cf57494b0007213b97a796c132b1a2a758897bd79",
+    "tests/dwg_object_vectors_tests.cpp": "fc3e3d91bb353d188d308da120ef127401dc98bb33b45dac7f423f0178735e87"
+  },
+  "limits": [
+    "Authentic AC1018 FIELD source, graph closure and native behavior remain unqualified.",
+    "AC1015 FIELD and zero-size FIELD compatibility are not supported producer claims.",
+    "The extra tail is unclassified and remains raw; it is not asserted to be semantically invalid.",
+    "No fixtures are committed."
+  ]
+}
