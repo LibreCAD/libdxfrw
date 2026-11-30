@@ -2,6 +2,11 @@
 
 This file owns the implementation-ready R1–R6 queue indexed by [the active parity plan](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#refactoring-and-api-sub-plan). It does not add package gates, change a support claim, or count as a second copy of the work. The primary goal remains parity with LibreCAD while preserving its 2D workflows, LibreCAD_3's 3D use, and FreeCAD's converter interface. Recheck candidate revisions and the applicable instructions before implementation; the current working trees include uncommitted changes and are not a release baseline.
 
+
+## Progress
+
+**0 / 20 newly baselined work units complete (0.0%)** as of commit `37759f073`: 0 completed and 20 remaining. The denominator comprises the 20 numbered R1–R6 work units; the shared final integration checkpoint is counted under P8-G. R4.3 and R6.3 close only for the applicable families at the frozen candidate, or must be split, retired or revised with an explicit scope record. This is progress through the newly defined remaining queue, not a measure of all previous work, support, gate closure, effort or time. Units are unequal and may require several implementation slices; percentages across sub-plans overlap and must not be combined. The earlier completed work has no reconciled per-sub-plan slice denominator. Track exact unit IDs and evidence in the [progress ledger](docs/research/subplan-progress-baseline-2026-11-30.json); update it and this display in the same change whenever a complete unit closes or the defined scope changes.
+
 ## Shared rules and order
 
 - Execute one small behavior-preserving move or one separately reviewed behavior change per slice. Record the exact original files, candidate and dependency hashes, moved definitions, pre/post exported symbols, affected build manifests, callers, and fast tests before editing. Read the referenced ODA chapter before changing DWG decoding; consult the target DXF specification before changing mappings. Do not copy private helpers merely to split a file, or extract a one-use abstraction unless it removes an existing duplicate.
