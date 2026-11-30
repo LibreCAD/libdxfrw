@@ -33,6 +33,8 @@ Pin the actual remote LibreCAD and libdxfrw commits at integration, then mechani
 
 The `ISO8859-4` source extra is an opt-in exact decoder, while both pinned bundled LibreCAD and the current compatibility path alias it to CP1257. A generated ASCII TEXT test records that compatibility, including an undefined byte being dropped. Separately design how the consumer surfaces lossy decoding or offers an explicit exact-input choice without silently changing existing defaults; qualify Binary DXF and other code pages independently. [Encoding disposition](docs/research/p0-c0-iso8859-4-consumer-parity-2026-11-29.json)
 
+The LibreCAD adapter now preserves OLE2FRAME group 3 on selected ASCII/Binary input through ASCII save and fresh readback. Keep named-block ownership and placement, common entity appearance, Binary output, aggregate retention and native OLE behavior open. [OLE2 client control](docs/research/p0-c0-librecad-ole2-client-roundtrip-2026-11-29.json)
+
 The bounded MLINE/HELIX/SHAPE review found these consumer-specific gaps; do not infer support from the shared callbacks or writer entry points. [Family triage](docs/research/p0-mline-helix-shape-parity-triage-2026-11-29.json)
 
 - **MLINE.** Qualify duplicate/mismatched styles, save/reopen and direct allocation-fault injection beyond the bounded 2D deferred-style, owner/order, extrema, resource-limit and retry controls now implemented. Missing styles retain the existing fallback. Native editing, Copy and 3D semantics remain separate. [Implemented 2D slice](docs/research/p8d-librecad-mline-deferred-style-2026-11-29.json)
