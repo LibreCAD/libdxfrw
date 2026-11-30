@@ -8078,6 +8078,24 @@ bool dwgWriter15::resolveEntityLinetype(DRW_Entity &entity) {
     // A caller-supplied handle is explicit even when a parsed built-in flag
     // or display name is still present. Preserve that identity for replay.
     if (entity.lTypeH.ref != 0) {
+        if (m_dwgTableRecordsComplete) {
+            const std::uint32_t target = entity.lTypeH.ref;
+            const bool builtin = target == DRW::DwgLtypeByBlockHandle
+                || target == DRW::DwgLtypeByLayerHandle
+                || target == DRW::DwgLtypeContinuousHandle;
+            if (!builtin) {
+                // addLType appends records in the allocator's handle order.
+                const auto row = std::lower_bound(m_pendingLTypes.cbegin(),
+                    m_pendingLTypes.cend(), target,
+                    [](const auto& entry, std::uint32_t handle) {
+                        return entry.first < handle;
+                    });
+                if (row == m_pendingLTypes.cend() || row->first != target)
+                    return false;
+            }
+            if (m_emittedDwgTableRecordHandles.count(target) != 1u)
+                return false;
+        }
         entity.ltFlags = 3;
     } else if (entity.ltFlags == 0) {
         if (lineTypeName == "BYBLOCK")

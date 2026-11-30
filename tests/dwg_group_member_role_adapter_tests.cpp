@@ -66,7 +66,11 @@ std::uint16_t crc16(const std::uint8_t* begin, std::size_t size) {
     }
     return crc;
 }
-bool makeWrongRole(std::vector<std::uint8_t>& bytes, bool idbuffer = false) {
+enum class WrongRoleField { GroupMember, GroupParent, IdBufferEntry };
+
+bool makeWrongRole(std::vector<std::uint8_t>& bytes, WrongRoleField field) {
+    const bool idbuffer = field == WrongRoleField::IdBufferEntry;
+    const bool groupParent = field == WrongRoleField::GroupParent;
     // Complete locally authored AC1015 object frame (including size and CRC).
     // Refuse a changed wire profile rather than mutate an unproven span.
     const std::vector<std::uint8_t> frame = idbuffer
@@ -78,12 +82,15 @@ bool makeWrongRole(std::vector<std::uint8_t>& bytes, bool idbuffer = false) {
     const auto offset = static_cast<std::size_t>(at - bytes.begin());
     const std::size_t crcOffset = frame.size() - 2u;
     if (crc16(bytes.data() + offset, crcOffset) != (idbuffer ? 0x6f02u : 0x4ac9u)) return false;
-    // GROUP H(5,2,0x701) at body bit 206; IDBUFFER H(4,2,0x701) at 120.
-    const std::size_t bit = (offset + 2u) * 8u + (idbuffer ? 120u : 206u);
+    // GROUP parent H(4,1,0xD) followed by the null XDictionary at bit 182,
+    // GROUP member H(5,2,0x701) at bit 206, IDBUFFER H(4,2,0x701) at 120.
+    const std::size_t roleBit = idbuffer ? 120u : groupParent ? 182u : 206u;
+    const std::size_t bit = (offset + 2u) * 8u + roleBit;
     std::uint32_t token = 0;
     for (std::size_t i = 0; i < 24; ++i)
         token = (token << 1) | ((bytes[(bit+i)/8u] >> (7u-(bit+i)%8u)) & 1u);
-    if (token != (idbuffer ? 0x420701u : 0x520701u)) return false;
+    const auto expected = idbuffer ? 0x420701u : groupParent ? 0x410d00u : 0x520701u;
+    if (token != expected) return false;
     // Replace only the expected pointer role with 3 (hard owner).
     for (std::size_t i = 0; i < 4; ++i) {
         const std::size_t b = bit + i;
@@ -113,7 +120,7 @@ int idbufferControl(const std::filesystem::path& dir) {
     dwgRW writer(valid.string().c_str()); Author author(writer, true);
     if (!writer.write(&author, DRW::AC1015, true) || !author.ok) return 10;
     const auto original = read(valid); auto mutation = original;
-    if (!makeWrongRole(mutation, true) || !write(bad, mutation)) return 11;
+    if (!makeWrongRole(mutation, WrongRoleField::IdBufferEntry) || !write(bad, mutation)) return 11;
     dx_iface reader, adapter; dx_data invalid, corrected;
     if (!reader.fileImport(bad.string(), &invalid, false)) return 12;
     const auto& observations = invalid.dwgReadOutcome.observations;
@@ -462,10 +469,15 @@ int main(int argc, char** argv) {
     }
     if (argc != 1) return 1;
     const auto valid = dir / "valid.dwg", bad = dir / "bad.dwg", out = dir / "out.dxf";
+    const auto badParent = dir / "bad-parent.dwg";
     dwgRW writer(valid.string().c_str()); Author author(writer);
     if (!writer.write(&author, DRW::AC1015, true) || !author.ok) return 2;
-    const auto original = read(valid); auto mutation = original;
-    if (!makeWrongRole(mutation) || !write(bad, mutation)) return 3;
+    const auto original = read(valid);
+    auto mutation = original, parentMutation = original;
+    if (!makeWrongRole(mutation, WrongRoleField::GroupMember) || !write(bad, mutation)
+        || !makeWrongRole(parentMutation, WrongRoleField::GroupParent)
+        || !write(badParent, parentMutation))
+        return 3;
     dx_iface reader, adapter; dx_data invalid, corrected;
     if (!reader.fileImport(bad.string(), &invalid, false) ||
         !invalid.dwgReadOutcome.standardObjectCaptureFailed || !invalid.groups.empty()) return 4;
@@ -477,22 +489,57 @@ int main(int argc, char** argv) {
                 return 5;
         }
     }
-    if (!reader.fileImport(valid.string(), &corrected, false) ||
-        corrected.dwgReadOutcome.standardObjectCaptureFailed || corrected.groups.size() != 1u ||
-        corrected.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u}) return 6;
+    dx_data tolerant;
+    if (!reader.fileImport(badParent.string(), &tolerant, false)
+        || tolerant.dwgReadOutcome.standardObjectCaptureFailed || tolerant.groups.size() != 1u
+        || tolerant.groups.front().hasDwgCommonLinkTail()
+        || tolerant.groups.front().parentHandle != DRW::DwgAcadGroupDictionaryHandle
+        || tolerant.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u})
+        return 6;
     for (const bool binary : {false, true}) {
-        if (!write(out, sentinel) || !exportMode(adapter, corrected, out, binary,
-                                                 dx_dwgReadCompletenessPolicy::AllowPartial) || read(out) == sentinel)
+        if (!write(out, sentinel) || exportMode(reader, tolerant, out, binary,
+                dx_dwgReadCompletenessPolicy::RequireComplete) || read(out) != sentinel)
             return 7;
-        dx_iface verifier; dx_data reopened;
-        if (!verifier.fileImport(out.string(), &reopened, false) || reopened.groups.size() != 1u ||
-            reopened.groups.front().m_entityHandles.size() != 1u || reopened.mBlock == nullptr) return 8;
-        std::size_t matchingLines = 0;
-        for (const auto* entity : reopened.mBlock->ent)
-            if (entity && entity->eType == DRW::LINE &&
-                entity->handle == reopened.groups.front().m_entityHandles.front()) ++matchingLines;
-        if (matchingLines != 1u) return 8;
     }
-    if (read(valid) != original || read(bad) != mutation) return 9;
-    std::cout << "GROUP wrong-role strict/partial refusal and corrected partial retry passed\n";
+    if (!reader.fileImport(valid.string(), &corrected, false)
+        || corrected.dwgReadOutcome.standardObjectCaptureFailed || corrected.groups.size() != 1u
+        || !corrected.groups.front().hasDwgCommonLinkTail()
+        || corrected.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u})
+        return 8;
+    for (const bool binary : {false, true}) {
+        for (const auto policy : {dx_dwgReadCompletenessPolicy::RequireComplete,
+                                  dx_dwgReadCompletenessPolicy::AllowPartial}) {
+            if (!write(out, sentinel) || !exportMode(reader, corrected, out, binary, policy)
+                || read(out) == sentinel)
+                return 9;
+            dx_iface verifier;
+            dx_data reopened;
+            if (!verifier.fileImport(out.string(), &reopened, false)
+                || reopened.groups.size() != 1u || reopened.mBlock == nullptr
+                || !reopened.hasNamedObjectDictionary)
+                return 10;
+            const auto& group = reopened.groups.front();
+            const auto& root = reopened.namedObjectDictionary;
+            const auto owner = std::find_if(reopened.dictionaries.begin(), reopened.dictionaries.end(),
+                [&group](const DRW_Dictionary& dictionary) { return dictionary.handle == group.parentHandle; });
+            if (group.name != "ROLE_PROBE" || group.m_description != "role test"
+                || group.m_entityHandles.size() != 1u || owner == reopened.dictionaries.end()
+                || owner->parentHandle != root.handle
+                || std::count_if(root.m_entries.begin(), root.m_entries.end(), [&owner](const auto& entry) {
+                    return entry.m_name == "ACAD_GROUP" && entry.m_handle == owner->handle;
+                }) != 1
+                || std::count_if(owner->m_entries.begin(), owner->m_entries.end(), [&group](const auto& entry) {
+                    return entry.m_name == group.name && entry.m_handle == group.handle;
+                }) != 1)
+                return 11;
+            std::size_t matchingLines = 0;
+            for (const auto* entity : reopened.mBlock->ent)
+                if (entity && entity->eType == DRW::LINE && entity->handle == group.m_entityHandles.front())
+                    ++matchingLines;
+            if (matchingLines != 1u) return 12;
+        }
+    }
+    if (read(valid) != original || read(bad) != mutation || read(badParent) != parentMutation)
+        return 13;
+    std::cout << "GROUP legacy common roles, atomic refusal and corrected strict/partial retry passed\n";
 }

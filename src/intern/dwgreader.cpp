@@ -14915,9 +14915,11 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
     const DRW::Version sourceVersion = version;
     const auto publishValidatedCommonLinks =
         [sourceVersion, &commonObject, &publication, &obj](
-            const DRW_TableEntry& entry) {
+            const DRW_TableEntry& entry, bool qualifyR2000Group = false) {
           const bool legacyInline = sourceVersion == DRW::AC1012
-              || sourceVersion == DRW::AC1014;
+              || sourceVersion == DRW::AC1014
+              || (sourceVersion == DRW::AC1015 && qualifyR2000Group
+                  && entry.hasDwgCommonLinkTail());
           const bool modernBound = sourceVersion > DRW::AC1018;
           if (!legacyInline && !modernBound)
             return true;
@@ -14932,7 +14934,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                   || entry.xDictHandle != commonObject.xDictHandle))
             return false;
 
-          // In R13/R14, the typed parser checks the inline common-handle
+          // In legacy inline profiles, the typed parser checks the inline common-handle
           // sequence as part of their typed payload. R2007+ exposes the
           // common links in the shared handle stream as well as in the typed
           // record; require exact agreement before publishing either view.
@@ -15030,7 +15032,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
           break;
         }
         if (ret)
-          ret = publishValidatedCommonLinks(e);
+          ret = publishValidatedCommonLinks(e, /*qualifyR2000Group=*/true);
         if (ret) {
           if (!e.hasCompleteDwgEntityHandles()) {
             ret = failReceiptPreflight();

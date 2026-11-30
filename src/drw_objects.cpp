@@ -27172,12 +27172,25 @@ bool DRW_Group::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     std::uint64_t handleEndBit = 0;
     if (!getDwgHandleEndBit(version, *hBuf, handleEndBit))
         return fail();
+    const auto consumedBodyBits = currentObjectDwgBit(bodyBuf);
     seekObjectHandleStream(version, hBuf, objSize);
     std::uint32_t parsedParentHandle = 0;
     std::vector<std::uint32_t> parsedReactors;
     std::uint32_t parsedXDictHandle = 0;
-    if (!hBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
+    if (!hBuf->isGood())
+        return fail();
+    // R2000's explicit data-end field delimits the inline handle stream
+    // (ODA §§20.1, 20.4.72). Check its common roles before using this tail
+    // as source proof. The tolerant read path remains available when the
+    // stricter role or boundary proof is unavailable.
+    const bool r2000CommonRoles = version == DRW::AC1015 && bodyEnd != 0u
+        && consumedBodyBits == bodyEnd
+        && readObjectCommonHandles(hBuf, version, handle, numReactors, xDictFlag,
+            &parsedParentHandle, &parsedReactors, &parsedXDictHandle, handleEndBit,
+            /*validateLegacyDictionaryGroupRoles=*/true, /*imageDefParentHardOwner=*/false,
+            /*allowDimstyleNullSoftPointerXdict=*/false, /*requireRepresentableHandles=*/true);
+    if (!r2000CommonRoles
+        && !this->readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
         return fail();
 
     if (static_cast<std::uint64_t>(handleCount)
@@ -27214,14 +27227,12 @@ bool DRW_Group::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     parentHandle = parsedParentHandle;
     reactorHandles = std::move(parsedReactors);
     xDictHandle = parsedXDictHandle;
-    // R13/R14 GROUP's ordered member list follows the common handle prefix in
-    // the object-size-bounded inline stream. R2007+ stores the same common
-    // links and member handles in its separately bounded handle stream.
-    // Publish link evidence only after the full declared member list has
-    // passed its hard-pointer role checks. Keep the intervening R2000/R2004
-    // layouts unqualified until their tail boundary has equivalent evidence.
+    // Publish only after the complete ordered member list passed its hard
+    // pointer checks. R2000 must also reach the end of its inline stream
+    // with at most byte-alignment padding after the final member.
     commonLinkTailValidated = version > DRW::AC1018
-        || version == DRW::AC1012 || version == DRW::AC1014;
+        || version == DRW::AC1012 || version == DRW::AC1014
+        || (r2000CommonRoles && hasOnlyByteAlignmentRemaining(hBuf));
 
     DRW_DBG("GROUP description='"); DRW_DBG(m_description.c_str());
     DRW_DBG("' handles="); DRW_DBG(static_cast<int>(m_entityHandles.size())); DRW_DBG("\n");

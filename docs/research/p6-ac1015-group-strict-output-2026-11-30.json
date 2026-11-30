@@ -1,0 +1,131 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C0.7 strict ASCII and Binary DXF export of a bounded AC1015 GROUP, including raw-frame roles and source owner, dictionary and member closure.",
+  "baselineCommit": "011276dda52a0803ff262721226c3d52782dc395",
+  "relatedEvidence": "docs/research/p4-group-member-role-raw-disposition-2026-11-29.json",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "2.13",
+      "20.1",
+      "20.4.72"
+    ],
+    "interpretation": "The R2000 object-data bit count delimits the common handle region. The parent and reactors are soft pointers, the extension dictionary is a hard owner when present, and each GROUP member is a hard pointer. The final byte contains any alignment padding."
+  },
+  "defect": "Valid AC1015 GROUP 0x700 remained Unknown for common links after the complete GROUP parse. Strict finalization qualified only two of the three opaque callbacks, the dictionaries, even though the correct GROUP and its LINE were staged.",
+  "change": {
+    "reader": "Require exact consumption of the declared AC1015 GROUP data span, check common handle roles with the existing role-aware reader, then check every hard-pointer member and the final byte-alignment bound. Only successfully matched complete GROUPs publish their common links.",
+    "compatibility": "The existing typed path remains available on older tolerated common handle roles. A wrong GROUP member role keeps its existing raw-only disposition. The existing staged payload, owner and membership audit still decides output qualification.",
+    "candidatePatchSha256": "33a8dcff2de6c5bdb3f095cc958e9aefb2ec1daa5fb1aace3ce2e5983d6b58b7",
+    "candidateSourceSha256": {
+      "src/drw_objects.cpp": "a02dfce6f88a5713b8a4ce96d468125aac3de8e692f15378dc8f53518d94f57c",
+      "src/intern/dwgreader.cpp": "d3f866071817f82d4cb152ed05b12b30a0a59d4b0c36705a1b051d410bbe733c",
+      "tests/dwg_group_member_role_adapter_tests.cpp": "43884a772ff811b08a216973cabd423eba0c4d1a605810fa502766fb9b137aaf"
+    }
+  },
+  "sourceWireProof": {
+    "provenance": "Locally authored AC1015 source from the existing GROUP adapter control. The two negative variants change the one specified role nibble and recompute the DWG frame CRC.",
+    "physical": {
+      "frameOffset": "0x1523",
+      "frameLength": 33,
+      "bodyBytes": 29,
+      "dataEndBit": 182,
+      "crc16": "4ac9",
+      "identity": {
+        "bodyBit": 42,
+        "role": 0,
+        "width": 2,
+        "value": 1792
+      },
+      "parent": {
+        "bodyBit": 182,
+        "role": 4,
+        "width": 1,
+        "value": 13
+      },
+      "extensionDictionary": {
+        "bodyBit": 198,
+        "role": 0,
+        "width": 0,
+        "value": 0
+      },
+      "member": {
+        "bodyBit": 206,
+        "role": 5,
+        "width": 2,
+        "value": 1793
+      },
+      "description": "role test",
+      "unnamed": 0,
+      "selectable": 1,
+      "alignmentPaddingBits": 2,
+      "wrongParentCrc16": "0x8ac8",
+      "valid": {
+        "dwgSha256": "2b0dab97183c6c58f623e59a473b7b382ee9bb64319ded9eb34bcf2f48c1757d",
+        "libreDwgJsonSha256": "a19b44e6243859fb7c8d271bd09fb069ef1244b4017c04924eb8524175de404b"
+      },
+      "wrong-member": {
+        "dwgSha256": "080c2d418d1e329ae4ef0a6d6468b2f5455d96bb5d092a5c688ea2bed1426c0f",
+        "libreDwgJsonSha256": "014a42c867fe68189f827df22fa579d62f4b182f8028f2c51645b23f70f76caf"
+      },
+      "wrong-parent": {
+        "dwgSha256": "ec550d1a8bc613bc7186c048ba82b020bfca10f8b23e8af0239fdc3c760b1774",
+        "libreDwgJsonSha256": "243d59563dfcd4976dc6cc027ff653c42b6ad75c1804f79bd80957fbcc8aa974"
+      }
+    },
+    "independentPeer": "GNU LibreDWG dwgread 0.14 independently reads the GROUP and LINE on all three drawings. It observes parent and member role pairs 4/5, 4/3 and 3/5. For all three, the parent value is D and the member value is 0x701."
+  },
+  "outputVerification": {
+    "target": "AC1021 DXF",
+    "cases": 24,
+    "independentlyVerifiedGraphs": 10,
+    "refusalsPreservingDestination": 14,
+    "baselineValidStrict": "ASCII and Binary refused with opaque GROUP 0x700 still unqualified and the earlier destination preserved.",
+    "candidateValidStrict": "Both encodings published the exact same bytes as the baseline explicit partial output for this valid fixture.",
+    "candidatePositiveGraphs": {
+      "ascii": {
+        "root": "C",
+        "ownerDictionary": "D",
+        "group": "31",
+        "line": "34",
+        "sourceSha256": "7332c2b89bc040b0ee3bf445576c9011003848f51b01fc0cd421bbf52867c7a5"
+      },
+      "binary": {
+        "root": "C",
+        "ownerDictionary": "D",
+        "group": "31",
+        "line": "34",
+        "sourceSha256": "8d94f7bd4a88299f5ab53058ab30343df0345ccc41bcbcecfca38ae70d5e82fd"
+      }
+    },
+    "graph": "ezdxf 1.4.5 independently pairs the NOD ACAD_GROUP dictionary entry, dictionary owner link, ROLE_PROBE dictionary entry, GROUP owner link and group-340 member with the unique LINE. The LINE endpoints are (11,12,0) and (21,22,0). GROUP description, unnamed and selectable fields match the physical source.",
+    "negative": "Wrong member roles still refuse strict and explicit partial modes. A wrong parent role retains the existing typed tolerant read and strict destination-preserving refusal. Its explicit partial output remains byte-equivalent to the baseline.",
+    "retry": "The focused adapter test corrects the source on the same reader and exporter session. Valid strict and explicit partial ASCII and Binary output reopens with the matching dictionary and one LINE member."
+  },
+  "validation": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "configuration": "CMake Ninja shared Release, -O0 -DNDEBUG, repository -Wall -Wextra -pedantic -Werror",
+    "exactBaseApplyCheck": "git apply --check --index --whitespace=error passed at exact source commit 011276dda with no dirty target paths.",
+    "focusedPassed": [
+      "libdxfrw_dwg_group_member_role_dispatch",
+      "libdxfrw_dwg_idbuffer_reference_dispatch",
+      "libdxfrw_dwg_layer_index_reference_dispatch",
+      "libdxfrw_dwg_group_member_role_adapter",
+      "libdxfrw_dwg_idbuffer_role_adapter",
+      "libdxfrw_dwg_idbuffer_rc_range",
+      "libdxfrw_legacy_dictionary_group_links"
+    ],
+    "focusedCtestLogSha256": "6229e46ba7e48151eeda81b76c11cebf9583154a0c31eb6efcee7dae4631215b",
+    "legacyCtestLogSha256": "44e9b74d2342d7df9b91d759ee84b45a6bf9ec2c276d1603b21abd6d2085cf18",
+    "independentMatrixSha256": "d09212d158185b14245a90111e6dfe365aaab445751a3ba9af58c919f71fe088",
+    "independentDriverSha256": "0221e69f6ecc0744b4cbefe5aceb38feaef3cb9d0fd6a709fe73321322914e23",
+    "localScratchDirectory": "/private/tmp/libdxfrw-group-strict.QacfsT"
+  },
+  "limits": [
+    "The accepted graph is a generated R2000 source with one named selectable GROUP, one absolute hard-pointer member, a null XDictionary and no reactors.",
+    "Native producer editing, relative member roles and other graph shapes require separate evidence."
+  ],
+  "supportClaimEffect": "none"
+}

@@ -576,26 +576,43 @@ public:
 
 class LinetypeMinimalAuthor final : public LC3CompatCheck {
 public:
+    enum class ExplicitTarget { None, Registered, WrongKind, Missing };
+
     explicit LinetypeMinimalAuthor(dwgRW& writer, const char* linetype)
         : output(writer), name(linetype) {}
     void writeLTypes() override {
-        if (name == "USER_DASH") {
+        if (name == "USER_DASH" || explicitTarget != ExplicitTarget::None) {
             DRW_LType record;
-            record.name = name;
+            record.name = "USER_DASH";
             accepted = output.addLType(&record);
+            registeredHandle = record.handle;
         }
     }
     void writeEntities() override {
         DRW_Line line;
         line.lineType = name;
+        std::uint32_t handle = 0u;
+        switch (explicitTarget) {
+        case ExplicitTarget::None: break;
+        case ExplicitTarget::Registered: handle = registeredHandle; break;
+        case ExplicitTarget::WrongKind: handle = DRW::DwgLayer0Handle; break;
+        case ExplicitTarget::Missing: handle = 0x1234u; break;
+        }
+        line.setDwgLinetypeHandle(handle);
         DrwEntityEncodeTestAccess::setLinetypeFlags(line, presetFlags);
         line.basePoint = {1., 2., 0.}; line.secPoint = {4., 5., 0.};
+        const auto before = DrwEntityEncodeTestAccess::linetypeHandle(line);
         accepted = output.writeLine(&line) && accepted;
-        unchanged = line.dwgLinetypeHandle() == 0u
+        const auto after = DrwEntityEncodeTestAccess::linetypeHandle(line);
+        unchanged = before.ref == after.ref && before.ref64 == after.ref64
+            && before.code == after.code && before.rawCode == after.rawCode
+            && before.size == after.size
             && DrwEntityEncodeTestAccess::linetypeFlags(line) == presetFlags;
     }
     dwgRW& output;
     std::string name;
+    ExplicitTarget explicitTarget{ExplicitTarget::None};
+    std::uint32_t registeredHandle{0u};
     std::uint8_t presetFlags{0};
     bool accepted{true}, unchanged{false};
 };
@@ -764,6 +781,34 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
                 || retryCapture.flags != 0u || retryCapture.name != "BYLAYER"
                 || retryCapture.handle != 0u) return false;
             if (!keep) { std::error_code ignored; std::filesystem::remove(failureFile, ignored); }
+        }
+        using Target = LinetypeMinimalAuthor::ExplicitTarget;
+        for (const auto target : {Target::WrongKind, Target::Missing}) {
+            const auto file = scratch / ("line-invalid-explicit-" + std::to_string(version)
+                + (target == Target::WrongKind ? "-wrong-kind.dwg" : "-missing.dwg"));
+            const std::string sentinel = "preserve invalid explicit linetype destination\n";
+            { std::ofstream destination(file, std::ios::binary); destination << sentinel; }
+            dwgRW writer(file.string().c_str());
+            LinetypeMinimalAuthor author(writer, "BYLAYER");
+            author.explicitTarget = target;
+            if (writer.write(&author, version, false) || author.accepted || !author.unchanged)
+                return false;
+            {
+                std::ifstream destination(file, std::ios::binary);
+                if (std::string(std::istreambuf_iterator<char>(destination), {}) != sentinel)
+                    return false;
+            }
+            author.explicitTarget = Target::Registered;
+            if (!writer.write(&author, version, false) || !author.accepted || !author.unchanged)
+                return false;
+            dwgRW reader(file.string().c_str());
+            LinetypeReadback capture;
+            if (!reader.read(&capture, false) || capture.count != 1u || capture.flags != 3u
+                || capture.name != "USER_DASH" || capture.handle != author.registeredHandle
+                || capture.handle != capture.customHandle
+                || capture.wire.rawCode != DRW::DwgHardPointer)
+                return false;
+            if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
         }
     }
     return true;
