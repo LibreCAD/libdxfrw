@@ -1650,13 +1650,13 @@ int main(int argc, char** argv) {
         return checkOutput(argv[2], directory / "layers-ascii.dxf", false)
             && checkOutput(argv[2], directory / "layers-binary.dxf", true) ? 0 : 1;
     }
-    const bool keep = (argc == 3 || argc == 4) && std::string(argv[1]) == "--keep";
-    if (argc != 2 && !keep) return 2;
+    const bool keep = (argc >= 3 && argc <= 5) && std::string(argv[1]) == "--keep";
+    if ((argc != 2 && !keep) || (argc == 5 && std::string(argv[4]) != "explicit-bylayer")) return 2;
     if (!checkBlockNameWitnesses()) {
         std::cerr << "AC1024 block name witness failure\n";
         return 1;
     }
-    const std::string mode = argc == 4 ? argv[3] : "3";
+    const std::string mode = argc >= 4 ? argv[3] : "3";
     if (mode.size() != 1u || mode[0] < '0' || mode[0] > '3') return 2;
     const int layerShape = mode[0] - '0';
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -1763,6 +1763,7 @@ int main(int argc, char** argv) {
         || !checkOutput(singlePath, binaryPath, true, 1u)) return 1;
     dwgRW reactorWriter(reactorPath.string().c_str());
     BindingAuthor reactorAuthor(reactorWriter, true, 3, -1, true);
+    if (argc == 5) reactorAuthor.linePresetHandle = DRW::DwgLtypeByLayerHandle;
     const std::string lineSentinel = "preserve selected-line destination\n";
     { std::ofstream f(reactorPath, std::ios::binary | std::ios::trunc); f << lineSentinel; }
     reactorAuthor.failAfterPlanarLineFrame = true;
