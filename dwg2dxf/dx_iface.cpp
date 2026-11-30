@@ -52819,7 +52819,7 @@ bool dx_iface::hasUnchangedGeneratedRootSources(bool final) const {
 bool dx_iface::inspectGeneratedRootOutput(const dxfRW::DxfObjectsWriteView& view) noexcept {
     const auto profile = rasterOutputProfile(view.compatibilityProfile);
     if (!cData || !dxfW || !dx_raster_output::valid(profile) || m_generatedRootOutputInspected) return false;
-    std::string diagnosticStage = "generated root output setup";
+    std::string diagnosticStage;
     bool diagnosticSuccess = false;
     struct GeneratedRootDiagnostic {
         const dx_iface& owner;
@@ -52833,6 +52833,7 @@ bool dx_iface::inspectGeneratedRootOutput(const dxfRW::DxfObjectsWriteView& view
     } generatedRootDiagnostic{*this, diagnosticStage, diagnosticSuccess};
     m_generatedRootOutputInspected = true;
     try {
+        diagnosticStage = "generated root output setup";
         const auto* context = dxfW->getWritingContext();
         const auto* roots = dxfW->dxfWriteRootEntries();
         if (!context || !roots) return false;
