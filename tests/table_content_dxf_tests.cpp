@@ -853,6 +853,48 @@ bool expected(const Probe& p,bool binary) {
     copy.reset();
     return !copy.m_dxfMetadata && !copy.m_parseComplete && o.m_dxfMetadata!=nullptr;
 }
+// Exercise the TABLECONTENT decoder directly so malformed source lexemes
+// reach its bounded parser rather than being filtered by a transport reader.
+// The same reader is used for the invalid input and corrected retry.
+bool tableContentHexControls(const DRW_RawDxfObject& source, int code,
+                             const std::string& original) {
+    auto raw = source;
+    DRW_Variant* field = nullptr;
+    for (auto& group : raw.groups) {
+        if (group.code() == code && group.type() == DRW_Variant::STRING
+            && group.content.s && *group.content.s == original) {
+            field = &group;
+            break;
+        }
+    }
+    if (!field) return false;
+    std::istringstream input;
+    dxfReaderAscii reader(&input);
+    reader.setVersion("AC1032", true);
+    const std::vector<std::string> invalid = code == 330
+        ? std::vector<std::string>{"", "+1", "-1", "0xD111", "D11Z", "100000000",
+                                   "0000000000000D111"}
+        : std::vector<std::string>{"01020G04", "0102030", "0102030400"};
+    for (const auto& value : invalid) {
+        *field->content.s = value;
+        DRW_TableContentObject output;
+        output.handle = 0x1234u;
+        if (dxfTableContent::Decoder(raw, reader).decode(output)
+            || output.handle != 0x1234u || output.m_parseComplete || output.m_dxfMetadata)
+            return false;
+        *field->content.s = original;
+        if (!dxfTableContent::Decoder(raw, reader).decode(output)
+            || !output.m_parseComplete || !output.m_dxfMetadata)
+            return false;
+    }
+    *field->content.s = code == 330 ? "00000000ffffffff" : "aBcD0304";
+    DRW_TableContentObject output;
+    if (!dxfTableContent::Decoder(raw, reader).decode(output)) return false;
+    const auto& cellValue = output.m_content.m_rows[0].m_cells[0].m_contents[0].m_value;
+    return code == 330 ? cellValue.m_handle == 0xFFFFFFFFu
+        : cellValue.m_rawData == std::vector<std::uint8_t>({0xAB,0xCD,3,4,5,6,7,8});
+}
+
 bool tests(const std::filesystem::path& dir) {
     const auto path=dir/"source.dxf", output=dir/"output.dxf";
     const auto fail=[](const char* text) {std::cerr<<text<<'\n'; return false;};
@@ -943,6 +985,10 @@ bool tests(const std::filesystem::path& dir) {
                 && value.m_value.content.v->y==2.5 && value.m_value.content.v->z==(i==5?0:3.75)
             :i==7?value.m_handle==0xD111u:value.m_value.type()==DRW_Variant::INVALID;
         if (!correct) return fail("primitive CAD value width/type/presence differs");
+        if (i==4u && !tableContentHexControls(p.raw.front(),310,"01020304"))
+            return fail("TABLECONTENT binary hex bounds/retry failed");
+        if (i==7u && !tableContentHexControls(p.raw.front(),330,"D111"))
+            return fail("TABLECONTENT handle hex bounds/retry failed");
         ++values;
     }
     auto tags=source("AC1032","TABLECONTENT"); tags[slot(tags,1,"Name-é")].value=std::string(16000u,'r');

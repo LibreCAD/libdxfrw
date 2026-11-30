@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C0.2 private TABLECONTENT full-token hexadecimal conversions; no public API or complete C++14 library claim.",
+  "implementation": "Reuse the existing private C++14 bounded unsigned hexadecimal parser for the TABLECONTENT 32-bit handle and byte-pair payload paths. Keep the existing full-token, 16-character handle, 32-bit target and aggregate 8-byte value constraints.",
+  "validation": [
+    {
+      "command": "cmake --build /private/tmp/libdxfrw-tablecontent-hex-cxx14-build --target dxfrw libdxfrw_table_content_dxf_tests libdxfrw_tablecontent_objects_allocation_tests -j 3",
+      "result": "PASS in isolated Release build."
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-tablecontent-hex-cxx14-build -R '^(libdxfrw_table_content_dxf_projection|libdxfrw_tablecontent_objects_allocation_retry)$' --output-on-failure",
+      "result": "2/2 passed, including positive ASCII/Binary paths, malformed hex, 16/17-character and uint32 boundaries, invalid output preservation and corrected same-reader retry."
+    }
+  ],
+  "sourceSha256": {
+    "src/intern/dxftablecontent.h": "59c3b2bc24b86c7a1fbb0dd1cb212ff5e74a069adb6ebb28ac10a139b6fe0e85",
+    "tests/table_content_dxf_tests.cpp": "39554ab0117db5f7ec13611b21a0076816fddbe21db0fd823fdab379266655be"
+  },
+  "limits": [
+    "The enclosing TABLECONTENT header and library still depend on C++17; this removes two specific calls only.",
+    "Independent TABLECONTENT graph/native/output qualification remains open."
+  ],
+  "supportClaimEffect": "none"
+}

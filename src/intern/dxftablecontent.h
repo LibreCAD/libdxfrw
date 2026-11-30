@@ -3,9 +3,9 @@
 
 #include "drw_entities.h"
 #include "dxfreader.h"
+#include "dxf_hex.h"
 #include "dxftablereferences.h"
 
-#include <charconv>
 #include <cmath>
 #include <limits>
 
@@ -50,9 +50,8 @@ class Decoder {
         const auto index=position;
         const auto text = literal(code);
         std::uint64_t value = 0u;
-        const auto parsed = std::from_chars(text.data(), text.data()+text.size(), value, 16);
-        if (text.empty() || text.size()>16u || parsed.ec != std::errc{}
-            || parsed.ptr != text.data()+text.size() || value>std::numeric_limits<std::uint32_t>::max())
+        if (text.size()>16u || !DxfHex::parse(text.data(), text.data()+text.size(), value)
+            || value>std::numeric_limits<std::uint32_t>::max())
             throw Unmatched{};
         reference(kind,index,code,static_cast<std::uint32_t>(value));
         return static_cast<std::uint32_t>(value);
@@ -131,8 +130,7 @@ class Decoder {
                     if ((hex.size()&1u)!=0u || hex.size()/2u>8u-result.m_rawData.size()) throw Unmatched{};
                     for (std::size_t i=0; i<hex.size(); i+=2u) {
                         unsigned byte=0u;
-                        const auto parsed=std::from_chars(hex.data()+i,hex.data()+i+2u,byte,16);
-                        if (parsed.ec!=std::errc{} || parsed.ptr!=hex.data()+i+2u) throw Unmatched{};
+                        if (!DxfHex::parse(hex.data()+i,hex.data()+i+2u,byte)) throw Unmatched{};
                         result.m_rawData.push_back(static_cast<std::uint8_t>(byte));
                     }
                 }
