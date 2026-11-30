@@ -195,6 +195,16 @@
       }
     }
   ],
+  "ac1015ExtensionCarrierComparison": {
+    "dwgReader": "LibreDWG 0.14 dwgread -O minJSON",
+    "dxfReader": "ezdxf 1.4.5 on the ODA-produced AC1015 readback",
+    "dwgVisualStyles": 24,
+    "odaDxfVisualStyles": 24,
+    "comparison": "All 24 ACAD_VISUALSTYLE dictionary keys match exactly. Both decoders resolve every entry to a VISUALSTYLE owned by the corresponding dictionary. LibreDWG also reports one CELLSTYLEMAP in the source. The ODA DXF has no standalone CELLSTYLEMAP object.",
+    "currentExport": "Strict output refuses the reported CELLSTYLEMAP loss. Explicit partial output reaches the VISUALSTYLE carrier coverage check and refuses. Both ASCII and Binary preserve the exact prior destination in each mode.",
+    "remainingEvidence": "Bind the R2000 VISUALSTYLE source bodies and dependencies to the emitted graph. Resolve CELLSTYLEMAP representation separately. The dictionary comparison leaves complete style-field fidelity and any omission policy open."
+  },
+  "headerEvidence": "docs/research/p6e-oda-minsert-header-matrix-2026-11-30.json",
   "priorEvidence": "docs/research/p8-freecad-ac1024-minsert-partial-handoff-2026-11-28.json",
   "currentDisposition": "The earlier explicit partial AC1024 output applied to its older converter revision. At this candidate the exact same input is refused in partial mode at HEADER disposition. The selected typed MINSERT data survives readback across the six producer saves. The new results leave HEADER or graph output qualification unresolved for those drawings.",
   "scratchEvidence": "/private/tmp/libdxfrw-minsert-corpus.Odn4Hy"

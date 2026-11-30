@@ -90224,6 +90224,191 @@ bool dx_iface::fileExportSelectedDwgAssociativeNetworks(
     }
 }
 
+namespace {
+
+struct UnderlayOutputPlan {
+    using Link = dxfRW::DxfUnderlayOutputLink;
+    static constexpr std::size_t maxRecords = 4096u;
+
+    struct References {
+        std::vector<Link> blocks;
+        std::vector<Link> entities;
+    };
+
+    std::vector<DRW_UnderlayDefinition> definitions;
+    References references;
+
+    void captureDefinitions(const dx_data& data, std::size_t count) {
+        definitions.reserve(count);
+        const auto literal = [](const std::string& text) {
+            return text.size() <= 4096u && std::all_of(text.begin(), text.end(), [](unsigned char c) {
+                return c >= 32u && c < 127u && c != '\\' && c != '^';
+            });
+        };
+        for (auto row = data.underlayDefinitions.lower_bound({data.importGeneration, 0u});
+             row != data.underlayDefinitions.end() && row->first.first == data.importGeneration;
+             ++row) {
+            const auto& definition = row->second;
+            auto& expected = definitions.emplace_back();
+            expected.handle = definition.handle;
+            expected.parentHandle = definition.parentHandle;
+            expected.kind = definition.kind;
+            if (literal(definition.filename) && literal(definition.sheetName)) {
+                expected.filename = definition.filename;
+                expected.sheetName = definition.sheetName;
+            }
+        }
+    }
+
+    bool captureReferences(const dx_data& data) {
+        const auto collect = [&](const dx_ifaceBlock* block) {
+            if (!block) return true;
+            const auto key = block == data.mBlock ? std::string("*MODEL_SPACE")
+                                                  : layoutSymbolKey(block->name);
+            auto& section = key == "*MODEL_SPACE" || key == "*PAPER_SPACE"
+                ? references.entities : references.blocks;
+            for (const auto* entity : block->ent) {
+                const auto* underlay = dynamic_cast<const dx_ifaceUnderlay*>(entity);
+                if (!underlay) continue;
+                if (section.size() >= maxRecords) return false;
+                section.push_back({underlay->handle, underlay->definitionHandle,
+                                   static_cast<int>(underlay->kind), nullptr});
+            }
+            return true;
+        };
+        return collect(data.mBlock) && std::all_of(data.blocks.begin(), data.blocks.end(),
+            [&](const dx_ifaceBlock* block) { return block == data.mBlock || collect(block); });
+    }
+
+    static bool inspectDefinitions(dxfRW& writer, const dxfRW::DxfObjectsWriteView& view,
+                                   const std::vector<DRW_UnderlayDefinition>& source) {
+        std::vector<Link> expected;
+        expected.reserve(source.size());
+        for (const auto& definition : source) {
+            expected.push_back({writer.remapHandle(definition.handle),
+                writer.remapHandle(static_cast<std::uint32_t>(definition.parentHandle)),
+                static_cast<int>(definition.kind), definition.filename.empty() ? nullptr : &definition});
+        }
+        return writer.inspectDxfUnderlayOutputDefinitions(view, expected);
+    }
+
+    static bool inspectReferences(dxfRW& writer, const dxfRW::DxfObjectsWriteView& view,
+                                  const std::vector<Link>& source) {
+        const auto* context = writer.getWritingContext();
+        if (!context) return false;
+        std::vector<Link> expected;
+        expected.reserve(source.size());
+        for (const auto& reference : source) {
+            const auto mapped = context->sourceHandleToMintedMap.find(reference.handle);
+            if (mapped == context->sourceHandleToMintedMap.end() ||
+                !context->writtenSourceEntityHandles.count(reference.handle)) return false;
+            expected.push_back({mapped->second, writer.remapHandle(reference.target),
+                                reference.kind, nullptr});
+        }
+        return writer.inspectDxfUnderlayOutputReferences(view, expected);
+    }
+
+    static bool prepareGraph(const dx_data& data, dxfRW& writer,
+                             std::vector<dx_data::UnderlayDefinitionKey>& definitionKeys,
+                             std::set<std::uint32_t>& dictionaryHandles) {
+        definitionKeys.clear();
+        if (data.underlayDefinitionCaptureFailed) return false;
+        try {
+            std::map<std::uint32_t, const DRW_UnderlayDefinition*> definitionsByHandle;
+            std::array<std::size_t, 3> definitionsPerKind{};
+            for (auto row = data.underlayDefinitions.lower_bound({data.importGeneration, 0u});
+                 row != data.underlayDefinitions.end() && row->first.first == data.importGeneration;
+                 ++row) {
+                const auto handle = row->first.second;
+                const auto& definition = row->second;
+                if (handle == 0u || handle == DRW::NoHandle || definition.handle != handle
+                    || definition.kind < DRW_UnderlayDefinition::PDF
+                    || definition.kind > DRW_UnderlayDefinition::DWF
+                    || definition.filename.empty()
+                    || !definitionsByHandle.emplace(handle, &definition).second)
+                    return false;
+                ++definitionsPerKind[definition.kind];
+                definitionKeys.push_back(row->first);
+            }
+
+            const auto resolvedEntities = [&](const dx_ifaceBlock* block) {
+                if (!block) return true;
+                for (const auto* entity : block->ent) {
+                    if (!entity || entity->eType != DRW::UNDERLAY) continue;
+                    const auto* underlay = dynamic_cast<const dx_ifaceUnderlay*>(entity);
+                    if (!underlay || underlay->sourceImportGeneration != data.importGeneration)
+                        return false;
+                    const auto definition = definitionsByHandle.find(underlay->definitionHandle);
+                    if (definition == definitionsByHandle.end()
+                        || static_cast<int>(definition->second->kind) != static_cast<int>(underlay->kind))
+                        return false;
+                }
+                return true;
+            };
+            if (!resolvedEntities(data.mBlock)
+                || !std::all_of(data.blocks.begin(), data.blocks.end(), resolvedEntities))
+                return false;
+            if (!data.hasNamedObjectDictionary) return definitionsByHandle.empty();
+
+            static constexpr std::array<const char*, 3> rootNames{
+                "ACAD_PDFDEFINITIONS", "ACAD_DGNDEFINITIONS", "ACAD_DWFDEFINITIONS"};
+            std::set<std::uint32_t> rootedDefinitions;
+            for (std::size_t kind = 0; kind < rootNames.size(); ++kind) {
+                const DRW_Dictionary::Entry* root = nullptr;
+                for (const auto& entry : data.namedObjectDictionary.m_entries) {
+                    if (layoutSymbolKey(entry.m_name) != rootNames[kind]) continue;
+                    if (root) return false;
+                    root = &entry;
+                }
+                if (!root) {
+                    if (definitionsPerKind[kind] != 0u) return false;
+                    continue;
+                }
+                const auto handle = root->m_handle;
+                if (handle == 0u || handle == DRW::NoHandle
+                    || data.namedObjectDictionary.handle == 0u
+                    || data.namedObjectDictionary.handle == DRW::NoHandle)
+                    return false;
+                const DRW_Dictionary* dictionary = nullptr;
+                for (const auto& candidate : data.dictionaries) {
+                    if (candidate.handle != handle) continue;
+                    if (dictionary) return false;
+                    dictionary = &candidate;
+                }
+                if (!dictionary || dictionary->parentHandle != data.namedObjectDictionary.handle
+                    || !dictionary->hasCompleteDxfEntries()
+                    || (data.sourceFormat == dx_source_format::DWG && !dictionary->hasCompleteDwgEntries())
+                    || dictionary->m_entries.size() > DRW_Dictionary::kMaxEntries
+                    || dictionary->m_entries.size() != definitionsPerKind[kind])
+                    return false;
+
+                for (const auto& entry : dictionary->m_entries) {
+                    const auto definition = definitionsByHandle.find(entry.m_handle);
+                    if (definition == definitionsByHandle.end()
+                        || static_cast<std::size_t>(definition->second->kind) != kind
+                        || definition->second->parentHandle != handle
+                        || !rootedDefinitions.insert(entry.m_handle).second)
+                        return false;
+                }
+                if (!dictionaryHandles.insert(handle).second) return false;
+            }
+            if (rootedDefinitions.size() != definitionsByHandle.size()) return false;
+
+            const auto reserve = [&](std::uint32_t source) {
+                const auto target = writer.remapHandle(source);
+                return target != 0u && target != DRW::NoHandle && writer.reserveHandle(target);
+            };
+            for (const auto& key : definitionKeys)
+                if (!reserve(key.second)) return false;
+            return std::all_of(dictionaryHandles.begin(), dictionaryHandles.end(), reserve);
+        } catch (...) {
+            return false;
+        }
+    }
+};
+
+} // namespace
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -95498,12 +95683,24 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     const bool needsDxfDynamicReplay = m_dxfDynamicReplayPrepared;
     const bool needsDxfAssociativeReplay =
         m_dxfAssociativeReplayPrepared;
-    const auto underlayDefinitionCount = std::count_if(
+    const auto underlayDefinitionCount = static_cast<std::size_t>(std::count_if(
         cData->underlayDefinitions.begin(), cData->underlayDefinitions.end(),
-        [this](const auto& entry) { return entry.first.first == cData->importGeneration; });
+        [this](const auto& entry) { return entry.first.first == cData->importGeneration; }));
     // The observer is bounded; larger previously supported documents retain
     // their existing path and are not claimed as inspected by this profile.
-    const bool needsUnderlayDefinitions = underlayDefinitionCount > 0 && underlayDefinitionCount <= 4096;
+    const bool needsUnderlayDefinitions = underlayDefinitionCount > 0
+        && underlayDefinitionCount <= UnderlayOutputPlan::maxRecords;
+    UnderlayOutputPlan underlayPlan;
+    if (needsUnderlayDefinitions) {
+        try {
+            underlayPlan.captureDefinitions(*cData, underlayDefinitionCount);
+        } catch (...) {
+            reportPreflightFailure("underlay definition output snapshot");
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
     if ((!cData->m_standardDwgObjectFrames.empty() || needsRasterOutput || needsGeneratedRoots || needsRenderingOutput || needsShadeOutput || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty() || !m_acdsDxfHistoryObjects.empty()
             || needsUnderlayDefinitions
             || !m_dxfScales.empty() || !m_dxfDictionaryVars.empty()
@@ -95530,7 +95727,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             || needsDxfDynamicReplay || needsDxfAssociativeReplay
             || m_dxfLayerMaterialState.legacyPlotCrossVersion
             || m_dxfLayerMaterialState.auditedDefaultPlotSource)
-        && !dxfW->setDxfObjectsWriteInspector([this, needsUnderlayDefinitions, needsRasterOutput, needsGeneratedRoots, needsShadeOutput, needsVisualStyleOutput, needsDwgDictionaryVarOutput, needsDwgScaleOutput, needsDwgMLeaderStyleOutput, needsDwgMLineStyleOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, needsDwgLayerStateOutput, needsDwgAssociativeVariableOutput, needsDwgAssociativeDimensionDependencyOutput, needsDwgBlockRepresentationDataOutput, needsDwgDynamicBlockOutput, needsDxfDynamicReplay, needsDxfAssociativeReplay, debug, requireResolvedOwners](const auto& view) {
+        && !dxfW->setDxfObjectsWriteInspector([this, underlayDefinitions = std::move(underlayPlan.definitions), needsRasterOutput, needsGeneratedRoots, needsShadeOutput, needsVisualStyleOutput, needsDwgDictionaryVarOutput, needsDwgScaleOutput, needsDwgMLeaderStyleOutput, needsDwgMLineStyleOutput, needsDwgLayoutsOutput, needsLegacyLayoutOutput, needsDwgLayerStateOutput, needsDwgAssociativeVariableOutput, needsDwgAssociativeDimensionDependencyOutput, needsDwgBlockRepresentationDataOutput, needsDwgDynamicBlockOutput, needsDxfDynamicReplay, needsDxfAssociativeReplay, debug, requireResolvedOwners](const auto& view) {
             const auto reject = [debug, requireResolvedOwners](
                     const char* stage) {
                 if (debug || requireResolvedOwners)
@@ -95637,25 +95834,9 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                 return reject("VIEWPORT extension XRECORD physical source/output binding");
             if (needsRasterOutput && !inspectRasterOutput(view))
                 return reject("raster objects");
-            if (needsUnderlayDefinitions) {
+            if (!underlayDefinitions.empty()) {
                 try {
-                    std::vector<dxfRW::DxfUnderlayOutputLink> expected;
-                    const auto literal = [](const std::string& s) {
-                        return s.size() <= 4096u && std::all_of(s.begin(), s.end(), [](unsigned char c) {
-                            return c >= 32u && c < 127u && c != '\\' && c != '^';
-                        });
-                    };
-                    for (const auto& key : m_underlayDefinitionKeysToWrite) {
-                        const auto found = cData->underlayDefinitions.find(key);
-                        if (found == cData->underlayDefinitions.end() || key.first != cData->importGeneration)
-                            return reject("underlay definition source identity");
-                        const auto& definition = found->second;
-                        const bool scalar = literal(definition.filename) && literal(definition.sheetName);
-                        expected.push_back({dxfW->remapHandle(definition.handle),
-                            dxfW->remapHandle(static_cast<std::uint32_t>(definition.parentHandle)),
-                            static_cast<int>(definition.kind), scalar ? &definition : nullptr});
-                    }
-                    if (!dxfW->inspectDxfUnderlayOutputDefinitions(view, expected))
+                    if (!UnderlayOutputPlan::inspectDefinitions(*dxfW, view, underlayDefinitions))
                         return reject("underlay definition output links");
                 } catch (...) {
                     return reject("underlay definition output inspection");
@@ -95679,7 +95860,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     const bool needsFullStyles=!m_dxfFullStyleState.sources.empty();
     const bool needsMaterialReferences=!m_dxfMaterialReferenceState.sources.empty();
     const bool needsMlines=needsDxfMLineConsumerInspection();
-    bool needsUnderlayReferences = !cData->underlays.empty() && cData->underlays.size() <= 4096u;
+    bool needsUnderlayReferences = !cData->underlays.empty()
+        && cData->underlays.size() <= UnderlayOutputPlan::maxRecords;
     if (needsUnderlayReferences) try {
         std::set<std::uint32_t> identities;
         for (const auto* underlay : cData->underlays) {
@@ -95704,34 +95886,25 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             if (hasRawUnderlay(block)) needsUnderlayReferences = false;
         }
     } catch (...) { needsUnderlayReferences = false; }
+    if (needsUnderlayReferences) {
+        bool captured = false;
+        try { captured = underlayPlan.captureReferences(*cData); }
+        catch (...) {}
+        if (!captured) {
+            reportPreflightFailure("underlay reference output snapshot");
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
     if ((needsUnderlayReferences || needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines)
-        && !dxfW->setDxfEntitySectionsWriteInspector([this, needsUnderlayReferences, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
+        && !dxfW->setDxfEntitySectionsWriteInspector([this, underlayReferences = std::move(underlayPlan.references), needsUnderlayReferences, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
             if (needsUnderlayReferences) {
                 try {
                     if (section != "BLOCKS" && section != "ENTITIES") return false;
-                    const auto* context = dxfW->getWritingContext();
-                    if (!context) return false;
-                    std::vector<dxfRW::DxfUnderlayOutputLink> expected;
-                    const auto collect = [&](const dx_ifaceBlock* block) {
-                        if (!block) return true;
-                        const auto key = block == cData->mBlock ? std::string("*MODEL_SPACE") : layoutSymbolKey(block->name);
-                        const bool inBlocks = key != "*MODEL_SPACE" && key != "*PAPER_SPACE";
-                        if ((section == "BLOCKS") != inBlocks) return true;
-                        for (const auto* entity : block->ent) {
-                            const auto* underlay = dynamic_cast<const dx_ifaceUnderlay*>(entity);
-                            if (!underlay) continue;
-                            const auto mapped = context->sourceHandleToMintedMap.find(underlay->handle);
-                            if (mapped == context->sourceHandleToMintedMap.end() ||
-                                !context->writtenSourceEntityHandles.count(underlay->handle)) return false;
-                            expected.push_back({mapped->second, dxfW->remapHandle(underlay->definitionHandle),
-                                                static_cast<int>(underlay->kind), nullptr});
-                        }
-                        return true;
-                    };
-                    if (!collect(cData->mBlock)) return false;
-                    for (const auto* block : cData->blocks)
-                        if (block != cData->mBlock && !collect(block)) return false;
-                    if (!dxfW->inspectDxfUnderlayOutputReferences(view, expected)) return false;
+                    const auto& expected = section == "BLOCKS"
+                        ? underlayReferences.blocks : underlayReferences.entities;
+                    if (!UnderlayOutputPlan::inspectReferences(*dxfW, view, expected)) return false;
                 } catch (...) { return false; }
             }
             return (!needsMlines || inspectDxfMLineConsumers(view,section))
@@ -95748,183 +95921,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     std::vector<std::pair<std::string, std::string>> rootEntries =
         std::move(materialRootEntries);
     std::set<std::uint32_t> underlayDictionaryHandles;
-    m_underlayDefinitionKeysToWrite.clear();
-    bool underlayGraphValid = !cData->underlayDefinitionCaptureFailed;
-    std::map<std::uint32_t, const DRW_UnderlayDefinition*>
-        currentUnderlayDefinitions;
-    std::set<dx_data::UnderlayDefinitionKey> rootedUnderlayDefinitions;
-    try {
-        for (const auto& entry : cData->underlayDefinitions) {
-            if (entry.first.first != cData->importGeneration)
-                continue;
-            const DRW_UnderlayDefinition& definition = entry.second;
-            if (entry.first.second == 0u || entry.first.second == DRW::NoHandle
-                || definition.handle != entry.first.second
-                || definition.kind < DRW_UnderlayDefinition::PDF
-                || definition.kind > DRW_UnderlayDefinition::DWF
-                || definition.filename.empty()
-                || !currentUnderlayDefinitions.emplace(
-                    entry.first.second, &definition).second) {
-                underlayGraphValid = false;
-                break;
-            }
-            m_underlayDefinitionKeysToWrite.push_back(entry.first);
-        }
-
-        const auto inspectUnderlayEntities = [&](const dx_ifaceBlock* block) {
-            if (block == nullptr)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr || entity->eType != DRW::UNDERLAY)
-                    continue;
-                const auto* underlay =
-                    dynamic_cast<const dx_ifaceUnderlay*>(entity);
-                if (underlay == nullptr
-                    || underlay->sourceImportGeneration
-                        != cData->importGeneration
-                    || underlay->definitionHandle == 0u
-                    || underlay->definitionHandle == DRW::NoHandle)
-                    return false;
-                const auto definition = cData->underlayDefinitions.find(
-                    {underlay->sourceImportGeneration,
-                     underlay->definitionHandle});
-                if (definition == cData->underlayDefinitions.end()
-                    || static_cast<int>(definition->second.kind)
-                        != static_cast<int>(underlay->kind))
-                    return false;
-            }
-            return true;
-        };
-        if (underlayGraphValid
-            && (!inspectUnderlayEntities(cData->mBlock)
-                || !std::all_of(cData->blocks.begin(), cData->blocks.end(),
-                    [&](const dx_ifaceBlock* block) {
-                        return inspectUnderlayEntities(block);
-                    })))
-            underlayGraphValid = false;
-
-        struct UnderlayDictionaryProfile {
-            const char* rootName;
-            DRW_UnderlayDefinition::Kind kind;
-        };
-        static constexpr UnderlayDictionaryProfile profiles[] = {
-            {"ACAD_PDFDEFINITIONS", DRW_UnderlayDefinition::PDF},
-            {"ACAD_DGNDEFINITIONS", DRW_UnderlayDefinition::DGN},
-            {"ACAD_DWFDEFINITIONS", DRW_UnderlayDefinition::DWF}};
-        if (underlayGraphValid && !currentUnderlayDefinitions.empty()
-            && !cData->hasNamedObjectDictionary)
-            underlayGraphValid = false;
-
-        for (const UnderlayDictionaryProfile& profile : profiles) {
-            if (!underlayGraphValid)
-                break;
-            std::size_t rootMatches = 0u;
-            std::uint32_t dictionaryHandle = 0u;
-            if (cData->hasNamedObjectDictionary) {
-                for (const DRW_Dictionary::Entry& entry :
-                     cData->namedObjectDictionary.m_entries) {
-                    if (layoutSymbolKey(entry.m_name) == profile.rootName) {
-                        ++rootMatches;
-                        dictionaryHandle = entry.m_handle;
-                    }
-                }
-            }
-            bool hasDefinitionsOfKind = false;
-            for (const auto& definition : currentUnderlayDefinitions)
-                hasDefinitionsOfKind = hasDefinitionsOfKind
-                    || definition.second->kind == profile.kind;
-            if (rootMatches > 1u || (rootMatches == 0u
-                    && hasDefinitionsOfKind)) {
-                underlayGraphValid = false;
-                break;
-            }
-            if (rootMatches == 0u)
-                continue;
-            if (dictionaryHandle == 0u
-                || dictionaryHandle == DRW::NoHandle
-                || cData->namedObjectDictionary.handle == 0u
-                || cData->namedObjectDictionary.handle == DRW::NoHandle) {
-                underlayGraphValid = false;
-                break;
-            }
-
-            const DRW_Dictionary* dictionary = nullptr;
-            std::size_t dictionaryMatches = 0u;
-            for (const DRW_Dictionary& candidate : cData->dictionaries) {
-                if (candidate.handle != dictionaryHandle)
-                    continue;
-                dictionary = &candidate;
-                ++dictionaryMatches;
-            }
-            if (dictionaryMatches != 1u || dictionary == nullptr
-                || dictionary->parentHandle
-                    != cData->namedObjectDictionary.handle
-                || !dictionary->hasCompleteDxfEntries()
-                || (cData->sourceFormat == dx_source_format::DWG
-                    && !dictionary->hasCompleteDwgEntries())
-                || dictionary->m_entries.size()
-                    > DRW_Dictionary::kMaxEntries) {
-                underlayGraphValid = false;
-                break;
-            }
-            std::set<std::uint32_t> dictionaryTargets;
-            for (const DRW_Dictionary::Entry& entry : dictionary->m_entries) {
-                const auto definition = currentUnderlayDefinitions.find(
-                    entry.m_handle);
-                if (entry.m_handle == 0u || entry.m_handle == DRW::NoHandle
-                    || definition == currentUnderlayDefinitions.end()
-                    || definition->second->kind != profile.kind
-                    || definition->second->parentHandle != dictionaryHandle
-                    || !dictionaryTargets.insert(entry.m_handle).second
-                    || !rootedUnderlayDefinitions.emplace(
-                        cData->importGeneration, entry.m_handle).second) {
-                    underlayGraphValid = false;
-                    break;
-                }
-            }
-            if (!underlayGraphValid)
-                break;
-            std::size_t definitionsOfKind = 0u;
-            for (const auto& definition : currentUnderlayDefinitions)
-                if (definition.second->kind == profile.kind)
-                    ++definitionsOfKind;
-            if (dictionaryTargets.size() != definitionsOfKind
-                || !underlayDictionaryHandles.insert(dictionaryHandle).second) {
-                underlayGraphValid = false;
-                break;
-            }
-        }
-        if (underlayGraphValid
-            && rootedUnderlayDefinitions.size()
-                != currentUnderlayDefinitions.size())
-            underlayGraphValid = false;
-    } catch (...) {
-        underlayGraphValid = false;
-    }
-    if (underlayGraphValid) {
-        for (const dx_data::UnderlayDefinitionKey& key :
-             m_underlayDefinitionKeysToWrite) {
-            const std::uint32_t outputHandle =
-                dxfW->remapHandle(key.second);
-            if (outputHandle == 0u || outputHandle == DRW::NoHandle
-                || !dxfW->reserveHandle(outputHandle)) {
-                underlayGraphValid = false;
-                break;
-            }
-        }
-    }
-    if (underlayGraphValid) {
-        for (const std::uint32_t sourceHandle : underlayDictionaryHandles) {
-            const std::uint32_t outputHandle =
-                dxfW->remapHandle(sourceHandle);
-            if (outputHandle == 0u || outputHandle == DRW::NoHandle
-                || !dxfW->reserveHandle(outputHandle)) {
-                underlayGraphValid = false;
-                break;
-            }
-        }
-    }
-    if (!underlayGraphValid) {
+    if (!UnderlayOutputPlan::prepareGraph(*cData, *dxfW,
+            m_underlayDefinitionKeysToWrite, underlayDictionaryHandles)) {
         if (debug || requireResolvedOwners)
             std::cerr << "DXF export rejected incomplete UNDERLAY definition graph\n";
         delete dxfW;

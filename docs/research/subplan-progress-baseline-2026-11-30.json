@@ -197,8 +197,6 @@
         "R2.2",
         "R2.3.remaining",
         "R2.4",
-        "R3.1",
-        "R3.2",
         "R3.3",
         "R4.3",
         "R5.1",
@@ -225,6 +223,20 @@
           "scope": "Generated PROXY_OBJECT 6/8 token and following-handle, truncation, reset/retry plus TABLEGEOMETRY malformed code-8/retry controls.",
           "evidence": [
             "docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "R3.1",
+          "scope": "Map underlay capture, closure, remap, serialization, staged inspection, backpatch and atomic publication and record the differences from MATERIAL.",
+          "evidence": [
+            "docs/research/r3-underlay-output-plan-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "R3.2",
+          "scope": "Extract the private CLI underlay graph plan and own pre-serialization definition and reference expectations. Verify late mutation, destination preservation, corrected retry and independent ASCII and Binary readback.",
+          "evidence": [
+            "docs/research/r3-underlay-output-plan-2026-11-30.json"
           ]
         },
         {

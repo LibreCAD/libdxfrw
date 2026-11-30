@@ -89921,8 +89921,15 @@ bool underlayDefinitionGraphRoundTrip() {
         }
     } cleanup{path};
 
+    struct MutatingUnderlayExport : dx_iface {
+        std::function<void()> afterHeader;
+        void writeHeader(DRW_Header& header) override {
+            dx_iface::writeHeader(header);
+            if (afterHeader) afterHeader();
+        }
+    };
     dx_data data;
-    dx_iface author;
+    MutatingUnderlayExport author;
     author.cData = &data;
     author.currentBlock = data.mBlock;
     data.hasNamedObjectDictionary = true;
@@ -90351,10 +90358,51 @@ bool underlayDefinitionGraphRoundTrip() {
         return fail("source-less underlay compatibility export failed");
     generated->handle = nestedUnderlay.handle;
 
+    // Both definitions are valid PDF dictionary members. Retargeting a
+    // reference during serialization changes the approved drawing graph.
+    constexpr std::uint32_t alternateHandle = 0xC740u;
+    DRW_UnderlayDefinition alternate = data.underlayDefinitions.at(definitionKey);
+    alternate.handle = alternateHandle;
+    alternate.filename = "alternate.pdf";
+    author.linkUnderlay(&alternate);
+    data.dictionaries.front().m_entries.push_back({"ALTERNATE", alternateHandle});
+
+    const auto rejectsLateEdit = [&](bool binary, const std::function<void()>& mutate,
+                                     const std::function<void()>& restore) {
+        { std::ofstream existing(path, std::ios::binary); existing << sentinel; }
+        bool called = false;
+        author.afterHeader = [&] { called = true; mutate(); };
+        const bool accepted = author.fileExport(path.string(), DRW::AC1032, binary,
+                                                &data, false, true);
+        author.afterHeader = {};
+        restore();
+        {
+            std::ifstream saved(path, std::ios::binary);
+            const std::string retainedOutput{std::istreambuf_iterator<char>(saved), {}};
+            if (!called || accepted || retainedOutput != sentinel) return false;
+        }
+        return author.fileExport(path.string(), DRW::AC1032, binary, &data, false, true);
+    };
+    for (const bool binary : {false, true}) {
+        auto& definition = data.underlayDefinitions.at(definitionKey);
+        const auto sheet = definition.sheetName;
+        const bool definitionRefused = rejectsLateEdit(binary,
+            [&] { definition.sheetName = "changed after preflight"; },
+            [&] { definition.sheetName = sheet; });
+        const bool retargetRefused = rejectsLateEdit(binary,
+            [&] { pdf->definitionHandle = alternateHandle; },
+            [&] { pdf->definitionHandle = definitionKey.second; });
+        if (!definitionRefused || !retargetRefused) {
+            std::cerr << "late UNDERLAY definition refusal=" << definitionRefused
+                      << " reference refusal=" << retargetRefused << " binary=" << binary << '\n';
+            return fail("late underlay edits were not refused atomically");
+        }
+    }
+
     std::cout << "Underlay definition graph: " << cells
               << " ASCII/Binary version cells, all 3 kinds; "
               << versionGateCells
-              << " minimum-version refusal/readback retry cells; missing-target and wrong-kind atomic refusals plus corrected retries passed\n";
+              << " minimum-version refusal/readback retry cells; missing-target, wrong-kind and late-edit atomic refusals plus corrected retries passed\n";
     return true;
 }
 
