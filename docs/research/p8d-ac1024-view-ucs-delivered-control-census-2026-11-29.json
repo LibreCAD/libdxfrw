@@ -10,7 +10,8 @@
     "Injected callback mutation preserves destination and corrected same-filter import retries",
     "Generated current-codec test passes; bundled and older system providers recompile affected targets",
     "Explicit-BYLAYER generated control: graph-resolvable injected member keeps source graph complete but blocks finalization; corrected same-filter import reaches finalization; both preserve destination (543 assertions).",
-    "CI harness locally passed implicit and explicit generated controls using the current system test; a capability guard refuses a staged request if any required feature is missing. Hosted rerun is pending."
+    "CI harness locally passed implicit and explicit generated controls using the current system test; a capability guard refuses a staged request if any required feature is missing. Hosted rerun is pending.",
+    "Hosted Linux generated-source lane passed on LibreCAD 491dd85e with codec e06103559, including both implicit and explicit profiles."
   ],
   "local_logs": {
     "system_harness_sha256": "15693381a23876c09a67c8bd2cb4b95410d05b90fd3f87c6782874d278a0ca01",
@@ -28,5 +29,6 @@
   "consumer_test_commit": "6133746fd0fc4c1114a2af669a2d28ee84169c07",
   "explicit_bylayer_generated_dwg_sha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
   "consumer_ci_commit": "523ccbc7",
-  "codec_ci_pin": "e061035597c3a03a788246647075b74829869aff"
+  "codec_ci_pin": "e061035597c3a03a788246647075b74829869aff",
+  "hosted_run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46339679563/job/141588122736"
 }
