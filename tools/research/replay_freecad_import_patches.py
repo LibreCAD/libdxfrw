@@ -7,7 +7,8 @@ directory, applies the patches there and optionally compares the result with a
 local candidate checkout, or exports to an explicitly supplied empty directory.
 It never changes the archive or candidate checkout.
 Update PATCHES or the source-specific EXTRA_PATCHES in application order
-whenever the downstream chain changes.
+whenever the downstream chain changes. The historical five-file archive is
+replayed with its original 20-patch profile, not the later Draft patch chain.
 """
 import argparse
 import hashlib
@@ -31,6 +32,13 @@ ARCHIVES = {
 # Earlier candidate receipts describe the normalized outputs. For this newer
 # source retain upstream's CRLF header instead of rewriting the entire file.
 PRESERVE_NEWLINES = {"477a7041803823a1fcae528133cb07ee5533b1b2"}
+# This archive predates the Draft source and the 46 later patches. A source
+# commit alone does not identify the candidate profile: the full archive at
+# the same commit supplies six files and receives the current chain.
+HISTORICAL_PATCH_COUNT = 20
+HISTORICAL_FIVE_FILE_ARCHIVES = {
+    "008c9834581375624d26a2b264995b65cb8b10bd7a3234e3771cce6bd3fc3225",
+}
 FILES = (
     "src/Mod/Import/App/dxf/ImpExpDxf.cpp",
     "src/Mod/Import/App/dxf/ImpExpDxf.h",
@@ -45,6 +53,12 @@ EXTRA_FILES = {
 
 def files_for_commit(commit):
     return FILES + EXTRA_FILES.get(commit, ())
+
+
+def files_for_archive(archive_hash, commit):
+    if archive_hash in HISTORICAL_FIVE_FILE_ARCHIVES:
+        return FILES
+    return files_for_commit(commit)
 
 PATCHES = (
     "freecad-p8-default-solid-ocs-2026-11-15.patch",
@@ -122,6 +136,12 @@ EXTRA_PATCHES = {
 }
 
 
+def patches_for_archive(archive_hash, commit):
+    if archive_hash in HISTORICAL_FIVE_FILE_ARCHIVES:
+        return PATCHES[:HISTORICAL_PATCH_COUNT]
+    return PATCHES + EXTRA_PATCHES.get(commit, ())
+
+
 def digest(path):
     result = hashlib.sha256()
     with path.open("rb") as stream:
@@ -143,7 +163,7 @@ def main():
     source_commit = ARCHIVES.get(archive_hash)
     if source_commit is None:
         raise ValueError("FreeCAD source archive SHA-256 does not match a recorded baseline")
-    files = files_for_commit(source_commit)
+    files = files_for_archive(archive_hash, source_commit)
     patch_dir = args.patch_dir.resolve()
     patch_hashes = {}
     with tempfile.TemporaryDirectory(prefix="freecad-patch-replay-") as temp:
@@ -168,7 +188,7 @@ def main():
                         raise ValueError("mixed source line endings: " + relative)
                     crlf_files.append(relative)
                 target.write_bytes(data)
-        patches = PATCHES + EXTRA_PATCHES.get(source_commit, ())
+        patches = patches_for_archive(archive_hash, source_commit)
         for name in patches:
             patch = patch_dir / name
             patch_hashes[name] = digest(patch)
@@ -207,7 +227,10 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as stream:
                     stream.write((root / relative).read_bytes())
+        profile = ("historical-five-file-20-patch" if archive_hash in HISTORICAL_FIVE_FILE_ARCHIVES
+                   else "source-specific-current-chain")
         print(json.dumps({"sourceCommit": source_commit, "archiveSha256": archive_hash,
+                          "candidateProfile": profile,
                           "patchCount": len(patches), "patchSha256": patch_hashes,
                           "outputSha256": output_hashes,
                           "candidateCompared": args.candidate_root is not None}, sort_keys=True))

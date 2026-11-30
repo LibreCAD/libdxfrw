@@ -39,6 +39,8 @@ This file is the single index for the remaining work. Each detailed sub-plan own
 
 C0.2 has completed the private hexadecimal parser and formatter portability slices; the full C++14 and ABI work remains open. [Formatter evidence](docs/research/p0-cxx14-private-dxf-hex-format-2026-11-30.json)
 
+The FreeCAD replay now preserves the separate historical and current archive profiles; the downstream importer and native qualification remain open. [Replay evidence](docs/research/p8-freecad-archive-specific-patch-replay-profiles-2026-11-30.json)
+
 Start with the ready independent slices in each sub-plan. The source inventory and the C++14/ABI assessment can proceed beside local correctness fixes. C1 source proof, C2's operation plan and C3's staged audit are parallelizable; a positive C4 consumer route needs all three for the same source/profile. Continue P4–P7 producer capture and P8 platform work independently; an unavailable witness blocks only its own acceptance. Freeze and release through P8-G after implementation and eligible evidence are complete. Do not wait for an external witness before starting unrelated ready work.
 
 ## Refactoring and API sub-plan

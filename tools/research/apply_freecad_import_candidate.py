@@ -54,7 +54,7 @@ def apply_candidate(args, output):
     if prepared.returncode:
         raise RuntimeError("candidate source replay failed:\n" + prepared.stderr.strip())
     expected = json.loads(prepared.stdout)
-    files = replay.files_for_commit(expected["sourceCommit"])
+    files = replay.files_for_archive(expected["archiveSha256"], expected["sourceCommit"])
     if set(expected["outputSha256"]) != set(files):
         raise ValueError("candidate replay returned an unexpected source-file inventory")
     if Path(git(root, "rev-parse", "--show-toplevel").stdout.strip()).resolve() != root:
@@ -105,7 +105,8 @@ def apply_candidate(args, output):
             raise RuntimeError("candidate application failed; rollback incomplete: " + "; ".join(failures)) from exc
         raise RuntimeError("candidate application failed; original file bytes restored") from exc
     print(json.dumps({"ok": True, "sourceCommit": result["sourceCommit"],
-                      "archiveSha256": result["archiveSha256"], "patchCount": result["patchCount"],
+                      "archiveSha256": result["archiveSha256"], "candidateProfile": result["candidateProfile"],
+                      "patchCount": result["patchCount"],
                       "outputSha256": result["outputSha256"]}, sort_keys=True))
 
 
