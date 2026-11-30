@@ -3355,7 +3355,10 @@ bool makeTableStyleFrame(DRW::Version version, std::int32_t styleType,
                          std::uint8_t textStyleHandleCode =
                              DRW::DwgHardPointer,
                          std::uint8_t borderLineTypeHandleCode =
-                             DRW::DwgHardPointer) {
+                             DRW::DwgHardPointer,
+                         std::uint64_t selectedReference = 0,
+                         bool selectBorder = false,
+                         std::uint8_t selectedWidth = 0) {
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     dwgBufferW object(&codec), body(&codec), strings(&codec), handles(&codec);
@@ -3464,12 +3467,18 @@ bool makeTableStyleFrame(DRW::Version version, std::int32_t styleType,
     if (dataFlag != 0u) {
         dwgHandle textStyle;
         textStyle.code = textStyleHandleCode;
-        handles.putHandle(textStyle);
+        if (selectedWidth && !selectBorder)
+            handles.putFixedHandle(textStyleHandleCode, selectedWidth, selectedReference);
+        else
+            handles.putHandle(textStyle);
     }
     if (dataFlag != 0u && includeBorder && borderEdgeFlags != 0u) {
         dwgHandle lineType;
         lineType.code = borderLineTypeHandleCode;
-        handles.putHandle(lineType);
+        if (selectedWidth && selectBorder)
+            handles.putFixedHandle(borderLineTypeHandleCode, selectedWidth, selectedReference);
+        else
+            handles.putHandle(lineType);
     }
     handles.alignToByte();
     if (!object.isGood() || !handles.isGood()
@@ -3647,19 +3656,49 @@ bool patchBitLongAt(std::vector<std::uint8_t>& bytes,
     return true;
 }
 
+bool replaceLegacyTableStyleReference(dwgBufferW& handles, int selectedRow,
+                                      std::uint64_t reference,
+                                      std::uint8_t code) {
+    int row = 0;
+    for (const auto& occurrence : handles.handleOccurrences()) {
+        if (occurrence.reference != 0xA300u
+            || occurrence.code != DRW::DwgHardPointer)
+            continue;
+        if (row++ != selectedRow)
+            continue;
+        if (occurrence.startBit % 8u || occurrence.endBit % 8u)
+            return false;
+        auto bytes = handles.data();
+        const auto begin = bytes.begin() + occurrence.startBit / 8u;
+        const auto end = bytes.begin() + occurrence.endBit / 8u;
+        dwgBufferW token;
+        token.putFixedHandle(code, 5, reference);
+        const auto position = bytes.erase(begin, end);
+        bytes.insert(position, token.data().begin(), token.data().end());
+        dwgBufferW replacement;
+        replacement.putBytes(bytes.data(), bytes.size());
+        handles = std::move(replacement);
+        return handles.isGood();
+    }
+    return false;
+}
+
 bool makeLegacyTableStyleFrame(
     const std::array<std::int32_t, 3>& unitTypes, TableStyleFrame& frame,
     std::array<std::uint64_t, 3>& unitOffsets, int wrongRowHandleIndex = -1,
     std::uint8_t wrongRowHandleRole = DRW::DwgHardPointer,
     const std::array<int, 3>& alignments = {{1, 1, 1}},
     const std::array<int, 3>& lineweights = {{0, 0, 0}},
-    std::array<std::uint64_t, 6>* shortOffsets = nullptr) {
+    std::array<std::uint64_t, 6>* shortOffsets = nullptr,
+    int wideRow = -1, std::uint64_t wideReference = 0,
+    std::uint8_t wideRole = DRW::DwgHardPointer) {
     constexpr DRW::Version version = DRW::AC1021;
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     TableStyleCodecProbe source;
     source.handle = 0xA100u;
     source.parentHandle = 0xA200u;
+    source.setDwgCommonObjectState(0, 1, false); // match the frame's no-xdict flag
     source.m_name = "Generated legacy table style";
     source.m_rowStyles.resize(3u);
     for (std::size_t index = 0; index < source.m_rowStyles.size(); ++index) {
@@ -3685,6 +3724,9 @@ bool makeLegacyTableStyleFrame(
 
     dwgBufferW body(&codec), strings(&codec), handles(&codec);
     if (!source.encodeDwg(version, &body, &strings, &handles))
+        return false;
+    if (wideRow >= 0 && !replaceLegacyTableStyleReference(
+            handles, wideRow, wideReference, wideRole))
         return false;
     if (wrongRowHandleIndex >= 0) {
         int rowIndex = 0;
@@ -3800,13 +3842,17 @@ bool makeLegacyTableStyleFrame(
 bool makeAc1018LegacyTableStyleFrame(TableStyleFrame& frame,
                                      int wrongRowHandleIndex = -1,
                                      std::uint8_t wrongRowHandleRole =
-                                         DRW::DwgHardPointer) {
+                                         DRW::DwgHardPointer,
+                                     int wideRow = -1,
+                                     std::uint64_t wideReference = 0,
+                                     std::uint8_t wideRole = DRW::DwgHardPointer) {
     constexpr DRW::Version version = DRW::AC1018;
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     TableStyleCodecProbe source;
     source.handle = 0xA100u;
     source.parentHandle = 0xA200u;
+    source.setDwgCommonObjectState(0, 1, false); // match the frame's no-xdict flag
     source.m_name = "Generated AC1018 legacy table style";
     source.m_rowStyles.resize(3u);
     for (DRW_TableStyleRowStyle& row : source.m_rowStyles) {
@@ -3818,6 +3864,9 @@ bool makeAc1018LegacyTableStyleFrame(TableStyleFrame& frame,
 
     dwgBufferW body(&codec), strings(&codec), handles(&codec);
     if (!source.encodeDwg(version, &body, &strings, &handles))
+        return false;
+    if (wideRow >= 0 && !replaceLegacyTableStyleReference(
+            handles, wideRow, wideReference, wideRole))
         return false;
     if (wrongRowHandleIndex >= 0) {
         int rowIndex = 0;
@@ -4388,7 +4437,10 @@ bool makeAc1018CellStyleMapFrame(TableStyleFrame& frame,
                                  std::uint8_t textStyleHandleCode =
                                      DRW::DwgHardPointer,
                                  std::uint8_t borderLineTypeHandleCode =
-                                     DRW::DwgHardPointer) {
+                                     DRW::DwgHardPointer,
+                                 std::uint64_t selectedReference = 0,
+                                 bool selectBorder = false,
+                                 std::uint8_t selectedWidth = 0) {
     constexpr DRW::Version version = DRW::AC1018;
     DRW_TextCodec codec;
     codec.setVersion(version, false);
@@ -4444,8 +4496,14 @@ bool makeAc1018CellStyleMapFrame(TableStyleFrame& frame,
     object.patchRawLong32AtBit(sizeBit, static_cast<std::uint32_t>(object.bitCount()));
     putHandle(DRW::DwgSoftPointer, 0xA200u); // owner
     putHandle(DRW::DwgSoftPointer, 0xA210u); // reactor
-    putHandle(textStyleHandleCode, 0xA300u); // content text style
-    putHandle(borderLineTypeHandleCode, 0xA400u); // border line type
+    if (selectedWidth && !selectBorder)
+        object.putFixedHandle(textStyleHandleCode, selectedWidth, selectedReference);
+    else
+        putHandle(textStyleHandleCode, 0xA300u); // content text style
+    if (selectedWidth && selectBorder)
+        object.putFixedHandle(borderLineTypeHandleCode, selectedWidth, selectedReference);
+    else
+        putHandle(borderLineTypeHandleCode, 0xA400u); // border line type
     object.alignToByte();
     if (!object.isGood()) return false;
     frame.bytes = object.data();
@@ -5470,7 +5528,96 @@ void testTableStyleContentFormatEnumDomains(TestContext& t) {
              "all 1,485 ODA-listed R2010+ enum combinations parse");
 }
 
+void testTableStyleHandleWidths(TestContext& t) {
+    struct Case { std::uint64_t reference; std::uint8_t role; bool accepted; };
+    const Case cases[] = {
+        {UINT64_C(0x100000123), DRW::DwgHardPointer, false},
+        {UINT64_C(0x100000000), DRW::DwgNullReference, false},
+        {UINT64_C(0x123), DRW::DwgHardPointer, true},
+    };
+    for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const bool border : {false, true}) {
+            TableStyleCodecProbe parsed;
+            for (const auto& item : cases) {
+                TableStyleFrame frame;
+                const bool built = makeTableStyleFrame(
+                    version, 5, 1u, frame, 0u, 0u, 0u, 0u, 0u,
+                    true, 1u, 0u, 1, 0, 4, 2, false, 101, 1, 0, 0,
+                    1, 0u, border ? DRW::DwgHardPointer : item.role,
+                    border ? item.role : DRW::DwgHardPointer,
+                    item.reference, border, 5);
+                t.expect(built, "R2010+ TABLESTYLE width vector builds");
+                if (!built) continue;
+                DRW_TextCodec codec; codec.setVersion(version, false);
+                dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+                const bool ok = parsed.parseDwg(version, &input, frame.handleBits);
+                t.expect(ok == item.accepted, "R2010+ TABLESTYLE refuses wide target");
+                if (ok) {
+                    const auto& style = parsed.m_tableCellStyle;
+                    const auto ref = border ? style.m_borders.at(0).m_lineTypeHandle
+                                            : style.m_contentFormat.m_textStyleHandle;
+                    t.expect(ref == item.reference, "R2010+ TABLESTYLE retains zero-extended target");
+                } else {
+                    t.expect(parsed.handle == 0u && parsed.m_name.empty(),
+                             "R2010+ TABLESTYLE resets failed parse");
+                }
+            }
+        }
+    }
+    for (const bool border : {false, true}) {
+        CellStyleMapCodecProbe parsed;
+        for (const auto& item : cases) {
+            TableStyleFrame frame;
+            const bool built = makeAc1018CellStyleMapFrame(
+                frame, 4, 0, border ? DRW::DwgHardPointer : item.role,
+                border ? item.role : DRW::DwgHardPointer,
+                item.reference, border, 5);
+            t.expect(built, "AC1018 CELLSTYLEMAP width vector builds");
+            if (!built) continue;
+            DRW_TextCodec codec; codec.setVersion(DRW::AC1018, false);
+            dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+            const bool ok = parsed.parseDwg(DRW::AC1018, &input, frame.handleBits);
+            t.expect(ok == item.accepted, "AC1018 CELLSTYLEMAP refuses wide target");
+            if (ok) {
+                const auto& style = parsed.m_cellStyles.at(0);
+                const auto ref = border ? style.m_borders.at(0).m_lineTypeHandle
+                                        : style.m_contentFormat.m_textStyleHandle;
+                t.expect(ref == item.reference, "AC1018 CELLSTYLEMAP retains zero-extended target");
+            } else {
+                t.expect(parsed.handle == 0u && parsed.m_cellStyles.empty(),
+                         "AC1018 CELLSTYLEMAP resets failed parse");
+            }
+        }
+    }
+    for (const auto version : {DRW::AC1018, DRW::AC1021}) {
+        TableStyleCodecProbe parsed;
+        for (const auto& item : cases) {
+            TableStyleFrame frame;
+            std::array<std::uint64_t, 3> offsets{};
+            const bool built = version == DRW::AC1018
+                ? makeAc1018LegacyTableStyleFrame(frame, -1, DRW::DwgHardPointer,
+                                                   1, item.reference, item.role)
+                : makeLegacyTableStyleFrame({{0, 1, 8}}, frame, offsets, -1,
+                    DRW::DwgHardPointer, {{1, 1, 1}}, {{0, 0, 0}}, nullptr,
+                    1, item.reference, item.role);
+            t.expect(built, "legacy TABLESTYLE width vector builds");
+            if (!built) continue;
+            DRW_TextCodec codec; codec.setVersion(version, false);
+            dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+            const bool ok = parsed.parseDwg(version, &input, frame.handleBits);
+            t.expect(ok == item.accepted, "legacy TABLESTYLE refuses wide target");
+            if (ok) {
+                t.expect(parsed.m_rowStyles.at(1).m_textStyleHandle == item.reference,
+                         "legacy TABLESTYLE retains zero-extended target");
+            } else
+                t.expect(parsed.handle == 0u && parsed.m_rowStyles.empty(),
+                         "legacy TABLESTYLE resets failed parse");
+        }
+    }
+}
+
 void testTableStyleHandleRoles(TestContext& t) {
+    testTableStyleHandleWidths(t);
     const auto parseAc1018 = [](CellStyleMapCodecProbe& parsed,
                                 const TableStyleFrame& frame) {
         DRW_TextCodec codec;

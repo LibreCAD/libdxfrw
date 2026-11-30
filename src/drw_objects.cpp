@@ -1950,9 +1950,10 @@ bool readObjectHandleRefTransactional(dwgBuffer *hdlBuf,
 
 bool hasDwgHandleReferenceRole(const dwgHandle& handle,
                               std::uint8_t expectedRole) noexcept {
-    return handle.rawCode == expectedRole
-        || (handle.ref == 0u
-            && handle.rawCode == DRW::DwgNullReference);
+    return handle.ref64 <= std::numeric_limits<std::uint32_t>::max()
+        && (handle.rawCode == expectedRole
+            || (handle.ref64 == 0u
+                && handle.rawCode == DRW::DwgNullReference));
 }
 
 bool readObjectHandleRefWithRoleTransactional(
