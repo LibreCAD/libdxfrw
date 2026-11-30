@@ -1,0 +1,55 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-librecad-xref-ole-loss-refusal-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_CONSUMER_REFUSAL_IMPLEMENTED",
+  "supportClaimEffect": "none",
+  "consumerCommit": "4e5b0963ad13400cccd1b59b5a20b5e1d9636a43",
+  "problem": "embedXref loads a temporary graphic, clones ordinary entities and block definitions, and does not transfer its OLE metadata shelf. A generated external OLE2FRAME plus LINE was imported through a host XREF; host save retained the LINE and omitted the OLE while reporting success.",
+  "baseline": {
+    "reproducer": "/private/tmp/ole-xref-probe/repro.cpp",
+    "reproducerSha256": "439a13188fc0121a2aa9f2f3592e92d6e02d427b5e12317eece6f701f414f2da",
+    "log": "/private/tmp/ole-xref-probe/repro.log",
+    "logSha256": "568ffab1d6a447081090b4f1713d9f84c0997b7f29a567b637b3614c7c453d3b",
+    "result": "11 assertions passed on locally generated ASCII AC1015 sources; this is an observed-loss control, not a producer witness."
+  },
+  "implementation": [
+    "Attach a marker to an embedded block when the external graphic positively delivered OLE shelf records or a nested block marker. Propagate nested markers to corresponding copied block definitions.",
+    "Because the shelf does not identify the precise owning block of an unsafe-position OLE, mark all copied source blocks conservatively when such metadata or ambiguous source-block evidence exists.",
+    "If the external import fails after OLE or a nested marker was already observed, mark the host block before returning; do not infer OLE from records the failed read never delivered.",
+    "Refuse DXF or DWG save before writer creation when a live marked block exists. The marker survives tested block clone/rename and disappears with the affected block; an unaffected XREF remains saveable."
+  ],
+  "sourceHashes": {
+    "librecad/src/lib/engine/document/blocks/rs_block.h": "39af909ae7ead7be3727b6ac2fe50d6e25acc767fd043aa44bd83c0cdc9b0c82",
+    "librecad/src/lib/filters/rs_filterdxfrw.cpp": "0da1a76dd16b6e0c3b0f93d25bae42a71b689cd465999b0c9074615ddad5ba6c",
+    "librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp": "45ff540d90017495879659b4aaf27c620e83abcdcb8a192bc8f362fc5a2b6162"
+  },
+  "validation": {
+    "system": {
+      "provider": "standalone system codec; Release",
+      "build": "cmake --build /private/tmp/lc-facet-system-clean-20261129 --target librecad_system_codec_tests --parallel 2",
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests \"Embedded XREF OLE loss refuses save until affected blocks are removed\" --reporter compact",
+      "result": "74 assertions passed",
+      "log": "/private/tmp/lc-xref-ole-system-test.log",
+      "sha256": "8ef64c7b835026b31651a1e49a83b79fd896b7058bf75cabb3aff431f9db6112"
+    },
+    "bundled": {
+      "provider": "LibreCAD bundled codec; Release",
+      "build": "cmake --build /private/tmp/librecad-pr3289-bundled-check-20261125 --target librecad_dxf_roundtrip_tests --parallel 2",
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests \"Embedded XREF OLE loss refuses save until affected blocks are removed\" --reporter compact",
+      "result": "74 assertions passed",
+      "log": "/private/tmp/lc-xref-ole-bundled-test.log",
+      "sha256": "c8a1b1ca998859b8773ac9f147d7fa805f6af3ec8eebb4b2432675d9aab27169"
+    },
+    "controls": "Locally authored clean/no-OLE, direct model OLE, OLE in named block, nested XREF OLE, malformed-after-OLE and malformed-before-unread-OLE. Verify child partial metadata, both DXF/DWG preflight refusals, destination sentinel, clone/rename/delete, nested marker and same-filter corrected DXF retry.",
+    "fixtureFilesAdded": 0
+  },
+  "limitationsAndReopening": [
+    "This detects observed OLE loss and refuses saves; it does not transfer or render OLE, nor qualify native OLE semantics.",
+    "Failed external imports with no OLE observed do not create a marker. Unread source content and missing/unresolved XREFs remain outside this evidence.",
+    "For a source containing an unplaced OLE, marking every copied source block is conservative and can require removing an unrelated copied block. Reopen after binding OLE source context to its exact copied block and proving independent emitted ownership.",
+    "The tested clone and rename paths preserve the marker; other document migration, clipboard and serialization paths have not been qualified.",
+    "General XREF handling, nested resource closure, source 330/410 layout fidelity, arbitrary OLE appearance, and DXF/DWG content fidelity remain separate work.",
+    "The generated XREF controls exercise OLE2FRAME. The guard checks both OLE2FRAME and legacy OLEFRAME shelves, but an independent XREF OLEFRAME control remains to be run."
+  ]
+}
