@@ -1,0 +1,50 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-staged-dxf-handle-hex-2026-11-30",
+  "date": "2026-11-30",
+  "scope": "C0.2 private DXF staged handle conversion for raw translated transport, HEADER material, and selected object identities.",
+  "supportClaimEffect": "none",
+  "sources": {
+    "cleanArchive": "96e1c57d08cae9d45f15812aede4b91d8731b6f5",
+    "inputObserverBlob": "b8eb78b886c106a00945f5558b924a16cf19c22c",
+    "privateHelperBlob": "133932e797a5cd7a2336de775860d4a13ae4c1e3",
+    "changedObserverSha256": "b8702f55ec11f3e8d1db3512f7c02e4c68ece18ca5bf40de4f09a36f72cd845d",
+    "patchSha256": "1bca682bbea2cdfa611ba9473a299cb091ec96c617c31f14cfef3d7997cbd88b",
+    "candidateBranchAtPatchCheck": "fab02da0d7755f5a32e1ca10681f6b88b9b535f7",
+    "scopeOfPatchCheck": "The two input header blobs match at both revisions. git apply --check --whitespace=error passed in the workspace on fab02da0d."
+  },
+  "conversionContract": {
+    "shared": "Both unsigned parsers accept only an entire nonempty unprefixed hexadecimal token and require the value to fit in 32 bits. Letter case and an arbitrary run of leading zeros are accepted in the calls without a lexical width limit. Leading signs, spaces, prefixes, nonhex suffixes, embedded NUL and overflow cannot earn a translated or selected identity.",
+    "translatedRawScalars": "A partial hexadecimal conversion previously assigned a prefix to a local key before the pointer check returned false. The new helper leaves that local untouched. Both return before the mapper in this case, leave the mapper call count at zero and report the same mismatch index. Literal-handle matching and output-side handle reading retain their existing paths.",
+    "headerMaterial": "The same local-only partial assignment could occur. Validation returns false before reporting an accepted HEADER value. The 16-byte token ceiling, group 347 role, case-sensitive variable identity and comparison to the expected target remain in the caller.",
+    "selectedRecordIdentity": "The original code only copied the temporary candidate into the selected handle after full success. Invalid or overflowing group 5 tokens still present zero to the selector. Valid group 5 tokens still provide the same selected handle.",
+    "otherConversions": "The common handleValue routine has an externally passed result and may write a prefix even though the routine returns false. It retains its existing conversion. The staged decimal group-code parser also retains its existing conversion."
+  },
+  "verification": {
+    "platform": "macOS 27.2.1 arm64 with Apple Clang 21.0.0 and repository warning-as-error options.",
+    "differentialProbe": "The old and new staged observer headers were compiled separately against the unchanged support library. Each subject was compared with the C++17 from_chars full-token result. Output logs are identical across 48 ASCII/Binary rows: 48 raw translations and 47 HEADER plus 47 selected-object checks. Binary string records cannot carry an embedded NUL as part of a token, so the two binary in-band lexical checks omit that row. Cases include UINT32_MAX, 32-bit overflow, long leading zero runs, mixed case, embedded NUL, whitespace, signed/prefixed values and invalid trailing characters. The raw controls separately assert mapper call count and mismatch index before and after each translated field.",
+    "probeSourceSha256": "537f6ff3302e8b6dd786a312bfac433f3d92587553bf641632cd4b6e3efddca3",
+    "probeResultsSha256": "a5aa47b995e862b527fc8d2d69a63c198f1d7eb0d989bcb962d85b9b32295bc7",
+    "ctestLogSha256": "cc728d4302e450298d06f9ba1c6c640e5f445c388bcfc3f54bcd324af0a2acf8",
+    "ctestNames": [
+      "libdxfrw_dxf_hex_cxx14",
+      "libdxfrw_dxf_hex_cxx17",
+      "libdxfrw_staged_underlay_links",
+      "dxf_raw_entity_material_visualstyle_bindings",
+      "dxf_header_material_bindings",
+      "libdxfrw_dxf_sparse_material_raw",
+      "libdxfrw_dxf_staged_image_reference",
+      "libdxfrw_dxf_compact_material_graph",
+      "libdxfrw_dxf_staged_hatch_graph"
+    ],
+    "ctestResult": "9 of 9 passed on the clean 96e1c57d0 source archive with the changed observer header. Existing C++14 and C++17 helper controls ran using their configured standards.",
+    "combinedRecheck": {
+      "productionAndTestBase": "fab02da0d7755f5a32e1ca10681f6b88b9b535f7",
+      "method": "Overlay the four changed source and test files from the exact Git archive, verify all four bytes match their committed blobs, rebuild affected targets and rerun the same nine CTests.",
+      "result": "9 of 9 passed.",
+      "ctestLogSha256": "3b9ddd206523faf070ac863c215ee90c238cd3d7a1080e2e850b59ace2107e33"
+    }
+  },
+  "limits": "This removes three private C++17 conversions while continuing to build the containing translation units under C++17. Remaining production, public headers and ABI dependencies keep the full C++14 prerequisite open.",
+  "scratch": "/private/tmp/libdxfrw-c02-staged-hex.yYntty"
+}

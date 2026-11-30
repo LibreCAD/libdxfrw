@@ -25820,6 +25820,7 @@ bool dxfRW::processHelix() {
     DRW_DBG("dxfRW::processHelix");
     int code;
     DRW_Helix helix;
+    bool hasHelixSubclass = false;
     while (reader->readRec(&code)) {
         DRW_DBG(code); DRW_DBG("\n");
         if (0 == code) {
@@ -25828,12 +25829,15 @@ bool dxfRW::processHelix() {
             DRW_DBG(nextentity); DRW_DBG("\n");
             if (!acceptEntityCallbackBoundary())
                 return setError(DRW::BAD_READ_ENTITIES);
-            if (!helix.validateDxf())
+            // The spline base data cannot establish an AcDbHelix record.
+            if (!hasHelixSubclass || !helix.validateDxf())
                 return setError(DRW::BAD_CODE_PARSED);
             iface->addHelix(&helix);
             return true;
         }
 
+        if (code == 100 && reader->getStringView() == "AcDbHelix")
+            hasHelixSubclass = true;
         if (!helix.parseCode(code, reader)) {
             return setError(DRW::BAD_CODE_PARSED);
         }

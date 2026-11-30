@@ -13,17 +13,17 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline ten broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline twelve broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
       "remaining": [
         "C0.1.remaining",
-        "C0.2.remaining-after-decimal-output",
+        "C0.2.remaining-after-staged-handles",
         "C0.3",
         "C0.4",
         "C0.5",
-        "C0.6",
+        "C0.6.remaining",
         "C0.7.remaining",
         "C1.1",
         "C1.2",
@@ -80,6 +80,20 @@
           "scope": "Retain wholly bounded LAYER_INDEX records with overwide entries as byte-exact raw data. Verify typed, raw, truncated, later-frame and retry outcomes in six generated DWG versions and independently reopen eligible partial outputs.",
           "evidence": [
             "docs/research/p6-layer-index-wide-whole-drawing-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "C0.6.helix-subclass",
+          "scope": "Require the documented HELIX DXF subclass before publishing the typed or spline-fallback callback, with block, encoding and corrected-retry controls.",
+          "evidence": [
+            "docs/research/p0-c06-helix-subclass-boundary-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "C0.2.staged-handle-hex",
+          "scope": "Reuse the shared C++14 hexadecimal helper in three private staged DXF handle checks while preserving full-token acceptance and output state.",
+          "evidence": [
+            "docs/research/p0-cxx14-staged-dxf-handle-hex-2026-11-30.json"
           ]
         },
         {
@@ -272,6 +286,20 @@
     "priorImplementationCommits": "optional; the tracking commit is available from Git history"
   },
   "scopeChanges": [
+    {
+      "type": "split",
+      "retired": "C0.6",
+      "replacementRemaining": "C0.6.remaining",
+      "replacementCompleted": "C0.6.helix-subclass",
+      "reason": "Record the tested HELIX subclass dispatch change while retaining the remaining family and consumer qualification work."
+    },
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-decimal-output",
+      "replacementRemaining": "C0.2.remaining-after-staged-handles",
+      "replacementCompleted": "C0.2.staged-handle-hex",
+      "reason": "Record the staged handle conversion separately while retaining the complete language and ABI work."
+    },
     {
       "type": "split",
       "retired": "C0.7",

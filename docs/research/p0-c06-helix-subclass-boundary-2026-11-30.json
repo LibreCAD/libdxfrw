@@ -1,0 +1,58 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-helix-subclass-boundary-2026-11-30",
+  "date": "2026-11-30",
+  "gate": "C0.6",
+  "status": "DXF_HELIX_SUBCLASS_PUBLICATION_BOUNDARY_VERIFIED",
+  "supportClaimEffect": "none",
+  "baselineCommit": "96e1c57d08cae9d45f15812aede4b91d8731b6f5",
+  "scope": "Reject a DXF HELIX with only spline base data while preserving typed HELIX and spline-only fallback delivery for supported inputs.",
+  "authority": [
+    {
+      "title": "Autodesk 2024 HELIX (DXF)",
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-76DB3ABF-3C8C-47D1-8AFB-72942D9AE1FF.htm",
+      "observation": "The record contains spline data followed by the AcDbHelix subclass marker and helix-specific data."
+    },
+    {
+      "title": "Autodesk 2024 DXF Group Codes in Numerical Order",
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm",
+      "observation": "Group 100 is required when the entity derives from another concrete class."
+    }
+  ],
+  "compatibilityReview": "The local Autodesk 2012 DXF reference identifies the same subclass. The tracked AC1015 HELIX fixture, the candidate positive controls, and the ODA AC1027 reopen all include AcDbHelix. The change checks only this marker and continues using the existing helix field validation and callback dispatch.",
+  "baseline": "A complete, valid SPLINE body with solely the group-0 type relabelled HELIX produced read success, BAD_NONE and one typed HELIX callback on baseline. The test fails against that library.",
+  "implementation": "dxfRW::processHelix requires an AcDbHelix group-100 marker before publishing the typed callback. The focused test checks malformed-record refusal and same-reader corrected retry, ASCII and Binary DXF, top-level and named block placement, and exactly-once typed and spline-only delivery in both extrusion modes. The ordinary error is BAD_CODE_PARSED and the block error is BAD_READ_BLOCKS.",
+  "validation": {
+    "build": "CMake Release shared library with AppleClang, warnings as errors, in an isolated git archive of the baseline with the two scoped edits.",
+    "ctest": [
+      "libdxfrw_hardening",
+      "libdxfrw_dxf_helix_version_allocation_transaction",
+      "libdxfrw_dxf_spline_helix_dispatch",
+      "libdxfrw_spline_rational_weight_precision"
+    ],
+    "result": "PASS 4/4 in 5.31 seconds; git apply --check --whitespace=error-all passes on the exact patch."
+  },
+  "producerWitness": {
+    "input": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "sourceSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "writer": "ODA File Converter 27.1.0.0 macOS ARM64, ACAD2013 (AC1027) DXF to DWG then DWG to DXF, audit enabled.",
+    "dwgSha256": "59d0ff516c68383273cd6440d185504c8cc78fa2998904ba903fdf26526a5a75",
+    "dxfSha256": "430a9c166fabe62ea6d832ee1abfb073ae08dffe49ce4984b4c8c7f1ee318cdd",
+    "independentReaders": "LibreDWG 0.14 verifies the AC1027 DWG HELIX fields, radius 1, one turn, turn height 4, positive-Z axis, right handedness and constraint type 2. ezdxf 1.4.5 audits the ODA DXF reopen with zero errors and fixes. The physical DXF HELIX has AcDbHelix.",
+    "callbackResult": "Both baseline and patched libraries read this AC1027 DWG successfully. In both extrusion modes, the typed consumer receives one HELIX and one SPLINE and the spline-only consumer receives two SPLINE callbacks. Both libraries publish identical callbacks when reading the ODA-reopened DXF before the same whole-file BAD_CODE_PARSED result.",
+    "limits": "The ODA DXF verifies the producer marker and selected tracked-fixture roundtrip only. The identical whole-file DXF refusal is unresolved. The generated named-block test qualifies the local DXF dispatch; native DWG block delivery, old-binary compatibility, native shape editing and application approximation diagnostics still require separate evidence."
+  },
+  "hashes": {
+    "helix-subclass.patch": "ca1a6c45326e3a6550ff1c85c5a3d389d3058a0b7200fcaa79a2fe7378530fa2",
+    "baseline-dispatch.log": "7721763fa95baff89d2eb58528df5b9a34917b92490941b546e2fd7446625a2f",
+    "focused-ctest.log": "a580ee872b471d29d886af62c8ee69accc7c20c30bc47345f36be41202f615a4",
+    "probe.cpp": "f33907545f23aef692f6d6b3c121bca2e93fc1f40f75352c0b4653db6d50ec90",
+    "oda/helix.json": "0c9319a0ef4f601a615ce40fe1eb53054f7f728fd459f707ae3e40609aaaf573",
+    "oda/callbacks.log": "f63c873cd34a878f857bf9006f4ff3846e4abbc45253ff8afd392ad1ed478aed",
+    "oda/baseline-callbacks.log": "f63c873cd34a878f857bf9006f4ff3846e4abbc45253ff8afd392ad1ed478aed",
+    "src/src/libdxfrw.cpp": "4f8f768e96ce3f0f6d183d83f9ff02a7ca0b19e22e8cc37f983d3fe173850db3",
+    "src/tests/dxf_spline_helix_dispatch_tests.cpp": "748d089854b498870ae319b1c4832dca1a773a48911983672bc3d0b41b5c644c"
+  },
+  "scratch": "/private/tmp/libdxfrw-c0-helix.H04Rwy",
+  "fixturesCommitted": false
+}

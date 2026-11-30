@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 #include "libdxfrw.h"
+#include "intern/dxf_hex.h"
 #include "intern/dxfreader.h"
 #include "intern/dxfblockrecord.h"
 
@@ -136,8 +137,7 @@ template<class Mapper> bool rawScalarTransportEqual(
             }
             std::uint32_t key = 0u, expected = 0u;
             const auto& token = *value.content.s;
-            const auto parsed = std::from_chars(token.data(), token.data() + token.size(), key, 16);
-            if (token.empty() || parsed.ec != std::errc{} || parsed.ptr != token.data() + token.size()
+            if (!DxfHex::parse(token.data(), token.data() + token.size(), key)
                 || !map(key, expected) || reader->getHandleString() != expected) return false;
         } else if (value.type() == DRW_Variant::STRING) {
             if (!value.content.s || reader->getStringView() != *value.content.s) return false;
@@ -264,8 +264,7 @@ inline bool inspectHeaderMaterial(const dxfRW::DxfHeaderWriteView& view,
         }
         if (!selected) continue;
         if (token.code != 347 || ++fields != 1u || token.text.empty() || token.text.size() > 16u) return false;
-        const auto parsed = std::from_chars(token.text.data(), token.text.data() + token.text.size(), target, 16);
-        if (parsed.ec != std::errc{} || parsed.ptr != token.text.data() + token.text.size()) return false;
+        if (!DxfHex::parse(token.text.data(), token.text.data() + token.text.size(), target)) return false;
     }
     return (!selected || fields == 1u) && variables == (present ? 1u : 0u)
         && target == expectedTarget;
@@ -635,8 +634,9 @@ template <class Selector, class Visitor> bool inspectSelected(
                 else break; // A selected malformed header cannot earn a shape.
             } else if (depth == 0u && token.code == 5 && ++selves == 1u) {
                 std::uint32_t candidate = 0u;
-                const auto parsed = std::from_chars(token.text.data(), token.text.data() + token.text.size(), candidate, 16);
-                if (!token.text.empty() && parsed.ec == std::errc{} && parsed.ptr == token.text.data() + token.text.size()) handle = candidate;
+                if (!token.text.empty()
+                    && DxfHex::parse(token.text.data(), token.text.data() + token.text.size(), candidate))
+                    handle = candidate;
             }
         }
         if (!select(name, handle)) return true;
