@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dxf_hex.h"
+#include "intern/dxfnumber.h"
 
 #include <cstdint>
 #include <iostream>
@@ -69,6 +70,25 @@ bool checkHeader(const std::string& text, bool valid, std::uint32_t expected) {
 int main() {
     using U32 = std::uint32_t;
     using U64 = std::uint64_t;
+    if (DxfNumeric::formatHex(0u) != "0" ||
+        DxfNumeric::formatHex(0xAu) != "A" ||
+        DxfNumeric::formatHex(0x10u) != "10" ||
+        DxfNumeric::formatHex(0xFFFFFFFFu) != "FFFFFFFF" ||
+        DxfNumeric::formatHex((std::numeric_limits<U64>::max)()) !=
+            "FFFFFFFFFFFFFFFF") {
+        std::cerr << "hex formatting boundary mismatch\n";
+        return 5;
+    }
+    // Exhaust the short domain for both strict C++14 and C++17 builds.
+    for (std::uint32_t number = 0; number <= 0xFFFFu; ++number) {
+        const std::string text = DxfNumeric::formatHex(number);
+        U32 parsed = 0;
+        if (!DxfHex::parse(text.data(), text.data() + text.size(), parsed) ||
+            parsed != number || (text.size() > 1 && text[0] == '0')) {
+            std::cerr << "hex formatting round-trip mismatch\n";
+            return 6;
+        }
+    }
     if (!expect<U32>("", false, 0) || !expect<U32>("0", true, 0) ||
         !expect<U32>("aB3", true, 0xAB3u) ||
         !expect<U32>("FFFFFFFF", true, (std::numeric_limits<U32>::max)()) ||
@@ -90,6 +110,24 @@ int main() {
         return 2;
 
 #ifdef LIBDXFRW_TEST_HAS_CHARCONV
+    // Compare the previous C++17 formatter with the new C++14 spelling for
+    // deterministic full-width values, including every possible high nibble.
+    U64 formatSeed = 0x9E3779B97F4A7C15ULL;
+    for (unsigned sample = 0; sample < 100000; ++sample) {
+        formatSeed ^= formatSeed << 13;
+        formatSeed ^= formatSeed >> 7;
+        formatSeed ^= formatSeed << 17;
+        char buffer[16];
+        const auto result = std::to_chars(buffer, buffer + sizeof buffer, formatSeed, 16);
+        for (char* it = buffer; it != result.ptr; ++it)
+            if (*it >= 'a' && *it <= 'f')
+                *it = static_cast<char>(*it - 'a' + 'A');
+        if (result.ec != std::errc{} ||
+            DxfNumeric::formatHex(formatSeed) != std::string(buffer, result.ptr)) {
+            std::cerr << "hex formatting differential mismatch\n";
+            return 7;
+        }
+    }
     // Reader 32-bit projection and raw 64-bit lexeme deliberately use
     // different width policies. Header target references narrow only after
     // a complete 64-bit parse and an independent model-width check.

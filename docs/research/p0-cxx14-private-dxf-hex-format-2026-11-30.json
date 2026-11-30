@@ -1,0 +1,22 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C0.2 partial private C++14 hexadecimal formatting, no public API or complete library compatibility claim.",
+  "implementation": "Replace the shared unsigned 64-bit uppercase hexadecimal std::to_chars formatter with bounded reverse nibble conversion. Zero and all 16-digit uint64 values remain representable.",
+  "validation": [
+    {
+      "command": "cmake --build /private/tmp/libdxfrw-cxx14-hex-fmt --target dxfrw libdxfrw_dxf_hex_cxx14_tests libdxfrw_dxf_hex_cxx17_tests -j 3",
+      "result": "PASS, isolated Release build"
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-cxx14-hex-fmt -R '^libdxfrw_dxf_hex_cxx(14|17)$' --output-on-failure",
+      "result": "2/2 passed; fixed edges, 65536 C++14 round trips and 100000 C++17 to_chars differential values."
+    }
+  ],
+  "sourceSha256": {
+    "src/intern/dxfnumber.h": "4b3ca6f4b8851d1ba5d2179b9ab83bcc589f5ec8bb6bf14eaf7addf49f321cc9",
+    "tests/dxf_hex_tests.cpp": "0ccc242e1249c395eb674e3b0eb11f2bd700d8ab78823232f41c6acc539fd664"
+  },
+  "remaining": "C0.2 remains open: other C++17 use, installed headers and ABI decisions, full library and consumer builds require separate work. The previous dxfnumber.h source-review hash is stale after this edit.",
+  "supportClaimEffect": "none"
+}

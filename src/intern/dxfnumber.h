@@ -3,7 +3,6 @@
 #define DXFNUMBER_H
 
 #include <cerrno>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -148,12 +147,14 @@ inline std::string formatDouble(
 
 inline std::string formatHex(std::uint64_t value) {
     char buffer[16];
-    const auto result = std::to_chars(buffer, buffer + sizeof buffer, value, 16);
-    for (char* current = buffer; current != result.ptr; ++current) {
-        if (*current >= 'a' && *current <= 'f')
-            *current = static_cast<char>(*current - 'a' + 'A');
-    }
-    return std::string(buffer, result.ptr);
+    char* const end = buffer + sizeof buffer;
+    char* current = end;
+    constexpr char digits[] = "0123456789ABCDEF";
+    do {
+        *--current = digits[value & 0xFu];
+        value >>= 4;
+    } while (value != 0);
+    return std::string(current, end);
 }
 
 } // namespace DxfNumeric
