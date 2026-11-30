@@ -124,11 +124,12 @@ bool dxfRW::inspectDxfPlainLineOutput(const DxfObjectsWriteView& view,
         view.binary != binFile || !entity || entity == DRW::NoHandle ||
         !owner || owner == DRW::NoHandle || !isPlainPlanarLine(expected)) return false;
     try {
-        const auto profile = view.compatibilityProfile == DxfCompatibilityProfile::StandaloneSafe
-            ? dx_raster_output::Profile::StandaloneSafe
-            : view.compatibilityProfile == DxfCompatibilityProfile::LibreCadMasterLegacy
-                ? dx_raster_output::Profile::LibreCadMasterLegacy
-                : dx_raster_output::Profile::Invalid;
+        const bool standalone = writer->classifierProfile() == DxfClassifierProfile::StandaloneSafe;
+        const auto expectedProfile = standalone ? DxfCompatibilityProfile::StandaloneSafe
+                                                : DxfCompatibilityProfile::LibreCadMasterLegacy;
+        if (view.compatibilityProfile != expectedProfile) return false;
+        const auto profile = standalone ? dx_raster_output::Profile::StandaloneSafe
+                                        : dx_raster_output::Profile::LibreCadMasterLegacy;
         bool found = false;
         const bool valid = dx_raster_output::inspect(view.bytes, view.binary,
             [&](std::string_view name, std::uint32_t handle, std::string_view body) {

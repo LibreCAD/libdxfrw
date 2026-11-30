@@ -115,10 +115,17 @@ bool testOutput() {
     dxfWriterAscii writer(&stream);
     bool ok = writer.writeDouble(10, 1234.5)
         && writer.writeInt32(90, 1234567)
+        && writer.writeInt16(70, -7)
+        && writer.writeInt32(90, 0)
+        && writer.writeInt64(160, (std::numeric_limits<std::int64_t>::min)())
+        && writer.writeInt64(160, (std::numeric_limits<std::int64_t>::max)())
         && writer.writeString(1001, "LOCAL_APP")
         && writer.writeBool(290, true)
         && writer.writeDouble(20, std::nextafter(1.0, 2.0));
-    ok = expect(ok && stream.str() == " 10\n1234.5\n 90\n1234567\n1001\nLOCAL_APP\n290\n1\n 20\n1.0000000000000002\n",
+    ok = expect(ok && stream.str() == " 10\n1234.5\n 90\n1234567\n"
+                    " 70\n   -7\n 90\n    0\n"
+                    "160\n-9223372036854775808\n160\n9223372036854775807\n"
+                    "1001\nLOCAL_APP\n290\n1\n 20\n1.0000000000000002\n",
                 "ASCII numeric output inherited decimal/grouping punctuation or lost binary64 precision") && ok;
     ok = expect(stream.getloc() == comma && stream.flags() == flags
                     && stream.precision() == 7 && stream.width() == 9,

@@ -18,7 +18,6 @@
 #include <limits>
 #include <string>
 #include <algorithm>
-#include <charconv>
 #include <utility>
 #include "dxfwriter.h"
 #include "dxfnumber.h"
@@ -134,14 +133,24 @@ bool isDxfInt16Value(int value) {
 
 bool writeAsciiDxfIntegerValue(std::ostream* stream, std::int64_t value,
                                std::size_t width) {
-    char buffer[32];
-    const auto result = std::to_chars(buffer, buffer + sizeof buffer, value);
-    if (result.ec != std::errc{})
-        return false;
-    const auto length = static_cast<std::size_t>(result.ptr - buffer);
+    char buffer[std::numeric_limits<std::int64_t>::digits10 + 2];
+    char* const end = buffer + sizeof buffer;
+    char* begin = end;
+    const bool negative = value < 0;
+    auto magnitude = static_cast<std::uint64_t>(value);
+    // Compute the magnitude in unsigned arithmetic, including INT64_MIN.
+    if (negative)
+        magnitude = std::uint64_t{0} - magnitude;
+    do {
+        *--begin = static_cast<char>('0' + magnitude % 10u);
+        magnitude /= 10u;
+    } while (magnitude != 0u);
+    if (negative)
+        *--begin = '-';
+    const auto length = static_cast<std::size_t>(end - begin);
     if (length < width)
         stream->write("     ", static_cast<std::streamsize>(width - length));
-    stream->write(buffer, static_cast<std::streamsize>(length));
+    stream->write(begin, static_cast<std::streamsize>(length));
     if (!writeAsciiDxfNewline(stream))
         return false;
     return stream->good();

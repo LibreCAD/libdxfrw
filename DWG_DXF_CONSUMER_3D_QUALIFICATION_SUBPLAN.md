@@ -1,6 +1,6 @@
 # Consumer, 3D and qualification implementation sub-plan
 
-This is the implementation-ready companion for C2, C4, C5, P7, P8 and P9 in the [active parity plan](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md). It expands those items; it does not add package gates, change the main plan's denominator, or supersede its coverage contract. Preserve LibreCAD's 2D import, editing and output, enable qualified 3D consumers including LibreCAD_3, and qualify FreeCAD's installed `dwg2dxf` handoff. Track import, edit, output and independent/native evidence separately for each version, producer, operation and platform.
+This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit, save and reopen in LibreCAD, 3D geometry and resource preservation in LibreCAD_3, and the installed `dwg2dxf` handoff to FreeCAD. Compare geometry, appearance, drawing relationships and observable defaults through the actual operations. For unsupported or damaged drawings, verify the diagnostic, preservation of the existing output and recovery with corrected input. Apply the main plan's coverage contract and record import, edit, output and independent or native readback by drawing version, producer, operation and platform. [Active parity plan](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
 
 ## Progress
@@ -18,12 +18,15 @@ This is the implementation-ready companion for C2, C4, C5, P7, P8 and P9 in the 
 
 ## Dependencies and first executable slices
 
+The P7 conversion check and C2 staged checks can proceed alongside the AC1024 source work in C1. C4 joins C1, C2 and C3 to verify the selected drawing in LibreCAD's import, save and reopen workflow.
+
 | Order | Slice and prerequisites | Ready action and completion evidence |
 |---|---|---|
-| 1 | C5/P8 local integration | Rebase the consumer candidate onto the selected upstream head; retain `4544d679` or an independently reviewed equivalent. Build the exact codec and consumer with bundled and installed providers. Run observed-loss, deferred MLINE, OLE XREF and ellipse-elevation selectors, including same-filter and cross-filter reentry, destination sentinel, throwing listener, removed/replaced XREF owner and retry. Include the codec's block-scope exception cleanup. Record clean-build versus object-override evidence separately. |
-| 2 | P7 history/tail safety; independent of C1 | Use the generated relative-history and raw-only controls below to construct a whole-file test and real CLI/consumer failure/retry. Retain current refusal and warnings while the producer role/base and partial-output semantics are unresolved. |
-| 3 | C2 material/plot plan; depends on existing source proof | Finish the operation-scoped plan and targeted staged checks without opening its rejecting finalizer. C1's LTYPE semantic conflict and C3's graph audit remain independent prerequisites for a positive route. |
-| 4 | C4 positive candidate; depends on C1–C3 | Only after every source/output graph disposition is established, enable one exact profile and prove strict success, failure atomicity and independent readback. Binary consumer output and native rendering are separate. |
+| 1 | C5.2 and P8-D1 · LibreCAD provider recheck | Rebase the consumer candidate onto the selected upstream head with `4544d679` or an independently reviewed equivalent. Build the exact codec and consumer with bundled and installed providers. Run observed-loss, deferred MLINE, OLE XREF and ellipse-elevation selectors, including same-filter and cross-filter reentry, destination sentinel, throwing listener, removed/replaced XREF owner and retry. Include the codec's block-scope exception cleanup and label clean-build and object-override evidence with their build types. |
+| Parallel with 1 | P8-D4 and P8-D5 · LibreCAD_3 and FreeCAD baselines | Pin a clean LibreCAD_3 candidate, both provider configurations and the downstream dependencies, then select one documented geometry or resource route for import, edit and save. Capture FreeCAD's actual importer command, settings and installed converter hash before changing its patch stack. Use the matching replay profile for the focused open/insert check. |
+| 2 | P7-S.2–3 · Whole-drawing modeler conversion | Use the generated relative-history and raw-only controls below to prepare a whole-drawing test. Check the real CLI and consumer paths for diagnostics, destination preservation and successful retry with corrected input. Retain current refusal and warnings while the producer role/base and partial-output semantics are unresolved. |
+| 3 | C2 · Material and plot preservation | Finish the operation-scoped plan and staged checks from the selected source evidence. Leave the production finalizer rejecting until the C1 LTYPE semantic conflict and C3 graph audit are resolved for the same profile. |
+| 4 | C4 · Import, save, edit and reopen after C1–C3 | Establish every source/output graph disposition for one AC1024 profile. Verify an unchanged export and one representable edit with independent readback of geometry, material, plot and graph values. Check destination preservation and corrected retry on failure. Qualify Binary consumer output and native rendering through their respective workflows. |
 | 5 | C5 and P8-D expansion | Run a different small source profile in parallel with consumer/platform work. Reuse the same capture, planner, staged view and failure controls; do not generalize the first profile by assumption. |
 | 6 | P7-C/D/F/H and P9 external intake | Gather independent producer/semantic and native evidence alongside local work. A missing external host blocks only the affected qualification, not implementation of other ready slices. |
 | 7 | P8-G freeze | After the implementation and eligible evidence are complete, rebuild and qualify the frozen candidate and release only claims supported by matching evidence. |
@@ -51,7 +54,9 @@ This is the implementation-ready companion for C2, C4, C5, P7, P8 and P9 in the 
 
 ## P7: modeler, ACIS/ACDS and 3D
 
-### Safety and whole-file disposition
+<a id="safety-and-whole-file-disposition"></a>
+
+### Modeler data preservation in whole-drawing conversion
 
 1. Start with `dwg_modeler_relative_history_r2007`, `dwg_modeler_relative_history_r2010plus`, `dwg_sat_v1_bounded_extraction`, and `libdxfrw_dwg_modeler_tail_adapter`. The selected 3DSOLID history parser currently refuses unqualified H codes 6, 8, A, C and E, resets state and permits retry; absolute and null controls remain supported in their tested profiles. Do not infer history role or relative base from raw payload or change generic handle policy. [Relative-history receipt](docs/research/p7-modeler-relative-history-refusal-2026-11-30.json).
 2. [P7-S.2] Produce or obtain a provenance-bound whole-file REGION/BODY and 3DSOLID witness with the disputed tail/history followed by independently identified frames. Trace frame bytes, exact version, handles, checksum and callbacks. Test typed versus raw-only/failed disposition, publication and failure counters, following-record continuation, callback exceptions, and corrected same-reader retry. Through the real adapter test strict destination preservation and explicit eligible partial conversion separately, including observable omission/diagnostic. Execute the LibreCAD warning and verify old no-op consumers do not gain a false support claim. [Tail receipt](docs/research/p7-region-body-unclassified-handle-tail-2026-11-30.json).
@@ -119,11 +124,13 @@ Each P8-D phase can be worked in individual routes, operations or families as de
    - **[P8-D6.exit] Exit:** Bind any new wire or resource semantics to authoritative versioned fields and an independent producer/readback; where rendering or native edits matter, run the native workflow and record resource availability. Track legacy fallback, type-preserving output and approximation as separate outcomes.
 
 
-## P8-G: freeze, release and evidence
+<a id="p8-g-freeze-release-and-evidence"></a>
+
+## P8-G: CAD workflow regression and release
 
 1. [P8-G.1] Resolve the required C++14 versus current C++17 production/public-header gap through the main plan's C0.2/R5 work; do not silently change the requirement or ABI. Reconcile current route inventory and stale adaptation evidence, then pin exact source trees, toolchains, fixture hashes and proposed support profiles.
 2. [P8-G.2] Build old and new adapters, both consumer/provider configurations, shared/static and development/runtime installs, clean source archive and installed-header contracts. Revalidate the formerly closed P8-A/B/C/E/F receipts against the frozen inputs and rerun profiles whose implementation digest, source, version, toolchain or operation changed. Verify the canonical CTest inventory, build inventory and staged tracked-input qualification digest; do not allow untracked local corpus files to silently enter it.
-3. [P8-G.3] At the frozen candidate run mandatory GCC, broad matrix and extended fuzz, plus ASan for changed lifetime/ownership paths and platform/native tests required by each claimed profile. Keep fast per-slice checks frequent and full suites at this gate or where risk warrants. An unavailable runner remains an open qualification, not a pass. [Release workflow](.github/workflows/build.yml).
+3. [P8-G.3] On the frozen candidate run the mandatory GCC build and tests, broad format matrix and extended fuzz suite for drawing inputs. Use ASan on changed lifetime and ownership paths. Run the platform and native CAD workflows required by each claimed profile, covering the applicable import, edit, save, reopen, rendering and converter operations. Keep focused checks in each slice and run the full suites at this gate or when a regression warrants broader coverage. Qualification stays open for an unavailable runner. [Release workflow](.github/workflows/build.yml).
 4. [P8-G.4] Record intended claim → exact evidence linkage and require no red mandatory lane. Separate implementation completion, package-gate completion, downstream merge/submission and release/claim promotion. Publish only the exact supported version/producer/operation/platform combinations with eligible evidence. [Qualification matrix](metadata/qualification-required-tests-v1.json) · [Support status](metadata/qualified-format-status-v1.json).
 
 ## P9: external-only dispositions, not support claims

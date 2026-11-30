@@ -628,6 +628,13 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         if (mode == 13) expected.setDwgAcDbColorHandle(true, 1);
         if (mode == 14) expected.dataStorageData.push_back(1);
         if (mode == 15) expected.lineType = "ByBlock";
+        if (mode == 17) {
+            auto altered = view;
+            altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
+                : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
+            return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
+        }
         if (mode < 4 || (mode >= 9 && mode != 16))
             return writer.inspectDxfPlainLineOutput(view, it->second, owner, expected);
         std::string changed(view.bytes);
@@ -675,7 +682,7 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
     })) return false;
     if (!writer.write(&adapter, DRW::AC1024, binary)) return false;
-    for (mode = 1; mode <= 16; ++mode) {
+    for (mode = 1; mode <= 17; ++mode) {
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
         const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
         if (mode == 6 || mode == 7) { if (!accepted) return false; }
