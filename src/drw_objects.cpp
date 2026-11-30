@@ -24036,6 +24036,18 @@ bool DRW_IDBuffer::parseCode(
 
 // IDBUFFER (AcDbIdBuffer) — ODA §20.4.79.
 bool DRW_IDBuffer::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    bool typedComplete = false;
+    if (parseDwgWithDisposition(version, buf, bs, typedComplete) && typedComplete)
+        return true;
+    if (buf != nullptr)
+        buf->invalidate();
+    reset();
+    return false;
+}
+
+bool DRW_IDBuffer::parseDwgWithDisposition(DRW::Version version, dwgBuffer *buf,
+                                           std::uint32_t bs, bool &typedComplete){
+    typedComplete = false;
     reset();
     const auto fail = [this, buf]() {
         if (buf != nullptr)
@@ -24104,22 +24116,33 @@ bool DRW_IDBuffer::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
     std::vector<std::uint32_t> parsedIds;
     if (!DRW::reserve(parsedIds, static_cast<int>(numIds)))
         return fail();
+    bool qualified = true;
     dwgBuffer idBuffer = hBuf->forkIndependent();
     for (std::uint32_t i = 0; i < numIds; ++i) {
         dwgHandle h;
         if (!readDwgObjectHandleWithinFrame(version, idBuffer, false, h))
             return fail();
-        parsedIds.push_back(h.ref);
+        const bool canonicalNull = h.rawCode == DRW::DwgNullReference
+            && h.size == 0u && h.ref64 == 0u;
+        if ((h.rawCode != DRW::DwgSoftPointer && !canonicalNull)
+            || h.ref64 > std::numeric_limits<std::uint32_t>::max()) {
+            qualified = false;
+        } else {
+            parsedIds.push_back(h.ref);
+        }
     }
 
     if (!buf->isGood() || !bodyStringBuf->isGood() || !idBuffer.isGood())
         return fail();
+    if (!qualified)
+        return true; // structurally bounded, but only raw publication is safe
     *hBuf = idBuffer;
     classVersion = parsedClassVersion;
     objIds = std::move(parsedIds);
     parentHandle = parsedParentHandle;
     reactorHandles = std::move(parsedReactors);
     xDictHandle = parsedXDictHandle;
+    typedComplete = true;
 
     DRW_DBG("IDBUFFER count: "); DRW_DBG(static_cast<int>(objIds.size()));
     DRW_DBG("\n");

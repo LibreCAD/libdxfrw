@@ -16260,10 +16260,18 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             // point to one of these for the per-layer entity set).
             if (rn == "IDBUFFER" || cit->second->className == "AcDbIdBuffer") {
               DRW_IDBuffer e;
-              ret = parseTableEntry(e);
-              if (ret) {
+              bool typedComplete = false;
+              ret = e.parseDwgWithDisposition(version, &buff, bs, typedComplete)
+                  && buff.isGood();
+              if (ret && typedComplete) {
+                parseAttribs(&e);
                 intfa.addIDBuffer(e);
                 intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
+              } else if (ret) {
+                ++m_skippedCustomClasses[cit->second->className.empty()
+                    ? rn : cit->second->className];
+                ++m_skippedUnsupportedObjects["IDBUFFER"];
+                intfa.addUnsupportedObject(makeRawObject(oType, cit->second, false));
               }
               break;
             }

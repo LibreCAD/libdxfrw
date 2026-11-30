@@ -13347,11 +13347,17 @@ private:
     bool forward;
 };
 
-class GroupRoleDispatchReader final : public dwgReader24 {
+class GeneratedObjectDispatchReader final : public dwgReader24 {
 public:
-    GroupRoleDispatchReader(std::vector<std::uint8_t>& bytes, DRW::Version v)
+    GeneratedObjectDispatchReader(std::vector<std::uint8_t>& bytes, DRW::Version v)
         : dwgReader24(std::make_unique<dwgBuffer>(bytes.data(), bytes.size()), nullptr) {
         version = v; decoder.setVersion(v, false);
+    }
+    void addIdBufferClass() {
+        auto definition = std::make_unique<DRW_Class>();
+        definition->classNum = 500u; definition->recName = "IDBUFFER";
+        definition->className = "AcDbIdBuffer"; definition->entityFlag = 0;
+        if (classesmap.emplace(500u, definition.get()).second) definition.release();
     }
     bool readPair(std::vector<std::uint8_t>& bytes, std::uint32_t next,
                   DRW_Interface& sink) {
@@ -13377,16 +13383,30 @@ public:
         const auto it = m_skippedUnsupportedObjects.find("GROUP");
         return it == m_skippedUnsupportedObjects.end() ? 0u : it->second;
     }
+    std::size_t skippedIdBuffer() const {
+        const auto it = m_skippedUnsupportedObjects.find("IDBUFFER");
+        return it == m_skippedUnsupportedObjects.end() ? 0u : it->second;
+    }
     const std::vector<DRW_DwgFrameCoverageEntry>& coverage() const { return m_dwgSourceFrameLedger; }
 };
 
-class GroupRoleDispatchSink final : public dx_iface {
+class GeneratedObjectDispatchSink final : public dx_iface {
 public:
     void addGroup(const DRW_Group& value) override { groups.push_back(value.handle); }
-    void addUnsupportedObject(const DRW_UnsupportedObject& value) override { raw.push_back(value.m_handle); }
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        raw.push_back(value.m_handle); rawRecords.push_back(value);
+    }
     void addDwgFramePublication(const DRW_DwgFramePublication& value) override { publications.push_back(value); }
     void addDwgGroupMembership(const DRW_DwgGroupMembership& value) override { memberships.push_back(value.m_groupHandle); }
+    void addIDBuffer(const DRW_IDBuffer& value) override {
+        idBuffers.push_back(value.objIds);
+        for (const auto& item : value.extData)
+            if (item && item->code() == 1001 && item->c_str()) appIds.emplace_back(item->c_str());
+    }
     std::vector<std::uint32_t> groups, raw, memberships;
+    std::vector<std::vector<std::uint32_t>> idBuffers;
+    std::vector<std::string> appIds;
+    std::vector<DRW_UnsupportedObject> rawRecords;
     std::vector<DRW_DwgFramePublication> publications;
 };
 
@@ -13433,8 +13453,8 @@ void testGroupMemberRoleDispatch(TestContext& t) {
         const bool built = makeGroupRoleDispatchFrame(version, 0xA650u, 5u, false, good)
             && makeGroupRoleDispatchFrame(version, 0xA651u, 5u, false, sentinel);
         t.expect(built, "GROUP dispatch controls build"); if (!built) continue;
-        GroupRoleDispatchReader reader(good, version);
-        const auto run = [&](const std::vector<std::uint8_t>& first, GroupRoleDispatchSink& sink) {
+        GeneratedObjectDispatchReader reader(good, version);
+        const auto run = [&](const std::vector<std::uint8_t>& first, GeneratedObjectDispatchSink& sink) {
             auto bytes = first; const auto next = static_cast<std::uint32_t>(bytes.size());
             bytes.insert(bytes.end(), sentinel.begin(), sentinel.end());
             return reader.readPair(bytes, next, sink);
@@ -13442,7 +13462,7 @@ void testGroupMemberRoleDispatch(TestContext& t) {
         for (const std::uint8_t role : {2u, 3u, 4u}) {
             std::vector<std::uint8_t> wrong;
             const bool made = makeGroupRoleDispatchFrame(version, 0xA650u, role, false, wrong);
-            GroupRoleDispatchSink sink;
+            GeneratedObjectDispatchSink sink;
             const bool read = made && run(wrong, sink);
             t.expect(read && reader.failures() == 0u && reader.skipped() == 1u
                          && sink.groups == std::vector<std::uint32_t>{0xA651u}
@@ -13453,7 +13473,7 @@ void testGroupMemberRoleDispatch(TestContext& t) {
                          && reader.coverage().size() == 2u
                          && reader.coverage()[0].m_disposition == DRW_DwgFrameDisposition::Published,
                      "GROUP wrong member role publishes only raw and the following object");
-            GroupRoleDispatchSink retry;
+            GeneratedObjectDispatchSink retry;
             t.expect(run(good, retry) && reader.failures() == 0u && reader.skipped() == 0u
                          && retry.groups == std::vector<std::uint32_t>({0xA650u, 0xA651u})
                          && retry.memberships == retry.groups,
@@ -13462,7 +13482,7 @@ void testGroupMemberRoleDispatch(TestContext& t) {
         std::vector<std::uint8_t> lateWrong;
         const bool lateBuilt = makeGroupRoleDispatchFrame(version, 0xA650u, 4u,
                                                             false, lateWrong, true);
-        GroupRoleDispatchSink lateSink;
+        GeneratedObjectDispatchSink lateSink;
         t.expect(lateBuilt && run(lateWrong, lateSink) && reader.failures() == 0u
                      && reader.skipped() == 1u
                      && lateSink.groups == std::vector<std::uint32_t>{0xA651u}
@@ -13470,15 +13490,156 @@ void testGroupMemberRoleDispatch(TestContext& t) {
                  "GROUP wrong later member never publishes the earlier valid member");
         std::vector<std::uint8_t> broken;
         const bool made = makeGroupRoleDispatchFrame(version, 0xA650u, 5u, true, broken);
-        GroupRoleDispatchSink sink;
+        GeneratedObjectDispatchSink sink;
         t.expect(made && run(broken, sink) && reader.failures() == 1u
                      && sink.groups == std::vector<std::uint32_t>{0xA651u}
                      && sink.raw == std::vector<std::uint32_t>{0xA651u},
                  "truncated GROUP fails structurally while the following object is delivered");
-        GroupRoleDispatchSink retry;
+        GeneratedObjectDispatchSink retry;
         t.expect(run(good, retry) && reader.failures() == 0u
                      && retry.groups == std::vector<std::uint32_t>({0xA650u, 0xA651u}),
                  "GROUP truncated-frame retry delivers both corrected objects");
+    }
+}
+
+bool makeIdBufferDispatchFrame(DRW::Version version, std::uint8_t role,
+                               std::uint8_t width, std::uint64_t target,
+                               bool truncated, std::vector<std::uint8_t>& result,
+                               bool withEed = false, bool prependId = false) {
+    DRW_TextCodec codec; codec.setVersion(version, false);
+    dwgBufferW body(&codec), handles(&codec), frame(&codec);
+    body.putObjType(version, 500u); const auto sizeBit = body.bitCount();
+    if (version < DRW::AC1024) body.putRawLong32(0u);
+    body.putFixedHandle(0u, 2u, 0xA650u);
+    if (withEed) {
+        DRW_Variant app(1001, std::string("APP")), value(1000, std::string("VALUE"));
+        const std::vector<DRW_Variant*> values{&app, &value};
+        const std::vector<DRW_Entity::PendingHandleRef> appRefs{{0u, 0x42u, 0u, false}};
+        if (!DRW_Entity::encodeDwgEed(version, values, appRefs, {}, 30u, body)) return false;
+    } else body.putBitShort(0u);
+    body.putBitLong(0);
+    if (version >= DRW::AC1018) body.putBit(1u);
+    if (version > DRW::AC1024) body.putBit(0u);
+    body.putRawChar8(0u); body.putBitLong(prependId ? 2 : 1);
+    if (version > DRW::AC1018) {
+        while (((body.bitCount() + 1u) & 7u) != 0u) body.putBit(0u);
+        body.putBit(0u); // no detached strings
+    }
+    const auto handleStart = body.bitCount();
+    if (version < DRW::AC1024) body.patchRawLong32AtBit(sizeBit, static_cast<std::uint32_t>(handleStart));
+    handles.putFixedHandle(DRW::DwgSoftPointer, 1u, 0xCu);
+    if (version == DRW::AC1015) handles.putFixedHandle(DRW::DwgHardOwnership, 0u, 0u);
+    if (prependId) handles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0x456u);
+    if (truncated) { handles.putRawChar8(static_cast<std::uint8_t>((role << 4u) | 2u)); handles.putRawChar8(1u); }
+    else handles.putFixedHandle(role, width, target);
+    body.putBytes(handles.data().data(), handles.size()); body.alignToByte();
+    const auto handleBits = static_cast<std::uint32_t>(body.bitCount() - handleStart);
+    frame.putModularShort(static_cast<std::int32_t>(body.size()));
+    if (version > DRW::AC1021) frame.putUModularChar(handleBits);
+    frame.putBytes(body.data().data(), body.size());
+    frame.putRawShort16(frame.crc16(0xC0C1u, 0u, frame.size()));
+    result = frame.data(); return body.isGood() && handles.isGood() && frame.isGood();
+}
+
+class IdBufferDirectProbe final : public DRW_IDBuffer {
+public:
+    using DRW_IDBuffer::parseDwg;
+};
+
+void testIdBufferReferenceDispatch(TestContext& t) {
+    struct Item { std::uint8_t role, width; std::uint64_t value; bool typed; };
+    const std::array<Item, 14> items{{
+        {4u, 2u, 0x123u, true}, {0u, 0u, 0u, true}, {4u, 0u, 0u, true},
+        {4u, 4u, UINT64_C(0xffffffff), true}, {4u, 8u, 0x123u, true},
+        {2u, 2u, 0x123u, false}, {3u, 2u, 0x123u, false}, {5u, 2u, 0x123u, false},
+        {6u, 0u, 0u, false}, {8u, 0u, 0u, false},
+        {10u, 1u, 1u, false}, {12u, 1u, 1u, false},
+        {4u, 5u, UINT64_C(0x100000123), false}, {4u, 5u, UINT64_C(0x100000000), false}}};
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        std::vector<std::uint8_t> good, sentinel;
+        const bool built = makeIdBufferDispatchFrame(version, 4u, 2u, 0x123u, false, good)
+            && makeGroupRoleDispatchFrame(version, 0xA651u, 5u, false, sentinel);
+        t.expect(built, "IDBUFFER dispatch controls build"); if (!built) continue;
+        GeneratedObjectDispatchReader reader(good, version); reader.addIdBufferClass();
+        const auto run = [&](const std::vector<std::uint8_t>& first, GeneratedObjectDispatchSink& sink) {
+            auto bytes = first; const auto next = static_cast<std::uint32_t>(bytes.size());
+            bytes.insert(bytes.end(), sentinel.begin(), sentinel.end());
+            return reader.readPair(bytes, next, sink);
+        };
+        IdBufferDirectProbe direct;
+        for (const Item& item : items) {
+            std::vector<std::uint8_t> current;
+            const bool made = makeIdBufferDispatchFrame(version, item.role, item.width,
+                                                         item.value, false, current);
+            GeneratedObjectDispatchSink sink;
+            const bool read = made && run(current, sink);
+            const auto publication = std::find_if(sink.publications.begin(), sink.publications.end(),
+                [](const DRW_DwgFramePublication& value) { return value.m_handle == 0xA650u; });
+            const bool observed = read && reader.failures() == 0u && reader.skippedIdBuffer() == (item.typed ? 0u : 1u)
+                         && sink.idBuffers.size() == (item.typed ? 1u : 0u)
+                         && (!item.typed || sink.idBuffers[0] == std::vector<std::uint32_t>{static_cast<std::uint32_t>(item.value)})
+                         && sink.groups == std::vector<std::uint32_t>{0xA651u}
+                         && sink.raw.size() == 2u && std::count(sink.raw.begin(), sink.raw.end(), 0xA650u) == 1
+                         && std::count(sink.raw.begin(), sink.raw.end(), 0xA651u) == 1
+                         && sink.publications.size() == 2u
+                         && publication != sink.publications.end()
+                         && publication->m_carrier == (item.typed ? DRW_DwgFramePublication::Carrier::TypedAndRaw
+                                                                 : DRW_DwgFramePublication::Carrier::Raw);
+            if (!observed)
+                std::cerr << "IDBUFFER dispatch v=" << int(version) << " role=" << int(item.role)
+                          << " width=" << int(item.width) << " read=" << read << " failures=" << reader.failures()
+                          << " skipped=" << reader.skippedIdBuffer() << " ids=" << sink.idBuffers.size()
+                          << " groups=" << sink.groups.size() << " raw=" << sink.raw.size()
+                          << " pubs=" << sink.publications.size() << '\n';
+            t.expect(observed,
+                     "IDBUFFER only publishes representable soft references as typed IDs");
+            DwgObjectFrame object; dwgBuffer envelope(current.data(), current.size());
+            const bool framed = made && object.readAt(envelope, version, 0u);
+            dwgBuffer payload(object.body().data(), object.body().size());
+            const bool parsed = framed && direct.parseDwg(version, &payload, object.bodyBitSize());
+            t.expect(parsed == item.typed && (item.typed || (!payload.isGood() && direct.objIds.empty())),
+                     "direct IDBUFFER parser refuses unrepresentable references without aliases");
+            GeneratedObjectDispatchSink retry;
+            t.expect(run(good, retry) && reader.failures() == 0u && reader.skippedIdBuffer() == 0u
+                         && retry.idBuffers == std::vector<std::vector<std::uint32_t>>{{0x123u}},
+                     "IDBUFFER corrected same-reader retry restores typed delivery");
+        }
+        if (version == DRW::AC1018 || version == DRW::AC1021) {
+            std::vector<std::uint8_t> typedEed, rawEed;
+            const bool eedBuilt = makeIdBufferDispatchFrame(version, 4u, 2u, 0x123u, false, typedEed, true)
+                && makeIdBufferDispatchFrame(version, 3u, 2u, 0x123u, false, rawEed, true);
+            GeneratedObjectDispatchSink typedSink, rawSink;
+            const bool typedRead = eedBuilt && run(typedEed, typedSink);
+            const bool rawRead = eedBuilt && run(rawEed, rawSink);
+            DwgObjectFrame sourceFrame; dwgBuffer envelope(rawEed.data(), rawEed.size());
+            const bool sourceRead = eedBuilt && sourceFrame.readAt(envelope, version, 0u);
+            const auto raw = std::find_if(rawSink.rawRecords.begin(), rawSink.rawRecords.end(),
+                [](const DRW_UnsupportedObject& value) { return value.m_handle == 0xA650u; });
+            t.expect(typedRead && typedSink.idBuffers.size() == 1u
+                         && typedSink.appIds == std::vector<std::string>{"ACAD_42"}
+                         && rawRead && rawSink.idBuffers.empty() && rawSink.appIds.empty()
+                         && sourceRead && raw != rawSink.rawRecords.end()
+                         && raw->m_recordName == "IDBUFFER" && raw->m_className == "AcDbIdBuffer"
+                         && raw->m_rawBytes == sourceFrame.body()
+                         && (version <= DRW::AC1018 ||
+                             (raw->m_commonHandleDataValidated && raw->m_parentHandle == 0xCu)),
+                     "IDBUFFER raw-only preserves exact EED frame and independent common shell");
+        }
+        std::vector<std::uint8_t> lateWide;
+        const bool lateBuilt = makeIdBufferDispatchFrame(version, 4u, 5u,
+            UINT64_C(0x100000123), false, lateWide, false, true);
+        GeneratedObjectDispatchSink lateSink;
+        t.expect(lateBuilt && run(lateWide, lateSink) && reader.skippedIdBuffer() == 1u
+                     && lateSink.idBuffers.empty() && lateSink.raw.size() == 2u,
+                 "IDBUFFER later wide reference never publishes an earlier valid ID");
+        std::vector<std::uint8_t> broken;
+        const bool made = makeIdBufferDispatchFrame(version, 4u, 2u, 0x123u, true, broken);
+        GeneratedObjectDispatchSink sink;
+        t.expect(made && run(broken, sink) && reader.failures() == 1u
+                     && sink.idBuffers.empty() && sink.raw == std::vector<std::uint32_t>{0xA651u}
+                     && sink.groups == std::vector<std::uint32_t>{0xA651u},
+                 "truncated IDBUFFER fails while the following object remains readable");
     }
 }
 
@@ -25605,6 +25766,11 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--idbuffer-reference-dispatch") {
+        TestContext focused;
+        testIdBufferReferenceDispatch(focused);
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--group-member-role-dispatch") {
         TestContext focused;
         testGroupMemberRoleDispatch(focused);
@@ -26088,6 +26254,7 @@ int main(int argc, char** argv) {
     testR2004SectionMapPublication(context);
     testR2004SystemTerminators(context);
     testModelerBlockRecordDispatch(context);
+    testIdBufferReferenceDispatch(context);
     testGroupMemberRoleDispatch(context);
     testR14RenderRawRetention(context);
     testBlockRecordXrefIndexRetention(context);

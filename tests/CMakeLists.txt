@@ -1793,8 +1793,12 @@ target_include_directories(libdxfrw_dwg_group_member_role_adapter_tests PRIVATE
 target_link_libraries(libdxfrw_dwg_group_member_role_adapter_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_group_member_role_adapter
     COMMAND libdxfrw_dwg_group_member_role_adapter_tests)
+add_test(NAME libdxfrw_dwg_idbuffer_role_adapter
+    COMMAND libdxfrw_dwg_group_member_role_adapter_tests idbuffer)
 set_tests_properties(libdxfrw_dwg_group_member_role_adapter PROPERTIES
     LABELS "dwg;fast;group" TIMEOUT 30)
+set_tests_properties(libdxfrw_dwg_idbuffer_role_adapter PROPERTIES
+    LABELS "dwg;fast;idbuffer" TIMEOUT 30)
 add_executable(libdxfrw_dwg_idbuffer_rc_range_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_idbuffer_rc_range_tests.cpp)
 target_compile_features(libdxfrw_dwg_idbuffer_rc_range_tests PRIVATE cxx_std_17)

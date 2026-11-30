@@ -9508,6 +9508,9 @@ public:
   std::vector<std::uint32_t> objIds; /*!< object handles (soft pointer) */
 
 private:
+  // Internal reader disposition; does not change object layout or vtable.
+  bool parseDwgWithDisposition(DRW::Version version, dwgBuffer *buf,
+                               std::uint32_t bs, bool &typedComplete);
   bool m_dxfBodySeen = false;
 };
 
