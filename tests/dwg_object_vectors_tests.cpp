@@ -3249,6 +3249,7 @@ struct MLineStyleFrame {
     std::vector<std::uint8_t> handleBytes;
     std::uint32_t handleBits {0};
     std::uint64_t handleStartBit {0};
+    std::uint64_t bodyEndBit {0};
 };
 
 struct MLeaderStyleFrame {
@@ -6348,6 +6349,7 @@ bool makeMLineStyleFrame(DRW::Version version,
     if (version > DRW::AC1024)
         object.putBit(0u); // no R2013+ AcDs binary data
     appendBits(object, bodyData);
+    frame.bodyEndBit = object.bitCount();
     object.alignToByte();
 
     dwgBufferW strings = stringData;
@@ -6991,6 +6993,80 @@ void testMLineStyleR2018HandleRoles(TestContext& t) {
              "AC1032 MLINESTYLE succeeds after same-object truncation retry");
 }
 
+// Public-parser boundary control: the later body-end guard also refuses these
+// frames, so this does not isolate the private BITSHORT helper's own check.
+void testMLineStyleSignedBodyBoundary(TestContext& t) {
+    constexpr auto version = DRW::AC1018;
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    for (const int value : {128, -2}) {
+        MLineStyleCodecProbe source;
+        source.handle = 0xA100u;
+        source.parentHandle = 0xA200u;
+        source.setDwgCommonObjectState(0, 0, false);
+        source.name = "BOUNDARY";
+        source.description = "signed BS";
+        DRW_MLineElement element;
+        element.linetypeIndex = value;
+        source.elements.push_back(element);
+        dwgBufferW body(&codec), strings(&codec), handles(&codec);
+        MLineStyleFrame frame;
+        const bool built = source.encodeDwg(version, &body, &strings, &handles)
+            && makeMLineStyleFrame(version, source, body, strings, handles, frame);
+        t.expect(built, "AC1018 signed BS boundary frame builds");
+        if (!built) continue;
+        dwgBuffer wire(body.data().data(), body.size(), &codec);
+        const auto name = wire.getVariableText(version, false);
+        const auto description = wire.getVariableText(version, false);
+        const auto flags = wire.getBitShort();
+        const auto fill = wire.getCmColor(version, nullptr, &wire);
+        const auto startAngle = wire.getBitDouble();
+        const auto endAngle = wire.getBitDouble();
+        const auto count = wire.getRawChar8();
+        const auto offset = wire.getBitDouble();
+        const auto color = wire.getCmColor(version, nullptr, &wire);
+        const auto indexStart = wire.getPosition() * 8u + wire.getBitPos();
+        const auto selector = wire.get2Bits();
+        const auto payload = selector == 1u ? wire.getRawChar8() : wire.getRawShort16();
+        const auto indexEnd = wire.getPosition() * 8u + wire.getBitPos();
+        const bool walked = wire.isGood() && name == source.name
+            && description == source.description && flags == source.flags
+            && fill == static_cast<unsigned>(source.fillColor)
+            && startAngle == 0.0 && endAngle == 0.0 && count == 1u
+            && offset == element.offset && color == static_cast<unsigned>(element.color)
+            && selector == (value == 128 ? 1u : 0u)
+            && payload == (value == 128 ? 128u : 65534u)
+            && indexEnd - indexStart == (value == 128 ? 10u : 18u)
+            && indexEnd == body.bitCount();
+        t.expect(walked, "AC1018 separate cursor body walk reaches exact signed BS endpoint");
+        if (!walked) continue;
+        dwgBuffer header(frame.bytes.data(), frame.bytes.size(), &codec);
+        (void)header.getObjType(version);
+        const auto sizeBit = header.getPosition() * 8u + header.getBitPos();
+        const auto oldEnd = header.getRawLong32();
+        MLineStyleFrame shortFrame = frame;
+        const bool patched = header.isGood() && frame.bodyEndBit > 0u
+            && frame.bodyEndBit >= body.bitCount()
+            && oldEnd == frame.handleStartBit
+            && patchRawLong32AtAnyBit(shortFrame.bytes, sizeBit,
+                                      static_cast<std::uint32_t>(frame.bodyEndBit - 1u));
+        t.expect(patched, "AC1018 body window ends exactly one bit before BS endpoint");
+        if (!patched) continue;
+        const auto read = [&](MLineStyleCodecProbe& target, const MLineStyleFrame& item) {
+            dwgBuffer input(item.bytes.data(), item.bytes.size(), &codec);
+            return target.parseDwg(version, &input, item.handleBits) && input.isGood();
+        };
+        MLineStyleCodecProbe parsed;
+        const bool first = read(parsed, frame) && parsed.elements.size() == 1u
+            && parsed.elements[0].linetypeIndex == value;
+        const bool refused = !read(parsed, shortFrame) && parsed.elements.empty()
+            && parsed.name.empty();
+        const bool retry = read(parsed, frame) && parsed.elements.size() == 1u
+            && parsed.elements[0].linetypeIndex == value;
+        t.expect(first && refused && retry, "AC1018 one-bit-short signed BS clears state and retries");
+    }
+}
+
 void testMLineStyleInlineSignedIndices(TestContext& t) {
     const std::array<int, 10> indices{{0, 127, 128, 200, 255, 256,
                                        -1, -2, -32768, 32766}};
@@ -7058,6 +7134,7 @@ void testMLineStyleInlineSignedIndices(TestContext& t) {
 
 void testMLineStyleCmcRetention(TestContext& t) {
     testMLineStyleInlineSignedIndices(t);
+    testMLineStyleSignedBodyBoundary(t);
     struct ColorCase {
         std::uint32_t scalar;
         std::int32_t rgb;
