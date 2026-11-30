@@ -3,8 +3,8 @@
 #define DX_ATTDEF_SOURCE_PROFILE_H
 
 #include "drw_objects.h"
+#include "intern/dxf_hex.h"
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <string_view>
@@ -65,9 +65,7 @@ inline bool name(const DRW_Variant& v) noexcept {
 }
 inline bool hexHandle(const DRW_Variant& v,std::uint64_t& result) noexcept {
     const auto s=text(v);
-    if(s.empty())return false;
-    const auto p=std::from_chars(s.data(),s.data()+s.size(),result,16);
-    return p.ec==std::errc{}&&p.ptr==s.data()+s.size();
+    return !s.empty() && DxfHex::parse(s.data(), s.data() + s.size(), result);
 }
 inline bool hexBytes(std::string_view s) noexcept {
     if(s.size()%2u)return false;

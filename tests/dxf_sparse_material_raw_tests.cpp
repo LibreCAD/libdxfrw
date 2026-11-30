@@ -55,10 +55,12 @@ struct DxfWriter:LC3CompatCheck {
 struct MaterialGraphWriter:LC3CompatCheck {
  dxfRW& out;std::vector<DRW_RawDxfObject> raw;DRW_Dictionary dict;bool ok=true,extraLayer=false,headerEnabled=true,layerMaterialEnabled=true;
  std::string headerTarget="20";
+ std::string layerName="RAWTEST", extraLayerName="OTHER";
+ std::uint32_t extraLayerMaterial=0x20;
  explicit MaterialGraphWriter(dxfRW& w):out(w){}
  void writeHeader(DRW_Header& h)override{if(headerEnabled)h.addStr("$CMATERIAL",headerTarget,347);}
- void writeLayers()override{DRW_Layer layer;layer.name="RAWTEST";layer.handle=0x90;layer.materialHandle.ref=layerMaterialEnabled?0x21:0;ok=out.writeLayer(&layer)&&ok;
-  if(extraLayer){DRW_Layer other;other.name="OTHER";other.handle=0x91;other.materialHandle.ref=0x20;ok=out.writeLayer(&other)&&ok;}}
+ void writeLayers()override{DRW_Layer layer;layer.name=layerName;layer.handle=0x90;layer.materialHandle.ref=layerMaterialEnabled?0x21:0;ok=out.writeLayer(&layer)&&ok;
+  if(extraLayer){DRW_Layer other;other.name=extraLayerName;other.handle=0x91;other.materialHandle.ref=extraLayerMaterial;ok=out.writeLayer(&other)&&ok;}}
  void writeObjects()override{ok=out.writeDictionary(&dict)&&ok;for(auto& object:raw)ok=out.writeRawDxfObject(&object)&&ok;}
  bool finalizeDxfWrite()override{return ok;}
 };
@@ -642,6 +644,33 @@ int main(){
   if(!writer.write(&graph,DRW::AC1024,binary))return 93;
   graph.extraLayer=false;layerReferences.pop_back();
   if(!writer.write(&graph,DRW::AC1024,binary))return 94;
+  graph.extraLayer = true;
+  graph.extraLayerMaterial = 0;
+  const auto checkLayerAlias = [&](const std::string& name, const std::string& alias) {
+   graph.layerName = name;
+   layerReferences.front().name = name;
+   graph.extraLayerName = "OTHER";
+   if (!writer.write(&graph, DRW::AC1024, binary)) return false;
+   { std::ofstream f(output); f << "sentinel"; }
+   graph.extraLayerName = alias;
+   if (writer.write(&graph, DRW::AC1024, binary) || !graph.ok || bytes(output) != "sentinel")
+    return false;
+   graph.extraLayerName = "OTHER";
+   if (!writer.write(&graph, DRW::AC1024, binary)) return false;
+   Reader reopened;
+   dxfRW input(output.string().c_str());
+   if (!input.read(&reopened, false)) return false;
+   const auto selected = std::find_if(reopened.layers.begin(), reopened.layers.end(),
+       [&](const DRW_Layer& row) { return row.name == name; });
+   std::uint32_t material = 0;
+   bool present = false;
+   return selected != reopened.layers.end()
+       && selected->getDxfMaterialHandle(material, present) && present && material == 0xF013;
+  };
+  if (!checkLayerAlias("RAWTEST", "rawtest") || !checkLayerAlias("R\xC3\x85WTEST", "r\xC3\xA5wtest")) {
+   std::cerr << "staged material LAYER name collision check failed, binary=" << binary << '\n';
+   return 114;
+  }
  }
  return 0;
 }

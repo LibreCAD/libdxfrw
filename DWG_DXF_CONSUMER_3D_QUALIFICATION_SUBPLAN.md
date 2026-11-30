@@ -20,6 +20,8 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 The P7 conversion check and C2 staged checks can proceed alongside the AC1024 source work in C1. C4 joins C1, C2 and C3 to verify the selected drawing in LibreCAD's import, save and reopen workflow.
 
+At LibreCAD `4544d679`, the focused observed-loss, MLINE, OLE XREF and ellipse-elevation checks passed with the existing bundled test binary and with the system-provider test objects relinked against an installed shared `01af58eb2` codec. The runtime loader confirmed that exact shared library. Complete fresh consumer builds with both providers and repeat on the selected integration revisions before closing the provider check. [Provider evidence](docs/research/p8d-librecad-pr106-provider-recheck-2026-11-30.json)
+
 | Order | Slice and prerequisites | Ready action and completion evidence |
 |---|---|---|
 | 1 | C5.2 and P8-D1 · LibreCAD provider recheck | Rebase the consumer candidate onto the selected upstream head with `4544d679` or an independently reviewed equivalent. Build the exact codec and consumer with bundled and installed providers. Run observed-loss, deferred MLINE, OLE XREF and ellipse-elevation selectors, including same-filter and cross-filter reentry, destination sentinel, throwing listener, removed/replaced XREF owner and retry. Include the codec's block-scope exception cleanup and label clean-build and object-override evidence with their build types. |

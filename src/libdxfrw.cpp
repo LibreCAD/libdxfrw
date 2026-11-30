@@ -6099,7 +6099,6 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
     try {
         std::map<std::string, std::size_t> names;
         std::map<std::uint32_t, std::size_t> handles;
-        std::set<std::string> normalizedNames;
         std::vector<bool> named(expected.size(), false), inspected(expected.size(), false);
         std::size_t nameBytes = 0u;
         constexpr std::size_t maxNameBytes = 1024u * 1024u;
@@ -6108,7 +6107,7 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
             std::string key;
             if (row.name.empty() || row.name.size() > maxNameBytes - nameBytes
                 || !dx_symbol_output::nameKey(row.name, key)
-                || !normalizedNames.insert(key).second || !names.emplace(row.name, i).second
+                || !names.emplace(std::move(key), i).second
                 || row.sourceLayerHandle == 0u || row.sourceLayerHandle == DRW::NoHandle
                 || (!row.present && row.sourceMaterialHandle != 0u))
                 return false;
@@ -6119,13 +6118,18 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
                 || (row.sourceMaterialHandle != 0u && (target == 0u || target == DRW::NoHandle)))
                 return false;
         }
+        std::string key;
         if (!dx_symbol_output::inspect(view, [&](const auto& row) {
-                if (row.type != dx_symbol_output::Kind::Layer) return true;
-                const auto found = names.find(row.name);
+                if (row.type != dx_symbol_output::Kind::Layer || names.empty()) return true;
+                if (!dx_symbol_output::nameKey(row.name, key)) return false;
+                const auto found = names.find(key);
                 if (found == names.end()) return true;
                 const auto index = found->second;
                 const auto handle = handles.find(row.handle);
-                if (named[index] || !row.qualified || row.tableHandle != 0x2u
+                // A folded alias competes for the same symbol identity, even
+                // if the other row has no material reference of its own.
+                if (named[index] || row.name != expected[index].name
+                    || !row.qualified || row.tableHandle != 0x2u
                     || row.owner != 0x2u || handle == handles.end() || handle->second != index)
                     return false;
                 named[index] = true;

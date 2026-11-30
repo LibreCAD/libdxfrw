@@ -1,0 +1,60 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C5.2/P8-D1 focused LibreCAD import, edit, save and retry regression on macOS arm64, comparing the bundled codec and the installed standalone shared codec.",
+  "consumer": {
+    "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "filterBlob": "7a30419b66fa043bb16f46c3ad1f91c6c8467bca",
+    "bundledCodecTree": "65953d8616e7b08efb7b90c8f608590b2cf9742f",
+    "mergedUpstream": "b7bd6b692804bb657b050c6a5652a231d3b566b6",
+    "laterUpstreamHead": "74cf8e31cdf4c2efa27c27cb4a7191cf7787782b",
+    "laterUpstreamDiff": "The two later upstream commits affect elliptic polyline painting, painter tests and MSIX pipeline files. The tested candidate stays pinned to b7bd6b692.",
+    "upstreamComparison": "https://github.com/LibreCAD/LibreCAD/compare/b7bd6b692804bb657b050c6a5652a231d3b566b6...74cf8e31cdf4c2efa27c27cb4a7191cf7787782b"
+  },
+  "platform": "macOS 27.2.1 (26B131) arm64, AppleClang 21.0.0.21000334, Qt 6.12.0, Ninja 1.13.2",
+  "system": {
+    "codecCommit": "01af58eb2087d89cdec3d86c2797169d27c2420c",
+    "codecDigest": "1193d4eddaa0545d3d49e2f2040c019e7115d9af6a09409413ccc8ee1938ef39",
+    "codecBuild": "Fresh git archive, CMake Debug, BUILD_SHARED_LIBS=ON, installed to a scratch prefix.",
+    "codecLibrarySha256": "39533bc31c04d2ba2e6de12111ae15057eb2a98972f30646106d1cc2b3d715b5",
+    "consumerBuild": "Reused the system-provider object set from the clean cf12e005 build and its subsequent committed 4544d679 filter update. The source diff against 4544d679 is empty. Retained CMake's link line, replacing the old 91365de6 installed static archive with the new installed shared library and adding its rpath. All 17 installed headers compared byte-identical between the two codec builds.",
+    "testBinarySha256": "f215783e96e2fffd4e1e09c9840ea24a6d2449984df4da54bc896921979000e9",
+    "runtime": "otool reports @rpath/libdxfrw.3.dylib; dyld reported the new scratch installation's libdxfrw.3.0.0.dylib for every selector with DYLD library and framework search overrides unset."
+  },
+  "bundled": {
+    "consumerBuild": "Existing bundled-provider Ninja Release (-O0 -DNDEBUG) test binary at 4544d679 with 26 added lines for a separate, unselected active-owner test in dxf_roundtrip_tests.cpp. The selected tests and modeled source are unchanged. otool reports no separate libdxfrw dynamic dependency.",
+    "testBinarySha256": "8ea4daa629c98fcda2041a54367558157382056daeb2a88a6ce053b5986048cc"
+  },
+  "checks": [
+    {
+      "selector": "[observed-loss]",
+      "assertionsPassedPerProvider": 243,
+      "casesPerProvider": 1,
+      "systemLogSha256": "d42ca383d4f354d9954650f036e9d6c73eea5414c1743a691b321fbd9586ec1f",
+      "bundledLogSha256": "f461788f9a61c728b1456027df10fab5f0736475c27fc18cf1151994d8dc0517"
+    },
+    {
+      "selector": "[mline][dxf][import]",
+      "assertionsPassedPerProvider": 174,
+      "casesPerProvider": 1,
+      "systemLogSha256": "9881c2a26a2632cf4649f2b72e523cc4ac13a3119b4f7275ea2b338f28242c12",
+      "bundledLogSha256": "a1be0d231bc4c92c75923e0e56a972efa50bff827349047d7a1de197e7ee4722"
+    },
+    {
+      "selector": "[ole][xref]",
+      "assertionsPassedPerProvider": 90,
+      "casesPerProvider": 1,
+      "systemLogSha256": "a9a3a66b0e910adff8ec0227ab02648eba87bb6631b34381583b7d386655fdd5",
+      "bundledLogSha256": "ca9ed31c8148581697fd99c538db6ef6d63d4f2fba87e0106ae37239173c82ce"
+    },
+    {
+      "selector": "[ellipse-elevation]",
+      "assertionsPassedPerProvider": 158,
+      "casesPerProvider": 3,
+      "systemLogSha256": "3c4102f99361ca9a9d890529909aecb669a708a602cd3c54edea07d36a4c3818",
+      "bundledLogSha256": "02f53386c91f6b197d1158a583c402b8feba8262837b7d347e86c1bb84b7049f"
+    }
+  ],
+  "scratchEvidence": "/private/tmp/librecad-pr106-provider.8fVF3w",
+  "limits": "The checks use specific generated drawings and existing assertions. The relink and existing bundled binary call for fully fresh consumer builds, native rendering and independent witnesses before qualification. No support claim or complete C5/P8-D family gate is established."
+}
