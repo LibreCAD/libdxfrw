@@ -45,7 +45,7 @@ R1 has a bounded-field contract audit and a first shared range-predicate slice; 
 
 The AC1021 TABLE producer selector now refuses ambiguous version/identity inputs; TABLE graph and output qualification remain open. [Profile evidence](docs/research/p5-ac1021-appinfo-identity-boundary-2026-11-30.json)
 
-After these slices the experimental status overlay and the reviewed formatter source hash were refreshed; prior native/hosted receipts have not been requalified. [Digest and provenance](docs/research/p8-post-slices-digest-source-review-refresh-2026-11-30.json)
+The experimental status overlay was refreshed for the TABLECONTENT and proxy-test changes; prior native/hosted receipts have not been requalified. [Digest refresh](docs/research/p8-tablecontent-proxy-digest-refresh-2026-11-30.json) · [Earlier provenance](docs/research/p8-post-slices-digest-source-review-refresh-2026-11-30.json)
 
 Start with the ready independent slices in each sub-plan. The source inventory and the C++14/ABI assessment can proceed beside local correctness fixes. C1 source proof, C2's operation plan and C3's staged audit are parallelizable; a positive C4 consumer route needs all three for the same source/profile. Continue P4–P7 producer capture and P8 platform work independently; an unavailable witness blocks only its own acceptance. Freeze and release through P8-G after implementation and eligible evidence are complete. Do not wait for an external witness before starting unrelated ready work.
 
