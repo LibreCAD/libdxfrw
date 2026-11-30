@@ -15119,13 +15119,19 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
             std::ifstream retained(output, std::ios::binary);
             const std::string oldBytes((std::istreambuf_iterator<char>(retained)), std::istreambuf_iterator<char>());
             retained.close();
-            const bool supportedStrictProfile = target == DRW::AC1032
-                && (sourceVersion == DRW::AC1021
-                    || sourceVersion == DRW::AC1024
-                    || sourceVersion == DRW::AC1032);
+            // The generated direct-root graph also passes independent ASCII and
+            // binary tag/readback checks for these three AC1018 target cells.
+            // This is bounded test evidence, not native consumer qualification.
+            const bool modernSource = sourceVersion == DRW::AC1021
+                || sourceVersion == DRW::AC1024
+                || sourceVersion == DRW::AC1032;
+            const bool independentlyReadAc1018 = !withEed && !withLayerRef && modernSource
+                && target == DRW::AC1018;
+            const bool supportedStrictProfile = modernSource
+                && (target == DRW::AC1032 || independentlyReadAc1018);
             if (supportedStrictProfile) {
                 expect(strict && Access::output(exporter, 4u, true),
-                       "Fully qualified modern rooted profile passes default strict output gate", failures);
+                       "Selected generated rooted profile passes default strict output gate", failures);
             } else {
                 expect(!strict && oldBytes == sentinel
                            && Access::output(exporter, 0u, false),
@@ -15145,7 +15151,7 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
                 sourceVersion <= DRW::AC1018
                 || (sourceVersion > DRW::AC1018
                     && sourceVersion != DRW::AC1027
-                    && target >= sourceVersion);
+                    && (target >= sourceVersion || independentlyReadAc1018));
             const std::size_t matched = sourceVersion == DRW::AC1015 ? 2u
                 : sourceVersion > DRW::AC1018 ? 4u : 0u;
             if (supportedPartialProfile) {
