@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-29",
+  "scope": "Selected generated AC1024 LINE material source: decoded non-null VIEW_CONTROL and UCS_CONTROL callback membership only.",
+  "consumer_commit": "526e0ce4453458351d8ed99b522ba4aaef717454",
+  "codec_commit": "b41580b922b3517a50baf5798e401e61448fb964",
+  "generated_dwg_sha256": "2ad554ce827820f465d2185afa335eec28848cad4ad00d368330cbd67d3b7dc9",
+  "checks": [
+    "Expected control names and empty delivered non-null membership",
+    "Mutated members, names, duplicate and missing controls fail the existing census",
+    "Injected callback mutation preserves destination and corrected same-filter import retries",
+    "Generated current-codec test passes; bundled and older system providers recompile affected targets"
+  ],
+  "local_logs": {
+    "system_harness_sha256": "15693381a23876c09a67c8bd2cb4b95410d05b90fd3f87c6782874d278a0ca01",
+    "system_build_sha256": "ff0fc1566e989de08002930e42deca5e1b979f4eea65089eee99c1014a099041",
+    "bundled_and_older_build_sha256": "7bfcfe42efbddd776796129c884e4da51d11a5af1e01c280dc8fffb86522bfe3"
+  },
+  "limitations": [
+    "Empty decoded non-null membership does not establish physical count, handle roles, semantics or output graph closure.",
+    "The existing strict output finalizer remains rejecting.",
+    "Generated sample is scratch-only; this is not independent native interoperability qualification."
+  ]
+}
