@@ -54,5 +54,7 @@
     "The design prevents silent saving after an observed omission; it does not preserve, render, edit or establish support for non-axial ellipses.",
     "Reader callback context and physical source coverage may be incomplete or ambiguous; such cases must not be promoted to known ownership. The marker cannot establish whether unread content exists after a failed import.",
     "A graphic-level marker intentionally may refuse saving after an ambiguous loss until the document is reset or the source is reopened cleanly. Native CAD and platform interoperability are not qualified."
-  ]
+  ],
+  "supersededOnDirectOwnership": "Implementation cf12e005 uses document-level loss for all directly skipped ellipses until independent physical owner proof exists; the proposed direct named-block attribution below is not implemented.",
+  "implementationReceipt": "p0-c0-librecad-nonaxial-loss-refusal-2026-11-30.json"
 }

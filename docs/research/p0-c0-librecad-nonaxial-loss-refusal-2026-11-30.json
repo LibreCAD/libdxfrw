@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "consumer_commit": "cf12e005a4adfd350665b15ff44167308f99e665",
+  "scope": "Refuse RS_FilterDXFRW DXF/DWG save after positively observed skipped non-axial ELLIPSE and propagate known loss conservatively across XREF operations; protect synchronous same-filter and same-graphic import/export/reset reentry.",
+  "implementation": "Direct unqualified source ownership marks the graphic; copied XREF blocks retain conservative ellipse and OLE loss, including partial and listener exception paths. A private import-lifetime guard prevents the tested filter/document reentry. Live block checks use current index, pointer and entity ID with rescan after changes.",
+  "validation": [
+    {
+      "scope": "Fresh bundled baseline",
+      "command": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-nonaxial-build-20261130/librecad_dxf_roundtrip_tests '<selector>' --reporter compact",
+      "result": "[observed-loss] 243 assertions; [mline][dxf][import] 174; [ole][xref] 90 passed after timestamp-aware rebuild.",
+      "logs_sha256": {
+        "observed": "b4cf4aa70697588c8ac1406ae966c2b32bbbf76c837820cf7dcb780de58cdada",
+        "mline": "66958e98017fb4d949ff73d9618f77480bd10ecc2536b974da4a1e65c2ad13c2",
+        "ole_xref": "e18c9142b01386c018bb13e903a70354f9f4436d1306d96a2704e61695e27ebb"
+      }
+    },
+    {
+      "scope": "Combined latest-master and owned-ellipse bundled object overrides",
+      "recipe": "/private/tmp/nonaxial-merged-probe/build.py",
+      "binary_sha256": "328100eecc128e3ddce2712643f287c2a078978f712e2b8bf4ba8c352388bd29",
+      "result": "Observed-loss 243, elevation 158, MLINE 174, OLE 90, text generation 27, INSERT 76 and CIRCLE 83 assertions passed. Overrides include the three sidecar-dependent units, modification and test; this is not a clean combined build."
+    },
+    {
+      "scope": "System codec",
+      "result": "Syntax-only checks passed; linked/runtime behavior remains unqualified."
+    }
+  ],
+  "limits": [
+    "No independent physical owner proof for direct skipped ellipses; document-level refusal may persist until reset.",
+    "Binary DXF input, deterministic same-address allocator reuse, injected child-read exception, legacy/direct exporters and cross-thread safety are not qualified.",
+    "A pre-existing clearBlocks call from a layer listener can invalidate an active ordinary entity import; this slice does not claim general listener safety.",
+    "No support for non-axial geometry or new format claim; no drawing fixture committed."
+  ],
+  "source_sha256": {
+    "rs_block.h": "814c1cede9f80d3a4f565fbb1b839f2b88713ec524fca58ec6e7cb8f812dbbea",
+    "rs_graphic.cpp": "23e5afdc30e94166c29b9994e39e886048d7f1f7260d7d4cc9178c7968930b45",
+    "rs_graphic.h": "86d273a85e1179104eb76e38a57c0ad8f2d56c5f318518231a771f3823488198",
+    "rs_filterdxfrw.cpp": "b9a3442b92682da7546719fe35ee2834856f88e91fd19bba30eff90809100eb1",
+    "rs_filterdxfrw.h": "7af86b4df4a940e578159c2e77d458cdd7104d4edcd1d367bf7e09a060ba5894",
+    "dxf_roundtrip_tests.cpp": "fb1683b9754c4a9ea55c813b98528c247c8b731cf412a0e63a1a838271142d98"
+  }
+}
