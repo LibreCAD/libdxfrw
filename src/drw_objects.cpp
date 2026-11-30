@@ -24322,11 +24322,12 @@ bool DRW_LayerIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
         return fail();
     dwgBuffer handleProbe = *hBuf;
     for (auto& e : parsedEntries) {
-        std::uint32_t entryHandle = 0;
-        if (!readObjectHandleRefTransactional(&handleProbe, entryHandle,
-                                              handleEndBit))
+        dwgHandle entryHandle;
+        if (!readBoundedObjectHandle(handleProbe, 0u, false, entryHandle,
+                                     handleEndBit)
+            || entryHandle.ref64 > std::numeric_limits<std::uint32_t>::max())
             return fail();
-        e.entryHandle = entryHandle;
+        e.entryHandle = entryHandle.ref;
     }
     *hBuf = handleProbe;
     if (!buf->isGood() || !bodyStringBuf->isGood() || !hBuf->isGood())

@@ -1872,6 +1872,11 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_dwg_idbuffer_reference_dispatch
         PROPERTIES LABELS "fast;dwg;idbuffer;generated;reader"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_dwg_layer_index_reference_dispatch
+        COMMAND libdxfrw_dwg_reader_matrix_tests --layer-index-reference-dispatch)
+    set_tests_properties(libdxfrw_dwg_layer_index_reference_dispatch
+        PROPERTIES LABELS "fast;dwg;layer-index;generated;reader"
+        TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_acds_dataindex_order
         COMMAND libdxfrw_dwg_reader_matrix_tests --acds-dataindex-order)
     set_tests_properties(libdxfrw_dwg_acds_dataindex_order PROPERTIES
