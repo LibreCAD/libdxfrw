@@ -14228,10 +14228,7 @@ bool dxfRW::writeInsert(DRW_Insert *ent){
             && !preflightEntity(ent->seqEndEntity.get()))
         || ent->name.empty()
         || !isSafeDxfRecordText(ent->name)
-        || ent->colcount <= 0
-        || ent->rowcount <= 0
-        || ent->colcount > std::numeric_limits<std::int16_t>::max()
-        || ent->rowcount > std::numeric_limits<std::int16_t>::max()
+        || !dwgSafety::validInsertGridCounts(ent->colcount, ent->rowcount)
         || ent->attlist.size() > dwgSafety::MaxOwnedObjectCount
         || std::any_of(ent->attlist.cbegin(), ent->attlist.cend(),
                        [](const auto& attribute) {

@@ -557,6 +557,7 @@ public:
 class InsertCodecProbe final : public DRW_Insert {
 public:
   using DRW_Insert::encodeDwg;
+  using DRW_Entity::encodeDwgCommon;
 
   void setDwgType(std::uint16_t value) { oType = value; }
   std::uint16_t dwgType() const { return oType; }
@@ -29514,6 +29515,93 @@ void testInsertDwgEncodeAllocationRollback(TestContext &t) {
     checkEntityDwgEncodeAllocationRollback(
         t, minsert, version, 8u,
         version == DRW::AC1021 ? "AC1021 MINSERT" : "AC1024 MINSERT");
+  }
+
+  // Counts must be representable before either the plain INSERT decision or
+  // the BS write. Check both independent streams and the caller's type on
+  // refusal, then retry on the same buffers and entity.
+  for (const DRW::Version version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                                      DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+    DRW_TextCodec codec;
+    codec.setVersion(version, false);
+    for (const bool column : {false, true}) {
+      for (const int otherCount : {1, 2}) {
+        for (const int value : {-1, 0, 1, 2, 256, 32767, 32768, 65538}) {
+          InsertCodecProbe insert;
+          insert.handle = 0xAE10u;
+          insert.parentHandle = 0xAE30u;
+          insert.blockRecH.ref = 0xAE60u;
+          insert.seqendH.ref = DRW::NoHandle;
+          insert.setDwgType(0x777u);
+          insert.name = "COUNT_INSERT";
+          insert.colcount = column ? value : otherCount;
+          insert.rowcount = column ? otherCount : value;
+          insert.colspace = 4.5;
+          insert.rowspace = 5.5;
+          dwgBufferW body(&codec), strings(&codec), handles(&codec);
+          body.putBitLong(0x5A17u);
+          strings.putVariableText(version, "count-sentinel");
+          dwgHandle sentinel;
+          sentinel.code = DRW::DwgSoftPointer;
+          sentinel.size = 1;
+          sentinel.ref = sentinel.ref64 = 0xAAu;
+          handles.putHandle(sentinel);
+          const auto oldBody = body.data(), oldStrings = strings.data(),
+                     oldHandles = handles.data();
+          const auto oldBodyBits = body.bitCount(), oldStringBits = strings.bitCount(),
+                     oldHandleBits = handles.bitCount();
+          const bool encoded = insert.encodeDwg(version, &body, 0, &strings, &handles);
+          const bool valid = value > 0 && value <= 32767;
+          bool good = encoded == valid;
+          if (valid) {
+            good = good && insert.dwgType() == (insert.isMInsert() ? 8u : 7u);
+            if (insert.isMInsert()) {
+              // Locate the INSERT body from a separately emitted common
+              // prefix, then walk the wire fields up to the BS counts.
+              dwgBufferW prefix(&codec);
+              prefix.putBitLong(0x5A17u);
+              const bool prefixEncoded = insert.encodeDwgCommon(version, &prefix);
+              dwgBuffer wire(body.data().data(), body.data().size(), &codec);
+              const bool positioned = setBitPosition(wire, prefix.bitCount());
+              const auto x = wire.getBitDouble();
+              const auto y = wire.getBitDouble();
+              const auto z = wire.getBitDouble();
+              const auto scales = wire.get2Bits();
+              const auto angle = wire.getBitDouble();
+              const auto normal = wire.getExtrusion(false);
+              const auto hasAttributes = wire.getBit();
+              const auto columns = wire.getBitShort();
+              const auto rows = wire.getBitShort();
+              const auto columnSpacing = wire.getBitDouble();
+              const auto rowSpacing = wire.getBitDouble();
+              good = good && prefixEncoded && positioned && wire.isGood()
+                  && x == 0.0 && y == 0.0 && z == 0.0 && scales == 3u
+                  && angle == 0.0 && normal.x == 0.0 && normal.y == 0.0
+                  && normal.z == 1.0 && !hasAttributes
+                  && columns == insert.colcount && rows == insert.rowcount
+                  && columnSpacing == insert.colspace && rowSpacing == insert.rowspace;
+            }
+          } else {
+            good = good && insert.dwgType() == 0x777u
+                && body.data() == oldBody && strings.data() == oldStrings
+                && handles.data() == oldHandles && body.bitCount() == oldBodyBits
+                && strings.bitCount() == oldStringBits
+                && handles.bitCount() == oldHandleBits
+                && handles.handleOccurrences().size() == 1u;
+            if (column)
+              insert.colcount = 2;
+            else
+              insert.rowcount = 2;
+            good = good && insert.encodeDwg(version, &body, 0, &strings, &handles)
+                && insert.dwgType() == 8u;
+          }
+          t.expect(good, "INSERT count range, rollback and retry: version "
+                             + std::to_string(static_cast<int>(version))
+                             + (column ? " column " : " row ")
+                             + std::to_string(value));
+        }
+      }
+    }
   }
 }
 

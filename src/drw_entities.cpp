@@ -9479,6 +9479,11 @@ bool DRW_Insert::encodeDwg(DRW::Version version, dwgBufferW *buf,
   (void)strBuf;
   if (buf == nullptr)
     return false;
+  // MINSERT row and column counts are BS (signed 16-bit) fields. Validate
+  // before selecting INSERT versus MINSERT so invalid values cannot either
+  // wrap on output or disappear when isMInsert() selects a plain INSERT.
+  if (!dwgSafety::validInsertGridCounts(colcount, rowcount))
+    return false;
   const bool hasAttrib = !attribHandles.empty();
   if (!hasAttrib) {
     if (seqendH.ref != DRW::NoHandle)

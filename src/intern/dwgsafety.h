@@ -27,6 +27,12 @@
 
 namespace dwgSafety {
 
+// INSERT/MINSERT group 70/71 and DWG BS counts share this domain.
+inline bool validInsertGridCounts(int columns, int rows) {
+    const int maximum = std::numeric_limits<std::int16_t>::max();
+    return columns > 0 && columns <= maximum && rows > 0 && rows <= maximum;
+}
+
 // Read the two-bit BL selector from a caller-owned probe. The caller retains
 // responsibility for bounds, reserved selectors and committing the cursor.
 template <typename Buffer>

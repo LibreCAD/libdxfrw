@@ -52,6 +52,7 @@
 #include "generated_raw_dwg_object.h"
 #include "ltype_string_area_test_helpers.h"
 #include "xrecord_test_helpers.h"
+#include "test_scratch.h"
 
 bool runModelerDxfWriterMatrix(const std::filesystem::path& parent, bool keepOutputs);
 bool runModelerBlockCensusTests();
@@ -3133,6 +3134,20 @@ public:
                 && insert.seqendH.ref == 0xEE00u;
         };
 
+        // A count that would truncate to 2 must not publish a parent or its
+        // ATTRIB children. Correcting it must work on the same facade.
+        DRW_Insert countFailure = makeInsert(targetBlockHandle);
+        countFailure.colcount = 65538;
+        if (facade.writeInsert(&countFailure)
+            || !writerStateRestored() || !callerStateRestored(countFailure, 0u)
+            || countFailure.colcount != 65538)
+            return false;
+        countFailure.colcount = 2;
+        if (!facade.writeInsert(&countFailure)
+            || !facade.rollbackLastDwgObjectWrite()
+            || !writerStateRestored() || !callerStateRestored(countFailure, 0u))
+            return false;
+
         DRW_Insert insert = makeInsert(targetBlockHandle);
         const std::size_t checkpointCallsBeforeInsert =
             observed->fullCheckpointCalls;
@@ -3335,6 +3350,87 @@ public:
             && observed->fullCheckpointCalls
                    == checkpointsBeforeOuterTransaction + 1u
             && writerStateRestored() && callerStateRestored(outerInsert, 0u);
+    }
+
+    static bool insertGridWholeFileRetry() {
+        class Source final : public dx_iface {
+        public:
+            explicit Source(dwgRW& writer) : writer_(writer) {}
+            int columns = 65538;
+            bool wrote = false;
+            void writeHeader(DRW_Header& header) override { header.vars.clear(); }
+            void writeDwgClasses() override {}
+            void collectDwgAppIds() override {}
+            void writeBlocks() override {
+                block_ = writer_.defineBlock("COUNT_BLOCK", DRW_Coord(), 0);
+                if (block_ == 0 || !writer_.beginBlockContent(block_)) return;
+                DRW_Line line;
+                line.secPoint = DRW_Coord(1.0, 0.0, 0.0);
+                if (!writer_.writeLine(&line) || !writer_.endBlockContent())
+                    block_ = 0;
+            }
+            void writeBlockRecords() override {}
+            void writeEntities() override {
+                DRW_Insert insert;
+                insert.name = "COUNT_BLOCK";
+                insert.blockRecH.ref = block_;
+                insert.colcount = columns;
+                insert.rowcount = 2;
+                insert.colspace = 4.5;
+                insert.rowspace = 5.5;
+                wrote = writer_.writeInsert(&insert);
+            }
+            void writeObjects() override {}
+            void writeLTypes() override {}
+            void writeLayers() override {}
+            void writeTextstyles() override {}
+            void writeVports() override {}
+            void writeDimstyles() override {}
+            void writeViews() override {}
+            void writeUCSs() override {}
+            void writeAppId() override {}
+            bool finalizeDwgWrite() override { return wrote; }
+            bool finalizeDwgWriteStructure() override { return true; }
+        private:
+            dwgRW& writer_;
+            std::uint32_t block_ = 0;
+        };
+        class Capture final : public dx_iface {
+        public:
+            Capture() { cData = &data_; currentBlock = data_.mBlock; }
+            void addInsert(const DRW_Insert& insert) override {
+                matched = insert.colcount == 32767 && insert.rowcount == 2
+                    && insert.colspace == 4.5 && insert.rowspace == 5.5;
+            }
+            bool matched = false;
+        private:
+            dx_data data_;
+        };
+
+        std::error_code error;
+        const auto scratch = libdxfrw_test::reserveTestScratch(
+            std::filesystem::temp_directory_path(), "libdxfrw-insert-grid", error);
+        if (error || scratch.empty()) return false;
+        struct Cleanup {
+            std::filesystem::path path;
+            ~Cleanup() { std::error_code ec; std::filesystem::remove_all(path, ec); }
+        } cleanup{scratch};
+        const auto path = scratch / "drawing.dwg";
+        { std::ofstream out(path, std::ios::binary); out << "sentinel"; }
+        dwgRW writer(path.string().c_str());
+        Source source(writer);
+        const bool rejected = !writer.write(&source, DRW::AC1024, true);
+        std::ifstream input(path, std::ios::binary);
+        const std::string preserved((std::istreambuf_iterator<char>(input)), {});
+        input.close();
+        source.columns = 32767;
+        source.wrote = false;
+        if (!rejected || preserved != "sentinel"
+            || !writer.write(&source, DRW::AC1024, true) || !source.wrote)
+            return false;
+        Capture capture;
+        dwgRW reader(path.string().c_str());
+        return reader.read(&capture, false) && capture.matched;
     }
 
     static bool insertReferenceMembershipIndex() {
@@ -45403,6 +45499,8 @@ int main(int argc, char** argv) {
             DwgBlockRecordXrefWireTestAccess::polylineFrameBatchRollbackIsBounded();
         const bool insertFrameBatch =
             DwgBlockRecordXrefWireTestAccess::insertFrameBatchRollbackIsBounded();
+        const bool insertGridWholeFile =
+            DwgBlockRecordXrefWireTestAccess::insertGridWholeFileRetry();
         const bool ownerIndex =
             DwgBlockRecordXrefWireTestAccess::ownerMembershipIndex();
         const bool insertIndex =
@@ -45411,7 +45509,7 @@ int main(int argc, char** argv) {
             DwgBlockRecordXrefWireTestAccess::userBlockLookupIndex();
         const bool emittedIndex =
             DwgBlockRecordXrefWireTestAccess::emittedObjectHandleIndex();
-        const bool passed = entityCheckpoint && blockMapOrder && blockDefinition
+        const bool passed = insertGridWholeFile && entityCheckpoint && blockMapOrder && blockDefinition
             && facadeRollback && fixedObjectFrame && freshObjectReceipt
             && polylineFrameBatch
             && imageReactorReceipt && insertFrameBatch && ownerIndex && insertIndex

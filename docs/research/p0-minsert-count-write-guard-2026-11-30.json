@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "b546215fe",
+  "scope": "Guard DWG INSERT/MINSERT row and column counts before 16-bit BS encoding; share existing DXF domain policy.",
+  "authority": "ODA Open Design Specification for .dwg files v5.4.1 sections 2.2 and 20.4.10.",
+  "counterexample": "Generated AC1024 counts 2 and 65538 previously encoded the same bytes after narrowing.",
+  "implementation": "Reuse private validInsertGridCounts for DXF and DWG, before choosing INSERT/MINSERT or mutating any output buffer.",
+  "validation": [
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-wide-identity-build-20261126 -R '^(libdxfrw_insert_dwg_encode_allocation_rollback|libdxfrw_dwg_block_owner_membership_index)$' --output-on-failure",
+      "result": "2/2 passed",
+      "coverage": "Both axes; INSERT/MINSERT; generated AC1015/18/21/24/27/32 boundaries; stream/caller rollback; AC1024 destination preservation, same-writer retry and same-codec readback."
+    },
+    {
+      "command": "dwg2dxf -o /private/tmp/minsert-whole-file-peer.dxf /private/tmp/minsert-whole-file-probe.dwg",
+      "tool": "LibreDWG dwg2dxf 0.14",
+      "result": "Corrected generated AC1024 output independently reports groups 70=32767, 71=2, 44=4.5, 45=5.5; warns that unrelated handle 0x35 is missing.",
+      "scratch_generator_sha256": "44b73a9e707b7ffef5b613cf883e0872899fac4744eb4bf51343e2415e6e0ac7",
+      "scratch_dwg_sha256": "0c1111c2d2b1629be3260018c1500ff0cc274d18c9f77d130351bedf8fc61437",
+      "peer_dxf_sha256": "4e60c6f9b64d8a665614a99f73eefbb4e47f82034d8dcb7862ec0825b113386c"
+    }
+  ],
+  "limits": [
+    "No independent native producer array or complete graph qualification; the peer reports an unrelated missing handle.",
+    "No committed DWG/DXF fixtures; generated samples remain in scratch.",
+    "No support claim promoted."
+  ],
+  "source_sha256": {
+    "src/intern/dwgsafety.h": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+    "src/drw_entities.cpp": "17b4d7434f7a834c0237706a2912b9303913388e8b32aef074d4a9886b25ad73",
+    "src/libdxfrw.cpp": "2f37a0568c8f22fac852eb62519ce0c8cb5ca64f25189348f71563ce735a58d0",
+    "tests/dwg_object_vectors_tests.cpp": "d61af381bdfe48ad2eb8374bfd5b3ddd6a5b38b7a05933ad98728c317241e326",
+    "tests/dwg_local_roundtrip_tests.cpp": "4d7c7b202d7f8092467edb5fa90dd5f87b130d7fe62e4df46d710b2ca963cf00"
+  }
+}
