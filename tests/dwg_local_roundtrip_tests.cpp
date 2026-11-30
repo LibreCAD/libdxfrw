@@ -14969,6 +14969,7 @@ std::pair<unsigned, unsigned> runRootedTableNameOutputControls(
         void writeLayers() override {
             for (auto& original : cData->layers) {
                 if (original.name != sourceName) { (void)dxfW->writeLayer(&original); continue; }
+                if (fault >= 1u && fault <= 6u) edited = true;
                 if (fault == 6u) continue;
                 auto row = original;
                 if (fault == 1u) row.name = "CHANGED_LAYER_WIRE";
@@ -15020,11 +15021,25 @@ std::pair<unsigned, unsigned> runRootedTableNameOutputControls(
         wire.fault = fault; wire.edited = false;
         const std::string old = "TABLE_WIRE_INVALID_DESTINATION_UNCHANGED";
         { std::ofstream previous(output, std::ios::binary); previous << old; }
-        const bool result = write();
-        const bool refused = fault == 10u || fault == 11u;
+        const bool layerIdentityRefusal = (fault >= 1u && fault <= 6u)
+            || (fault >= 12u && fault <= 15u);
+        std::ostringstream diagnostics;
+        bool result = false;
+        {
+            struct RestoreCerr {
+                std::streambuf* previous;
+                ~RestoreCerr() { std::cerr.rdbuf(previous); }
+            } restore{std::cerr.rdbuf(diagnostics.rdbuf())};
+            result = write();
+        }
+        const bool refused = layerIdentityRefusal || fault == 10u || fault == 11u;
         const bool full = fault == 0u || fault == 7u;
         const bool valid = result == !refused && Access::output(wire, refused ? 0u : full ? 4u : 3u, !refused)
-            && (fault < 12u || fault > 17u || wire.edited) && Access::unchanged(wire);
+            && (fault < 12u || fault > 17u || wire.edited)
+            && (!layerIdentityRefusal || (wire.edited
+                && diagnostics.str().find("LTYPE_CONTROL emitted table-row identity and reference closure")
+                    != std::string::npos))
+            && Access::unchanged(wire);
         if (!valid) std::cerr << "TABLES source/output fault=" << fault << " binary=" << binary
                              << " result=" << result << " edited=" << wire.edited << '\n';
         expect(valid, "Actual TABLES name/type/owner/identity and late proof faults cannot borrow unchanged sources", failures);
@@ -15032,7 +15047,7 @@ std::pair<unsigned, unsigned> runRootedTableNameOutputControls(
             std::ifstream previous(output, std::ios::binary);
             const std::string retained((std::istreambuf_iterator<char>(previous)), std::istreambuf_iterator<char>());
             expect(retained == old && Access::nameProofs(wire) == 0u,
-                   "Rejected APPID registration clears name candidates and preserves destination", failures);
+                   "Rejected table identity clears name candidates and preserves destination", failures);
         }
         wire.fault = 0u;
         expect(write() && Access::output(wire, 4u, true) && Access::nameProofs(wire) == 2u,
@@ -15081,7 +15096,7 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
     int failures = 0;
     unsigned cells = 0;
     unsigned appIdRefusalRetries = 0u;
-    unsigned tableWireControls = 0u, tableBudgetControls = 0u, unicodeCells = 0u;
+    unsigned tableWireControls = 0u, tableBudgetControls = 0u, unicodeRefusals = 0u;
     for (const auto sourceVersion : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
             DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         const auto sourcePath = scratch / ("source-" + std::to_string(static_cast<int>(sourceVersion)) + ".dwg");
@@ -15125,10 +15140,18 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
             const bool modernSource = sourceVersion == DRW::AC1021
                 || sourceVersion == DRW::AC1024
                 || sourceVersion == DRW::AC1032;
-            const bool independentlyReadAc1018 = !withEed && !withLayerRef && modernSource
+            const bool independentlyReadAc1018 = !withLayerRef && modernSource
                 && target == DRW::AC1018;
+            const bool independentlyReadLayerEed = withEed && withLayerRef && modernSource
+                && target >= DRW::AC1015 && target <= DRW::AC1027;
+            const bool legacyHeaderRefusal = withLayerRef && sourceVersion <= DRW::AC1018
+                && target == DRW::AC1014;
+            if (legacyHeaderRefusal)
+                expect(!data.headerC.canWriteDxfInsunits(target),
+                       "Source INSUNITS is not representable in the older HEADER", failures);
             const bool supportedStrictProfile = modernSource
-                && (target == DRW::AC1032 || independentlyReadAc1018);
+                && (target == DRW::AC1032 || independentlyReadAc1018
+                    || independentlyReadLayerEed);
             if (supportedStrictProfile) {
                 expect(strict && Access::output(exporter, 4u, true),
                        "Selected generated rooted profile passes default strict output gate", failures);
@@ -15148,10 +15171,11 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
             // Modern frames also close the actual TABLES name/identity tuple;
             // this is still not whole-layer/CMC or import-retention evidence.
             const bool supportedPartialProfile =
-                sourceVersion <= DRW::AC1018
+                (sourceVersion <= DRW::AC1018 && !legacyHeaderRefusal)
                 || (sourceVersion > DRW::AC1018
                     && sourceVersion != DRW::AC1027
-                    && (target >= sourceVersion || independentlyReadAc1018));
+                    && (target >= sourceVersion || independentlyReadAc1018
+                        || independentlyReadLayerEed));
             const std::size_t matched = sourceVersion == DRW::AC1015 ? 2u
                 : sourceVersion > DRW::AC1018 ? 4u : 0u;
             if (supportedPartialProfile) {
@@ -15339,17 +15363,47 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
     }
     if (withLayerRef) {
         const std::string name = u8"ROOTED_\u212A_\u00C6_\u00DF_\u03A3";
-        const std::string alias = u8"rooted_k_\u00E6_SS_\u03C3";
         const auto source = scratch / "unicode-layer.dwg";
         dwgRW codec(source.string().c_str());
         DwgGroupDictionaryProbe author(&codec, DwgGroupDictionaryProbe::Scenario::RootedXrecordEed, true, name);
         dx_data data; dx_iface importer;
         if (expect(codec.write(&author, DRW::AC1021, true) && importer.fileImport(source.string(), &data, false),
                    "Locally authored Unicode layer-reference source imports with real name-field evidence", failures)) {
+            const auto zero = std::find_if(data.layers.begin(), data.layers.end(),
+                [](const DRW_Layer& layer) { return layer.name == "0"; });
+            const auto unicode = std::find_if(data.layers.begin(), data.layers.end(),
+                [&](const DRW_Layer& layer) { return layer.name == name; });
+            const auto& integrity = data.dwgReadOutcome.observations.integrity;
+            const auto end = integrity.rows.begin()
+                + std::min(integrity.retained, integrity.rows.size());
+            expect(zero != data.layers.end() && unicode != data.layers.end()
+                    && zero->handle != unicode->handle
+                    && std::any_of(integrity.rows.begin(), end, [&](const auto& item) {
+                        return item.kind == DwgIntegrityCheckKind::HeaderCurrentLayerReference
+                            && item.severity == DwgIntegritySeverity::Error
+                            && item.hasLogicalHandle && item.logicalHandle == zero->handle;
+                    }),
+                   "Unicode layer leaves current-layer name uniqueness unqualified", failures);
+            dx_iface exporter;
             for (const bool binary : {false, true}) {
-                const auto controls = runRootedTableNameOutputControls(scratch, data, binary, failures, name, alias);
-                tableWireControls += controls.first; tableBudgetControls += controls.second; ++unicodeCells;
+                const auto output = scratch / (binary ? "unicode-binary.dxf" : "unicode-ascii.dxf");
+                for (const auto policy : {dx_dwgReadCompletenessPolicy::Legacy,
+                                          dx_dwgReadCompletenessPolicy::AllowPartial}) {
+                    const std::string sentinel = "UNICODE_LAYER_IDENTITY_UNQUALIFIED";
+                    { std::ofstream prior(output, std::ios::binary); prior << sentinel; }
+                    const bool wrote = exporter.fileExport(output.string(), DRW::AC1032, binary,
+                        &data, false, true, dx_dxfSourceTextPolicy::Compatible,
+                        DRW::DxfTextWritePolicy::Compatible, dx_dxfProxyGraphicsPolicy::Compatible,
+                        policy);
+                    std::ifstream prior(output, std::ios::binary);
+                    const std::string retained((std::istreambuf_iterator<char>(prior)), {});
+                    expect(!wrote && retained == sentinel && Access::output(exporter, 0u, false),
+                           "Unqualified Unicode layer refuses without replacing the destination", failures);
+                    ++unicodeRefusals;
+                }
             }
+            std::cout << "Unicode alias, staged TABLES proof and proof-budget controls "
+                         "not run: current-layer identity is unqualified\n";
         }
     }
     // Reuse one decoder across a larger rooted membership graph rather than
@@ -15377,7 +15431,7 @@ bool runRootedStandardDwgOutputProofControls(const std::filesystem::path& parent
               << " common-EED=" << withEed << " large-graph cells=" << (withEed ? 0 : 2)
               << (withLayerRef ? " LAYER refusal/retries=" : " APPID refusal/retries=") << appIdRefusalRetries
               << " TABLES wire/retry controls=" << tableWireControls << " shared proof-budget controls=" << tableBudgetControls
-              << " Unicode native readbacks=" << unicodeCells << '\n';
+              << " Unicode integrity refusals=" << unicodeRefusals << '\n';
     return failures == 0;
 }
 
