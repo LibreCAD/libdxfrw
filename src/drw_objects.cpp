@@ -27310,6 +27310,7 @@ bool DRW_Group::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     std::vector<std::uint32_t> entityHandles;
     if (!DRW::reserve(entityHandles, handleCount))
         return fail();
+    bool unqualifiedMemberRole = false;
     dwgBuffer entityHandleBuffer = hBuf->forkIndependent();
     for (std::int32_t i = 0; i < handleCount; ++i) {
         dwgHandle entityH;
@@ -27320,10 +27321,16 @@ bool DRW_Group::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
             || ((version == DRW::AC1012 || version == DRW::AC1014)
                 && entityH.code != DRW::DwgHardPointer))
             return fail();
+        if (entityH.code != DRW::DwgHardPointer)
+            unqualifiedMemberRole = true;
         entityHandles.push_back(entityH.ref);
     }
     if (!buf->isGood() || !entityHandleBuffer.isGood())
         return fail();
+    // The bounded record remains available as a raw frame, but a non-hard
+    // pointer cannot qualify GROUP membership under ODA §20.4.72.
+    if (unqualifiedMemberRole)
+        return true;
     *hBuf = entityHandleBuffer;
     m_entityHandles = std::move(entityHandles);
     m_dwgEntityHandlesComplete = true;

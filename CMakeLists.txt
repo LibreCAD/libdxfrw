@@ -1862,6 +1862,11 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_dwg_tablestyle_malformed_count_dispatch
         PROPERTIES LABELS "fast;dwg;tablestyle;generated;AC1032"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_dwg_group_member_role_dispatch
+        COMMAND libdxfrw_dwg_reader_matrix_tests --group-member-role-dispatch)
+    set_tests_properties(libdxfrw_dwg_group_member_role_dispatch
+        PROPERTIES LABELS "fast;dwg;group;generated;reader"
+        TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_acds_dataindex_order
         COMMAND libdxfrw_dwg_reader_matrix_tests --acds-dataindex-order)
     set_tests_properties(libdxfrw_dwg_acds_dataindex_order PROPERTIES

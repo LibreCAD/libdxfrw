@@ -22399,6 +22399,7 @@ void testGroupVectors(TestContext& t) {
             dwgHandle xdict; xdict.code = 3;
             handles.putHandle(xdict);
         }
+        const auto memberStart = handles.bitCount();
         dwgHandle member = handle(0x500u); member.code = 5;
         handles.putHandle(member);
         if (version > DRW::AC1018) {
@@ -22428,6 +22429,22 @@ void testGroupVectors(TestContext& t) {
                      && (valid || (!body.isGood() && parsed.m_entityHandles.empty()
                          && !parsed.hasCompleteDwgEntityHandles())),
                  "Literal GROUP flags retain 0/1 and atomically refuse noncanonical BS values");
+        if (valid && flags.first == 0 && flags.second == 1) {
+            for (const std::uint8_t role : {2u, 3u, 4u}) {
+                auto wrong = frame.data();
+                replaceFourBits(wrong, handleStart + memberStart, role);
+                dwgBuffer wrongInput(wrong.data(), wrong.size(), &codec);
+                const bool rawOnly = parsed.parseDwg(version, &wrongInput, handleBits)
+                    && wrongInput.isGood() && !parsed.hasCompleteDwgEntityHandles()
+                    && !parsed.hasDwgCommonLinkTail() && parsed.m_entityHandles.empty();
+                dwgBuffer retry(frame.data().data(), frame.size(), &codec);
+                const bool recovered = parsed.parseDwg(version, &retry, handleBits)
+                    && retry.isGood() && parsed.hasCompleteDwgEntityHandles()
+                    && parsed.m_entityHandles == std::vector<std::uint32_t>{0x500u};
+                t.expect(rawOnly && recovered,
+                         "GROUP wrong member role remains raw-only and corrected retry succeeds");
+            }
+        }
       }
     }
     for (DRW::Version version : kVersions) {
@@ -33122,6 +33139,7 @@ int main(int argc, char** argv) {
         && std::string(argv[1]) == "--legacy-dictionary-group-links") {
         TestContext context;
         testLegacyDictionaryGroupCommonLinkEvidence(context);
+        testGroupVectors(context);
         std::cout << "R13/R14 DICTIONARY and GROUP common-link evidence: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;

@@ -15025,6 +15025,14 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       case dwgObjType::GROUP: {
         DRW_Group e;
         ret = parseTableEntry(e);
+        if (ret && !e.hasCompleteDwgEntityHandles()) {
+          // A structurally readable GROUP with an unqualified member role
+          // keeps its original frame without typed membership; any common
+          // links come only from the independently parsed common shell.
+          ++m_skippedUnsupportedObjects["GROUP"];
+          intfa.addUnsupportedObject(makeRawObject(oType, nullptr, false));
+          break;
+        }
         if (ret)
           ret = publishValidatedCommonLinks(e);
         if (ret) {

@@ -698,6 +698,7 @@ tests/dwg_ellipse_geometry_reader_tests.cpp
 tests/dwg_ellipse_wcs_test.h
 tests/dwg_entity_table_ref_diagnostic_tests.cpp
 tests/dwg_fixture_tests.cpp
+tests/dwg_group_member_role_adapter_tests.cpp
 tests/dwg_hatch_edge_subtype_tests.cpp
 tests/dwg_hatch_ellipse_edge_dwg_tests.cpp
 tests/dwg_hatch_encoder_allocation_tests.cpp

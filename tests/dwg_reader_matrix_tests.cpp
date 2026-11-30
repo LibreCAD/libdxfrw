@@ -13347,6 +13347,141 @@ private:
     bool forward;
 };
 
+class GroupRoleDispatchReader final : public dwgReader24 {
+public:
+    GroupRoleDispatchReader(std::vector<std::uint8_t>& bytes, DRW::Version v)
+        : dwgReader24(std::make_unique<dwgBuffer>(bytes.data(), bytes.size()), nullptr) {
+        version = v; decoder.setVersion(v, false);
+    }
+    bool readPair(std::vector<std::uint8_t>& bytes, std::uint32_t next,
+                  DRW_Interface& sink) {
+        objObjectMap.clear(); m_dwgSourceFrameIndexes.clear(); m_dwgSourceFrameLedger.clear();
+        m_objectParseFailures = 0u; m_skippedUnsupportedObjects.clear();
+        for (std::uint32_t index = 0; index < 2u; ++index) {
+            const std::uint32_t handle = 0xA650u + index;
+            objHandle entry(0u, handle, index ? next : 0u, index);
+            entry.sourceOffsetSpace = DRW_DwgFrameOffsetSpace::DecodedBuffer;
+            objObjectMap.emplace(handle, entry);
+            DRW_DwgFrameCoverageEntry coverage;
+            coverage.m_handle = handle; coverage.m_sourceOffset = entry.loc;
+            coverage.m_sourceMapOrdinal = index; coverage.m_sourceOffsetSpace = entry.sourceOffsetSpace;
+            m_dwgSourceFrameIndexes.emplace(handle, m_dwgSourceFrameLedger.size());
+            m_dwgSourceFrameLedger.push_back(coverage);
+        }
+        m_dwgFrameCoverageStatus = DRW_DwgFrameCoverageStatus::InProgress;
+        dwgBuffer input(bytes.data(), bytes.size(), &decoder);
+        return dwgReader::readDwgObjects(sink, &input);
+    }
+    std::size_t failures() const { return m_objectParseFailures; }
+    std::size_t skipped() const {
+        const auto it = m_skippedUnsupportedObjects.find("GROUP");
+        return it == m_skippedUnsupportedObjects.end() ? 0u : it->second;
+    }
+    const std::vector<DRW_DwgFrameCoverageEntry>& coverage() const { return m_dwgSourceFrameLedger; }
+};
+
+class GroupRoleDispatchSink final : public dx_iface {
+public:
+    void addGroup(const DRW_Group& value) override { groups.push_back(value.handle); }
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override { raw.push_back(value.m_handle); }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override { publications.push_back(value); }
+    void addDwgGroupMembership(const DRW_DwgGroupMembership& value) override { memberships.push_back(value.m_groupHandle); }
+    std::vector<std::uint32_t> groups, raw, memberships;
+    std::vector<DRW_DwgFramePublication> publications;
+};
+
+bool makeGroupRoleDispatchFrame(DRW::Version version, std::uint32_t self,
+                                std::uint8_t role, bool truncated,
+                                std::vector<std::uint8_t>& result,
+                                bool prependMember = false) {
+    DRW_TextCodec codec; codec.setVersion(version, false);
+    dwgBufferW body(&codec), handles(&codec), strings(&codec), frame(&codec);
+    body.putObjType(version, 72u); const auto sizeBit = body.bitCount();
+    if (version < DRW::AC1024) body.putRawLong32(0u);
+    body.putFixedHandle(0u, 2u, self); body.putBitShort(0u); body.putBitLong(0);
+    if (version >= DRW::AC1018) body.putBit(1u);
+    if (version > DRW::AC1024) body.putBit(0u);
+    if (version <= DRW::AC1018) body.putBitShort(0u);
+    body.putBitShort(0u); body.putBitShort(1u); body.putBitLong(prependMember ? 2 : 1);
+    handles.putFixedHandle(DRW::DwgSoftPointer, 1u, 0xCu);
+    if (version == DRW::AC1015) handles.putFixedHandle(DRW::DwgHardOwnership, 0u, 0u);
+    if (prependMember) handles.putFixedHandle(DRW::DwgHardPointer, 2u, 0x501u);
+    if (truncated) { handles.putRawChar8(static_cast<std::uint8_t>((role << 4u) | 2u)); handles.putRawChar8(5u); }
+    else handles.putFixedHandle(role, 2u, 0x500u);
+    if (version > DRW::AC1018) {
+        strings.putBitShort(0u); strings.alignToByte();
+        const auto padding = (7u - (body.bitCount() & 7u)) & 7u;
+        body.putBytes(strings.data().data(), strings.size());
+        for (std::uint64_t bit = 0; bit < padding; ++bit) body.putBit(0u);
+        body.putRawShort16(static_cast<std::uint16_t>(strings.bitCount() + padding)); body.putBit(1u);
+    }
+    const auto handleStart = body.bitCount();
+    if (version < DRW::AC1024) body.patchRawLong32AtBit(sizeBit, static_cast<std::uint32_t>(handleStart));
+    body.putBytes(handles.data().data(), handles.size()); body.alignToByte();
+    const auto handleBits = static_cast<std::uint32_t>(body.bitCount() - handleStart);
+    frame.putModularShort(static_cast<std::int32_t>(body.size()));
+    if (version > DRW::AC1021) frame.putUModularChar(handleBits);
+    frame.putBytes(body.data().data(), body.size());
+    frame.putRawShort16(frame.crc16(0xC0C1u, 0u, frame.size()));
+    result = frame.data(); return body.isGood() && handles.isGood() && frame.isGood();
+}
+
+void testGroupMemberRoleDispatch(TestContext& t) {
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        std::vector<std::uint8_t> good, sentinel;
+        const bool built = makeGroupRoleDispatchFrame(version, 0xA650u, 5u, false, good)
+            && makeGroupRoleDispatchFrame(version, 0xA651u, 5u, false, sentinel);
+        t.expect(built, "GROUP dispatch controls build"); if (!built) continue;
+        GroupRoleDispatchReader reader(good, version);
+        const auto run = [&](const std::vector<std::uint8_t>& first, GroupRoleDispatchSink& sink) {
+            auto bytes = first; const auto next = static_cast<std::uint32_t>(bytes.size());
+            bytes.insert(bytes.end(), sentinel.begin(), sentinel.end());
+            return reader.readPair(bytes, next, sink);
+        };
+        for (const std::uint8_t role : {2u, 3u, 4u}) {
+            std::vector<std::uint8_t> wrong;
+            const bool made = makeGroupRoleDispatchFrame(version, 0xA650u, role, false, wrong);
+            GroupRoleDispatchSink sink;
+            const bool read = made && run(wrong, sink);
+            t.expect(read && reader.failures() == 0u && reader.skipped() == 1u
+                         && sink.groups == std::vector<std::uint32_t>{0xA651u}
+                         && sink.raw == std::vector<std::uint32_t>({0xA650u, 0xA651u})
+                         && sink.memberships == std::vector<std::uint32_t>{0xA651u}
+                         && sink.publications.size() == 2u
+                         && sink.publications[0].m_carrier == DRW_DwgFramePublication::Carrier::Raw
+                         && reader.coverage().size() == 2u
+                         && reader.coverage()[0].m_disposition == DRW_DwgFrameDisposition::Published,
+                     "GROUP wrong member role publishes only raw and the following object");
+            GroupRoleDispatchSink retry;
+            t.expect(run(good, retry) && reader.failures() == 0u && reader.skipped() == 0u
+                         && retry.groups == std::vector<std::uint32_t>({0xA650u, 0xA651u})
+                         && retry.memberships == retry.groups,
+                     "GROUP corrected same-reader retry publishes typed membership");
+        }
+        std::vector<std::uint8_t> lateWrong;
+        const bool lateBuilt = makeGroupRoleDispatchFrame(version, 0xA650u, 4u,
+                                                            false, lateWrong, true);
+        GroupRoleDispatchSink lateSink;
+        t.expect(lateBuilt && run(lateWrong, lateSink) && reader.failures() == 0u
+                     && reader.skipped() == 1u
+                     && lateSink.groups == std::vector<std::uint32_t>{0xA651u}
+                     && lateSink.memberships == lateSink.groups,
+                 "GROUP wrong later member never publishes the earlier valid member");
+        std::vector<std::uint8_t> broken;
+        const bool made = makeGroupRoleDispatchFrame(version, 0xA650u, 5u, true, broken);
+        GroupRoleDispatchSink sink;
+        t.expect(made && run(broken, sink) && reader.failures() == 1u
+                     && sink.groups == std::vector<std::uint32_t>{0xA651u}
+                     && sink.raw == std::vector<std::uint32_t>{0xA651u},
+                 "truncated GROUP fails structurally while the following object is delivered");
+        GroupRoleDispatchSink retry;
+        t.expect(run(good, retry) && reader.failures() == 0u
+                     && retry.groups == std::vector<std::uint32_t>({0xA650u, 0xA651u}),
+                 "GROUP truncated-frame retry delivers both corrected objects");
+    }
+}
+
 void testR14RenderRawRetention(TestContext& t) {
     // Locally generated framing control, not a producer-authored render body.
     const auto makeFrame = [](std::uint16_t type, std::uint32_t self, bool history = false) {
@@ -25470,6 +25605,11 @@ int main(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--group-member-role-dispatch") {
+        TestContext focused;
+        testGroupMemberRoleDispatch(focused);
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--r14-render-raw") {
         TestContext focused;
         testR14RenderRawRetention(focused);
@@ -25948,6 +26088,7 @@ int main(int argc, char** argv) {
     testR2004SectionMapPublication(context);
     testR2004SystemTerminators(context);
     testModelerBlockRecordDispatch(context);
+    testGroupMemberRoleDispatch(context);
     testR14RenderRawRetention(context);
     testBlockRecordXrefIndexRetention(context);
     testBlockRecordReachabilityComparison(context);
