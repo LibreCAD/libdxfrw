@@ -410,6 +410,7 @@ src/drw_header.h
 src/drw_interface.h
 src/drw_objects.cpp
 src/drw_objects.h
+src/dwg_ac1024_planar_source.cpp
 src/dxf_line_output.cpp
 src/handle_allocator.h
 src/intern/drw_cptable932.h

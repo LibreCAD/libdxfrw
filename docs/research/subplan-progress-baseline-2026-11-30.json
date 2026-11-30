@@ -200,8 +200,6 @@
         "R3.1",
         "R3.2",
         "R3.3",
-        "R4.1",
-        "R4.2",
         "R4.3",
         "R5.1",
         "R5.2",
@@ -227,6 +225,20 @@
           "scope": "Generated PROXY_OBJECT 6/8 token and following-handle, truncation, reset/retry plus TABLEGEOMETRY malformed code-8/retry controls.",
           "evidence": [
             "docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "R4.1",
+          "scope": "Map the AC1024 planar LINE and BLOCK_RECORD source predicates, confirm shared dependencies and select their standalone translation unit.",
+          "evidence": [
+            "docs/research/r4-ac1024-planar-source-extraction-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "R4.2",
+          "scope": "Move the three source predicates verbatim, register the source and verify symbols, focused CAD behavior, native compilation and source archive membership.",
+          "evidence": [
+            "docs/research/r4-ac1024-planar-source-extraction-2026-11-30.json"
           ]
         }
       ]

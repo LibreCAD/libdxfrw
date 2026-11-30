@@ -46,6 +46,7 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdwgr.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdxfrw.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg_ac1024_planar_source.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf_line_output.cpp"
 )
 

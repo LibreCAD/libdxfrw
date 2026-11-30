@@ -34153,17 +34153,20 @@ bool dxfRW::captureRawDxfApplicationGroup(DRW_RawDxfObject &obj,
                 applicationGroup.push_back(std::move(typed));
             } else applicationGroup.push_back(group);
 
-            if (topLevelGroup && isReactors && code == 330) {
-                if(!reader->isValidHandleString())return false;
+            const bool typedReactor = topLevelGroup && isReactors && code == 330;
+            const bool typedDictionary = topLevelGroup && isXDictionary && code == 360;
+            // The modeled reader validates every typed occurrence, even
+            // when only the first dictionary target is retained.
+            if ((typedReactor || typedDictionary) && !reader->requireTypedHandleString())
+                return false;
+            if (typedReactor) {
                 const std::uint32_t handle = reader->getHandleString();
                 if (handle != 0) {
                     if (reactors.size() >= dwgSafety::MaxReactorCount)
                         return false;
                     reactors.push_back(handle);
                 }
-            } else if (topLevelGroup && isXDictionary && code == 360
-                       && xDictionary == 0) {
-                if(!reader->isValidHandleString())return false;
+            } else if (typedDictionary && xDictionary == 0) {
                 xDictionary = reader->getHandleString();
             }
         }

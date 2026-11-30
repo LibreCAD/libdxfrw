@@ -1,0 +1,47 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "baselineCommit": "392837ae180fbf81744d4a1040919b55ca993b27",
+  "scope": "R4.1 and R4.2: colocate the three unchanged physical AC1024 PLANAR LINE and BLOCK_RECORD source checks in one translation unit.",
+  "selection": {
+    "path": "src/dwg_ac1024_planar_source.cpp",
+    "origins": {
+      "src/drw_entities.cpp": [
+        "DRW_Line::matchesAc1024PlanarDwgSourceExact"
+      ],
+      "src/drw_objects.cpp": [
+        "DRW_Block_Record::inspectAc1024DwgSourceName",
+        "DRW_Block_Record::matchesAc1024DwgObservedRecord"
+      ]
+    },
+    "methodBodiesSha256": {
+      "line": "13511fb038b10f8050c6630dbfdc15b91a832c407b425aed15e2a0faff0b49d5",
+      "block": "85afd6c076c5770210a6d2829eae2d32dc0bd0cd5148acdd04d822134df9bddd"
+    },
+    "rationale": "The members share record identity, fixed AC1024 evidence and raster bit helpers. Their only parsed-model dependency is the existing BLOCK_RECORD parser through its declared member. The move requires no anonymous-namespace state, extra compiler options or added public declarations.",
+    "ownerLinesRemoved": {
+      "src/drw_entities.cpp": 81,
+      "src/drw_objects.cpp": 178
+    },
+    "newTranslationUnitLines": 270,
+    "specification": "ODA v5.4.1 sections 20.4.1, 20.4.21 and 20.4.52, PDF SHA-256 1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7"
+  },
+  "validation": {
+    "sharedBuild": "Apple Clang 21.0.0, macOS arm64, CMake/Ninja shared Release at -O0 -DNDEBUG with project warning enforcement. Baseline and candidate built from a tracked-source archive and the scoped patch.",
+    "symbols": "The sorted unique public defined symbol lists from nm -gjU matched across both ABI-3 dylibs, 10,539 names.",
+    "symbolsSha256": "12d18bbf553001f7fe06b572913c25dbdd24cefdc960745eb1b59cfde155adbd",
+    "focusedCtest": [
+      "libdxfrw_dwg_ac1024_material_wire",
+      "libdxfrw_dwg_ac1024_layer_source_binding",
+      "libdxfrw_dwg_ac1024_layer_source_receipt"
+    ],
+    "externalSamples": "The AC1024 layer-control source and adapter-session probes passed with the two caller-held sample paths supplied explicitly. The clean tracked tree does not carry those samples.",
+    "toolchains": "The new translation unit compiled with strict GCC 16.2.0 warnings. Autotools configured and compiled the new member with Clang under the normal strict flags.",
+    "distribution": "Automake dist-bzip2 produced an archive whose 1,559 source entries passed the exact release manifest check. The archive includes the moved translation unit. lc3_compat_check and the CLI built.",
+    "pathSensitiveCheck": "The live AC1024 field checker reported an RTEXT encode-source mismatch on the unmodified baseline and after extraction, while both RTEXT methods matched the baseline byte for byte. The live checker now verifies rotation written to the transactional body buffer and its self-test checks both wrong parse and wrong encode conversions. The historical oracle stays pinned."
+  },
+  "open": [
+    "Apply the same measured procedure to remaining R4.3 families.",
+    "Final hosted compiler/platform qualification, native producer semantics and C3/C4 graph and consumer gates."
+  ]
+}

@@ -42,7 +42,6 @@
 #include "intern/drw_dbg.h"
 #include "intern/drw_reserve.h"
 #include "intern/dwg_fixed_handles.h"
-#include "intern/dwg_ac1024_planar_line_wire.h"
 #include "intern/dwg_tablecontent_ac1018_candidate.h"
 #include "intern/dwghatchboundary.h"
 #include "intern/dwgreader.h"
@@ -10290,86 +10289,6 @@ bool DRW_Arc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
   } catch (const std::bad_alloc &) {
     return false;
   }
-}
-
-bool DRW_Line::matchesAc1024PlanarDwgSourceExact(
-    const DRW_DwgAc1024PlanarSource &source,
-    const DRW_DwgFramePublication &publication) const noexcept {
-    using dx_raster_wire::detail::Bits;
-    const bool implicitByLayer = source.body && source.body->size() == 45u
-        && source.bodyBitSize == 31u;
-    if (source.kind != DRW_DwgAc1024PlanarSource::Kind::Line ||
-        source.line != this || source.blockRecord || !source.body ||
-        source.handle == DRW::NoHandle || source.handle != handle ||
-        (!implicitByLayer && (source.body->size() != 47u || source.bodyBitSize != 47u)) ||
-        (source.offsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile &&
-         source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer) ||
-        publication.m_version != DRW::AC1024 || !publication.m_hasSourceLocation ||
-        publication.m_handle != handle || publication.m_sourceOffset != source.offset ||
-        publication.m_sourceMapOrdinal != source.ordinal ||
-        publication.m_sourceOffsetSpace != source.offsetSpace ||
-        publication.m_encodedType != 19 || publication.m_resolvedType != 19 ||
-        !publication.m_isEntity || publication.m_isCustomClass ||
-        !publication.m_recordName.empty() || !publication.m_className.empty() ||
-        publication.m_classStreamOrdinal || !publication.m_controlHandles.empty() ||
-        publication.m_carrier != DRW_DwgFramePublication::Carrier::Typed ||
-        !publication.m_commonHandleDataValidated ||
-        publication.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::ValidatedAbsent ||
-        publication.m_parentHandle != DRW::NoHandle || publication.m_numReactors != 0 ||
-        !publication.m_reactorHandles.empty() || publication.m_xDictFlag != 0u ||
-        publication.m_xDictHandle != DRW::NoHandle)
-        return false;
-    if (eType != DRW::LINE || parentHandle != DRW::NoHandle ||
-        space != DRW::ModelSpace || !hasDwgCommonLinkTail() || numReactors != 0 ||
-        !reactorHandles.empty() || xDictFlag != 0u || xDictHandle != DRW::NoHandle ||
-        !extData.empty() || !appData.empty() || !pendingAppIdResolutions.empty() ||
-        !pendingLayerRefResolutions.empty() || !dwgEedAppIdWriteRefs.empty() ||
-        !dwgEedLayerWriteRefs.empty() || !proxyGraphics.empty() || numProxyGraph != 0 ||
-        hasDataStorageBinaryData() || hasDataStorageRecord || dataStorageHandle ||
-        !dataStorageHandleKey.empty() || !dataStorageData.empty() || dataStorageSegmentIndex ||
-        dataStorageSchemaIndex || hasDataStoragePayloadMarker || dataStoragePayloadMarkerOffset ||
-        dataStoragePayloadMarkerLength || !dataStoragePayloadMarkerSection.empty() || ownerHandle ||
-        layerH.ref != DRW::DwgLayer0Handle || layerH.ref64 != DRW::DwgLayer0Handle ||
-        layerH.code != DRW::DwgHardPointer || layerH.rawCode != DRW::DwgHardPointer ||
-        layerH.size != 1u ||
-        (implicitByLayer ? (lTypeH.ref != 0u || lTypeH.ref64 != 0u ||
-                            lTypeH.code != 0u || lTypeH.rawCode != 0u || lTypeH.size != 0u)
-                         : (lTypeH.ref != DRW::DwgLtypeByLayerHandle ||
-                            lTypeH.ref64 != DRW::DwgLtypeByLayerHandle ||
-                            lTypeH.code != DRW::DwgHardPointer ||
-                            lTypeH.rawCode != DRW::DwgHardPointer || lTypeH.size != 1u)) ||
-        layer != "0" || lineType != "BYLAYER" ||
-        color != DRW::ColorByLayer || color24 != -1 || !colorName.empty() ||
-        lWeight != DRW_LW_Conv::widthByLayer || ltypeScale != 1.0 || !visible ||
-        transparency != DRW::Opaque || shadow != DRW::CastAndReceieveShadows ||
-        material != DRW::MaterialByLayer || plotStyle != DRW::DefaultPlotStyle ||
-        ltFlags != (implicitByLayer ? 0u : 3u) || plotFlags != 0u || materialFlag != 0u || shadowFlag != 0u ||
-        hasFullVisualStyle || hasFaceVisualStyle || hasEdgeVisualStyle ||
-        shadowHandle || fullVisualStyleHandle || faceVisualStyleHandle || edgeVisualStyleHandle ||
-        hasAcDbColorH || acDbColorHandle || haveExtrusion || nextEntLink || prevEntLink ||
-        xAxisAngle != 0.0 || std::signbit(xAxisAngle) ||
-        thickness != 0.0 || std::signbit(thickness) ||
-        basePoint.z != 0.0 || std::signbit(basePoint.z) ||
-        secPoint.z != 0.0 || std::signbit(secPoint.z) || extPoint.x != 0.0 ||
-        std::signbit(extPoint.x) || extPoint.y != 0.0 || std::signbit(extPoint.y) ||
-        extPoint.z != 1.0)
-        return false;
-    const auto *bytes = source.body->data();
-    Bits footer{bytes, 328u, 329u};
-    const auto handleEnd = implicitByLayer ? 353u : 369u;
-    Bits padding{bytes, handleEnd, handleEnd + 7u};
-    if (footer.take(1u) != 0u || padding.take(7u) != 0u || !footer.good || !padding.good)
-        return false;
-    dwg_ac1024_planar_line_wire::Geometry geometry;
-    if (!dwg_ac1024_planar_line_wire::matches(
-            Bits{bytes, 0u, 328u}, Bits{bytes, 329u, handleEnd}, handle, true, &geometry,
-            implicitByLayer))
-        return false;
-    const auto sameDouble = [](double a, double b) noexcept {
-        return std::memcmp(&a, &b, sizeof(a)) == 0;
-    };
-    return sameDouble(basePoint.x, geometry.startX) && sameDouble(secPoint.x, geometry.endX) &&
-           sameDouble(basePoint.y, geometry.startY) && sameDouble(secPoint.y, geometry.endY);
 }
 
 bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){

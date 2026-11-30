@@ -46,6 +46,7 @@ libdxfrw_la_SOURCES = \
     drw_objects.cpp \
     libdwgr.cpp \
     libdxfrw.cpp \
+    dwg_ac1024_planar_source.cpp \
     dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
     drw_entities.cpp

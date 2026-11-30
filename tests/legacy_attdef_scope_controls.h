@@ -115,6 +115,18 @@ bool legacyAttdefScopeTests(const std::filesystem::path& path) {
         ||!eraseRecord("BLOCK_RECORD","A7E")||!eraseRecord("DICTIONARY","D1")
         ||!eraseRecord("SORTENTSTABLE","D4")||!eraseRecord("DICTIONARY","D2")
         ||!eraseRecord("XRECORD","D3"))return false;
+    // The output control retains MY_BLOCK's BLKREFS edge. Supply its target
+    // so export can qualify the same identity graph before remapping it.
+    auto objects=outputDoc.begin();
+    for(;objects!=outputDoc.end();++objects) {
+        const auto next=std::next(objects);
+        if(objects->code==0&&objects->value=="SECTION"&&next!=outputDoc.end()
+            &&next->code==2&&next->value=="OBJECTS")break;
+    }
+    if(objects==outputDoc.end())return false;
+    outputDoc.insert(objects,{{0,"SECTION"},{2,"ENTITIES"},{0,"INSERT"},{5,"E0"},{330,"1F"},
+        {100,"AcDbEntity"},{8,"0"},{100,"AcDbBlockReference"},{2,"MY_BLOCK"},
+        {10,"0"},{20,"0"},{30,"0"},{0,"ENDSEC"}});
     auto blockRecordTable=outputDoc.end();
     for(auto it=outputDoc.begin();it!=outputDoc.end();++it)
         if(it->code==0&&it->value=="TABLE"&&std::next(it)!=outputDoc.end()
@@ -445,6 +457,17 @@ bool legacyAttdefScopeTests(const std::filesystem::path& path) {
                 <<dictionary.hardOwner<<" clone="<<dictionary.cloning<<'\n';
             return false;
         }
+        const auto emittedBlock=std::find_if(outputData.blockRecords.begin(),outputData.blockRecords.end(),
+            [](const DRW_Block_Record& record){return record.name=="MY_BLOCK";});
+        if(!outputData.mBlock||emittedBlock==outputData.blockRecords.end()||emittedBlock->insertHandles.size()!=1u)return false;
+        const auto reference=emittedBlock->insertHandles.front();
+        const auto references=std::count_if(outputData.mBlock->ent.begin(),outputData.mBlock->ent.end(),
+            [reference](const DRW_Entity* entity) {
+                const auto* insert=dynamic_cast<const DRW_Insert*>(entity);
+                return insert&&insert->handle==reference&&insert->name=="MY_BLOCK"
+                    &&insert->parentHandle==DRW::DxfModelSpaceBlockRecordHandle;
+            });
+        if(!check(references==1,"selected XDICTIONARY output preserves the remapped INSERT reference"))return false;
         liveDictionary=std::find_if(data.dictionaries.begin(),data.dictionaries.end(),
             [](const DRW_Dictionary& value){return value.handle==0xD0u;});
         if(liveDictionary==data.dictionaries.end())return false;

@@ -186,9 +186,13 @@ bool equalAlignmentLockRoundTrip(const std::filesystem::path& path,bool binary,
             good=(hasDefinition?dxfW->writeAttdef(&definition,DRW::DxfModelSpaceBlockRecordHandle):dxfW->writeInsert(&parent))&&good;
         }
     } output(definition,parent);
+    constexpr std::int64_t dxfExplicitAlpha = 0x02000080;
+    constexpr int modeledExplicitAlpha = 0x03000080;
     const auto original=definition?snapshot(*definition):std::string{};
     const DRW_Attrib* attr=definition?static_cast<const DRW_Attrib*>(definition):parent->attlist.at(0).get();
-    if(!attr||!attr->mtext||!attr->lockPosition) {std::cerr<<"lock roundtrip input model missing\n";return false;}
+    if(!attr||!attr->mtext||!attr->lockPosition||attr->transparency!=modeledExplicitAlpha) {
+        std::cerr<<"lock roundtrip input model missing lock, MTEXT or explicit alpha\n";return false;
+    }
     const auto host=attr->secPoint,nested=attr->mtext->basePoint;const auto tag=attr->tag;
     dxfRW writer(path.string().c_str());output.dxfW=&writer;
     const bool wrote=writer.write(&output,DRW::AC1032,binary);
@@ -199,14 +203,19 @@ bool equalAlignmentLockRoundTrip(const std::filesystem::path& path,bool binary,
     }
     if(!definition&&(!parent->attlist.at(0)->lockPosition||parent->attlist.at(0)->tag!=tag
         ||parent->attlist.at(0)->secPoint.x!=host.x||parent->attlist.at(0)->mtext->basePoint.x!=nested.x))return false;
-    const auto wire=attdefWireTags(path,binary);DRW_RawDxfObject raw;unsigned locks=0u;
-    const auto selected=definition?"ATTDEF":"ATTRIB";bool active=false,done=false;
+    const auto wire=attdefWireTags(path,binary);DRW_RawDxfObject raw;unsigned locks=0u,hostAlphaFields=0u;
+    const auto selected=definition?"ATTDEF":"ATTRIB";bool active=false,done=false,embedded=false;
     for(const auto& field:wire) {
         if(field.code==0) {if(active){done=true;break;}active=field.text==selected;continue;}
         if(!active)continue;
         if(field.code==5)raw.handle=static_cast<std::uint32_t>(std::stoul(field.text,nullptr,16));
         if(field.code==330&&!raw.parentHandle)raw.parentHandle=static_cast<std::uint32_t>(std::stoul(field.text,nullptr,16));
         if(field.code==280){if(field.integer!=1)return false;++locks;}
+        if(field.code==101&&field.text=="Embedded Object")embedded=true;
+        if(field.code==440&&!embedded) {
+            if(field.kind!=AttdefWireTag::Integer||field.integer!=dxfExplicitAlpha)return false;
+            ++hostAlphaFields;
+        }
         if(field.kind==AttdefWireTag::Integer) {
             if(field.code==160)raw.groups.emplace_back(field.code,field.integer);
             else raw.groups.emplace_back(field.code,static_cast<std::int32_t>(field.integer));
@@ -215,9 +224,10 @@ bool equalAlignmentLockRoundTrip(const std::filesystem::path& path,bool binary,
     }
     raw.name=selected;raw.m_version=DRW::AC1032;
     const auto audited=dx_attdef_source::audit(raw,definition!=nullptr);
-    if(!done||locks!=1u||!audited.complete()||audited.spans.size()!=raw.groups.size()) {
+    if(!done||locks!=1u||hostAlphaFields!=1u||!audited.complete()||audited.spans.size()!=raw.groups.size()) {
         std::cerr<<"lock roundtrip audit done="<<done<<" locks="<<locks<<" reason="<<static_cast<int>(audited.reason)
-            <<" group="<<audited.rejectedGroup<<" spans="<<audited.spans.size()<<" groups="<<raw.groups.size()<<'\n';return false;
+            <<" host alpha fields="<<hostAlphaFields<<" group="<<audited.rejectedGroup
+            <<" spans="<<audited.spans.size()<<" groups="<<raw.groups.size()<<'\n';return false;
     }
     dx_iface reader;dx_data data;if(!reader.fileImport(path.string(),&data,false)||!data.mBlock)return false;
     for(const auto* entity:data.mBlock->ent) {
@@ -225,7 +235,7 @@ bool equalAlignmentLockRoundTrip(const std::filesystem::path& path,bool binary,
         if(definition)read=dynamic_cast<const DRW_Attdef*>(entity);
         else if(const auto* insert=dynamic_cast<const DRW_Insert*>(entity))
             if(insert->attlist.size()==1u)read=insert->attlist[0].get();
-        if(read&&read->tag==tag&&read->lockPosition&&read->mtext
+        if(read&&read->tag==tag&&read->lockPosition&&read->mtext&&read->transparency==modeledExplicitAlpha
             &&read->secPoint.x==host.x&&read->secPoint.y==host.y&&read->secPoint.z==host.z
             &&read->mtext->basePoint.x==nested.x&&read->mtext->basePoint.y==nested.y
             &&read->mtext->basePoint.z==nested.z)return true;

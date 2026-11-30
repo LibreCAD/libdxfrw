@@ -30,7 +30,8 @@ AttdefLedger attdefLedger(unsigned mode,bool legacyCount) {
         add(347,"123",scope,F::Common,R::Material,0x123u);add(348,"124",scope,F::Common,R::FullVisualStyle,0x124u);
         add(390,"125",scope,F::Common,R::PlotStyle,0x125u);add(62,"3",scope,F::Common);
         add(370,"35",scope,F::Common);add(48,"1.25",scope,F::Common);add(60,"0",scope,F::Common);
-        add(420,"1193046",scope,F::Common);add(430,"book$host",scope,F::Common);add(440,"1234",scope,F::Common);
+        add(420,"1193046",scope,F::Common);add(430,"book$host",scope,F::Common);
+        add(440,"33554560",scope,F::Common); // 0x02000080: explicit DXF alpha.
         add(67,"0",scope,F::Common);add(284,"2",scope,F::Common);
         add(legacyCount?92:160,"3",scope,F::Common);add(310,"0102",scope,F::Common);add(310,"A3",scope,F::Common);
     };

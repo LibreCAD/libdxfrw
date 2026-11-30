@@ -281,7 +281,7 @@ bool compoundDual280SourceTests(const std::filesystem::path& path) {
 bool compoundSourceProfileTests(const std::filesystem::path& path) {
     using A=DxIfaceTableSourceTestAccess;using namespace dx_attdef_source;
     if(!compoundDual280SourceTests(path))return false;
-    unsigned profiles=0u,complete=0u,revisions=0u,variants=0u,faults=0u,contexts=0u,scalarFaults=0u,spanFaults=0u;
+    unsigned profiles=0u,complete=0u,revisions=0u,variants=0u,faults=0u,modeledRefusals=0u,contexts=0u,scalarFaults=0u,spanFaults=0u;
     std::size_t spans=0u,comments=0u,originalSpans=0u;
     for(const std::string version:{"AC1021","AC1024","AC1027","AC1032"})for(unsigned encoding=0;encoding<3u;++encoding)for(unsigned form=0;form<7u;++form) {
         const auto f=compoundFixture(version,form);if(!write(path,f.document,encoding==2u,encoding==1u))return false;
@@ -341,7 +341,7 @@ bool compoundSourceProfileTests(const std::filesystem::path& path) {
             }
             ++variants;
         }
-        struct Fault {const char* id;int code;const char* value;const char* old;Reason reason;};
+        struct Fault {const char* id;int code;const char* value;const char* old;Reason reason;bool modeled=true;};
         const Fault cases[]{
             {"D1",90,"1",nullptr,Reason::UnknownField},{"D2",90,"1",nullptr,Reason::UnknownField},{"D3",90,"1",nullptr,Reason::UnknownField},
             {"D4",90,"1",nullptr,Reason::UnknownField},{"E1",90,"1",nullptr,Reason::UnknownField},{"E2",90,"1",nullptr,Reason::UnknownField},{"E3",90,"1",nullptr,Reason::UnknownField},
@@ -350,7 +350,7 @@ bool compoundSourceProfileTests(const std::filesystem::path& path) {
             {"D1",100,"AcDb3dPolyline","AcDb2dPolyline",Reason::Subclass},{"D2",100,"AcDb3dPolylineVertex","AcDb2dVertex",Reason::Subclass},
             {"E1",100,"VendorReference","AcDbBlockReference",Reason::Subclass},{"D1",10,"0.25","0",Reason::InvalidValue},
             {"D1",75,"7",nullptr,Reason::InvalidValue},{"E1",70,"0",nullptr,Reason::InvalidValue},{"E2",3,"host prompt",nullptr,Reason::UnknownField},
-            {"E2",100,"AcDbXrecord","AcDbAttribute",Reason::UnmodeledSecondary},{"E2",280,"0",nullptr,Reason::AmbiguousVersion},
+            {"E2",100,"AcDbXrecord","AcDbAttribute",Reason::UnmodeledSecondary,false},{"E2",280,"0",nullptr,Reason::AmbiguousVersion},
             {"E2",71,"4",nullptr,Reason::UnknownField},{"E2",71,"2",nullptr,Reason::InvalidValue}
         };
         for(const auto& fault:cases) {
@@ -362,12 +362,20 @@ bool compoundSourceProfileTests(const std::filesystem::path& path) {
             }else compoundAppend(f.document,fault.id,{{fault.code,fault.value}});
             if(!write(path,f.document,binary))return false;dx_data data;
             const auto dispatch=fault.id[0]=='D'?2u:3u,unrelated=dispatch==2u?3u:2u;
-            if(!check(reader.fileImport(path.string(),&data,false)&&A::compoundMatched(data,dispatch)&&!A::compoundFailed(data)
-                &&!A::compoundSourceMatched(data,dispatch)&&A::compoundSourceMatched(data,unrelated),"physical field gaps refuse source completeness, not compatible modeled import")) {
-                std::cerr<<"compound wire fault="<<fault.id<<" code="<<fault.code<<" value="<<fault.value<<'\n';return false;
+            const bool imported=reader.fileImport(path.string(),&data,false);
+            if(fault.modeled) {
+                if(!check(imported&&A::compoundMatched(data,dispatch)&&!A::compoundFailed(data)
+                    &&!A::compoundSourceMatched(data,dispatch)&&A::compoundSourceMatched(data,unrelated),"physical field gaps refuse source completeness, not compatible modeled import")) {
+                    std::cerr<<"compound wire fault="<<fault.id<<" code="<<fault.code<<" value="<<fault.value<<'\n';return false;
+                }
+                bool reason=false;for(const auto& p:A::compoundBody(data,dispatch)->profiles)if(p.reason==fault.reason)reason=true;
+                if(!check(reason,"physical refusal has the exact expected reason"))return false;
+            } else {
+                // The Xrecord subclass must follow the modeled attribute.
+                if(!check(!imported&&!data.dxfReadOutcome.operationSucceeded&&reader.depth==0u
+                    &&!A::compoundSourceMatched(data,dispatch),"orphan attribute Xrecord refuses modeled import"))return false;
+                ++modeledRefusals;
             }
-            bool reason=false;for(const auto& p:A::compoundBody(data,dispatch)->profiles)if(p.reason==fault.reason)reason=true;
-            if(!check(reason,"physical refusal has the exact expected reason"))return false;
             auto fixed=compoundFixture("AC1032",0u);if(!write(path,fixed.document,binary))return false;
             dx_data retry;if(!reader.fileImport(path.string(),&retry,false)||!A::compoundSourceMatched(retry,dispatch))return false;++faults;
         }
@@ -403,8 +411,9 @@ bool compoundSourceProfileTests(const std::filesystem::path& path) {
     }
     std::cout<<"Compound physical profiles="<<profiles<<"; complete bodies="<<complete<<"; revision refusals="<<revisions
         <<"; independent original scalar spans="<<originalSpans<<"; complete profile scalar spans="<<spans<<"; ignored comments="<<comments
-        <<"; positive variants="<<variants<<"; wire faults/retries="<<faults<<"; stale/copied contexts="<<contexts<<"; forged scalar types="<<scalarFaults
+        <<"; positive variants="<<variants<<"; wire faults/retries="<<faults<<"; modeled refusals="<<modeledRefusals
+        <<"; stale/copied contexts="<<contexts<<"; forged scalar types="<<scalarFaults
         <<"; corrupt physical spans="<<spanFaults<<'\n';
-    return profiles==84u&&complete==150u&&revisions==18u&&variants==20u&&faults==46u&&contexts==4u&&scalarFaults==10u&&spanFaults==10u
+    return profiles==84u&&complete==150u&&revisions==18u&&variants==20u&&faults==46u&&modeledRefusals==2u&&contexts==4u&&scalarFaults==10u&&spanFaults==10u
         &&originalSpans==23592u&&spans==12216u&&comments==416u;
 }
