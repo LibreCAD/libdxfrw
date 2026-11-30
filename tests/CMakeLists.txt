@@ -758,6 +758,7 @@ target_link_libraries(libdxfrw_dwg_physical_source_file_retry PRIVATE dxfrw)
 
 add_executable(libdxfrw_dwg_ac1024_layer_binding_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_layer_binding_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_layer_binding_allocator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_consumer.cpp
     ${_libdxfrw_test_adapter_source})
 target_compile_features(libdxfrw_dwg_ac1024_layer_binding_tests PRIVATE cxx_std_17)

@@ -24,24 +24,12 @@
 #include <stdexcept>
 #include <utility>
 
-namespace {
-long captureAllocationCountdown = -1;
-bool captureAllocationFailed = false;
+namespace lc_layer_binding_fault {
+extern long captureAllocationCountdown;
+extern bool captureAllocationFailed;
 }
-void* operator new(std::size_t size) {
-    if (captureAllocationCountdown >= 0 && captureAllocationCountdown-- == 0) {
-        captureAllocationCountdown = -1;
-        captureAllocationFailed = true;
-        throw std::bad_alloc();
-    }
-    if (void* p = std::malloc(size == 0u ? 1u : size)) return p;
-    throw std::bad_alloc();
-}
-void* operator new[](std::size_t size) { return ::operator new(size); }
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete[](void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
-void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+using lc_layer_binding_fault::captureAllocationCountdown;
+using lc_layer_binding_fault::captureAllocationFailed;
 
 class DwgWriteFailureTestAccess {
 public:
@@ -432,8 +420,8 @@ public:
                     && layer.name == (incompatible == 4 ? "bad:name" : "0")
                     && layer.materialHandle.ref == (incompatible == 5 ? (global_ ^ 1u) : global_)
                     && layer.unknownHandle.ref == (incompatible == 6 ? 0xB201u : 0u)
-                    && layer.unknownHandle.code == (incompatible == 7 ? DRW::DwgHardPointer : 0u)
-                    && layer.unknownHandle.rawCode == (incompatible == 8 ? DRW::DwgHardPointer : 0u);
+                    && layer.unknownHandle.code == (incompatible == 7 ? static_cast<unsigned>(DRW::DwgHardPointer) : 0u)
+                    && layer.unknownHandle.rawCode == (incompatible == 8 ? static_cast<unsigned>(DRW::DwgHardPointer) : 0u);
             if (!layerZeroAdded) return;
             if (extraLayers_ < 0) { added = true; return; }
             layer.handle = 0u;
