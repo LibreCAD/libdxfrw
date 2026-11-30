@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-29",
+  "consumerCommit": "47fc83f38f43cb146c8cba28560ff4e9e865aa2b",
+  "scope": "Generated planar single-line TEXT generation 0/2/4/6 in LibreCAD",
+  "authority": "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-62E5383D-8A14-47B4-BFC4-35824CAE8363.htm",
+  "change": "Reflect transient glyphs in local X and/or Y after alignment and scale, before rotation and translation. FIT/ALIGNED use the midpoint of their anchors. Draft proxy endpoints use the same reflection; their unreflected FIT/ALIGNED baseline now starts at the first anchor. The out-of-line generation setter rebuilds updated text and preserves NoUpdate deferral.",
+  "cleanSystemBuild": {
+    "source": "git archive of LibreCAD a0b29653 with exactly the four committed TEXT files overlaid; later unrelated LEADER/filter commits in the final parent were not part of the clean source",
+    "scratchCMakeAdjustment": "Add the existing text_bidi_regression_tests.cpp and lc_property_copy_tests.cpp units and generated-UI include path to the existing system-codec test executable; production CMake is unchanged.",
+    "configure": "cmake -S /private/tmp/c0-text-clean-source -B /private/tmp/c0-text-clean-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' -DCMAKE_PREFIX_PATH='/private/tmp/lc-facet-codec-install-20261129;/opt/homebrew/opt/qt' -DLIBRECAD_USE_SYSTEM_LIBDXFRW=ON -DLIBRECAD_BUILD_SYSTEM_CODEC_TESTS=ON -DLIBRECAD_ENABLE_OPENTYPE=OFF -DLIBRECAD_REGISTER_FULL_TESTS=OFF -DLIBRECAD_REGISTER_INTEGRATION_TESTS=OFF -DLIBRECAD_REGISTER_FORMAT_TESTS=OFF -DLIBRECAD_REGISTER_CROSS_READ_SMOKE=OFF -DLIBRECAD_REGISTER_SYSTEM_GUI_TESTS=OFF -DLIBRECAD_REGISTER_TEXT_FOUNDATION_TESTS=OFF",
+    "build": "cmake --build /private/tmp/c0-text-clean-build --target librecad_system_codec_tests -j 6",
+    "run": "QT_QPA_PLATFORM=offscreen /private/tmp/c0-text-clean-build/librecad_system_codec_tests '[text][generation]'",
+    "result": "1,235 assertions passed in 6 cases, including real offscreen property-widget deferred edit and undo/redo",
+    "configureLogSha256": "662b68ebeea6cd6ad10eb024d422e1c30a757fc3f07c806283e0deb7c5aa6496",
+    "buildLogSha256": "9aaba33da255d22cc695e12acdcf8256fefc95a114b9ddae52f222f1756fb5a6",
+    "testLog": "/private/tmp/c0-text-clean-test.log",
+    "testLogSha256": "654944b3abf1b8f7c618a2c80e420754f99c84f2806af1ba2a5082b8829c933a",
+    "headlessGuard": "LIBRECAD_TEST_TEXT_HEADLESS=1 with the widget-only selector intentionally skips when QCoreApplication already exists; the separately reported offscreen widget test executed.",
+    "headlessLogSha256": "948b0082223d30dc2249f23fb016d6ee9f2967d814388358c3ce4d608d7cb8c3"
+  },
+  "incremental": {
+    "bundled": "1,220 assertions in 6 cases passed before the final 15 deferred-update and FIT baseline assertions were added; those final assertions are included in the clean system run.",
+    "bundledLogSha256": "64eeaf1c8eb4773f752e7fa876d282933454d5b123d002872f9cf9e8a0e7af3d",
+    "currentSystem": "The final geometry selector passed 1,191 assertions in three cases and the offscreen property selector passed 17; these were freshly compiled test units linked to the current incremental system archive.",
+    "geometryLogSha256": "13666bb255344d4a03cc4aa1635086bcd45de3066560485674ada91d616bb9da",
+    "propertyLogSha256": "8b37ad299bab5be629d43f735cfb9ca53bf31ecf2b50ffe5fb3d5bb5a380f136"
+  },
+  "peerAndPrototype": "A scratch oracle transcribed the ezdxf 1.4.5 drawing/text.py alignment and anchor convention: 120 generated glyph-origin and 240 draft-endpoint comparisons passed. The drawing module itself was not executed because its Pillow dependency was unavailable. Real LibreCAD QImage draft/full comparisons, selection and repeated double-mirror probes also passed for one generated font/string. These are not native CAD rendering evidence.",
+  "limits": "Planar local geometry only. Native MIRRTEXT and single-mirror policy, arbitrary OCS/extrusion, style-level flags, more fonts and operations, and platform-specific rendering remain unqualified. Already-built clients that inlined the former setter may retain its old behavior; no old-binary ABI behavior is claimed. No external drawing fixture was committed."
+}
