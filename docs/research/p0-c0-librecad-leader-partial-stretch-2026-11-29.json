@@ -1,0 +1,29 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-librecad-leader-partial-stretch-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_CONSUMER_FIX",
+  "supportClaimEffect": "none",
+  "consumerCommit": "7dffd522abfa9abc1c11f8d5f145c67ffacb925f",
+  "authority": ["https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-Core/files/GUID-F000A502-D39E-4D31-A8E2-4A626473FB72.htm", "https://help.autodesk.com/cloudhelp/2018/ENU/AutoCAD-DXF/files/GUID-396B2369-F89F-47D7-8223-8B7FB794F9F3.htm", "https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm"],
+  "problem": "A LEADER stretch tested the invalid inherited getStartpoint for every vertex, leaving a selected middle vertex unmoved. It also did not apply the existing XDATA stretch handling.",
+  "change": "Apply the existing XDATA stretch helper once per action, then test and move each selected leader vertex. The helper independently stretches world-space XDATA positions inside the selection, including when no leader vertex lies inside.",
+  "baseline": {
+    "result": "Both providers imported generated AC1015 LEADER vertices (1,1), (5,1), (10,1); partial stretch selecting the middle point left it at (5,1).",
+    "systemLog": "/private/tmp/leader-stretch-probe/system.log",
+    "systemSha256": "810d7bab3c4e78346f64cc48cb294b6e27239278f5d6146da093272b31b978d4",
+    "bundledLog": "/private/tmp/leader-stretch-probe/bundled.log",
+    "bundledSha256": "81fe651ae38ef9a0a3ce5fd0cfa1f1cd3197df3c204b722223dc036df20688fb"
+  },
+  "validation": {
+    "system": {"test": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests 'LEADER stretch moves selected vertices and XDATA positions' --reporter compact", "log": "/private/tmp/leader-stretch-probe/system-final4.log", "sha256": "9f9bfcb1082c4627aa058839be22ab361f472eb4d39c2280f18bd09698395b8a", "result": "187 assertions passed"},
+    "bundled": {"test": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests 'LEADER stretch moves selected vertices and XDATA positions' --reporter compact", "log": "/private/tmp/leader-stretch-probe/bundled-final4.log", "sha256": "19852a644b183c2ca0813fd64592dadb082d4292eafba5eb66f0ceab2ead4019", "result": "187 assertions passed"},
+    "coverage": "Generated ASCII DXF exercises the real stretch modification, reversed selection, partial/all/no vertex selections, inside/outside 1011 positions, unchanged 1010/1012/1013/1041, zero offset, clone/undo/redo and save/reopen. No-vertex XDATA-only output uses a fresh filter due to the independent filter-reuse issue below.",
+    "peer": {"reader": "ezdxf 1.4.5", "result": "A separate generated system-provider output reads as vertices (1,1), (5,3), (10,1).", "log": "/private/tmp/leader-stretch-probe/peer.log", "sha256": "d87691850da5fd83af52f30010fc3043abeba0b7cc216b71a12d33eacc7ce513"},
+    "fixtureFilesAdded": 0
+  },
+  "openItems": [
+    "Same RS_FilterDXFRW instance: import and export graphic A containing a LEADER, import the same source into distinct graphic B and export B fails during BLOCK_RECORD planning, preserving the sentinel; a fresh filter exports B. Scratch repro /private/tmp/leader-stretch-probe/reuse.cpp SHA 9c8c78623df76f937a8e3e166578da8b217f5f1e3d8b35c909ae83f812aa5f5a; log /private/tmp/leader-stretch-probe/reuse.log SHA c3e7fee16c5bc47f41f64a6451d1350452ee3021a89a752a631ffbd36ecd3a90. Root cause remains under investigation.",
+    "LEADER move, scale, rotation and mirror XDATA behavior; splined/annotated leader fidelity; native application interaction/rendering; binary DXF and broader DWG profiles remain separately unqualified."
+  ]
+}
