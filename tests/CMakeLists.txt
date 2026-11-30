@@ -7820,3 +7820,11 @@ foreach(_dxf_hex_standard IN ITEMS 14 17)
     set_tests_properties(libdxfrw_dxf_hex_cxx${_dxf_hex_standard} PROPERTIES
         LABELS "fast;dxf;numeric;compatibility" TIMEOUT 15)
 endforeach()
+
+# Source-only provenance checks; these require no drawing fixtures.
+add_test(NAME libdxfrw_parity_extra_sources
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/parity_extra_sources_tests.py)
+add_test(NAME libdxfrw_parity_source_file_triage
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/parity_source_file_triage_tests.py)
+set_tests_properties(libdxfrw_parity_extra_sources libdxfrw_parity_source_file_triage PROPERTIES
+    LABELS "fast;provenance;source" TIMEOUT 45)

@@ -1,7 +1,6 @@
 {
   "allowedPaths": [
     "CMakeLists.txt",
-    "src/intern/dxfcode.h",
     "cmake/",
     "dwg2dxf/",
     "tests/",
@@ -271,5 +270,39 @@
     }
   ],
   "purpose": "Standalone build, packaging, CLI, and compatibility adaptations required around the pinned LibreCAD source snapshot.",
-  "schema": 1
+  "schema": 1,
+  "standaloneOnly": [
+    {
+      "blob": "133932e797a5cd7a2336de775860d4a13ae4c1e3",
+      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxf_hex.h",
+      "sha256": "1b9654cc55297641b55eaf8b301d399ef2bfb0d6610adfbea6e24cb1e39aaa44"
+    },
+    {
+      "blob": "bcf051be51dab5183b4932cc62908a389036e266",
+      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfnumber.h",
+      "sha256": "e26c95a2c658fae5e1cb7d5184abfa2e901a4162ab2cfdcbf4afe34f23003b80"
+    },
+    {
+      "blob": "8e3415d6cd67cfbfca773bbebb490802a2fcae6d",
+      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfvalue.h",
+      "sha256": "ef3ac87ae7b35e79d205a903228952ea82de08c74c58a781457b208eaf4a8208"
+    },
+    {
+      "blob": "1f6959013d7f3e8b8382abd3db7ff1da0e990d7d",
+      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfcode.h",
+      "sha256": "8aa76f24875757f84e7e89a3107e0f6a026608dc7058968b548e436db43b477c"
+    }
+  ]
 }

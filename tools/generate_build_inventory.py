@@ -25,6 +25,7 @@ MANAGED = {
     "libdxfrw-autotools.pc.in", "docs/SOURCE_RELEASE.md",
 }
 RESEARCH_INPUTS = {
+    "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
     "docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json",
     "docs/research/visualstyle-slot-map-readiness-2026-10-15.json",
     "docs/research/visualstyle-slot-evidence-grades-2026-10-16.json",

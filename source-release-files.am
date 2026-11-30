@@ -177,6 +177,7 @@ EXTRA_DIST = \
     docs/patches/librecad3-p8-underlay-import-loss-2026-11-16.patch \
     docs/patches/librecad3-p8-unrepresentable-layer-width-2026-11-16.patch \
     docs/patches/librecad3-p8-wipeout-import-loss-2026-11-16.patch \
+    docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json \
     docs/research/p6-ac1012-oda-root-case-pair-2026-11-25.json \
     docs/research/visualstyle-slot-evidence-grades-2026-10-16.json \
     docs/research/visualstyle-slot-map-readiness-2026-10-15.json \
@@ -942,6 +943,7 @@ EXTRA_DIST = \
     tests/p4_advmaterial_writer_controls.h \
     tests/p4_layerstates_real_writer_controls.h \
     tests/p4_layout_output_controls.h \
+    tests/parity_extra_sources_tests.py \
     tests/parity_source_file_triage_tests.py \
     tests/partial_viewing_index_objects_allocation_tests.cpp \
     tests/persistent_manager_test_helpers.h \
@@ -1254,6 +1256,7 @@ EXTRA_DIST = \
     tools/mutate_r2004_header_suffix_probe.py \
     tools/normalize_drawing_result.py \
     tools/normalize_oracle.py \
+    tools/parity_extra_sources.py \
     tools/prepare_modern_header_differential.py \
     tools/prepare_modern_material_diagnostic.py \
     tools/prepare_polyline_cross_membership_scratch.py \

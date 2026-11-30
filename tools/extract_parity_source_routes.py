@@ -23,6 +23,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
 
+if __package__:
+    from .parity_extra_sources import (git_blob, git_source_verifier, is_reviewable_source,
+        read_worktree_evidence, reject_index_links, validate_extra_sources)
+else:
+    from parity_extra_sources import (git_blob, git_source_verifier, is_reviewable_source,
+        read_worktree_evidence, reject_index_links, validate_extra_sources)
+
 
 SCHEMA = 1
 PARSER_SCHEMA = 9
@@ -2672,13 +2679,24 @@ def content_tree_sha256(files: dict[str, SourceFile]) -> str:
 
 def load_standalone_tree(root: Path, target_paths: set[str]) -> SourceTree:
     source_root = root / "src"
+    try:
+        reject_index_links(root)
+    except ValueError as exc:
+        raise RouteError(str(exc)) from exc
+    if source_root.is_symlink():
+        raise RouteError("standalone source root is a symlink")
     files: dict[str, SourceFile] = {}
     for path in sorted(source_root.rglob("*")):
         if path.is_symlink():
             raise RouteError("standalone source tree contains a symlink: %s" % path.relative_to(root))
-        if not path.is_file() or path.suffix not in {".cpp", ".h"}:
+        if not path.is_file():
             continue
         relative = path.relative_to(root).as_posix()
+        try:
+            if not is_reviewable_source(relative):
+                continue
+        except ValueError as exc:
+            raise RouteError(str(exc)) from exc
         content = path.read_bytes()
         if b"\0" in content:
             raise RouteError("standalone source contains a NUL byte: %s" % relative)
@@ -2696,7 +2714,20 @@ def load_standalone_tree(root: Path, target_paths: set[str]) -> SourceTree:
             "standalone source-path closure omits target paths: %s" % target_only
         )
     allowed = allowed_source_extras(root)
-    unexplained = [path for path in standalone_only if not is_allowed_extra(path, allowed)]
+    allowlist = read_json(root / "metadata/adaptation-allowlist.json")
+    lock = read_json(root / "metadata/libdxfrw-target-lock.json")
+    source_info = {path: {"mode": value.mode or "", "blob": git_blob(value.text.encode("utf-8")),
+                          "sha256": value.sha256} for path, value in files.items()}
+    try:
+        reviewed = validate_extra_sources(
+            allowlist, target_paths, source_info,
+            lambda path: read_worktree_evidence(root, path),
+            lock["libreCAD"]["commit"], lock["manifest"]["sha256"],
+            git_source_verifier(root, "HEAD"))
+    except (OSError, ValueError, KeyError) as exc:
+        raise RouteError("standalone-only disposition: %s" % exc) from exc
+    unexplained = [path for path in standalone_only
+                   if path not in reviewed and not is_allowed_extra(path, allowed)]
     if unexplained:
         raise RouteError("standalone source extras lack an adaptation allowlist entry: %s" % unexplained)
     return SourceTree(

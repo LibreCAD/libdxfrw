@@ -73,7 +73,7 @@ class TriageTest(unittest.TestCase):
             "manifest": {"entries": len(base), "path": "metadata/libdxfrw-target-source-manifest.txt",
                          "sha256": hashlib.sha256(manifest_data).hexdigest()}}).encode())
         self.put("metadata/adaptation-allowlist.json", json.dumps({
-            "schema": 1, "allowedPaths": ["src/intern/approved.h"], "entries": [
+            "schema": 1, "allowedPaths": [], "entries": [
                 {"path": "src/intern/dwg_material_wire.h", "targetBlob": self.oid(base["src/intern/dwg_material_wire.h"]),
                  "adaptedSha256": hashlib.sha256(changed["src/intern/dwg_material_wire.h"]).hexdigest(), "reason": "reviewed material adaptation"},
                 {"path": "src/intern/dwgbuffer.cpp", "targetBlob": self.oid(base["src/intern/dwgbuffer.cpp"]),
@@ -98,12 +98,12 @@ class TriageTest(unittest.TestCase):
         self.assertEqual(rows["src/intern/dwg_material_wire.h"]["status"], "changed_matching_adaptation")
         self.assertEqual(rows["src/intern/dwgbuffer.cpp"]["status"], "changed_stale_adaptation")
         self.assertEqual(rows["src/intern/deleted.h"]["status"], "target_missing_from_candidate")
-        self.assertEqual(rows["src/intern/approved.h"]["status"], "extra_allowlisted")
+        self.assertEqual(rows["src/intern/approved.h"]["status"], "extra_unreviewed")
         self.assertEqual(rows["src/intern/dxf_table_helper.h"]["status"], "extra_unreviewed")
         self.assertIn("tables-and-fields", rows["src/intern/dxf_table_helper.h"]["familyHints"])
         self.assertEqual(rows["src/intern/mystery.h"]["familyHints"], ["unclassified"])
         self.assertNotIn("src/intern/untracked_material.h", rows)
-        self.assertEqual(value["counts"]["issueRows"], 5)
+        self.assertEqual(value["counts"]["issueRows"], 6)
 
     def test_lock_mismatch_fails_closed(self):
         self.seed()
@@ -152,6 +152,82 @@ class TriageTest(unittest.TestCase):
         self.assertTrue(rows["src/intern/unchanged.h"]["orphanAdaptation"])
         self.assertEqual(rows["src/intern/missing_adaptation.cpp"]["status"], "orphan_adaptation_only")
         self.assertEqual(value["counts"]["orphanAdaptationPaths"], 2)
+
+    def add_reviewed_extra(self):
+        proof = self.seed()
+        path = "src/intern/dxf_table_helper.h"
+        data = (self.repo / path).read_bytes()
+        manifest = (self.repo / "metadata/libdxfrw-target-source-manifest.txt").read_bytes()
+        family = "bounded transport"
+        evidence_path = "docs/research/review.json"
+        entry = {"path": path, "mode": "100644", "blob": self.oid(data),
+                 "sha256": hashlib.sha256(data).hexdigest(), "family": family,
+                 "evidence": evidence_path}
+        evidence = {"schema": 1, "kind": "parity-source-family-review",
+                    "candidateCommit": proof, "targetCommit": "f" * 40,
+                    "targetManifestSha256": hashlib.sha256(manifest).hexdigest(), "family": family,
+                    "standaloneExtras": [{"path": path, "candidateMode": "100644",
+                        "candidateBlob": entry["blob"], "candidateSha256": entry["sha256"],
+                        "lockedTargetBlob": None, "classification": "bounded helper"}]}
+        allowlist_path = self.repo / "metadata/adaptation-allowlist.json"
+        allowlist = json.loads(allowlist_path.read_text())
+        allowlist["standaloneOnly"] = [entry]
+        allowlist_path.write_text(json.dumps(allowlist))
+        self.put(evidence_path, json.dumps(evidence).encode())
+        return path, evidence_path, self.commit()
+
+    def test_reviewed_extra_is_bound_to_committed_source_and_ancestor(self):
+        path, evidence, commit = self.add_reviewed_extra()
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        rows = {row["path"]: row for row in json.loads(result.stdout)["entries"]}
+        self.assertEqual(rows[path]["status"], "extra_reviewed")
+        self.put(path, b"dirty source not considered\n")
+        self.put(evidence, b"dirty evidence not considered\n")
+        self.assertEqual(result.stdout, self.invoke().stdout)
+        run(self.repo, "checkout", "--", evidence)
+        self.commit()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"source mode or digest changed", result.stderr)
+
+    def test_reviewed_extra_rejects_committed_mode_change(self):
+        path, _, _ = self.add_reviewed_extra()
+        run(self.repo, "update-index", "--chmod=+x", path)
+        run(self.repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "-c", "commit.gpgsign=false", "commit", "-qm", "mode changed")
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"source mode or digest changed", result.stderr)
+
+    def test_committed_source_symlink_without_suffix_is_rejected(self):
+        self.seed()
+        link = self.repo / "src/intern/link"
+        try:
+            link.symlink_to("../intern", target_is_directory=True)
+        except OSError as exc:
+            self.skipTest("symlink unavailable: " + str(exc))
+        self.commit()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"unsupported source file type", result.stderr)
+
+    def test_committed_unknown_source_extension_is_rejected(self):
+        self.seed()
+        self.put("src/intern/unclassified.c", b"int unreviewed;\n")
+        self.commit()
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"unsupported source-tree file", result.stderr)
+
+    def test_committed_gitlink_without_suffix_is_rejected(self):
+        proof = self.seed()
+        run(self.repo, "update-index", "--add", "--cacheinfo", "160000," + proof + ",src/vendor")
+        run(self.repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "-c", "commit.gpgsign=false", "commit", "-qm", "gitlink")
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"unsupported source file type", result.stderr)
 
     def test_mode_change_is_not_silently_ignored(self):
         self.seed()

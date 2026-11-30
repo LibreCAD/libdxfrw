@@ -15,6 +15,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from parity_extra_sources import git_source_verifier, is_reviewable_source, validate_extra_sources
+
 
 # Ordered rules may overlap deliberately: a TABLE-owned XRECORD needs review
 # under both families. Substrings are only a starting point for a reviewer.
@@ -78,10 +81,10 @@ def source_tree(root, commit):
             path = raw_path.decode("utf-8")
         except (ValueError, UnicodeDecodeError) as exc:
             raise ValueError("invalid Git source tree record") from exc
-        if not path.endswith((".h", ".cpp")):
-            continue
         if kind != "blob" or mode not in ("100644", "100755"):
             raise ValueError("unsupported source file type: " + path)
+        if not is_reviewable_source(path):
+            continue
         if path in files:
             raise ValueError("duplicate source file: " + path)
         files[path] = {"mode": mode, "blob": blob}
@@ -200,7 +203,28 @@ def report(root, revision):
     changed = [path for path in candidate.keys() & targets.keys()
                if candidate[path]["blob"] != targets[path]["blob"]]
     changed = set(changed)
-    hashes = blob_sha256(root, [candidate[path]["blob"] for path in changed])
+    reviewed_records = allowlist.get("standaloneOnly", [])
+    reviewed_paths = {item.get("path") for item in reviewed_records
+                      if isinstance(item, dict) and isinstance(item.get("path"), str)} if isinstance(reviewed_records, list) else set()
+    hashes = blob_sha256(root, [candidate[path]["blob"] for path in changed | (reviewed_paths & candidate.keys())])
+    source_info = {path: {"mode": candidate[path]["mode"], "blob": candidate[path]["blob"],
+                          "sha256": hashes[candidate[path]["blob"]]}
+                   for path in reviewed_paths & candidate.keys()}
+
+    def read_committed_evidence(path):
+        tree = run_git(root, "ls-tree", "-z", commit, "--", path).split(b"\0")
+        rows = [row for row in tree if row]
+        if len(rows) != 1:
+            raise ValueError("standalone-only evidence is missing: " + path)
+        metadata, found_path = rows[0].split(b"\t", 1)
+        mode, kind, _ = metadata.decode("ascii").split(" ")
+        if mode not in ("100644", "100755") or kind != "blob" or found_path.decode("utf-8") != path:
+            raise ValueError("standalone-only evidence is not a regular file: " + path)
+        return committed(root, commit, path)
+
+    reviewed = validate_extra_sources(
+        allowlist, set(targets), source_info, read_committed_evidence,
+        target_commit, lock["manifest"]["sha256"], git_source_verifier(root, commit))
     orphan_adaptations = sorted(path for path, entry in adapted.items()
         if path.startswith("src/") and ("targetBlob" in entry or "adaptedSha256" in entry)
         and path not in changed)
@@ -214,7 +238,8 @@ def report(root, revision):
         elif source is None:
             status = "target_missing_from_candidate"
         elif target is None:
-            status = "extra_allowlisted" if allowed(path, allowed_paths) else "extra_unreviewed"
+            status = ("extra_reviewed" if path in reviewed else
+                      "extra_allowlisted" if allowed(path, allowed_paths) else "extra_unreviewed")
         elif source["blob"] == target["blob"]:
             status = "unchanged"
         elif entry is None:
