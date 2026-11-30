@@ -1838,6 +1838,14 @@ bool dwgWriter15::hasClosedAc1018TableBlockGraph(
                 return false;
         }
     }
+    for (const DRW_TableRow& row : table.m_content.m_rows) {
+        for (const DRW_TableCell& cell : row.m_cells) {
+            if ((cell.m_overrideFlags & 0x10u) != 0u
+                && styleTargetKind(cell.m_textStyleOverrideHandle)
+                    == StyleTargetKind::Shape)
+                return false;
+        }
+    }
 
     const auto equalsAsciiNoCase = [](const std::string& value,
                                      const std::string& expected) {

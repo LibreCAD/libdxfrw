@@ -13699,6 +13699,34 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
                 return valid && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
             };
             const bool rowStyleKindsCorrect = checkRowStyleKinds();
+            const auto checkCellStyleKinds = [&]() {
+                DRW_TableCell& cell = table.m_content.m_rows.front().m_cells.front();
+                const auto flags = cell.m_overrideFlags;
+                const auto handle = cell.m_textStyleOverrideHandle;
+                cell.m_overrideFlags |= 0x10u;
+                cell.m_textStyleOverrideHandle = shapeStyleHandle;
+                const bool shapeRefused =
+                    !tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                cell.m_textStyleOverrideHandle = textStyleHandle;
+                const bool textAccepted =
+                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                cell.m_textStyleOverrideHandle = 0xEAAAu;
+                const bool unknownAccepted =
+                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                cell.m_overrideFlags &= ~0x10u;
+                cell.m_textStyleOverrideHandle = shapeStyleHandle;
+                const bool unselectedNotClassified =
+                    tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+                cell.m_overrideFlags = flags;
+                cell.m_textStyleOverrideHandle = handle;
+                t.expect(shapeRefused && textAccepted && unknownAccepted
+                         && unselectedNotClassified,
+                         "TABLE cell graph classifies only selected known shape STYLE targets");
+                return shapeRefused && textAccepted && unknownAccepted
+                    && unselectedNotClassified
+                    && tableFacadeWriter->hasClosedAc1018TableBlockGraph(table);
+            };
+            const bool cellStyleKindsCorrect = checkCellStyleKinds();
             const bool unresolvedTableRowTextStyle =
                 unresolvedTableRowTextStyleRefused();
             const bool savedHasAcDbColor = table.hasDwgAcDbColorHandle();
@@ -13744,7 +13772,7 @@ void testR2007TableCellTypeReaderVectors(TestContext& t) {
             table.plotStyle = savedPlotStyle;
             if (!geometryWritten || !graphScopeClosed
                 || closedTableGraph != expectedTableGraphClosure
-                || !rowStyleKindsCorrect
+                || !rowStyleKindsCorrect || !cellStyleKindsCorrect
                 || !unresolvedTableRowTextStyle
                 || !danglingAcDbColorRefused
                 || !mismatchedLayerRefused || !unresolvedLinetypeRefused

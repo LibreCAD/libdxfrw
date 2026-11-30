@@ -42417,6 +42417,12 @@ public:
             rowStyleKindMode == 1 ? shape.handle : text.handle;
         // The current AC1018 TABLE encoder permits retained handles only.
         table.m_tableRowTextStyleNames[0].clear();
+        if (cellStyleKindMode != 0) {
+            DRW_TableCell& cell = table.m_content.m_rows[1].m_cells[1];
+            cell.m_overrideFlags |= 0x10u;
+            cell.m_textStyleOverrideHandle =
+                cellStyleKindMode == 1 ? shape.handle : text.handle;
+        }
     }
     void writeVports() override {}
     void writeDimstyles() override {}
@@ -42524,6 +42530,7 @@ public:
     DRW_Table table;
     bool ready {false};
     int rowStyleKindMode {0}; // 0: existing profile; 1: shape; 2: text
+    int cellStyleKindMode {0}; // 0: absent; 1: shape; 2: text
 
     void setOmitTableStyleRoot(bool omit) noexcept {
         m_omitTableStyleRoot = omit;
@@ -42791,8 +42798,22 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
                           << producer.table.handle << '\n';
                 return false;
             }
-            // The ordinary successful write below retries this same facade.
             producer.rowStyleKindMode = 2;
+            producer.cellStyleKindMode = 1;
+            const bool cellRefused =
+                !output.write(&producer, DRW::AC1018, true)
+                && output.getLastDiagnostic().code == "dwg-table-graph-closure";
+            std::ifstream cellStream(path, std::ios::binary);
+            const std::string cellPreserved((std::istreambuf_iterator<char>(cellStream)),
+                                            std::istreambuf_iterator<char>());
+            if (!cellRefused || cellPreserved != sentinel
+                || producer.table.blockRecH.ref != 0u
+                || producer.table.handle != 0xA720u) {
+                std::cerr << "TABLE cell shape STYLE refusal was not atomic\n";
+                return false;
+            }
+            // The ordinary successful write below retries this same facade.
+            producer.cellStyleKindMode = 2;
         }
     }
     if (emitExtension) {
@@ -43010,6 +43031,12 @@ bool testTableStyleNodWholeFileRoundTrip(const char* retainedOutput = nullptr,
             });
         if (matches != 1 || table->m_tableRowTextStyleHandles[0] == 0u)
             return false;
+        if (producer.cellStyleKindMode == 2) {
+            const auto& cell = table->m_content.m_rows[1].m_cells[1];
+            if ((cell.m_overrideFlags & 0x10u) == 0u
+                || cell.m_textStyleOverrideHandle != table->m_tableRowTextStyleHandles[0])
+                return false;
+        }
     }
     const std::array<double, 3> expectedTableColumnWidths {{
         152.0, 152.0, 152.0
