@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-29",
+  "consumer_checkout": "/private/tmp/librecad-pr3289-refresh-20261125",
+  "consumer_base": "6df66d516dba81e6f5817dbf22c4737c120c92c0",
+  "consumer_commit": "df42c8426df3c065a6683b1587cb43f61b0eafc8",
+  "platform": "Darwin arm64",
+  "scope": "Shared XDATA coordinate transformer retains the original coordinate record and marks the existing review flag if a selected transform yields any nonfinite component. Finite siblings still transform via copy-on-write; unselected records are untouched. The prior scale-overflow guard remains in place.",
+  "original_reproduction": "Locally generated INSERT with selected 1011 position x=1e308 stretched by x=1e308 produced infinity without the review flag under the pre-change code; no drawing fixture is committed.",
+  "controls": "Protected shared-transform controls for translation, rotation, scaling, stretch, mirror and z translation; verify original item identity and components, finite sibling behavior, unselected data, review on selected previously nonfinite input, no review for untouched previously nonfinite input, and clone state. Actual export attempts for DXF R12 and R2018 and DWG 2013 refuse without replacing the destination; restoring a clean snapshot permits same-writer DXF R2018 export and fresh readback of original 1011 coordinate.",
+  "validation": {
+    "bundled_command": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_filter_writer_lifetime_tests \"[nonfinite-transform]\" --reporter compact",
+    "bundled_result": "91 assertions, 3 test cases passed",
+    "bundled_log": "/private/tmp/xdata-nonfinite-bundled.log",
+    "bundled_log_sha256": "88f4ece557773eca7dc860940d2b1d8d3f930ca7a9d4a9cee6a99fa896c55390",
+    "bundled_archive_sha256": "cbc4b7b146abd3396a1b9bf57ac4ed97c545422e71c0ebb330504785ab6ea6d9",
+    "system_command": "QT_QPA_PLATFORM=offscreen /private/tmp/xdata-nonfinite-system \"[nonfinite-transform]\" --reporter compact",
+    "system_result": "91 assertions, 3 test cases passed",
+    "system_log": "/private/tmp/xdata-nonfinite-system.log",
+    "system_log_sha256": "ebf561d85b0f53d56deeea8e4f1b971f2f845182fd353beff926635af4b13ca9",
+    "system_link_recipe": "/private/tmp/xdata-system-link.py",
+    "system_link_recipe_sha256": "869931a8b7a9b30ac925abaeb1664137ee2b489c84034810f593abf2d10c3c9a",
+    "system_librecad_archive_sha256": "4d25cf3f2497e3cada0a0823829be9ecc3912984d41a4fcdeff4fc7963adb338",
+    "system_codec_archive_sha256": "b1fb5c0e321c1439262a0c6e2b20e699fdb6ecbb864faefceab88e388307561c"
+  },
+  "counterfactual": {
+    "description": "Exact current system test object linked with a separately compiled pre-change rs_entity.cpp before the updated static library. It exits 42 with eight expected failures; the original scale-overflow review case already passes before this slice.",
+    "old_source_sha256": "a9eefc147f5da0565e83d22cdd97115ea63ee418ebc362d494aa73c81843b031",
+    "log": "/private/tmp/xdata-nonfinite-before.log",
+    "log_sha256": "c571a8d9a61a8635e564c10c1fefde3ed84e90e00ecce95d3c72ba5d76c2cbcf"
+  },
+  "limits": [
+    "The coordinate controls call the shared transformation methods directly; the prior INSERT slice separately tests an actual entity stretch.",
+    "A retry was read back for DXF R2018; successful DWG retry and native application semantics were not established.",
+    "No drawing fixture, public API or test registration was added."
+  ],
+  "source_sha256": {
+    "librecad/src/lib/engine/document/entities/rs_entity.cpp": "10e289e4ca28523b153f29384ea064db655e9e0e3d20e17dee088566b00354c6",
+    "librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp": "0f61884c4e48bd8cf17052929311a91146cce8208bcc6f48dc0468a3dd409773"
+  }
+}
