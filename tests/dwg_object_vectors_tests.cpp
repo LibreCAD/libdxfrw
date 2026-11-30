@@ -110,6 +110,78 @@ public:
     using DRW_ProxyObject::parseDwg;
 };
 
+// Hand-authored handle octets keep this control independent of putHandle().
+// ODA §2.13 permits code 6/8 only with a zero counter. The nonzero-counter
+// cases below deliberately document the existing tolerant parser behavior;
+// they are not evidence that a producer emits those malformed tokens.
+void testProxyObjectRelativeHandleTokens(TestContext& t) {
+    for (const DRW::Version version : {DRW::AC1015, DRW::AC1018,
+                                      DRW::AC1021, DRW::AC1024,
+                                      DRW::AC1027, DRW::AC1032}) {
+        for (const std::uint8_t token : {0x60u, 0x80u, 0x61u, 0x81u}) {
+            const auto makeFrame = [&](bool truncated) {
+                auto frame = libdxfrw_test::makeRawProxyObject(version, 0x940u);
+                frame.m_rawBytes.push_back(token);
+                if ((token & 0x0fu) != 0u && !truncated)
+                    frame.m_rawBytes.push_back(0xA5u);
+                if (!truncated) {
+                    // Independent following hard-pointer reference proves
+                    // the first token consumed its entire declared payload.
+                    frame.m_rawBytes.push_back(0x51u);
+                    frame.m_rawBytes.push_back(0x77u);
+                }
+                frame.m_bodyBitSize += static_cast<std::uint32_t>(
+                    (frame.m_rawBytes.size() - frame.m_objectSize) * 8u);
+                frame.m_objectSize = static_cast<std::uint32_t>(frame.m_rawBytes.size());
+                return frame;
+            };
+            const auto valid = makeFrame(false);
+            ProxyObjectBitLongProbe object;
+            const auto readValid = [&]() {
+                dwgBuffer input(valid.m_rawBytes.data(), valid.m_rawBytes.size());
+                if (!object.parseDwg(version, &input, valid.m_bodyBitSize)
+                    || !input.isGood() || object.m_objectIdRefs.size() != 2u)
+                    return false;
+                const auto& first = object.m_objectIdRefs[0];
+                const auto& next = object.m_objectIdRefs[1];
+                const bool plus = (token >> 4u) == 6u;
+                return first.m_handleCode == (token >> 4u)
+                    && first.m_dxfCode == 330
+                    && first.m_rawHandle == ((token & 0x0fu) ? 0xA5u : 0u)
+                    && first.m_handle == (plus ? 0x941u : 0x93Fu)
+                    && next.m_handleCode == 5u && next.m_dxfCode == 340
+                    && next.m_rawHandle == 0x77u && next.m_handle == 0x77u;
+            };
+            t.expect(readValid(), "PROXY_OBJECT preserves relative token and following handle");
+            auto cutFollowing = valid;
+            cutFollowing.m_rawBytes.pop_back();
+            cutFollowing.m_bodyBitSize -= 8u;
+            --cutFollowing.m_objectSize;
+            dwgBuffer cut(cutFollowing.m_rawBytes.data(), cutFollowing.m_rawBytes.size());
+            t.expect(!object.parseDwg(version, &cut, cutFollowing.m_bodyBitSize)
+                         && !cut.isGood() && object.m_objectIdRefs.empty(),
+                     "PROXY_OBJECT truncated following token clears all references");
+            t.expect(readValid(), "PROXY_OBJECT retries after following token truncation");
+            if (version > DRW::AC1021) {
+                dwgBuffer bounded(valid.m_rawBytes.data(), valid.m_rawBytes.size());
+                t.expect(!object.parseDwg(version, &bounded, valid.m_bodyBitSize - 1u)
+                             && !bounded.isGood() && object.m_objectIdRefs.empty(),
+                         "PROXY_OBJECT rejects a mismatched handle-bit-size declaration");
+                t.expect(readValid(), "PROXY_OBJECT retries after corrected handle-bit-size metadata");
+            }
+            if ((token & 0x0fu) != 0u) {
+                const auto truncated = makeFrame(true);
+                dwgBuffer bad(truncated.m_rawBytes.data(), truncated.m_rawBytes.size());
+                t.expect(!object.parseDwg(version, &bad, truncated.m_bodyBitSize)
+                             && !bad.isGood() && object.m_objectIdRefs.empty()
+                             && !object.m_hasProxyClassId,
+                         "PROXY_OBJECT truncation rejects and clears parsed state");
+                t.expect(readValid(), "PROXY_OBJECT succeeds on corrected same-instance retry");
+            }
+        }
+    }
+}
+
 void testProxyObjectBitLongSelectors(TestContext& t) {
     for (const DRW::Version version : {DRW::AC1015, DRW::AC1018,
                                       DRW::AC1021, DRW::AC1024,
@@ -17324,8 +17396,8 @@ void testTableGeometryDwgBdValue(TestContext& t) {
                      "TABLEGEOMETRY resolves relative cell pointers against object handle");
         }
     }
-    for (const auto& invalid : std::array<std::array<std::uint32_t, 2>, 3>{{
-             {{0x06u, 1u}}, {{0x0Au, 0xFFFFFFFFu}}, {{0x0Cu, 0xFFFFu}}}}) {
+    for (const auto& invalid : std::array<std::array<std::uint32_t, 2>, 4>{{
+             {{0x06u, 1u}}, {{0x08u, 1u}}, {{0x0Au, 0xFFFFFFFFu}}, {{0x0Cu, 0xFFFFu}}}}) {
         TableGeometryFrame invalidFrame;
         const bool invalidBuilt = makeTableGeometryDwgBdFrame(
             invalidFrame, unknownValue, static_cast<int>(invalid[0]), invalid[1]);
@@ -17335,6 +17407,11 @@ void testTableGeometryDwgBdValue(TestContext& t) {
             t.expect(!parsed.parseDwg(DRW::AC1021, &inputInvalid, invalidFrame.handleBits)
                          && parsed.m_cells.empty(),
                      "TABLEGEOMETRY rejects malformed or out-of-range relative pointers");
+            dwgBuffer retry(frame.bytes.data(), frame.bytes.size());
+            t.expect(parsed.parseDwg(DRW::AC1021, &retry, frame.handleBits)
+                         && parsed.m_cells.size() == 1u
+                         && parsed.m_cells[0].m_unknownHandle == 0xA720u,
+                     "TABLEGEOMETRY corrected relative reference retries on the same object");
         }
     }
     TableGeometryFrame nullHandle;
@@ -33493,6 +33570,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--proxy-object-bitlong-selectors") {
         TestContext context;
         testProxyObjectBitLongSelectors(context);
+        testProxyObjectRelativeHandleTokens(context);
         std::cout << "Proxy object BITLONG selectors: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
         return context.failures == 0 ? 0 : 1;

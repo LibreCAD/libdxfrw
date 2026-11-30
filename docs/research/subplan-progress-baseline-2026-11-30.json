@@ -13,7 +13,7 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline six broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline seven broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
@@ -181,7 +181,7 @@
         "R1.3",
         "R2.1",
         "R2.2",
-        "R2.3",
+        "R2.3.remaining",
         "R2.4",
         "R3.1",
         "R3.2",
@@ -206,6 +206,13 @@
           ],
           "priorImplementationCommits": [
             "99da723b9"
+          ]
+        },
+        {
+          "id": "R2.3.proxy-controls",
+          "scope": "Generated PROXY_OBJECT 6/8 token and following-handle, truncation, reset/retry plus TABLEGEOMETRY malformed code-8/retry controls.",
+          "evidence": [
+            "docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json"
           ]
         }
       ]
@@ -261,6 +268,13 @@
       "replacementRemaining": "C0.2.remaining-after-tablecontent",
       "replacementCompleted": "C0.2.tablecontent-hex",
       "reason": "Separate a completed bounded portability slice from all remaining C++14 and ABI work."
+    },
+    {
+      "type": "split",
+      "retired": "R2.3",
+      "replacementRemaining": "R2.3.remaining",
+      "replacementCompleted": "R2.3.proxy-controls",
+      "reason": "Generated token controls are complete; independent producer spans, interleaved-null semantics, whole-file output and publication remain open."
     }
   ]
 }
