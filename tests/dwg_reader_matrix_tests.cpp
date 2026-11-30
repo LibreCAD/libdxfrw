@@ -19468,6 +19468,36 @@ void testHeaderVersionEnvelopes(TestContext& t) {
         makeHeaderSection<dwgWriter21>(t, "AC1021"), DRW::AC1021, 0u, false,
         "AC1021");
 
+    // ACadRust AC1018 maintenance-0 sources include exactly eight zero
+    // bytes after the validated inner HEADER; retain them as unclaimed data.
+    auto ac1018Zeros = makeHeaderSection<dwgWriter18>(t, "AC1018 zero suffix");
+    const auto ac1018ZeroTrailerEnd = ac1018Zeros.size();
+    ac1018Zeros.insert(ac1018Zeros.end(), 8u, 0u);
+    ac1018Zeros.back() = 1u;
+    HeaderSectionReader ac1018ZeroReader(ac1018Zeros, 0u, DRW::AC1018, 0u);
+    DRW_Header ac1018ZeroHeader;
+    t.expect(!ac1018ZeroReader.readDwgHeader(ac1018ZeroHeader)
+                 && ac1018ZeroHeader.vars.empty(),
+             "AC1018 nonzero suffix refuses before header publication");
+    ac1018Zeros.back() = 0u;
+    const auto oldDiagnosticCount = ac1018ZeroReader.diagnostics().size();
+    t.expect(ac1018ZeroReader.readDwgHeader(ac1018ZeroHeader)
+                 && ac1018ZeroHeader.vars.count("LUNITS") == 1u
+                 && ac1018ZeroReader.diagnostics().size() == oldDiagnosticCount + 1u
+                 && ac1018ZeroReader.diagnostics().back().kind
+                        == DwgIntegrityCheckKind::HeaderSectionUnclaimedData
+                 && ac1018ZeroReader.diagnostics().back().severity
+                        == DwgIntegritySeverity::Warning
+                 && ac1018ZeroReader.diagnostics().back().offsetSpace
+                        == DwgIntegrityAddressSpace::DecodedBuffer
+                 && ac1018ZeroReader.diagnostics().back().hasFileOffset
+                 && ac1018ZeroReader.diagnostics().back().fileOffset == ac1018ZeroTrailerEnd
+                 && ac1018ZeroReader.diagnostics().back().hasExpected
+                 && ac1018ZeroReader.diagnostics().back().hasObserved
+                 && ac1018ZeroReader.diagnostics().back().expected == ac1018ZeroTrailerEnd
+                 && ac1018ZeroReader.diagnostics().back().observed == ac1018Zeros.size(),
+             "AC1018 exact zero suffix retries on same reader and remains diagnosed");
+
     // Two distinct ODA-authored AC1018 drawings with app maintenance 55
     // carry an exact CRC/sentinel envelope followed by 739 unknown bytes.
     // The suffix is diagnosed, not interpreted or admitted for strict output.

@@ -34,6 +34,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "dx_iface.h"
+#include "dx_partial_dwg_integrity.h"
 #include "intern/dwgreader.h"
 #include "intern/dwg_table_model_ac1018_candidate.h"
 #include "intern/dwg_table_projection_ac1018_candidate.h"
@@ -5146,9 +5147,8 @@ bool dwgReadOutcomeAllowsBoundedPartialExport(const dx_data& data) noexcept {
         observations.integrity.retained,
         observations.integrity.rows.size());
     for (std::size_t index = 0; index < integrityRows; ++index) {
-        if (observations.integrity.rows[index].severity
-                == DwgIntegritySeverity::Error
-            && !data.hasBoundedDwgLinetypeDependencySubset())
+        if (!partialDwgIntegrityRowAllowed(observations.integrity.rows[index],
+                data.hasBoundedDwgLinetypeDependencySubset()))
             return false;
     }
     return true;

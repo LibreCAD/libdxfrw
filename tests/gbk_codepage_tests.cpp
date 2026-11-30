@@ -7903,7 +7903,7 @@ public:
     }
 };
 
-void testStandardDwgOutputAllocation(TestContext& t) {
+void testStandardDwgOutputAllocation(TestContext& t, bool headerOnly = false) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
     using Phase = StandardOutputAllocationState::Phase;
     const auto scratch = std::filesystem::temp_directory_path()
@@ -7932,6 +7932,42 @@ void testStandardDwgOutputAllocation(TestContext& t) {
             dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
             dx_dxfProxyGraphicsPolicy::Compatible, dx_dwgReadCompletenessPolicy::AllowPartial);
     };
+    if (headerOnly) {
+        const auto savedIntegrity = source.dwgReadOutcome.observations.integrity;
+        auto& integrity = source.dwgReadOutcome.observations.integrity;
+        t.expect(write(false), "partial export baseline succeeds before HEADER observation");
+        const bool strictBaseline = exporter.fileExport(output.string(), DRW::AC1032, false,
+            &source, false, true, dx_dxfSourceTextPolicy::Compatible,
+            DRW::DxfTextWritePolicy::Compatible, dx_dxfProxyGraphicsPolicy::Compatible,
+            dx_dwgReadCompletenessPolicy::RequireComplete);
+        t.expect(strictBaseline, "strict export baseline succeeds before HEADER observation");
+        if (integrity.retained >= integrity.rows.size()
+            || integrity.retained != integrity.sourceRecorded) {
+            t.expect(false, "HEADER observation control has ledger capacity");
+            return;
+        }
+        auto& row = integrity.rows[integrity.retained++];
+        ++integrity.sourceRecorded;
+        row = {};
+        row.version = source.sourceVersion;
+        row.severity = DwgIntegritySeverity::Warning;
+        row.kind = DwgIntegrityCheckKind::HeaderSectionUnclaimedData;
+        const std::string sentinel = "PRESERVE_UNCLAIMED_HEADER_DESTINATION";
+        for (const auto policy : {dx_dwgReadCompletenessPolicy::AllowPartial,
+                                  dx_dwgReadCompletenessPolicy::RequireComplete}) {
+            { std::ofstream previous(output, std::ios::binary | std::ios::trunc); previous << sentinel; }
+            const bool rejected = !exporter.fileExport(output.string(), DRW::AC1032, false,
+                &source, false, true, dx_dxfSourceTextPolicy::Compatible,
+                DRW::DxfTextWritePolicy::Compatible, dx_dxfProxyGraphicsPolicy::Compatible, policy);
+            std::ifstream prior(output, std::ios::binary);
+            const std::string retained((std::istreambuf_iterator<char>(prior)), {});
+            t.expect(rejected && retained == sentinel,
+                     "unclaimed HEADER refuses strict and partial output without replacing destination");
+        }
+        integrity = savedIntegrity;
+        t.expect(write(false), "corrected HEADER observation retries on the same exporter");
+        return;
+    }
     for (const bool binary : {false, true}) {
         t.expect(write(binary) && Access::output(exporter, 4u, true),
                  "allocation source has four actual output facts before injection");
@@ -8184,6 +8220,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string(argv[1]) == "--standard-dwg-output-allocation") {
         testStandardDwgOutputAllocation(context);
+        return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--dwg-unclaimed-header-output") {
+        testStandardDwgOutputAllocation(context, true);
         return context.failures == 0 ? 0 : 1;
     }
     if (argc == 2 && std::string(argv[1]) == "--codepage-provenance") {

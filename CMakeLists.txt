@@ -1327,6 +1327,10 @@ if(LIBDXFRW_BUILD_TESTS)
         COMMAND libdxfrw_gbk_codepage_tests --standard-dwg-output-allocation)
     set_tests_properties(libdxfrw_standard_dwg_output_allocation PROPERTIES
         LABELS "fast;dwg;dxf;objects;allocation;generated" TIMEOUT 30)
+    add_test(NAME libdxfrw_dwg_unclaimed_header_output
+        COMMAND libdxfrw_gbk_codepage_tests --dwg-unclaimed-header-output)
+    set_tests_properties(libdxfrw_dwg_unclaimed_header_output PROPERTIES
+        LABELS "fast;dwg;dxf;header;generated" TIMEOUT 10)
     add_test(NAME libdxfrw_sectionobject_indicator_color_wire
         COMMAND libdxfrw_wave1_tests --sectionobject-indicator-color-wire)
     set_tests_properties(libdxfrw_sectionobject_indicator_color_wire PROPERTIES

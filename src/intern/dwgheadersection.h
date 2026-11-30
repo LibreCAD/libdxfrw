@@ -27,8 +27,9 @@
 // Witnessed AC1018/AC1021/AC1024 app-maintenance-55 profiles, AC1027
 // app-maintenance-4 and tracked AC1032 profiles may contain a diagnosed suffix
 // after the validated HEADER envelope. The suffix is not interpreted as padding.
-// ACadRust 0.6.8 also emits exactly eight zero bytes after the AC1021
-// maintenance-25 envelope; admit only that shape, with a valid envelope CRC.
+// ACadRust 0.6.8 also emits exactly eight zero bytes after AC1018
+// maintenance-0 and AC1021 maintenance-25 envelopes. Admit only that shape,
+// with valid CRC and sentinels; report the suffix as unclaimed data.
 enum class DwgHeaderEnvelopeError { None, Bounds, BeginSentinel, EndSentinel };
 
 struct DwgHeaderEnvelope {
@@ -98,8 +99,9 @@ inline DwgHeaderEnvelope inspectDwgHeaderEnvelopeCandidate(
     result.hasHighSizeWord = dwgHeaderHasHighSizeWord(version,
                                                        appMaintenanceVersion);
     result.excludesHighSizeWord = excludesHighSizeWord;
-    const bool eightZeroSuffixProfile = version == DRW::AC1021
-        && appMaintenanceVersion == 25u && !excludesHighSizeWord;
+    const bool eightZeroSuffixProfile = !excludesHighSizeWord
+        && ((version == DRW::AC1018 && appMaintenanceVersion == 0u)
+            || (version == DRW::AC1021 && appMaintenanceVersion == 25u));
     const bool suffixAllowed = eightZeroSuffixProfile || dwgHeaderMayHaveUnclaimedSuffix(
         version, appMaintenanceVersion, excludesHighSizeWord);
     if (result.start != 16u || count == 0u

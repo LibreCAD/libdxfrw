@@ -237,6 +237,7 @@ dwg2dxf/dx_mline_dictionary_source_live.h
 dwg2dxf/dx_mline_layer_source_live.h
 dwg2dxf/dx_mline_ltype_source_live.h
 dwg2dxf/dx_mline_source_dependency.h
+dwg2dxf/dx_partial_dwg_integrity.h
 dwg2dxf/dx_plotstyle_source.h
 dwg2dxf/dx_raster_dwg_wire.h
 dwg2dxf/dx_raster_output.h
