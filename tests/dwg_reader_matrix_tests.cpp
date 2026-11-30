@@ -13786,6 +13786,10 @@ public:
         const auto it = m_skippedUnsupportedObjects.find("IDBUFFER");
         return it == m_skippedUnsupportedObjects.end() ? 0u : it->second;
     }
+    std::size_t skippedLayerIndex() const {
+        const auto it = m_skippedUnsupportedObjects.find("LAYER_INDEX");
+        return it == m_skippedUnsupportedObjects.end() ? 0u : it->second;
+    }
     const std::vector<DRW_DwgFrameCoverageEntry>& coverage() const { return m_dwgSourceFrameLedger; }
 };
 
@@ -13804,6 +13808,8 @@ public:
     }
     void addLayerIndex(const DRW_LayerIndex& value) override {
         layerIndexes.push_back(value.entries);
+        for (const auto& item : value.extData)
+            if (item && item->code() == 1001 && item->c_str()) appIds.emplace_back(item->c_str());
     }
     std::vector<std::uint32_t> groups, raw, memberships;
     std::vector<std::vector<std::uint32_t>> idBuffers;
@@ -14049,12 +14055,23 @@ void testIdBufferReferenceDispatch(TestContext& t) {
 bool makeLayerIndexDispatchFrame(DRW::Version version, std::uint8_t role,
                                  std::uint8_t width, std::uint64_t target,
                                  std::vector<std::uint8_t>& result,
-                                 bool prependEntry = false) {
+                                 bool prependEntry = false,
+                                 bool truncateTarget = false,
+                                 bool prependWide = false,
+                                 bool withEed = false,
+                                 std::uint32_t self = 0xA650u) {
     DRW_TextCodec codec; codec.setVersion(version, false);
     dwgBufferW body(&codec), handles(&codec), strings(&codec), frame(&codec);
     body.putObjType(version, 501u); const auto sizeBit = body.bitCount();
     if (version < DRW::AC1024) body.putRawLong32(0u);
-    body.putFixedHandle(0u, 2u, 0xA650u); body.putBitShort(0u); body.putBitLong(0);
+    body.putFixedHandle(0u, 2u, self);
+    if (withEed) {
+        DRW_Variant app(1001, std::string("APP")), value(1000, std::string("VALUE"));
+        const std::vector<DRW_Variant*> values{&app, &value};
+        const std::vector<DRW_Entity::PendingHandleRef> appRefs{{0u, 0x42u, 0u, false}};
+        if (!DRW_Entity::encodeDwgEed(version, values, appRefs, {}, 30u, body)) return false;
+    } else body.putBitShort(0u);
+    body.putBitLong(0);
     if (version >= DRW::AC1018) body.putBit(1u);
     if (version > DRW::AC1024) body.putBit(0u);
     body.putBitLong(1); body.putBitLong(2); body.putBitLong(prependEntry ? 2 : 1);
@@ -14076,8 +14093,14 @@ bool makeLayerIndexDispatchFrame(DRW::Version version, std::uint8_t role,
     if (version < DRW::AC1024) body.patchRawLong32AtBit(sizeBit, static_cast<std::uint32_t>(handleStart));
     handles.putFixedHandle(DRW::DwgSoftPointer, 1u, 0xCu);
     if (version == DRW::AC1015) handles.putFixedHandle(DRW::DwgHardOwnership, 0u, 0u);
-    if (prependEntry) handles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0x456u);
-    handles.putFixedHandle(role, width, target);
+    if (prependEntry) {
+        if (prependWide) handles.putFixedHandle(DRW::DwgSoftPointer, 5u, UINT64_C(0x100000456));
+        else handles.putFixedHandle(DRW::DwgSoftPointer, 2u, 0x456u);
+    }
+    if (truncateTarget) {
+        handles.putRawChar8(static_cast<std::uint8_t>((role << 4u) | width));
+        handles.putRawChar8(1u); // declared width is greater than physical payload
+    } else handles.putFixedHandle(role, width, target);
     body.putBytes(handles.data().data(), handles.size()); body.alignToByte();
     const auto handleBits = static_cast<std::uint32_t>(body.bitCount() - handleStart);
     frame.putModularShort(static_cast<std::int32_t>(body.size()));
@@ -14094,13 +14117,13 @@ public:
 
 void testLayerIndexReferenceDispatch(TestContext& t) {
     struct Item { std::uint8_t role, width; std::uint64_t value; bool representable; };
-    const std::array<Item, 10> items{{
+    const std::array<Item, 11> items{{
         {4u, 2u, 0x123u, true}, {3u, 2u, 0x123u, true},
         {0u, 0u, 0u, true}, {4u, 0u, 0u, true},
         {6u, 0u, 0u, true}, {8u, 0u, 0u, true},
         {4u, 4u, UINT64_C(0xffffffff), true},
         {4u, 8u, 0x123u, true}, {4u, 5u, UINT64_C(0x100000123), false},
-        {4u, 5u, UINT64_C(0x100000000), false}}};
+        {4u, 5u, UINT64_C(0x100000000), false}, {4u, 8u, UINT64_MAX, false}}};
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         std::vector<std::uint8_t> good, sentinel;
@@ -14121,17 +14144,28 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
             const bool read = made && run(current, sink);
             const auto publication = std::find_if(sink.publications.begin(), sink.publications.end(),
                 [](const DRW_DwgFramePublication& value) { return value.m_handle == 0xA650u; });
-            t.expect(read && reader.failures() == (item.representable ? 0u : 1u)
+            const auto raw = std::find_if(sink.rawRecords.begin(), sink.rawRecords.end(),
+                [](const DRW_UnsupportedObject& value) { return value.m_handle == 0xA650u; });
+            DwgObjectFrame sourceFrame; dwgBuffer sourceEnvelope(current.data(), current.size());
+            const bool sourceRead = made && sourceFrame.readAt(sourceEnvelope, version, 0u);
+            t.expect(read && reader.failures() == 0u
+                         && reader.skippedLayerIndex() == (item.representable ? 0u : 1u)
                          && sink.layerIndexes.size() == (item.representable ? 1u : 0u)
                          && (!item.representable || (sink.layerIndexes[0].size() == 1u
                              && sink.layerIndexes[0][0].entryHandle == static_cast<std::uint32_t>(item.value)))
                          && sink.groups == std::vector<std::uint32_t>{0xA651u}
-                         && (item.representable ? publication != sink.publications.end()
-                                                : publication == sink.publications.end())
+                         && sourceRead && raw != sink.rawRecords.end()
+                         && raw->m_rawBytes == sourceFrame.body()
+                         && (item.representable || (!raw->m_typedPayloadValidated
+                             && raw->m_recordName == "LAYER_INDEX"
+                             && raw->m_className == "AcDbLayerIndex"))
+                         && publication != sink.publications.end()
+                         && publication->m_carrier == (item.representable
+                             ? DRW_DwgFramePublication::Carrier::TypedAndRaw
+                             : DRW_DwgFramePublication::Carrier::Raw)
                          && reader.coverage().size() == 2u
-                         && reader.coverage()[0].m_disposition == (item.representable
-                             ? DRW_DwgFrameDisposition::Published : DRW_DwgFrameDisposition::Failed),
-                     "LAYER_INDEX preserves representable references and fails wide records");
+                         && reader.coverage()[0].m_disposition == DRW_DwgFrameDisposition::Published,
+                     "LAYER_INDEX preserves wide references only as exact raw frames");
             DwgObjectFrame object; dwgBuffer envelope(current.data(), current.size());
             const bool framed = made && object.readAt(envelope, version, 0u);
             dwgBuffer payload(object.body().data(), object.body().size());
@@ -14143,13 +14177,68 @@ void testLayerIndexReferenceDispatch(TestContext& t) {
                          && retry.layerIndexes[0].size() == 1u && retry.layerIndexes[0][0].entryHandle == 0x123u,
                      "LAYER_INDEX corrected same-reader retry delivers the original reference");
         }
+        if (version == DRW::AC1018 || version == DRW::AC1021) {
+            std::vector<std::uint8_t> typedEed, wideEed;
+            const bool made = makeLayerIndexDispatchFrame(version, 4u, 2u, 0x123u,
+                                  typedEed, false, false, false, true)
+                && makeLayerIndexDispatchFrame(version, 4u, 5u, UINT64_C(0x100000123),
+                                  wideEed, false, false, false, true);
+            GeneratedObjectDispatchSink typed, rawOnly;
+            const bool typedRead = made && run(typedEed, typed);
+            const bool rawRead = made && run(wideEed, rawOnly);
+            DwgObjectFrame source; dwgBuffer envelope(wideEed.data(), wideEed.size());
+            const bool sourceRead = made && source.readAt(envelope, version, 0u);
+            const auto raw = std::find_if(rawOnly.rawRecords.begin(), rawOnly.rawRecords.end(),
+                [](const DRW_UnsupportedObject& value) { return value.m_handle == 0xA650u; });
+            t.expect(typedRead && typed.layerIndexes.size() == 1u
+                         && typed.appIds == std::vector<std::string>{"ACAD_42"}
+                         && rawRead && rawOnly.layerIndexes.empty() && rawOnly.appIds.empty()
+                         && reader.skippedLayerIndex() == 1u && sourceRead
+                         && raw != rawOnly.rawRecords.end() && raw->m_rawBytes == source.body()
+                         && (version <= DRW::AC1018
+                             || (raw->m_commonHandleDataValidated && raw->m_parentHandle == 0xCu)),
+                     "LAYER_INDEX keeps typed EED resolution and raw-only exact EED source");
+        }
         std::vector<std::uint8_t> lateWide;
         const bool lateBuilt = makeLayerIndexDispatchFrame(version, 4u, 5u,
             UINT64_C(0x100000123), lateWide, true);
         GeneratedObjectDispatchSink lateSink;
-        t.expect(lateBuilt && run(lateWide, lateSink) && reader.failures() == 1u
+        t.expect(lateBuilt && run(lateWide, lateSink) && reader.failures() == 0u
+                     && reader.skippedLayerIndex() == 1u && lateSink.raw.size() == 2u
                      && lateSink.layerIndexes.empty() && lateSink.groups == std::vector<std::uint32_t>{0xA651u},
                  "LAYER_INDEX late wide reference never publishes earlier entries");
+        std::vector<std::uint8_t> wrongIdentity;
+        const bool wrongBuilt = makeLayerIndexDispatchFrame(version, 4u, 5u,
+            UINT64_C(0x100000123), wrongIdentity, false, false, false, false, 0xA652u);
+        GeneratedObjectDispatchSink wrongSink;
+        if (wrongBuilt) (void)run(wrongIdentity, wrongSink);
+        t.expect(wrongBuilt && reader.failures() != 0u
+                     && reader.skippedLayerIndex() == 0u && wrongSink.layerIndexes.empty()
+                     && std::find(wrongSink.raw.begin(), wrongSink.raw.end(), 0xA650u) == wrongSink.raw.end(),
+                 "wide LAYER_INDEX with wrong self identity is never retained as source raw");
+        auto corruptCrc = lateWide;
+        if (!corruptCrc.empty()) corruptCrc.back() ^= 1u;
+        GeneratedObjectDispatchSink corruptSink;
+        if (lateBuilt) (void)run(corruptCrc, corruptSink);
+        t.expect(lateBuilt && reader.failures() != 0u
+                     && reader.skippedLayerIndex() == 0u && corruptSink.layerIndexes.empty()
+                     && std::find(corruptSink.raw.begin(), corruptSink.raw.end(), 0xA650u) == corruptSink.raw.end(),
+                 "wide LAYER_INDEX with invalid frame CRC is not published raw");
+        for (const bool firstWide : {false, true}) {
+            std::vector<std::uint8_t> broken;
+            const bool made = makeLayerIndexDispatchFrame(version, 4u, 5u, 0u,
+                broken, true, true, firstWide);
+            GeneratedObjectDispatchSink failed;
+            t.expect(made && run(broken, failed) && reader.failures() == 1u
+                         && reader.skippedLayerIndex() == 0u && failed.layerIndexes.empty()
+                         && failed.raw == std::vector<std::uint32_t>{0xA651u}
+                         && failed.groups == std::vector<std::uint32_t>{0xA651u},
+                     "LAYER_INDEX malformed later reference is failed even after a wide entry");
+            GeneratedObjectDispatchSink retry;
+            t.expect(run(good, retry) && reader.failures() == 0u
+                         && retry.layerIndexes.size() == 1u,
+                     "LAYER_INDEX same reader retries after malformed reference");
+        }
     }
 }
 

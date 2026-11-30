@@ -9586,6 +9586,9 @@ public:
   std::vector<DRW_LayerIndexEntry> entries;
 
 private:
+  // Reader-only disposition; direct callers still refuse unrepresentable entries.
+  bool parseDwgWithDisposition(DRW::Version version, dwgBuffer *buf,
+                               std::uint32_t bs, bool &typedComplete);
   bool m_dxfTimestampSeen = false;
   bool m_dxfPendingEntry = false;
   int m_dxfPendingIndex = 0;

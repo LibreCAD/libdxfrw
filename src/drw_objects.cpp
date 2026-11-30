@@ -24072,6 +24072,18 @@ bool DRW_SpatialIndex::parseCode(
 
 // LAYER_INDEX (AcDbLayerIndex) — ODA §20.4.83.
 bool DRW_LayerIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    bool typedComplete = false;
+    if (parseDwgWithDisposition(version, buf, bs, typedComplete) && typedComplete)
+        return true;
+    if (buf != nullptr)
+        buf->invalidate();
+    reset();
+    return false;
+}
+
+bool DRW_LayerIndex::parseDwgWithDisposition(DRW::Version version, dwgBuffer *buf,
+                                              std::uint32_t bs, bool &typedComplete) {
+    typedComplete = false;
     reset();
     const auto fail = [this, buf]() {
         if (buf != nullptr)
@@ -24151,15 +24163,25 @@ bool DRW_LayerIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
     if (static_cast<std::uint64_t>(numEntries)
             > minimumHandleCountBudgetWithin(hBuf, handleEndBit))
         return fail();
-    dwgBuffer handleProbe = *hBuf;
+    // A wide reference is representable in DWG but not in the public 32-bit
+    // projection. Continue scanning every reference before selecting raw-only:
+    // malformed or truncated later tokens must remain failures.
+    bool qualified = true;
+    dwgBuffer handleProbe = hBuf->forkIndependent();
     for (auto& e : parsedEntries) {
-        if (!readRepresentableObjectHandleRefTransactional(
-                &handleProbe, e.entryHandle, handleEndBit))
+        dwgHandle value;
+        if (!readBoundedObjectHandle(handleProbe, 0, false, value, handleEndBit))
             return fail();
+        if (value.ref64 > std::numeric_limits<std::uint32_t>::max())
+            qualified = false;
+        else
+            e.entryHandle = value.ref;
     }
-    *hBuf = handleProbe;
-    if (!buf->isGood() || !bodyStringBuf->isGood() || !hBuf->isGood())
+    if (!buf->isGood() || !bodyStringBuf->isGood() || !handleProbe.isGood())
         return fail();
+    if (!qualified)
+        return true; // bounded references; retain raw, never a partial typed list
+    *hBuf = handleProbe;
 
     timestamp1 = static_cast<std::uint32_t>(parsedTimestamp1);
     timestamp2 = static_cast<std::uint32_t>(parsedTimestamp2);
@@ -24167,6 +24189,7 @@ bool DRW_LayerIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
     parentHandle = parsedParentHandle;
     reactorHandles = std::move(parsedReactors);
     xDictHandle = parsedXDictHandle;
+    typedComplete = true;
 
     DRW_DBG("LAYER_INDEX entries: "); DRW_DBG(static_cast<int>(entries.size()));
     DRW_DBG("\n");

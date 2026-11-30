@@ -16276,10 +16276,18 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             if (rn == "LAYER_INDEX" ||
                 cit->second->className == "AcDbLayerIndex") {
               DRW_LayerIndex e;
-              ret = parseTableEntry(e);
-              if (ret) {
+              bool typedComplete = false;
+              ret = e.parseDwgWithDisposition(version, &buff, bs, typedComplete)
+                  && buff.isGood();
+              if (ret && typedComplete) {
+                parseAttribs(&e);
                 intfa.addLayerIndex(e);
                 intfa.addUnsupportedObject(makeRawObject(oType, cit->second));
+              } else if (ret) {
+                ++m_skippedCustomClasses[cit->second->className.empty()
+                    ? rn : cit->second->className];
+                ++m_skippedUnsupportedObjects["LAYER_INDEX"];
+                intfa.addUnsupportedObject(makeRawObject(oType, cit->second, false));
               }
               break;
             }
