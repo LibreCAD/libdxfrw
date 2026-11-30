@@ -21,5 +21,12 @@
     "localResult": "Exact committed codec rebuilt with GCC 16 -O3 -Wall -Wextra -pedantic -Werror, IPO OFF, and separately with AppleClang for the system consumer. Generated source, mutation and same-filter retry harness passed in 2.12 seconds.",
     "logSha256": "0a6103d0fc9889857a099312cf00bcc82b264f58ca10f505d7785c95c21d61ea",
     "limits": "The replacement hosted GCC 13 workflow has not yet run; no native semantic or support claim follows."
+  },
+  "hostedTimeoutFollowup": {
+    "consumerCommit": "738fd4244568b09e349c5b3ba6b4f8bb1fd9bad2",
+    "observed": "Replacement GCC 13 codec/generator build passed; consumer build reached 917/1049 tasks at the 30-minute job limit, so the generated witness did not run.",
+    "change": "Use the locally validated Release -O0 -DNDEBUG consumer flags and 45-minute timeout; the codec remains -O3 with IPO off and no warning suppression.",
+    "localEvidence": "The exact-b415 system consumer was previously built with those consumer flags and passed the generated-source, mutation and retry harness.",
+    "limits": "Replacement hosted job is pending; this lane does not establish optimized-consumer qualification."
   }
 }
