@@ -26,12 +26,17 @@
     {
       "scope": "Latest-master pre-elevation merge",
       "result": "Bundled clean build and 17845 focused MTEXT/codec/attribute assertions passed; one external-fixture case skipped. This is not a test of the final merged candidate."
+    },
+    {
+      "scope": "Final merged candidate 23b0d00",
+      "command": "QT_QPA_PLATFORM=offscreen ./librecad_dxf_fast_tests '[ellipse-elevation],[ellipse-xdata],[text-xdata]' --reporter compact",
+      "result": "Bundled-codec clean merged build plus final changed-object rebuild passed 359 assertions in 8 cases; all five candidate files matched exactly."
     }
   ],
   "limits": [
     "Nonaxial inputs may be skipped before entity creation; separate observed-loss implementation is open.",
     "Negative axial normal and unqualified transforms are conservatively refused; no native rendering, Binary DXF consumer output, or old-binary ABI claim.",
-    "The final merged candidate clean rebuild is in progress; no support claim promoted.",
+    "Final system-codec and native platform qualification remain open; no support claim promoted.",
     "No DWG/DXF fixture committed."
   ],
   "source_sha256": {
