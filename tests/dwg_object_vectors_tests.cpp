@@ -2192,7 +2192,12 @@ bool makeAssociativeParamFrame(DRW::Version version, bool osnap,
 
 bool makeObjectContextFrame(DRW::Version version, const dwgBufferW& body,
                             std::uint8_t commonXDictFlag,
-                            ObjectContextFrame& frame) {
+                            ObjectContextFrame& frame,
+                            std::uint64_t selectedReference = 0,
+                            bool selectBlock = false,
+                            int selectedWidth = -1,
+                            std::uint8_t selectedRole = DRW::DwgHardPointer,
+                            bool includeScale = true) {
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     dwgBufferW object(&codec), handles(&codec);
@@ -2200,6 +2205,9 @@ bool makeObjectContextFrame(DRW::Version version, const dwgBufferW& body,
     // Direct parser vector only: this synthetic object-type prefix is not a
     // claim about the empirically dispatched type code of any producer file.
     object.putObjType(version, 1u);
+    const std::uint64_t objectSizeBit = object.bitCount();
+    if (version <= DRW::AC1021)
+        object.putRawLong32(0u);
     dwgHandle objectHandle;
     objectHandle.ref = 0xA100u;
     object.putHandle(objectHandle);
@@ -2223,6 +2231,9 @@ bool makeObjectContextFrame(DRW::Version version, const dwgBufferW& body,
     object.putRawShort16(stringPadding);
     object.putBit(1u);
     frame.objectEndBit = object.bitCount();
+    if (version <= DRW::AC1021)
+        object.patchRawLong32AtBit(objectSizeBit,
+                                   static_cast<std::uint32_t>(frame.objectEndBit));
 
     const auto putHandle = [&handles](std::uint8_t code, std::uint32_t ref) {
         dwgHandle value;
@@ -2235,8 +2246,16 @@ bool makeObjectContextFrame(DRW::Version version, const dwgBufferW& body,
     putHandle(DRW::DwgSoftPointer, 0xA200u);
     if (commonXDictFlag == 0u)
         putHandle(DRW::DwgHardOwnership, 0xA300u);
-    putHandle(DRW::DwgHardPointer, 0xA400u);
-    putHandle(DRW::DwgSoftPointer, 0xA500u); // handle-stream sentinel
+    if (includeScale) {
+        if (selectedWidth >= 0 && !selectBlock)
+            handles.putFixedHandle(selectedRole, static_cast<std::uint8_t>(selectedWidth), selectedReference);
+        else
+            putHandle(DRW::DwgHardPointer, 0xA400u);
+        if (selectedWidth >= 0 && selectBlock)
+            handles.putFixedHandle(selectedRole, static_cast<std::uint8_t>(selectedWidth), selectedReference);
+        else
+            putHandle(DRW::DwgSoftPointer, 0xA500u); // handle-stream sentinel
+    }
     handles.alignToByte();
     if (!object.isGood() || !handles.isGood()
         || handles.bitCount() > std::numeric_limits<std::uint32_t>::max()
@@ -2414,7 +2433,80 @@ void testMeshDwgCreaseCountGuard(TestContext& t) {
              "valid MESH readback retries on the same object after refusal");
 }
 
+void testObjectContextHandleWidths(TestContext& t) {
+    struct Case {
+        std::uint64_t reference;
+        std::uint8_t width;
+        std::uint8_t role;
+        bool accepted;
+    };
+    const Case cases[] = {
+        {UINT64_C(0x10000A400), 5, DRW::DwgHardPointer, false},
+        {UINT64_C(0x100000000), 5, DRW::DwgNullReference, false},
+        {UINT64_C(0x123), 5, DRW::DwgHardPointer, true},
+        {UINT64_C(0x123), 2, DRW::DwgSoftPointer, true},
+        {0, 0, DRW::DwgNullReference, true},
+    };
+    for (const auto version : {DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        for (const bool block : {false, true}) {
+            dwgBufferW body;
+            body.putBitShort(3u);
+            if (version >= DRW::AC1024) body.putBit(1u);
+            body.putBit(0u);
+            ObjectContextCodecProbe parsed(
+                "GeneratedObjectContext",
+                block ? DRW_ObjectContextData::Kind::AlignedDimension
+                      : DRW_ObjectContextData::Kind::AnnotScale);
+            for (const auto& item : cases) {
+                ObjectContextFrame frame;
+                const bool built = makeObjectContextFrame(
+                    version, body, 1u, frame, item.reference, block,
+                    item.width, item.role);
+                t.expect(built, "OBJECTCONTEXTDATA width vector builds");
+                if (!built) continue;
+                dwgBuffer wire(frame.bytes.data(), frame.bytes.size());
+                const bool positioned = setBitPosition(wire, frame.objectEndBit);
+                (void)wire.getHandle(); // common owner
+                if (block) (void)wire.getHandle(); // scale
+                const dwgHandle target = wire.getHandle();
+                t.expect(positioned && wire.isGood()
+                             && target.ref64 == item.reference
+                             && target.rawCode == item.role,
+                         "OBJECTCONTEXTDATA selected wire reference is exact");
+                DRW_TextCodec codec; codec.setVersion(version, false);
+                dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &codec);
+                const bool ok = parsed.parseDwg(version, &input, frame.handleBits);
+                t.expect(ok == item.accepted,
+                         "OBJECTCONTEXTDATA refuses unrepresentable reference");
+                if (ok) {
+                    const auto ref = block ? parsed.m_blockHandle : parsed.m_scaleHandle;
+                    t.expect(ref == item.reference && parsed.parentHandle == 0xA200u,
+                             "OBJECTCONTEXTDATA retains representable target and owner");
+                } else {
+                    t.expect(!input.isGood() && parsed.handle == 0u
+                                 && parsed.m_scaleHandle == 0u
+                                 && parsed.m_blockHandle == 0u,
+                             "OBJECTCONTEXTDATA clears refused frame");
+                }
+            }
+            ObjectContextFrame absent;
+            const bool built = makeObjectContextFrame(
+                version, body, 1u, absent, 0, false, -1,
+                DRW::DwgHardPointer, false);
+            t.expect(built, "OBJECTCONTEXTDATA absent-link frame builds");
+            if (!built) continue;
+            DRW_TextCodec codec; codec.setVersion(version, false);
+            dwgBuffer input(absent.bytes.data(), absent.bytes.size(), &codec);
+            t.expect(parsed.parseDwg(version, &input, absent.handleBits)
+                         && parsed.m_scaleHandle == 0u && parsed.m_blockHandle == 0u,
+                     "OBJECTCONTEXTDATA preserves absent optional links");
+        }
+    }
+}
+
 void testObjectContextBaseBits(TestContext& t) {
+    testObjectContextHandleWidths(t);
     constexpr std::uint32_t objectHandle = 0xA100u;
     constexpr std::uint32_t parentHandle = 0xA200u;
     constexpr std::uint32_t xDictHandle = 0xA300u;

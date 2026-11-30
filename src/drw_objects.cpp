@@ -27180,7 +27180,14 @@ bool DRW_ObjectContextData::parseDwg(DRW::Version version, dwgBuffer *buf, std::
             value = 0;
             return true;
         }
-        return readObjectHandleRefTransactional(&hBuff, value, handleEndBit);
+        dwgBuffer probe = hBuff.forkIndependent();
+        dwgHandle parsed;
+        if (!readBoundedObjectHandle(probe, 0, false, parsed, handleEndBit)
+            || parsed.ref64 > std::numeric_limits<std::uint32_t>::max())
+            return false;
+        value = parsed.ref;
+        hBuff = probe;
+        return true;
     };
     std::uint32_t scaleHandle = 0;
     if (!readOptionalHandle(scaleHandle))
