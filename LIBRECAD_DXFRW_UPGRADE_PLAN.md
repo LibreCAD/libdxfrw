@@ -22,7 +22,7 @@ Historical convergence plan and evidence ledger. The sole active remaining-work 
   misread as parent attribute fields. The reader and writer now follow the
   specified embedded-MTEXT context and parent annotative-data order. Generated
   ATTRIB/ATTDEF vectors cover context fields, columns, parent data, and
-  hostile-length rollback. Strict CLI export of the tracked sample remains
+  rollback on invalid lengths. Strict CLI export of the tracked sample remains
   refused because its verified header envelope is followed by an unexplained,
   document-specific 739-byte suffix. The ODA spec and LibreDWG 0.14 decode the
   declared header and in-envelope string stream but do not classify the bytes
@@ -361,7 +361,7 @@ must be recorded in the active plan before the affected scope changes:
 - Move the standalone compiler requirement to C++17.
 - Preserve source compatibility for existing `DRW_Interface` implementers
   wherever a safe default callback is possible.
-- Port the useful Qt-free LibreCAD tests and fuzz targets.
+- Port the useful Qt-free LibreCAD regression tests.
 - Validate against the repository's real DWG fixtures and the authoritative
   ODA specification.
 - Record source provenance and make future refreshes reproducible.
@@ -735,7 +735,7 @@ error for an unclassified addition.
 | Other public enums | `DRW::ETYPE` and `DRW_Variant::TYPE` insert members and shift historical numbers | Preserve every historical numeric value with explicit assignments and place new members outside the historical range. Replace imported ordinal/range assumptions with internal translation tables; do not renumber the public API | Generated all-public-enum value diff, static assertions, and tests for every internal ordinal translation |
 | Legacy scalar aliases | Target removes `dint*`, `duint*`, `dfloat32`, `ddouble64`, and `ddouble80` | Retain the exact historical built-in typedef definitions as deprecated aliases for the 2.x transition; equal width is insufficient because changing, for example, `long long` to a platform's `int64_t` can change overload resolution | Installed consumer using every alias in overload and type-trait checks |
 | Changed declarations | `DRW_Header::measurement` becomes static; `DRW_Class::write` becomes `bool` and `const` | Accept the stateless `measurement` change with pointer-to-member migration note; accept the `write` contract change for error propagation | Direct, const, and pointer-to-member compile tests plus migration notes |
-| Macro hygiene | Target publicly `#undef`s `sun`, while private translation units also use `sun` as an identifier | Rename the colliding parameters/locals (for example `sunObject`), remove the public global `#undef`, and preserve caller macro state. A push/pop wrapper is insufficient because restoring the macro would still expand later private-header/TU tokens | Consumer defines `sun`, includes every public header, links the library, and observes the original macro afterward; token scan finds no vulnerable identifier |
+| Macro hygiene | Target publicly `#undef`s `sun`, while private translation units also use `sun` as an identifier | Rename the colliding parameters/locals (for example `sunObject`), remove the public global `#undef`, and preserve caller macro state. A push/pop wrapper is insufficient because restoring the macro would still expand later private-header/TU tokens | Consumer defines `sun`, includes every public header, links the library, and observes the original macro afterward; token scan finds no colliding identifiers |
 | Copy/move | `dxfRW` explicitly deletes copy and move | Treat as contract clarification unless baseline trait tests prove a change | Compile-time copy/move traits on baseline and target |
 | Ownership | New unique/shared pointers and optional payloads | Require explicit copy/move audit | Copy/assign/destruction tests under ASan |
 | Null arguments | DXF and DWG entry points are inconsistent for null interface/file/buffer pointers | Filename constructors store an empty path instead of constructing `std::string` from null; the next I/O returns false with coarse `BAD_OPEN` and diagnostic `InvalidArgument`. Null interface/buffer data arguments return false with `BAD_UNKNOWN` and `InvalidArgument`. Explicitly documented nullable configuration such as `setCustomDebugPrinter(nullptr)` retains its reset meaning | Exact null matrix for filename constructors and every read/write/buffer overload, plus positive tests for documented nullable configuration |
@@ -915,7 +915,7 @@ edit this block or commit the same slice concurrently.
   ended before the conditional R2018 context, interpreting subsequent bits as
   parent attribute fields (293/104). The embedded reader/writer now follows ODA
   §§20.4.4, 20.4.5, and 20.4.46, including conditional context and columns;
-  generated vectors verify parent data and hostile-size rollback. The fixture
+  generated vectors verify parent data and rollback on invalid sizes. The fixture
   now reads without ATTDEF/ATTRIB parse failures. The
   strict CLI still refuses this sample because the header section records two
   bounded diagnostics: high-size-word compatibility (kind 24, expected 822,
@@ -954,7 +954,7 @@ edit this block or commit the same slice concurrently.
 
 | Slice | Plan items | Dependencies | State | Required gates | Evidence / decision | Unblocks / next |
 | --- | --- | --- | --- | --- | --- | --- |
-| S15 | C2: UTF-8/native input and atomic-output paths | S11, S14 | COMMITTED | current-worktree fast-focus; standalone install and full LibreCAD app build; LibreCAD adapter re-save/readback; LibreCAD_3 optional DWG-read to DXF Save-As/reopen qualification or explicit `NOT_RUN` if unavailable; strict refusal for unclassified AC1032 suffix | C2.1 implementation and portable controls are archived. The latest local fast-focus passes all seven vector executables and 44/44 required CTests in 35.91 seconds. Standalone package install and full LibreCAD app build pass. ODA §§20.4.4, 20.4.5, and 20.4.46 corrected AC1032 embedded-MTEXT R2018 context and parent annotative-data order; generated ATTRIB/ATTDEF vectors cover context, columns, parent data, and hostile-length rollback. The tracked LibreCAD sample reads without ATTDEF/ATTRIB record failures. Its unclassified 739-byte suffix is `DEFERRED_EXTERNAL`; strict export remains refused and no support claim is made. Generated AC1015 PlotSettings graph/export proof passes. LibreCAD RawCarrier re-save/readback passes in the separate working checkout: 83 assertions in six focused cases on 2026-11-01 and an 8-assertion exact-intermediate probe. LibreCAD_3 DXF-only baselines pass; optional DWG-read/DXF-Save-As/reopen remains explicitly `NOT_RUN` because no runnable profile is available. Fixture admission, inventory, and external-fixture-hook checks pass; zero index candidates and no new fixture. | S20C inventory and digest refresh |
+| S15 | C2: UTF-8/native input and atomic-output paths | S11, S14 | COMMITTED | current-worktree fast-focus; standalone install and full LibreCAD app build; LibreCAD adapter re-save/readback; LibreCAD_3 optional DWG-read to DXF Save-As/reopen qualification or explicit `NOT_RUN` if unavailable; strict refusal for unclassified AC1032 suffix | C2.1 implementation and portable controls are archived. The latest local fast-focus passes all seven vector executables and 44/44 required CTests in 35.91 seconds. Standalone package install and full LibreCAD app build pass. ODA §§20.4.4, 20.4.5, and 20.4.46 corrected AC1032 embedded-MTEXT R2018 context and parent annotative-data order; generated ATTRIB/ATTDEF vectors cover context, columns, parent data, and rollback on invalid lengths. The tracked LibreCAD sample reads without ATTDEF/ATTRIB record failures. Its unclassified 739-byte suffix is `DEFERRED_EXTERNAL`; strict export remains refused and no support claim is made. Generated AC1015 PlotSettings graph/export proof passes. LibreCAD RawCarrier re-save/readback passes in the separate working checkout: 83 assertions in six focused cases on 2026-11-01 and an 8-assertion exact-intermediate probe. LibreCAD_3 DXF-only baselines pass; optional DWG-read/DXF-Save-As/reopen remains explicitly `NOT_RUN` because no runnable profile is available. Fixture admission, inventory, and external-fixture-hook checks pass; zero index candidates and no new fixture. | S20C inventory and digest refresh |
 | S20C | H0C: frozen CTest inventory and candidate digest refresh | S20A, S15 | COMMITTED | clean hosted-profile inventory of exactly 780 CTests with the four S15 additions; frozen contract validation; 456-input digest/status synchronization; support checker remains at zero advertised routes | A clean hosted Release snapshot of S15 commit `f30b4bdefce7a3c7c9d26995f5ee8864025276dd` contains exactly 780 CTests; the refreshed manifest adds the four S15 registrations and removes none. Its broad inventory digest is `769800031fa48e428c412d3f77dd8b16c4d2013f3543cf0d3083b6211803ebce`, bound to S15. The clean tracked candidate digest/status guard passes at `84eefb5edeccc7198d5f88134d867eaeba1cbaf6fd07330d293a0315e55b850a` across 456 inputs; `check-manifest` and support matrix pass. Support guard remains 15 claims, two candidate routes, zero advertised. No fixture or support claim changed. | S20D optional fast-runner policy and digest binding |
 | S20D | H0D: optional locale skip policy and fast-runner digest binding | S20C | COMMITTED | focused fast-runner self-check; accept only declared optional locale skip; reject other skips/not-run/failures; 457-input digest/status; support guard remains zero advertised | CMake declares `libdxfrw_numeric_process_locale` optional with skip code 77 when a comma-decimal locale is unavailable. S20C hosted fast run `41365165348` built successfully and ran 43/44 required CTests; the sole skip was that optional locale test, which the old runner incorrectly rejected. `run_fast_focus.py` now permits only that exact skip and rejects all other non-passing statuses; its self-check passes. The fast runner is now an exact qualification-digest input; the clean candidate digest/status passes at `3614a582653b3493e251f5ed5d8896422e8b48e911d2b155f23d117f5914e486` across 457 inputs. Manifest, support matrix, and support guard pass (15 claims, 2 candidate routes, 0 advertised). S20B then passed the current-digest hosted native matrix and fast lane after this slice committed; no fixtures or support claims changed. | S20B current-digest hosted qualification |
 | S20B | H0B: current-digest hosted qualification | S20A, S15, S20C, S20D | COMMITTED | sealed Linux/GCC, Windows/MSVC, and macOS/Apple Clang receipts; hosted `parity-fast` and fixture-policy completion on the corrected current-digest candidate | S20D commit `e0068c9ffe45a39c45636029e22233e37f7cdcc3` qualified the current 457-input digest `3614a582653b3493e251f5ed5d8896422e8b48e911d2b155f23d117f5914e486`. Native run `41366930456` concluded success: Linux/GCC job `125028997936`, macOS/Apple Clang job `125028997947`, and Windows/MSVC job `125028997958` passed and uploaded sealed focused receipts. Fast run `41366930464` concluded success: fixture policy and inventories passed, all bounded targets built, and the fast runner passed seven executables plus all 44 required CTest rows (43 passed; only the CMake-declared optional `libdxfrw_numeric_process_locale` returned its declared skip code 77). The updated runner accepted only this skip. Workflow contract passed. Support guard remains 15 claims, 2 candidate routes, 0 advertised. No fixture or support claim changed; J256/J260/J268/J284/J293/J295 and external FreeCAD/ACIS/ACDS qualifications remain explicitly deferred or not run. | external qualification review; no support claims promoted |
@@ -968,7 +968,7 @@ edit this block or commit the same slice concurrently.
 
 | Child item | Parent / slice | Active focus | Dependencies | Execution state | Claim/evidence | Direct gate | Evidence / unblocks |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C2.2 | C2 / S15 | AC1032 header boundary disposition and LibreCAD consumer persistence | C2.1 | COMMITTED | NOT_EVALUATED | current-worktree focused controls and app build; LibreCAD adapter re-save; optional LibreCAD_3 DWG-read to supported DXF Save-As/reopen (or explicit NOT_RUN if unavailable); AC1032 suffix DEFERRED_EXTERNAL with strict export refusal | Standalone install and LibreCAD filter/full-app build pass. ODA §§20.4.4, 20.4.5, and 20.4.46 corrected embedded-MTEXT R2018 context and parent ATTRIB/ATTDEF annotative-data order; generated vectors verify context fields, dynamic columns, parent data, and atomic hostile-length rejection/reset. The tracked `lc_multiline_attrib_ac1032.dwg` reads without ATTDEF/ATTRIB failures. ODA specification and official LibreDWG master source leave its in-section 739-byte suffix semantically unclassified; strict CLI export remains refused and the sample/profile unsupported. Local fast-focus passes seven vector executables and 44/44 CTests in 35.91 seconds; generated EED coalescing and canonical NOD-owned `ACAD_PLOTSETTINGS` readback pass. LibreCAD downstream RawCarrier re-save/readback passes 83 assertions in six focused cases (rerun 2026-11-01) and an 8-assertion exact-intermediate probe; changes remain uncommitted in that checkout. LibreCAD_3 tracked DXF save/open and export baselines pass; its optional DWG route is explicitly NOT_RUN because no runnable profile is available. Fixture, inventory, and hook checks pass; no drawing fixture or support claim was added. |
+| C2.2 | C2 / S15 | AC1032 header boundary disposition and LibreCAD consumer persistence | C2.1 | COMMITTED | NOT_EVALUATED | current-worktree focused controls and app build; LibreCAD adapter re-save; optional LibreCAD_3 DWG-read to supported DXF Save-As/reopen (or explicit NOT_RUN if unavailable); AC1032 suffix DEFERRED_EXTERNAL with strict export refusal | Standalone install and LibreCAD filter/full-app build pass. ODA §§20.4.4, 20.4.5, and 20.4.46 corrected embedded-MTEXT R2018 context and parent ATTRIB/ATTDEF annotative-data order; generated vectors verify context fields, dynamic columns, parent data, and atomic rejection and reset on invalid lengths. The tracked `lc_multiline_attrib_ac1032.dwg` reads without ATTDEF/ATTRIB failures. ODA specification and official LibreDWG master source leave its in-section 739-byte suffix semantically unclassified; strict CLI export remains refused and the sample/profile unsupported. Local fast-focus passes seven vector executables and 44/44 CTests in 35.91 seconds; generated EED coalescing and canonical NOD-owned `ACAD_PLOTSETTINGS` readback pass. LibreCAD downstream RawCarrier re-save/readback passes 83 assertions in six focused cases (rerun 2026-11-01) and an 8-assertion exact-intermediate probe; changes remain uncommitted in that checkout. LibreCAD_3 tracked DXF save/open and export baselines pass; its optional DWG route is explicitly NOT_RUN because no runnable profile is available. Fixture, inventory, and hook checks pass; no drawing fixture or support claim was added. |
 | C2.3 | C2 / S15 | Handle-less and explicit-handle PlotSettings NOD graph closure | C2.1 | COMMITTED | NOT_EVALUATED | output HEADER hard pointer, NOD edge, dictionary ownership, PlotSettings membership, and real LibreCAD readback/re-save | Writer registration closes `ACAD_PLOTSETTINGS` across HEADER/NOD and an owned page dictionary after adapter callbacks. AC1015/AC1027 generated readback covers handle-less, explicit-handle, and explicit-handle/unnamed cases; frame-failure rollback/retry controls pass. LibreDWG 0.14 independently confirms generated graph fields. Candidate LibreCAD round-trip confirms HEADER `0x5E`, NOD edge `0x5E`, owner NOD `0x0C`, and dictionary membership. Candidate strict export verifies selected PlotSettings source fields/references and publishes DXF. The downstream RawCarrier-aware re-save regression and exact-intermediate readback both pass. Repeated physical DWG EED chunks coalesce by APPID while preserving order and layer-reference indexes. No fixture or support claim is promoted. |
 | H0B.1 | H0B / S20B | Current-digest native platform receipts | H0A.1,H0C.1,H0D.1 | COMMITTED | NOT_APPLICABLE | Linux/GCC, Windows/MSVC, and macOS/Apple Clang sealed receipts | Native workflow run `41366930456` concluded success on `e0068c9ffe45a39c45636029e22233e37f7cdcc3`, current digest `3614a582653b3493e251f5ed5d8896422e8b48e911d2b155f23d117f5914e486`: Linux/GCC `125028997936`, macOS/Apple Clang `125028997947`, and Windows/MSVC `125028997958` all passed and uploaded sealed receipts. No support claim is promoted. |
 | H0B.2 | H0B / S20B | Current-digest hosted fast and fixture-policy gates | H0A.2,H0C.1,H0D.1 | COMMITTED | NOT_APPLICABLE | hosted `parity-fast` build, vectors, CLI regressions, and fixture guard | Fast parity run `41366930464` concluded success on S20D head `e0068c9ffe45a39c45636029e22233e37f7cdcc3`. Fixture policy and build/source inventories passed; bounded targets compiled; seven executables and 44 required CTest rows passed, including the sole permitted skip of CMake-optional `libdxfrw_numeric_process_locale`. No fixture or support claim changed. |
@@ -1137,13 +1137,13 @@ consumer integration and release rows remain explicit gates until then:
 | Windows MSVC | Platform build | Every PR or protected merge | Minimum MSVC 19.28 plus current; `/bigobj` library, CLI, install/export, fast tests, major-versioned DLL identity |
 | Header/package consumers | Consumer integration | Protected/release | One-header closure, `add_subdirectory`, `find_package(libdxfrw)`, pkg-config, same-major rejection, generic staged consumer |
 | LibreCAD source overlay | Consumer integration | Compatibility changes or release candidates | Filter compile plus parser/library target with ported source/manifest |
-| Fixtures | Regression qualification | L1 fast lane on ordinary PRs; L2 at release candidates | Fixture-policy-eligible files only; staged-file admission/evasion guard; external-corpus report is advisory |
+| Fixtures | Regression qualification | L1 fast lane on ordinary PRs; L2 at release candidates | Fixture-policy-eligible files only; verify staged files against the fixture policy; external-corpus report is advisory |
 | Byte differential | When encoder/output adaptations exist; otherwise nightly | Conditional | Same-host/toolchain seven-format LibreCAD comparison; target blob parity when skipped |
 | Feature ledger | Feature changes | Feature PRs | Pinned generators and seeds; machine ledger and generated support tables in `--check` mode |
 | Writer oracles | Writer promotion | Writer promotion PRs | Self-read plus named independent reader/auditor and versioned normalization output |
-| Sanitizers/security | Security and release | Security PRs and release | ASan + UBSan fast/malformed suites, bounded fuzz smoke, transaction failure injection |
+| CAD regression tests | Parser and output correctness | Release | Fast CAD tests and malformed-drawing regressions under ASan and UBSan, plus output transaction failure tests |
 | LibreCAD installed mode | Release/integration | Release/integration changes | Explicit system-package CMake path; bundled source/includes absent from compile commands |
-| Nightly/release | Nightly/release | Nightly or release | L3 private corpus, longer bounded fuzzing, external DWG oracles, durability/security probes |
+| Nightly/release | Nightly/release | Nightly or release | L3 private corpus, external DWG oracles, output durability tests |
 
 Optional build paths must either compile in CI or be explicitly documented as
 deprecated. They must not silently omit imported sources. The unit-test option
@@ -1199,16 +1199,14 @@ and version-specific parser gaps can survive a perfect blob import.
 Mitigation: explicit debt register, capability-axis ledger, focused follow-up
 commits, and feature promotion gates independent of source parity.
 
-### High: output transaction security or durability is overstated
+### High: output transaction durability is overstated
 
-Closing and reopening a predictable temporary pathname permits substitution,
-while rename atomicity alone says nothing about permissions or crash survival.
+The output transaction promises atomic visibility. Crash durability requires
+separate file and directory persistence guarantees.
 
-Mitigation: OS-backed high-entropy exclusive names; retained handles or atomic
-no-follow reopen followed by opened-handle identity checks; a final identity
-check before publication; symlink/metadata/failure tests; and documentation
-that says atomic visibility unless file and directory durability are actually
-implemented.
+Test transaction failures and destination metadata behavior. Document atomic
+visibility and qualify crash durability after file and directory persistence
+are implemented and tested.
 
 ### Medium: target build metadata is not standalone-authoritative
 
@@ -1252,11 +1250,11 @@ and continue another independent lane whenever one lane is deferred.
 
 ### Medium: aggregate resource exhaustion
 
-Per-record limits still permit a malicious file containing very many legal
-records or payloads to consume excessive memory and CPU.
+A large drawing with many individually valid records can exceed the
+conversion's memory and CPU budgets.
 
-Mitigation: configurable per-operation aggregate budgets, exact exhaustion
-diagnostics, and sanitizer/fuzz limits for time, memory, decoded bytes, and work.
+Set configurable per-operation budgets and test the exact diagnostics when an
+operation exceeds its time, memory, decoded byte, or total work limit.
 
 ## Acceptance criteria
 
@@ -1315,11 +1313,11 @@ The convergence is complete only when all of the following are true:
 - Oracle results follow the checked-in normalization schema and include tool
   version, exit status, semantic counts, graph relationships, floating-point
   policy, and hashes for retained opaque payloads.
-- ASan/UBSan tests and fuzz smoke runs are clean.
+- The CAD regression suites pass under ASan and UBSan.
 - Aggregate input budgets stop excessive total work as well as oversized
   individual records.
-- Failed output transactions do not damage an existing destination, and temp
-  substitution/symlink/metadata/durability behavior matches the stated policy.
+- Failed output transactions preserve the existing destination. Destination
+  metadata and crash durability behavior match the documented guarantees.
 - Every committed DWG/DXF is either byte-identical to a recorded blob in the
   locked pre-migration LibreCAD/libdxfrw histories or documented as created
   locally from scratch without external input or derivation. Its registry has

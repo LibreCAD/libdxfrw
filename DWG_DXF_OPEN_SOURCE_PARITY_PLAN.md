@@ -2,7 +2,7 @@
 
 ## Goal and baseline
 
-Remove all cybersecurity work from this plan and its implementation sub-plans. Keep the work focused on DWG/DXF correctness, CAD interoperability, build and release compatibility, and regression tests for those workflows.
+Cybersecurity work is excluded from this plan and all its subplans. The scope covers DWG/DXF correctness, CAD interoperability, build and release compatibility, and regression tests for those workflows. Checks for incomplete or unsupported drawings remain in scope when they verify CAD behavior such as diagnostic accuracy, preservation of later records, or recovery without overwriting an existing drawing.
 
 Bring standalone libdxfrw to the useful DXF and DWG behavior of the bundled codec and consumer in LibreCAD `master`. Preserve LibreCAD’s 2D import, edit, save and reopen workflows, support LibreCAD_3 and other 3D consumers through the same codec, and qualify FreeCAD’s `dwg2dxf` handoff. Compare operations and data preserved, including defaults and diagnostics, before deciding whether a difference needs a port, a consumer adapter, or an explicit limitation. Use independent implementations to test the result. [LibreCAD bundled codec](https://github.com/LibreCAD/LibreCAD/tree/7fb90e338687619dcde4de33b8d8f5aae96d0eea/libraries/libdxfrw) · [Standalone upstream baseline](https://github.com/LibreCAD/libdxfrw/commit/d68fb1ed937ad2a74a54f6208277ec10a1b031b0)
 
