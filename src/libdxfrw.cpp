@@ -43,6 +43,7 @@
 #include "intern/dxfreader.h"
 #include "intern/dxfstylefont.h"
 #include "intern/dxfnumber.h"
+#include "intern/dxf_hex.h"
 #include "intern/dxfcode.h"
 #include "intern/dxfwriter.h"
 #include "intern/dxfmaterial.h"
@@ -32615,10 +32616,8 @@ bool isDxfHandleReferenceCode(int code) {
 bool parseRawDxfHandleLexeme(std::string_view text, std::uint64_t& value) {
     if (text.empty() || text.size() > 16)
         return false;
-    const char* begin = text.data();
-    const char* end = begin + text.size();
-    const std::from_chars_result result = std::from_chars(begin, end, value, 16);
-    return result.ec == std::errc{} && result.ptr == end;
+    const char* end = text.data() + text.size();
+    return DxfHex::parsePrefix(text.data(), end, value) == end;
 }
 
 // ODA 5.4.1 section 20.4.103. Decode only a complete, bounded DXF cache
@@ -34883,11 +34882,7 @@ bool dxfRW::writeRawDxfEntityGroups(
             && !opaqueSortReference && !(v.code() == 5 && rawApplicationDepth != 0)) {
             const std::string_view s(v.c_str());
             std::uint32_t parsed = 0;
-            const char* begin = s.data();
-            const char* end = begin + s.size();
-            const std::from_chars_result result =
-                std::from_chars(begin, end, parsed, 16);
-            if (result.ec == std::errc{} && result.ptr == end) {
+            if (DxfHex::parse(s.data(), s.data() + s.size(), parsed)) {
                 std::uint32_t remapped = parsed;
                 bool hasStructuralRemap = false;
                 const auto structural = m_handleRemap.find(parsed);
@@ -36767,9 +36762,7 @@ bool dxfRW::writeXRecordInternal(
                     return false;
                 std::uint64_t parsed = 0;
                 const char* end = text + std::char_traits<char>::length(text);
-                const auto result = std::from_chars(text, end, parsed, 16);
-                return result.ec == std::errc{} && result.ptr == end
-                    && emitHandle(code, parsed);
+                return DxfHex::parse(text, end, parsed) && emitHandle(code, parsed);
             }
             default:
                 return false;

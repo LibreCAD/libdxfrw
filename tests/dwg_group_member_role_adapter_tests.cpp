@@ -3,7 +3,10 @@
 #include "lc3_compat_check.cpp"
 #include "dx_iface.h"
 #include "libdwgr.h"
+#include "intern/dwgbuffer.h"
+#include "intern/dwgbufferw.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -153,6 +156,299 @@ int idbufferControl(const std::filesystem::path& dir) {
     std::cout << "IDBUFFER wrong-role strict refusal, explicit partial omission and retry passed\n";
     return 0;
 }
+
+constexpr std::uint32_t widthProbeId = 0x700u;
+constexpr std::uint32_t firstWidthLineId = 0x701u;
+constexpr std::uint32_t secondWidthLineId = 0x702u;
+constexpr std::uint32_t followingBufferId = 0x703u;
+
+bool widthLineMatches(const DRW_Line& line, double x, double y) {
+    return line.basePoint.x == x && line.basePoint.y == y && line.basePoint.z == 0.
+        && line.secPoint.x == x + 10. && line.secPoint.y == y + 10. && line.secPoint.z == 0.;
+}
+
+class WidthAuthor final : public LC3CompatCheck {
+public:
+    WidthAuthor(dwgRW& writer, DRW_UnsupportedObject* referenceFrame)
+        : writer_(writer), referenceFrame_(referenceFrame) {
+        probe_.handle = widthProbeId;
+        probe_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        probe_.objIds = {firstWidthLineId, secondWidthLineId};
+        following_.handle = followingBufferId;
+        following_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        following_.objIds = {secondWidthLineId};
+    }
+
+    void writeDwgClasses() override {
+        ok &= referenceFrame_ ? writer_.registerRawDwgObjectClass(referenceFrame_)
+                              : writer_.registerIDBufferObjectClass(&probe_);
+        ok &= writer_.registerIDBufferObjectClass(&following_);
+    }
+
+    void writeEntities() override {
+        DRW_Line line;
+        line.handle = firstWidthLineId;
+        line.basePoint = {11., 12., 0.};
+        line.secPoint = {21., 22., 0.};
+        ok &= writer_.writeLine(&line);
+        line.handle = secondWidthLineId;
+        line.basePoint = {31., 32., 0.};
+        line.secPoint = {41., 42., 0.};
+        ok &= writer_.writeLine(&line);
+    }
+
+    void writeObjects() override {
+        ok &= referenceFrame_ ? writer_.writeRawDwgObject(referenceFrame_)
+                              : writer_.writeIDBuffer(&probe_);
+        ok &= writer_.writeIDBuffer(&following_);
+    }
+
+    bool ok = true;
+private:
+    dwgRW& writer_;
+    DRW_UnsupportedObject* referenceFrame_;
+    DRW_IDBuffer probe_, following_;
+};
+
+class WidthReadback final : public LC3CompatCheck {
+public:
+    void addIDBuffer(const DRW_IDBuffer& value) override {
+        if (value.handle == widthProbeId) {
+            ++probeCount;
+            probeIds = value.objIds;
+        } else if (value.handle == followingBufferId) {
+            ++followingCount;
+            followingIds = value.objIds;
+        }
+    }
+
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        if (value.m_handle == widthProbeId) {
+            ++rawCount;
+            raw = value;
+        }
+    }
+
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle == widthProbeId) {
+            publications.push_back(value);
+        } else if (value.m_handle == followingBufferId) {
+            followingOrdinal = value.m_sourceMapOrdinal;
+        }
+    }
+
+    void addLine(const DRW_Line& value) override {
+        firstLines += value.handle == firstWidthLineId && widthLineMatches(value, 11., 12.);
+        secondLines += value.handle == secondWidthLineId && widthLineMatches(value, 31., 32.);
+    }
+
+    DRW_UnsupportedObject raw;
+    std::vector<DRW_DwgFramePublication> publications;
+    std::vector<std::uint32_t> probeIds, followingIds;
+    std::uint64_t followingOrdinal = 0u;
+    unsigned probeCount = 0u, rawCount = 0u, followingCount = 0u;
+    unsigned firstLines = 0u, secondLines = 0u;
+};
+
+bool writeWidthDrawing(const std::filesystem::path& path, DRW::Version version,
+                       DRW_UnsupportedObject* frame = nullptr) {
+    dwgRW codec(path.string().c_str());
+    WidthAuthor writer(codec, frame);
+    return codec.write(&writer, version, true) && writer.ok;
+}
+
+bool readWidthDrawing(dwgR& codec, const std::filesystem::path& path, WidthReadback& sink) {
+    const auto data = read(path);
+    return !data.empty() && codec.readBuffer(data.data(), data.size(), &sink, false);
+}
+
+bool widthVariant(const DRW_UnsupportedObject& original,
+                  const std::array<std::uint8_t, 6>& handle,
+                  DRW_UnsupportedObject& result) {
+    // The fixture ends with the two authored soft pointers and byte padding.
+    // Locate that exact suffix inside the handle region before replacing its
+    // second token, then let the DWG writer rebuild the complete container.
+    constexpr std::array<std::uint8_t, 6> authored{{0x42u, 0x07u, 0x01u, 0x42u, 0x07u, 0x02u}};
+    constexpr std::size_t suffixBits = authored.size() * 8u;
+    const auto sizeBits = original.m_rawBytes.size() * 8u;
+    if (sizeBits < suffixBits + 7u || original.m_bodyBitSize > sizeBits)
+        return false;
+    std::size_t handleStart = sizeBits - original.m_bodyBitSize;
+    if (original.m_version < DRW::AC1024) {
+        dwgBuffer body(original.m_rawBytes.data(), original.m_rawBytes.size());
+        (void)body.getObjType(original.m_version);
+        handleStart = body.getRawLong32();
+        if (!body.isGood())
+            return false;
+    }
+    const auto bit = [&](std::size_t at) {
+        return static_cast<std::uint8_t>(
+            (original.m_rawBytes[at / 8u] >> (7u - at % 8u)) & 1u);
+    };
+    std::size_t suffixStart = 0u;
+    unsigned matches = 0u;
+    for (std::size_t at = sizeBits - suffixBits - 7u; at <= sizeBits - suffixBits; ++at) {
+        const auto matchesBit = [&](std::size_t i) {
+            const auto expect = (authored[i / 8u] >> (7u - i % 8u)) & 1u;
+            return bit(at + i) == expect;
+        };
+        bool matchesSuffix = at >= handleStart;
+        for (std::size_t i = 0u; matchesSuffix && i < suffixBits; ++i)
+            matchesSuffix = matchesBit(i);
+        if (matchesSuffix) {
+            ++matches;
+            suffixStart = at;
+        }
+    }
+    if (matches != 1u)
+        return false;
+
+    dwgBufferW body;
+    for (std::size_t i = 0u; i < suffixStart + 24u; ++i)
+        body.putBit(bit(i));
+    for (const auto byte : handle)
+        body.putRawChar8(byte);
+    for (auto i = suffixStart + suffixBits; i < sizeBits; ++i)
+        body.putBit(bit(i));
+    if (!body.isGood() || body.bitCount() != sizeBits + 24u)
+        return false;
+    result = original;
+    result.m_rawBytes = body.data();
+    result.m_objectSize = static_cast<std::uint32_t>(body.size());
+    if (result.m_version >= DRW::AC1024)
+        result.m_bodyBitSize += 24u;
+    return true;
+}
+
+bool verifyWidthDrawing(dwgR& reader, const std::filesystem::path& path,
+                        const DRW_UnsupportedObject& source, bool wide, bool truncated) {
+    WidthReadback sink;
+    if (!readWidthDrawing(reader, path, sink))
+        return false;
+    const auto& stats = reader.getReadObservations();
+    const auto expectedFailure = truncated ? 1u : 0u;
+    const auto expectedSkip = wide ? 1u : 0u;
+    const auto& ledger = stats.frames;
+    const auto published = ledger.dispositions.at(static_cast<std::size_t>(DRW_DwgFrameDisposition::Published));
+    const auto failed = ledger.dispositions.at(static_cast<std::size_t>(DRW_DwgFrameDisposition::Failed));
+    if (stats.objectParseFailures != expectedFailure || stats.entityParseFailures != 0u
+        || stats.skippedCustomClasses.instances != expectedSkip
+        || stats.skippedUnsupportedObjects.instances != expectedSkip
+        || stats.skippedUnsupportedObjects.retained != expectedSkip
+        || failed != expectedFailure || ledger.sourceFrames != published + failed
+        || sink.followingCount != 1u || sink.followingOrdinal == 0u
+        || sink.followingIds != std::vector<std::uint32_t>{secondWidthLineId}
+        || sink.firstLines != 1u || sink.secondLines != 1u)
+        return false;
+    if (truncated)
+        return sink.probeCount == 0u && sink.rawCount == 0u && sink.publications.empty();
+
+    using Carrier = DRW_DwgFramePublication::Carrier;
+    if (sink.rawCount != 1u || sink.raw.m_rawBytes != source.m_rawBytes
+        || sink.raw.m_recordName != "IDBUFFER" || sink.raw.m_className != "AcDbIdBuffer"
+        || sink.publications.size() != 1u
+        || sink.publications.front().m_sourceMapOrdinal >= sink.followingOrdinal)
+        return false;
+    if (!wide)
+        return sink.probeCount == 1u && sink.publications.front().m_carrier == Carrier::TypedAndRaw
+            && sink.probeIds == std::vector<std::uint32_t>{firstWidthLineId, secondWidthLineId};
+    const auto& name = stats.skippedUnsupportedObjects.rows[0].name;
+    return name.length == 8u && !name.truncated()
+        && std::string(name.bytes.begin(), name.bytes.begin() + name.length) == "IDBUFFER"
+        && sink.probeCount == 0u && !sink.raw.m_typedPayloadValidated
+        && sink.publications.front().m_carrier == Carrier::Raw;
+}
+
+class WidthOutputReader final : public dx_iface {
+public:
+    void addIDBuffer(const DRW_IDBuffer&) override { ++idbuffers; }
+    void addLine(const DRW_Line& value) override {
+        ++lines;
+        firstLines += widthLineMatches(value, 11., 12.);
+        secondLines += widthLineMatches(value, 31., 32.);
+    }
+    unsigned idbuffers = 0u, lines = 0u, firstLines = 0u, secondLines = 0u;
+};
+
+bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem::path& valid,
+                       const std::filesystem::path& destination, DRW::Version version) {
+    const std::vector<std::uint8_t> sentinel{'s','e','n','t','i','n','e','l'};
+    // Match the CLI's same-session route for source-bound TABLES evidence.
+    dx_iface adapter;
+    const auto emit = [&](dx_data& source, bool binary, dx_dwgReadCompletenessPolicy policy) {
+        return adapter.fileExport(destination.string(), version, binary, &source, false, true,
+            dx_dxfSourceTextPolicy::RequireValidSource, DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved, policy);
+    };
+    const auto partial = [&](dx_data& source, bool binary) {
+        const bool admitted = emit(source, binary, dx_dwgReadCompletenessPolicy::AllowPartial);
+        if (version == DRW::AC1027)
+            return !admitted && read(destination) == sentinel;
+        if (!admitted || read(destination) == sentinel)
+            return false;
+        WidthOutputReader verifier;
+        dx_data reopened;
+        return verifier.fileImport(destination.string(), &reopened, false)
+            && verifier.idbuffers == 0u && verifier.lines == 2u
+            && verifier.firstLines == 1u && verifier.secondLines == 1u;
+    };
+
+    dx_data source;
+    if (!adapter.fileImport(wide.string(), &source, false)
+        || source.dwgReadOutcome.observations.skippedUnsupportedObjects.instances != 1u)
+        return false;
+    for (const bool binary : {false, true}) {
+        if (!write(destination, sentinel)
+            || emit(source, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
+            || read(destination) != sentinel || !partial(source, binary))
+            return false;
+    }
+
+    dx_data corrected;
+    if (!adapter.fileImport(valid.string(), &corrected, false)
+        || corrected.dwgReadOutcome.observations.skippedUnsupportedObjects.instances != 0u)
+        return false;
+    for (const bool binary : {false, true}) {
+        if (!write(destination, sentinel) || !partial(corrected, binary))
+            return false;
+    }
+    return true;
+}
+
+int idbufferWidthControl(const std::filesystem::path& dir) {
+    const auto destination = dir / "width.dxf";
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        const auto stem = std::to_string(static_cast<int>(version));
+        const auto valid = dir / (stem + "-valid.dwg");
+        const auto padded = dir / (stem + "-padded.dwg");
+        const auto wide = dir / (stem + "-wide.dwg");
+        const auto truncated = dir / (stem + "-truncated.dwg");
+        dwgR reader(valid.string().c_str());
+        WidthReadback seed;
+        if (!writeWidthDrawing(valid, version) || !readWidthDrawing(reader, valid, seed)
+            || seed.probeCount != 1u || seed.rawCount != 1u)
+            return 22;
+        DRW_UnsupportedObject paddedFrame, wideFrame, truncatedFrame;
+        if (!widthVariant(seed.raw, {{0x45u, 0u, 0u, 0u, 0x07u, 0x02u}}, paddedFrame)
+            || !widthVariant(seed.raw, {{0x45u, 1u, 0u, 0u, 0x07u, 0x02u}}, wideFrame)
+            || !widthVariant(seed.raw, {{0x48u, 1u, 0u, 0u, 0x07u, 0x02u}}, truncatedFrame)
+            || !writeWidthDrawing(padded, version, &paddedFrame)
+            || !writeWidthDrawing(wide, version, &wideFrame)
+            || !writeWidthDrawing(truncated, version, &truncatedFrame))
+            return 23;
+        if (!verifyWidthDrawing(reader, padded, paddedFrame, false, false)
+            || !verifyWidthDrawing(reader, wide, wideFrame, true, false)
+            || !verifyWidthDrawing(reader, truncated, truncatedFrame, false, true)
+            || !verifyWidthDrawing(reader, valid, seed.raw, false, false)
+            || !verifyWidthExport(wide, valid, destination, version)) {
+            std::cerr << "IDBUFFER whole-drawing width control failed at version enum " << stem << '\n';
+            return 24;
+        }
+    }
+    std::cout << "IDBUFFER complete drawing width, truncation and retry passed in six versions\n";
+    return 0;
+}
 }
 int main(int argc, char** argv) {
     const auto dir = std::filesystem::temp_directory_path() / ("group-role-adapter-" +
@@ -160,7 +456,10 @@ int main(int argc, char** argv) {
     std::error_code ec;
     if (!std::filesystem::create_directories(dir, ec) || ec) return 1;
     struct Cleanup {std::filesystem::path path; ~Cleanup() {std::error_code e; std::filesystem::remove_all(path,e);}} cleanup{dir};
-    if (argc == 2 && std::string(argv[1]) == "idbuffer") return idbufferControl(dir);
+    if (argc == 2 && std::string(argv[1]) == "idbuffer") {
+        const auto role = idbufferControl(dir);
+        return role == 0 ? idbufferWidthControl(dir) : role;
+    }
     if (argc != 1) return 1;
     const auto valid = dir / "valid.dwg", bad = dir / "bad.dwg", out = dir / "out.dxf";
     dwgRW writer(valid.string().c_str()); Author author(writer);

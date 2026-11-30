@@ -1,0 +1,81 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-raw-dxf-handle-hex-2026-11-30",
+  "date": "2026-11-30",
+  "baseCommit": "0384fda0898dd87edb55e7440cab685bbe86f25f",
+  "scope": "C0.2 private hexadecimal conversions in raw DXF reference admission and remap and typed string XRECORD handle emission.",
+  "supportClaimEffect": "none",
+  "source": {
+    "path": "src/libdxfrw.cpp",
+    "beforeSha256": "4f8f768e96ce3f0f6d183d83f9ff02a7ca0b19e22e8cc37f983d3fe173850db3",
+    "afterSha256": "0d93cad0720e68cc6192e97cc131b1be51e41a2f10ce91e66a36cf416d9fd6dc",
+    "patchSha256": "986c20b44fafebc541438f4c1e7cb30be475f8306350d75a719953ac4a263eab",
+    "sharedHelper": "src/intern/dxf_hex.h",
+    "buildProvenance": "Only the listed source changed in a clean Git archive of the base. Built on macOS 27.2.1 arm64 with Apple Clang 21.0.0 and the existing warning-as-error policy. CMake Release used -O0 -DNDEBUG."
+  },
+  "callers": [
+    {
+      "name": "parseRawDxfHandleLexeme",
+      "conversion": "Use DxfHex::parsePrefix with the exact existing empty and 16-byte ceiling and require the returned position to reach the original end for a successful result.",
+      "failedOutput": "An in-range hexadecimal prefix continues to reach the caller output on a malformed suffix. Empty, first nonhex and overlong tokens leave the original output untouched. The 16-byte accepted window already precludes numeric overflow for a uint64_t prefix."
+    },
+    {
+      "name": "dxfRW::writeRawDxfEntityGroups",
+      "conversion": "Use DxfHex::parse with the original C-string lexical extent and 32-bit local output. Retain previous application group, sort key and opaque-role discrimination and structural/source handle remap order.",
+      "failedOutput": "The previous intermediate parse could change a local temporary on a suffix but could not enter the remap branch. Full-token failure still follows the original output path. The source bytes and writer decision remain the observable outputs."
+    },
+    {
+      "name": "dxfRW::writeXRecordInternal",
+      "conversion": "Use DxfHex::parse over the same nonempty C-string extent and the original 64-bit local output for string variants, then invoke the existing emitHandle role policy only on success.",
+      "failedOutput": "The old partial or overflow result could not reach emitHandle. A failed conversion still refuses that string value before emitting its handle. Numeric variants and role ranges retain their existing processing."
+    }
+  ],
+  "verification": {
+    "directComparison": {
+      "method": "Extract the complete, unchanged old and patched function definitions from the exact baseline and candidate sources and compile them in distinct namespaces. Compare their boolean results and externally passed uint64_t values initialized to the same sentinel. Explicit cases include mixed case, empty and default empty views, maximum width, malformed suffix, signs and whitespace, embedded NUL, invalid byte, leading zeros, width rejection and an unterminated bounded view. The deterministic generated sweep covers lengths 0 through 32.",
+      "rows": 132025,
+      "accepted": 13136,
+      "rejectedWithWrittenPrefix": 36205,
+      "mismatches": 0,
+      "sourceSha256": "8fe44fc99eb8a412fd694b2625d2902d2c04f9e534e114f7c46335bc9c44477c",
+      "logSha256": "036032b5b4d7eb373f484683752d74655c04d9680b87052f3b3e4e9e24bfe681"
+    },
+    "ctest": {
+      "result": "29 of 29 passed",
+      "tests": [
+        "libdxfrw_xrecord_xdata_channels",
+        "libdxfrw_xrecord_normal_string_codes",
+        "libdxfrw_xrecord_legacy_double_codes",
+        "libdxfrw_xrecord_legacy_boolean_codes",
+        "libdxfrw_attdef_source_transport",
+        "libdxfrw_attdef_source_profile",
+        "libdxfrw_attdef_attribute_xrecord",
+        "libdxfrw_raw_application_identity",
+        "libdxfrw_raw_proxy_application_scope",
+        "libdxfrw_raw_application_writer",
+        "libdxfrw_raw_shell_application_scope",
+        "libdxfrw_application_handle_width",
+        "dwg2dxf_xrecord_group_reference_admission",
+        "dwg2dxf_native_xrecord_binary_transport",
+        "dwg2dxf_native_xrecord_binary_faults",
+        "dwg2dxf_xrecord_owned_extension",
+        "dwg2dxf_xrecord_owned_extension_faults",
+        "libdxfrw_xrecord_point18",
+        "libdxfrw_xrecord_coordinate_writer_domain",
+        "dwg2dxf_native_xrecord_application_scope",
+        "dwg2dxf_native_xrecord_scope_faults",
+        "dwg2dxf_raw_dxf_entity_capture_limits",
+        "dwg2dxf_raw_dxf_entity_table_name_references",
+        "dwg2dxf_raw_dxf_section_capture_limits",
+        "libdxfrw_xrecord_objects_allocation_retry",
+        "libdxfrw_tablegeometry_objects_allocation",
+        "libdxfrw_dxf_default_plotstyle_graph",
+        "libdxfrw_dxf_hex_cxx14",
+        "libdxfrw_dxf_hex_cxx17"
+      ],
+      "logSha256": "fbfa46113199f194260297128c6e12d8557e7411283281f225bd78d1848b3097"
+    }
+  },
+  "limits": "The strict C++14 helper and C++17 comparison targets pass. The whole library and installed ABI still use C++17. The other typed DXF handle, staged hexadecimal formatting and decimal conversions remain separate work.",
+  "scratch": "/private/tmp/libdxfrw-c02-raw-hex.IPKVAC"
+}
