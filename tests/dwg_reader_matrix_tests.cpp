@@ -3794,6 +3794,18 @@ public:
             m_objectHandles.putRawChar8(tailMode == 8 ? 0xffu : tailMode == 6 ? 0u : 0xfeu);
         } else if (tailMode == 9)
             m_objectHandles.putRawChar8(0x30u); // existing typed-null H
+        else if (tailMode >= 10 && tailMode <= 18) {
+            // Structurally bounded history references with relative/unknown
+            // wire codes; they must not become absolute IDs or false nulls.
+            constexpr std::uint8_t tokens[] = {0x60u, 0x80u, 0xa0u, 0xa1u,
+                                                0xc0u, 0xc1u, 0xe0u,
+                                                0x61u, 0x81u};
+            const std::uint8_t token = tokens[tailMode - 10];
+            m_objectHandles.putRawChar8(token);
+            if ((token & 0x0fu) != 0u)
+                m_objectHandles.putRawChar8(tailMode >= 17 ? 0u : 1u);
+        } else if (tailMode == 19)
+            m_objectHandles.putRawChar8(0u); // generic null H
 
         finishObject();
         return !objectWriteFailed() && m_buf.isGood() && !m_buf.data().empty();
@@ -9583,6 +9595,95 @@ void testModelerUnclassifiedHandleTail(TestContext& t) {
                          && reader.entityParseFailures() == (failure == 2 ? 2u : 1u)
                          && sink.modeler.empty(),
                      "block journal counts published loss and separate callback failures");
+        }
+    }
+}
+
+void testModelerRelativeHistoryDisposition(TestContext& t) {
+    constexpr std::uint32_t first = 0xA30u, corrected = 0xA31u;
+    constexpr std::uint32_t following = 0xA32u, owner = 0x730u;
+    // This framed generator owns the R2010+ layout. R2007 uses the separate
+    // inline-modeler fixture in dwg_local_roundtrip_tests.cpp.
+    for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const int mode : {2, 10, 11, 12, 13, 14, 15, 16, 17, 18}) {
+            const std::string label = " version=" + std::to_string(version)
+                                      + " mode=" + std::to_string(mode);
+            std::ofstream output;
+            DRW_Header header;
+            ModelerDispatchFrameWriter writer(&output, &header, version);
+            const bool built = writer.encodeAcDsModeler(
+                    DRW::E3DSOLID, 38u, first, owner, {}, mode)
+                && writer.encodeAcDsModeler(
+                    DRW::E3DSOLID, 38u, corrected, owner, {}, 1)
+                && writer.encodeLine(following, owner);
+            t.expect(built && writer.objectOffsets().size() == 3u,
+                     "relative history and following frames build" + label);
+            if (!built || writer.objectOffsets().size() != 3u)
+                continue;
+            auto bytes = writer.buffer();
+            const auto& offsets = writer.objectOffsets();
+            dwgRW parent("");
+            ProxyEntityDispatchReader<dwgReader27> reader(bytes, &parent, version);
+            ModelerTailDispatchSink sink;
+            bool frameFailure = false;
+            const bool read = reader.readFrame(bytes, 38u, first,
+                                               offsets[0].second, sink, &frameFailure);
+            t.expect(!read && sink.modeler.empty() && sink.rawEntityCallbacks.empty(),
+                     "relative history is not published as absolute or null" + label);
+
+            const auto directRead = [&](ModelerHistoryDirectProbe& direct,
+                                        std::uint32_t offset) {
+                dwgBuffer envelope(bytes.data(), bytes.size());
+                DwgObjectFrame frame;
+                if (!frame.readAt(envelope, version, offset)) return false;
+                dwgBuffer body(frame.body().data(), frame.body().size());
+                if (body.getObjType(version) != 38) return false;
+                body.resetPosition();
+                return direct.parseDwg(version, &body, frame.bodyBitSize());
+            };
+            ModelerHistoryDirectProbe direct;
+            direct.m_historyHandle = 123u;
+            const bool directParsed = directRead(direct, offsets[0].second);
+            t.expect(!directParsed && direct.m_historyHandle == 0u
+                         && !direct.m_hasDwgHistoryHandleField
+                         && !direct.m_dwgHistoryHandleFieldSpan.m_parseComplete
+                         && direct.m_dwgHistoryHandleFieldSpan.m_bitSize == 0u,
+                     "relative history failure resets the modeler" + label);
+            t.expect(directRead(direct, offsets[1].second)
+                         && direct.m_historyHandle == 0xCAFEu,
+                     "corrected history succeeds on the same modeler" + label);
+            frameFailure = false;
+            const bool retry = reader.readFrame(bytes, 38u, corrected,
+                                                offsets[1].second, sink, &frameFailure);
+            const bool lineRead = reader.readFrame(bytes, 19u, following,
+                                                   offsets[2].second, sink, &frameFailure);
+            t.expect(retry && lineRead && !frameFailure && !sink.modeler.empty()
+                         && sink.modeler.back().entity.m_historyHandle == 0xCAFEu
+                         && sink.lines.size() == 1u && sink.lines.front().handle == following,
+                     "same-reader corrected history and following LINE succeed" + label);
+        }
+        for (const int mode : {1, 9, 19}) {
+            std::ofstream output;
+            DRW_Header header;
+            ModelerDispatchFrameWriter writer(&output, &header, version);
+            const bool built = writer.encodeAcDsModeler(
+                DRW::E3DSOLID, 38u, first, owner, {}, mode);
+            t.expect(built && writer.objectOffsets().size() == 1u,
+                     "absolute and typed-null history control builds");
+            if (!built || writer.objectOffsets().size() != 1u)
+                continue;
+            auto bytes = writer.buffer();
+            dwgRW parent("");
+            ProxyEntityDispatchReader<dwgReader27> reader(bytes, &parent, version);
+            ModelerTailDispatchSink sink;
+            const bool read = reader.readFrame(bytes, 38u, first,
+                                               writer.objectOffsets()[0].second, sink);
+            t.expect(read && sink.modeler.size() == 1u
+                         && sink.rawEntityCallbacks.size() == 1u
+                         && sink.modeler[0].entity.m_hasDwgHistoryHandleField
+                         && sink.modeler[0].entity.m_historyHandle
+                              == (mode == 1 ? 0xCAFEu : 0u),
+                     "absolute and typed-null history remain readable");
         }
     }
 }
@@ -26567,6 +26668,12 @@ int main(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--modeler-relative-history") {
+        TestContext focused;
+        testModelerRelativeHistoryDisposition(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--acds-record-dispositions") {
         TestContext focused;
         testModelerUnclassifiedHandleTail(focused);
@@ -26689,6 +26796,7 @@ int main(int argc, char** argv) {
     testModelerAcDsBodyDispatch(context);
     testModelerAcDsRegionDispatch(context);
     testModelerUnclassifiedHandleTail(context);
+    testModelerRelativeHistoryDisposition(context);
     testModelerAcDsRecordDispositions(context);
     testModelerAcDsOverlappingRecordHeaders(context);
     testModelerAcDsDataIndexOrder(context);

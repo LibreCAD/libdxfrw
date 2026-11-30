@@ -24408,6 +24408,53 @@ bool runModelerAc1021HistoryWidth() {
     return true;
 }
 
+bool runModelerAc1021RelativeHistory() {
+    const std::vector<std::uint8_t> payload{0xa5u};
+    const std::vector<std::uint8_t> good{0x35u, 0u, 0u, 0u, 0xcau, 0xfeu};
+    std::vector<std::uint8_t> goodFrame;
+    std::uint32_t handleBits = 0;
+    if (!buildModelerInlineSabFrame(DRW::AC1021, payload, goodFrame,
+                                    handleBits, nullptr, nullptr, &good))
+        return false;
+    LocalModelerGeometry parsed(DRW::E3DSOLID);
+    const std::vector<std::vector<std::uint8_t>> rejected{
+        {0x55u}, // truncated absolute H payload
+        {0x60u}, {0x80u}, {0xa0u}, {0xa1u, 1u}, {0xc0u}, {0xc1u, 1u},
+        {0xe0u}, {0x61u, 0u}, {0x81u, 0u}};
+    for (const auto& token : rejected) {
+        std::vector<std::uint8_t> frame;
+        if (!buildModelerInlineSabFrame(DRW::AC1021, payload, frame,
+                                        handleBits, nullptr, nullptr, &token))
+            return false;
+        parsed.m_historyHandle = 123u;
+        parsed.m_hasDwgHistoryHandleField = true;
+        dwgBuffer buffer(frame.data(), frame.size());
+        if (parsed.parseDwg(DRW::AC1021, &buffer, handleBits)
+            || buffer.isGood() || parsed.m_historyHandle != 0u
+            || parsed.m_hasDwgHistoryHandleField
+            || parsed.m_dwgHistoryHandleFieldSpan.m_parseComplete
+            || parsed.m_dwgHistoryHandleFieldSpan.m_bitSize != 0u)
+            return false;
+        dwgBuffer retry(goodFrame.data(), goodFrame.size());
+        if (!parsed.parseDwg(DRW::AC1021, &retry, 0u)
+            || parsed.m_historyHandle != 0xcafeu)
+            return false;
+    }
+    for (const auto& token : {std::vector<std::uint8_t>{0x00u},
+                               std::vector<std::uint8_t>{0x30u}, good}) {
+        std::vector<std::uint8_t> frame;
+        if (!buildModelerInlineSabFrame(DRW::AC1021, payload, frame,
+                                        handleBits, nullptr, nullptr, &token))
+            return false;
+        dwgBuffer buffer(frame.data(), frame.size());
+        if (!parsed.parseDwg(DRW::AC1021, &buffer, handleBits)
+            || !parsed.m_hasDwgHistoryHandleField
+            || parsed.m_historyHandle != (token == good ? 0xcafeu : 0u))
+            return false;
+    }
+    return true;
+}
+
 bool buildModelerExternalSabFrame(std::uint16_t entityModelerVersion,
                                   bool hasDataStorage,
                                   std::vector<std::uint8_t>& bytes,
@@ -45967,6 +46014,12 @@ int main(int argc, char** argv) {
             argv[2], argv[3]);
         return passed ? 0 : 1;
     } else if (argc == 2
+        && std::string(argv[1]) == "--modeler-relative-history-ac1021") {
+        const bool passed = runModelerAc1021RelativeHistory();
+        std::cout << "AC1021 relative modeler history refusal and retry: "
+                  << (passed ? "PASS" : "FAIL") << '\n';
+        return passed ? 0 : 1;
+    } else if (argc == 2
         && std::string(argv[1]) == "--modeler-sat-v1-extraction") {
         const bool passed = runModelerDwgSatV1Extraction()
             && runModelerAc1021HistoryWidth();
@@ -47609,6 +47662,8 @@ int main(int argc, char** argv) {
     expect(runModelerDwgSatV1Extraction(),
            "local AC1015/AC1018 SAT v1 extraction and same-revision ASCII/Binary DXF carriers",
            failures);
+    expect(runModelerAc1021RelativeHistory(),
+           "AC1021 relative modeler history refusal and retry", failures);
     expect(runModelerDxfWriterMatrix(directory, keepOutputs),
            "DXF modeler version/entity schema, SAT boundary and history matrix",
            failures);

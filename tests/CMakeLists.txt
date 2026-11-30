@@ -4822,6 +4822,18 @@ set_tests_properties(dwg_sat_v1_bounded_extraction PROPERTIES
     TIMEOUT 30
 )
 
+add_test(NAME dwg_modeler_relative_history_r2007
+    COMMAND $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
+            --modeler-relative-history-ac1021)
+set_tests_properties(dwg_modeler_relative_history_r2007 PROPERTIES
+    LABELS "fast;dwg;3d;modeler;generated;AC1021" TIMEOUT 30)
+
+add_test(NAME dwg_modeler_relative_history_r2010plus
+    COMMAND $<TARGET_FILE:libdxfrw_dwg_reader_matrix_tests>
+            --modeler-relative-history)
+set_tests_properties(dwg_modeler_relative_history_r2010plus PROPERTIES
+    LABELS "fast;dwg;3d;modeler;generated;AC1024;AC1027;AC1032" TIMEOUT 30)
+
 # The SAT-v1 body is an optional decoded view of an otherwise-valid DWG
 # modeler frame. Verify that failure to allocate that view does not fail the
 # enclosing record parse, and that a retry repopulates the exact carrier.

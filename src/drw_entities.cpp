@@ -11516,6 +11516,14 @@ bool DRW_ModelerGeometry::parseDwgHistoryHandleField(
     if (!readBoundedDwgHandle(probe, endBit, 0u, false, parsed)
         || parsed.ref64 > std::numeric_limits<std::uint32_t>::max())
         return false;
+    // The history slot's relative origin is not yet qualified. Publishing
+    // the encoded offset as an absolute identity can turn 0x60/0x80 into a
+    // false null (or associate another object's history). Code 0xE is a
+    // project-specific self reference, so it is unqualified here as well.
+    if (parsed.code == 0x06u || parsed.code == 0x08u
+        || parsed.code == 0x0Au || parsed.code == 0x0Cu
+        || parsed.code == 0x0Eu)
+        return false;
     const std::uint64_t finishBit = currentDwgBit(&probe);
     if (finishBit < startBit || finishBit > endBit)
         return false;
