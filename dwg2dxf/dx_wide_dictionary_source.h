@@ -7,10 +7,11 @@
 // remaining drawing is lossless. Existing 32-bit consumer callbacks are not
 // invoked. It retains original spellings and never narrows handle values.
 #include "intern/dxfidentitysource.h"
+#include "intern/dxf_hex.h"
+#include "intern/dxfnumber.h"
 #include "dx_dxf_text_safety.h"
 #include "dx_symbol_name_key.h"
 #include <algorithm>
-#include <charconv>
 #include <cstdint>
 #include <istream>
 #include <limits>
@@ -57,8 +58,9 @@ namespace detail {
 struct Object {std::string name;std::size_t marker{0};std::vector<Field> fields;};
 inline bool hex(std::string_view s,std::uint64_t& out) noexcept {
     if(s.empty()||s.size()>16u)return false;
-    out=0u;const auto r=std::from_chars(s.data(),s.data()+s.size(),out,16);
-    return r.ec==std::errc{}&&r.ptr==s.data()+s.size();
+    out=0u;
+    const char* end=s.data()+s.size();
+    return DxfHex::parsePrefix(s.data(),end,out)==end;
 }
 inline bool relevant(int code) noexcept {
     return code==3||code==5||code==100||code==101||code==102||code==105
@@ -417,11 +419,8 @@ inline bool normalize(std::string_view input,std::string_view dictionaryKey,
                 if(tail!="\n"&&tail!="\r\n")return false;
             }
             if(field.raw.size()>field.end-start||snapshot.compare(start,field.raw.size(),field.raw)!=0)return false;
-            char buffer[8];const auto converted=std::to_chars(buffer,buffer+sizeof(buffer),value,16);
-            if(converted.ec!=std::errc{})return false;
-            std::string text(buffer,converted.ptr);
-            for(char& ch:text)if(ch>='a'&&ch<='f')ch=static_cast<char>(ch-'a'+'A');
-            edits.push_back({start,start+field.raw.size(),std::move(text)});return true;
+            edits.push_back({start,start+field.raw.size(),DxfNumeric::formatHex(value)});
+            return true;
         };
         for(const auto* field:selected) {
             std::uint64_t value=0u;if(!hex(field->text,value))return false;

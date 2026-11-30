@@ -13,13 +13,13 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline fifteen broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline sixteen broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
       "remaining": [
         "C0.1.remaining",
-        "C0.2.remaining-after-raw-handles",
+        "C0.2.remaining-after-wide-dictionary",
         "C0.3",
         "C0.4",
         "C0.5",
@@ -87,6 +87,13 @@
           "scope": "Retain wholly bounded LAYER_INDEX records with overwide entries as byte-exact raw data. Verify typed, raw, truncated, later-frame and retry outcomes in six generated DWG versions and independently reopen eligible partial outputs.",
           "evidence": [
             "docs/research/p6-layer-index-wide-whole-drawing-2026-11-30.json"
+          ]
+        },
+        {
+          "id": "C0.2.wide-dictionary-hex",
+          "scope": "Use C++14 hexadecimal conversion in the wide dictionary normalization path while preserving alias spelling and failure behavior.",
+          "evidence": [
+            "docs/research/p0-cxx14-wide-dictionary-hex-2026-11-30.json"
           ]
         },
         {
@@ -307,6 +314,13 @@
     "priorImplementationCommits": "optional; the tracking commit is available from Git history"
   },
   "scopeChanges": [
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-raw-handles",
+      "replacementRemaining": "C0.2.remaining-after-wide-dictionary",
+      "replacementCompleted": "C0.2.wide-dictionary-hex",
+      "reason": "The wide dictionary conversion is tested while full language and ABI work remains."
+    },
     {
       "type": "split",
       "retired": "C0.7.remaining",
