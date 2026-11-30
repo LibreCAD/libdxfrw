@@ -13,7 +13,7 @@
     "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
-    "After the original baseline seven broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
+    "After the original baseline eight broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
   ],
   "plans": {
     "codec": {
@@ -148,7 +148,7 @@
         "P8-D4.fast",
         "P8-D4.exit",
         "P8-D5.input",
-        "P8-D5.implement.remaining",
+        "P8-D5.implement.remaining-after-solid",
         "P8-D5.fast",
         "P8-D5.exit",
         "P8-D6.input",
@@ -170,6 +170,13 @@
           ],
           "priorImplementationCommits": [
             "3637968aa"
+          ]
+        },
+        {
+          "id": "P8-D5.implement.solid-corners",
+          "scope": "Patch the pinned FreeCAD candidate to reject malformed or duplicate coordinates and absent required SOLID X/Y corners while preserving documented 3DFACE behavior; verify generated valid/invalid cases and replay.",
+          "evidence": [
+            "docs/research/p8-freecad-solid-strict-corners-2026-11-30.json"
           ]
         }
       ]
@@ -275,6 +282,13 @@
       "replacementRemaining": "R2.3.remaining",
       "replacementCompleted": "R2.3.proxy-controls",
       "reason": "Generated token controls are complete; independent producer spans, interleaved-null semantics, whole-file output and publication remain open."
+    },
+    {
+      "type": "split",
+      "retired": "P8-D5.implement.remaining",
+      "replacementRemaining": "P8-D5.implement.remaining-after-solid",
+      "replacementCompleted": "P8-D5.implement.solid-corners",
+      "reason": "Record the tested downstream SOLID corner patch separately from remaining FreeCAD candidate rebase, integration and qualification."
     }
   ]
 }

@@ -132,6 +132,7 @@ EXTRA_PATCHES = {
         "freecad-p8-dimension-angle-degrees-2026-11-28.patch",
         "freecad-p8-dimension-planar-rotation-2026-11-28.patch",
         "freecad-p8-draft-dimension-angle-radians-2026-11-29.patch",
+        "freecad-p8-solid-strict-corners-2026-11-30.patch",
     ),
 }
 

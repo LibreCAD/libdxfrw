@@ -96,6 +96,7 @@ docs/patches/freecad-p8-nested-insert-layer-report-2026-11-28.patch
 docs/patches/freecad-p8-nested-leaf-overflow-2026-11-28.patch
 docs/patches/freecad-p8-off-layer-no-group-diagnostic-2026-11-16.patch
 docs/patches/freecad-p8-original-layer-persistence-2026-11-28.patch
+docs/patches/freecad-p8-solid-strict-corners-2026-11-30.patch
 docs/patches/freecad-p8-strict-number-helper-2026-11-28.patch
 docs/patches/freecad-p8-text-nonfinite-transform-2026-11-28.patch
 docs/patches/freecad-p8-text-numeric-validation-2026-11-28.patch
