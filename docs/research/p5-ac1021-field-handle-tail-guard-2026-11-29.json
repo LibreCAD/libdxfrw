@@ -1,0 +1,47 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-11-29",
+  "scope": "AC1021 and later DWG FIELD unclaimed handle-tail disposition; no support promotion",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "20.1",
+      "20.4.76"
+    ],
+    "note": "FIELD specifies ordered child and object references; the common object handle stream ends at a byte boundary with padding bits. No value is prescribed for those padding bits."
+  },
+  "finding": "A scratch AC1021/AC1024 generated FIELD with two extra handle bytes 51 42 inside its bounded frame parsed as a complete payload before this change. The unclaimed reference was omitted. The R2010 handle bit count was increased from 24 to 40, keeping the body/handle boundary unchanged.",
+  "disposition": "After known common, CAD value, child and object handles, reuse the existing exact handle-alignment helper. An unclassified tail falls back to the existing incomplete raw shell with common handles; it is not interpreted as invalid producer data. Only AC1021+ is changed.",
+  "generatedTests": {
+    "selector": "libdxfrw_field_unit12_dwg_strings",
+    "versions": [
+      "AC1021",
+      "AC1024"
+    ],
+    "controls": [
+      "All 0 through 7 alignment lengths, including all-one padding bits",
+      "Extra in-window hard pointer retained incomplete, parent preserved",
+      "CRC-invalid object frame refused, same frame corrected and parsed as incomplete",
+      "Required handle truncation refusal and same-object valid retry"
+    ],
+    "suite": "Both statically linked test executables rebuilt/relinked; prior exact 18 FIELD/graph CTests passed 18/18. A broader exploratory selector additionally identified four unbuilt targets, reported Not Run; it is not treated as passing.",
+    "focusedLog": "/private/tmp/p5-field-tail-observation-20261129/field-final.log",
+    "focusedLogSha256": "b96de5d39bf120221ebc2a43a7bfa23b35c9726fb1416863667073f79a96b606"
+  },
+  "sourceCompatibility": {
+    "before": "Scratch-only cursor instrumentation of three local AC1021 files: 211 typed FIELDs all ended at the exact required byte alignment. The metric 96 had gaps 0/2/6 bits of 24/15/57; imperial 86 had 14/15/57; architectural 29 had 28/0/1.",
+    "after": "Final production-linked import retained respectively 96/86/29 typed FIELDs and one FIELDLIST each. The source identities and counts are recorded in the local JSON.",
+    "afterJson": "/private/tmp/p5-field-tail-observation-20261129/producer-final.json",
+    "afterSha256": "812aa386cfdf88968c194fd5424189766026e7b1e7b54984d296908e0ed0c830"
+  },
+  "sourceHashes": {
+    "src/drw_objects.cpp": "7f8f8c34fda573ee2ec5082145ef6ac4404bba84204aa5056aa87594cf04c437",
+    "tests/dwg_object_vectors_tests.cpp": "d54d6a983678b9014955d14b02e3b579c970d7e8c723a7a3f85bef9dca2a9d2f"
+  },
+  "limits": [
+    "AC1015/AC1018 inline and zero-size legacy FIELD handle tails remain unqualified and unchanged.",
+    "This does not prove FIELD graph closure, all version or producer semantics, or output/native interoperability.",
+    "Generated frames prove the guard and compatibility mechanics, not native producer semantics.",
+    "No drawing fixture or external specimen is committed."
+  ]
+}

@@ -7779,8 +7779,11 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
                     const char* childKeyOverride = nullptr,
                     bool literalUnit12Strings = false,
                     bool omitUnit12CachedString = false,
-                    unsigned detachedTailCase = 0u) {
+                    unsigned detachedTailCase = 0u,
+                    unsigned handlePaddingBits = 0u) {
     constexpr std::uint32_t fieldHandle = 0xA100u;
+    if (handlePaddingBits > 7u)
+        return false;
 
     DRW_TextCodec codec;
     codec.setVersion(version, false);
@@ -8151,7 +8154,7 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
     const std::uint64_t logicalStringBits = strings.bitCount();
     appendBits(object, strings);
     const auto paddingBits = static_cast<unsigned>(
-        (7u - (object.bitCount() & 7u)) & 7u);
+        (7u + 8u - handlePaddingBits - (object.bitCount() & 7u)) & 7u);
     for (unsigned bit = 0; bit < paddingBits; ++bit)
         object.putBit(0u);
     const std::uint64_t encodedStringBits = logicalStringBits + paddingBits;
@@ -8160,8 +8163,6 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
         return false;
     object.putRawShort16(static_cast<std::uint16_t>(encodedStringBits));
     object.putBit(1u);
-    object.alignToByte();
-
     handles.alignToByte();
     if (!object.isGood() || !handles.isGood()
         || handles.bitCount() > std::numeric_limits<std::uint32_t>::max())
@@ -8169,9 +8170,11 @@ bool makeFieldFrame(bool oversizedChildValueCount, bool omitChildValueCount,
     if (hasExplicitObjectSize)
         object.patchRawLong32AtBit(
             objectSizeBit, static_cast<std::uint32_t>(object.bitCount()));
-    frame.handleBits = static_cast<std::uint32_t>(handles.bitCount());
+    frame.handleBits = static_cast<std::uint32_t>(handles.bitCount() + handlePaddingBits);
     frame.handleStartBit = object.bitCount();
     object.putBytes(handles.data().data(), handles.size());
+    for (unsigned bit = 0; bit < handlePaddingBits; ++bit)
+        object.putBit(1u); // ODA §20.1 permits unspecified alignment bits.
     frame.bytes = object.data();
     return object.isGood();
 }
@@ -8399,6 +8402,62 @@ void testFieldUnit12DwgStringFraming(TestContext& t) {
                      && parsed.m_childValues[0].m_key == "TYPED_CHILD"
                      && parsed.m_childValues[0].m_value.m_valueString == "43",
                  "FIELD unit-12 value string and following values stay aligned");
+
+        // ODA §20.1 requires precisely enough bits to end on a byte boundary;
+        // their values are unspecified. Exercise each nonzero padding length.
+        for (unsigned padding = 1; padding < 8u; ++padding) {
+            FieldFrame padded;
+            const bool builtPadded = makeFieldFrame(
+                false, false, padded, false, false, false, false, version,
+                false, false, false, 0, 1, 0, -1, 1024, false, false, -1,
+                false, nullptr, true, false, 0u, padding);
+            t.expect(builtPadded && ((padded.handleStartBit + padding) & 7u) == 0u,
+                     "FIELD nonzero handle padding has the exact byte-alignment length");
+            if (builtPadded) {
+                dwgBuffer paddedInput(padded.bytes.data(), padded.bytes.size(), &codec);
+                t.expect(parsed.parseDwg(version, &paddedInput, padded.handleBits)
+                             && parsed.hasCompleteDwgPayload(),
+                         "FIELD accepts arbitrary-valued handle alignment bits");
+            }
+        }
+
+        FieldFrame extraHandle = frame;
+        extraHandle.bytes.push_back(0x51u); // unclaimed hard pointer, one-byte reference
+        extraHandle.bytes.push_back(0x42u);
+        extraHandle.handleBits += 16u;
+        dwgBuffer extraInput(extraHandle.bytes.data(), extraHandle.bytes.size(), &codec);
+        t.expect(parsed.parseDwg(version, &extraInput, extraHandle.handleBits)
+                     && !parsed.hasCompleteDwgPayload()
+                     && parsed.parentHandle == 0xA200u,
+                 "FIELD retains raw shell and common owner for an unclaimed handle tail");
+        dwgBufferW envelope(&codec);
+        envelope.putModularShort(static_cast<std::int32_t>(extraHandle.bytes.size()));
+        if (version > DRW::AC1021)
+            envelope.putUModularChar(extraHandle.handleBits);
+        envelope.putBytes(extraHandle.bytes.data(), extraHandle.bytes.size());
+        envelope.putRawShort16(envelope.crc16(0xC0C1u, 0u, envelope.size()));
+        auto damaged = envelope.data(); damaged.back() ^= 1u;
+        DwgObjectFrame objectFrame;
+        dwgBuffer corruptEnvelope(damaged.data(), damaged.size(), &codec);
+        const bool corruptRejected = !objectFrame.readAt(corruptEnvelope, version, 0u);
+        dwgBuffer validEnvelope(envelope.data().data(), envelope.size(), &codec);
+        const bool framed = objectFrame.readAt(validEnvelope, version, 0u);
+        dwgBuffer framedBody(objectFrame.body().data(), objectFrame.body().size(), &codec);
+        t.expect(corruptRejected && framed
+                     && parsed.parseDwg(version, &framedBody, objectFrame.bodyBitSize())
+                     && !parsed.hasCompleteDwgPayload(),
+                 "CRC-validated FIELD frame keeps an unclaimed handle tail raw after retry");
+        FieldFrame handleTruncated = frame;
+        handleTruncated.bytes.pop_back();
+        handleTruncated.handleBits -= 8u;
+        dwgBuffer truncatedInput(handleTruncated.bytes.data(), handleTruncated.bytes.size(), &codec);
+        t.expect(!parsed.parseDwg(version, &truncatedInput, handleTruncated.handleBits)
+                     && !parsed.hasCompleteDwgPayload(),
+                 "FIELD refuses a truncated required handle and resets incomplete state");
+        dwgBuffer handleRetry(frame.bytes.data(), frame.bytes.size(), &codec);
+        t.expect(parsed.parseDwg(version, &handleRetry, frame.handleBits)
+                     && parsed.hasCompleteDwgPayload(),
+                 "FIELD accepts corrected handle stream on the same object");
 
         const auto makeTail = [&](unsigned tail, FieldFrame& output) {
             return makeFieldFrame(
