@@ -1,0 +1,41 @@
+{
+  "scope": "LibreCAD INSERT stretch selected insertion point and XDATA positions",
+  "consumer_commit": "6df66d516dba81e6f5817dbf22c4737c120c92c0",
+  "reference": {
+    "insertion_point": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DidYouKnow/files/GUID-19FDC9E4-049E-40BA-AB6D-58A4C2557570.htm",
+    "xdata_1011": "https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm"
+  },
+  "observed_before": "Both system and bundled providers retained insertion inside a crossing window and moved insertion outside a window containing only expanded geometry; selected XDATA 1011 points were not stretched.",
+  "change": "Validate existing source translation before any mutation; select axial OCS insertion in world space, transform independent 1011 positions, rebuild derived children without modifying block source, and reject nonzero/nonfinite Z offsets. Stage the shared sidecar review flag while preserving scale callbacks.",
+  "validation": {
+    "system": {
+      "provider": "installed /private/tmp/lc-facet-codec-install-20261129/lib/libdxfrw.a, sha256 b1fb5c0e321c1439262a0c6e2b20e699fdb6ecbb864faefceab88e388307561c",
+      "command": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests '[insert][stretch],[xdata-scale-guard]'",
+      "result": "94 assertions, 3 cases passed",
+      "log": "/private/tmp/insert-stretch-probe/system-review.log",
+      "sha256": "ea9821276802ff0c3cf66a3a2d8ac9b756578d9819c583854786bfeec13c2ff0"
+    },
+    "bundled": {
+      "provider": "LibreCAD bundled libdxfrw, LIBRECAD_USE_SYSTEM_LIBDXFRW=OFF",
+      "command": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests '[insert][stretch],[xdata-scale-guard]'",
+      "result": "94 assertions, 3 cases passed",
+      "log": "/private/tmp/insert-stretch-probe/bundled-review.log",
+      "sha256": "8a5a0d45fd4b251144d40c71cadcc51c1e45ef17fd13e41567f813fe541f3128"
+    },
+    "allocation_fault": {
+      "source": "/private/tmp/insert-stretch-probe/fault.cpp",
+      "source_sha256": "10d5bf4450c449818b192464ae094ef1cd979972b86fd3e13d1a496eebf8f5ca",
+      "command": "python3 /private/tmp/insert-stretch-probe/build-fault.py && QT_QPA_PLATFORM=offscreen /private/tmp/insert-stretch-probe/fault '[.insert-stretch-fault]'",
+      "result": "166 assertions over 80 injected allocation positions; failures both before and after source/XDATA commit kept those states consistent",
+      "log": "/private/tmp/insert-stretch-probe/fault-final.log",
+      "sha256": "381e50748dd8642004ea8a66fbb5f0522159ca9b94de6d1d7426c4cb2a5f939b"
+    }
+  },
+  "limits": [
+    "Derived expansion may throw or fail after source and XDATA commit, as with existing move; successful source-edit status does not prove rebuilt children.",
+    "Unqualified sidecars may conservatively require review even when the window misses the insertion and XDATA; the resulting save refusal is intentional until no-op proof is available.",
+    "Finite XDATA position arithmetic can overflow; independently reproduced in /private/tmp/insert-stretch-probe/overflow.cpp and assigned for a separate shared-helper fix.",
+    "No native CAD interoperability, arbitrary 3D extrusion, attached attributes, or all nested/array transform semantics are claimed.",
+    "Fixtures were generated locally in temporary directories; no DWG or DXF files were committed."
+  ]
+}
