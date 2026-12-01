@@ -8049,6 +8049,45 @@ bool dwgWriter15::recordRawBlockOwnedEntity(
     return true;
 }
 
+dwgWriter15::ScopedEntityDimensionStyle::~ScopedEntityDimensionStyle() {
+    if (dimension != nullptr)
+        dimension->dimStyleH = original;
+}
+
+bool dwgWriter15::resolveEntityDimensionStyle(
+        DRW_Entity& entity, ScopedEntityDimensionStyle& restore) {
+    auto* dimension = dynamic_cast<DRW_Dimension*>(&entity);
+    if (dimension == nullptr)
+        return true;
+    const auto& handle = dimension->dimStyleH;
+    if (handle.ref64 != 0u && handle.ref64 != handle.ref)
+        return false;
+    if (handle.ref != 0u) {
+        // Preserve unresolved explicit handles used for drawing replay. An
+        // emitted table record at that identity must actually be a DIMSTYLE.
+        if (!m_dwgTableRecordsComplete
+            || m_emittedDwgTableRecordHandles.count(handle.ref) == 0u
+            || handle.ref == DRW::DwgStandardDimstyleHandle)
+            return true;
+        const auto record = std::lower_bound(m_pendingDimstyles.cbegin(),
+            m_pendingDimstyles.cend(), handle.ref,
+            [](const auto& row, std::uint32_t target) { return row.first < target; });
+        return record != m_pendingDimstyles.cend() && record->first == handle.ref;
+    }
+    if (dimension->style.empty())
+        return true;
+    const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(dimension->style));
+    if (named == m_writingCtx.dimstyleMap.end())
+        return true;
+    if (m_dwgTableRecordsComplete
+        && m_emittedDwgTableRecordHandles.count(named->second) != 1u)
+        return false;
+    restore.dimension = dimension;
+    restore.original = handle;
+    dimension->dimStyleH.ref = named->second;
+    return true;
+}
+
 bool dwgWriter15::resolveEntityLayer(DRW_Entity &entity) {
     // A retained wide identity cannot be represented by the entity encoder.
     const std::uint32_t target = entity.layerH.ref;
@@ -8233,6 +8272,11 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
 
     if (targetsWrongStyleKind(*ent))
         return false;
+    ScopedEntityDimensionStyle dimensionStyle;
+    if (!resolveEntityDimensionStyle(*ent, dimensionStyle)) {
+        markObjectWriteFailure();
+        return false;
+    }
 
     // The case-folding allocation must happen before writer or caller state
     // changes so an allocation failure permits an unchanged retry.

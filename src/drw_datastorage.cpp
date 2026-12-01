@@ -1994,17 +1994,15 @@ bool buildRecordIndex(DRW_DataStorageSection& section) {
             ? handleKey(handle) : section.records[i].handleKey;
         section.recordIndexesByHandle[handle].push_back(i);
         section.recordIndexesByHandleKey[key].push_back(i);
-        const auto [numericIt, numericInserted] =
-            section.recordIndexByHandle.emplace(handle, i);
-        const auto [keyIt, keyInserted] =
-            section.recordIndexByHandleKey.emplace(key, i);
-        if (numericInserted && keyInserted)
+        const auto numeric = section.recordIndexByHandle.emplace(handle, i);
+        const auto keyed = section.recordIndexByHandleKey.emplace(key, i);
+        if (numeric.second && keyed.second)
             continue;
 
-        if (!numericInserted && preferredRecord(section, i, numericIt->second))
-            numericIt->second = i;
-        if (!keyInserted && preferredRecord(section, i, keyIt->second))
-            keyIt->second = i;
+        if (!numeric.second && preferredRecord(section, i, numeric.first->second))
+            numeric.first->second = i;
+        if (!keyed.second && preferredRecord(section, i, keyed.first->second))
+            keyed.first->second = i;
 
         if (diagnosedDuplicates.emplace(key).second) {
             section.duplicateRecordHandleKeys.push_back(key);

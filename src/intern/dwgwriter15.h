@@ -325,6 +325,13 @@ protected:
         dwgHandle handle;
         std::uint8_t flags;
     };
+    struct ScopedEntityDimensionStyle {
+        ~ScopedEntityDimensionStyle();
+        DRW_Dimension* dimension{nullptr};
+        dwgHandle original;
+    };
+    bool resolveEntityDimensionStyle(DRW_Entity& entity,
+                                     ScopedEntityDimensionStyle& restore);
     bool resolveEntityLayer(DRW_Entity &entity);
     /// Resolve named entity linetypes while keeping built-ins as DWG flags.
     bool resolveEntityLinetype(DRW_Entity &entity);

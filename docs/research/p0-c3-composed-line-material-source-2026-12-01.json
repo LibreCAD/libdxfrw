@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-01",
+  "plan": "C3.1",
+  "baseCommit": "d93311636f7966e9a40c32806efd29060d619f0c",
+  "patch": {
+    "path": "c3-composed-line-material.patch",
+    "sha256": "a9fad01f60392df982f33a1327839f579bfa0490a65f0aecb9521efdca4ca86f"
+  },
+  "changedFiles": [
+    "tests/dxf_sparse_material_raw_tests.cpp"
+  ],
+  "source": {
+    "provenance": "Generated AC1024 DXF. The existing selected sparse raw MATERIAL graph authors three carriers using its locally encoded ezdxf-shaped controls. The composed fixture adds a default-appearance planar LINE to RAWTEST.",
+    "sourceBinding": "The opted-in physical ENTITIES callback observes one LINE, checks its physical identity and owner against the normalized callback, and retains the owned LINE and the group-6 byte span. The second source import follows removal of that one physical span. It has equivalent normalized BYLAYER semantics and an independently verified omitted group 6.",
+    "lineProfile": "AC1024 model-space LINE with group 8 RAWTEST, group 330 owner 1F, coordinates (1.25,-2.5,0) to (7,11,0), default appearance, and no explicit entity MATERIAL group 347."
+  },
+  "stagedProof": {
+    "matrix": "ASCII and Binary with StandaloneSafe and LibreCadMasterLegacy.",
+    "selection": "Planar LINE via emitted identity and owner. HEADER $CMATERIAL F012. RAWTEST LAYER 347 F013 and plot style 390 F. Root DICTIONARY 350 to the original selected child DICTIONARY. The selected OBJECTS check compares the child DICTIONARY and all three raw MATERIAL records together. Each MATERIAL retains its F010 owner and reactor.",
+    "negativeCases": [
+      "Substitute the plot-style placeholder for the selected MATERIAL pointer in the staged LAYER view.",
+      "Move the output LINE to an existing layer different from the captured source layer."
+    ],
+    "transaction": "For each case the intended inspector is reached, the existing destination sentinel survives and a corrected retry succeeds with the same writer.",
+    "api": "Only the test fixture changes. Production owner mapping, serializer and ABI are preserved."
+  },
+  "verification": {
+    "build": "Arm64 Apple Clang 21.0.0, shared Ninja Release -O0 -DNDEBUG, -Wall -Wextra -pedantic -Werror, LIBDXFRW_DEDUP_TEST_ADAPTER=ON.",
+    "ctest": {
+      "path": "ctest-all.log",
+      "sha256": "e150aaa806f612592fda2d2b33bd3a01ff796c7f094b4b35c757305fa125db39"
+    },
+    "testsPassed": [
+      "libdxfrw_dxf_sparse_material_raw",
+      "libdxfrw_dxf_staged_image_reference",
+      "libdxfrw_dxf_compact_material_graph"
+    ],
+    "independentReadback": {
+      "path": "independent-readback.json",
+      "sha256": "d22a48e535f559a5ab7c467ae530f60a092e8dd1d65d94019f5e65e741847a1e"
+    },
+    "independentReader": "ezdxf 1.4.5 read all twelve documents and checked raw roles and normalized geometry. Each implicit input differs from its explicit source by exactly the one selected group-6 span. Each corrected output is identical to its explicit source.",
+    "readbackScript": {
+      "path": "read-composed.py",
+      "sha256": "3fa4b906754a36a8fba023fd02b350a5933e0c728eb0cb5006a22dfcdbaf0880"
+    },
+    "captureSource": {
+      "path": "capture-composed.cpp",
+      "sha256": "be83d2ee435bddfc5b451d8539216a04197c14094db9545dc76bb647f4447b78"
+    },
+    "patchCheck": "git apply --check --index --whitespace=error passed on exact base."
+  },
+  "limits": [
+    "Evidence is generated AC1024 DXF and independent parser readback.",
+    "Native AutoCAD and LibreCAD qualification, whole-file closure, independent original producer source and broader LINE appearance remain open."
+  ]
+}

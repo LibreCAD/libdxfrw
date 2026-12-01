@@ -1,0 +1,99 @@
+{
+  "base": "d93311636f7966e9a40c32806efd29060d619f0c",
+  "scope": "C0.2 private DataStorage record-index insertion uses C++14 pair member access in place of the only two structured bindings in its module.",
+  "files": {
+    "src/drw_datastorage.cpp": {
+      "base": {
+        "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/original.cpp",
+        "sha256": "616ac74e6ecd5f829e6ca370bdddf124970cd5ac5489ed9e4ac857f3495267bc"
+      },
+      "candidate": {
+        "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/src/src/drw_datastorage.cpp",
+        "sha256": "1eab18a68c51ac616a43e55386f14a9d05c3435015643ea53086a32d808328e7"
+      }
+    }
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/datastorage-index-emplace.patch",
+    "sha256": "15d47e6938722545f1d9ca460784e0ea4ca636689feff7bc6041cc0f27c21d4a"
+  },
+  "behavior": "Keep both map insertions and their order, conditional replacement by presence of segment revision, revision, payload offset and segment index, duplicate key ordering and delayed diagnostics. An iterator in the const pair still references mutable index storage. No parse, format, ABI, catch, or cleanup logic changes.",
+  "strict_cxx14": {
+    "compiler": "AppleClang 21.0.0.21000334",
+    "compile": "/usr/bin/c++ -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icxx14-projection -c cxx14-projection/drw_datastorage.cpp -o candidate-cxx14.o",
+    "projection": "Exact candidate DataStorage translation unit, type definitions and reserve/debug dependencies. Scratch public base contains its only required definitions, extracted verbatim: UTF8STRING, DRW::Version and DRW::DebugPrinter.",
+    "baseline": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/cxx14-baseline.log",
+      "sha256": "5819ec3c8ce8a575fd7a0e627c1054ed538431a969e38b94e70982e455c46070"
+    },
+    "candidate": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/cxx14-candidate.log",
+      "sha256": "54a860e90c3e9d2a39121eba9445de39ee69d1342dd9cda5ea123ab8be378fbd"
+    },
+    "executed": "Based on a static language-mode assertion, the differential harness executes the exact DataStorage source in strict C++14 with UBSan. No UBSan findings were reported."
+  },
+  "differential": {
+    "harness": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/compare.cpp",
+      "sha256": "ee4b7110580380bdc3f1341f03878d55030d2e23bebed5e91dfc54d98ca4e226"
+    },
+    "fixtures": 2049,
+    "allocation_refusal_retry_points": 186,
+    "coverage": "Numeric and textual index identities, zero/full-width/fallback key handles, duplicate associations, preference tiers, source order, seeded index and diagnostic state, cleared failure indexes, and successful retry.",
+    "results": "Exact original C++17, exact candidate C++17, and projected strict C++14 produced byte-identical result, index, diagnostic, flag and retry logs.",
+    "baseline": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/old-output.log",
+      "sha256": "2b536541bfe671a4968b45f8ba59656883f35b243261f5e85908a195232365f8"
+    },
+    "candidate": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/candidate-output.log",
+      "sha256": "2b536541bfe671a4968b45f8ba59656883f35b243261f5e85908a195232365f8"
+    },
+    "cxx14": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/cxx14-output.log",
+      "sha256": "2b536541bfe671a4968b45f8ba59656883f35b243261f5e85908a195232365f8"
+    }
+  },
+  "ctest": {
+    "archive": "Exact tracked d93311636 archive, only the one production patch applied/removed for paired verification.",
+    "configure": "cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O0 -DNDEBUG' -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "build": "cmake --build build --parallel 4 --target libdxfrw_dwg_local_roundtrip libdxfrw_graph_preservation_tests libdxfrw_dwg2dxf_adapter_tests",
+    "names": [
+      "dwg2dxf_modeler_acds_blob_projection",
+      "dwg2dxf_native_paged_datastorage",
+      "dwg2dxf_native_paged_datastorage_faults",
+      "libdxfrw_acds_schema_shell_guards",
+      "libdxfrw_acds_exact_record_wire_controls",
+      "dwg2dxf_modeler_acds_blob_faults",
+      "libdxfrw_datastorage_page_boundaries",
+      "libdxfrw_raw_modeler_acds_replay",
+      "dwg2dxf_acds_multi_record_projection",
+      "libdxfrw_datastorage_bounds",
+      "libdxfrw_datastorage_schema_profiles",
+      "dwg2dxf_datastorage_move_callback",
+      "dwg2dxf_datastorage_capture_limits"
+    ],
+    "candidate_and_baseline_each": {
+      "passed": 11,
+      "failed": 2
+    },
+    "preexisting_failures": [
+      "dwg2dxf_native_paged_datastorage",
+      "dwg2dxf_native_paged_datastorage_faults"
+    ],
+    "preexisting_comparison": "All 36 verbose lines for the two AC1027 native modeler projection failures match byte for byte after sorting concurrent CTest output.",
+    "candidate_test_log": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/test.log",
+      "sha256": "05f3aa2f37e432a3160e0fbb4c23703e26aa6a10d474d28b7709b1e09121e78f"
+    },
+    "baseline_test_log": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/baseline-test.log",
+      "sha256": "5a85767acfeddc2fdb291e6f15d61b484878b98493c39dd36d235d8f647ea538"
+    },
+    "matching_failure_lines": {
+      "path": "/private/tmp/libdxfrw-c02-datastorage-index.EYaXSl/candidate-native-observations.log",
+      "sha256": "fbe890a27a0f204488ab7b4a91d55edd2477cce00db8c65124e69b47f60b9755"
+    }
+  },
+  "limits": "Full-library and installed-header C++14 remain open. Existing AC1027 native paged output failures remain open. No native geometry or interoperability support claim."
+}

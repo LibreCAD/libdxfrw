@@ -5,6 +5,7 @@
 #include "intern/dxfwriter.h"
 #include "intern/dwgbufferw.h"
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -52,8 +53,61 @@ struct DxfWriter:LC3CompatCheck {
  void writeObjects()override{ok=useRaw?out.writeRawDxfObject(&raw):out.writeMaterial(&value);}
  bool finalizeDxfWrite()override{return ok;}
 };
+struct PlanarLineSource : Reader, DRW_DxfEntitiesSourceHandler {
+    DRW_Line line;
+    DRW_DxfPhysicalRecordSpan linetypeSpan;
+    unsigned lines = 0, reports = 0;
+    bool complete = false;
+
+    void addLine(const DRW_Line& value) override { line = value; ++lines; }
+    bool wantsDxfEntitiesSource() const override { return true; }
+    void addDxfEntitiesSource(const DRW_DxfEntitiesSource& source) override {
+        ++reports;
+        complete = false;
+        if (source.status != DRW_DxfEntitiesSource::Status::Complete ||
+            source.version != DRW::AC1024 || source.records.size() != 1u || lines != 1u)
+            return;
+        const auto& record = source.records.front();
+        if (record.name != "LINE" || record.groups.size() != record.rawValues.size() ||
+            record.groups.size() != record.spans.size()) return;
+        unsigned self = 0, owner = 0, subclass = 0, layer = 0;
+        linetypeSpan = {};
+        const auto matchesHandle = [](std::string_view value, std::uint32_t handle) {
+            if (value.empty()) return false;
+            std::uint32_t parsed = 0;
+            const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed, 16);
+            return result.ec == std::errc{} &&
+                result.ptr == value.data() + value.size() && parsed == handle;
+        };
+        for (std::size_t i = 0; i < record.groups.size(); ++i) {
+            const auto& group = record.groups[i];
+            const int code = group.code();
+            const std::string_view raw = source.binary && group.type() == DRW_Variant::STRING
+                && group.c_str() ? std::string_view(group.c_str()) : record.rawValues[i];
+            if (code == 100) {
+                if (subclass == 0u && raw == "AcDbEntity") subclass = 1u;
+                else if (subclass == 1u && raw == "AcDbLine") subclass = 2u;
+                else return;
+            } else if (code == 5) {
+                if (subclass || ++self != 1u || !matchesHandle(raw, line.handle)) return;
+            } else if (code == 330) {
+                if (subclass || ++owner != 1u || !matchesHandle(raw, line.parentHandle)) return;
+            } else if (code == 8) {
+                if (subclass != 1u || ++layer != 1u || raw != line.layer) return;
+            } else if (code == 6) {
+                if (subclass != 1u || linetypeSpan.endOffset || raw != "BYLAYER") return;
+                linetypeSpan = record.spans[i];
+                if (linetypeSpan.beginOffset >= linetypeSpan.endOffset) return;
+            } else if (code == 347 || code == 102) return;
+        }
+        complete = self == 1u && owner == 1u && layer == 1u && subclass == 2u &&
+            line.parentHandle == DRW::DxfModelSpaceBlockRecordHandle && line.layer == "RAWTEST" &&
+            line.lineType == "BYLAYER" && line.material == DRW::MaterialByLayer;
+    }
+};
 struct MaterialGraphWriter:LC3CompatCheck {
  dxfRW& out;std::vector<DRW_RawDxfObject> raw;DRW_Dictionary dict;bool ok=true,extraLayer=false,headerEnabled=true,layerMaterialEnabled=true;
+ const DRW_Line* line=nullptr;
  std::string headerTarget="20";
  std::string layerName="RAWTEST", extraLayerName="OTHER";
  std::uint32_t extraLayerMaterial=0x20;
@@ -61,6 +115,7 @@ struct MaterialGraphWriter:LC3CompatCheck {
  void writeHeader(DRW_Header& h)override{if(headerEnabled)h.addStr("$CMATERIAL",headerTarget,347);}
  void writeLayers()override{DRW_Layer layer;layer.name=layerName;layer.handle=0x90;layer.materialHandle.ref=layerMaterialEnabled?0x21:0;ok=out.writeLayer(&layer)&&ok;
   if(extraLayer){DRW_Layer other;other.name=extraLayerName;other.handle=0x91;other.materialHandle.ref=extraLayerMaterial;ok=out.writeLayer(&other)&&ok;}}
+ void writeEntities()override{if(line){DRW_Line copy(*line);ok=out.writeLine(&copy)&&ok;}}
  void writeObjects()override{ok=out.writeDictionary(&dict)&&ok;for(auto& object:raw)ok=out.writeRawDxfObject(&object)&&ok;}
  bool finalizeDxfWrite()override{return ok;}
 };
@@ -535,7 +590,7 @@ int main(){
    return writer.inspectDxfHeaderMaterialReference(viewFor(view,GraphView::Header),headerPresent,headerSource);
   }))return 96;
   std::vector<dxfRW::DxfLayerMaterialReference> layerReferences{{"RAWTEST",0x90,0x21,true}};
-  bool wrongPlotTarget=false;
+  bool wrongPlotTarget=false, wrongLayerKind=false, wrongLayerKindSeen=false;
   if(!writer.setDxfTablesWriteInspector([&](const auto& view){
    const auto target=writer.dxfWriteDefaultPlotStylePlaceholderHandle();
    if(!target)return false;
@@ -546,9 +601,20 @@ int main(){
    const auto valueAt=at+(binary?2u:4u);
    changed[valueAt]=changed[valueAt]=='1'?'2':'1';
    auto bad=view;bad.bytes=changed;
+   std::string replaced;
+   auto materialView=viewFor(view,GraphView::LayerMaterial);
+   if(wrongLayerKind){
+    replaced.assign(view.bytes);
+    const auto materialMarker=binary?std::string("\x5b\x01" "F013\0",7):"347\nF013\n";
+    const auto materialAt=replaced.find(materialMarker);
+    if(materialAt==std::string::npos)return false;
+    replaced.replace(materialAt+(binary?2u:4u),4u,value);
+    materialView.bytes=replaced;
+    wrongLayerKindSeen=true;
+   }
    return !writer.inspectDxfLayerPlotStyleReferences(bad,target)
        && writer.inspectDxfLayerPlotStyleReferences(viewFor(view,GraphView::LayerPlot),wrongPlotTarget?target+1u:target)
-       && writer.inspectDxfLayerMaterialReferences(viewFor(view,GraphView::LayerMaterial),layerReferences);
+       && writer.inspectDxfLayerMaterialReferences(materialView,layerReferences);
   }))return 87;
   std::vector<const DRW_RawDxfObject*> selected;
   for(const auto& raw:graph.raw)selected.push_back(&raw);
@@ -570,7 +636,10 @@ int main(){
    const bool ownerRejected=rejectsEdit(binary?std::string("\x4a\x01" "0\0",4):"330\n0\n",binary?2u:4u);
    const bool selfRejected=rejectsEdit(binary?std::string("\x05\x00" "C\0",4):"  5\nC\n",binary?2u:4u);
    const bool root=writer.inspectDxfRootDictionaryEntry(viewFor(view,GraphView::Dictionary),"ACAD_MATERIAL",rootTarget,rootRole);
-   const bool materials=writer.inspectDxfRawMaterialRecords(viewFor(view,GraphView::Objects),selected);
+   const auto objectView=viewFor(view,GraphView::Objects);
+   const bool materials=selected.size()==graph.raw.size()
+       ? writer.inspectDxfRawMaterialRecords(objectView,selected)
+       : writer.inspectDxfRawObjectRecords(objectView,selected);
    if(rootTarget==0xEu&&rootRole==350&&wrongView==GraphView::Complete&&(!root||altered||!materials||!ownerRejected||!selfRejected)){
     std::cerr<<"root inspection: binary="<<binary<<" root="<<root<<" altered="<<altered
              <<" owner="<<ownerRejected<<" self="<<selfRejected<<" materials="<<materials<<'\n';
@@ -595,6 +664,66 @@ int main(){
    wrongView=GraphView::Complete;
    if(!writer.write(&graph,DRW::AC1024,binary))return 124;
   }
+  // Acquire the selected LINE's physical BYLAYER presence separately from
+  // its normalized appearance, then audit it alongside the existing graph.
+  DRW_Line liveLine;
+  liveLine.handle=0x600u;
+  liveLine.layer="RAWTEST";
+  liveLine.lineType="BYLAYER";
+  liveLine.basePoint={1.25,-2.5,0};
+  liveLine.secPoint={7,11,0};
+  graph.line=&liveLine;
+  DRW_Line expectedLine(liveLine);
+  bool lineSeen=false;
+  if(!writer.setDxfEntitySectionsWriteInspector([&](const auto& view,std::string_view section){
+   if(section=="BLOCKS")return writer.inspectDxfEntityMaterialReferences(view,{});
+   if(section!="ENTITIES")return false;
+   const auto* context=writer.getWritingContext();
+   if(!context)return false;
+   const auto handle=context->sourceHandleToMintedMap.find(expectedLine.handle);
+   if(handle==context->sourceHandleToMintedMap.end())return false;
+   lineSeen=true;
+   return writer.inspectDxfPlainLineOutput(view,handle->second,
+              DRW::DxfModelSpaceBlockRecordHandle,expectedLine)
+       && writer.inspectDxfEntityMaterialReferences(view,{});
+  }))return 125;
+  if(!writer.write(&graph,DRW::AC1024,binary)||!lineSeen)return 126;
+  const auto acquire=[&](const auto& path,PlanarLineSource& source){
+   dxfRW sourceReader(path.string().c_str());
+   sourceReader.setDxfCompatibilityProfile(profile);
+   return sourceReader.read(&source,false)&&source.reports==1u&&source.complete
+       && source.currentMaterial=="F012"&&source.raw.size()==3u;
+  };
+  PlanarLineSource explicitSource, implicitSource;
+  if(!acquire(output,explicitSource)||!explicitSource.linetypeSpan.endOffset)return 127;
+  std::string physical=bytes(output);
+  const auto span=explicitSource.linetypeSpan;
+  if(span.endOffset>physical.size())return 128;
+  physical.erase(span.beginOffset,span.endOffset-span.beginOffset);
+  const auto implicit=dir/"graph-source-implicit-linetype.dxf";
+  {std::ofstream f(implicit,std::ios::binary);f.write(physical.data(),physical.size());if(!f)return 129;}
+  if(!acquire(implicit,implicitSource)||implicitSource.linetypeSpan.endOffset
+     ||implicitSource.line.handle!=explicitSource.line.handle)return 130;
+  if(explicitSource.rawDictionaries.size()!=1u)return 137;
+  selected.push_back(&explicitSource.rawDictionaries.front());
+  expectedLine=explicitSource.line;
+  liveLine=implicitSource.line;
+  if(!writer.write(&graph,DRW::AC1024,binary))return 131;
+  const auto sentinel=[&](){std::ofstream f(output,std::ios::binary);f<<"sentinel";};
+  sentinel();
+  wrongLayerKind=true;
+  if(writer.write(&graph,DRW::AC1024,binary)||!wrongLayerKindSeen||bytes(output)!="sentinel")return 132;
+  wrongLayerKind=false;
+  if(!writer.write(&graph,DRW::AC1024,binary))return 133;
+  sentinel();
+  lineSeen=false;
+  liveLine.layer="0";
+  if(writer.write(&graph,DRW::AC1024,binary)||!lineSeen||bytes(output)!="sentinel")return 134;
+  liveLine=implicitSource.line;
+  if(!writer.write(&graph,DRW::AC1024,binary))return 135;
+  graph.line=nullptr;
+  selected.pop_back();
+  if(!writer.setDxfEntitySectionsWriteInspector({}))return 136;
   Reader check;dxfRW reread(output.string().c_str());
   reread.setDxfCompatibilityProfile(profile);
   if(!reread.read(&check,false)||check.raw.size()!=3u||check.materials.size()!=3u

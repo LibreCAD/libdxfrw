@@ -430,6 +430,11 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
 
     if (targetsWrongStyleKind(*ent))
         return false;
+    ScopedEntityDimensionStyle dimensionStyle;
+    if (!resolveEntityDimensionStyle(*ent, dimensionStyle)) {
+        markObjectWriteFailure();
+        return false;
+    }
 
     // The case-folding allocation must happen before writer or caller state
     // changes so an allocation failure permits an unchanged retry.

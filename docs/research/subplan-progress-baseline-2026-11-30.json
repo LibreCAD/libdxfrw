@@ -19,15 +19,15 @@
     "codec": {
       "remaining": [
         "C0.1.remaining-after-raster-wire",
-        "C0.2.remaining-after-acis-byte-spans",
+        "C0.2.remaining-after-datastorage-index",
         "C0.3",
         "C0.4",
         "C0.5",
         "C0.6.remaining",
         "C0.7.remaining-after-ac1018-group",
         "C1.1.remaining",
-        "C1.2.remaining-after-layer-target",
-        "C3.1.remaining-after-material-profile",
+        "C1.2.remaining-after-dimension-style",
+        "C3.1.remaining-after-generated-composition",
         "P4-B.1",
         "P4-B.2",
         "P4-B.3",
@@ -75,6 +75,27 @@
         "P6-F.3"
       ],
       "completed": [
+        {
+          "id": "C3.1.generated-line-material-composition",
+          "scope": "Compose generated AC1024 DXF planar LINE source presence with staged layer, material and dictionary graph checks.",
+          "evidence": [
+            "docs/research/p0-c3-composed-line-material-source-2026-12-01.json"
+          ]
+        },
+        {
+          "id": "C1.2.dimension-style-target",
+          "scope": "Bind typed DIMENSION style names to emitted DIMSTYLE records and reject wrong-kind or inconsistent retained identities.",
+          "evidence": [
+            "docs/research/p6-c1-dwg-dimension-style-target-binding-2026-12-01.json"
+          ]
+        },
+        {
+          "id": "C0.2.datastorage-index",
+          "scope": "Replace private DataStorage index insertion structured bindings with C++14 pair access, preserving ordering and failure cleanup.",
+          "evidence": [
+            "docs/research/p0-cxx14-datastorage-index-2026-12-01.json"
+          ]
+        },
         {
           "id": "C0.1.raster-wire-review",
           "scope": "Compare and hash-bind the bounded DWG bit cursor and IMAGEDEF source-wire observer against the pinned LibreCAD source inventory.",
@@ -537,6 +558,27 @@
       "replacementRemaining": "C0.1.remaining-after-raster-wire",
       "replacementCompleted": "C0.1.raster-wire-review",
       "reason": "The two raster wire helpers are classified; the other source differences and final consumer qualification remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-acis-byte-spans",
+      "replacementRemaining": "C0.2.remaining-after-datastorage-index",
+      "replacementCompleted": "C0.2.datastorage-index",
+      "reason": "DataStorage index insertion is ported; installed headers, other production features and ABI qualification remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C1.2.remaining-after-layer-target",
+      "replacementRemaining": "C1.2.remaining-after-dimension-style",
+      "replacementCompleted": "C1.2.dimension-style-target",
+      "reason": "Typed DIMENSION style binding is complete; raw relocation and full physical source and graph qualification remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C3.1.remaining-after-material-profile",
+      "replacementRemaining": "C3.1.remaining-after-generated-composition",
+      "replacementCompleted": "C3.1.generated-line-material-composition",
+      "reason": "The generated DXF source and staged graph composition is tested; independent producer DWG, native and whole-file qualification remain open."
     }
   ]
 }
