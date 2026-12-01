@@ -3,12 +3,14 @@
 #define DWG_AC1024_LTYPE_MEMBER_WIRE_H
 
 #include "dwgobjectframe.h"
+#include "drw_objects.h"
 #include "dx_raster_dwg_wire.h"
+#include <cmath>
 #include <cstdint>
 
 // Physical edge proof only, for the single ordinary-member AC1024 profile.
-// Provider body, name, special-slot meanings, map identity and output eligibility
-// require separate evidence. Source offsets must come from an authenticated map.
+// The edge-only observer does not inspect the provider body. Special-slot
+// meanings, map identity and output eligibility require separate evidence. Source offsets must come from an authenticated map.
 namespace dwg_ac1024_ltype_member_wire {
 struct Proof {
     std::uint32_t control{0u}, member{0u}, special1{0u}, special2{0u};
@@ -79,6 +81,54 @@ inline bool inspect(dwgBuffer& source, DRW::Version version,
             || special1.value != required.special1 || special2.value != required.special2)
             return false;
         output = {self.value, ordinary.value, special1.value, special2.value};
+        return true;
+    } catch (...) { return false; }
+}
+// Adds the separately witnessed solid Continuous payload and typed callback.
+// The selected R2010 string stream is exactly 172 bits; equivalent but
+// differently encoded bodies are intentionally outside this profile.
+inline bool inspectContinuous(dwgBuffer& source, DRW::Version version,
+                              std::uint64_t controlOffset, std::uint64_t memberOffset,
+                              const Proof& expected, const DRW_LType& typed,
+                              Proof& output) noexcept {
+    const Proof required = expected;
+    output = {};
+    Proof edge;
+    if (!inspect(source, version, controlOffset, memberOffset, required, edge)
+        || typed.tType != DRW::LTYPE || typed.handle != edge.member
+        || typed.parentHandle != edge.control || typed.name != "Continuous"
+        || !typed.desc.empty() || typed.flags != 0x40 || typed.size != 0
+        || typed.length != 0.0 || std::signbit(typed.length) || typed.alignment != 65
+        || !typed.path.empty() || !typed.segments.empty() || !typed.shapeHandles.empty()
+        || typed.reactorCount() != 0 || !typed.reactorHandles.empty()
+        || typed.extensionDictionaryFlag() != 1u || typed.xDictHandle != 0u
+        || !typed.extData.empty() || !typed.appData.empty()
+        || !typed.pendingAppIdResolutions.empty() || !typed.pendingLayerRefResolutions.empty()
+        || typed.xrefBlockHandle.rawCode != 5u || typed.xrefBlockHandle.code != 5u
+        || typed.xrefBlockHandle.size != 0u || typed.xrefBlockHandle.ref64 != 0u
+        || typed.xrefBlockHandle.ref != 0u || typed.hasDataStorageBinaryData())
+        return false;
+    try {
+        auto probe = source.forkIndependent();
+        DwgObjectFrame frame;
+        if (!frame.readAt(probe, version, memberOffset) || frame.body().size() != 33u
+            || frame.objectDataBitSize() != 240u) return false;
+        using dx_raster_wire::detail::Bits;
+        Bits scalar{frame.body().data(), 31u, 51u};
+        if (scalar.shortValue() != 0u || scalar.take(2u) != 2u
+            || scalar.take(8u) != 65u || scalar.take(8u) != 0u
+            || !scalar.good || scalar.pos != scalar.end) return false;
+        Bits strings{frame.body().data(), 51u, 223u};
+        if (strings.shortValue() != 10u) return false;
+        constexpr char name[] = "Continuous";
+        for (unsigned i = 0u; i < 10u; ++i)
+            if (strings.little(2u) != static_cast<unsigned char>(name[i])) return false;
+        if (strings.shortValue() != 0u || !strings.good || strings.pos != strings.end)
+            return false;
+        Bits footer{frame.body().data(), 223u, 240u};
+        if (footer.little(2u) != 172u || footer.take(1u) != 1u
+            || !footer.good || footer.pos != footer.end) return false;
+        output = edge;
         return true;
     } catch (...) { return false; }
 }

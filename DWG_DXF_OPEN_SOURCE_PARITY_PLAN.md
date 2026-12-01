@@ -85,7 +85,9 @@ The staged AC1024 planar LINE audit also checks standard explicit lineweights, w
 
 The selected generated AC1024 CONTINUOUS LINE now uses the bounded adjacent absent-string framing and passes exact source-frame checks. The CLI still lacks that source-facet binding, and the ODA source remains blocked by its unclassified HEADER suffix. [Framing evidence](docs/research/p0-c3-continuous-line-framing-2026-12-01.json) · [Prior source boundary](docs/research/p0-c3-continuous-cli-source-boundary-2026-12-01.json)
 
-A private source-edge observer checks the selected AC1024 LTYPE_CONTROL ordinary member and LTYPE owner in separate CRC-checked frames. Source-map and callback authentication, provider payload and complete graph closure remain open. [Physical edge evidence](docs/research/p6-c1-ac1024-ltype-member-physical-edge-2026-12-01.json)
+A private source-edge observer checks the selected AC1024 LTYPE_CONTROL ordinary member and LTYPE owner in separate CRC-checked frames. The edge-only result does not inspect provider payload; source-map and callback authentication and complete graph closure remain open. [Physical edge evidence](docs/research/p6-c1-ac1024-ltype-member-physical-edge-2026-12-01.json)
+
+A separate selected Continuous body check matches the observed split stream and typed callback; it retains the same source-map and output boundaries. [Provider body evidence](docs/research/p6-c1-ac1024-continuous-provider-body-2026-12-01.json)
 
 The ODA CONTINUOUS source’s `[843,1582)` HEADER suffix remains unclassified after byte-exact independent decode and two source-specific mutations. Strict and partial output still refuse; normalized DXF equality in the ODA family is not native-state proof. [Suffix controls](docs/research/p6-c1-ac1024-continuous-header-suffix-controls-2026-12-01.json)
 

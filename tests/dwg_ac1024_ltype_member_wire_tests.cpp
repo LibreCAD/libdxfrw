@@ -27,6 +27,19 @@ static bool check(const std::vector<std::uint8_t>& bytes, Proof& result,
     return dwg_ac1024_ltype_member_wire::inspect(buffer, version, 0u, memberOffset, Proof{2u,38u,36u,37u}, result);
 }
 static bool good(const Proof& p) { return p.control == 2u && p.member == 38u && p.special1 == 36u && p.special2 == 37u; }
+static DRW_LType typedContinuous() {
+    DRW_LType value; value.handle = 38u; value.parentHandle = 2u;
+    value.name = "Continuous"; value.flags = 0x40;
+    value.setDwgCommonObjectState(0, 1u, false);
+    value.xrefBlockHandle.rawCode = 5u; value.xrefBlockHandle.code = 5u;
+    return value;
+}
+static bool checkContinuous(const std::vector<std::uint8_t>& bytes,
+                            const DRW_LType& typed, Proof& result) {
+    dwgBuffer buffer(bytes.data(), bytes.size(), nullptr);
+    return dwg_ac1024_ltype_member_wire::inspectContinuous(
+        buffer, DRW::AC1024, 0u, memberOffset, Proof{2u,38u,36u,37u}, typed, result);
+}
 int main() {
     Proof result;
     if (!check(source, result) || !good(result)) return 1;
@@ -75,5 +88,45 @@ int main() {
     const Proof wrong{2u,39u,36u,37u};
     if (dwg_ac1024_ltype_member_wire::inspect(buffer, DRW::AC1024, 0u, memberOffset, wrong, result)
         || result.control) return 1;
-    std::cout << "AC1024 selected LTYPE member physical edge, resealed mutations and retries passed\n";
+    const auto typed = typedContinuous();
+    if (!checkContinuous(source, typed, result) || !good(result)) return 1;
+    // Every physical scalar, string and footer bit participates in this profile.
+    for (std::size_t bit = 31u; bit < 240u; ++bit) {
+        auto mutated = source; changeBit(mutated, memberOffset, bit);
+        reseal(mutated, memberOffset, memberOffset + 36u);
+        result = {99u,99u,99u,99u};
+        if (checkContinuous(mutated, typed, result) || result.control || result.member
+            || !checkContinuous(source, typed, result) || !good(result)) {
+            std::cerr << "body mutation accepted or retry failed: " << bit << '\n'; return 1;
+        }
+    }
+    auto correctedBody = source;
+    changeBit(correctedBody, memberOffset, 100u);
+    reseal(correctedBody, memberOffset, memberOffset + 36u);
+    dwgBuffer sameBuffer(correctedBody.data(), correctedBody.size(), nullptr);
+    if (dwg_ac1024_ltype_member_wire::inspectContinuous(sameBuffer, DRW::AC1024,
+            0u, memberOffset, expected, typed, result) || result.control) return 1;
+    std::copy(source.begin(), source.end(), correctedBody.begin());
+    if (!dwg_ac1024_ltype_member_wire::inspectContinuous(sameBuffer, DRW::AC1024,
+            0u, memberOffset, expected, typed, result) || !good(result)
+        || sameBuffer.getPosition() != 0u || !sameBuffer.isGood()) return 1;
+    for (int field = 0; field < 10; ++field) {
+        auto altered = typed;
+        switch (field) {
+        case 0: altered.handle++; break;
+        case 1: altered.parentHandle++; break;
+        case 2: altered.name = "CONTINUOUS"; break;
+        case 3: altered.desc = "changed"; break;
+        case 4: altered.flags = 0; break;
+        case 5: altered.size = 1; break;
+        case 6: altered.length = -0.0; break;
+        case 7: altered.alignment = 0; break;
+        case 8: altered.xrefBlockHandle.rawCode = 0u; break;
+        case 9: altered.setDwgCommonObjectState(0, 0u, false); break;
+        }
+        result = {99u,99u,99u,99u};
+        if (checkContinuous(source, altered, result) || result.control
+            || !checkContinuous(source, typed, result) || !good(result)) return 1;
+    }
+    std::cout << "AC1024 selected LTYPE member physical edge and Continuous body passed\n";
 }
