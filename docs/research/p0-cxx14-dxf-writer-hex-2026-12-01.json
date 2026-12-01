@@ -3,7 +3,7 @@
   "id": "p0-cxx14-dxf-writer-hex-2026-12-01",
   "date": "2026-12-01",
   "baseCommit": "fa81fcdd0b37925a83e291fefb2e335fb971f434",
-  "candidateCommit": "0692781c40397912a34aae7951d85d56547cf00c",
+  "candidateCommit": "793a8a525f59c6389e0cc3b3e28e215704c01f57",
   "scope": "C0.2: replace the remaining charconv operations in libdxfrw.cpp for three strict DXF handle paths and the default-material staged inspector formatter.",
   "supportClaimEffect": "none",
   "source": {
