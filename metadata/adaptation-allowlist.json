@@ -703,6 +703,14 @@
       "mode": "100644",
       "path": "src/intern/dxftablereferences.h",
       "sha256": "9e0ae7dd15b7288f5e4a4b385c0fc518ab4ad39dde067c85334cc2a9061aceca"
+    },
+    {
+      "blob": "780fe2c48cf29fdfa788362cc3a3624b32d36cde",
+      "evidence": "docs/research/p0-c0-dxf-table-content-decoder-source-review-2026-12-01.json",
+      "family": "DXF TABLECONTENT selected structured decoder",
+      "mode": "100644",
+      "path": "src/intern/dxftablecontent.h",
+      "sha256": "59c3b2bc24b86c7a1fbb0dd1cb212ff5e74a069adb6ebb28ac10a139b6fe0e85"
     }
   ]
 }

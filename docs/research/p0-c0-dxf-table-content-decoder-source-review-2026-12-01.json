@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "adec30c7bf56c478c59e6057a4d28eb64d7da7ef",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF TABLECONTENT selected structured decoder",
+  "scope": "Compare one selected generated ASCII TABLECONTENT typed projection and unmatched-marker fallback against the pinned bundled DXF reader. The private decoder is not a complete semantic or output profile.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledReaderFile": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "The pinned target DXF object dispatch has no TABLECONTENT-specific decoder branch; for the two tested shapes it delivered the captured object raw and no typed callback. The existence of a separate bundled DWG model does not supply equivalent DXF decoding.",
+      "Standalone projects the matched selected shape into a typed object plus separate source metadata, retaining raw delivery. It leaves m_semanticContentComplete false, so parse completion does not authorize the minimal native encoder to discard companion data."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxftablecontent.h",
+      "candidateBlob": "780fe2c48cf29fdfa788362cc3a3624b32d36cde",
+      "candidateMode": "100644",
+      "candidateSha256": "59c3b2bc24b86c7a1fbb0dd1cb212ff5e74a069adb6ebb28ac10a139b6fe0e85",
+      "lockedTargetBlob": null,
+      "classification": "private selected structured TABLECONTENT raw-group decoder",
+      "facts": [
+        "The decoder recognizes a bounded ordered grammar including linked table data, row and column counts, cell values and formats, style records, merge ranges, and a table-style handle. It constructs companion metadata and marks the modeled parse complete but leaves semantic-content completeness false; any unmatched sequence returns failure.",
+        "For the generated AC1021 ASCII control, standalone returned one parsed 1\u00d71 typed object with column width 22.5, row height 8.5, 3 contents and 2 attributes; field F100, block B100, data link F001 and table style C100 were retained. The pinned bundled reader returned only the raw object on this input. Both read the containing file successfully.",
+        "Changing LINKEDTABLEDATACELL_BEGIN to LINKEDTABLEDATACELL_BAD kept the record readable as raw in both, but standalone no longer delivered a typed object. This one alteration tests decoder recognition/fallback, not the validity of every unknown format."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceReceipt": "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+    "sourceRecipe": "Use the exact UTF-8 sourceText in sourceReceipt. The variant replaces its sole LINKEDTABLEDATACELL_BEGIN token with LINKEDTABLEDATACELL_BAD; retain all other bytes. Source is locally generated, not a native producer witness.",
+    "sourceSha256": "c320bdbd221bed8a5f67cf5bf028198ddd4d9b09d7fafd0fbd29419029de8fc6",
+    "variantSha256": "4683e72bc58c5b7b032141f9a665df17b0c0c46a42253516694a7763f7215f3c",
+    "bundledProbeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#include <iomanip>\nclass Probe:public NoOpAdapter {public: unsigned typed=0,raw=0; void addDimArc(const DRW_DimArc*) override {} void addTableContent(const DRW_TableContentObject& o) override {++typed;std::cout<<\"typed handle=\"<<std::hex<<o.handle<<\" owner=\"<<o.parentHandle<<\" style=\"<<o.m_content.m_tableStyleHandle<<std::dec<<\" rows=\"<<o.m_content.m_rows.size()<<\" columns=\"<<o.m_content.m_columns.size()<<\" complete=\"<<o.m_parseComplete<<\"\\n\";} void addRawDxfObject(const DRW_RawDxfObject& o) override {if(o.name==\"TABLECONTENT\") {++raw;std::cout<<\"raw handle=\"<<std::hex<<o.handle<<\" owner=\"<<o.parentHandle<<std::dec<<\" groups=\"<<o.groups.size()<<\"\\n\";}}};\nint main(int argc,char**argv){if(argc!=2)return 2; dxfRW r(argv[1]);Probe p;bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" typed=\"<<p.typed<<\" raw=\"<<p.raw<<\"\\n\";return ok?0:1;}\n",
+    "standaloneProbeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#include <iomanip>\nclass Probe:public NoOpAdapter {public:unsigned typed=0,raw=0;void addDimArc(const DRW_DimArc*) override {} void addTableContent(const DRW_TableContentObject& o) override {++typed;const auto& c=o.m_content.m_rows.at(0).m_cells.at(0);std::cout<<\"typed handle=\"<<std::hex<<o.handle<<\" owner=\"<<o.parentHandle<<\" style=\"<<o.m_content.m_tableStyleHandle<<\" datalink=\"<<c.m_dataLinkHandle<<\" field=\"<<c.m_contents.at(1).m_handle<<\" block=\"<<c.m_contents.at(2).m_handle<<std::dec<<\" rows=\"<<o.m_content.m_rows.size()<<\" columns=\"<<o.m_content.m_columns.size()<<\" width=\"<<o.m_content.m_columns.at(0).m_width<<\" height=\"<<o.m_content.m_rows.at(0).m_height<<\" contents=\"<<c.m_contents.size()<<\" attributes=\"<<c.m_attributes.size()<<\" parse=\"<<o.m_parseComplete<<\" semantic=\"<<o.m_semanticContentComplete<<\"\\n\";} void addRawDxfObject(const DRW_RawDxfObject& o) override {if(o.name==\"TABLECONTENT\") {++raw;std::cout<<\"raw handle=\"<<std::hex<<o.handle<<\" owner=\"<<o.parentHandle<<std::dec<<\" groups=\"<<o.groups.size()<<\"\\n\";}}};\nint main(int argc,char**argv){if(argc!=2)return 2;dxfRW r(argv[1]);Probe p;bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" typed=\"<<p.typed<<\" raw=\"<<p.raw<<\"\\n\";return ok?0:1;}\n",
+    "adapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "procedure": "Build the bundled and standalone probes with clang++ -std=c++17 and each side\u2019s matching headers/library; run against both sources. The standalone probe reads fields introduced after the target, so its code is compiled only against standalone. Relevant bundled libdxfrw.cpp and standalone libdxfrw.cpp plus dxftablecontent.h source blobs were hash-matched; prebuilt libraries were reused, not independently rebuilt as a whole.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "f0ddf449938ba69dde0502c8618eb929c24f1b5d6cd047e6962c59adcacfe688",
+    "results": {
+      "matched": {
+        "bundled": "raw handle=a0 owner=b0 groups=280; read=1 typed=0 raw=1",
+        "standalone": "typed handle=a0 owner=b0 style=c100 datalink=f001 field=f100 block=b100 rows=1 columns=1 width=22.5 height=8.5 contents=3 attributes=2 parse=1 semantic=0; raw handle=a0 owner=b0 groups=280; read=1 typed=1 raw=1"
+      },
+      "unmatchedMarker": {
+        "bundled": "raw handle=a0 owner=b0 groups=280; read=1 typed=0 raw=1",
+        "standalone": "raw handle=a0 owner=b0 groups=280; read=1 typed=0 raw=1"
+      }
+    },
+    "owningControls": [
+      "libdxfrw_table_content_dxf_projection passed, including generated ASCII/Binary revision routes, selected typed payload, malformed hex and corrected retry",
+      "libdxfrw_table_content_source_proof passed with 8 revision/encoding routes, typed mutations and restoration, raw/encoding refusal and observer rollback",
+      "libdxfrw_table_content_reference_observer_selftest passed"
+    ]
+  },
+  "relatedEvidence": [
+    "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+    "tests/table_content_dxf_tests.cpp"
+  ],
+  "supportClaimEffect": "Inventory review only. These generated controls do not establish original producer provenance, all TABLECONTENT dialects, semantic completeness, resolved references, graph closure, or output support; no support promotion."
+}
