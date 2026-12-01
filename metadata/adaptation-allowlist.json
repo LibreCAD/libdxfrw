@@ -583,6 +583,14 @@
       "mode": "100644",
       "path": "src/drw_dxf_capabilities.h",
       "sha256": "f98ac3029375f1e5abcb28e721c95a330e07f19079b237a848da14fc84c8931c"
+    },
+    {
+      "blob": "f3f095cc923d9e71ed80af4cdc876e7c64943644",
+      "evidence": "docs/research/p0-c0-transparency-source-inventory-2026-12-01.json",
+      "family": "DXF and DWG entity transparency mapping",
+      "mode": "100644",
+      "path": "src/intern/dxftransparency.h",
+      "sha256": "7575a90c881a856f13080dedcaab355eca9addf413091febba2f3e959c59a45c"
     }
   ]
 }
