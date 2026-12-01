@@ -759,6 +759,22 @@
       "mode": "100644",
       "path": "src/intern/dxfentitiessource.h",
       "sha256": "6fef695995847ac14ed890cc2d86cad257e7e5e0cf094e5c53054d0f28b2daa2"
+    },
+    {
+      "blob": "15aef8411c3739fad2fa9fdc29f2fe06556b4c18",
+      "evidence": "docs/research/p0-c0-dwg-cellstylemap-source-pair-review-2026-12-01.json",
+      "family": "DWG selected CELLSTYLEMAP source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_cellstylemap_ac1018_candidate.h",
+      "sha256": "d76cb3bb47401c6c84bbb5071eb8eb2cc21086224e1859d8a28af51d597d741e"
+    },
+    {
+      "blob": "a01f46e4e8c30a367be628539da1c5cc74ce6e73",
+      "evidence": "docs/research/p0-c0-dwg-cellstylemap-source-pair-review-2026-12-01.json",
+      "family": "DWG selected CELLSTYLEMAP source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_cellstylemap_ac1018_candidate.cpp",
+      "sha256": "c9841edf30c69e972bb8e90c3f6df08365ab574f89d776bb5d36714ad391eb91"
     }
   ]
 }
