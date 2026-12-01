@@ -26,7 +26,7 @@ bool isPlainPlanarLine(const DRW_Line& line) {
     if (typeid(line) != typeid(DRW_Line) || line.eType != DRW::LINE ||
         line.space != DRW::ModelSpace || line.layer.empty() ||
         !isByLayer(line.lineType) || line.color < 0 || line.color > DRW::ColorByLayer ||
-        (line.lWeight != DRW_LW_Conv::widthByLayer &&
+        (line.lWeight != DRW_LW_Conv::widthByLayer && line.lWeight != DRW_LW_Conv::widthByBlock &&
          (line.lWeight < DRW_LW_Conv::width00 || line.lWeight > DRW_LW_Conv::width23)) ||
         !std::isfinite(line.ltypeScale) ||
         line.ltypeScale <= 0.0 ||

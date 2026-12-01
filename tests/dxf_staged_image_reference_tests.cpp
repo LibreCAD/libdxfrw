@@ -945,7 +945,8 @@ bool runPlainLineWeight(const std::filesystem::path& path, bool binary,
         auto expected = adapter.expected;
         const auto owner = static_cast<std::uint32_t>(DRW::DxfModelSpaceBlockRecordHandle);
         if (mode == 9) expected.lWeight = static_cast<DRW_LW_Conv::lineWidth>(24);
-        if (mode == 10) expected.lWeight = DRW_LW_Conv::widthByBlock;
+        if (mode == 10) expected.lWeight = expected.lWeight == DRW_LW_Conv::widthByBlock
+            ? DRW_LW_Conv::width00 : DRW_LW_Conv::widthByBlock;
         if (mode == 11) expected.lWeight = DRW_LW_Conv::widthDefault;
         if (mode == 0 || mode >= 9)
             return writer.inspectDxfPlainLineOutput(view, it->second, owner, expected);
@@ -993,21 +994,25 @@ bool runPlainLineWeight(const std::filesystem::path& path, bool binary,
         reopened.setDxfCompatibilityProfile(profile);
         return reopened.read(&reader, false) && reader.count == 1u && reader.weight == adapter.expected.lWeight;
     };
-    for (unsigned i = 0; i <= std::size(values); ++i) {
+    for (unsigned i = 0; i <= std::size(values) + 1u; ++i) {
         const auto weight = i == std::size(values) ? DRW_LW_Conv::widthByLayer
+            : i == std::size(values) + 1u ? DRW_LW_Conv::widthByBlock
             : static_cast<DRW_LW_Conv::lineWidth>(i);
         adapter.expected.lWeight = weight;
-        if (DRW_LW_Conv::lineWidth2dxfInt(weight) != (i == std::size(values) ? -1 : values[i])) return false;
+        const int dxfWeight = i == std::size(values) ? -1
+            : i == std::size(values) + 1u ? -2 : values[i];
+        if (DRW_LW_Conv::lineWidth2dxfInt(weight) != dxfWeight) return false;
         mode = 0;
         if (!writer.write(&adapter, DRW::AC1024, binary) || !readWeight()) return false;
     }
-    for (const auto weight : {DRW_LW_Conv::widthByLayer, DRW_LW_Conv::width00,
+    for (const auto weight : {DRW_LW_Conv::widthByLayer, DRW_LW_Conv::widthByBlock, DRW_LW_Conv::width00,
                               DRW_LW_Conv::width07, DRW_LW_Conv::width23}) {
         adapter.expected.lWeight = weight;
         for (mode = 1; mode <= 11; ++mode) {
             { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
             const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
-            const bool legal = mode == 5 || (mode == 2 && weight == DRW_LW_Conv::widthByLayer);
+            const bool legal = mode == 5 || (mode == 2 && weight == DRW_LW_Conv::widthByLayer)
+                || (mode == 6 && weight == DRW_LW_Conv::widthByBlock);
             if (accepted != legal || (!legal && read(path) != "sentinel")) return false;
             const unsigned mutation = mode;
             mode = 0;
