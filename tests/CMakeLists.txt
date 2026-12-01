@@ -808,6 +808,57 @@ add_test(NAME libdxfrw_dwg_ac1024_layer_source_binding
 set_tests_properties(libdxfrw_dwg_ac1024_layer_source_binding PROPERTIES
     LABELS "fast;dwg;layer;generated;source;transaction" TIMEOUT 30)
 
+# Locally authored ODA-produced AC1024 MINSERT source, not redistributed.
+# This opt-in lane changes neither the default test list nor output qualification.
+option(LIBDXFRW_ENABLE_EXTERNAL_AC1024_MINSERT_CONTROL
+    "Enable selected ODA AC1024 MINSERT callback witness" OFF)
+set(LIBDXFRW_AC1024_MINSERT_SOURCE "" CACHE FILEPATH
+    "External authored ODA AC1024 MINSERT witness")
+set(LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256
+    "ab74496b6f9d92557a1a7358cf9b1b46922c20451f8bd632b34239bd8a15767e"
+    CACHE STRING "Expected SHA-256 of the selected external MINSERT witness")
+if(LIBDXFRW_ENABLE_EXTERNAL_AC1024_MINSERT_CONTROL)
+    string(LENGTH "${LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256}" _minsert_hash_length)
+    if(NOT _minsert_hash_length EQUAL 64 OR NOT LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256 MATCHES "^[0-9a-f]+$")
+        message(FATAL_ERROR "MINSERT expected SHA-256 must be 64 lowercase hexadecimal characters")
+    endif()
+    if(NOT EXISTS "${LIBDXFRW_AC1024_MINSERT_SOURCE}")
+        message(FATAL_ERROR "Set LIBDXFRW_AC1024_MINSERT_SOURCE to the documented witness")
+    endif()
+    file(SHA256 "${LIBDXFRW_AC1024_MINSERT_SOURCE}" _minsert_source_sha256)
+    if(NOT _minsert_source_sha256 STREQUAL LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256)
+        message(FATAL_ERROR "AC1024 MINSERT witness SHA-256 does not match the expected digest")
+    endif()
+    add_executable(libdxfrw_dwg_ac1024_minsert_callback_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_minsert_callback_tests.cpp)
+    target_compile_features(libdxfrw_dwg_ac1024_minsert_callback_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_ac1024_minsert_callback_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_ac1024_minsert_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_ac1024_minsert_callback_tests PRIVATE dxfrw)
+    add_test(NAME libdxfrw_dwg_ac1024_minsert_producer_callbacks
+        COMMAND "${CMAKE_COMMAND}"
+            "-DSOURCE=${LIBDXFRW_AC1024_MINSERT_SOURCE}"
+            "-DEXPECTED_SHA256=${LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256}"
+            "-DTEST_EXECUTABLE=$<TARGET_FILE:libdxfrw_dwg_ac1024_minsert_callback_tests>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/run_ac1024_minsert_callback_test.cmake")
+    set_tests_properties(libdxfrw_dwg_ac1024_minsert_producer_callbacks PROPERTIES
+        LABELS "dwg;external;source;transaction" TIMEOUT 60)
+    find_program(LIBDXFRW_MINSERT_DWGREAD NAMES dwgread)
+    find_program(LIBDXFRW_MINSERT_LIBREDWG_DWG2DXF NAMES dwg2dxf)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(LIBDXFRW_MINSERT_DWGREAD AND LIBDXFRW_MINSERT_LIBREDWG_DWG2DXF AND Python3_Interpreter_FOUND)
+        add_test(NAME libdxfrw_dwg_ac1024_minsert_libredwg
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_minsert_libredwg_check.py"
+                "${LIBDXFRW_MINSERT_DWGREAD}" "${LIBDXFRW_MINSERT_LIBREDWG_DWG2DXF}"
+                "${LIBDXFRW_AC1024_MINSERT_SOURCE}"
+                "${CMAKE_CURRENT_BINARY_DIR}/ac1024-minsert-libredwg"
+                "${LIBDXFRW_AC1024_MINSERT_EXPECTED_SHA256}")
+        set_tests_properties(libdxfrw_dwg_ac1024_minsert_libredwg PROPERTIES
+            LABELS "dwg;external;source;independent" TIMEOUT 60)
+    endif()
+endif()
+
 # Optional locally authored ODA-converted source and checksum-valid mutants.
 # These inputs are not redistributed. This lane checks one source edge only.
 option(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL

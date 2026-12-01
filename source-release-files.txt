@@ -683,6 +683,8 @@ tests/dwg_ac1024_layer_control_source_tests.cpp
 tests/dwg_ac1024_layer_source_tests.cpp
 tests/dwg_ac1024_ltype_member_wire_tests.cpp
 tests/dwg_ac1024_material_wire_tests.cpp
+tests/dwg_ac1024_minsert_callback_tests.cpp
+tests/dwg_ac1024_minsert_libredwg_check.py
 tests/dwg_ac1024_plotstyle_graph_tests.cpp
 tests/dwg_ac1024_plotstyle_wire_tests.cpp
 tests/dwg_ac1027_block_control_boundary_tests.cpp
@@ -986,6 +988,7 @@ tests/resource_origin_controls.h
 tests/root_adapter_build_context_tests.py
 tests/run_ac1018_minimal_dictionary_test.cmake
 tests/run_ac1021_group_reactor_closure_test.cmake
+tests/run_ac1024_minsert_callback_test.cmake
 tests/run_block_owner_rejection_test.cmake
 tests/run_dimassoc_adapter_closure_test.cmake
 tests/run_dwg2dxf_image_path_test.cmake

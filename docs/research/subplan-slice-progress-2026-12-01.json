@@ -312,12 +312,14 @@
         "readiness": "ready",
         "dependsOn": "Locally authored 4-by-3 named-block input, pinned ODA AC1024 producer and independent LibreDWG source-value evidence.",
         "acceptance": "Provide an opt-in, repeatable AC1024 producer-to-callback regression for both extrusion modes that verifies exact array counts, spacings, insertion and named-block/model callback scopes. Independently check the source block ownership and values, document source and producer provenance, and test truncated or invalid source without false-positive callback plus corrected same-reader retry. State whether negative tests act on whole files or individual frames. Preserve separate graph, strict-output, native-edit and other version gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-minsert-ac1024-producer-callback-regression-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only the selected AC1024 source/callback witness; additional versions and producer profiles remain in the residual.",
         "supersededBy": [],
-        "readinessReason": "The locally authored ODA AC1024 witness and independent reader are available; durable opt-in and retry controls remain."
+        "readinessReason": "Completed the selected external producer callback, independent decoded source/projection and damaged-file/retry controls."
       },
       {
         "id": "C0.3.s01.remaining",
