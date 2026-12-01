@@ -10,7 +10,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Codec, source graphs and versions
 
-**20 / 214 (9.3%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
+**21 / 214 (9.8%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -69,7 +69,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `C0.7.remaining-after-ac1018-group.s05` | Bind one selected OBJECTCONTEXTDATA, IBL or SKYLIGHT wide-reference profile | source-evidence | open | conditional | For this exact outcome: Bind one selected OBJECTCONTEXTDATA, IBL or SKYLIGHT wide-reference profile. Use the pinned source, owner and controls in parentScopes[C0.7.remaining-after-ac1018-group]; record a specific missing input or witness as a blocker. |
 | `C1.1.remaining.s01` | Obtain an authoritative or independent producer discriminator for the special LTYPE_CONTROL slot conflict | witness | open | conditional | For this exact outcome: Obtain an authoritative or independent producer discriminator for the special LTYPE_CONTROL slot conflict. Use the pinned source, owner and controls in parentScopes[C1.1.remaining]; record a specific missing input or witness as a blocker. |
 | `C1.1.remaining.s02` | Bind count, physical order and roles for an uncovered LTYPE_CONTROL profile with multiple ordinary entries or a non-one-byte handle, without assigning unsupported special-slot semantics | source-evidence | retired | — | Replaced by the selected AC1024 large explicit-reference graph and residual profiles. |
-| `C1.1.remaining.s02.ac1024-large-explicit` | Bind selected ODA AC1024 large LTYPE_CONTROL ordinary-entry graph to explicit LINE and LAYER linetypes | source-evidence | open | ready | ODA producer, independent LibreDWG graph and focused physical/typed controls for 255–257 entries. |
+| `C1.1.remaining.s02.ac1024-large-explicit` | Bind selected ODA AC1024 large LTYPE_CONTROL ordinary-entry graph to explicit LINE and LAYER linetypes | source-evidence | complete | — | ODA producer, independent LibreDWG graph and focused physical/typed controls for 255–257 entries. |
 | `C1.1.remaining.s02.remaining` | Bind remaining LTYPE_CONTROL count, order and roles in other producer or handle-width profiles | source-evidence | open | conditional | Distinct uncovered sources and independent physical evidence; special-slot semantics remain gated. |
 | `C1.1.remaining.s03` | Bind the affected LINE linetype and complete special-target membership for the selected source | source-evidence | open | conditional | For this exact outcome: Bind the affected LINE linetype and complete special-target membership for the selected source. Use the pinned source, owner and controls in parentScopes[C1.1.remaining]; record a specific missing input or witness as a blocker. |
 | `C1.1.remaining.s04` | Compare the witnessed producer/version profile and rerun hosted implicit and explicit linetype controls | test | open | conditional | For this exact outcome: Compare the witnessed producer/version profile and rerun hosted implicit and explicit linetype controls. Use the pinned source, owner and controls in parentScopes[C1.1.remaining]; record a specific missing input or witness as a blocker. |

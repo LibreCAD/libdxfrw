@@ -752,12 +752,14 @@
         "readiness": "ready",
         "dependsOn": "Locally authored large-table DXF, ODA AC1024 converter, independent LibreDWG reader, and focused physical/control and typed callback checks.",
         "acceptance": "For explicitly pinned ODA AC1024 source drawings at the 255/256/257 ordinary-entry boundaries, record producer provenance and reproducible source hashes; verify the control count, selected ordinary physical position and role, target identity/ownership, and matching explicit LINE and named-LAYER linetype using an independent decoder and the library. Include applicable incorrect-target/refusal or retry controls and a durable runnable regression. Preserve the unresolved final special-slot semantics and all wider source/output gates; do not re-credit the historical count-only witness.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p6-c1-ac1024-large-explicit-ltype-graph-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected explicit LINE/LAYER references and large ordinary control entries in AC1024 ODA sources; remaining profiles stay in the sibling.",
         "supersededBy": [],
-        "readinessReason": "The ODA producer, independent decoder and selected large-table witness are available for the bounded graph."
+        "readinessReason": "Completed the selected producer graph, physical role/count walk, independent read and typed callback/retry controls."
       },
       {
         "id": "C1.1.remaining.s02.remaining",

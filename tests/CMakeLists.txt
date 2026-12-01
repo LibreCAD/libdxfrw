@@ -608,6 +608,41 @@ target_link_libraries(libdxfrw_dwg_ltype_multiversion_count_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_ltype_multiversion_count COMMAND libdxfrw_dwg_ltype_multiversion_count_tests)
 set_tests_properties(libdxfrw_dwg_ltype_multiversion_count PROPERTIES LABELS "dwg;fast;ltype" TIMEOUT 30)
 
+# Optional independently produced large LTYPE_CONTROL callback graph. ODA
+# and LibreDWG are external and generated drawings stay in the build tree.
+option(LIBDXFRW_ENABLE_ODA_LARGE_LTYPE_CONTROL
+    "Enable the ODA and LibreDWG AC1024 large LTYPE control" OFF)
+if(LIBDXFRW_ENABLE_ODA_LARGE_LTYPE_CONTROL)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    find_program(LIBDXFRW_LARGE_LTYPE_ODA NAMES ODAFileConverter)
+    find_program(LIBDXFRW_LARGE_LTYPE_DWGREAD NAMES dwgread)
+    if(NOT LIBDXFRW_LARGE_LTYPE_ODA OR NOT LIBDXFRW_LARGE_LTYPE_DWGREAD)
+        message(FATAL_ERROR "Large LTYPE control requires ODAFileConverter and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_large_ltype_callback_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_large_ltype_callback_tests.cpp)
+    target_compile_features(libdxfrw_dwg_large_ltype_callback_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_large_ltype_callback_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_large_ltype_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_large_ltype_callback_tests PRIVATE dxfrw)
+    add_executable(libdxfrw_ac1024_object_section_probe
+        ${CMAKE_SOURCE_DIR}/tools/research/dwg_ac1024_object_section_probe.cpp)
+    target_compile_features(libdxfrw_ac1024_object_section_probe PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_ac1024_object_section_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_ac1024_object_section_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_ac1024_object_section_probe PRIVATE dxfrw)
+    add_test(NAME libdxfrw_dwg_large_ltype_oda
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_large_ltype_control.py
+            --source ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dxf/ac1015_helix_freecad_control.dxf
+            --oda ${LIBDXFRW_LARGE_LTYPE_ODA}
+            --dwgread ${LIBDXFRW_LARGE_LTYPE_DWGREAD}
+            --extract $<TARGET_FILE:libdxfrw_ac1024_object_section_probe>
+            --probe $<TARGET_FILE:libdxfrw_dwg_large_ltype_callback_tests>
+            --workdir ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(libdxfrw_dwg_large_ltype_oda PROPERTIES
+        LABELS "dwg_read;AC1024;ltype;generated;oda" TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_dwg_ltype_ac1021_count_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ltype_ac1021_count_tests.cpp)
 target_compile_features(libdxfrw_dwg_ltype_ac1021_count_tests PRIVATE cxx_std_17)
