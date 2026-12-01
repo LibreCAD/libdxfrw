@@ -729,12 +729,12 @@
       "sha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6"
     },
     {
-      "blob": "ae27f676a020f7d59144b2aa39133a6e939322ab",
-      "evidence": "docs/research/p0-c0-ac1024-ltype-collision-source-review-2026-12-01.json",
+      "blob": "61d8b88e5b5d7675b7f758947a9a53636fc96510",
+      "evidence": "docs/research/p0-c0-ac1024-ltype-special-census-source-review-2026-12-01.json",
       "family": "DWG LTYPE_CONTROL physical source qualification",
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
-      "sha256": "1c255c5d87f820827648437b1d0968446d2f4f574305c4728d0c2aadebb702a9"
+      "sha256": "65194bb3343d17ff401a0a6445a7d80094cc19999633557ceb12875c581bcb79"
     },
     {
       "blob": "db75f4738d09282c4c37433118d04e84665696bb",
