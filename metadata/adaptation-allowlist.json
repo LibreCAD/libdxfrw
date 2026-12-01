@@ -871,6 +871,22 @@
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_oda_line_source.h",
       "sha256": "bc742333d040da06b1abe195413db725f3d3282bbf8af20595492c9948208231"
+    },
+    {
+      "blob": "13a9ac44e3324f8a299589b9f87a9c8749d0b4b1",
+      "evidence": "docs/research/p0-c0-dwg-table-entity-xdictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE entity extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_entity_xdictionary_ac1018_candidate.cpp",
+      "sha256": "f387e13615241770ef1531fe70017698968f2ffcbaef77e966b7896e6d60a483"
+    },
+    {
+      "blob": "8417269928c9f9920029967a7fd1d3a184f153f6",
+      "evidence": "docs/research/p0-c0-dwg-table-entity-xdictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE entity extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_entity_xdictionary_ac1018_candidate.h",
+      "sha256": "613e515c85050165ee3a6cedf5af21d7062577a0feb8b9944fafe66dfbcd98af"
     }
   ]
 }
