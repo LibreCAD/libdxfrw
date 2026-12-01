@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "c3b8491feff4597fc3ee31f4e68bf3cd7798a019",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG selected TABLESTYLE extension dictionary observation",
+  "scope": "Compare paired standalone selected TABLESTYLE extension dictionary source observation with pinned bundled and standalone typed parsers using generated AC1018 inputs. Numeric matches do not certify target existence, producer provenance or output.",
+  "targetComparison": {
+    "headersAtTarget": null,
+    "bundledParserFile": "libraries/libdxfrw/src/drw_objects.cpp",
+    "bundledParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "facts": [
+      "The pinned target contains DRW_Dictionary::parseDwg but lacks the same-named selected TABLESTYLE-extension observer pair.",
+      "On the generated wrong entry-handle-role frame, target typed parsing accepted numeric entries while standalone typed parsing rejected/reset. No universal role semantics are inferred from this one control. Reversed names and swapped numeric targets were both typed-readable in both implementations."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h",
+      "candidateBlob": "08bfdf519bacd54b9a0f7960b7ed9e2e3e5f5bbb",
+      "candidateMode": "100644",
+      "candidateSha256": "4bb8113491ac175f1e2ae96719ce44bb2ff5c8f4252f602284a602239bafc445",
+      "lockedTargetBlob": null,
+      "classification": "private selected TABLESTYLE extension dictionary observation contract",
+      "facts": [
+        "The pair checks bounded AC1018/AC1014/AC1012 selected dictionary profiles with two ordered names, target fields, owner and handle spans. The separate legacy ticket path binds its selected inputs to a reader-created frame ticket.",
+        "For the generated AC1018 selected shape, bundled and standalone typed parsing agreed on owner 6B, cloning/hard-owner 1 and ordered targets DC/DD; standalone inspect matched the same bounded raw/typed shape. The observer accepts a consistent swap of the numeric targets: matchesSelected rejects the swap only when the caller supplies expected 6B/DC/DD."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp",
+      "candidateBlob": "eb6902794afa9ea21a7edb12df11395778e569e3",
+      "candidateMode": "100644",
+      "candidateSha256": "4c5961388b3517f7b71f85320f5ae73cb2bb433c60816d96f59edee2397d1b8e",
+      "lockedTargetBlob": null,
+      "classification": "private selected TABLESTYLE extension dictionary observation implementation",
+      "facts": [
+        "The pair checks bounded AC1018/AC1014/AC1012 selected dictionary profiles with two ordered names, target fields, owner and handle spans. The separate legacy ticket path binds its selected inputs to a reader-created frame ticket.",
+        "For the generated AC1018 selected shape, bundled and standalone typed parsing agreed on owner 6B, cloning/hard-owner 1 and ordered targets DC/DD; standalone inspect matched the same bounded raw/typed shape. The observer accepts a consistent swap of the numeric targets: matchesSelected rejects the swap only when the caller supplies expected 6B/DC/DD."
+      ]
+    }
+  ],
+  "validation": {
+    "generator": "Build libdxfrw_dwg_tablestyle_extension_dictionary_ac1018_candidate_tests from the candidate source and use --emit-body, --emit-reversed-body, --emit-swapped-body and --emit-bad-role with a destination path. Embedded frame hex gives the exact tested bytes.",
+    "frames": {
+      "selected": {
+        "hex": "4a97c080000076ea812020289a0a1a0a22fac2922a1afa927aaa7222a2924a825682868288bea49eaa9c88a8a492a0be64606070bea88284988aa6a8b2988abe868a9898a6a8b2988a9a82a082d643b843ba",
+        "sha256": "fbad2c3da87264281c944cf5ac9983442b3d7e9e910c19b48ea67dfa307beed0",
+        "bytes": 82
+      },
+      "reversedNames": {
+        "hex": "4a97c080000076ea812020295a0a1a0a22fa927aaa7222a2924a82f9918181c2faa20a12622a9aa2ca622afa1a2a62629aa2ca622a6a0a822682868288beb0a48a86bea49eaa9c88a8a492a082d643b843ba",
+        "sha256": "844d2e0cbb389034f7688ea18d3a88075c292d9ff006449ca493f5c10ae6d879",
+        "bytes": 82
+      },
+      "swappedNumericTargets": {
+        "hex": "4a97c080000076ea812020289a0a1a0a22fac2922a1afa927aaa7222a2924a825682868288bea49eaa9c88a8a492a0be64606070bea88284988aa6a8b2988abe868a9898a6a8b2988a9a82a082d643ba43b8",
+        "sha256": "1730d6c0b4e3d7f5fb68b49e606bab9e7f13e991bf569993009c95b3e77146bd",
+        "bytes": 82
+      },
+      "wrongEntryRole": {
+        "hex": "4a97c080000076ea812020289a0a1a0a22fac2922a1afa927aaa7222a2924a825682868288bea49eaa9c88a8a492a0be64606070bea88284988aa6a8b2988abe868a9898a6a8b2988a9a82a082d663b843ba",
+        "sha256": "a2bba79c9bc856ff947161c28e7a5696d8d975d5e02790113b1ad9163508aa56",
+        "bytes": 82
+      }
+    },
+    "parserProbeSource": "#include \"drw_objects.h\"\n#ifdef STANDALONE\n#include \"intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h\"\n#endif\n#include \"intern/dwgbuffer.h\"\n#include \"intern/drw_textcodec.h\"\n#include <fstream>\n#include <iostream>\n#include <iterator>\n#include <vector>\nclass Probe final:public DRW_Dictionary {public:using DRW_Dictionary::parseDwg;};\nint main(int argc,char**argv){if(argc!=2)return 2;std::ifstream in(argv[1],std::ios::binary);std::vector<std::uint8_t>b((std::istreambuf_iterator<char>(in)),{});DRW_TextCodec codec;codec.setVersion(DRW::AC1018,false);dwgBuffer buf(b.data(),b.size(),&codec);Probe p;bool ok=p.parseDwg(DRW::AC1018,&buf,0);std::cout<<\"parse=\"<<ok<<\" good=\"<<buf.isGood()<<\" handle=\"<<std::hex<<p.handle<<\" owner=\"<<p.parentHandle<<std::dec<<\" cloning=\"<<p.cloning<<\" hard=\"<<p.hardOwner<<\" entries=\"<<p.m_entries.size();for(const auto&e:p.m_entries)std::cout<<\" entry=\"<<e.m_name<<\":\"<<std::hex<<e.m_handle<<std::dec;std::cout<<\" pos=\"<<(buf.getPosition()*8u+buf.getBitPos())<<\"\\n\";\n#ifdef STANDALONE\n DRW_UnsupportedObject raw;raw.m_version=DRW::AC1018;raw.m_objectType=42;raw.m_handle=0xdb;raw.m_rawBytes=b;raw.m_objectSize=static_cast<std::uint32_t>(b.size());DwgTableStyleExtensionDictionaryAc1018Candidate::Result r;bool match=DwgTableStyleExtensionDictionaryAc1018Candidate::inspect(raw,p,r);std::cout<<\"inspect=\"<<match<<\" handle=\"<<std::hex<<r.handle<<\" owner=\"<<r.owner<<\" root=\"<<r.roundtrip<<\" map=\"<<r.cellStyleMap<<std::dec<<\" dataEnd=\"<<r.dataEndBit<<\" ownerStart=\"<<r.ownerStartBit<<\" ownerEnd=\"<<r.ownerEndBit<<\" rootEnd=\"<<r.roundtripEndBit<<\" mapEnd=\"<<r.mapEndBit<<\" selectedMatch=\"<<DwgTableStyleExtensionDictionaryAc1018Candidate::matchesSelected(r,0x6b,0xdc,0xdd)<<\"\\n\";\n#endif\n}\n",
+    "procedure": "Compile parserProbeSource with clang++ -std=c++17 against pinned bundled headers and prebuilt library, then with STANDALONE defined against standalone headers and isolated static library. Run on each embedded body. Target parser source matches pinned blob but its prebuilt library was reused. Standalone observer pair, generator and reader-lease test blobs match an earlier isolated build; the relevant dictionary parser body is unchanged, while unrelated later helper/reader/encoder edits mean the whole current candidate was not rebuilt.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "d8414c1a4b694242e757f25e7c9b259979a8e34c911b9ea8225692c65a17a86a",
+    "results": {
+      "selected": {
+        "bothTyped": "parse=1 good=1 handle=db owner=6b cloning=1 hard=1 entries=[ACAD_XREC_ROUNDTRIP:dc, ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP:dd] pos=655",
+        "standaloneObserver": "inspect=1 handle=db owner=6b roundtrip=dc map=dd dataEnd=607 ownerStart=607 ownerEnd=623 roundtripEnd=639 mapEnd=655 selectedMatch=1"
+      },
+      "reversedNames": {
+        "bothTyped": "parse=1 good=1 handle=db owner=6b cloning=1 hard=1 entries=[ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP:dc, ACAD_XREC_ROUNDTRIP:dd] pos=655",
+        "standaloneObserver": "inspect=0 result cleared selectedMatch=0"
+      },
+      "swappedNumericTargets": {
+        "bothTyped": "parse=1 good=1 handle=db owner=6b cloning=1 hard=1 entries=[ACAD_XREC_ROUNDTRIP:dd, ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP:dc] pos=655",
+        "standaloneObserver": "inspect=1 owner=6b roundtrip=dd map=dc selectedMatch=0 for caller expectation 6b/dc/dd"
+      },
+      "wrongEntryRole": {
+        "bundledTyped": "parse=1 good=1 handle=db owner=6b cloning=1 hard=1 entries=2 pos=655",
+        "standaloneTyped": "parse=0 good=0 handle=0 owner=0 cloning=0 hard=0 entries=0 pos=639",
+        "standaloneObserver": "inspect=0 result cleared selectedMatch=0"
+      }
+    },
+    "owningControls": [
+      "libdxfrw_dwg_tablestyle_extension_dictionary_ac1018_candidate passed in earlier isolated build, including selected and legacy generated controls, truncation, role/order/model mutations and allocation retries",
+      "libdxfrw_dwg_tablestyle_extension_dictionary_reader_lease passed in that build, including reader-bound lease behavior",
+      "13 parity-extra source unit tests and build inventory check passed on candidate clone"
+    ]
+  },
+  "relatedEvidence": [
+    "docs/research/p5-ac1018-tablestyle-extension-dictionary-source-binding-2026-11-11.json",
+    "tests/dwg_tablestyle_extension_dictionary_ac1018_candidate_tests.cpp",
+    "tests/dwg_tablestyle_extension_dictionary_reader_lease_tests.cpp"
+  ],
+  "supportClaimEffect": "Inventory review of two source files only. Generated bodies and matching numeric values do not establish native producer provenance, target type/existence, TABLESTYLE reciprocal linkage, recursive graph closure, native semantics or output support; no promotion."
+}

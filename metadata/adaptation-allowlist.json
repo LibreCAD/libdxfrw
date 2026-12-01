@@ -831,6 +831,22 @@
       "mode": "100644",
       "path": "src/intern/dwg_table_extension_dictionary_ac1018_candidate.cpp",
       "sha256": "9900b3dd06c4471bba55f064afa889860cea36c6dd47bf9af6ebcf36700b5708"
+    },
+    {
+      "blob": "08bfdf519bacd54b9a0f7960b7ed9e2e3e5f5bbb",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h",
+      "sha256": "4bb8113491ac175f1e2ae96719ce44bb2ff5c8f4252f602284a602239bafc445"
+    },
+    {
+      "blob": "eb6902794afa9ea21a7edb12df11395778e569e3",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp",
+      "sha256": "4c5961388b3517f7b71f85320f5ae73cb2bb433c60816d96f59edee2397d1b8e"
     }
   ]
 }
