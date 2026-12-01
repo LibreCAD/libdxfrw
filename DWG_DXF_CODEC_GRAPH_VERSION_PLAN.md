@@ -158,6 +158,8 @@ The selected Continuous observer also checks its exact split scalar/string body 
 
 An opt-in, read-session receipt now binds the selected LTYPE edge and body to two object-map identities, finalized publications and the retained post-callback model. Producer role, target and name mutations suppress it with same-reader retries. Whole-drawing dependencies and output remain open. [Live source evidence](docs/research/p6-c1-ac1024-continuous-live-source-binding-2026-12-01.json)
 
+A private selected-edge census join now checks caller-stamped current-read callbacks, the two publications, retained model and finalized frame-disposition report. A stale identical receipt fails the join. HEADER, other identities and graph semantics remain separate. [Selected census evidence](docs/research/p6-c1-ac1024-continuous-selected-frame-census-2026-12-01.json)
+
 The C1.1 target-membership slice binds nonzero explicit entity linetype handles to emitted LTYPE records during DWG writing. Missing and wrong-kind handles refuse atomically, and a valid registered target succeeds on retry across six versions. Tracked legacy explicit-null reads retain their behavior. The special-slot ordering conflict remains open. [Linetype target evidence](docs/research/p6-c1-dwg-entity-ltype-target-membership-2026-11-30.json)
 
 The C1.2 typed-writer slice validates explicit LAYER targets after table emission and refuses missing, wrong-kind or overwide references without replacing the destination. Corrected retries pass across six DWG versions with independent LibreDWG role and LAYER_CONTROL checks. Raw relocation and the full source graph remain open. [Evidence](docs/research/p6-c1-dwg-entity-layer-target-membership-2026-12-01.json)

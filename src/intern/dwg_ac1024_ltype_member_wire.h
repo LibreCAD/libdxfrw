@@ -6,6 +6,7 @@
 #include "drw_objects.h"
 #include "dx_raster_dwg_wire.h"
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 // Physical edge proof only, for the single ordinary-member AC1024 profile.
@@ -149,5 +150,86 @@ public:
     virtual std::uint32_t selectedContinuousLtype() const noexcept = 0;
     virtual void verifiedContinuousLtype(const LiveEvidence&) noexcept = 0;
 };
+// Caller-owned observations and generation stamps must all come from one
+// read. This joins only the selected edge to the complete frame-disposition
+// report; it does not establish HEADER, other graph edges, or output support.
+struct CensusInput {
+    std::uint64_t generation{0u}, evidenceGeneration{0u}, coverageGeneration{0u};
+    std::uint64_t controlGeneration{0u}, memberGeneration{0u}, modelGeneration{0u};
+    bool readSucceeded{false};
+    std::uint32_t evidenceCount{0u}, coverageCount{0u}, controlCount{0u}, memberCount{0u}, modelCount{0u};
+    const LiveEvidence* evidence{nullptr};
+    const DRW_DwgFrameCoverageReport* coverage{nullptr};
+    const DRW_DwgFramePublication* control{nullptr};
+    const DRW_DwgFramePublication* member{nullptr};
+    const DRW_LType* model{nullptr};
+};
+struct CensusProof {
+    std::uint64_t generation{0u};
+    std::uint32_t control{0u}, member{0u};
+    std::size_t frameCount{0u};
+};
+inline bool inspectCensus(const CensusInput& input, CensusProof& output) noexcept {
+    output = {};
+    if (!input.readSucceeded || input.evidenceCount != 1u || input.coverageCount != 1u
+        || input.controlCount != 1u || input.memberCount != 1u || input.modelCount != 1u
+        || input.generation == 0u
+        || input.evidenceGeneration != input.generation || input.coverageGeneration != input.generation
+        || input.controlGeneration != input.generation || input.memberGeneration != input.generation
+        || input.modelGeneration != input.generation || !input.evidence || !input.coverage
+        || !input.control || !input.member || !input.model) return false;
+    const auto& e = *input.evidence;
+    const auto& c = *input.control;
+    const auto& m = *input.member;
+    const auto& report = *input.coverage;
+    if (e.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+        || e.edge.control == 0u || e.edge.member == 0u || e.edge.special1 == 0u || e.edge.special2 == 0u
+        || e.edge.control == DRW::NoHandle || e.edge.member == DRW::NoHandle
+        || e.edge.special1 == DRW::NoHandle || e.edge.special2 == DRW::NoHandle
+        || e.edge.control == e.edge.member || e.edge.control == e.edge.special1
+        || e.edge.control == e.edge.special2 || e.edge.member == e.edge.special1
+        || e.edge.member == e.edge.special2 || e.edge.special1 == e.edge.special2
+        || e.controlOffset == e.memberOffset || e.controlOrdinal == e.memberOrdinal
+        || !report.m_complete || report.m_status != DRW_DwgFrameCoverageStatus::FinalizedComplete
+        || report.m_entries.size() < 2u || report.m_entries.size() > 1000000u
+        || !matchesContinuousModel(*input.model, e.edge)) return false;
+    const auto matchesPublication = [&](const DRW_DwgFramePublication& row,
+                                        std::uint32_t handle, std::uint32_t offset,
+                                        std::uint64_t ordinal, int type,
+                                        DRW_DwgFramePublication::Carrier carrier) {
+        return row.m_version == DRW::AC1024 && row.m_handle == handle
+            && row.m_hasSourceLocation && row.m_sourceOffset == offset
+            && row.m_sourceMapOrdinal == ordinal && row.m_sourceOffsetSpace == e.offsetSpace
+            && row.m_encodedType == type && row.m_resolvedType == type
+            && row.m_carrier == carrier && !row.m_isEntity && !row.m_isCustomClass
+            && !row.m_classStreamOrdinal && row.m_className.empty();
+    };
+    if (!matchesPublication(c, e.edge.control, e.controlOffset, e.controlOrdinal,
+                            DRW::DwgLTypeControlObjectType, DRW_DwgFramePublication::Carrier::Control)
+        || c.m_recordName != "LTYPE_CONTROL" || c.m_controlHandles.size() != 3u
+        || c.m_controlHandles[0] != e.edge.member || c.m_controlHandles[1] != e.edge.special1
+        || c.m_controlHandles[2] != e.edge.special2
+        || !matchesPublication(m, e.edge.member, e.memberOffset, e.memberOrdinal,
+                               DRW::DwgLTypeObjectType, DRW_DwgFramePublication::Carrier::Typed)
+        || m.m_recordName != "linetype" || m.m_parentHandle != e.edge.control
+        || m.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Validated
+        || !m.m_commonHandleDataValidated || m.m_numReactors != 0 || !m.m_reactorHandles.empty()
+        || m.m_xDictFlag != 1u || m.m_xDictHandle != 0u) return false;
+    unsigned controlMatches = 0u, memberMatches = 0u;
+    for (const auto& row : report.m_entries) {
+        if (row.m_disposition != DRW_DwgFrameDisposition::Published || row.m_publicationCount != 1u)
+            return false;
+        if (row.m_handle != e.edge.control && row.m_handle != e.edge.member) continue;
+        const bool control = row.m_handle == e.edge.control;
+        if (row.m_sourceOffset != (control ? e.controlOffset : e.memberOffset)
+            || row.m_sourceMapOrdinal != (control ? e.controlOrdinal : e.memberOrdinal)
+            || row.m_sourceOffsetSpace != e.offsetSpace) return false;
+        if (control) ++controlMatches; else ++memberMatches;
+        if (controlMatches > 1u || memberMatches > 1u) return false;
+    }
+    if (controlMatches != 1u || memberMatches != 1u) return false;
+    output = {input.generation, e.edge.control, e.edge.member, report.m_entries.size()};
+    return true;
+}
 } // namespace dwg_ac1024_ltype_member_wire
 #endif

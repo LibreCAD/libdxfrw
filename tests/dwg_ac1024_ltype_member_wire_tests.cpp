@@ -50,22 +50,33 @@ class LiveCapture final : public LC3CompatCheck,
 public:
     std::uint32_t selection{38u};
     bool alterCallback{false}, throwCallback{false}, changeSelection{false};
-    unsigned callbacks{0u}, receipts{0u};
+    unsigned callbacks{0u}, receipts{0u}, coverageCount{0u}, controlCount{0u}, memberCount{0u};
+    std::uint64_t generation{1u}, evidenceGen{0u}, coverageGen{0u}, controlGen{0u}, memberGen{0u}, modelGen{0u};
+    bool gotCoverage{false}, gotModel{false};
+    DRW_DwgFrameCoverageReport coverage;
+    DRW_LType selectedModel;
+    dwg_ac1024_ltype_member_wire::LiveEvidence selectedEvidence;
     bool receiptValid{false};
     std::vector<DRW_DwgFramePublication> publications;
     std::uint32_t selectedContinuousLtype() const noexcept override { return selection; }
     void addLType(const DRW_LType& value) override {
         if (value.handle != 38u) return;
         ++callbacks;
+        selectedModel = value; gotModel = true; modelGen = generation;
         if (throwCallback) throw std::runtime_error("callback control");
         if (changeSelection) selection = 0u;
         if (alterCallback) const_cast<DRW_LType&>(value).name = "changed";
     }
+    void addDwgFrameCoverageReport(const DRW_DwgFrameCoverageReport& value) override { coverage = value; gotCoverage = true; coverageGen = generation; ++coverageCount; }
     void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
-        if (value.m_handle == 2u || value.m_handle == 38u) publications.push_back(value);
+        if (value.m_handle == 2u || value.m_handle == 38u) {
+            publications.push_back(value);
+            if (value.m_handle == 2u) {controlGen = generation; ++controlCount;}
+            else {memberGen = generation; ++memberCount;}
+        }
     }
     void verifiedContinuousLtype(const dwg_ac1024_ltype_member_wire::LiveEvidence& e) noexcept override {
-        ++receipts;
+        ++receipts; selectedEvidence = e; evidenceGen = generation;
         bool control = false, member = false;
         for (const auto& row : publications) {
             if (row.m_handle == 2u) control = row.m_sourceOffset == e.controlOffset
@@ -77,8 +88,91 @@ public:
             && e.controlOffset == 49u && e.memberOffset == 895u
             && e.offsetSpace == DRW_DwgFrameOffsetSpace::DecodedBuffer;
     }
-    void clear() {callbacks=0u;receipts=0u;receiptValid=false;publications.clear();}
+    void clear() {callbacks=0u;receipts=0u;coverageCount=controlCount=memberCount=0u;receiptValid=false;publications.clear();
+        gotCoverage=false;gotModel=false;coverage={};selectedModel.reset();selectedEvidence={};
+        evidenceGen=coverageGen=controlGen=memberGen=modelGen=0u;++generation;}
+    bool checkCensus() const {
+        if (!gotCoverage || !gotModel || receipts != 1u || publications.size() != 2u) return false;
+        const DRW_DwgFramePublication* control = nullptr; const DRW_DwgFramePublication* member = nullptr;
+        for (const auto& row : publications) {
+            if (row.m_handle == 2u) control = &row;
+            if (row.m_handle == 38u) member = &row;
+        }
+        using namespace dwg_ac1024_ltype_member_wire;
+        CensusInput input{generation,evidenceGen,coverageGen,controlGen,memberGen,modelGen,true,
+                          receipts,coverageCount,controlCount,memberCount,callbacks, &selectedEvidence,&coverage,control,member,&selectedModel};
+        CensusProof proof;
+        if (!inspectCensus(input, proof) || proof.generation != generation || proof.control != 2u
+            || proof.member != 38u || proof.frameCount != coverage.m_entries.size()) return false;
+        const auto reject = [&](const CensusInput& changed) {
+            CensusProof p{99u,99u,99u,99u};
+            return !inspectCensus(changed,p) && p.generation == 0u && p.control == 0u && p.member == 0u
+                && inspectCensus(input,p) && p.generation == generation;
+        };
+        auto changed = input; changed.evidenceGeneration++; if (!reject(changed)) return false;
+        changed = input; changed.coverageGeneration++; if (!reject(changed)) return false;
+        changed = input; changed.controlGeneration++; if (!reject(changed)) return false;
+        changed = input; changed.memberGeneration++; if (!reject(changed)) return false;
+        changed = input; changed.modelGeneration++; if (!reject(changed)) return false;
+        changed = input; changed.readSucceeded=false; if (!reject(changed)) return false;
+        changed = input; changed.evidenceCount=2u; if (!reject(changed)) return false;
+        changed = input; changed.coverageCount=2u; if (!reject(changed)) return false;
+        changed = input; changed.controlCount=2u; if (!reject(changed)) return false;
+        changed = input; changed.memberCount=2u; if (!reject(changed)) return false;
+        changed = input; changed.modelCount=2u; if (!reject(changed)) return false;
+        auto report = coverage; report.m_complete=false; changed=input;changed.coverage=&report;
+        if (!reject(changed)) return false;
+        report=coverage; report.m_entries.push_back(report.m_entries.front()); changed.coverage=&report;
+        // Duplicate one of the selected entries even if source ledger order changes.
+        for (const auto& row : coverage.m_entries) if (row.m_handle == 2u) {report.m_entries.back()=row;break;}
+        if (!reject(changed)) return false;
+        report=coverage; for (auto& row : report.m_entries) if (row.m_handle==38u) {row.m_sourceOffset++;break;}
+        if (!reject(changed)) return false;
+        report=coverage; report.m_entries.front().m_publicationCount=0u;
+        if (!reject(changed)) return false;
+        auto controlCopy=*control; controlCopy.m_controlHandles[0]++;changed=input;changed.control=&controlCopy;
+        if (!reject(changed)) return false;
+        auto memberCopy=*member; memberCopy.m_parentHandle++;changed=input;changed.member=&memberCopy;
+        if (!reject(changed)) return false;
+        auto modelCopy=selectedModel; modelCopy.name="changed";changed=input;changed.model=&modelCopy;
+        if (!reject(changed)) return false;
+        auto evidenceCopy=selectedEvidence; evidenceCopy.memberOrdinal++;changed=input;changed.evidence=&evidenceCopy;
+        if (!reject(changed)) return false;
+        evidenceCopy=selectedEvidence; evidenceCopy.edge.special2=evidenceCopy.edge.special1;
+        return reject(changed);
+    }
 };
+static bool generatedCensusControls() {
+    LiveCapture capture; capture.callbacks=1u;capture.receipts=1u;capture.gotCoverage=true;
+    capture.coverageCount=capture.controlCount=capture.memberCount=1u;
+    capture.evidenceGen=capture.coverageGen=capture.controlGen=capture.memberGen=capture.modelGen=capture.generation;
+    capture.gotModel=true;capture.selectedModel=typedContinuous();
+    capture.selectedEvidence={Proof{2u,38u,36u,37u},49u,895u,7u,8u,
+                              DRW_DwgFrameOffsetSpace::DecodedBuffer};
+    DRW_DwgFramePublication control;
+    control.m_version=DRW::AC1024;control.m_handle=2u;control.m_sourceOffset=49u;
+    control.m_sourceMapOrdinal=7u;control.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::DecodedBuffer;
+    control.m_hasSourceLocation=true;control.m_encodedType=DRW::DwgLTypeControlObjectType;
+    control.m_resolvedType=DRW::DwgLTypeControlObjectType;control.m_recordName="LTYPE_CONTROL";
+    control.m_controlHandles={38u,36u,37u};control.m_carrier=DRW_DwgFramePublication::Carrier::Control;
+    DRW_DwgFramePublication member;
+    member.m_version=DRW::AC1024;member.m_handle=38u;member.m_sourceOffset=895u;
+    member.m_sourceMapOrdinal=8u;member.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::DecodedBuffer;
+    member.m_hasSourceLocation=true;member.m_encodedType=DRW::DwgLTypeObjectType;
+    member.m_resolvedType=DRW::DwgLTypeObjectType;member.m_parentHandle=2u;member.m_recordName="linetype";
+    member.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);member.m_xDictFlag=1u;member.m_xDictHandle=0u;
+    member.m_carrier=DRW_DwgFramePublication::Carrier::Typed;
+    capture.publications={control,member};
+    capture.coverage.m_status=DRW_DwgFrameCoverageStatus::FinalizedComplete;
+    capture.coverage.m_complete=true;
+    DRW_DwgFrameCoverageEntry controlEntry;controlEntry.m_handle=2u;controlEntry.m_sourceOffset=49u;
+    controlEntry.m_sourceMapOrdinal=7u;controlEntry.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::DecodedBuffer;
+    controlEntry.m_disposition=DRW_DwgFrameDisposition::Published;controlEntry.m_publicationCount=1u;
+    auto memberEntry=controlEntry;memberEntry.m_handle=38u;memberEntry.m_sourceOffset=895u;memberEntry.m_sourceMapOrdinal=8u;
+    auto otherEntry=controlEntry;otherEntry.m_handle=3u;otherEntry.m_sourceOffset=100u;otherEntry.m_sourceMapOrdinal=9u;
+    capture.coverage.m_entries={controlEntry,memberEntry,otherEntry};
+    return capture.checkCensus();
+}
 static bool liveReadControls(int argc, char** argv) {
     if (argc != 6) return false;
     const auto load = [](const char* path) {
@@ -91,7 +185,17 @@ static bool liveReadControls(int argc, char** argv) {
     const auto read = [&](const std::vector<std::uint8_t>& bytes) {
         return reader.readBuffer(bytes.data(), bytes.size(), &capture, false);
     };
-    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkCensus()) return false;
+    std::cout << "selected census frames=" << capture.coverage.m_entries.size()
+              << " generation=" << capture.generation << " joined=1\n";
+    const auto staleEvidence = capture.selectedEvidence; const auto staleGeneration = capture.evidenceGen;
+    capture.clear();
+    if (!read(original) || !capture.checkCensus()) return false;
+    const auto currentEvidence = capture.selectedEvidence; const auto currentGeneration = capture.evidenceGen;
+    capture.selectedEvidence = staleEvidence; capture.evidenceGen = staleGeneration;
+    if (capture.checkCensus()) return false;
+    capture.selectedEvidence = currentEvidence; capture.evidenceGen = currentGeneration;
+    if (!capture.checkCensus()) return false;
     capture.clear(); capture.selection = 0u;
     if (!read(original) || capture.receipts != 0u) return false;
     capture.clear(); capture.selection = 36u;
@@ -124,6 +228,7 @@ static bool liveReadControls(int argc, char** argv) {
 }
 int main(int argc, char** argv) {
     if (argc > 1) return std::string(argv[1]) == "--live" && liveReadControls(argc, argv) ? 0 : 1;
+    if (!generatedCensusControls()) return 1;
     Proof result;
     if (!check(source, result) || !good(result)) return 1;
     // Resealed mutations cover object type/self, common fields, count, owner,

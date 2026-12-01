@@ -91,6 +91,8 @@ A separate selected Continuous body check matches the observed split stream and 
 
 The private selected Continuous source receipt now binds the two source-map identities, publications and post-callback model within a completed read. Full graph and output qualification remain separate. [Live source evidence](docs/research/p6-c1-ac1024-continuous-live-source-binding-2026-12-01.json)
 
+A private consumer-side census join also checks that this receipt, its selected publications and model belong to the caller-stamped current read and a finalized frame report. It does not validate HEADER or complete graph semantics. [Selected census evidence](docs/research/p6-c1-ac1024-continuous-selected-frame-census-2026-12-01.json)
+
 The ODA CONTINUOUS source’s `[843,1582)` HEADER suffix remains unclassified after byte-exact independent decode and two source-specific mutations. Strict and partial output still refuse; normalized DXF equality in the ODA family is not native-state proof. [Suffix controls](docs/research/p6-c1-ac1024-continuous-header-suffix-controls-2026-12-01.json)
 
 
