@@ -15,7 +15,8 @@
 #define DWGBUFFERW_H
 
 #include <algorithm>
-#include <optional>
+#include <new>
+#include <type_traits>
 #include <vector>
 #include <string>
 #include <utility>
@@ -362,15 +363,22 @@ public:
         if (body && handles && (bodyPrevious != handlePrevious || bodyNext != handleNext)) {
             m_valid = false;
         } else if (body || handles) {
-            m_scope.emplace(stagedBody, stagedHandles,
-                            body ? bodyPrevious : handlePrevious,
-                            body ? bodyNext : handleNext);
+            m_scope = ::new(static_cast<void*>(&m_scopeStorage)) ScopedDwgLegacyEntityLinks(
+                stagedBody, stagedHandles, body ? bodyPrevious : handlePrevious,
+                body ? bodyNext : handleNext);
         }
     }
+    ~ScopedDwgStagedLegacyEntityLinks() {
+        if (m_scope) m_scope->~ScopedDwgLegacyEntityLinks();
+    }
+    ScopedDwgStagedLegacyEntityLinks(const ScopedDwgStagedLegacyEntityLinks&) = delete;
+    ScopedDwgStagedLegacyEntityLinks& operator=(const ScopedDwgStagedLegacyEntityLinks&) = delete;
     bool valid() const noexcept { return m_valid; }
 private:
     bool m_valid{true};
-    std::optional<ScopedDwgLegacyEntityLinks> m_scope;
+    std::aligned_storage<sizeof(ScopedDwgLegacyEntityLinks),
+                         alignof(ScopedDwgLegacyEntityLinks)>::type m_scopeStorage;
+    ScopedDwgLegacyEntityLinks* m_scope{nullptr};
 };
 
 #endif // DWGBUFFERW_H

@@ -70,6 +70,36 @@ bool scopeControls() {
         }
         if (!equals(&body, 17u, 19u) || !equals(&handlesBuffer, 17u, 19u)) return false;
     }
+    {
+        dwgBufferW stagedBody, stagedHandles, nestedBody;
+        {
+            ScopedDwgStagedLegacyEntityLinks empty(&body, &handlesBuffer, &stagedBody, &stagedHandles);
+            if (!empty.valid() || ScopedDwgLegacyEntityLinks::lookup(&stagedBody,prev,next)) return false;
+        }
+        {
+            ScopedDwgLegacyEntityLinks bodyOnly(&body,nullptr,31u,32u);
+            try {
+                ScopedDwgStagedLegacyEntityLinks staged(&body,&handlesBuffer,&stagedBody,&stagedHandles);
+                if (!staged.valid() || !equals(&stagedBody,31u,32u) || !equals(&stagedHandles,31u,32u)) return false;
+                {
+                    ScopedDwgStagedLegacyEntityLinks nested(&stagedBody,nullptr,&nestedBody,nullptr);
+                    if (!nested.valid() || !equals(&nestedBody,31u,32u)) return false;
+                }
+                if (ScopedDwgLegacyEntityLinks::lookup(&nestedBody,prev,next)) return false;
+                throw 1;
+            } catch(int) {}
+            if (!equals(&body,31u,32u) || ScopedDwgLegacyEntityLinks::lookup(&stagedBody,prev,next)
+                || ScopedDwgLegacyEntityLinks::lookup(&stagedHandles,prev,next)) return false;
+        }
+        {
+            ScopedDwgLegacyEntityLinks handlesOnly(&handlesBuffer,nullptr,41u,42u);
+            ScopedDwgStagedLegacyEntityLinks staged(&body,&handlesBuffer,&stagedBody,&stagedHandles);
+            if (!staged.valid() || !equals(&stagedBody,41u,42u) || !equals(&stagedHandles,41u,42u)) return false;
+        }
+        if (ScopedDwgLegacyEntityLinks::lookup(&stagedBody,prev,next)
+            || ScopedDwgLegacyEntityLinks::lookup(&stagedHandles,prev,next)
+            || ScopedDwgLegacyEntityLinks::lookup(&handlesBuffer,prev,next)) return false;
+    }
     std::array<std::atomic<dwgBufferW*>,2> pointers{};
     std::atomic<unsigned> ready{0}, checked{0}; std::atomic<bool> release{false}, ok{true};
     std::array<std::thread,2> threads;
