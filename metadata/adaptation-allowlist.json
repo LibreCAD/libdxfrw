@@ -671,6 +671,14 @@
       "mode": "100644",
       "path": "src/intern/dxfattdef.h",
       "sha256": "d60e3c32fa75db963a718167ac8c2a80deacf7374e8a054c0931aebf93d1a777"
+    },
+    {
+      "blob": "63e4da97ea5a3598b73a7039d43bdaa15551bb82",
+      "evidence": "docs/research/p0-c0-dxf-render-preset-source-review-2026-12-01.json",
+      "family": "DXF render preset subclass projection and typed output",
+      "mode": "100644",
+      "path": "src/intern/dxfrendersettings.h",
+      "sha256": "dd5d1cd325cdaa78d348034456b258f2e0d1e9600455d860b2e5ae659a6ad7fa"
     }
   ]
 }
