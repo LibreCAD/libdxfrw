@@ -16,13 +16,13 @@ class Capture final:public DxfReadRecordObserver {
     enum class State {Outside,SectionName,Body,Ended} state{State::Outside};
     std::size_t section{None},table{None},record{None},depth{0},nextOrdinal{1},lastOffset{0};
     bool xdata{false},embedded{false},xrecordBody{false},sortBody{false};DRW_DxfPhysicalRecordSpan sectionMarker;
-    static bool equal(std::string_view a,std::string_view b) noexcept {
-        if(a.size()!=b.size())return false;
-        for(std::size_t i=0;i<a.size();++i) {
+    template<class Text> static bool equal(const Text& a,const char* b) noexcept {
+        std::size_t i=0;
+        for(;i<a.size()&&b[i]!='\0';++i) {
             const char c=a[i]>='a'&&a[i]<='z'?static_cast<char>(a[i]-'a'+'A'):a[i];
             if(c!=b[i])return false;
         }
-        return true;
+        return i==a.size()&&b[i]=='\0';
     }
     static DRW_DxfPhysicalRecordSpan span(const DxfReadRecordView& v) noexcept {
         return {v.ordinal,v.beginOffset,v.endOffset,v.ignoredComment};
@@ -34,10 +34,10 @@ class Capture final:public DxfReadRecordObserver {
         if(!retainDxfReadBytes(lease,reader.retainedByteBudget(),bytes)) {result.status=S::Quota;return false;}
         return true;
     }
-    bool textCharge(std::size_t overhead,std::string_view a,std::string_view b={}) {
+    bool textCharge(std::size_t overhead,std::size_t a,std::size_t b=0u) {
         const auto max=(std::numeric_limits<std::size_t>::max)();
-        if(a.size()>max-overhead||b.size()>max-overhead-a.size()) {result.status=S::Quota;return false;}
-        const auto bytes=overhead+a.size()+b.size();return charge(bytes,bytes);
+        if(a>max-overhead||b>max-overhead-a) {result.status=S::Quota;return false;}
+        const auto bytes=overhead+a+b;return charge(bytes,bytes);
     }
     void closeRecord(const DxfReadRecordView& v) {
         if(depth) {result.status=S::InvalidBoundary;return;}
@@ -80,7 +80,7 @@ class Capture final:public DxfReadRecordObserver {
         } else if(kind==Source::Section::Blocks||kind==Source::Section::Entities)recordKind=Source::Kind::Entity;
         else if(kind==Source::Section::Objects)recordKind=Source::Kind::Object;
         if(result.records.size()>=limits.records) {result.status=S::Quota;return;}
-        if(!textCharge(sizeof(Source::Record),v.text))return;
+        if(!textCharge(sizeof(Source::Record),v.text.size()))return;
         Source::Record row;row.kind=recordKind;row.name=v.text;row.section=section;row.table=table;
         row.marker=span(v);row.firstCandidate=result.candidates.size();record=result.records.size();
         if(recordKind==Source::Kind::TableControl) {table=record;row.table=table;}
@@ -98,7 +98,7 @@ class Capture final:public DxfReadRecordObserver {
         if(state==State::SectionName) {
             if(v.code!=2||v.kind!=DxfReadRecordView::Text||v.text.empty()) {result.status=S::InvalidBoundary;return;}
             if(result.sections.size()>=limits.sections) {result.status=S::Quota;return;}
-            if(!textCharge(sizeof(Source::SectionSource),v.text))return;
+            if(!textCharge(sizeof(Source::SectionSource),v.text.size()))return;
             Source::SectionSource row;row.name=v.text;row.marker=sectionMarker;
             if(equal(v.text,"HEADER"))row.kind=Source::Section::Header;
             else if(equal(v.text,"CLASSES"))row.kind=Source::Section::Classes;
@@ -131,7 +131,7 @@ class Capture final:public DxfReadRecordObserver {
         }
         if(record!=None&&result.records[record].kind==Source::Kind::TableControl&&v.code==2&&depth==0&&!xdata&&!embedded) {
             auto& name=result.records[record].tableName;
-            if(!name.empty()||v.text.empty()||!textCharge(0u,v.text)) {if(result.status==S::Collecting)result.status=S::InvalidBoundary;return;}
+            if(!name.empty()||v.text.empty()||!textCharge(0u,v.text.size())) {if(result.status==S::Collecting)result.status=S::InvalidBoundary;return;}
             name=v.text;
         }
         if(!xrecordBody&&v.code==102) {
@@ -145,7 +145,7 @@ class Capture final:public DxfReadRecordObserver {
         if(!xrecordBody&&!depth&&v.code==101)embedded=true;
         if(v.code!=5&&v.code!=105)return;
         if(result.candidates.size()>=limits.candidates) {result.status=S::Quota;return;}
-        if(!textCharge(sizeof(Source::Candidate),v.text,result.binary?std::string_view{}:v.raw))return;
+        if(!textCharge(sizeof(Source::Candidate),v.text.size(),result.binary?0u:v.raw.size()))return;
         Source::Candidate candidate;candidate.record=record;candidate.section=section;candidate.code=v.code;
         candidate.scope=record==None?Source::Scope::Unframed:xrecordBody?Source::Scope::OpaqueBody:
             depth?Source::Scope::Application:embedded?Source::Scope::Embedded:xdata?Source::Scope::Xdata:
