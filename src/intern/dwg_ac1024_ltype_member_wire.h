@@ -5,6 +5,7 @@
 #include "dwgobjectframe.h"
 #include "drw_objects.h"
 #include "dx_raster_dwg_wire.h"
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -307,6 +308,64 @@ inline bool inspectSpecialTargetPublications(
     output = {selected.generation, edge.control, edge.member, edge.special1,
               edge.special2, selected.frameCount};
     return true;
+}
+// Optional physical common-frame join for the narrow observed AC1024 shape.
+// The caller supplies the decoded OBJECTS buffer associated with the census;
+// this helper does not establish that association and never retains bytes.
+// Only common fields and handle tails are checked for the two special targets:
+// their names, pattern bodies and disputed slot meanings remain uninspected.
+struct SpecialFrameProof {
+    std::uint64_t generation{0u};
+    std::uint32_t control{0u}, member{0u}, first{0u}, second{0u};
+};
+inline bool inspectSpecialCommonFrames(
+        dwgBuffer& source, DRW::Version version, const CensusInput& input,
+        const SpecialTargetPublications& targets, SpecialFrameProof& output) noexcept {
+    output = {};
+    SpecialTargetProof joined;
+    if (version != DRW::AC1024 || !inspectSpecialTargetPublications(input, targets, joined)) return false;
+    try {
+        const auto& evidence = *input.evidence;
+        Proof selected;
+        if (!inspectContinuous(source, version, evidence.controlOffset, evidence.memberOffset,
+                               evidence.edge, *input.model, selected)) return false;
+        const std::array<std::uint64_t, 4> offsets = {{evidence.controlOffset, evidence.memberOffset,
+            targets.first->m_sourceOffset, targets.second->m_sourceOffset}};
+        for (std::size_t i=2u; i<offsets.size(); ++i) {
+            auto header = source.forkIndependent();
+            if (!header.setPosition(offsets[i]) || header.getModularShort() != 27
+                || !header.isGood()) return false;
+        }
+        std::array<DwgObjectFrame, 4> frames;
+        std::array<std::uint64_t, 4> ends{};
+        for (std::size_t i=0u; i<frames.size(); ++i) {
+            auto cursor = source.forkIndependent();
+            if (!frames[i].readAt(cursor, version, offsets[i])) return false;
+            ends[i] = cursor.getPosition();
+            if (ends[i] <= offsets[i]) return false;
+            for (std::size_t j=0u; j<i; ++j)
+                if (offsets[i] < ends[j] && offsets[j] < ends[i]) return false;
+        }
+        const auto matches = [&](const DwgObjectFrame& frame, std::uint32_t expectedHandle) {
+            if (frame.body().size() != 27u || frame.objectDataBitSize() != 192u) return false;
+            using dx_raster_wire::detail::Bits;
+            using dx_raster_wire::detail::handle;
+            Bits data{frame.body().data(), 0u, 192u};
+            if (data.take(2u) != 0u || data.take(8u) != DRW::DwgLTypeObjectType) return false;
+            const auto self = handle(data, 0u, 0u, true);
+            if (!data.good || self.length != 1u || self.value != expectedHandle || data.pos != 26u
+                || data.shortValue() != 0u || data.longValue() != 0u || data.take(1u) != 1u
+                || !data.good || data.pos != 31u) return false;
+            Bits refs{frame.body().data(), 192u, 216u};
+            const auto owner = handle(refs, 4u, self.value);
+            const auto xref = handle(refs, 5u, self.value);
+            return refs.good && owner.role == 4u && owner.length == 1u && owner.value == evidence.edge.control
+                && xref.role == 5u && xref.length == 0u && xref.value == 0u && refs.pos == refs.end;
+        };
+        if (!matches(frames[2], joined.first) || !matches(frames[3], joined.second)) return false;
+        output = {joined.generation, joined.control, joined.member, joined.first, joined.second};
+        return true;
+    } catch (...) { return false; }
 }
 } // namespace dwg_ac1024_ltype_member_wire
 #endif

@@ -327,6 +327,97 @@ public:
         return true;
     }
 };
+// Exercise physical source frames against the same caller-owned census and
+// publication snapshots. The supplied bytes are deliberately not retained.
+static bool checkSpecialFrames(const LiveCapture& capture, std::vector<std::uint8_t> bytes) {
+    using namespace dwg_ac1024_ltype_member_wire;
+    const DRW_DwgFramePublication* control=nullptr; const DRW_DwgFramePublication* member=nullptr;
+    for (const auto& row : capture.publications) {
+        if (row.m_handle==2u) control=&row;
+        if (row.m_handle==38u) member=&row;
+    }
+    CensusInput input{capture.generation,capture.evidenceGen,capture.coverageGen,capture.controlGen,
+        capture.memberGen,capture.modelGen,true,capture.receipts,capture.coverageCount,
+        capture.controlCount,capture.memberCount,capture.callbacks,&capture.selectedEvidence,
+        &capture.coverage,control,member,&capture.selectedModel};
+    SpecialTargetPublications targets{capture.special1Gen,capture.special2Gen,capture.special1Count,
+        capture.special2Count,&capture.special1,&capture.special2};
+    const auto first=static_cast<std::size_t>(capture.special1.m_sourceOffset);
+    const auto second=static_cast<std::size_t>(capture.special2.m_sourceOffset);
+    if (bytes.size()<second+32u || bytes.size()<first+32u) return false;
+    const auto original=bytes;
+    dwgBuffer buffer(bytes.data(),bytes.size(),nullptr);
+    if (!buffer.setPosition(1u)) return false;
+    buffer.setBitPos(3u);
+    SpecialFrameProof proof;
+    const auto valid = [&]() {
+        return inspectSpecialCommonFrames(buffer,DRW::AC1024,input,targets,proof)
+            && proof.generation==capture.generation && proof.control==2u && proof.member==38u
+            && proof.first==36u && proof.second==37u && buffer.getPosition()==1u
+            && buffer.getBitPos()==3u && buffer.isGood();
+    };
+    const auto rejectAndRetry = [&]() {
+        proof={99u,99u,99u,99u,99u};
+        if (inspectSpecialCommonFrames(buffer,DRW::AC1024,input,targets,proof)
+            || proof.generation || proof.control || proof.member || proof.first || proof.second
+            || buffer.getPosition()!=1u || buffer.getBitPos()!=3u || !buffer.isGood()) return false;
+        std::copy(original.begin(),original.end(),bytes.begin());
+        return valid();
+    };
+    if (!valid()) return false;
+    // Each changed common field is individually resealed. No output is
+    // published until the same borrowed buffer has been restored and retried.
+    for (const auto offset : {first,second}) {
+        for (const auto bit : {2u,18u,26u,28u,30u,192u,200u,208u}) {
+            changeBit(bytes,offset,bit); reseal(bytes,offset,offset+30u);
+            if (!rejectAndRetry()) return false;
+        }
+        // These inner-body bytes are outside this common-frame proof.
+        changeBit(bytes,offset,100u); reseal(bytes,offset,offset+30u);
+        if (!valid()) return false;
+        std::copy(original.begin(),original.end(),bytes.begin());
+        bytes[offset+30u]^=1u;
+        if (!rejectAndRetry()) return false;
+    }
+    // Place the second valid frame over the first frame's CRC. The two
+    // uninspected bytes below make the first CRC exactly 0x001b, so both
+    // frames independently pass framing/CRC while their ranges overlap.
+    if (second!=first+32u) return false;
+    auto overlapping=original;
+    std::copy(original.begin()+second,original.begin()+second+32u,overlapping.begin()+first+30u);
+    overlapping[first+11u]=0x1eu;overlapping[first+12u]=0x0cu;
+    const auto overlapOffset=static_cast<std::uint32_t>(first+30u);
+    auto report=capture.coverage;
+    for (auto& row : report.m_entries) if (row.m_handle==37u) {row.m_sourceOffset=overlapOffset;break;}
+    auto secondPublication=capture.special2;secondPublication.m_sourceOffset=overlapOffset;
+    auto overlapInput=input;overlapInput.coverage=&report;
+    auto overlapTargets=targets;overlapTargets.second=&secondPublication;
+    SpecialTargetProof joined;
+    if (!inspectSpecialTargetPublications(overlapInput,overlapTargets,joined)) return false;
+    dwgBuffer overlapBuffer(overlapping.data(),overlapping.size(),nullptr);
+    Proof selected;
+    if (!inspectContinuous(overlapBuffer,DRW::AC1024,input.evidence->controlOffset,
+                           input.evidence->memberOffset,input.evidence->edge,*input.model,selected)) return false;
+    DwgObjectFrame firstFrame,secondFrame;
+    auto firstCursor=overlapBuffer.forkIndependent();auto secondCursor=overlapBuffer.forkIndependent();
+    if (!firstFrame.readAt(firstCursor,DRW::AC1024,first)
+        || !secondFrame.readAt(secondCursor,DRW::AC1024,overlapOffset)) return false;
+    proof={99u,99u,99u,99u,99u};
+    if (inspectSpecialCommonFrames(overlapBuffer,DRW::AC1024,overlapInput,overlapTargets,proof)
+        || proof.generation || proof.control || proof.member || proof.first || proof.second || !valid()) return false;
+    const auto cleared=[&]() { return !proof.generation && !proof.control
+        && !proof.member && !proof.first && !proof.second; };
+    proof={99u,99u,99u,99u,99u};
+    if (inspectSpecialCommonFrames(buffer,DRW::AC1027,input,targets,proof)
+        || !cleared() || !valid()) return false;
+    auto truncated=original;truncated.resize(second+31u);
+    dwgBuffer shortBuffer(truncated.data(),truncated.size(),nullptr);
+    proof={99u,99u,99u,99u,99u};
+    if (inspectSpecialCommonFrames(shortBuffer,DRW::AC1024,input,targets,proof)
+        || !cleared() || !valid()) return false;
+    return true;
+}
+
 static bool selectedTransaction(LiveCapture& capture, const std::filesystem::path& path,
                                 bool binary, dxfRW::DxfCompatibilityProfile profile) {
     using namespace dwg_ac1024_ltype_member_wire;
@@ -463,7 +554,24 @@ static bool generatedCensusControls() {
     if(!std::filesystem::create_directory(directory))return false;
     const bool ok=selectedTransaction(capture,directory/"out.dxf",false,dxfRW::DxfCompatibilityProfile::StandaloneSafe);
     std::filesystem::remove_all(directory);
-    return ok;
+    if (!ok) return false;
+    // Relocate four separately captured producer frames into one synthetic
+    // byte buffer while keeping the stamped map/publication identities joined.
+    auto bytes=source;
+    const std::uint8_t firstFrame[]={0x1b,0x00,0x18,0x0e,0x40,0x49,0x2b,0x48,0x20,0x08,0x3a,0x10,0x03,0xc8,0x02,0x10,0x03,0x60,0x03,0x78,0x03,0x18,0x03,0x58,0x04,0xf8,0x01,0x41,0x02,0x50,0x42,0xfe};
+    const std::uint8_t secondFrame[]={0x1b,0x00,0x18,0x0e,0x40,0x49,0x6b,0x48,0x20,0x08,0x3a,0x10,0x03,0xc8,0x02,0x60,0x03,0x08,0x03,0xc8,0x03,0x28,0x03,0x90,0x04,0xf8,0x01,0x41,0x02,0x50,0xd5,0xea};
+    bytes.insert(bytes.end(),std::begin(firstFrame),std::end(firstFrame));
+    bytes.insert(bytes.end(),std::begin(secondFrame),std::end(secondFrame));
+    capture.selectedEvidence.controlOffset=0u;capture.selectedEvidence.memberOffset=23u;
+    for (auto& row : capture.publications) row.m_sourceOffset=row.m_handle==2u?0u:23u;
+    capture.special1.m_sourceOffset=61u;capture.special2.m_sourceOffset=93u;
+    for (auto& row : capture.coverage.m_entries) {
+        if (row.m_handle==2u) row.m_sourceOffset=0u;
+        if (row.m_handle==38u) row.m_sourceOffset=23u;
+        if (row.m_handle==36u) row.m_sourceOffset=61u;
+        if (row.m_handle==37u) row.m_sourceOffset=93u;
+    }
+    return checkSpecialFrames(capture,std::move(bytes));
 }
 static bool liveReadControls(int argc, char** argv) {
     if (argc != 6 && argc != 7) return false;
@@ -601,6 +709,18 @@ static bool nativeLineReadControls(int argc,char**argv) {
         &&capture.matched&&capture.mutationsPassed;
 }
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string(argv[1]) == "--frames") {
+        const auto load=[](const char* path) {std::ifstream file(path,std::ios::binary);
+            return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(file)),{});};
+        const auto drawing=load(argv[2]);auto bytes=load(argv[3]);
+        if (drawing.empty() || bytes.empty()) return 1;
+        dwgRW reader("unused");LiveCapture capture;
+        if (!reader.readBuffer(drawing.data(),drawing.size(),&capture,false)
+            || !capture.receiptValid || !capture.checkCensus() || !capture.checkSpecialTargets()
+            || !checkSpecialFrames(capture,std::move(bytes))) return 1;
+        std::cout << "selected physical special frames joined and mutation/retry passed\n";
+        return 0;
+    }
     if (argc > 1) {
         const std::string mode(argv[1]);
         return (mode=="--live" ? liveReadControls(argc,argv)
