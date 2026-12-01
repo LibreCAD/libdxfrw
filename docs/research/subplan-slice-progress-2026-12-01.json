@@ -627,12 +627,14 @@
         "readiness": "ready",
         "dependsOn": "Existing AC1018/AC1021/AC1024 opt-in preview, generated bulk fixture and live source-frame/CRC identity checks.",
         "acceptance": "Implement bounded per-read reuse of validated style snapshots for selected preview profiles, preserving source type, location, byte/body/bit-size, CRC and backing-buffer identity checks on every hit. Keep explicit independent limits for total attempts and distinct uncached probes and clear state on every read. Verify 513 shared-style MLINEs through the real strict CLI, distinct and total quotas, changed/corrupt/wrong-kind/missing source, callback exception, same-reader retry and existing old/ordinary style callbacks. Record performance and producer limits without claiming native output or broader formats.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-mline-preview-cache-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers bounded repeated-style previews only; other MLINE implementation, output and native profiles remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The current production 513-reference refusal and existing bulk and frame controls are reproducible."
+        "readinessReason": "Completed bounded repeated-style reuse with source revalidation, independent attempt and miss quotas, allocation-failure and retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining",

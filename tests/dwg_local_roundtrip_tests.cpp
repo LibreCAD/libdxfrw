@@ -40,6 +40,7 @@
 #include "intern/dwg_fixed_handles.h"
 #include "intern/dwgreader.h"
 #include "intern/dwgreader21.h"
+#include "intern/dwgreader18.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwghatchboundary.h"
 #include "intern/dwgwriter15.h"
@@ -73,6 +74,108 @@ bool runHatchSameDataTests(const std::filesystem::path& parent);
 bool writeHatchReferenceFile(const std::filesystem::path& path, bool binary);
 bool verifyHatchReferenceFile(const std::filesystem::path& path);
 void drwThrowNextFixedObjectAfterFrameForTest();
+
+// Inspect live per-read cache accounting and mutate only the decoded test
+// frame, without changing the original input bytes used by retry.
+class DwgReadObservationTestAccess {
+public:
+    static dwgReader18* live(dwgRW& facade) {
+        return dynamic_cast<dwgReader18*>(facade.reader.get());
+    }
+    static std::size_t attempts(dwgRW& facade) {
+        const auto* r=live(facade); return r ? r->m_mlineStylePreviewAttempts : 0u;
+    }
+    static std::size_t misses(dwgRW& facade) {
+        const auto* r=live(facade); return r ? r->m_mlineStylePreviewMisses : 0u;
+    }
+    static bool flipStyleCrc(dwgRW& facade, std::uint32_t handle) {
+        auto* r=live(facade); if (!r || !r->objData) return false;
+        const auto first=r->ObjectMap.find(handle), deferred=r->objObjectMap.find(handle);
+        if ((first==r->ObjectMap.end())==(deferred==r->objObjectMap.end())) return false;
+        const auto& object=first!=r->ObjectMap.end() ? first->second : deferred->second;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return false;
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
+        DwgObjectFrame frame;
+        if (!frame.readAt(bytes,DRW::AC1024,object.loc)) return false;
+        const auto crc=bytes.getPosition()-2u;
+        if (crc+1u>=section->second.size) return false;
+        r->objData[crc]^=1u;
+        return true;
+    }
+    static bool flipAt(dwgRW& facade, std::size_t offset) {
+        auto* r=live(facade);
+        if (!r || !r->objData || offset>=r->uncompSize) return false;
+        r->objData[offset]^=1u; return true;
+    }
+    static std::size_t styleCrcOffset(dwgRW& facade, std::uint32_t handle) {
+        auto* r=live(facade); if (!r || !r->objData) return 0u;
+        const auto first=r->ObjectMap.find(handle), deferred=r->objObjectMap.find(handle);
+        if ((first==r->ObjectMap.end())==(deferred==r->objObjectMap.end())) return 0u;
+        const auto& object=first!=r->ObjectMap.end() ? first->second : deferred->second;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return 0u;
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
+        DwgObjectFrame frame;
+        return frame.readAt(bytes,DRW::AC1024,object.loc) ? bytes.getPosition()-2u : 0u;
+    }
+    static bool changeStyleName(dwgRW& facade, std::uint32_t handle,
+                                const char* from, const char* to) {
+        auto* r=live(facade); if (!r || !r->objData) return false;
+        const auto first=r->ObjectMap.find(handle), deferred=r->objObjectMap.find(handle);
+        if ((first==r->ObjectMap.end())==(deferred==r->objObjectMap.end())) return false;
+        const auto& object=first!=r->ObjectMap.end() ? first->second : deferred->second;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return false;
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
+        DwgObjectFrame frame; if (!frame.readAt(bytes,DRW::AC1024,object.loc)) return false;
+        const auto crcAt=bytes.getPosition()-2u, start=crcAt-frame.body().size();
+        std::vector<std::uint8_t> pattern;
+        for (unsigned i=0; from[i]; ++i) {
+            if (!to[i]) return false;
+            pattern.push_back(static_cast<std::uint8_t>(from[i])); pattern.push_back(0u);
+        }
+        if (pattern.empty() || std::strlen(from)!=std::strlen(to)) return false;
+        std::size_t at=0u, count=0u;
+        const auto bit=[](const std::vector<std::uint8_t>& body,std::size_t pos) {
+            return (body[pos/8u] >> (7u-pos%8u)) & 1u;
+        };
+        for (std::size_t pos=0; pos+pattern.size()*8u<=frame.body().size()*8u; ++pos) {
+            bool same=true;
+            for (std::size_t b=0; b<pattern.size()*8u && same; ++b)
+                same=bit(frame.body(),pos+b)==bit(pattern,b);
+            if (same) { at=pos; ++count; }
+        }
+        if (count!=1u) return false;
+        for (std::size_t i=0; from[i]; ++i) {
+            const auto diff=static_cast<unsigned char>(from[i]^to[i]);
+            for (unsigned b=0; b<8u; ++b) if (diff & (0x80u >> b)) {
+                const auto pos=at+i*16u+b;
+                r->objData[start+pos/8u]^=static_cast<std::uint8_t>(0x80u>>(pos%8u));
+            }
+        }
+        const auto crc=bytes.crc8(0xC0C1,object.loc,static_cast<std::int32_t>(crcAt));
+        r->objData[crcAt]=static_cast<std::uint8_t>(crc);
+        r->objData[crcAt+1u]=static_cast<std::uint8_t>(crc>>8u);
+        DwgObjectFrame verified;
+        return verified.readAt(bytes,DRW::AC1024,object.loc);
+    }
+    static std::string probeName(dwgRW& facade, std::uint32_t style, std::uint8_t elements) {
+        auto* r=live(facade); if (!r || !r->objData) return {};
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return {};
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
+        const auto result=r->probeMLineStylePreview(&bytes,0xdeadbeefu,style,elements);
+        return result ? result->name : std::string();
+    }
+    static bool probe(dwgRW& facade, std::uint32_t style, std::uint8_t elements) {
+        auto* r=live(facade); if (!r || !r->objData) return false;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return false;
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
+        return static_cast<bool>(r->probeMLineStylePreview(&bytes,0xdeadbeefu,style,elements));
+    }
+};
 
 class DxIfaceStyleResourceTestAccess {
 public:
@@ -44120,6 +44223,18 @@ bool corruptStyleCrc(const std::filesystem::path& path, DRW::Version version,
     return static_cast<bool>(output);
 }
 
+class BulkAuthor final : public Author {
+public:
+    explicit BulkAuthor(dwgRW& writer, std::uint32_t count=513u) : Author(writer, StyleWire::HardPointer), count(count) {}
+    void writeEntities() override {
+        for (std::uint32_t i=0; i<count; ++i) {
+            fixture.handle=0x2000u+i;
+            if (!writer.writeMLine(&fixture)) { wrote=false; return; }
+        }
+    }
+    std::uint32_t count;
+};
+
 bool writePreviewCliFixtures(const std::filesystem::path& directory) {
     std::error_code error;
     std::filesystem::create_directories(directory,error);
@@ -44139,22 +44254,17 @@ bool writePreviewCliFixtures(const std::filesystem::path& directory) {
             || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
             || !writer.write(&author,DRW::AC1021,true) || !author.wrote) return false;
     }
+    const auto bulkPath=directory/"6.dwg";
+    dwgRW bulkWriter(bulkPath.string().c_str()); BulkAuthor bulk(bulkWriter);
+    if (!bulkWriter.reserveHandle(styleHandle) || !bulkWriter.reserveHandle(dictionaryHandle)) return false;
+    for (std::uint32_t i=0; i<bulk.count; ++i)
+        if (!bulkWriter.reserveHandle(0x2000u+i)) return false;
+    if (!bulkWriter.write(&bulk,DRW::AC1024,true) || !bulk.wrote) return false;
     const auto corrupt=directory/"5.dwg";
     std::filesystem::copy_file(directory/"0.dwg",corrupt,std::filesystem::copy_options::overwrite_existing,error);
     std::vector<std::uint8_t> original;
     return !error && corruptStyleCrc(corrupt,DRW::AC1024,original);
 }
-
-class BulkAuthor final : public Author {
-public:
-    explicit BulkAuthor(dwgRW& writer) : Author(writer, StyleWire::HardPointer) {}
-    void writeEntities() override {
-        for (std::uint32_t i=0; i<513u; ++i) {
-            fixture.handle=0x2000u+i;
-            if (!writer.writeMLine(&fixture)) { wrote=false; return; }
-        }
-    }
-};
 
 class SameReaderSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
 public:
@@ -44200,6 +44310,81 @@ public:
         objHandle object(dwgType::MLINE,multilineHandle,offset);
         return readDwgEntity(&input,object,sink);
     }
+};
+
+class CacheMutationSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
+public:
+    explicit CacheMutationSink(dwgRW& reader) : reader(reader) {}
+    bool wantsDwgMLineStylePreview() const noexcept override { return true; }
+    void previewDwgMLineStyle(std::uint32_t, std::uint32_t styleHandleValue,
+                              const DRW_MLineStyle* style) override {
+        ++previews;
+        if (styleHandleValue!=styleHandle) { ok=false; return; }
+        if (previews==1u) {
+            first=style;
+            crc=DwgReadObservationTestAccess::styleCrcOffset(reader,styleHandle);
+            ok=style && style->name=="STANDARD" && crc
+                && DwgReadObservationTestAccess::attempts(reader)==3u
+                && DwgReadObservationTestAccess::misses(reader)==1u;
+            // Entity events are staged before replay. Exercise the live probe
+            // directly between callbacks so a changed frame is revalidated.
+            const bool flipped=crc && DwgReadObservationTestAccess::flipAt(reader,crc);
+            const bool corruptedAccepted=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            const bool restored=flipped && DwgReadObservationTestAccess::flipAt(reader,crc);
+            const bool cachedAgain=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            ok=ok && flipped && !corruptedAccepted && restored && cachedAgain
+                && DwgReadObservationTestAccess::misses(reader)==2u;
+            const bool changed=DwgReadObservationTestAccess::changeStyleName(reader,styleHandle,"STANDARD","STANDARC");
+            const auto changedName=DwgReadObservationTestAccess::probeName(reader,styleHandle,2u);
+            const bool reverted=DwgReadObservationTestAccess::changeStyleName(reader,styleHandle,"STANDARC","STANDARD");
+            const auto restoredName=DwgReadObservationTestAccess::probeName(reader,styleHandle,2u);
+            ok=ok && changed && changedName=="STANDARC" && reverted && restoredName=="STANDARD"
+                && DwgReadObservationTestAccess::misses(reader)==4u;
+            for (unsigned i=0; i<508u; ++i)
+                if (DwgReadObservationTestAccess::probe(reader,styleHandle,1u)) ok=false;
+            const bool rejectedMiss=DwgReadObservationTestAccess::probe(reader,styleHandle,1u);
+            const bool acceptedHit=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            ok=ok && DwgReadObservationTestAccess::misses(reader)==512u
+                && !rejectedMiss && acceptedHit;
+            while (ok && DwgReadObservationTestAccess::attempts(reader)<4096u)
+                ok=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            const bool exceeded=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            ok=ok && !exceeded && DwgReadObservationTestAccess::attempts(reader)==4096u;
+        } else if (previews<=3u) {
+            ok=ok && style && style==first;
+        } else ok=false;
+    }
+    void addMLine(const DRW_MLine*) override { ++lines; }
+    void addMLineStyle(const DRW_MLineStyle&) override { ++styles; }
+    dwgRW& reader;
+    const DRW_MLineStyle* first{nullptr};
+    std::size_t crc{0u};
+    unsigned previews{0u}, lines{0u}, styles{0u};
+    bool ok{true};
+};
+
+class CacheMetricsSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
+public:
+    explicit CacheMetricsSink(dwgRW& reader) : reader(reader) {}
+    bool wantsDwgMLineStylePreview() const noexcept override { return true; }
+    void previewDwgMLineStyle(std::uint32_t entity, std::uint32_t styleHandleValue,
+                              const DRW_MLineStyle* style) override {
+        if (++previews==1u)
+            ok=ok && DwgReadObservationTestAccess::attempts(reader)==4096u
+                && DwgReadObservationTestAccess::misses(reader)==1u;
+        ok=ok && !pending && styleHandleValue==styleHandle;
+        if (style) ++available;
+        pending=true; expected=entity;
+    }
+    void addMLine(const DRW_MLine* value) override {
+        ok=ok && pending && value && value->handle==expected;
+        pending=false; ++lines;
+    }
+    void addMLineStyle(const DRW_MLineStyle&) override { ++styles; }
+    dwgRW& reader;
+    std::uint32_t expected{0u};
+    unsigned previews{0u}, available{0u}, lines{0u}, styles{0u};
+    bool ok{true}, pending{false};
 };
 
 class BlockAuthor final : public Author {
@@ -44395,9 +44580,48 @@ bool previewTest() {
         if (!reader.readBuffer(original.data(),original.size(),&sink,false)
             || sink.previews!=1u || sink.unavailable!=0u || sink.mlines!=1u || sink.styles!=1u) return false;
     }
-    // Bound retained preview events even when hundreds of entities share the
-    // same valid style. The first over-budget reference reports unavailable;
-    // the typed entity and later ordinary style callback are still delivered.
+    // Mutating the already-cached style CRC in the live decoded backing
+    // must make the very next preview unavailable. Restoring it permits the
+    // cached object again; the same read then exercises both quotas.
+    {
+        const auto path=directory/"cache-mutation.dwg";
+        dwgRW writer(path.string().c_str()); BulkAuthor author(writer,3u);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)) return false;
+        for (std::uint32_t i=0; i<author.count; ++i)
+            if (!writer.reserveHandle(0x2000u+i)) return false;
+        if (!writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+        dwgRW reader(path.string().c_str()); CacheMutationSink sink(reader);
+        const bool read = reader.read(&sink,false);
+        if (!read || !sink.ok || sink.previews!=3u || sink.lines!=3u || sink.styles!=1u) {
+            std::cerr << "cache mutation: read=" << read << " ok=" << sink.ok
+                      << " previews=" << sink.previews << " lines=" << sink.lines
+                      << " styles=" << sink.styles << " crc=" << sink.crc << '\n';
+            return false;
+        }
+        SameReaderSink retry; retry.shouldThrow=false;
+        if (!reader.read(&retry,false) || retry.previews!=3u
+            || retry.unavailable!=0u || retry.mlines!=3u || retry.styles!=1u) return false;
+    }
+    // The total event budget is enforced independently of the miss budget.
+    // One validated style parse serves 4096 successful previews; the next
+    // entity still gets a null preview and exactly one typed callback.
+    {
+        const auto path=directory/"cache-event-limit.dwg";
+        dwgRW writer(path.string().c_str()); BulkAuthor author(writer,4097u);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)) return false;
+        for (std::uint32_t i=0; i<author.count; ++i)
+            if (!writer.reserveHandle(0x2000u+i)) return false;
+        if (!writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+        dwgRW reader(path.string().c_str()); CacheMetricsSink sink(reader);
+        if (!reader.read(&sink,false) || !sink.ok || sink.pending || sink.previews!=4097u
+            || sink.available!=4096u || sink.lines!=4097u || sink.styles!=1u) return false;
+        const auto good=load(directory/"cache-mutation.dwg");
+        SameReaderSink retry; retry.shouldThrow=false;
+        if (!reader.readBuffer(reinterpret_cast<const std::uint8_t*>(good.data()),good.size(),&retry,false)
+            || retry.previews!=3u || retry.unavailable!=0u || retry.mlines!=3u || retry.styles!=1u) return false;
+    }
+    // Repeated references share a validated style snapshot; all still receive
+    // their own preview event immediately before the corresponding MLINE.
     for (const auto version : {DRW::AC1021, DRW::AC1024}) {
         const auto bulkPath=directory/("bulk-"+std::to_string(version)+".dwg");
         dwgRW bulkWriter(bulkPath.string().c_str()); BulkAuthor bulk(bulkWriter);
@@ -44407,9 +44631,9 @@ bool previewTest() {
         if (!bulkWriter.write(&bulk,version,true) || !bulk.wrote) return false;
         PreviewReader bounded; bounded.requireDwgMLineStylePreview(true); dx_data bulkData;
         if (!bounded.fileImport(bulkPath.string(),&bulkData,false)
-            || bounded.previews!=513u || bounded.available!=512u
+            || bounded.previews!=513u || bounded.available!=513u
             || bounded.lines.size()!=513u || bounded.styles!=1u || bounded.rawStyles!=1u
-            || bounded.stylePublications!=1u || !bounded.dwgMLineStylePreviewFailed()) return false;
+            || bounded.stylePublications!=1u || bounded.dwgMLineStylePreviewFailed()) return false;
         bounded.resetObservations(); dx_data retry;
         const auto validPath=directory/(std::to_string(version)+"-0.dwg");
         if (!bounded.fileImport(validPath.string(),&retry,false) || bounded.dwgMLineStylePreviewFailed()

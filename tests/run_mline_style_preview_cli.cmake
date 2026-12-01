@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Preserve existing partial behavior by default; explicit preview requirement
 # refuses unavailable/raw-only styles before it can overwrite the destination.
-if(NOT DEFINED AUTHOR OR NOT DEFINED CLI OR NOT DEFINED WORK)
-    message(FATAL_ERROR "AUTHOR, CLI and WORK are required")
+if(NOT DEFINED AUTHOR OR NOT DEFINED CLI OR NOT DEFINED ALLOCATOR OR NOT DEFINED WORK)
+    message(FATAL_ERROR "AUTHOR, ALLOCATOR, CLI and WORK are required")
 endif()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
@@ -11,6 +11,12 @@ execute_process(COMMAND "${AUTHOR}" --mline-preview-create-fixtures "${WORK}"
 if(NOT "${_auth}" STREQUAL "0")
     message(FATAL_ERROR "Could not create MLINE controls: ${_authout}\n${_autherr}")
 endif()
+execute_process(COMMAND "${ALLOCATOR}" "${WORK}/0.dwg"
+    RESULT_VARIABLE _allocation OUTPUT_VARIABLE _allocout ERROR_VARIABLE _allocerr)
+if(NOT "${_allocation}" STREQUAL "0")
+    message(FATAL_ERROR "Cache allocation fallback failed: ${_allocout}\n${_allocerr}")
+endif()
+message(STATUS "${_allocout}")
 set(_output "${WORK}/out.dxf")
 file(WRITE "${_output}" "PRESERVE_DESTINATION")
 execute_process(COMMAND "${CLI}" "${WORK}/0.dwg" -y -v2010
@@ -45,6 +51,20 @@ if("${_crc}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
    OR NOT "${_stdout}" MATCHES "Error reading file")
     message(FATAL_ERROR "Corrupted style CRC did not refuse atomically: ${_stdout}\n${_stderr}")
 endif()
+# The generated bulk drawing contains 513 entities with the same valid style.
+execute_process(COMMAND "${CLI}" "${WORK}/6.dwg" -y -v2010
+    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+    RESULT_VARIABLE _bulk OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+if(NOT "${_bulk}" STREQUAL "0")
+    message(FATAL_ERROR "Repeated style preview conversion failed: ${_stdout}\n${_stderr}")
+endif()
+file(READ "${_output}" _data)
+string(REGEX MATCHALL "AcDbMline[\r\n]+  *2[\r\n]+STANDARD[\r\n]" _bulk_mlines "${_data}")
+list(LENGTH _bulk_mlines _bulk_count)
+if(NOT _bulk_count EQUAL 513)
+    message(FATAL_ERROR "Expected 513 MLINEs with resolved style, found ${_bulk_count}")
+endif()
+
 # Raw-only MLINE remains eligible for the established explicit partial path
 # when the new preview requirement is not selected.
 file(WRITE "${_output}" "PRESERVE_DESTINATION")

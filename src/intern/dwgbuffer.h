@@ -129,6 +129,11 @@ public:
     [[nodiscard]] dwgBuffer forkBounded(std::uint64_t endByte) const;
     virtual ~dwgBuffer() = default;
     std::uint64_t size() const {return filestr->size();}
+    // Stable only while this backing allocation remains alive. A null value
+    // means the stream is not contiguous and cannot be used as a cache key.
+    const std::uint8_t* backingMemoryIdentity() const {
+        return filestr->directPointer(0u, filestr->size());
+    }
     bool setPosition(std::uint64_t pos);
     std::uint64_t getPosition() const;
     void resetPosition(){setPosition(0); setBitPos(0);}

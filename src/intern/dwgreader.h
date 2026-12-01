@@ -1205,6 +1205,7 @@ class dwgReader {
   // C++ does not allow `friend class <typedef-name>;`).
   friend class dwgRW;
   friend class DwgCodePageTestAccess;
+  friend class DwgReadObservationTestAccess;
 
 public:
   using DwgObjectMap = std::unordered_map<std::uint32_t, objHandle>;
@@ -2325,7 +2326,20 @@ public:
   std::unordered_map<std::uint32_t, std::string> mlineStyleNameMap;
   // Bounded previews are attached to MLINE events and never consume a style
   // object or alter its ordinary OBJECTS publication.
+  struct MLinePreviewCacheEntry {
+    const std::uint8_t* backing{nullptr};
+    std::uint64_t sourceSize{0u}, offset{0u};
+    DRW::Version sourceVersion{DRW::UNKNOWNV};
+    std::uint32_t bodyBits{0u}, objectBits{0u};
+    std::uint8_t elementCount{0u};
+    std::string codePage, byteCodePage;
+    DRW_CodePageKind byteCodePageKind{DRW_CodePageKind::Unspecified};
+    std::vector<std::uint8_t> body;
+    std::shared_ptr<const DRW_MLineStyle> style;
+  };
   std::size_t m_mlineStylePreviewAttempts{0u};
+  std::size_t m_mlineStylePreviewMisses{0u};
+  std::unordered_map<std::uint32_t, MLinePreviewCacheEntry> m_mlineStylePreviewCache;
   std::shared_ptr<const DRW_MLineStyle> probeMLineStylePreview(
       dwgBuffer* source, std::uint32_t entityHandle,
       std::uint32_t styleHandle, std::uint8_t expectedElements) noexcept;

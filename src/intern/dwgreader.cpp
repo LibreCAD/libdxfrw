@@ -7746,6 +7746,8 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   m_dwgHeaderCurrentMLineStyle.reset();
   mlineStyleNameMap.clear();
   m_mlineStylePreviewAttempts = 0u;
+  m_mlineStylePreviewMisses = 0u;
+  m_mlineStylePreviewCache.clear();
   m_dwgNodPublished = false;
   m_dwgNodFailureReported = false;
   hdr.m_dwgNamedObjectDictionaryReference.reset();
@@ -12467,33 +12469,67 @@ void dwgReader::abandonDeferredCompoundState() {
 std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     dwgBuffer *source, std::uint32_t entityHandle, std::uint32_t styleHandle,
     std::uint8_t expectedElements) noexcept {
-  constexpr std::size_t kMaxAttempts = 512u;
+  constexpr std::size_t kMaxAttempts = 4096u;
+  constexpr std::size_t kMaxMisses = 512u;
   constexpr std::int32_t kMaxFrameBytes = 4096;
   if (m_mlineStylePreviewAttempts >= kMaxAttempts)
     return {};
   ++m_mlineStylePreviewAttempts;
+  bool missed = false;
+  const auto miss = [&]() noexcept {
+    if (missed) return true;
+    missed = true;
+    if (m_mlineStylePreviewMisses >= kMaxMisses) return false;
+    ++m_mlineStylePreviewMisses;
+    return true;
+  };
+  const auto unavailable = [&]() noexcept -> std::shared_ptr<const DRW_MLineStyle> {
+    (void)miss();
+    return {};
+  };
   if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024)
       || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
       || expectedElements == 0u || expectedElements > 4u)
-    return {};
+    return unavailable();
   try {
     const auto first = ObjectMap.find(styleHandle);
     const auto deferred = objObjectMap.find(styleHandle);
     if ((first == ObjectMap.end()) == (deferred == objObjectMap.end()))
-      return {};
+      return unavailable();
     const objHandle &object = first != ObjectMap.end() ? first->second : deferred->second;
-    if (object.handle != styleHandle) return {};
+    if (object.handle != styleHandle) return unavailable();
     auto sizeProbe = source->forkIndependent();
-    if (!sizeProbe.setPosition(object.loc)) return {};
+    if (!sizeProbe.setPosition(object.loc)) return unavailable();
     const auto size = sizeProbe.getModularShort();
-    if (!sizeProbe.isGood() || size <= 0 || size > kMaxFrameBytes) return {};
+    if (!sizeProbe.isGood() || size <= 0 || size > kMaxFrameBytes) return unavailable();
     auto probe = source->forkIndependent();
     DwgFrameClassification classification;
     DwgObjectFrame frame;
     if (!classifyDwgSourceFrame(&probe, object, classification)
         || classification.route != DwgFrameClassification::Route::Object
         || classification.resolvedType != dwgObjType::MLINESTYLE
-        || !frame.readAt(probe, version, object.loc)) return {};
+        || !frame.readAt(probe, version, object.loc)) return unavailable();
+
+    // A cache hit never substitutes for classification, a fresh frame CRC,
+    // or a byte-for-byte comparison. No cache is used for file-backed or
+    // other streams without a stable contiguous backing allocation.
+    const auto *backing = source->backingMemoryIdentity();
+    const auto byteCodePage = decoder.byteCodePageSelection();
+    const auto *byteName = byteCodePage.selectedName ? byteCodePage.selectedName : "";
+    const auto found = m_mlineStylePreviewCache.find(styleHandle);
+    if (backing && found != m_mlineStylePreviewCache.end()) {
+      const auto &saved = found->second;
+      if (saved.backing == backing && saved.sourceSize == source->size()
+          && saved.offset == object.loc && saved.sourceVersion == version
+          && saved.bodyBits == frame.bodyBitSize()
+          && saved.objectBits == frame.objectDataBitSize()
+          && saved.elementCount == expectedElements
+          && saved.codePage == decoder.codePageView()
+          && saved.byteCodePageKind == byteCodePage.kind && saved.byteCodePage == byteName
+          && saved.body == frame.body() && saved.style)
+        return saved.style;
+    }
+    if (!miss()) return {};
     auto style = std::make_shared<DRW_MLineStyle>();
     dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
     if (!style->parseDwg(version, &body, frame.bodyBitSize()) || !body.isGood()
@@ -12506,8 +12542,25 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
           || element.linetype.size() > 256u) return {};
     }
     parseAttribs(style.get());
+    if (backing) {
+      // A cache allocation failure must not change a valid preview.
+      try {
+        MLinePreviewCacheEntry entry;
+        entry.backing=backing; entry.sourceSize=source->size(); entry.offset=object.loc;
+        entry.sourceVersion=version; entry.bodyBits=frame.bodyBitSize();
+        entry.objectBits=frame.objectDataBitSize(); entry.elementCount=expectedElements;
+        entry.codePage=decoder.codePageView(); entry.byteCodePage=byteName;
+        entry.byteCodePageKind=byteCodePage.kind; entry.body=frame.body(); entry.style=style;
+        const auto existing = m_mlineStylePreviewCache.find(styleHandle);
+        if (existing == m_mlineStylePreviewCache.end())
+          m_mlineStylePreviewCache.emplace(styleHandle, std::move(entry));
+        else
+          existing->second = std::move(entry);
+      } catch (...) {}
+    }
     return style;
-  } catch (...) { return {}; }
+  } catch (...) { return unavailable(); }
+
 }
 
 bool dwgReader::readDwgEntity(dwgBuffer *dbuf, objHandle &obj,
