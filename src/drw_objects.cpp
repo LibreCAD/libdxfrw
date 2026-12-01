@@ -83,11 +83,10 @@ UTF8STRING colorBookEntryName(const UTF8STRING& bookName,
     return hasBookName ? bookName + "$" + colorName : colorName;
 }
 
-bool equalsAsciiCaseInsensitive(std::string_view left,
-                                std::string_view right) {
-    if (left.size() != right.size())
-        return false;
-    for (std::size_t i = 0; i < left.size(); ++i) {
+template <typename Text>
+bool equalsAsciiCaseInsensitive(const Text& left, const char* right) {
+    std::size_t i = 0;
+    for (; i < left.size() && right[i] != '\0'; ++i) {
         char leftChar = left[i];
         char rightChar = right[i];
         if (leftChar >= 'a' && leftChar <= 'z')
@@ -97,7 +96,7 @@ bool equalsAsciiCaseInsensitive(std::string_view left,
         if (leftChar != rightChar)
             return false;
     }
-    return true;
+    return i == left.size() && right[i] == '\0';
 }
 
 bool spatialFilterBoundaryIsSimple(
@@ -212,8 +211,9 @@ bool spatialFilterBoundaryIsSimple(
     return true;
 }
 
-bool isPlainAssociativeGeometricalConstraint(std::string_view className) {
-    static constexpr std::array<std::string_view, 17> names = {
+template <typename Text>
+bool isPlainAssociativeGeometricalConstraint(const Text& className) {
+    static constexpr std::array<const char*, 17> names = {
         "ACCENTERPOINTCONSTRAINT",
         "ACCOLINEARCONSTRAINT",
         "ACCONCENTRICCONSTRAINT",
@@ -233,53 +233,63 @@ bool isPlainAssociativeGeometricalConstraint(std::string_view className) {
         "ACTANGENTCONSTRAINT"
     };
     return std::any_of(names.begin(), names.end(),
-        [className](std::string_view name) {
+        [&className](const char* name) {
             return equalsAsciiCaseInsensitive(className, name);
         });
 }
 
-bool isAssociativeConstrainedImplicitPoint(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedImplicitPoint(const Text& className) {
     return equalsAsciiCaseInsensitive(className,
                                       "AcConstrainedImplicitPoint");
 }
 
-bool isAssociativeConstrainedBoundedLine(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedBoundedLine(const Text& className) {
     return equalsAsciiCaseInsensitive(className,
                                       "AcConstrainedBoundedLine");
 }
 
-bool isAssociativeConstrainedCircle(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedCircle(const Text& className) {
     return equalsAsciiCaseInsensitive(className, "AcConstrainedCircle");
 }
 
-bool isAssociativeHorizontalConstraint(std::string_view className) {
+template <typename Text>
+bool isAssociativeHorizontalConstraint(const Text& className) {
     return equalsAsciiCaseInsensitive(className, "AcHorizontalConstraint");
 }
 
-bool isAssociativeVerticalConstraint(std::string_view className) {
+template <typename Text>
+bool isAssociativeVerticalConstraint(const Text& className) {
     return equalsAsciiCaseInsensitive(className, "AcVerticalConstraint");
 }
 
-bool isAssociativeRadiusDiameterConstraint(std::string_view className) {
+template <typename Text>
+bool isAssociativeRadiusDiameterConstraint(const Text& className) {
     return equalsAsciiCaseInsensitive(
         className, "AcRadiusDiameterConstraint");
 }
 
-bool isAssociativeConstrainedDatumLine(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedDatumLine(const Text& className) {
     return equalsAsciiCaseInsensitive(
         className, "AcConstrainedDatumLine");
 }
 
-bool isAssociativeConstrainedRigidSet(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedRigidSet(const Text& className) {
     return equalsAsciiCaseInsensitive(
         className, "AcConstrainedRigidSet");
 }
 
-bool isAssociativeConstrainedArc(std::string_view className) {
+template <typename Text>
+bool isAssociativeConstrainedArc(const Text& className) {
     return equalsAsciiCaseInsensitive(className, "AcConstrainedArc");
 }
 
-bool isAssociativeDistanceConstraint(std::string_view className) {
+template <typename Text>
+bool isAssociativeDistanceConstraint(const Text& className) {
     return equalsAsciiCaseInsensitive(className, "AcDistanceConstraint");
 }
 
@@ -31693,7 +31703,7 @@ bool DRW_AssociativeObject::parseCode(
             m_dxfConstraintGroupPointAfterStage = afterStage;
             m_dxfConstraintGroupStage = kNodePoint;
         };
-        const auto nodeKind = [](std::string_view className)
+        const auto nodeKind = [](const auto& className)
                 -> DRW_AssociativeConstraintNode::DataKind {
             using Kind = DRW_AssociativeConstraintNode::DataKind;
             if (isPlainAssociativeGeometricalConstraint(className))
