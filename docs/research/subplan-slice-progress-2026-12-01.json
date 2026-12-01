@@ -929,12 +929,14 @@
         "readiness": "conditional",
         "dependsOn": "Selected LINE and BLOCK_RECORD/control physical publications with same-read ownership evidence.",
         "acceptance": "Required outcome: Join selected LINE to BLOCK_RECORD and control ownership with source and same-generation publications. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Completed the selected same-read source identity, production membership validation and focused producer/retry controls."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s05",
@@ -3317,12 +3319,14 @@
         "readiness": "ready",
         "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The reader identity header changed to carry block ownership; rebind the prior source review to the new blob."
+        "readinessReason": "Completed the selected same-read source identity, production membership validation and focused producer/retry controls."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged",

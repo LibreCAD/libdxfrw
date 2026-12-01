@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "1fbbc08d8ed5b91a1fd5b818907f73bccfee242b",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "AC1024 selected LINE layer reader-issued source identity",
+  "scope": "Review the private same-read selected LINE, model BLOCK_RECORD and BLOCK_CONTROL identity extension against the locked bundled source. This is one producer profile and does not qualify general graph closure, HEADER admission, output or native interoperability.",
+  "targetComparison": {
+    "samePathAtTarget": null,
+    "facts": [
+      "The locked bundled target does not have this private reader-ticket header.",
+      "Only dwgReader constructs the noncopyable identity. The optional witness contains bounded copies of reader-captured source bodies and reader-finalized published source identities. The adapter validates them against the current typed model and its same-import identity; it never establishes proof from mutable adapter snapshots alone.",
+      "Normal and debug imports can capture this bounded optional witness. If capture is absent, the generic membership gate retains its prior result and cannot establish selected source proof; successful generic membership is not positive witness evidence."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_verified_line_layer_source.h",
+      "candidateBlob": "71c79723c9e8ef4a4b11e525501911e6366dc64d",
+      "candidateMode": "100644",
+      "candidateSha256": "82088266bf753a58a5c1a712c1c8cdcd6bea2612a7cb00ec935da0538db237f4",
+      "lockedTargetBlob": null,
+      "classification": "private reader-issued selected AC1024 LINE/LAYER/CONTROL and model BLOCK ownership source identity"
+    }
+  ],
+  "authority": {
+    "spec": "Open Design Specification for .dwg files v5.4.1 sections 20.4.51 and 20.4.52. No wire-layout decoder was changed.",
+    "prior": "docs/research/p0-c3-reader-owned-line-layer-source-2026-12-01.json"
+  },
+  "producer": {
+    "method": "ezdxf 1.4.5 authored R2010 drawings converted locally by ODA File Converter 27.1. Produced drawings are not stored in source; timestamps, GUIDs and metadata make hashes nondeterministic.",
+    "originalDwgSha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+    "originalDecodedObjectsSha256": "92b4fde2a9f14c50371ba1b06d46de3724ff60849c02f3c4fdcb54c3e8a7317f",
+    "originalRecipe": "See prior receipt originalCreatePy and ODA conversion recipe. Whole-file and OBJECTS hashes vary with GUIDs and metadata. The freshReproduction wrapper guards all three selected frames before safely binding a regenerated pair to the checked-in mutator.",
+    "shapesAuthorPython": "from pathlib import Path\nimport ezdxf\nfor kind in ('empty','circle','multi'):\n d=ezdxf.new('R2010'); m=d.modelspace()\n if kind=='circle': m.add_circle((1,2,0),3)\n if kind=='multi':\n  m.add_line((1.25,-2.5,0),(7,11,0),dxfattribs={'linetype':'CONTINUOUS'})\n  m.add_line((0,0,0),(2,3,0),dxfattribs={'linetype':'CONTINUOUS'})\n d.saveas(Path('input')/(kind+'.dxf'))\n",
+    "shapesConversion": "ODAFileConverter input output ACAD2010 DWG 0 0 '*.dxf'",
+    "observedSha256": {
+      "empty": "2e2fec321a245bf6f89869537d63e7b55e725b0cf79cbb87d4ce32d42134ea64",
+      "circle": "2966af7ee4790e8913a01d483016076fcb998422890f8aa3cc0214158c180296",
+      "multi": "8f60b5193f79c466e473f5cda7961bf5c5aec0f896806843716afb209c60a958"
+    }
+  },
+  "physicalEvidence": {
+    "control": "decoded OBJECTS frame offset 4; body length 10; handle stream starts at bit 34; control 0x09 names model 0x17 and paper 0x1b.",
+    "record": "decoded OBJECTS frame offset 660; body length 49; handle stream starts at bit 298; source has BLOCK 0x18, single LINE 0x2f, ENDBLK 0x19, layout 0x1a, control owner 0x09.",
+    "method": "Independently checked producer trace and ODA layout; bounded exact bit patterns plus role/width/value checks.",
+    "reproduction": "python3 tools/research/mutate_ac1024_ltype_live_source.py PINNED.dwg PINNED.objects.bin --verifier PINNED_VERIFIER_DIR --output-dir MUTANTS --native-block",
+    "verifierCommit": "5a7dc5c6790cd8fece1494c710585019a253dbba",
+    "mutants": {
+      "block-control-role": {
+        "frame": 4,
+        "body": 10,
+        "flipBit": 42,
+        "sha256": "6483edcd631e6895f8b55bf6dc8fe46af8dbd80b11b477312aea7915e956a5c1"
+      },
+      "block-control-target": {
+        "frame": 4,
+        "body": 10,
+        "flipBit": 50,
+        "sha256": "42f436b625fc58beaaf8a535d415ade0d08d217c3cd617d7ca458eedf11ba6df"
+      },
+      "block-member-role": {
+        "frame": 660,
+        "body": 49,
+        "flipBit": 338,
+        "sha256": "42bc60358a65582a0f2e44842293ab43a8101a5464eda59015954e32e09f8fec"
+      },
+      "block-member-target": {
+        "frame": 660,
+        "body": 49,
+        "flipBit": 346,
+        "sha256": "607e8b4efeedd38346e0eac7168122c616e2e288860b1ebca73d5e6e812d546d"
+      }
+    },
+    "guard": "Reseal frame CRC and page checksums, trace literal origins, refuse any shared compressed literal, independently decompress and check complete container. No other decoded byte changes.",
+    "ownerLimit": "Owner role bit 298 and target bit 306 share compressed literals with two other decoded bytes in the pinned source. Twelve alternate locally authored sources with 1–12 unrelated layers retained 2–3 uses. No whole-DWG owner mutation was claimed. The actual production validator rejects these two bit flips on a copied reader-issued raw witness; these are raw-body controls, not reader mutations."
+  },
+  "verification": {
+    "commands": [
+      "cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL=ON -DLIBDXFRW_AC1024_LINE_LAYER_SOURCE=PINNED.dwg -DLIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT=LINE_ROLE.dwg -DLIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT=LINE_TARGET.dwg -DLIBDXFRW_AC1024_BLOCK_MUTANT_DIR=MUTANTS -DLIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR=SHAPES",
+      "cmake --build BUILD --target libdxfrw_dwg_ac1024_layer_binding_tests dwg2dxf",
+      "ctest --test-dir BUILD -R 'libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes' --output-on-failure"
+    ],
+    "result": "5/5 normal and 5/5 ASan/UBSan. ASan flags: -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer; executable linker flags -fsanitize=address,undefined.",
+    "allocation": "Test subclass injects bad_alloc at the private model source snapshot; actual reader import remains successful and no witness is asserted, followed by a successful normal corrected import.",
+    "lifetime": "Missing identity, generation mutation, stale retained token reintroduced at the same dx_data address, failed/open retry, and current model/source/control mutations reject the selected witness.",
+    "bounds": "Standard adapter chooses at most one LINE and private model record. Existing capture limits are at most 16 snapshots, each body at most 4096 bytes and bounded model fields; witness adds fixed 10- and 49-byte bodies and at most one-entity reachability. Empty and circle-only imports select no LINE; two-LINE import retains a LINE/LAYER proof but asserts no one-entity BLOCK witness.",
+    "integration": "The isolated tested source commit was da7f0a6eb11a83f4f3d7f5a916aa2de6ea7c7dad. The reviewed private header is identical; reader and adapter changes were merged with the MLINE preview, and the combined focused tests are reported separately.",
+    "integratedCandidate": {
+      "candidateCommit": "1fbbc08d8",
+      "environment": "Fresh isolated AppleClang 21 macOS ARM64 Ninja build, Release -O0; external producer/mutants enabled.",
+      "result": "PASS 12/12 focused CTests combining MLINE preview, AC1024 source identity and block ownership.",
+      "tests": [
+        "libdxfrw_dwg_builtin_block_owner_modes",
+        "libdxfrw_dwg_mline_style_handle_wire",
+        "libdxfrw_dwg_mline_style_preview",
+        "dwg2dxf_mline_style_preview_cli",
+        "libdxfrw_dwg_block_owner_membership_index",
+        "libdxfrw_dwg_mixed_missing_block_ownership",
+        "libdxfrw_dwg_space_block_delimiter_owner",
+        "dwg2dxf_version_policy",
+        "libdxfrw_dwg_ac1024_layer_source_binding",
+        "libdxfrw_dwg_ac1024_line_layer_reader_identity",
+        "libdxfrw_dwg_ac1024_block_source_mutants",
+        "dwg2dxf_ac1024_line_layer_debug_projection"
+      ]
+    }
+  },
+  "limitations": [
+    "Whole-DWG owner role/target mutation controls remain unavailable; raw-body tests are not equivalent.",
+    "The real source remains blocked by separate unclassified HEADER and LAYER plot-style output gates; no transaction or output promotion is claimed."
+  ],
+  "freshReproduction": {
+    "dependencies": "ezdxf 1.4.5, ODA File Converter 27.1, pinned verifier commit 5a7dc5c6790cd8fece1494c710585019a253dbba and built libdxfrw. No drawing payload is stored in source.",
+    "commands": [
+      "Create input/ and output/ scratch directories and run prior receipt producer.originalCreatePy to create input/continuous.dxf (or author only the continuous entry).",
+      "ODAFileConverter input output ACAD2010 DWG 0 0 \"*.dxf\"",
+      "c++ -std=c++17 -Wall -Wextra -Werror -I src tools/research/dwg_ac1024_object_section_probe.cpp BUILD/libdxfrw.a -o OBJECT_PROBE",
+      "OBJECT_PROBE output/continuous.dwg OBJECTS.bin",
+      "Save resealWrapper below as RESEAL.py; from repo root run python3 -B RESEAL.py output/continuous.dwg OBJECTS.bin PINNED_VERIFIER_CHECKOUT NEW_MUTANT_DIR",
+      "Configure verification.commands with generated source, line-layer-role.dwg and line-layer-target.dwg under NEW_MUTANT_DIR, the NEW_MUTANT_DIR as BLOCK_MUTANT_DIR, and the separately generated shape outputs. Build targets and run the five listed CTests."
+    ],
+    "resealWrapper": "import hashlib\nimport importlib.util\nimport sys\nfrom pathlib import Path\nsource = Path(sys.argv[1]); objects = Path(sys.argv[2]); verifier = sys.argv[3]; output = sys.argv[4]\nraw = source.read_bytes(); decoded = objects.read_bytes()\nframes = {\n    4: bytes.fromhex('0a002e0c00426b100c45cc46c0ed61'),\n    660: bytes.fromhex('31005e0c4045eb0101a802a00861500268037803200328036002f8029803800308031803280567005042540c460c4bcc46544680c5f7'),\n    2857: bytes.fromhex('2c001704c04be57600010ec000000000003d0ff0000000000001c4000000000000004c0c00000000000099032893808f62'),\n}\nfor start, expected in frames.items():\n    if decoded[start:start+len(expected)] != expected:\n        raise SystemExit('selected producer frame differs at %d; reclassify before mutation' % start)\nspec = importlib.util.spec_from_file_location('mutator', 'tools/research/mutate_ac1024_ltype_live_source.py')\nmutator = importlib.util.module_from_spec(spec); spec.loader.exec_module(mutator)\nmutator.SOURCE_SHA = hashlib.sha256(raw).hexdigest(); mutator.OBJECTS_SHA = hashlib.sha256(decoded).hexdigest()\nsys.argv = ['mutator', str(source), str(objects), '--verifier', verifier, '--output-dir', output, '--native-line', '--native-block']\nmutator.main()\n",
+    "guard": "The wrapper requires complete exact framed CONTROL, BLOCK_RECORD and LINE byte sequences including their source CRCs at expected decoded OBJECTS offsets. The mutator independently checks structural container and page validity, source frame CRCs, distinct literal origins, frame and page resealing, byte-for-byte independent decompression, and the resulting container; no checks are weakened. Any regenerated producer frame or unsafe compressed literal difference is refused.",
+    "observed": {
+      "authoredDxfSha256": "e236dbdf2e7e64f5f5b0399100ed9987a87256363968292351590872aeb7e135",
+      "dwgSha256": "9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7",
+      "decodedObjectsSha256": "163262d1e8c78d7ff7ce9e4d9b00e148b7b2c293308ed3331c3c9376b9c5a463",
+      "blockControlRoleSha256": "6b25483acc421db056cf34968d0e812fdfeb98d422bd0afd067cc63aee2a4dad",
+      "blockControlTargetSha256": "9e519e2ba6855653a339acc0dae568c27fe9db0a8e4a4e42fa8cfff2d1f941f1",
+      "blockMemberRoleSha256": "16df2e2d7ce39e77a765dc33832933c4d969567ebada7437b626546e8adc53e0",
+      "blockMemberTargetSha256": "58805c1286619a4eb034b667cebf3046bbd65c4dfbd56211b6a5dca5cf6ae649",
+      "lineRoleSha256": "eb3fafbcc27d739ddcd8b5f5eea6de984a463442fb2a43ebef203cd966c3f0e6",
+      "lineTargetSha256": "a9b810e314cde0e79a0d08eee4e1cf27014845089a93d7fec57bd25eed43add6",
+      "ctest": "5/5 normal and 5/5 ASan/UBSan using regenerated source, its four block mutants, its two LINE mutants and the three independently authored observation shapes."
+    }
+  }
+}
