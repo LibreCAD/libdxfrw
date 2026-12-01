@@ -734,12 +734,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Bind count, physical order and roles for an uncovered LTYPE_CONTROL profile with multiple ordinary entries or a non-one-byte handle, without assigning unsupported special-slot semantics. Use the pinned source, owner and controls in parentScopes[C1.1.remaining]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Bind count, physical order and roles for an uncovered LTYPE_CONTROL profile with multiple ordinary entries or a non-one-byte handle, without assigning unsupported special-slot semantics. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C1.1.remaining.s02.ac1024-large-explicit",
+          "C1.1.remaining.s02.remaining"
+        ],
+        "readinessReason": "Replaced by the selected AC1024 large-table explicit-reference graph and other count/handle profiles."
+      },
+      {
+        "id": "C1.1.remaining.s02.ac1024-large-explicit",
+        "parent": "C1.1.remaining",
+        "deliverable": "Bind selected ODA AC1024 large LTYPE_CONTROL ordinary-entry graph to explicit LINE and LAYER linetypes",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "dependsOn": "Locally authored large-table DXF, ODA AC1024 converter, independent LibreDWG reader, and focused physical/control and typed callback checks.",
+        "acceptance": "For explicitly pinned ODA AC1024 source drawings at the 255/256/257 ordinary-entry boundaries, record producer provenance and reproducible source hashes; verify the control count, selected ordinary physical position and role, target identity/ownership, and matching explicit LINE and named-LAYER linetype using an independent decoder and the library. Include applicable incorrect-target/refusal or retry controls and a durable runnable regression. Preserve the unresolved final special-slot semantics and all wider source/output gates; do not re-credit the historical count-only witness.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the selected explicit LINE/LAYER references and large ordinary control entries in AC1024 ODA sources; remaining profiles stay in the sibling.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The ODA producer, independent decoder and selected large-table witness are available for the bounded graph."
+      },
+      {
+        "id": "C1.1.remaining.s02.remaining",
+        "parent": "C1.1.remaining",
+        "deliverable": "Bind remaining LTYPE_CONTROL count, order and roles in other producer or handle-width profiles",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "A distinct uncovered producer/version or handle-width profile and independent physical and reference-role evidence.",
+        "acceptance": "Bind the remaining selected physical count/order and reference roles for distinct uncovered profiles, without assuming special-slot semantics; retain original C1.1 parent gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct producer/version or handle-width family plus residual before work; record denominator changes.",
+        "supersededBy": [],
+        "readinessReason": "Select a distinct uncovered source, profile and applicable physical controls."
       },
       {
         "id": "C1.1.remaining.s03",
@@ -5393,6 +5426,25 @@
       "newCompletedTotal": 19,
       "evidence": [
         "docs/research/p0-helix-abi3-baseline-compatibility-2026-11-29.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate the independently reproducible ODA AC1024 large-control explicit LINE/LAYER graph from other control profiles.",
+      "retiredIds": [
+        "C1.1.remaining.s02"
+      ],
+      "replacementIds": [
+        "C1.1.remaining.s02.ac1024-large-explicit",
+        "C1.1.remaining.s02.remaining"
+      ],
+      "oldActiveTotal": 213,
+      "newActiveTotal": 214,
+      "oldCompletedTotal": 20,
+      "newCompletedTotal": 20,
+      "evidence": [
+        "docs/research/p6-multiversion-ltype-control-bl-count-2026-11-04.json"
       ]
     }
   ],
