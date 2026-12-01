@@ -25,7 +25,6 @@
 #include <cstring>
 #include <limits>
 #include <string>
-#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -59,7 +58,7 @@ constexpr std::uint32_t kR2007EncodedHeaderSize = 0x2FD;
 constexpr std::uint64_t kR2007CrcSeed = 0;
 constexpr std::uint64_t kR2007RandomSeed = 0;
 
-constexpr std::array<std::string_view, 17> kR2007SectionMapOrder = {
+constexpr std::array<const char*, 17> kR2007SectionMapOrder = {
     "AcDb:Security",
     "AcDb:FileDepList",
     "AcDb:AcDsPrototype_1b",
@@ -79,7 +78,7 @@ constexpr std::array<std::string_view, 17> kR2007SectionMapOrder = {
     "AcDb:Signature",
 };
 
-constexpr std::array<std::string_view, 17> kR2007StreamOrder = {
+constexpr std::array<const char*, 17> kR2007StreamOrder = {
     "AcDb:SummaryInfo",
     "AcDb:Preview",
     "AcDb:VBAProject",
@@ -101,9 +100,10 @@ constexpr std::array<std::string_view, 17> kR2007StreamOrder = {
 
 template <std::size_t N>
 std::size_t sectionOrderRank(
-        std::string_view name,
-        const std::array<std::string_view, N>& order) {
-    const auto it = std::find(order.cbegin(), order.cend(), name);
+        const std::string& name,
+        const std::array<const char*, N>& order) {
+    const auto it = std::find_if(order.cbegin(), order.cend(),
+                                 [&name](const char* item) { return name == item; });
     return it == order.cend()
         ? order.size()
         : static_cast<std::size_t>(it - order.cbegin());
@@ -592,41 +592,41 @@ std::vector<std::uint8_t> compressDataPage(const std::uint8_t* data,
 // R2007 section descriptors carry the fixed hash codes assigned by the DWG
 // format.  Opaque sections have no public hash metadata, so retain zero for
 // those sections rather than inventing a value that cannot be validated.
-std::uint64_t sectionHashCode(std::string_view name) {
-    if (name == "AcDb:Security")
+std::uint64_t sectionHashCode(const char* name) {
+    if (std::strcmp(name, "AcDb:Security") == 0)
         return 0x4a0204eau;
-    if (name == "AcDb:FileDepList")
+    if (std::strcmp(name, "AcDb:FileDepList") == 0)
         return 0x6c4205cau;
-    if (name == "AcDb:VBAProject")
+    if (std::strcmp(name, "AcDb:VBAProject") == 0)
         return 0x586e0544u;
-    if (name == "AcDb:AppInfo")
+    if (std::strcmp(name, "AcDb:AppInfo") == 0)
         return 0x3fa0043eu;
-    if (name == "AcDb:Preview")
+    if (std::strcmp(name, "AcDb:Preview") == 0)
         return 0x40aa0473u;
-    if (name == "AcDb:SummaryInfo")
+    if (std::strcmp(name, "AcDb:SummaryInfo") == 0)
         return 0x717a060fu;
-    if (name == "AcDb:RevHistory")
+    if (std::strcmp(name, "AcDb:RevHistory") == 0)
         return 0x60a205b3u;
-    if (name == "AcDb:AcDbObjects")
+    if (std::strcmp(name, "AcDb:AcDbObjects") == 0)
         return 0x674c05a9u;
-    if (name == "AcDb:ObjFreeSpace")
+    if (std::strcmp(name, "AcDb:ObjFreeSpace") == 0)
         return 0x77e2061fu;
-    if (name == "AcDb:Template")
+    if (std::strcmp(name, "AcDb:Template") == 0)
         return 0x4a1404ceu;
-    if (name == "AcDb:Handles")
+    if (std::strcmp(name, "AcDb:Handles") == 0)
         return 0x3f6e0450u;
-    if (name == "AcDb:Classes")
+    if (std::strcmp(name, "AcDb:Classes") == 0)
         return 0x3f54045fu;
-    if (name == "AcDb:AuxHeader")
+    if (std::strcmp(name, "AcDb:AuxHeader") == 0)
         return 0x54f0050au;
-    if (name == "AcDb:Header")
+    if (std::strcmp(name, "AcDb:Header") == 0)
         return 0x32b803d9u;
     return 0;
 }
 
 template <std::size_t N>
 void sortSections(std::vector<Section>& sections,
-                  const std::array<std::string_view, N>& order) {
+                  const std::array<const char*, N>& order) {
     std::stable_sort(sections.begin(), sections.end(),
                      [&order](const Section& lhs, const Section& rhs) {
                          return sectionOrderRank(lhs.name, order)
@@ -1152,10 +1152,9 @@ bool dwgWriter21::finalize() {
             return false;
         if ((encoding != 1 && encoding != 4) || encrypted != 0)
             return false;
-        const std::string_view sectionName{name};
         if (std::any_of(sections.cbegin(), sections.cend(),
-                        [sectionName](const Section& section) {
-                            return section.name == sectionName;
+                        [name](const Section& section) {
+                            return section.name == name;
                         }))
             return false;
         Section section;
@@ -1163,7 +1162,7 @@ bool dwgWriter21::finalize() {
         section.size = size;
         section.encoding = encoding;
         section.encrypted = encrypted;
-        section.hashCode = sectionHashCode(sectionName);
+        section.hashCode = sectionHashCode(name);
         section.maxSize = maxSizeOverride != 0
             ? maxSizeOverride : dataPageCapacityFor(name);
         if (section.maxSize == 0
@@ -1189,7 +1188,7 @@ bool dwgWriter21::finalize() {
                 section.maxSize, static_cast<std::uint64_t>(size) - start));
             // AcDb:AppInfo is the uncompressed encoding-1 metadata profile
             // specified in ODA 5.2. Other sections retain normal compression.
-            const auto compressed = sectionName == "AcDb:AppInfo"
+            const auto compressed = std::strcmp(name, "AcDb:AppInfo") == 0
                 ? std::vector<std::uint8_t>{}
                 : compressDataPage(data + start, chunk);
             const bool isCompressed = !compressed.empty();
