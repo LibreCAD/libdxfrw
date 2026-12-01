@@ -9682,7 +9682,7 @@ bool rasterProfileTokenControls() {
     // These explicit compatibility widths are hand-encoded independently.
     // A positive transport cell is not a schema/native support receipt.
     for (const bool binary : {false,true}) {
-        for (const auto& range : {std::pair<int,int>{80,89},{150,159},{180,209},{1006,1009}})
+        for (const auto& range : {std::pair<int,int>{80,89},{150,159},{180,209},{1006,1008}})
           for (int code = range.first; code <= range.second; ++code) for (const auto* text : {"","profile-string","caf\xC3\xA9"}) {
             std::string first;
             if (binary) { word(first,code,2u); first += text; first.push_back('\0'); }
@@ -9691,7 +9691,7 @@ bool rasterProfileTokenControls() {
                 return fail("independent legacy string width/span control failed");
             ++strings;
         }
-        for (const auto& range : {std::pair<int,int>{240,259},{482,998}})
+        for (const auto& range : {std::pair<int,int>{240,259},{482,998},{1009,1009}})
           for (int code = range.first; code <= range.second; ++code) for (const bool negativeZero : {false,true}) {
             const std::uint64_t bits = negativeZero ? UINT64_C(0x8000000000000000) : UINT64_C(0x4011000000000000);
             std::string first;
@@ -9711,6 +9711,33 @@ bool rasterProfileTokenControls() {
                 return fail("independent legacy Boolean transport was widened or truthiness-normalized");
             ++booleans;
         }
+        // The pinned bundled reader's adjacent 1008 string and 1009 double
+        // must leave the following record marker aligned in both transports.
+        // StandaloneSafe keeps its prior opaque-ASCII/binary-refusal policy.
+        std::string adjacent, numeric;
+        if (binary) {
+            word(adjacent,1008u,2u); adjacent += "x"; adjacent.push_back('\0');
+            word(numeric,1009u,2u); word(numeric,UINT64_C(0x4011000000000000),8u);
+            adjacent += numeric; adjacent += std::string("\0\0DICTIONARY\0",13u);
+        } else {
+            numeric = "1009\n4.25\n";
+            adjacent = "1008\nx\n" + numeric + "0\nDICTIONARY\n";
+        }
+        dx_raster_output::Cursor boundary(adjacent,binary,Profile::LibreCadMasterLegacy);
+        dx_raster_output::Token boundaryToken;
+        if (!boundary.next(boundaryToken) || boundaryToken.code != 1008
+            || boundaryToken.type != dx_raster_output::Kind::Text || boundaryToken.text != "x"
+            || !boundary.next(boundaryToken) || boundaryToken.code != 1009
+            || boundaryToken.type != dx_raster_output::Kind::Double || boundaryToken.real != 4.25
+            || !boundary.next(boundaryToken) || boundaryToken.code != 0
+            || boundaryToken.text != "DICTIONARY" || !boundary.done())
+            return fail("legacy 1008/1009 adjacent token alignment failed");
+        dx_raster_output::Cursor safeNumeric(numeric,binary,Profile::StandaloneSafe);
+        if (binary ? safeNumeric.next(boundaryToken)
+                   : (!safeNumeric.next(boundaryToken) || boundaryToken.code != 1009
+                      || boundaryToken.type != dx_raster_output::Kind::Text || boundaryToken.text != "4.25"
+                      || !safeNumeric.done()))
+            return fail("standalone 1009 transport policy changed");
         for (const auto profile : {Profile::Invalid,static_cast<Profile>(99)}) {
             const auto bytes = binary ? std::string("\0\0DICTIONARY\0",13u) : std::string("0\nDICTIONARY\n");
             dx_raster_output::Cursor cursor(bytes,binary,profile); dx_raster_output::Token token; bool visited = false;
@@ -9720,7 +9747,7 @@ bool rasterProfileTokenControls() {
             ++invalid;
         }
     }
-    if (strings != 324u || doubles != 2148u || booleans != 60u || standalone != 1266u || invalid != 4u || truncated == 0u)
+    if (strings != 318u || doubles != 2152u || booleans != 60u || standalone != 1265u || invalid != 4u || truncated == 0u)
         return fail("independent profile token matrix skipped a cell");
     std::cout << "Independent legacy string cells=" << strings << " double cells=" << doubles << " Boolean transport cells=" << booleans
         << " standalone binary refusals=" << standalone << " invalid-profile cells=" << invalid << " partial-token refusals=" << truncated << '\n';

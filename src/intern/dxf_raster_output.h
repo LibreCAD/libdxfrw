@@ -26,8 +26,8 @@ inline Kind kind(int c, Profile profile = Profile::StandaloneSafe) {
     // standalone assignments or independent application/native semantics.
     if (profile == Profile::LibreCadMasterLegacy) {
         if ((c >= 80 && c <= 89) || (c >= 150 && c <= 159)
-            || (c >= 180 && c <= 209) || (c >= 1006 && c <= 1009)) return Kind::Text;
-        if ((c >= 240 && c <= 259) || (c >= 482 && c <= 998)) return Kind::Double;
+            || (c >= 180 && c <= 209) || (c >= 1006 && c <= 1008)) return Kind::Text;
+        if ((c >= 240 && c <= 259) || (c >= 482 && c <= 998) || c == 1009) return Kind::Double;
         if (c >= 260 && c <= 269) return Kind::Integer;
     }
     // The standalone/LibreCAD compatible 100..109 string transport includes
