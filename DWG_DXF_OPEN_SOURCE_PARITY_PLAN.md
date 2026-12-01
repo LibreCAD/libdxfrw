@@ -75,6 +75,8 @@ The AC1021 TABLE producer selector now refuses ambiguous version/identity inputs
 
 The experimental status overlay now identifies the planar source extraction and ATTDEF compatibility candidate. The previous head `7c1a1eb44` passed hosted fast regressions and focused Linux GCC and Windows MSVC checks. Its macOS job was canceled. The new digest requires its own hosted results. [Prior digest refresh](docs/research/p8-tablecontent-proxy-digest-refresh-2026-11-30.json)
 
+The staged AC1024 planar LINE audit also checks positive finite linetype scales, including the default omission; producer controls and both DXF encodings pass refusal and retry. [Linetype scale evidence](docs/research/p0-c3-planar-line-linetype-scale-2026-12-01.json)
+
 C3.1 now binds the staged planar LINE view to the writer's DXF compatibility profile. The focused LINE, material graph and HATCH regressions passed. The shared staged graph audit and C4 consumer route remain open. [LINE evidence](docs/research/p0-c3-staged-line-profile-binding-2026-11-30.json)
 
 C3.1 also binds each selected material-bearing LAYER to a unique case-folded name in TABLES. The staged regression passed in ASCII and Binary, and ezdxf reopened the corrected outputs with the exact layer name and remapped MATERIAL intact. [LAYER material evidence](docs/research/p0-c3-staged-layer-material-name-2026-11-30.json)

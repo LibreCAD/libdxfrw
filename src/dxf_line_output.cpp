@@ -26,7 +26,8 @@ bool isPlainPlanarLine(const DRW_Line& line) {
     if (typeid(line) != typeid(DRW_Line) || line.eType != DRW::LINE ||
         line.space != DRW::ModelSpace || line.layer.empty() ||
         !isByLayer(line.lineType) || line.color != DRW::ColorByLayer ||
-        line.lWeight != DRW_LW_Conv::widthByLayer || line.ltypeScale != 1.0 ||
+        line.lWeight != DRW_LW_Conv::widthByLayer || !std::isfinite(line.ltypeScale) ||
+        line.ltypeScale <= 0.0 ||
         line.material != DRW::MaterialByLayer ||
         line.plotStyle != DRW::DefaultPlotStyle || line.color24 != -1 ||
         !line.colorName.empty() || line.transparency != DRW::Opaque ||
@@ -89,7 +90,7 @@ bool matchesLine(std::string_view body, bool binary, dx_raster_output::Profile p
             case 6: if (!mark(Ltype) || token.type != Kind::Text || !isByLayer(token.text)) return false; break;
             case 62: if (!number(Color, DRW::ColorByLayer)) return false; break;
             case 370: if (!number(Weight, DRW_LW_Conv::lineWidth2dxfInt(DRW_LW_Conv::widthByLayer))) return false; break;
-            case 48: if (!real(Scale, 1.0)) return false; break;
+            case 48: if (!real(Scale, expected.ltypeScale)) return false; break;
             case 60: if (!number(Visible, expected.visible ? 0 : 1)) return false; break;
             case 67: if (!number(Space, 0)) return false; break;
             default: return false;
@@ -113,7 +114,7 @@ bool matchesLine(std::string_view body, bool binary, dx_raster_output::Profile p
     const bool anyExtrusion = seen[Ex] || seen[Ey] || seen[Ez];
     return subclass == 2 && seen[Self] && seen[Owner] && seen[Layer] &&
         seen[X1] && seen[Y1] && seen[X2] && seen[Y2] &&
-        (expected.visible || seen[Visible]) &&
+        (expected.visible || seen[Visible]) && (expected.ltypeScale == 1.0 || seen[Scale]) &&
         (!anyExtrusion || (seen[Ex] && seen[Ey] && seen[Ez]));
 }
 } // namespace

@@ -393,7 +393,8 @@ public:
         const DxfObjectsWriteView& view,
         const std::vector<DxfEntityMaterialReference>& expected) const noexcept;
     /** Inspect one planar AC1024 LINE with default appearance apart from
-     * visibility in a staged entity section. The expected model is borrowed;
+     * visibility and positive finite linetype scale in a staged entity section.
+     * Non-default scale requires explicit group 48. The expected model is borrowed;
      * entity and owner are emitted output identities. Only printable ASCII
      * layer names without DXF escapes and no application/XDATA/extension
      * sidecars are admitted. Invisible LINEs require explicit group 60 = 1.
