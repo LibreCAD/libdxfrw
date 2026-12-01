@@ -417,12 +417,12 @@
       "sha256": "312d99de9fb30174b923cc09100223ae98e99857832860c52ba579bd77e8bbbe"
     },
     {
-      "blob": "17a3d903a32743f1a83775f8dbad6951f4cb50e2",
-      "evidence": "docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json",
+      "blob": "1c89a46324622d2f6c8e246dbdf521dacec2bb4f",
+      "evidence": "docs/research/p0-c0-staged-layer-source-rebind-2026-12-01.json",
       "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
       "mode": "100644",
       "path": "src/intern/dxf_symbol_output.h",
-      "sha256": "bab33a606ebddbc42f5540b996d1d4028f407fe0e4eb14f6e0178d40b2ae22f8"
+      "sha256": "0311bf0cec3d7616a57e3e019c580586a6f7af3bba9eb84a8e0d994522e51321"
     },
     {
       "blob": "4852640fb8a5b5354c85ffdd4a85801eef252073",
