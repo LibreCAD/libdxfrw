@@ -567,6 +567,14 @@
       "mode": "100644",
       "path": "src/intern/dwgsortentsdiagnostic.h",
       "sha256": "0602db6bdf12e0ca2e460b5de4dba83f51645e19d883d3308bb0942ca56bcfd4"
+    },
+    {
+      "blob": "2a12fe2fc507077c7c38402b127b673bd8623d9f",
+      "evidence": "docs/research/p0-c0-dxf-table-capacity-source-inventory-2026-12-01.json",
+      "family": "DXF symbol table count capacity",
+      "mode": "100644",
+      "path": "src/intern/dxftablecapacity.h",
+      "sha256": "ca7e2230126c8197ecb21a9d34869f5796479d526184ee8d10e36414e0d65d5d"
     }
   ]
 }
