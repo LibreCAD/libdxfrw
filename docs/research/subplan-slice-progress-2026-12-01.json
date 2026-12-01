@@ -48,12 +48,15 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Reconcile each remaining changed shared source without an adaptation entry against its pinned bundled counterpart. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Reconcile each remaining changed shared source without an adaptation entry against its pinned bundled counterpart. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "supersededBy": [
+          "C0.1.remaining-after-raster-wire.s02.dwgwriter24",
+          "C0.1.remaining-after-raster-wire.s02.remaining"
+        ],
+        "readinessReason": "Retired into one exact shared-header comparison and a residual for the other files."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s03",
@@ -3190,6 +3193,36 @@
         "scopePolicy": "This child covers staged output for the selected source edge; split any additional producer/version/profile and residual before work.",
         "supersededBy": [],
         "readinessReason": "Requires the source-edge child and a selected staged ASCII/Binary transaction for the same import."
+      },
+      {
+        "id": "C0.1.remaining-after-raster-wire.s02.dwgwriter24",
+        "parent": "C0.1.remaining-after-raster-wire",
+        "deliverable": "Reconcile src/intern/dwgwriter24.h with its pinned bundled counterpart and document the AC1024 writer contract",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Candidate blob 7c753a7933797561b94394c1a783ed386e3b4a90, pinned bundled blob ade35783b9b570ee008efd8698fc68543f1ac006, and AC1024 writer/reader controls; re-pin if either blob changes.",
+        "acceptance": "Compare the named shared header and its relevant callers against the exact pinned bundle, record concrete behavioral and version differences with focused evidence, and either bind a justified adaptation or document a scoped exclusion and reopening trigger. Do not blanket-allowlist or infer general AC1024 support.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the named header at the pinned source pair; remaining changed shared sources remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The exact committed candidate and pinned bundled source are available for read-only comparison and focused controls."
+      },
+      {
+        "id": "C0.1.remaining-after-raster-wire.s02.remaining",
+        "parent": "C0.1.remaining-after-raster-wire",
+        "deliverable": "Reconcile the other 25 changed shared sources without adaptation entries at the pinned source pair",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Pinned source comparison and current triage; re-pin and record scope changes when either source changes.",
+        "acceptance": "For each remaining changed shared source, record the exact candidate and target blobs, compare relevant behavior and assign evidence-backed adaptation or a scoped exclusion and reopening trigger. Preserve the residual until all applicable files are dispositioned.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
+        "supersededBy": [],
+        "readinessReason": "Split the next chosen source file or cohesive family into its own child before reviewing it."
       }
     ],
     "consumer_3d_qualification": [
@@ -5121,6 +5154,25 @@
       "newCompletedTotal": 6,
       "evidence": [
         "docs/research/p0-c3-native-continuous-line-layer-observer-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the next AC1024 writer header comparison from the other changed shared sources so an evidence-backed file review is independently measurable.",
+      "retiredIds": [
+        "C0.1.remaining-after-raster-wire.s02"
+      ],
+      "replacementIds": [
+        "C0.1.remaining-after-raster-wire.s02.dwgwriter24",
+        "C0.1.remaining-after-raster-wire.s02.remaining"
+      ],
+      "oldActiveTotal": 208,
+      "newActiveTotal": 209,
+      "oldCompletedTotal": 14,
+      "newCompletedTotal": 14,
+      "evidence": [
+        "docs/research/p0-parity-inventory-baseline-triage-2026-11-29.json"
       ]
     }
   ],
