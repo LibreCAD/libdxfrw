@@ -903,6 +903,22 @@
       "mode": "100644",
       "path": "src/intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h",
       "sha256": "96abcaabb807be3f243b29526bb70f8e4453bb39ae3b3c573735c17d13553d07"
+    },
+    {
+      "blob": "83f2b3e6ef339c9316c28407991ff9e8a5f92e9e",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp",
+      "sha256": "fb715c38f147f717a9750edaa8ce02e758e24a523656dcda4b75b8477a95d713"
+    },
+    {
+      "blob": "2af9cbeebb6b5a8b322bf3eea18489dc44657443",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h",
+      "sha256": "5b8b5399c0de9a890d0b45a5fb40bc9154ed5ed46a68d6e069e1fa4d2b164ad2"
     }
   ]
 }
