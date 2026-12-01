@@ -919,6 +919,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h",
       "sha256": "5b8b5399c0de9a890d0b45a5fb40bc9154ed5ed46a68d6e069e1fa4d2b164ad2"
+    },
+    {
+      "blob": "c3198bfb345c4486dfce513e032df841198f0304",
+      "evidence": "docs/research/p0-c0-dwg-xrecord-verified-source-header-review-2026-12-01.json",
+      "family": "DWG verified XRECORD and TABLE private source ticket contracts",
+      "mode": "100644",
+      "path": "src/intern/dwg_xrecord_verified_source.h",
+      "sha256": "4197397c39d67bef947f67eb88f8cff7eb2a54ad00f033d148364a433f72267d"
     }
   ]
 }

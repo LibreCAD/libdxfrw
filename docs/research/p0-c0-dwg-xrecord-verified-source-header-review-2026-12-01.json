@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "cf5201003b663b58a57762f4995bbca8eb25a188",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG verified XRECORD and TABLE private source ticket contracts",
+  "scope": "Review the exact private verified-source header and its four ticket/sink families against the locked bundled reader. Focused controls exercise selected source flows, not complete capability or interoperability qualification.",
+  "targetComparison": {
+    "samePathAtTarget": null,
+    "bundledReader": "libraries/libdxfrw/src/intern/dwgreader.cpp",
+    "bundledReaderBlob": "ae471df1928269fb8b81009bcd1821d304a003de",
+    "bundledInterfaceBlob": "cea88281e86cddda28c8c1d4a7d2bf1ee245e552",
+    "sharedObjectFrameImplementationBlob": "43bac9c100d22764e079d295fe2334d9c21964c9",
+    "candidateReaderBlob": "0812422dde048d9e4b9af8b92cd414a480736289",
+    "candidateReaderHeaderBlob": "48338e1e056f72a2dae75cf8f256a31ed2a430c3",
+    "facts": [
+      "The locked bundled tree has neither the same header path nor the four named ticket/sink families; it has a general XRECORD typed parse and addXRecord callback and its DwgObjectFrame implementation is byte-identical at the recorded source blob. A general callback is not a source ticket.",
+      "The standalone header exposes four provisional reader-created source ticket families: XRECORD, TABLE candidate, TABLE cache source and legacy BLOCK_RECORD. Tickets hold borrowed frame references and sometimes borrowed model pointers. Constructors are private to the reader and copy construction/assignment is deleted. The TABLE batch token has separately shared lifetime and does not extend the borrowed frame/model lifetimes.",
+      "The TABLE ticket matchesRaw checks kind, version, handle, class/type, offset, frame offset, body bit count and bytes. It does not itself check ordinal, offset space, every raw metadata field, completed import or aggregate identity; callers must enforce their own applicable gates.",
+      "The isolated target compile reports the private header absent. The candidate compile confirms four ticket types are neither publicly default constructible nor copyable and optional TABLE sink selection defaults are disabled. These type checks do not establish callback lifetime safety or semantic qualification."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_xrecord_verified_source.h",
+      "candidateBlob": "c3198bfb345c4486dfce513e032df841198f0304",
+      "candidateMode": "100644",
+      "candidateSha256": "4197397c39d67bef947f67eb88f8cff7eb2a54ad00f033d148364a433f72267d",
+      "lockedTargetBlob": null,
+      "classification": "private reader-created XRECORD, TABLE and legacy BLOCK_RECORD provisional source ticket and sink contracts",
+      "facts": [
+        "The locked bundled tree has neither the same header path nor the four named ticket/sink families; it has a general XRECORD typed parse and addXRecord callback and its DwgObjectFrame implementation is byte-identical at the recorded source blob. A general callback is not a source ticket.",
+        "The standalone header exposes four provisional reader-created source ticket families: XRECORD, TABLE candidate, TABLE cache source and legacy BLOCK_RECORD. Tickets hold borrowed frame references and sometimes borrowed model pointers. Constructors are private to the reader and copy construction/assignment is deleted. The TABLE batch token has separately shared lifetime and does not extend the borrowed frame/model lifetimes.",
+        "The TABLE ticket matchesRaw checks kind, version, handle, class/type, offset, frame offset, body bit count and bytes. It does not itself check ordinal, offset space, every raw metadata field, completed import or aggregate identity; callers must enforce their own applicable gates.",
+        "The isolated target compile reports the private header absent. The candidate compile confirms four ticket types are neither publicly default constructible nor copyable and optional TABLE sink selection defaults are disabled. These type checks do not establish callback lifetime safety or semantic qualification."
+      ]
+    }
+  ],
+  "validation": {
+    "contractProbeSource": "#include <iostream>\n#include <type_traits>\n#if __has_include(\"intern/dwg_xrecord_verified_source.h\")\n#include \"intern/dwg_xrecord_verified_source.h\"\n#define TICKET(T) static_assert(!std::is_default_constructible<T>::value && !std::is_copy_constructible<T>::value && !std::is_copy_assignable<T>::value,\"ticket construction contract\")\nTICKET(DwgVerifiedXRecordTicket);\nTICKET(DwgVerifiedTableCandidateTicket);\nTICKET(DwgVerifiedTableCacheSourceTicket);\nTICKET(DwgLegacyBlockRecordSourceTicket);\nstatic_assert(!std::is_default_constructible<DwgVerifiedTableCandidateBatch>::value,\"batch constructor private\");\nclass Sink:public DwgVerifiedTableCandidateSink {public:bool wantsVerifiedTableCandidate(std::uint32_t) const noexcept override {return false;}void verifiedTableCandidate(const DwgVerifiedTableCandidateTicket&) noexcept override {}};\nint main(){Sink s;bool off=s.verifiedTableEntitySelection()==0 && !s.wantsVerifiedTableEntityModel() && !s.wantsVerifiedLegacyCellStyleMap() && !s.wantsVerifiedLegacyStyleDictionary() && !s.wantsVerifiedLegacyTableStyle() && !s.wantsVerifiedLegacyStyleXRecord() && !s.wantsVerifiedLegacyStyleResource() && !s.wantsVerifiedLegacyLTypeResource() && !s.wantsVerifiedAc1024LTypeControl() && s.verifiedStyleExtensionDictionarySelection()==0;std::cout<<\"header=present private_ticket_traits=pass optional_defaults=\"<<(off?\"off\":\"unexpected\")<<'\\n';return off?0:1;}\n#else\nint main(){std::cout<<\"header=absent\\n\";}\n#endif\n",
+    "procedure": [
+      "Archive exact target with git -C /Users/dli/dev/LibreCAD archive 2043e5254fbf71729e97bd54e48a184153161ff2 libraries/libdxfrw; extract to a fresh directory. Compile contractProbeSource independently against each source include root with c++ -std=c++17 -Wall -Wextra -Werror -I SRC PROBE -o BIN; run each. Check git grep -n -E 'DwgVerifiedXRecord|DwgVerifiedTableCandidate|DwgVerifiedTableCacheSource|DwgLegacyBlockRecordSource' 2043e5254fbf71729e97bd54e48a184153161ff2 -- libraries/libdxfrw/src libraries/libdxfrw/dwg2dxf (no matches).",
+      "Configure candidate cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_dwg_xrecord_verified_source_tests libdxfrw_dwg_table_entity_reader_lease_tests libdxfrw_dwg_ltype_table_ticket_tests -j 6; ctest --test-dir BUILD -R ^libdxfrw_dwg_(xrecord_verified_source|table_entity_reader_lease|ltype_table_ticket)$ --output-on-failure (shell-quote the regex). The candidate build uses -Werror."
+    ],
+    "testBlobs": {
+      "tests/dwg_xrecord_verified_source_tests.cpp": "94fbb08560fc16da625626096d17922055d28216",
+      "tests/dwg_table_entity_reader_lease_tests.cpp": "00204c19c691d5a31e7bfee5a1516461553d1225",
+      "tests/dwg_ltype_table_ticket_tests.cpp": "8d9fccff704af36a481b7c5370f2f10fcd4a562d"
+    },
+    "results": {
+      "targetContractProbe": "header=absent",
+      "candidateContractProbe": "header=present private_ticket_traits=pass optional_defaults=off",
+      "ctest": "PASS 3/3",
+      "xrecord": "Generated local XRECORD import checks selected provisional source, raw/typed mutations, cross-import transplant, CRC failure and corrected retry, callback failure, reentry, sampled allocation failures and quotas.",
+      "tableEntity": "Generated CRC-framed TABLE-like body through private reader staging: 21 modes exercise publication status and count, identity, class, source space, CRC, opt-out, quotas, duplicate stage, incomplete coverage, failures and a sampled allocation failure.",
+      "tableBatch": "Private staged LTYPE_CONTROL controls check shared batch identity within a delivery, distinct batch across deliveries while old token retained, two allocation failure positions and retry, selection and coverage gates."
+    }
+  },
+  "limitations": [
+    "The test controls do not exhaust all four ticket families or prove that arbitrary callbacks retain only live frame/model references. The shared batch is not an owner of those borrowed objects.",
+    "Generated selected controls do not establish independent native producer provenance, full source graph, editable model binding, output authorization or ABI compatibility.",
+    "The target comparison establishes absence of this private interface, not equivalent or inequivalent DWG behavior for every input."
+  ]
+}
