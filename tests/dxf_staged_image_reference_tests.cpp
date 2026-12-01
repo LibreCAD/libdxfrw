@@ -1140,7 +1140,8 @@ bool runContinuousProvider(const std::filesystem::path& path, bool binary,
         case 8: bytes.insert(row->end, bytes.substr(row->start, row->end - row->start)); break;
         case 9: {
             auto duplicate = bytes.substr(row->start, row->end - row->start); const auto* item = field(*row, 5);
-            if (!item) return false; duplicate.replace(item->start - row->start, item->end - item->start, str(5, "17"));
+            if (!item) return false;
+            duplicate.replace(item->start - row->start, item->end - item->start, str(5, "17"));
             bytes.insert(row->end, duplicate); break;
         }
         case 10: if (!replace(*row, 73, integer(73, 1))) return false; break;
