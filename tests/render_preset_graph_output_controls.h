@@ -34,13 +34,16 @@ bool graph(const Wire& wire, unsigned form, bool hard, std::size_t* fields = nul
             || !objects.emplace(wire[i + 1u].text, Wire(wire.begin() + static_cast<std::ptrdiff_t>(i),
                 wire.begin() + static_cast<std::ptrdiff_t>(end))).second) return false;
     }
-    if (objects.size() != 7u) return false;
+    if (objects.size() != 9u) return false;
     const int role = hard ? 360 : 350;
     const char* flag = hard ? "1" : "0"; const char* cloning = hard ? "3" : "1";
     const std::map<std::string, Tags> expected{
         {"C", {{0,"DICTIONARY"},{5,"C"},{330,"0"},{100,"AcDbDictionary"},{280,flag},{281,cloning},
-            {3,renderPresetControls::root(form)},{role,"EE00"},{3,"ACAD_PLOTSETTINGS"},{role,"EF00"},{3,"ACAD_GROUP"},{350,"D"}}},
+            {3,renderPresetControls::root(form)},{role,"EE00"},{3,"ACAD_PLOTSETTINGS"},{role,"EF00"},{3,"ACAD_GROUP"},{350,"D"},{3,"ACAD_PLOTSTYLENAME"},{350,"E"}}},
         {"D", {{0,"DICTIONARY"},{5,"D"},{330,"C"},{100,"AcDbDictionary"},{281,"1"}}},
+        {"E", {{0,"ACDBDICTIONARYWDFLT"},{5,"E"},{330,"C"},{100,"AcDbDictionary"},{281,"1"},
+            {3,"Normal"},{350,"F"},{100,"AcDbDictionaryWithDefault"},{340,"F"}}},
+        {"F", {{0,"ACDBPLACEHOLDER"},{5,"F"},{330,"E"}}},
         {"EE00", {{0,"DICTIONARY"},{5,"EE00"},{330,"C"},{100,"AcDbDictionary"},{280,flag},{281,cloning},{3,"AuthoredPreset"},{role,"EA02"}}},
         {"EE10", {{0,"DICTIONARY"},{5,"EE10"},{330,"EA02"},{100,"AcDbDictionary"},{280,flag},{281,cloning}}},
         {"EF00", {{0,"DICTIONARY"},{5,"EF00"},{330,"C"},{100,"AcDbDictionary"},{280,flag},{281,cloning},{3,"AuthoredPage"},{role,"EF01"}}}
@@ -159,7 +162,7 @@ bool tests(const std::filesystem::path& dir) {
             || !reader.fileExport(output.string(), DRW::AC1027, encoding == 2u, &data, false)) return fail(__LINE__);
         const auto wire = attdefWireTags(output, encoding == 2u);
         if (!graph(wire, form, hard, &fields)) return fail(__LINE__);
-        for (const auto code : {5,330,280,281,350,360,333,76}) {
+        for (const auto code : {5,330,280,281,350,360,333,340,76}) {
             for (std::size_t i = 0u; i < wire.size(); ++i) {
                 if (wire[i].code != code) continue;
                 // Only selected OBJECTS fields: leave HEADER/TABLES/entities alone.
@@ -274,7 +277,7 @@ bool tests(const std::filesystem::path& dir) {
     std::cout << "Render preset emitted graph profiles=" << profiles << "; dictionary/reference fields=" << fields
               << "; observed field refusals=" << mutations << "; callback edit rollbacks=" << refused << "; exact/one-under dictionary limits=" << quotas
               << "; scoped handle profiles=" << aliases << "; scoped handle rollbacks=" << scopedRefusals << "; reached inspector faults=" << reached << "; unreached offsets=" << unreached << "; corrected inspections=" << corrections << "; corrected retries=" << retries << '\n';
-    return profiles == 40u && fields == 1760u && mutations == 1240u && refused == 88u && quotas == 2u && aliases == 2u && scopedRefusals == 6u && reached && unreached == 4u && corrections == reached + unreached && retries == 96u;
+    return profiles == 40u && fields == 2320u && mutations == 1560u && refused == 88u && quotas == 2u && aliases == 2u && scopedRefusals == 6u && reached && unreached == 4u && corrections == reached + unreached && retries == 96u;
 }
 }
 

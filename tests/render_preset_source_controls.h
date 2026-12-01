@@ -150,7 +150,7 @@ bool tests(const std::filesystem::path& dir) {
             value=original;if(!reader.fileExport(output.string(),DRW::AC1027,encoding==2u,&data,false)||!verify())return fail(__LINE__);++retries;
         }
         dxfRW target(output.string().c_str());TypedWriter writer(target,model);
-        if(!target.write(&writer,DRW::AC1027,encoding==2u)||!writer.wrote)return fail(__LINE__);
+        if(!A::presetTypedDirect(writer,target)||!target.write(&writer,DRW::AC1027,encoding==2u)||!writer.wrote)return fail(__LINE__);
         TypedReader actual;dxfRW input(output.string().c_str());if(!input.read(&actual,false)||actual.values.size()!=1u
             ||!dxfRendering::Observation::render(model,actual.values.front()))return fail(__LINE__);
         ++typed;

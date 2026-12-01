@@ -160,10 +160,14 @@ public:
     static bool presetOutput(dx_iface& writer,const dxfRW::DxfObjectsWriteView& view){return writer.inspectDxfRenderSettingsOutput(view);}
     static std::size_t presetDictionaryBytes(const dx_iface& writer){return writer.m_xrecordWriteSourceBytes;}
     static void presetDictionaryLimit(dx_iface& writer,std::size_t bytes){writer.m_xrecordWriteSourceByteLimit=bytes;}
+    static bool presetTypedDirect(dx_iface& writer,dxfRW& codec){
+        writer.dxfW=&codec;
+        return writer.planDwgProxyEntityObjectIds();
+    }
     static bool presetDirect(dx_iface& writer,dx_data& data,dxfRW& codec){
         writer.cData=&data;writer.currentBlock=data.mBlock;writer.dxfW=&codec;
         writer.m_extensionRenderSettingsHandles={0xEA02u};writer.m_extensionDictionaryHandles={0xEE00u,0xEE10u,0xEF00u};
-        return writer.captureXrecordWriteSources();
+        return writer.captureXrecordWriteSources() && writer.planDwgProxyEntityObjectIds();
     }
     using Ownership=dx_data::TableDxfSourceCapture::DependencyAudit::Ownership;
     using DependencyRow=dx_data::TableDxfSourceCapture::DependencyAudit::Row;

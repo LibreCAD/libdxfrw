@@ -90,11 +90,23 @@ bool tests(const std::filesystem::path& dir) {
         if (!writeBlockBinding(source, renderPresetControls::exportDocument(form), encoding)
             || !reader.fileImport(source.string(), &data, false) || data.renderSettings.size() != 1u
             || data.rawRenderSettingsObjects.size() != 1u) return fail(__LINE__);
+        if (form == 0u && encoding == 0u) {
+            // A direct codec caller must not silently opt into dx_iface's
+            // fileExport finalization without its graph preparation.
+            { std::ofstream saved(output, std::ios::binary); saved << "KEEP_UNPREPARED_ADAPTER"; }
+            dxfRW codec(output.string().c_str());
+            renderPresetControls::TypedWriter unprepared(codec, data.renderSettings.front());
+            if (codec.write(&unprepared, DRW::AC1027, false) || !unprepared.wrote
+                || codec.getLastDiagnostic().code != "dxf-finalize-rejected") return fail(__LINE__);
+            std::ifstream saved(output, std::ios::binary);
+            if (std::string((std::istreambuf_iterator<char>(saved)), {}) != "KEEP_UNPREPARED_ADAPTER") return fail(__LINE__);
+        }
         for (bool typed : {false, true}) {
             if (typed) {
                 dxfRW writer(output.string().c_str());
                 renderPresetControls::TypedWriter target(writer, data.renderSettings.front());
-                if (!writer.write(&target, DRW::AC1027, encoding == 2u) || !target.wrote) return fail(__LINE__);
+                if (!DxIfaceTableSourceTestAccess::presetTypedDirect(target, writer)
+                    || !writer.write(&target, DRW::AC1027, encoding == 2u) || !target.wrote) return fail(__LINE__);
             } else if (!reader.fileExport(output.string(), DRW::AC1027, encoding == 2u, &data, false)) return fail(__LINE__);
             const auto wire = attdefWireTags(output, encoding == 2u);
             const auto expected = expectedBody(form, typed);
