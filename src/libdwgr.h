@@ -261,7 +261,9 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     /// A HEADER UCS handle has an invalid role or target.
     HeaderUcsReference,
     /// HEADER CMLSTYLE has an invalid or ambiguous MLINESTYLE reference.
-    HeaderCurrentMLineStyleReference
+    HeaderCurrentMLineStyleReference,
+    /// A table record's parent does not match the control listing that record.
+    TableControlOwnerReference
 };
 
 /// Version of the field and enum contract carried by DwgIntegrityDiagnostic.

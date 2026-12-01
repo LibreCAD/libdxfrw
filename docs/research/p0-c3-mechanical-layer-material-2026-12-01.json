@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-01",
+  "plan": "C3.1",
+  "baseCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "supportClaimEffect": "none",
+  "patch": {
+    "path": "c3-ac1024-mechanical-layer-material.patch",
+    "sha256": "dae3217150b36975e82ecfc85d5d54bea8bbcc95ec603fc4497c4b1d74d0ea05"
+  },
+  "scope": "Strict same-version AC1024 mechanical material graph. Preserves the physical material hard pointers from all six source LAYER rows using their complete original LAYER_CONTROL census, CRC-checked captured frames, same-import publications, immutable typed rows, and existing staged DXF table/material provider checks. The synthetic constraint alias remains without a physical material link.",
+  "source": {
+    "url": "https://download.autodesk.com/us/samplefiles/acad/mechanical_example-imperial.dwg",
+    "localSha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+    "authority": "ODA Open Design Specification for .dwg files v5.4.1 sections 20.4.53 and 20.4.54. The technical source distinguishes the LAYER_CONTROL ownership census and the LAYER material handle.",
+    "walk": {
+      "path": "mechanical-layer-wire.py",
+      "sha256": "e59daa8584422e6519c8122f5b30bcfa02be335d7afe1810ef5378c94f4470b0"
+    },
+    "result": {
+      "path": "mechanical-layer-wire.json",
+      "sha256": "f0d84dccef43b0fef06fd507e5157ac5bb58ab298f12809a64e0f2f94920df26"
+    },
+    "method": "GNU LibreDWG 0.14 frame offsets and LAYER_CONTROL membership, pinned realDragonium/dwg-verifier 5a7dc5c6790cd8fece1494c710585019a253dbba independent page checks/decompression, independent handle-stream walk and all six frame CRCs.",
+    "facts": "LAYER_CONTROL 0x2 lists 0x10, 0x1B4, 0x21D, 0x380, 0x381 and 0x415. Every corresponding field is hard pointer role 5, width 1, target 0x98 Global. Center has physical body bits [348,364) for the pointer, CRC E598."
+  },
+  "implementation": "Extend bounded AC1024 raw LAYER observations to at most six control members. Existing canonical small-layer export gates stay in place. Only the selected graph uses all six retained rows, verified provider membership, identity and ownership. Failure in its source proof or material mapping refuses before publication. No public vtable or data layout changes.",
+  "verification": {
+    "build": "Apple Clang 21.0.0 arm64, shared Ninja Release -O0 -DNDEBUG, -Wall -Wextra -pedantic -Werror, LIBDXFRW_BUILD_TESTS=ON, LIBDXFRW_DEDUP_TEST_ADAPTER=ON.",
+    "buildCommand": "cmake --build <candidate-build> --target dwg2dxf libdxfrw_dwg_ac1024_layer_binding_tests libdxfrw_dxf_sparse_material_raw_tests libdxfrw_dxf_staged_image_reference_tests libdxfrw_dxf_compact_material_graph_tests",
+    "ctestCommand": "ctest --test-dir <candidate-build> -R '^libdxfrw_(dwg_ac1024_layer_source_binding|dxf_(sparse_material_raw|staged_image_reference|compact_material_graph))$' --output-on-failure",
+    "ctest": {
+      "path": "final-ctest.log",
+      "sha256": "5324432ffb072f12f6747e24393a2bf7380bec5692786e99427af18cdbe82579"
+    },
+    "testsPassed": [
+      "libdxfrw_dwg_ac1024_layer_source_binding",
+      "libdxfrw_dxf_sparse_material_raw",
+      "libdxfrw_dxf_staged_image_reference",
+      "libdxfrw_dxf_compact_material_graph"
+    ],
+    "reproduce": "python3 tools/research/mutate_ac1024_header_suffix_traced.py mechanical-current-material <exact-source-dwg> --verifier <local-pinned-dwg-verifier> --dwgread <dwgread> --adapter-test <candidate-build>/tests/libdxfrw_dwg_ac1024_layer_binding_tests --baseline-cli <pre-HEADER-fix-build>/dwg2dxf/dwg2dxf --artifacts <new-scratch-directory>",
+    "durableRun": {
+      "path": "durable-regression.log",
+      "sha256": "51710b83c9165ea75d062dd5a519763218bb732b9a3abb937b44e474b0c69d86"
+    },
+    "durableReport": {
+      "path": "durable-report.json",
+      "sha256": "5274dd000ead5b2773430ae1fef76c90685ce76e2cb151a7b59ef5353ebfc42d"
+    },
+    "matrix": "Eight original/nondefault HEADER/retry outputs have all six physical LAYER links in ASCII and Binary. Rejected wrong-kind HEADER source controls, wrong-kind live Center LTYPE target 0x15, and live Center retargeting to valid but different MATERIAL 0x97 preserve the sentinel. The two live target edits are restored and retried on the same adapter and import.",
+    "baseline": "Exact 0c16b6d62 original converter omits all physical LAYER material links. Removing only the six added group-347 tags produces the complete baseline tag stream exactly in both encodings.",
+    "baselineProof": {
+      "path": "output-layer-proof.json",
+      "sha256": "bdd5b507fce1911791f1e938fa757cda99075367584e268246cff59a1692722e"
+    },
+    "baselineScript": {
+      "path": "verify-layer-output.py",
+      "sha256": "a2832821233f62fd40e822f7e15bcbfb5ef0a4a9ed5a7de4aeebb30a0704f1b0"
+    },
+    "legacyControls": [
+      {
+        "path": "suffix-controls/zero.dwg",
+        "sha256": "03b0c02a138937153e6986a1f5b3666b9279bbb44e74ce4767704d4c2d148b72"
+      },
+      {
+        "path": "suffix-controls/xor.dwg",
+        "sha256": "f980f79b14c661460279b7f2bf27685bd0822a3fe3f20b8678f5e5696ca34749"
+      }
+    ],
+    "applyCheck": "git apply --check --index --whitespace=error passed on exact 0c16b6d62."
+  },
+  "limits": [
+    "The original source supplies all six physical Global links. Negative LAYER cases are controlled live-model drift after actual import. Shared compressed literal origins prevented isolating a pointer-only physical derivative with the scratch mutation method.",
+    "The exact qualified mechanical profile and existing providers are the tested scope. Native AutoCAD and LibreCAD reopen, independently authored nondefault LAYER sources, other profiles, shared staged indexing, LINE predicate expansion, and whole-file support remain open.",
+    "The regression uses a supplied exact-hash source. No file retrieval, new repository fixture, release manifests or shared workspace files are part of this patch."
+  ]
+}

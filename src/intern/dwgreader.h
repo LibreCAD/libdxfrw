@@ -32,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -422,9 +423,15 @@ public:
     typename ClaimMap::iterator claimIt = m_claims.end();
     bool insertedHandle = false;
     try {
-      const auto claim = m_claims.try_emplace(handle, m_claims.key_comp());
-      claimIt = claim.first;
-      insertedHandle = claim.second;
+      if (newHandle) {
+        const auto claim = m_claims.emplace(
+            std::piecewise_construct, std::forward_as_tuple(handle),
+            std::forward_as_tuple(m_claims.key_comp()));
+        claimIt = claim.first;
+        insertedHandle = claim.second;
+      } else {
+        claimIt = existing;
+      }
       if (!claimIt->second.insert(owner).second) {
         if (insertedHandle && claimIt->second.empty())
           m_claims.erase(claimIt);
@@ -477,6 +484,17 @@ public:
       return false;
     }
 
+    // Rollback removes this owner's claims for the entire declaration. Check
+    // for pre-existing claims before inserting anything, so a collision or
+    // allocation failure cannot erase claims retained by an earlier call.
+    for (const auto &entry : sortedIndex) {
+      const auto existing = m_claims.find(entry.first);
+      if (existing != m_claims.end() &&
+          existing->second.find(owner) != existing->second.end()) {
+        return false;
+      }
+    }
+
     std::size_t newlyChargedBytes = 0u;
     bool havePrevious = false;
     std::uint32_t previousHandle = DRW::NoHandle;
@@ -509,7 +527,11 @@ public:
       }
 
       try {
-        auto claim = m_claims.try_emplace(handle, m_claims.key_comp());
+        auto claim = newHandle
+            ? m_claims.emplace(std::piecewise_construct,
+                               std::forward_as_tuple(handle),
+                               std::forward_as_tuple(m_claims.key_comp()))
+            : std::make_pair(existing, false);
         try {
           if (!claim.first->second.insert(owner).second) {
             if (claim.second && claim.first->second.empty())

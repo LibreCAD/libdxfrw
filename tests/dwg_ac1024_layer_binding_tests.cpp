@@ -1785,23 +1785,40 @@ static bool checkMechanicalCurrentMaterial(const std::array<const char*, 4>& sou
         dx_iface adapter;
         if (!adapter.enableDxfWideGraphProjection() || !read(adapter, sources[3], wrongKind))
             return false;
-        {
-            std::ofstream file(output, std::ios::binary | std::ios::trunc);
-            file << sentinel;
-            if (!file) return false;
-        }
-        if (write(adapter, wrongKind, output, binary)) {
-            std::cerr << "Wrong-kind mechanical current material was accepted" << suffix << '\n';
-            return false;
-        }
-        {
+        const auto refuses = [&](dx_data& data) {
+            {
+                std::ofstream file(output, std::ios::binary | std::ios::trunc);
+                file << sentinel;
+                if (!file) return false;
+            }
+            if (write(adapter, data, output, binary)) return false;
             std::ifstream file(output, std::ios::binary);
             const std::string saved{std::istreambuf_iterator<char>(file), {}};
-            if (saved != sentinel) return false;
-        }
-        if (!read(adapter, sources[1], corrected) || !write(adapter, corrected, output, binary)) {
-            std::cerr << "Corrected mechanical HEADER retry failed" << suffix << '\n';
+            return saved == sentinel;
+        };
+        if (!refuses(wrongKind) || !read(adapter, sources[1], corrected)
+            || !write(adapter, corrected, output, binary)) {
+            std::cerr << "Mechanical HEADER material refusal or retry failed" << suffix << '\n';
             return false;
+        }
+
+        const auto center = std::find_if(corrected.layers.begin(), corrected.layers.end(),
+            [](const DRW_Layer& layer) { return layer.name == "Center"; });
+        if (center == corrected.layers.end()) return false;
+        const auto sourceHandle = center->materialHandle;
+        const auto sourceText = center->handleMaterialS;
+        for (const auto target : {0x15u, 0x97u}) {
+            center->materialHandle.ref = target;
+            center->materialHandle.ref64 = target;
+            center->handleMaterialS = DRW::toHexStr(target);
+            const bool refused = refuses(corrected);
+            center->materialHandle = sourceHandle;
+            center->handleMaterialS = sourceText;
+            if (!refused || !write(adapter, corrected, output, binary)) {
+                std::cerr << "Mechanical LAYER material refusal or retry failed" << suffix
+                          << " target=" << DRW::toHexStr(target) << '\n';
+                return false;
+            }
         }
     }
     return true;

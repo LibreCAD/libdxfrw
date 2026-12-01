@@ -29231,7 +29231,7 @@ void dx_iface::addDwgAc1024LayerSource(
             || source.m_raw.m_objectSize != source.m_raw.m_rawBytes.size()
             || source.m_sourceOffset != source.m_raw.m_objectOffset
             || source.m_sourceOffsetSpace == DRW_DwgFrameOffsetSpace::Unknown
-            || cData->m_ac1024LayerSources.size() >= kMaxAc1024LayerSourceRecords
+            || cData->m_ac1024LayerSources.size() >= DRW_DwgAc1024LayerSource::kMaxCapturedRecords
             || !cData->m_ac1024LayerSources.emplace(source.m_raw.m_handle, source).second) {
             cData->m_ac1024LayerEvidenceFailed = true;
             cData->m_ac1024LayerSources.clear();
@@ -29661,7 +29661,7 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
                 && data.m_carrier == DRW_DwgFramePublication::Carrier::Typed
                 && proof.handle != 0u && proof.handle != DRW::NoHandle
                 && proof.space != DRW_DwgFrameOffsetSpace::Unknown;
-            if (!proof.valid || cData->m_ac1024LayerPublications.size() >= kMaxAc1024LayerSourceRecords
+            if (!proof.valid || cData->m_ac1024LayerPublications.size() >= DRW_DwgAc1024LayerSource::kMaxCapturedRecords
                 || !cData->m_ac1024LayerPublications.emplace(proof.handle, proof).second) {
                 cData->m_ac1024LayerEvidenceFailed = true;
                 cData->m_ac1024LayerPublications.clear();
@@ -47366,8 +47366,11 @@ bool dx_iface::finalizeDxfHeaderMaterial() const noexcept {
 bool dx_iface::prepareDxfLayerMaterials(DRW::Version version) noexcept {
     auto& state=m_dxfLayerMaterialState;
     if(!cData)return false;
-    if(cData->sourceFormat!=dx_source_format::DXF)return true;
+    const bool mechanical = version == DRW::AC1024 && hasStrictDxfExportLease(cData)
+        && hasQualifiedAc1024MechanicalGlobalTileSources(*cData);
+    if (cData->sourceFormat != dx_source_format::DXF && !mechanical) return true;
     state.owner=cData;state.generation=cData->importGeneration;state.version=cData->sourceVersion;
+    state.format = cData->sourceFormat;
     try {
         state.active=!m_dxfMaterialWriteSources.empty();
         for(const auto& layer:cData->layers) {
@@ -47415,9 +47418,11 @@ bool dx_iface::checkDxfLayerMaterial(const DRW_Layer& layer) const noexcept {
 bool dx_iface::hasUnchangedDxfLayerMaterials() const noexcept {
     const auto& state=m_dxfLayerMaterialState;
     if(!state.owner)return true;
-    if(cData!=state.owner||cData->sourceFormat!=dx_source_format::DXF
+    if(cData!=state.owner||cData->sourceFormat!=state.format
         ||cData->sourceVersion!=state.version||cData->importGeneration!=state.generation
         ||(state.active&&cData->layers.size()!=state.rows.size()))return false;
+    if (state.format == dx_source_format::DWG
+        && !hasCompleteAc1024MechanicalLayerMaterialSource(*cData)) return false;
     std::size_t index=0u;
     for(const auto& layer:cData->layers) {
         if(!checkDxfLayerMaterial(layer)||(state.active&&state.rows[index++].layer!=&layer))return false;
@@ -47470,6 +47475,7 @@ bool dx_iface::inspectDxfLayerMaterials(const dxfRW::DxfTablesWriteView& view) n
                     row.inspected=true;
                 }
                 if(actual.material) {
+                    if (state.format == dx_source_format::DWG && found == emitted.end()) return false;
                     const auto provider=targets.find(actual.material);if(provider==targets.end())return false;
                     state.providers.at(provider->second).observed=true;
                 }
@@ -64440,6 +64446,76 @@ bool dx_iface::hasCompleteAc1024DefaultMaterialSourceEvidence(const dx_data& dat
         }
         return names == std::unordered_set<std::string>{"ByBlock", "ByLayer", "Global"};
     } catch (...) { return false; }
+}
+
+bool dx_iface::hasCompleteAc1024MechanicalLayerMaterialSource(const dx_data& data) const noexcept {
+    constexpr std::size_t expectedLayerCount = 6u;
+    if (data.sourceFormat != dx_source_format::DWG || data.sourceVersion != DRW::AC1024
+        || data.importGeneration == 0u || !data.dwgReadOutcome.operationSucceeded
+        || data.m_ac1024LayerEvidenceFailed || data.m_ac1024LayerGeneration != data.importGeneration
+        || data.layers.size() != expectedLayerCount || data.m_ac1024LayerSources.size() != expectedLayerCount
+        || data.m_ac1024LayerPublications.size() != expectedLayerCount
+        || !hasCurrentDwgLayerControlSourceProof(data)
+        || data.m_dwgLayerControlPublication.m_controlHandles.size() != expectedLayerCount)
+        return false;
+    try {
+        const auto& control = data.m_dwgLayerControlPublication;
+        std::unordered_set<std::string> names;
+        for (const auto& layer : data.layers) {
+            const auto name = layoutSymbolKey(layer.name);
+            if (layer.parentHandle != control.m_handle
+                || name.empty() || !names.insert(name).second
+                || std::count(control.m_controlHandles.begin(), control.m_controlHandles.end(), layer.handle) != 1)
+                return false;
+            const auto source = data.m_ac1024LayerSources.find(layer.handle);
+            const auto publication = data.m_ac1024LayerPublications.find(layer.handle);
+            const auto snapshot = data.m_standardDwgLayerSources.find({data.importGeneration, layer.handle});
+            if (source == data.m_ac1024LayerSources.end()
+                || publication == data.m_ac1024LayerPublications.end()
+                || snapshot == data.m_standardDwgLayerSources.end() || !snapshot->second
+                || !layerSourceEqual(layer, *snapshot->second, DRW::AC1024))
+                return false;
+            const auto& raw = source->second.m_raw;
+            const auto& proof = publication->second;
+            if (!proof.valid || proof.generation != data.importGeneration
+                || proof.handle != layer.handle || proof.offset != source->second.m_sourceOffset
+                || proof.ordinal != source->second.m_sourceMapOrdinal
+                || proof.space != source->second.m_sourceOffsetSpace
+                || raw.m_objectType != 51 || raw.m_version != DRW::AC1024
+                || raw.m_handle != layer.handle || raw.m_parentHandle != layer.parentHandle
+                || raw.m_objectOffset != proof.offset || raw.m_objectSize != raw.m_rawBytes.size()
+                || raw.m_rawBytes.empty() || raw.m_rawBytes.size() > 1024u)
+                return false;
+            // Bind this pointer to the CRC-checked body and the original
+            // parsed field boundary before trusting the normalized DXF value.
+            const auto& spans = snapshot->second->dwgHandleFieldSpans();
+            const auto material = std::find_if(spans.begin(), spans.end(),
+                [](const auto& span) { return span.m_name == "material"; });
+            const auto bits = raw.m_rawBytes.size() * 8u;
+            if (material == spans.end() || !material->m_parseComplete
+                || material->m_version != DRW::AC1024 || material->m_bitSize != 16u
+                || material->m_rawHandleCode != DRW::DwgHardPointer
+                || raw.m_bodyBitSize > bits || material->m_startBit < bits - raw.m_bodyBitSize
+                || material->m_startBit > bits || material->m_bitSize > bits - material->m_startBit)
+                return false;
+            DRW_TextCodec codec;
+            dwgBuffer buffer(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
+            if (!buffer.setPosition(material->m_startBit / 8u)) return false;
+            buffer.setBitPos(static_cast<std::uint8_t>(material->m_startBit % 8u));
+            const auto handle = buffer.getHandle();
+            std::uint32_t target = 0u;
+            bool present = false;
+            if (!buffer.isGood()
+                || buffer.getPosition() * 8u + buffer.getBitPos() != material->m_startBit + material->m_bitSize
+                || handle.rawCode != DRW::DwgHardPointer || handle.size != 1u || !handle.ref
+                || !symbolHandleEqual(handle, layer.materialHandle)
+                || !layer.getDxfMaterialHandle(target, present) || !present || target != handle.ref)
+                return false;
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const noexcept {

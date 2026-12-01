@@ -232,7 +232,8 @@ bool checkDimensionStyleWrites(const std::filesystem::path& file, DRW::Version v
 namespace {
 class ViewUcsAuthor final : public LC3CompatCheck {
 public:
-    explicit ViewUcsAuthor(dwgRW& output) : output(output) {}
+    explicit ViewUcsAuthor(dwgRW& output, bool wide = false)
+        : output(output), wide(wide) {}
     void writeViews() override {
         for (const auto* name : {"CENSUS_VIEW_1", "CENSUS_VIEW_2"}) {
             DRW_View view;
@@ -241,7 +242,9 @@ public:
             view.viewDirectionFromTarget = {0., 0., 1.};
             view.lensLen = 50.;
             view.xrefBlockHandle.code = DRW::DwgHardPointer;
-            view.setDwgCommonObjectState(0, 1, false);
+            if (wide)
+                view.reactorHandles = {0x01000000u};
+            view.setDwgCommonObjectState(wide ? 1 : 0, 1, false);
             registered = output.addView(&view) && registered;
         }
     }
@@ -253,17 +256,22 @@ public:
             ucs.xAxisDirection = {1., 0., 0.};
             ucs.yAxisDirection = {0., 1., 0.};
             ucs.xrefBlockHandle.code = DRW::DwgHardPointer;
-            ucs.setDwgCommonObjectState(0, 1, false);
+            if (wide)
+                ucs.reactorHandles = {0x01000000u};
+            ucs.setDwgCommonObjectState(wide ? 1 : 0, 1, false);
             registered = output.addUCS(&ucs) && registered;
         }
     }
     void writeEntities() override {
         DRW_Line line;
+        if (wide)
+            line.handle = 0x01000000u;
         line.basePoint = {21., 22., 0.};
         line.secPoint = {23., 24., 0.};
         registered = output.writeLine(&line) && registered;
     }
     dwgRW& output;
+    bool wide;
     bool registered{true};
 };
 
@@ -284,19 +292,27 @@ public:
     void addDwgFramePublication(const DRW_DwgFramePublication& frame) override {
         if (frame.m_recordName == "VIEW_CONTROL" || frame.m_recordName == "UCS_CONTROL")
             controls.push_back(frame);
+        if (frame.m_resolvedType == DRW::DwgViewObjectType
+            || frame.m_resolvedType == DRW::DwgUcsObjectType)
+            members.push_back(frame);
     }
-    bool complete() const { return views == 2u && ucss == 2u && lines == 1u && controls.size() == 2u; }
+    bool complete() const {
+        return views == 2u && ucss == 2u && lines == 1u
+            && controls.size() == 2u && members.size() == 4u;
+    }
     unsigned views{0}, ucss{0}, lines{0};
     std::vector<DRW_DwgFramePublication> controls;
+    std::vector<DRW_DwgFramePublication> members;
 };
 
-bool changeSecondControlMemberRole(std::vector<std::uint8_t>& bytes,
-                                   const DRW_DwgFramePublication& control) {
+template <typename Edit>
+bool editAc1024HandleTail(std::vector<std::uint8_t>& bytes,
+                         std::uint64_t offset, const Edit& edit) {
     // The generated AC1024 fixture has one uncompressed OBJECTS page.
     constexpr std::size_t page = 0x240u;
     std::array<std::uint8_t, 32> header{};
     constexpr std::size_t payload = page + header.size();
-    if (bytes.size() < payload || control.m_controlHandles.size() != 2u)
+    if (bytes.size() < payload)
         return false;
     std::copy_n(bytes.data() + page, header.size(), header.begin());
     dwgCompressor::decrypt18Hdr(header.data(), header.size(), page);
@@ -322,18 +338,15 @@ bool changeSecondControlMemberRole(std::vector<std::uint8_t>& bytes,
     auto* data = bytes.data() + payload;
     dwgBuffer objects(data, size);
     DwgObjectFrame frame;
-    if (!frame.readAt(objects, DRW::AC1024, control.m_sourceOffset)
+    if (!frame.readAt(objects, DRW::AC1024, offset)
         || frame.objectDataBitSize() % 8u != 0u)
         return false;
     const auto crcAt = objects.getPosition() - 2u;
     const auto start = crcAt - frame.body().size();
     const auto tail = start + frame.objectDataBitSize() / 8u;
-    if (tail + 6u != crcAt || data[tail] != 0x40u || data[tail + 1u] != 0x30u
-        || data[tail + 2u] != 0x21u || data[tail + 3u] != control.m_controlHandles.front()
-        || data[tail + 4u] != 0x21u || data[tail + 5u] != control.m_controlHandles.back())
+    if (!edit(data + tail, crcAt - tail))
         return false;
-    data[tail + 4u] = 0x41u;
-    const auto crc = objects.crc8(0xC0C1, static_cast<std::int32_t>(control.m_sourceOffset),
+    const auto crc = objects.crc8(0xC0C1, static_cast<std::int32_t>(offset),
                                   static_cast<std::int32_t>(crcAt));
     data[crcAt] = static_cast<std::uint8_t>(crc);
     data[crcAt + 1u] = static_cast<std::uint8_t>(crc >> 8u);
@@ -345,6 +358,18 @@ bool changeSecondControlMemberRole(std::vector<std::uint8_t>& bytes,
     return true;
 }
 
+std::vector<std::uint8_t> readControlDrawing(const std::filesystem::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(input), {}};
+}
+
+bool writeControlDrawing(const std::filesystem::path& path,
+                         const std::vector<std::uint8_t>& bytes) {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return static_cast<bool>(output);
+}
+
 bool checkViewUcsControlRoles(const std::filesystem::path& path) {
     dwgRW writer(path.string().c_str());
     ViewUcsAuthor author(writer);
@@ -354,19 +379,20 @@ bool checkViewUcsControlRoles(const std::filesystem::path& path) {
     ViewUcsReader baseline;
     if (!reader.read(&baseline, false) || !baseline.complete() || !reader.getIntegrityDiagnostics().empty())
         return false;
-    std::vector<std::uint8_t> valid;
-    {
-        std::ifstream input(path, std::ios::binary);
-        valid.assign(std::istreambuf_iterator<char>(input), {});
-    }
-    const auto writeBytes = [&path](const auto& bytes) {
-        std::ofstream output(path, std::ios::binary | std::ios::trunc);
-        output.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        return static_cast<bool>(output);
-    };
+    const auto valid = readControlDrawing(path);
     for (const auto& control : baseline.controls) {
         auto changed = valid;
-        if (!changeSecondControlMemberRole(changed, control) || !writeBytes(changed))
+        const auto changeMemberRole = [&control](std::uint8_t* tail, std::size_t size) {
+            if (control.m_controlHandles.size() != 2u || size != 6u
+                || tail[0] != 0x40u || tail[1] != 0x30u
+                || tail[2] != 0x21u || tail[3] != control.m_controlHandles.front()
+                || tail[4] != 0x21u || tail[5] != control.m_controlHandles.back())
+                return false;
+            tail[4] = 0x41u;
+            return true;
+        };
+        if (!editAc1024HandleTail(changed, control.m_sourceOffset, changeMemberRole)
+            || !writeControlDrawing(path, changed))
             return false;
         ViewUcsReader actual;
         if (!reader.read(&actual, false) || !actual.complete())
@@ -386,12 +412,77 @@ bool checkViewUcsControlRoles(const std::filesystem::path& path) {
             || !row.hasObserved || row.observed != DRW::DwgSoftPointer)
             return false;
         ViewUcsReader corrected;
-        if (!writeBytes(valid) || !reader.read(&corrected, false)
+        if (!writeControlDrawing(path, valid) || !reader.read(&corrected, false)
             || !corrected.complete() || !reader.getIntegrityDiagnostics().empty())
             return false;
     }
     return true;
 }
+
+bool checkViewUcsControlBacklinks(const std::filesystem::path& path, bool wide) {
+    dwgRW writer(path.string().c_str());
+    ViewUcsAuthor author(writer, wide);
+    if (!writer.write(&author, DRW::AC1024, false) || !author.registered)
+        return false;
+    dwgRW reader(path.string().c_str());
+    ViewUcsReader baseline;
+    if (!reader.read(&baseline, false) || !baseline.complete() || !reader.getIntegrityDiagnostics().empty())
+        return false;
+    const auto valid = readControlDrawing(path);
+    for (const auto& member : baseline.members) {
+        const bool view = member.m_resolvedType == DRW::DwgViewObjectType;
+        const auto expected = view ? DRW::DwgViewControlHandle : DRW::DwgUcsControlHandle;
+        const auto other = view ? DRW::DwgUcsControlHandle : DRW::DwgViewControlHandle;
+        for (const std::uint64_t observed : {wide ? (std::uint64_t{1} << 32u) | expected : other,
+                                            wide ? (std::uint64_t{2} << 32u) | expected : 0xB7u}) {
+            auto changed = valid;
+            const auto edit = [wide, expected, observed](std::uint8_t* tail, std::size_t size) {
+                if (size < 2u || tail[0] != 0x41u || tail[1] != expected)
+                    return false;
+                if (!wide) {
+                    tail[1] = static_cast<std::uint8_t>(observed);
+                    return true;
+                }
+                // Trade the four bytes of today's large reactor for the
+                // backlink upper bytes. All other handle fields stay put.
+                if (size < 7u || !std::equal(tail + 2u, tail + 7u,
+                        std::array<std::uint8_t, 5>{{0x44u, 1u, 0u, 0u, 0u}}.begin()))
+                    return false;
+                tail[0] = 0x45u;
+                for (unsigned i = 0u; i < 5u; ++i)
+                    tail[1u + i] = static_cast<std::uint8_t>(observed >> (8u * (4u - i)));
+                tail[6] = 0x40u;
+                return true;
+            };
+            if (!editAc1024HandleTail(changed, member.m_sourceOffset, edit)
+                || !writeControlDrawing(path, changed))
+                return false;
+            ViewUcsReader actual;
+            if (!reader.read(&actual, false) || !actual.complete())
+                return false;
+            const auto rows = reader.getIntegrityDiagnostics();
+            if (rows.size() != 1u)
+                return false;
+            const auto& row = rows.front();
+            if (row.kind != DwgIntegrityCheckKind::TableControlOwnerReference
+                || row.severity != DwgIntegritySeverity::Error
+                || row.phase != DwgIntegrityPhase::SectionParser
+                || row.offsetSpace != DwgIntegrityAddressSpace::DecodedBuffer
+                || row.sectionName != (view ? "VIEW" : "UCS")
+                || !row.hasFileOffset || row.fileOffset != member.m_sourceOffset
+                || !row.hasLogicalHandle || row.logicalHandle != member.m_handle
+                || !row.hasExpected || row.expected != expected
+                || !row.hasObserved || row.observed != observed)
+                return false;
+            ViewUcsReader corrected;
+            if (!writeControlDrawing(path, valid) || !reader.read(&corrected, false)
+                || !corrected.complete() || !reader.getIntegrityDiagnostics().empty())
+                return false;
+        }
+    }
+    return true;
+}
+
 }
 
 int main(){
@@ -418,6 +509,11 @@ int main(){
  if (!checkViewUcsControlRoles(dimensionFile)) {
     std::cerr << "AC1024 VIEW/UCS control roles and retry failed\n";
     return 6;
+ }
+ if (!checkViewUcsControlBacklinks(dimensionFile, false)
+     || !checkViewUcsControlBacklinks(dimensionFile, true)) {
+    std::cerr << "AC1024 VIEW/UCS control backlinks and retry failed\n";
+    return 7;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

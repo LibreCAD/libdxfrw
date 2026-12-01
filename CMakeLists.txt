@@ -1939,6 +1939,10 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_dwg_r2007_section_map_page_extent PROPERTIES
         LABELS "fast;dwg;section-map;generated;AC1021"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_dwg_polyline_staging_growth
+        COMMAND libdxfrw_dwg_reader_matrix_tests --polyline-staging-growth)
+    set_tests_properties(libdxfrw_dwg_polyline_staging_growth PROPERTIES
+        LABELS "fast;dwg;polyline;generated;transaction" TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_insert_staging_index
         COMMAND libdxfrw_dwg_reader_matrix_tests --insert-staging-index)
     set_tests_properties(libdxfrw_dwg_insert_staging_index PROPERTIES

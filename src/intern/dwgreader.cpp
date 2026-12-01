@@ -8984,6 +8984,31 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
+    if (version == DRW::AC1024
+        && (descriptor.recordType == DRW::DwgViewObjectType
+            || descriptor.recordType == DRW::DwgUcsObjectType)) {
+      // ODA §§20.1, 20.4.60 and 20.4.62 place the control backlink first
+      // in the handle stream. The typed parser checks its role but
+      // retains only the low word of the target. Compare the wire value
+      // to the control whose membership selected this record.
+      const bool view = descriptor.recordType == DRW::DwgViewObjectType;
+      const auto expectedControl = view ? hdr.viewCtrl : hdr.ucsCtrl;
+      const auto handleStart = frame.objectDataBitSize();
+      if (!typeBuffer.setPosition(handleStart >> 3u))
+        return false;
+      typeBuffer.setBitPos(static_cast<std::uint8_t>(handleStart & 7u));
+      dwgHandle backlink;
+      if (!readDwgHandleChecked(typeBuffer, object.handle, false, backlink))
+        return false;
+      if (backlink.ref64 != expectedControl) {
+        recordIntegrityDiagnostic(
+            DwgIntegritySeverity::Error, offsetSpace,
+            DwgIntegrityPhase::SectionParser,
+            DwgIntegrityCheckKind::TableControlOwnerReference, secEnum::OBJECTS,
+            -1, view ? "VIEW" : "UCS", 0u, false, object.loc, true,
+            object.handle, true, expectedControl, backlink.ref64, true);
+      }
+    }
     const bool legacyLtypeSelected = (version == DRW::AC1012 || version == DRW::AC1014)
         && m_verifiedTableCandidateSink != nullptr
         && m_verifiedTableCandidateSink->wantsVerifiedLegacyLTypeResource()
@@ -9388,11 +9413,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           }
           // Keep this evidence optional and bounded. It does not change the
           // ordinary table callback or qualify output for other layer sets.
-          if (version == DRW::AC1024
-              && !ac1024LayerEvidenceInvalid) {
+          if (version == DRW::AC1024 && !ac1024LayerEvidenceInvalid
+              && layControl.handlesList.size() <= DRW_DwgAc1024LayerSource::kMaxCapturedRecords) {
             bool& seen = la->name == "0" ? ac1024LayerZeroSeen
                 : (la->name == "Defpoints" ? ac1024DefpointsSeen : ac1024OtherLayerSeen);
-            if (seen) {
+            const bool smallDefaultSet = layControl.handlesList.size() <= 3u;
+            if (smallDefaultSet && seen) {
               ac1024LayerEvidenceInvalid = true;
               m_ac1024LayerSources.clear();
             } else {

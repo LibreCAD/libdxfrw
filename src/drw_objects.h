@@ -770,6 +770,7 @@ struct DRW_DwgAc1027LayerSource {
 //! Optional CRC-validated AC1024 LAYER source frame and object-map identity.
 //! The receipt is evidence only; it does not by itself qualify DXF output.
 struct DRW_DwgAc1024LayerSource {
+  static constexpr std::size_t kMaxCapturedRecords = 6u;
   DRW_UnsupportedObject m_raw;
   std::uint32_t m_sourceOffset{0u};
   std::uint64_t m_sourceMapOrdinal{0u};

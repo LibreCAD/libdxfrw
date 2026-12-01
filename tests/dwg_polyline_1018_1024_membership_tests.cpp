@@ -7,6 +7,8 @@
 #include "intern/dwgwriter32.h"
 #include "intern/dwgwriter24.h"
 #include "lc3_compat_check.cpp"
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -170,42 +172,70 @@ public:
         if (explicitModel) poly.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         const auto originalParent = poly.parentHandle;
         poly.flags = otherPolylineFlags ? otherPolylineFlags : (is3d ? 8 : 0);
-        DRW_Vertex a, b;
-        a.basePoint = {1., 2., is3d ? 3. : 0.};
-        b.basePoint = {4., 5., is3d ? 6. : 0.};
-        if (is3d) a.flags = b.flags = 32;
-        poly.addVertex(a); poly.addVertex(b);
+        if (otherPolylineFlags == 16 || otherPolylineFlags == 64) {
+            const bool mesh = otherPolylineFlags == 16;
+            poly.vertexcount = mesh ? 2 : 3;
+            poly.facecount = mesh ? 2 : 1;
+            const std::array<DRW_Coord, 4> corners{{
+                {0., 0., 0.}, {1., 0., 0.}, {1., 1., 0.}, {0., 1., 0.}}};
+            for (std::size_t i = 0; i < corners.size(); ++i) {
+                DRW_Vertex vertex;
+                if (!mesh && i == 3u) {
+                    vertex.flags = 128;
+                    vertex.vindex1 = 1;
+                    vertex.vindex2 = 2;
+                    vertex.vindex3 = 3;
+                } else {
+                    vertex.flags = mesh ? 64 : (64 | 128);
+                    vertex.basePoint = corners[i];
+                }
+                poly.addVertex(vertex);
+            }
+        } else {
+            DRW_Vertex a, b;
+            a.basePoint = {1., 2., is3d ? 3. : 0.};
+            b.basePoint = {4., 5., is3d ? 6. : 0.};
+            if (is3d) a.flags = b.flags = 32;
+            poly.addVertex(a); poly.addVertex(b);
+        }
+        const auto compoundFrames = poly.vertlist.size() + 2u;
+        const auto childHandlesReset = [&poly]() {
+            return std::all_of(poly.vertlist.begin(), poly.vertlist.end(), [](const auto& vertex) {
+                return vertex->handle == 0u;
+            });
+        };
         facade.m_failNextCompoundSeqEndForTest = true;
         if (facade.writePolyline(&poly) || observed->m_buf.size() != beforeBytes
             || observed->m_objectMap.size() != beforeMap
             || blockEntities != beforeEntities
-            || poly.handle != 0u || poly.vertlist[0]->handle != 0u
-            || poly.vertlist[1]->handle != 0u
+            || poly.handle != 0u || !childHandlesReset()
             || poly.parentHandle != originalParent
             || observed->m_ac1021PolylineChildPermit != nullptr)
             return false;
         if (!facade.writePolyline(&poly)) return false;
         const auto& owned = blockEntities;
         const std::size_t expected = (version == DRW::AC1018 || version == DRW::AC1024 || version == DRW::AC1021)
-            && otherPolylineFlags == 0 ? 2u : 5u;
+            && otherPolylineFlags == 0 ? 2u : compoundFrames + 1u;
         if (owned.size() != expected || owned[0] != line.handle
-            || owned[1] != poly.handle || observed->m_objectMap.size() != beforeMap + 4u
+            || owned[1] != poly.handle || observed->m_objectMap.size() != beforeMap + compoundFrames
             || observed->m_ac1021PolylineChildPermit != nullptr)
             return false;
         DRW::DwgCompoundEntityWriteReceipt receipt;
         if (!facade.getLastDwgCompoundEntityWriteReceipt(receipt)
-            || !receipt.valid || receipt.frames.size() != 4u
+            || !receipt.valid || receipt.frames.size() != compoundFrames
             || receipt.frames[0].frame.objectHandle != poly.handle
-            || receipt.frames[1].frame.objectHandle != poly.vertlist[0]->handle
-            || receipt.frames[2].frame.objectHandle != poly.vertlist[1]->handle
-            || receipt.frames[3].role != DRW::DwgCompoundEntityFrameRole::SeqEnd)
+            || receipt.frames.back().role != DRW::DwgCompoundEntityFrameRole::SeqEnd)
             return false;
+        for (std::size_t i = 0; i < poly.vertlist.size(); ++i) {
+            if (receipt.frames[i + 1u].frame.objectHandle != poly.vertlist[i]->handle)
+                return false;
+        }
         if (!facade.rollbackLastDwgObjectWrite()
             || observed->m_buf.size() != beforeBytes
             || observed->m_objectMap.size() != beforeMap
             || blockEntities != beforeEntities
-            || poly.handle != 0u || poly.vertlist[0]->handle != 0u
-            || poly.vertlist[1]->handle != 0u || poly.parentHandle != originalParent)
+            || poly.handle != 0u || !childHandlesReset()
+            || poly.parentHandle != originalParent)
             return false;
         if (!facade.writePolyline(&poly)) return false;
         return blockEntities.size() == expected;

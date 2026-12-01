@@ -263,9 +263,21 @@ def check_mechanical_peer(paths, decoder):
             and objects[0x97]['object'] == 'MATERIAL' and objects[0x97]['name'] == 'ByBlock'
             and objects[0x15]['object'] == 'LTYPE', 'unexpected reference target kinds')
 
+    materials = {}
+    for row in objects.values():
+        if row.get('object') != 'LAYER':
+            continue
+        role, width, target, absolute = row['material']
+        require(role == 5 and width == 1 and target == absolute == 0x98
+                and row['name'] not in materials, 'unexpected physical LAYER material')
+        materials[row['name']] = objects[target]['name']
+    require(len(materials) == 6, 'unexpected mechanical LAYER census')
+    return materials
 
-def check_mechanical_dxf(directory, ezdxf):
+
+def check_mechanical_dxf(directory, ezdxf, layer_materials):
     from io import StringIO
+    from ezdxf.lldxf.tags import group_tags
     from ezdxf.lldxf.tagger import ascii_tags_loader, binary_tags_loader
 
     expected = {'original': None, 'global': 'Global', 'byblock': 'ByBlock', 'retry': 'Global'}
@@ -283,21 +295,40 @@ def check_mechanical_dxf(directory, ezdxf):
                           if tag == (9, '$CMATERIAL')]
             doc = ezdxf.readfile(path)
             dictionary = doc.rootdict['ACAD_MATERIAL']
-            target = None
-            if name:
-                material = dictionary[name]
-                target = material.dxf.handle
-                require(material.dxftype() == 'MATERIAL' and material.dxf.name == name
+            def material_handle(material_name):
+                material = dictionary[material_name]
+                require(material.dxftype() == 'MATERIAL' and material.dxf.name == material_name
                         and material.dxf.owner == dictionary.dxf.handle
                         and material.get_reactors() == [dictionary.dxf.handle],
                         f'{path.name}: material membership, owner or reactor mismatch')
+                return material.dxf.handle
+
+            target = material_handle(name) if name else None
             require(doc.dxfversion == 'AC1024'
                     and dictionary.dxf.owner == doc.rootdict.dxf.handle
                     and references == ([(347, target)] if target else [])
                     and doc.header.get('$CMATERIAL') == target,
                     f'{path.name}: HEADER material reference mismatch')
+            layer_targets = {}
+            synthetic_seen = False
+            for record in group_tags(iter(tags)):
+                if record[0] != (0, 'LAYER'):
+                    continue
+                layer = next(value for code, value in record if code == 2)
+                links = [tag for tag in record if tag[0] == 347]
+                if layer not in layer_materials:
+                    require(layer == '*ADSK_CONSTRAINTS' and not synthetic_seen and not links,
+                            f'{path.name}: unexpected LAYER row or material')
+                    synthetic_seen = True
+                    continue
+                layer_target = material_handle(layer_materials[layer])
+                require(layer not in layer_targets and links == [(347, layer_target)],
+                        f'{path.name}: wrong or duplicate physical LAYER material for {layer}')
+                layer_targets[layer] = layer_target
+            require(layer_targets.keys() == layer_materials.keys(),
+                    f'{path.name}: incomplete original LAYER material census')
             result.append({'case': label, 'encoding': encoding, 'material': name,
-                           'target': target, 'sha256': sha(data)})
+                           'target': target, 'layerMaterials': layer_targets, 'sha256': sha(data)})
     return result
 
 
@@ -338,18 +369,19 @@ def mechanical_main(argv):
     try:
         def run_check(directory):
             paths = mechanical_variants(args.source.resolve(strict=True), args.verifier, directory)
-            check_mechanical_peer(paths, args.dwgread.resolve(strict=True))
+            layers = check_mechanical_peer(paths, args.dwgread.resolve(strict=True))
             if args.baseline_cli:
                 check_mechanical_baseline(args.baseline_cli.resolve(strict=True), paths, directory)
             subprocess.run([args.adapter_test.resolve(strict=True), '--mechanical-current-material',
                             *paths.values(), directory], check=True, stdout=sys.stderr, timeout=90)
-            outputs = check_mechanical_dxf(directory, ezdxf)
+            outputs = check_mechanical_dxf(directory, ezdxf, layers)
             print(json.dumps({
                 'sourceSha256': MECHANICAL_SOURCE_SHA256,
                 'derivativeSha256': {name: sha(paths[name].read_bytes()) for name in MECHANICAL_TARGETS},
                 'baselineLossReproduced': bool(args.baseline_cli),
                 'wrongKindPreservedDestination': True,
                 'sameAdapterRetrySucceeded': True,
+                'changedLayerRefusedAndRetried': True,
                 'outputs': outputs,
             }, indent=2))
 

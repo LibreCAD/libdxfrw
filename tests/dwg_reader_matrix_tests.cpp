@@ -1990,6 +1990,34 @@ void testBoundedPolylineStagingGrowth(TestContext& t) {
                  duplicateClaims.validateAccounting(),
              "POLYLINE reverse claims count one parent once despite duplicate declaration slots");
 
+    // A failed addition must not remove an owner's earlier claim, including
+    // when that collision appears after handles that were previously absent.
+    dwgReaderDetail::PolylineDeclaredClaimIndex<> retainedClaims;
+    std::size_t retainedCharge = 0u;
+    const bool seededRetainedClaim = retainedClaims.addOwner(
+        101u, 30u, 0u, dwgSafety::MaxPolylineStagingBytes, retainedCharge);
+    const auto retainedBytes = retainedClaims.bytes();
+    const std::vector<std::pair<std::uint32_t, std::size_t>> collidingIndex{
+        {10u, 0u}, {20u, 1u}, {30u, 2u}};
+    std::size_t refusedCharge = 77u;
+    const bool collisionRefused = !retainedClaims.addParent(
+        101u, collidingIndex, 0u, dwgSafety::MaxPolylineStagingBytes,
+        refusedCharge);
+    std::size_t retryCharge = 0u;
+    const bool independentRetry = retainedClaims.addParent(
+        102u, collidingIndex, 0u, dwgSafety::MaxPolylineStagingBytes,
+        retryCharge);
+    t.expect(seededRetainedClaim && collisionRefused && refusedCharge == 77u &&
+                 retainedBytes == retainedCharge && independentRetry &&
+                 retainedClaims.containsParent(101u, 30u) &&
+                 !retainedClaims.containsParent(101u, 10u) &&
+                 !retainedClaims.containsParent(101u, 20u) &&
+                 retainedClaims.containsParent(102u, 10u) &&
+                 retainedClaims.containsParent(102u, 20u) &&
+                 retainedClaims.containsParent(102u, 30u) &&
+                 retainedClaims.validateAccounting(),
+             "POLYLINE reverse-claim collision preserves earlier ownership and permits an independent retry");
+
     std::size_t orphanComparisons = 0u;
     dwgReaderDetail::PolylineDeclaredClaimIndex<CountingHandleLess>
         orphanClaims(CountingHandleLess{&orphanComparisons});

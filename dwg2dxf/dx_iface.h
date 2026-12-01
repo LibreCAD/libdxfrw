@@ -1972,6 +1972,7 @@ public:
     bool validateAc1027HeaderMaterial(std::uint32_t&) const noexcept;
     bool validateAc1024HeaderMaterial(std::uint32_t&) const noexcept;
     bool hasCompleteAc1024LayerSourceEvidence(const dx_data&) const noexcept;
+    bool hasCompleteAc1024MechanicalLayerMaterialSource(const dx_data&) const noexcept;
     bool hasCompleteAc1024DefaultMaterialSourceEvidence(const dx_data&) const noexcept;
     bool usesAc1024DefaultLayersProfile() const noexcept;
     bool validateAc1024DefaultLayer(const DRW_Layer&, std::uint32_t&) const noexcept;
@@ -2008,7 +2009,7 @@ public:
                                  "*LayerNameForDynamicConstraint")
                     || hasCanonicalConstraintLayer)
                     return true;
-                const auto prepareAlias = [](DRW_Layer& alias) {
+                const auto prepareAlias = [this](DRW_Layer& alias) {
                     alias.name = "*ADSK_CONSTRAINTS";
                     alias.handle = 0u;
                     alias.parentHandle = 0u;
@@ -2018,6 +2019,10 @@ public:
                     for (DRW_Variant* value : alias.extData)
                         delete value;
                     alias.extData.clear();
+                    if (m_dxfLayerMaterialState.format == dx_source_format::DWG) {
+                        alias.handleMaterialS.clear();
+                        alias.materialHandle = {};
+                    }
                 };
                 if (auto* bound = dynamic_cast<DRW_Ac1027BoundLayer*>(&layer)) {
                     DRW_Ac1027BoundLayer alias(*bound, bound->sourcePlotStyle);
@@ -2059,7 +2064,8 @@ public:
                 if (!writeLayerAndConstraintAlias(projection)) return;
                 continue;
             }
-            if (cData->sourceFormat != dx_source_format::DXF
+            if (m_dxfLayerMaterialState.format != dx_source_format::DWG
+                && cData->sourceFormat != dx_source_format::DXF
                 && (!layer.handleMaterialS.empty() || layer.materialHandle.ref
                     || layer.materialHandle.ref64)) {
                 // The legacy DWG/Unknown facade projection omits this
@@ -4861,6 +4867,7 @@ private:
         std::unordered_map<std::uint32_t,Provider> providers;
         const dx_data* owner{nullptr};
         std::uint64_t generation{0};
+        dx_source_format format{dx_source_format::Unknown};
         DRW::Version version{DRW::UNKNOWNV};
         std::size_t bytes{0}, byteLimit{64u*1024u*1024u}, recordLimit{100000u};
         bool active{false}, inspected{false};
@@ -4877,6 +4884,7 @@ private:
             decltype(rows){}.swap(rows); decltype(layers){}.swap(layers);
             decltype(providers){}.swap(providers);
             owner=nullptr; generation=0u; version=DRW::UNKNOWNV;
+            format=dx_source_format::Unknown;
             bytes=0u; active=false; inspected=false; plotActive=false; plotObjectsInspected=false; plotTarget=plotOwner=0u;
             legacyPlotCrossVersion=legacyTablesInspected=legacyObjectsInspected=false;
             legacyMultipleNullLayers=false;
