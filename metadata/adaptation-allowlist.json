@@ -639,6 +639,14 @@
       "mode": "100644",
       "path": "src/intern/dxflayout.h",
       "sha256": "625f2f46b1f7749f205fc977d094ab4985c8673e2521e8618dafbd723b4dff8d"
+    },
+    {
+      "blob": "b9a621c2e7fc61a87f7a1c7d03428bba44e9d6bf",
+      "evidence": "docs/research/p0-c0-dimension-migration-source-review-2026-12-01.json",
+      "family": "Legacy dimension-variable migration",
+      "mode": "100644",
+      "path": "src/intern/drw_dimvar_migration.h",
+      "sha256": "8c9f6d0ef2d716fcc75e11149d6002b9e972324f63317ccff01f4115b5661350"
     }
   ]
 }
