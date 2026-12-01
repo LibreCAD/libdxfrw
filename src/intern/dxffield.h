@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <array>
 #include <limits>
-#include <string_view>
 
 // Shared production FIELD grammar. Common application/XDATA capture stays
 // with the caller; neither transport, expression evaluation nor DWG layout is
@@ -19,6 +18,11 @@ namespace dxfField {
 enum class ReferenceKind {None, ChildField, Object, CadValueObject};
 
 using dxfValue::appendHexChunk;
+
+template<class Text> bool needsMTextEncodingResolution(const Text& raw,bool binary) {
+    return (!binary && raw.find('^')<raw.size()) || raw.find('\\')<raw.size()
+        || std::any_of(raw.begin(),raw.end(),[](unsigned char c){return c>=0x80u;});
+}
 
 class Decoder {
     DRW_Field& field;
@@ -91,9 +95,7 @@ class Decoder {
         // multibyte text before a later _text evaluator identifies its role.
         if(evaluatorFields==0u) {
             const auto raw=reader->getStringView();
-            if((!reader->isBinary() && raw.find('^')!=std::string_view::npos)
-                || raw.find('\\')!=std::string_view::npos
-                || std::any_of(raw.begin(),raw.end(),[](unsigned char c){return c>=0x80u;}))
+            if(needsMTextEncodingResolution(raw,reader->isBinary()))
                 unresolvedMTextEncoding=true;
         }
         return evaluatorFields==1u && field.m_evaluatorId=="_text"
@@ -148,7 +150,7 @@ class Decoder {
         std::string().swap(pending.raw);pending.lease.reset();pending.open=false;
         return true;
     }
-    bool appendBinary(std::string_view text) {
+    template<class Text> bool appendBinary(const Text& text) {
         if((text.size()&1u)!=0u)return false;
         DxfReadRetainedLeaseCheckpoint checkpoint(field.m_dxfRetainedStringLease);
         if(!admit(text.size()/2u)||!appendHexChunk(text,activeValue->m_rawData))return false;
