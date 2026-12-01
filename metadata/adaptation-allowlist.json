@@ -623,6 +623,14 @@
       "mode": "100644",
       "path": "src/intern/drw_cptable_iso8859_4.h",
       "sha256": "f766bf321345437b4a1cf0e673fe8c421585656392809bf230f2b424637629bc"
+    },
+    {
+      "blob": "f17fdb5ce4a300e05ea0ab2760ed895ff0c6c975",
+      "evidence": "docs/research/p0-c0-view-ucs-source-review-2026-12-01.json",
+      "family": "DXF VIEW and UCS production tuple decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfviewucs.h",
+      "sha256": "4488660c2f658d30dd544309a0c354ae0df2df580ac74376d82e709e7ca29fae"
     }
   ]
 }

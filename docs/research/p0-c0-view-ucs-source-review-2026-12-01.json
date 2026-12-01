@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "3ac73e0854aabf576a05754fa339a3f0b1d33090",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF VIEW and UCS production tuple decoder",
+  "scope": "Compare the standalone private VIEW/UCS production and replay decoder to the pinned bundled source, with a locally generated UCS tuple comparison. This classifies a source-file delta and does not qualify whole-file interoperability or native CAD behavior.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledObjectParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "bundledDxfReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "The pinned bundled VIEW and UCS table readers call each record model parseCode directly and publish pending typed records on ENDTAB after validation. The standalone table readers use this shared decoder, which forwards VIEW fields and additionally assembles ordered UCS option tuples before validating and publishing the table.",
+      "In the bundled UCS parser groups 71 and 79 both overwrite orthoType; groups 13, 23 and 33 overwrite the individual components of one orthoOrigin. It does not assemble the repeated DXF 71/13/23/33 groups into orthographicOptions.",
+      "The standalone UCS decoder separates group 79 scalar state from repeated group 71 options, requiring an option selector from 1 through 6 and exactly one of each coordinate component before accepting that option. The first completed option supplies the compatibility orthoOrigin while the ordered option vector retains every admitted tuple."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfviewucs.h",
+      "candidateBlob": "f17fdb5ce4a300e05ea0ab2760ed895ff0c6c975",
+      "candidateMode": "100644",
+      "candidateSha256": "4488660c2f658d30dd544309a0c354ae0df2df580ac74376d82e709e7ca29fae",
+      "lockedTargetBlob": null,
+      "classification": "private shared VIEW/UCS DXF body decoder and model observation helper",
+      "facts": [
+        "The helper forwards VIEW fields to its model parser and validates at finish. It also observes pending XDATA cursor state and compares selected modeled VIEW/UCS values for the separate source/replay path; a matching model alone does not establish complete source or output qualification.",
+        "On one authored AC1027 ASCII DXF, both codecs read successfully and published one UCS. Bundled callback: orthoType 2, orthoOrigin (-4,5.5,6.25), zero retained options. Standalone callback: orthoType 0, orthoOrigin (1.25,2.5,3.75), options (5,(1.25,2.5,3.75)) and (2,(-4,5.5,6.25)).",
+        "Deleting the second option's group 33 from that source caused the bundled reader to publish a mixed coordinate (-4,5.5,3.75); standalone reported read failure and delivered no UCS callback."
+      ],
+      "open": [
+        "This is a generated two-option ASCII source and one incomplete-coordinate mutation, not an independently produced drawing, an exhaustive VIEW/UCS grammar, binary source comparison, target graph closure or native CAD display/edit qualification."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceRecipe": "UTF-8/ASCII DXF text embedded below; incomplete control deletes the final pair 33/6.25. Neither drawing is committed.",
+    "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nUCS\n5\n30\n100\nAcDbSymbolTable\n70\n1\n0\nUCS\n5\n71\n330\n30\n100\nAcDbSymbolTableRecord\n100\nAcDbUCSTableRecord\n2\nORTHO\n70\n0\n10\n0\n20\n0\n30\n0\n11\n1\n21\n0\n31\n0\n12\n0\n22\n1\n32\n0\n79\n0\n71\n5\n13\n1.25\n23\n2.5\n33\n3.75\n71\n2\n13\n-4\n23\n5.5\n33\n6.25\n0\nENDTAB\n0\nENDSEC\n0\nEOF\n",
+    "sourceSha256": "d12c80381c55cdd9f051af1d0bc13fbc50711880ca4ead365855514d72d505aa",
+    "incompleteSourceSha256": "a60be63258c12ac11016259b863a23ac86eb71ddaa8ed51fb7c489b78bb4ac45",
+    "independentTagCheck": "ezdxf 1.4.5 ascii_tags_loader independently observed group sequence 79=0, 71=5 and 13/23/33=(1.25,2.5,3.75), then 71=2 and 13/23/33=(-4,5.5,6.25). It also confirmed the mutated file omits the last 33. This is a physical tag check, not a semantic native consumer test.",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\nstruct Probe : NoOpAdapter {\n int calls=0;DRW_UCS value;\n void addDimArc(const DRW_DimArc*) override {}\n void addUCS(const DRW_UCS& u) override {++calls;value=u;}\n};\nint main(int argc,char** argv){\n if(argc!=2)return 2;Probe p;dxfRW reader(argv[1]);bool ok=reader.read(&p,false);\n std::cout<<\"read=\"<<ok<<\" error=\"<<static_cast<int>(reader.getError())<<\" calls=\"<<p.calls;\n if(p.calls){std::cout<<\" name=\"<<p.value.name<<\" scalar=\"<<p.value.orthoType<<\" first=\"<<p.value.orthoOrigin.x<<\",\"<<p.value.orthoOrigin.y<<\",\"<<p.value.orthoOrigin.z<<\" options=\"<<p.value.orthographicOptions.size();\n  for(const auto& o:p.value.orthographicOptions)std::cout<<\" [\"<<o.type<<\":\"<<o.point.x<<\",\"<<o.point.y<<\",\"<<o.point.z<<\"]\";}\n std::cout<<'\\n';\n}\n",
+    "probeSourceSha256": "d8a78be3bda0eda95331b71722861de815100f6d8cf9075055ed35a23d4e6b20",
+    "probeNoOpAdapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "probeNoOpAdapterSha256": "e0051594f2b3a9c52336965771fd7e2191104fdfc7e6fc04ea96d85711ef00ee",
+    "bundledValidLogSha256": "de94ee885f011dfd62272124d27ca9a4afac48d21c7af33cbd77ff8939e251ad",
+    "candidateValidLogSha256": "4a3909292e99928cd099f1dba193b059b4829572797324d3a96bbad2a044db04",
+    "bundledIncompleteLogSha256": "204a7dbda8e388eddd1564b6cc265f47b3e700bc897ba31df0c2f364296e3ce8",
+    "candidateIncompleteLogSha256": "ae6e8c4568df3a14c3501a9173f5f0d4a7886e6e3d9795a8d59a98c31a462aeb",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "de55feef3e4ea2519ffc6d52c6aff25b71dc83cb3a8c72efa1ccbaa097003ee8",
+    "buildScope": "Candidate static build based on f5bf79c3e; the VIEW/UCS helper and relevant libdxfrw.cpp and drw_objects.cpp are unchanged at 3ac73e085. Its test tree includes the separate render-preset fixture repair; no claim is made that every build input matches 3ac.",
+    "focused": "libdxfrw_view_ucs_original_sources and libdxfrw_ucs_table_allocation both passed; these include generated source/replay and allocation rollback/retry controls.",
+    "focusedLogSha256": "bb78d36929683a2d694564e64deb992969ebaaabcf1ffe7d07f4bec7360d6813"
+  },
+  "relatedEvidence": [
+    "docs/research/ucs-orthographic-options-fast-slice-2026-10-17.json",
+    "docs/research/deeper-broader-ucs-orthographic-peer-review-2026-10-17.json",
+    "docs/research/p6-dxf-ucs-table-allocation-rollback-retry-2026-11-13.json"
+  ],
+  "supportClaimEffect": "No whole-drawing, native VIEW/UCS or consumer profile is promoted."
+}
