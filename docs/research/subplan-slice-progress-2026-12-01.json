@@ -3254,6 +3254,39 @@
         "readiness": "conditional",
         "dependsOn": "The existing C++14 hexadecimal/decimal helpers, relevant caller policies and exact focused tests for each selected family.",
         "acceptance": "Replace remaining applicable private numeric call sites family by family with behavior-preserving C++14-compatible mechanics, with differential and focused controls; explicitly retain any policy-specific callers that do not match. The residual remains open until all applicable calls are dispositioned.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next exact caller or cohesive family plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.2.remaining-after-dwg-value-callback.s02.remaining.block-record",
+          "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining"
+        ],
+        "readinessReason": "Retired into a selected BLOCK_RECORD parser and remaining numeric-call-site residual."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.block-record",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Replace the selected legacy BLOCK_RECORD handle parser with C++14-compatible shared hexadecimal mechanics",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "dwg2dxf/dx_legacy_block_record_source_profile.h, src/intern/dxf_hex.h and the selected legacy BLOCK_RECORD source-profile controls.",
+        "acceptance": "Replace only the named private BLOCK_RECORD handle conversion with the existing C++14-compatible helper, preserving its 16-character limit, full-token requirement, 32-bit range and unchanged output on failure. Compare old/new return and output over boundary and malformed tokens, run focused source-profile controls and applicable sanitizers, and record durable evidence. The string_view interface and full C++14/ABI remain open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the selected BLOCK_RECORD parser; all other numeric conversions remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The selected header, shared hexadecimal helper and legacy BLOCK_RECORD controls are available."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Replace remaining private numeric parser and formatter calls outside the selected legacy identity and BLOCK_RECORD parsers",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "The existing C++14 hexadecimal/decimal helpers, relevant caller policies and exact focused tests for each selected family.",
+        "acceptance": "Replace remaining applicable private numeric call sites family by family with behavior-preserving C++14-compatible mechanics, with differential and focused controls; explicitly retain any policy-specific callers that do not match. The residual remains open until all applicable calls are dispositioned.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -5227,6 +5260,25 @@
       "newActiveTotal": 210,
       "oldCompletedTotal": 15,
       "newCompletedTotal": 15,
+      "evidence": [
+        "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate one independently testable legacy BLOCK_RECORD numeric parser from the remaining call sites.",
+      "retiredIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining"
+      ],
+      "replacementIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining.block-record",
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining"
+      ],
+      "oldActiveTotal": 210,
+      "newActiveTotal": 211,
+      "oldCompletedTotal": 16,
+      "newCompletedTotal": 16,
       "evidence": [
         "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
       ]
