@@ -128,8 +128,45 @@ public:
         if (!reject(changed)) return false;
         report=coverage; for (auto& row : report.m_entries) if (row.m_handle==38u) {row.m_sourceOffset++;break;}
         if (!reject(changed)) return false;
+        // An unrelated frame cannot share either selected source-map ordinal
+        // or decoded-buffer offset: the selected identity would be ambiguous.
+        for (unsigned mutation = 0u; mutation < 4u; ++mutation) {
+            report = coverage;
+            bool changedOther = false;
+            for (auto& row : report.m_entries) {
+                if (row.m_handle == selectedEvidence.edge.control ||
+                    row.m_handle == selectedEvidence.edge.member) continue;
+                if (mutation == 0u) row.m_sourceMapOrdinal = selectedEvidence.controlOrdinal;
+                if (mutation == 1u) row.m_sourceMapOrdinal = selectedEvidence.memberOrdinal;
+                if (mutation == 2u) row.m_sourceOffset = selectedEvidence.controlOffset;
+                if (mutation == 3u) row.m_sourceOffset = selectedEvidence.memberOffset;
+                row.m_sourceOffsetSpace = selectedEvidence.offsetSpace;
+                changedOther = true;
+                break;
+            }
+            changed = input; changed.coverage = &report;
+            if (!changedOther || !reject(changed)) return false;
+        }
         report=coverage; report.m_entries.front().m_publicationCount=0u;
         if (!reject(changed)) return false;
+        // Census order is not semantically significant.
+        report = coverage;
+        std::reverse(report.m_entries.begin(), report.m_entries.end());
+        changed = input; changed.coverage = &report;
+        if (!inspectCensus(changed, proof) || proof.generation != generation) return false;
+        // Equal numeric offsets in distinct coordinate spaces do not alias.
+        report = coverage;
+        bool changedSpace = false;
+        for (auto& row : report.m_entries) {
+            if (row.m_handle == selectedEvidence.edge.control ||
+                row.m_handle == selectedEvidence.edge.member) continue;
+            row.m_sourceOffset = selectedEvidence.controlOffset;
+            row.m_sourceOffsetSpace = DRW_DwgFrameOffsetSpace::PhysicalFile;
+            changedSpace = true;
+            break;
+        }
+        changed = input; changed.coverage = &report;
+        if (!changedSpace || !inspectCensus(changed, proof) || proof.generation != generation) return false;
         auto controlCopy=*control; controlCopy.m_controlHandles[0]++;changed=input;changed.control=&controlCopy;
         if (!reject(changed)) return false;
         auto memberCopy=*member; memberCopy.m_parentHandle++;changed=input;changed.member=&memberCopy;

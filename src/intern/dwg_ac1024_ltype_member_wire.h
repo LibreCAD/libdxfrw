@@ -219,7 +219,17 @@ inline bool inspectCensus(const CensusInput& input, CensusProof& output) noexcep
     for (const auto& row : report.m_entries) {
         if (row.m_disposition != DRW_DwgFrameDisposition::Published || row.m_publicationCount != 1u)
             return false;
-        if (row.m_handle != e.edge.control && row.m_handle != e.edge.member) continue;
+        if (row.m_handle != e.edge.control && row.m_handle != e.edge.member) {
+            // Source-map ordinals are unique, and offsets identify frames
+            // within their offset space. A competing row makes the selected
+            // control/member identity ambiguous even when handles differ.
+            if (row.m_sourceMapOrdinal == e.controlOrdinal
+                || row.m_sourceMapOrdinal == e.memberOrdinal
+                || (row.m_sourceOffsetSpace == e.offsetSpace
+                    && (row.m_sourceOffset == e.controlOffset
+                        || row.m_sourceOffset == e.memberOffset))) return false;
+            continue;
+        }
         const bool control = row.m_handle == e.edge.control;
         if (row.m_sourceOffset != (control ? e.controlOffset : e.memberOffset)
             || row.m_sourceMapOrdinal != (control ? e.controlOrdinal : e.memberOrdinal)
