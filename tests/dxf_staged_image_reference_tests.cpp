@@ -716,7 +716,7 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         if (mode == 32) expected.ltypeScale = -1.0;
         if (mode == 33) expected.ltypeScale = std::numeric_limits<double>::infinity();
         if (mode == 34) expected.ltypeScale = std::numeric_limits<double>::quiet_NaN();
-        if (mode == 43) expected.color = 0;
+        if (mode == 43) expected.color = -2;
         if (mode == 44) expected.color = -1;
         if (mode == 45) expected.color = 257;
         if (mode == 46) expected.color24 = 0;
@@ -894,7 +894,8 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
         const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
         const bool legal = mode == 6 || mode == 7 || mode == 24 || mode == 29
-            || mode == 39 || (mode == 36 && color == DRW::ColorByLayer)
+            || mode == 39 || (mode == 40 && color == 0)
+            || (mode == 36 && color == DRW::ColorByLayer)
             || (mode == 20 && visible) || (mode == 26 && scale == 1.0);
         if (accepted != legal || (!legal && read(path) != "sentinel")) {
             std::cerr << "staged LINE check failed, mode=" << mode << " visible=" << visible << '\n';
@@ -1043,7 +1044,7 @@ int main() {
                                    dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
             for (const bool visible : {true, false})
                 for (const double scale : {1.0, 0.5, 2.5})
-                    for (const int color : {1, 7, 255, 256})
+                    for (const int color : {0, 1, 7, 255, 256})
                         if (!runPlainLineOutput(directory / "plain-line.dxf", binary, profile, visible, scale, color)) {
                             std::cerr << "staged plain LINE failed, binary=" << binary
                                       << " profile=" << static_cast<int>(profile) << " visible=" << visible

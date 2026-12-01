@@ -77,6 +77,8 @@ The experimental status overlay now identifies the planar source extraction and 
 
 The staged AC1024 planar LINE audit also checks standard explicit lineweights, with source witnesses, both encodings and refusal/retry controls. The omitted BYLAYER source observation remains bounded. [Lineweight evidence](docs/research/p0-c3-planar-lineweight-2026-12-01.json)
 
+The staged model-space AC1024 LINE audit also preserves explicit BYBLOCK color, with producer and refusal/retry controls; native block inheritance remains open. [BYBLOCK color evidence](docs/research/p0-c3-planar-line-byblock-color-2026-12-01.json)
+
 The staged AC1024 planar LINE audit now checks explicit indexed color as well as the BYLAYER default, with native producer controls and independent ASCII/Binary readback. [Indexed color evidence](docs/research/p0-c3-planar-line-indexed-color-2026-12-01.json)
 
 The staged AC1024 planar LINE audit also checks positive finite linetype scales, including the default omission; producer controls and both DXF encodings pass refusal and retry. [Linetype scale evidence](docs/research/p0-c3-planar-line-linetype-scale-2026-12-01.json)

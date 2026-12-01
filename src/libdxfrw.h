@@ -393,7 +393,7 @@ public:
         const DxfObjectsWriteView& view,
         const std::vector<DxfEntityMaterialReference>& expected) const noexcept;
     /** Inspect one planar AC1024 LINE with default appearance apart from
-     * visibility, positive finite linetype scale, indexed color 1-255 and
+     * visibility, positive finite linetype scale, BYBLOCK or indexed color and
      * explicit lineweight in a staged entity section. Non-default scale,
      * color and lineweight require groups 48, 62 and 370 respectively.
      * The expected model is borrowed;
