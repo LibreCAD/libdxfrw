@@ -647,6 +647,14 @@
       "mode": "100644",
       "path": "src/intern/drw_dimvar_migration.h",
       "sha256": "8c9f6d0ef2d716fcc75e11149d6002b9e972324f63317ccff01f4115b5661350"
+    },
+    {
+      "blob": "3ab4977415dbf0cf76fcb95d954c47d8048726cd",
+      "evidence": "docs/research/p0-c0-dxf-compound-source-review-2026-12-01.json",
+      "family": "DXF compound entity production and replay decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfcompound.h",
+      "sha256": "f1a981b1341adf96d09c6ee433cf2d2b7a29438cc9517bb0c702e81017d3f778"
     }
   ]
 }
