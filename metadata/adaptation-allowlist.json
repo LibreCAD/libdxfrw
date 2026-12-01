@@ -807,6 +807,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_table_child_xrecord_ac1018_candidate.cpp",
       "sha256": "6980703db43e07993d66c647f97323329ab45a454ee3c26907e9a356b0f7819a"
+    },
+    {
+      "blob": "f7846eb6c932006476b17c727d770dc783a9bdc5",
+      "evidence": "docs/research/p0-c0-continuous-transaction-source-review-2026-12-01.json",
+      "family": "DXF selected source-bound staging composition",
+      "mode": "100644",
+      "path": "src/intern/dxf_source_continuous_transaction.h",
+      "sha256": "887e0cf8c5116a8f6009e07e3d01532adf65687a7ffd2b0b7cf1b521d6bad1b5"
     }
   ]
 }

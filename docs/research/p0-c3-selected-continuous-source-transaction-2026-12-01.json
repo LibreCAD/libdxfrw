@@ -48,5 +48,13 @@
     "The ODA source HEADER still reports separate unclassified integrity warnings; special-slot semantics, remaining dependencies, complete graph, drawing/native appearance and ordinary CLI qualification remain open.",
     "Caller-owned generation and callback accounting are a lifecycle contract, not an unforgeable reader token. Caller must install the returned checks synchronously and not bypass finalization."
   ],
-  "next": "Authenticate source LINE bytes and source owner against the object map; independently resolve HEADER and special-slot semantics and qualify remaining graph/output dependencies before generalizing or promoting any production conversion route."
+  "next": "Authenticate source LINE bytes and source owner against the object map; independently resolve HEADER and special-slot semantics and qualify remaining graph/output dependencies before generalizing or promoting any production conversion route.",
+  "integratedValidation": {
+    "candidateCommit": "1baa49a112ebbd8fb541d9464d8021cbbc3d28bb",
+    "result": "Combined special-target census and transaction controls passed after test merge, including generated and producer-derived live cases. Independent ezdxf 1.4.5 reopened all four outputs and verified selected LINE geometry, provider owner, flags and description with zero audit errors or fixes.",
+    "outputSha256": {
+      "ascii": "adc325bd31ea2611a8c3872e873f2002767d67732a832e7ed2ad04469139cb2c",
+      "binary": "1a208c71fa4f0026cbef26dd61d0e7424a973ac3715455d532190e16fffb6888"
+    }
+  }
 }
