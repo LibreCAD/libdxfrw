@@ -1,0 +1,42 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-mline-dictionary-source-hex-2026-12-01",
+  "baseCommit": "63ea904e23313c0cbb256ae2da077bce5004a4d9",
+  "codeCommit": "f919396c0c29ae7123b92cf20820125efdd189d9",
+  "scope": "Replace only the hexadecimal self/owner handle conversion in the private MLINE live source-dictionary proof with the existing C++14-capable prefix helper. This is not full-header/library C++14 or ABI qualification.",
+  "sources": {
+    "oldHeaderBlob": "e2c7a969e726762e662cbde15372391210e85084",
+    "oldHeaderSha256": "130f709066ef60777e3b22ca5fc4533c439b9329bd7f1ccc5c150f7c888c8dcc",
+    "newHeaderBlob": "abcf905651f175122ca2e8684d8b7b9297ed0b82",
+    "newHeaderSha256": "2d4046961c6ed8881a3634fd57b2fef4cda2fea3e0a0175b8e7221256899ff1f",
+    "helperBlob": "38f9d4ee608b716b22d653e4904f9aaa6233ccdd",
+    "helperSha256": "16462ff825214836e479f9ec56b4d905d23f716b8a651950eb04ca321888adab"
+  },
+  "behavior": [
+    "Output is reset to zero before checking length. Empty and over-eight-character inputs fail with zero output. For nonempty inputs at most eight bytes, the prefix helper publishes a parsed hexadecimal prefix, while the function returns true only when the entire input was consumed; malformed suffixes preserve the original prefix output behavior.",
+    "Any eight hexadecimal digits fit uint32_t, so within the existing width bound there can be no hexadecimal numeric overflow. Signs, whitespace and embedded NUL are not accepted as full tokens."
+  ],
+  "validation": {
+    "differentialSource": "#include \"dx_mline_dictionary_source_live.h\"\n#include <charconv>\n#include <cstdint>\n#include <iostream>\n#include <limits>\n#include <random>\n#include <string>\n#include <vector>\nstatic std::uint64_t count=0;\nstatic bool original(std::string_view text,std::uint32_t& value) noexcept {\n  value=0u;\n  if(text.empty() || text.size()>8u) return false;\n  const auto result=std::from_chars(text.data(),text.data()+text.size(),value,16);\n  return result.ec==std::errc{} && result.ptr==text.data()+text.size();\n}\nstatic void compare(const std::string& s) {\n  for(auto seed:{std::uint32_t{0},std::uint32_t{0xdeadbeef},(std::numeric_limits<std::uint32_t>::max)()}) {\n    auto a=seed,b=seed; bool old=original(s,a),current=dx_mline_dictionary_source_live::parseHandle(s,b); ++count;\n    if(old!=current||a!=b) {std::cerr<<\"Mismatch length=\"<<s.size()<<\" old/new=\"<<old<<\"/\"<<current<<\" values=\"<<a<<\"/\"<<b<<'\\n';std::exit(1);}\n  }\n}\nstatic void enumerate(std::string& s,const std::string& alphabet,unsigned depth) {\n  compare(s); if(!depth) return;\n  for(char c:alphabet) {s.push_back(c);enumerate(s,alphabet,depth-1);s.pop_back();}\n}\nint main() {\n  std::vector<std::string> targets={\"\",\"0\",\"1z\",\"0x1\",\"+1\",\"-1\",\" 1\",\"FFFFFFFF\",\"100000000\",\"00000000\",\"000000000\",\"ffffffff\",\"80000000\",std::string(\"1\\0a\",3)};\n  for(const auto& s:targets) compare(s);\n  std::string s;enumerate(s,\"019aAfFz+ -x\",5);\n  std::mt19937_64 rng(0x290bd91u);\n  for(unsigned i=0;i<100000;++i) {s.clear();const auto n=rng()%20;for(std::uint64_t j=0;j<n;++j)s.push_back(static_cast<char>(rng()%256));compare(s);}\n  std::cout<<\"old/new return and output comparisons=\"<<count<<\" passed\\n\";\n}\n",
+    "cxx14HelperSource": "#include \"intern/dxf_hex.h\"\n#include <cstdint>\n#include <iostream>\n#include <string>\nstatic bool handle(const std::string& text,std::uint32_t& value) noexcept {\n value=0u; if(text.empty()||text.size()>8u)return false;\n return DxfHex::parsePrefix(text.data(),text.data()+text.size(),value)==text.data()+text.size();\n}\nstatic bool check(const std::string& s,bool expected,std::uint32_t result) {\n std::uint32_t v=0xdeadbeef;return handle(s,v)==expected&&v==result;\n}\nint main() {\n if(!check(\"\",false,0)||!check(\"1z\",false,1)||!check(\"0x1\",false,0)||!check(\"+1\",false,0)||!check(\"FFFFFFFF\",true,UINT32_MAX)||!check(\"100000000\",false,0)||!check(std::string(\"ab\\0f\",4),false,0xab))return 1;\n std::cout<<\"C++14 width, complete token and partial output controls passed\\n\";\n}\n",
+    "commands": [
+      "c++ -std=c++17 -Wall -Wextra -Werror -I src -I dwg2dxf DIFFERENTIAL.cpp -o DIFF && DIFF",
+      "c++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I src -I dwg2dxf DIFFERENTIAL.cpp -o DIFF_SAN && DIFF_SAN",
+      "c++ -std=c++14 -Wall -Wextra -Werror -I src HELPER.cpp -o HELPER && HELPER",
+      "c++ -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I src HELPER.cpp -o HELPER_SAN && HELPER_SAN",
+      "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_mline_source_dependency_tests -j 6; ctest --test-dir BUILD -R '^libdxfrw_mline_(source_dependency|root_dictionary_source_live|style_dictionary_source_live)$' --output-on-failure"
+    ],
+    "results": {
+      "oldNew": "PASS 1,114,401 actual wrapper boolean and output comparisons, including exhaustive short inputs, deterministic arbitrary bytes, width/range boundaries, embedded NUL and three initial values",
+      "sanitizers": "PASS same 1,114,401 comparisons under ASan+UBSan and isolated C++14 helper controls under ASan+UBSan",
+      "cxx14": "PASS isolated DxfHex::parsePrefix wrapper with reconstructed output reset and width/full-token checks under -std=c++14; containing header is not compiled as C++14",
+      "focusedCTest": "PASS 3/3 fresh -Werror build: libdxfrw_mline_source_dependency, libdxfrw_mline_root_dictionary_source_live, libdxfrw_mline_style_dictionary_source_live",
+      "inventory": "Modified existing header is already in source-release-files.txt and source-release-files.am; no standalone-source ledger rebind applies to this dwg2dxf path."
+    }
+  },
+  "limitations": [
+    "The containing header still uses std::string_view; isolated helper testing is not full-header or library C++14 support.",
+    "No ABI, complete graph, output support or external consumer interoperability is established. The existing MLINE source and dependency controls cover selected generated profiles."
+  ],
+  "integration": "The tested isolated code commit is recorded above; the identical header blob is integrated in the same Git commit as this receipt and progress update. Git history identifies the integration commit."
+}

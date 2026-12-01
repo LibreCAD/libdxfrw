@@ -3307,12 +3307,14 @@
         "readiness": "ready",
         "dependsOn": "dwg2dxf/dx_mline_dictionary_source_live.h, src/intern/dxf_hex.h and the selected live MLINE dictionary controls.",
         "acceptance": "Replace only parseHandle in the named private MLINE dictionary source helper, preserving its initial zeroing, eight-character maximum, complete-token success and partial-prefix output on failure. Compare actual old/new return and output on malformed, boundary and binary inputs, run focused live MLINE controls and applicable sanitizers, and record durable evidence. Full-library C++14 and ABI remain open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-cxx14-mline-dictionary-source-hex-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected MLINE dictionary parser; all other numeric conversions remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The selected source helper, shared hexadecimal parser and MLINE source-dictionary controls are available."
+        "readinessReason": "Completed the selected MLINE dictionary parser and its differential, sanitizer and focused source controls."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.remaining",

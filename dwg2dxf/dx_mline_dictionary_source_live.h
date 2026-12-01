@@ -3,8 +3,8 @@
 // read, structural audit, physical view and read context before use.
 #pragma once
 #include "intern/dxfwholesource.h"
+#include "intern/dxf_hex.h"
 #include "drw_interface.h"
-#include <charconv>
 #include <cstring>
 #include <string_view>
 
@@ -23,9 +23,8 @@ inline bool parseHandle(std::string_view text, std::uint32_t& value) noexcept {
   value = 0u;
   if (text.empty() || text.size() > 8u)
     return false;
-  const auto result = std::from_chars(text.data(), text.data() + text.size(),
-                                      value, 16);
-  return result.ec == std::errc{} && result.ptr == text.data() + text.size();
+  return DxfHex::parsePrefix(text.data(), text.data() + text.size(), value)
+      == text.data() + text.size();
 }
 
 inline bool equal(const Whole& whole, const Census::Record& record,
