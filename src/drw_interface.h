@@ -1227,8 +1227,11 @@ public:
  * consumers requiring a style must treat it as unresolved. The normal
  * addMLineStyle callback still occurs in OBJECTS and is not replaced. A
  * preview may run inside an active BLOCK scope and is bound to the MLINE
- * event, not a style-frame publication. Currently up to 512 references per
- * read are probed; each style frame is limited to 4096 bytes and four elements.
+ * event, not a style-frame publication. Per read, at most 4096 references
+ * are attempted and at most 512 require an uncached probe. Cached references
+ * are revalidated and may still succeed after the uncached-probe budget is
+ * exhausted. Noncontiguous sources use uncached probes. Each style frame is
+ * limited to 4096 bytes and four elements.
  * The supported source versions are AC1018, AC1021 and AC1024. */
 class DRW_DwgMLineStylePreviewHandler {
 public:
