@@ -5,7 +5,6 @@
 // production classifier. Borrowed spans expire with the staged section view.
 // Text comparison qualifies literal ASCII (without escape-looking slashes)
 // and modern UTF-8 bytes only; it is not an independent text decoder.
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -13,6 +12,7 @@
 #include <locale>
 #include <sstream>
 #include <string_view>
+#include <type_traits>
 
 namespace dx_raster_output {
 enum class Kind { Text, Double, Integer, Bytes, Invalid };
@@ -61,8 +61,39 @@ template<class I> bool integer(std::string_view s, I& value, int base = 10) {
         s.remove_prefix(1);
         if (s.empty() || s.front() < '0' || s.front() > '9') return false;
     }
-    const auto p = std::from_chars(s.data(), s.data() + s.size(), value, base);
-    return !s.empty() && p.ec == std::errc{} && p.ptr == s.data() + s.size();
+    // Keep this observer independent of the library's production numeric
+    // parsers. Publish a representable prefix even when trailing characters
+    // make the full-token check fail, as the previous conversion did.
+    static_assert(std::is_integral<I>::value && !std::is_same<I, bool>::value,
+                  "DXF integers require a non-bool integral type");
+    if (base < 2 || base > 36 || s.empty()) return false;
+    using U = typename std::make_unsigned<I>::type;
+    const bool negative = std::is_signed<I>::value && s.front() == '-';
+    std::size_t at = negative ? 1u : 0u;
+    const std::size_t firstDigit = at;
+    U limit = static_cast<U>((std::numeric_limits<I>::max)());
+    if (negative) ++limit;
+    U magnitude = 0;
+    for (; at < s.size(); ++at) {
+        const unsigned char c = static_cast<unsigned char>(s[at]);
+        unsigned digit;
+        if (c >= '0' && c <= '9') digit = c - '0';
+        else if (c >= 'a' && c <= 'z') digit = c - 'a' + 10u;
+        else if (c >= 'A' && c <= 'Z') digit = c - 'A' + 10u;
+        else break;
+        if (digit >= static_cast<unsigned>(base)) break;
+        if (magnitude > (limit - static_cast<U>(digit)) / static_cast<U>(base))
+            return false;
+        magnitude = static_cast<U>(magnitude * static_cast<U>(base) + static_cast<U>(digit));
+    }
+    if (at == firstDigit) return false;
+    if (negative && magnitude == limit)
+        value = (std::numeric_limits<I>::min)();
+    else if (negative)
+        value = static_cast<I>(-static_cast<I>(magnitude));
+    else
+        value = static_cast<I>(magnitude);
+    return at == s.size();
 }
 struct Token {
     int code{-1};
