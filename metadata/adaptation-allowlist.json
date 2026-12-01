@@ -743,6 +743,14 @@
       "mode": "100644",
       "path": "src/intern/dwgvaluekind.h",
       "sha256": "7a5105dd5e405290aeb707ab9fc2463aeebfa77093bee5839fe5230d0849bf2f"
+    },
+    {
+      "blob": "0d6321fba4e914ddc633619dd32830dc919881eb",
+      "evidence": "docs/research/p0-c0-dxf-object-physical-observer-source-review-2026-12-01.json",
+      "family": "DXF OBJECTS physical source observation",
+      "mode": "100644",
+      "path": "src/intern/dxfobjectphysicalsource.h",
+      "sha256": "63f7507c40359b24d51399a7603231ffe2a2e0fc65fe9986925e960b05365c24"
     }
   ]
 }
