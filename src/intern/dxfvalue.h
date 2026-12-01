@@ -5,7 +5,6 @@
 #include "drw_reserve.h"
 #include <cstdint>
 #include <limits>
-#include <string_view>
 #include <vector>
 
 // Shared bounded binary primitive only; no FIELD/TABLE schema substitution.
@@ -16,13 +15,13 @@ inline int hexDigit(char ch) {
     if(ch>='A'&&ch<='F')return ch-'A'+10;
     return -1;
 }
-inline bool validHexChunk(std::string_view text,std::size_t size,
+template<class Text> inline bool validHexChunk(const Text& text,std::size_t size,
                           std::size_t limit=DRW::kMaxDxfBinaryPayloadBytes) {
     if(size>limit||(text.size()&1u)||text.size()/2u>limit-size)return false;
     for(char ch:text)if(hexDigit(ch)<0)return false;
     return true;
 }
-inline bool appendHexChunk(std::string_view text,std::vector<std::uint8_t>& target,
+template<class Text> inline bool appendHexChunk(const Text& text,std::vector<std::uint8_t>& target,
                            std::size_t limit=DRW::kMaxDxfBinaryPayloadBytes) {
     if(!validHexChunk(text,target.size(),limit))return false;
     const auto size=target.size()+text.size()/2u;
