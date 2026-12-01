@@ -65545,9 +65545,7 @@ bool dx_iface::inspectDxfMLineLinetypes(const dxfRW::DxfTablesWriteView& view) n
             || appIdNameRows[row.first]!=1u || appIdHandleRows[row.first]!=1u) return false;
         for (const auto& row:m_dxfMLineLayers) if (!row.second.emitted || row.second.table!=0x2u
             || layerNameRows[row.first]!=1u || layerHandleRows[row.first]!=1u) return false;
-        if (!dx_standard_output::inspectSelected(view,[&](std::string_view name,std::uint32_t handle) {
-                return name=="APPID" && appIdHandles.count(handle);
-            },[&](const auto& shape,std::string_view body) {
+        const auto inspectAppId = [&](const auto& shape,std::string_view body) {
                 const auto found=appIdHandles.find(shape.handle);if (found==appIdHandles.end()) return false;
                 auto& row=*found->second;++appIdBodyRows[row.model.handle];
                 constexpr std::array<int,6> codes{{5,330,100,100,2,70}};
@@ -65560,10 +65558,8 @@ bool dx_iface::inspectDxfMLineLinetypes(const dxfRW::DxfTablesWriteView& view) n
                 return decoder.decodeRecord<DRW_AppId>(body,[&](const auto& actual) {
                     return appIdSourceEqual(actual,expected,view.version);
                 });
-            })) return false;
-        if (!dx_standard_output::inspectSelected(view,[&](std::string_view name,std::uint32_t handle) {
-                return name=="LTYPE" && emitted.count(handle);
-            },[&](const auto& shape,std::string_view body) {
+            };
+        const auto inspectLtype = [&](const auto& shape,std::string_view body) {
                 const auto found=emitted.find(shape.handle);if (found==emitted.end()) return false;
                 auto& row=*found->second;++bodyRows[row.model.handle];
                 MlineLinetypeShape physical;dx_standard_output::RecordCursor cursor(body,view);
@@ -65615,7 +65611,34 @@ bool dx_iface::inspectDxfMLineLinetypes(const dxfRW::DxfTablesWriteView& view) n
                         || retainedMlineXdataEqual(actual.extData,expected.extData);
                     return xdataMatches;
                 });
-            })) return false;
+            };
+        // Use one bounded index for the two consumers. Preserve the previous
+        // streaming behavior for exceptionally large selections rather than
+        // introducing a new refusal based on the optional index quota.
+        const auto limit = dx_standard_output::SelectedRecordIndex::maxRecords;
+        if (appIdHandles.size() <= limit && emitted.size() <= limit - appIdHandles.size()
+            && dx_standard_output::family("APPID") == dx_standard_output::Family::Other
+            && dx_standard_output::family("LTYPE") == dx_standard_output::Family::Other) {
+            std::vector<dx_standard_output::SelectedRecordIndex::Key> keys;
+            keys.reserve(appIdHandles.size() + emitted.size());
+            for (const auto& row : appIdHandles) keys.emplace_back("APPID", row.first);
+            for (const auto& row : emitted) keys.emplace_back("LTYPE", row.first);
+            dx_standard_output::SelectedRecordIndex index;
+            if (!index.build(view, keys)) return false;
+            for (const auto& row : appIdHandles)
+                if (!index.visit("APPID", row.first, inspectAppId)) return false;
+            for (const auto& row : emitted)
+                if (!index.visit("LTYPE", row.first, inspectLtype)) return false;
+        } else {
+            if (!dx_standard_output::inspectSelected(view,
+                    [&](std::string_view name,std::uint32_t handle) {
+                        return name=="APPID" && appIdHandles.count(handle);
+                    }, inspectAppId)
+                || !dx_standard_output::inspectSelected(view,
+                    [&](std::string_view name,std::uint32_t handle) {
+                        return name=="LTYPE" && emitted.count(handle);
+                    }, inspectLtype)) return false;
+        }
         for (const auto& row:m_dxfMLineLinetypes) if (row.second.table!=0x5u
             || nameRows[row.first]!=1u || handleRows[row.first]!=1u || bodyRows[row.first]!=1u) return false;
         for (const auto& row:m_dxfMLineAppIds) if (appIdBodyRows[row.first]!=1u) {

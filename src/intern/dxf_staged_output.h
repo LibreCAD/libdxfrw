@@ -12,6 +12,7 @@
 #include <iterator>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
 #include <set>
 #include <streambuf>
@@ -708,6 +709,67 @@ template <class Selector, class Visitor> bool inspectSelected(
     }
     return !name.empty() && deliver(view.bytes.substr(bodyStart));
 }
+
+
+// A bounded, synchronous index over explicitly selected staged records. Both
+// names in the index and Shape values are owned; record bodies borrow the view
+// bytes and must not outlive or out-mutate that view. A failed build leaves an
+// existing index unchanged, including if allocation throws. Duplicate/missing
+// selected (name, handle) records fail; unrelated duplicate records retain
+// inspectSelected's existing behavior. No global handle uniqueness is implied.
+// Modeled-family decoding shares inspectSelected's per-build retained budget.
+class SelectedRecordIndex {
+public:
+    using Key = std::pair<std::string_view, std::uint32_t>;
+    static constexpr std::size_t maxRecords = 65536u;
+    static constexpr std::size_t maxNameBytes = 128u;
+
+    bool build(const dxfRW::DxfObjectsWriteView& view, const std::vector<Key>& keys) {
+        if (keys.empty() || keys.size() > maxRecords) return false;
+        Rows candidate;
+        for (const auto& key : keys) {
+            if (key.first.empty() || key.first.size() > maxNameBytes || !key.second
+                || !candidate[std::string(key.first)].emplace(key.second, Entry{}).second)
+                return false;
+        }
+        Entry* selected = nullptr;
+        std::size_t seen = 0u;
+        const bool complete = inspectSelected(view,
+            [&](std::string_view name, std::uint32_t handle) {
+                const auto family = candidate.find(name);
+                if (family == candidate.end()) return false;
+                const auto found = family->second.find(handle);
+                if (found == family->second.end()) return false;
+                selected = &found->second;
+                return true;
+            },
+            [&](const Shape& shape, std::string_view body) {
+                if (!selected || selected->seen) return false;
+                selected->shape = shape;
+                selected->body = body;
+                selected->seen = true;
+                ++seen;
+                return true;
+            });
+        if (!complete || seen != keys.size()) return false;
+        rows.swap(candidate);
+        return true;
+    }
+
+    template<class Visitor> bool visit(std::string_view name, std::uint32_t handle,
+                                       Visitor&& visitor) const {
+        const auto family = rows.find(name);
+        if (family == rows.end()) return false;
+        const auto found = family->second.find(handle);
+        return found != family->second.end() && found->second.seen
+            && visitor(found->second.shape, found->second.body);
+    }
+
+private:
+    struct Entry { Shape shape{}; std::string_view body{}; bool seen{false}; };
+    using Rows = std::map<std::string, std::map<std::uint32_t, Entry>, std::less<>>;
+    Rows rows;
+};
 
 struct DictionaryOutputView {
     std::uint32_t handle, owner;

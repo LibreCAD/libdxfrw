@@ -91,6 +91,84 @@ bool checkGroupCodeState(const std::string& code, bool valid, int expected) {
         && cursor.position() == (valid ? bytes.size() : code.size() + 1u);
 }
 
+
+// Exercise the index through the same staged framing used by production.
+// The view and index are kept alive together: stored bodies are borrowed.
+bool checkSelectedRecordIndex(bool binary) {
+    using Index = dx_standard_output::SelectedRecordIndex;
+    auto token = [binary](int code, std::string_view value) {
+        if (!binary) return std::to_string(code) + "\n" + std::string(value) + "\n";
+        std::string bytes;
+        bytes.push_back(static_cast<char>(code & 0xff));
+        bytes.push_back(static_cast<char>((code >> 8) & 0xff));
+        if (code == 280 || code == 281) {
+            bytes.push_back(value == "1" ? '\1' : '\0');
+            bytes.push_back('\0');
+            return bytes;
+        }
+        bytes.append(value.data(), value.size());
+        bytes.push_back('\0');
+        return bytes;
+    };
+    auto record = [&](std::string_view name, std::string_view handle,
+                      std::string_view value, bool reorder) {
+        std::string bytes = token(0, name);
+        if (reorder) bytes += token(330, "A");
+        bytes += token(5, handle);
+        if (!reorder) bytes += token(330, "A");
+        bytes += token(100, "AcDbSymbolTableRecord") + token(2, value);
+        return bytes;
+    };
+    const auto app = record("APPID", "11", "APP", false);
+    const auto ltype = record("LTYPE", "22", "LINE", true);
+    const auto other = record("LAYER", "33", "OTHER", false);
+    // Duplicate unrelated records remain outside this index's selection.
+    const std::string original = app + other + other + ltype;
+    const std::string reordered = ltype + other + app + other;
+    const std::string duplicate = original + app;
+    const std::string missing = app + other;
+    const std::string truncated = original.substr(0u, original.size() - 1u);
+    const auto makeView = [&](const std::string& bytes) {
+        return dxfRW::DxfObjectsWriteView{bytes, DRW::AC1027, binary, "UTF-8",
+            dxfRW::DxfCompatibilityProfile::StandaloneSafe};
+    };
+    const std::vector<Index::Key> keys{{"APPID", 0x11u}, {"LTYPE", 0x22u}};
+    auto check = [&](const Index& index) {
+        const auto visit = [](std::uint32_t expected, std::string_view value) {
+            return [=](const dx_standard_output::Shape& shape, std::string_view body) {
+                return shape.handle == expected && body.find(value) != std::string_view::npos;
+            };
+        };
+        return index.visit("APPID", 0x11u, visit(0x11u, "APP"))
+            && index.visit("LTYPE", 0x22u, visit(0x22u, "LINE"))
+            && !index.visit("LAYER", 0x33u, visit(0x33u, "OTHER"));
+    };
+    Index index;
+    if (!index.build(makeView(original), keys) || !check(index)
+        || index.build(makeView(duplicate), keys) || !check(index)
+        || index.build(makeView(missing), keys) || !check(index)
+        || index.build(makeView(truncated), keys) || !check(index)
+        || index.build(makeView(original), {{"APPID", 0x11u}, {"APPID", 0x11u}}) || !check(index)
+        || index.build(makeView(original), {{std::string(Index::maxNameBytes + 1u, 'A'), 1u}}) || !check(index))
+        return false;
+    std::vector<Index::Key> overflow(Index::maxRecords + 1u, {"APPID", 0x11u});
+    if (index.build(makeView(original), overflow) || !check(index)
+        || !index.build(makeView(reordered), keys) || !check(index)) return false;
+    // Corrected retry succeeds and uses the new view, not the former bodies.
+    if (!index.build(makeView(original), keys) || !check(index)) return false;
+    const std::string dictionary = token(0, "DICTIONARY") + token(5, "44")
+        + token(330, "1") + token(100, "AcDbDictionary")
+        + token(280, "1") + token(281, "1");
+    Index modeled;
+    return modeled.build(makeView(dictionary), {{"DICTIONARY", 0x44u}})
+        && modeled.visit("DICTIONARY", 0x44u, [](const auto& shape, std::string_view) {
+            return shape.kind == dx_standard_output::Family::Dictionary
+                && shape.valid && shape.handle == 0x44u && shape.self == 1u
+                && shape.owner == 1u && shape.subclass == 1u
+                && shape.hardOwner == 1u && shape.cloning == 1u;
+        });
+}
+
 bool checkReader(const std::string& text, bool typed, bool raw,
                  std::uint32_t expected) {
     // Group 1 is a text carrier so the reader does not prevalidate it as a
@@ -258,6 +336,10 @@ int main() {
     if (dx_standard_output::handleValue(DRW_Variant(330, std::string("ab!")), handle)
         || handle != 0xABu)
         return 10;
+    if (!checkSelectedRecordIndex(false) || !checkSelectedRecordIndex(true)) {
+        std::cerr << "staged selected-record index mismatch\n";
+        return 14;
+    }
     if (!checkGroupCodeState("\t+-0\t", true, 0)
         || !checkGroupCodeState("+12x", false, 12)
         || !checkGroupCodeState("2147483648", false, -1)
