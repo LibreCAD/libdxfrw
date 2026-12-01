@@ -273,6 +273,38 @@
   "schema": 1,
   "standaloneOnly": [
     {
+      "blob": "33481be46b96e3903f4be60096af5e541b4e9e21",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/drw_dwg_physical_source.h",
+      "sha256": "2ba795171dcc3c4835c413c38501ee29ede7b7369450f0a14b978e21c7452200"
+    },
+    {
+      "blob": "e1f358bd2bdd729c04f5d8a7730134071bc9619a",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_ltype_control_wire.h",
+      "sha256": "47ffbadad40ea2aa662fa8f5008fe8306e750364b785188dbc82c7ddd6448085"
+    },
+    {
+      "blob": "491132fc3e7409724d15157afba3760c1b70a9e4",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.cpp",
+      "sha256": "27a9b04c103c8efc2afc20bec9c35a0395e78cff1b7892676d7f469c1047f1c1"
+    },
+    {
+      "blob": "2105e527f9b30c44261e5503a83536d3603d6901",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.h",
+      "sha256": "5d32bf8273481564a3a0ee18f5e7799765aa6cbf00074475c27dde14c98a1806"
+    },
+    {
       "blob": "561ce7622de706a67ede734fbe94f25284726599",
       "evidence": "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json",
       "family": "DWG container and header foundations",
