@@ -17,8 +17,10 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <new>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 
@@ -36,6 +38,25 @@ struct DRW_DxfIdentitySource;
 struct DRW_DxfBlockChildrenSource;
 struct DRW_DxfBlockDeliverySource;
 struct DRW_DxfBlockDeliveryEvent;
+
+// An immutable, in-place publication snapshot. Capture objects freeze only
+// once; keeping the value in the capture avoids allocation at publication.
+template<class T> class DxfReadFrozen final {
+    typename std::aligned_storage<sizeof(T),alignof(T)>::type storage;
+    const T* value{nullptr};
+public:
+    DxfReadFrozen() noexcept = default;
+    ~DxfReadFrozen() {if(value)value->~T();}
+    DxfReadFrozen(const DxfReadFrozen&)=delete;
+    DxfReadFrozen& operator=(const DxfReadFrozen&)=delete;
+    explicit operator bool() const noexcept {return value!=nullptr;}
+    const T& operator*() const noexcept {return *value;}
+    void emplace(T&& input) noexcept(std::is_nothrow_move_constructible<T>::value) {
+        if(value)return;
+        value=::new(static_cast<void*>(&storage)) const T(std::move(input));
+    }
+};
+
 struct DxfBlockPublication {
     std::uint8_t phase{0},coordinateMask{0};bool pendingXdata{false};
     std::uint32_t blockHandle{0},blockRecord{0};std::uint64_t scope{0};std::size_t index{0};

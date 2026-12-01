@@ -5,14 +5,13 @@
 #include "dxfreader.h"
 #include <atomic>
 #include <limits>
-#include <optional>
 #include <type_traits>
 
 namespace dxfBlockDelivery {
 class Capture final {
     using Status=DRW_DxfBlockDeliverySource::Status;
     DRW_DxfBlockDeliverySource result;
-    std::optional<const DRW_DxfBlockDeliverySource> frozen;
+    DxfReadFrozen<DRW_DxfBlockDeliverySource> frozen;
     DRW_DxfBlockDeliveryLimits limits;
     std::shared_ptr<DxfReadRetainedLease> lease;
     dxfReader* reader{nullptr};

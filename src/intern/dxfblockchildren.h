@@ -2,13 +2,12 @@
 #ifndef DXFBLOCKCHILDREN_H
 #define DXFBLOCKCHILDREN_H
 #include "dxfphysicalentities.h"
-#include <optional>
 #include <type_traits>
 
 namespace dxfBlockChildren {
 class Capture final:public dxfPhysicalEntities::Capture<DRW_DxfBlockChildrenSource,DRW_DxfBlockChildrenSourceLimits> {
     using Base=dxfPhysicalEntities::Capture<DRW_DxfBlockChildrenSource,DRW_DxfBlockChildrenSourceLimits>;
-    std::optional<const DRW_DxfBlockChildrenSource> frozen;
+    DxfReadFrozen<DRW_DxfBlockChildrenSource> frozen;
 public:
     explicit Capture(dxfReader& value) noexcept:Base(value,"ENDBLK"){}
     void start(std::uint32_t block,std::uint32_t owner,DRW_DxfBlockChildrenSourceLimits cap) noexcept {
