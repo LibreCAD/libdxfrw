@@ -1,0 +1,57 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1024-ltype-selected-frame-collision-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "fe1d5e9e14a1febb2baac28797912a601168dec8",
+  "candidateCommit": "0dcf80acf32e55583bc79a692a3f87c1cf19efeb",
+  "status": "PRIVATE_SELECTED_SOURCE_CENSUS_COLLISION_CHECK",
+  "supportClaimEffect": "none",
+  "scope": "C1.2 selected AC1024 Continuous LTYPE census: refuse an unrelated published frame claiming the selected control/member source-map ordinal or same-space source offset. This is an additional selected-edge identity check, not a general frame-census, output-admission or producer-compatibility claim.",
+  "background": "A complete caller-owned frame coverage report could repeat a selected ordinal or offset under a different handle while still passing the previous selected-handle scan. This made the selected source identity ambiguous. The source-map ledger derives ordinals in map order; offsets are meaningful within their offset space.",
+  "implementation": {
+    "source": "src/intern/dwg_ac1024_ltype_member_wire.h",
+    "test": "tests/dwg_ac1024_ltype_member_wire_tests.cpp",
+    "patchSha256": "127f62e33d5a9fdb195d00ba1472e16f6a7acdf78e662ebfae4e98254de31755",
+    "candidateFileSha256": "1c255c5d87f820827648437b1d0968446d2f4f574305c4728d0c2aadebb702a9",
+    "testsSha256": "604826113e32cc195316fb53d8edecb2725749d27fd8530a1529dd103fbcd6bf",
+    "behavior": "While scanning the existing bounded report, reject unrelated rows matching either selected ordinal or matching either selected offset in the same source-offset space. Clear output on refusal; preserve legal row reordering and distinct-space same numeric offsets. No additional allocations or state, DWG reader, public interface, or output eligibility changes."
+  },
+  "verification": {
+    "baseline": "The unmodified HEAD test passed against the original implementation. Adding the collision controls caused the original implementation CTest to fail. Separately compiling the four-case control against the exact base header (with the candidate library for unchanged linked support) observed all four collisions accepted; the same control against the candidate header passed each case. This demonstrates the private inline join change, not an exact-whole-library baseline build.",
+    "focusedCTest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-c1-collision-build -R '^libdxfrw_dwg_ac1024_ltype_member_wire$' --output-on-failure",
+      "result": "1/1 passed. Synthetic census and each live selected census reject competing control ordinal, member ordinal, control offset, and member offset; every refusal resets the proof and retries the original. Reversed report order and a same numeric offset in a distinct address space are accepted.",
+      "logSha256": "01af13e0ebfaa837670329d1c1cf3e18b2a17e2bd80074d20dc913c3e436163b"
+    },
+    "producerLive": {
+      "command": "/private/tmp/libdxfrw-c1-collision-build/tests/libdxfrw_dwg_ac1024_ltype_member_wire_tests --live /private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/role.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/target.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/name.dwg",
+      "sourceSha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+      "provenance": "Locally authored ezdxf input converted by ODA 27.1; see prior live-source and selected-census receipts.",
+      "result": "155 frames joined. Four added report collisions refuse with proof reset and retry; three CRC-resealed physical role/target/name mutants suppress the selected receipt, each followed by same-reader successful retry.",
+      "logSha256": "40f0165e8c25f1e598c10c0b45d5f26c910ff2212bdba8138956bc6f90b09f3e"
+    },
+    "instrumented": {
+      "flags": "-fsanitize=address,undefined -fno-omit-frame-pointer on library and test",
+      "commands": [
+        "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-c1-collision-asan -R '^libdxfrw_dwg_ac1024_ltype_member_wire$' --output-on-failure",
+        "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-c1-collision-asan/tests/libdxfrw_dwg_ac1024_ltype_member_wire_tests --live <same four inputs above>"
+      ],
+      "result": "1/1 plus live producer and mutation/retry passed. LeakSanitizer is unsupported on the macOS host; no leak-detection claim.",
+      "ctestLogSha256": "d2ac4dc0680de50ec1b91e2075792615e3d328f98eca53c0e1e068251066c56a",
+      "liveLogSha256": "40f0165e8c25f1e598c10c0b45d5f26c910ff2212bdba8138956bc6f90b09f3e"
+    },
+    "inventories": {
+      "commands": [
+        "python3 tools/generate_build_inventory.py --check",
+        "python3 tools/run_native_qualification.py check-inventory --build-dir /private/tmp/libdxfrw-c1-collision-build",
+        "python3 tools/check_qualification_workflow.py"
+      ],
+      "result": "PASS: 1564 release files, 1432 CTests and workflow contract. No tests or release files were added; implementation digest must be refreshed on the integrated candidate."
+    }
+  },
+  "limits": [
+    "Caller supplies generation stamps and frame coverage; this check does not authenticate or establish the integrity of the complete report.",
+    "It does not check collisions among two unrelated frames, HEADER or full LTYPE graph, special-slot semantics, native interoperability, or strict/partial output eligibility.",
+    "Producer drawing and mutation inputs are local generated assets identified by hash; they are not committed."
+  ]
+}
