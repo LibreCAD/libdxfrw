@@ -711,6 +711,14 @@
       "mode": "100644",
       "path": "src/intern/dxftablecontent.h",
       "sha256": "59c3b2bc24b86c7a1fbb0dd1cb212ff5e74a069adb6ebb28ac10a139b6fe0e85"
+    },
+    {
+      "blob": "46ef32ee39594effb760b18d0b43f2fc6bda18cd",
+      "evidence": "docs/research/p0-c0-dxf-table-parser-state-source-review-2026-12-01.json",
+      "family": "DXF TABLE parser state and modeled equality",
+      "mode": "100644",
+      "path": "src/intern/dxftable.h",
+      "sha256": "6c789d573106c15cbdfec4f165e328ec2121599b12e003d7c1adee55ce50d8bc"
     }
   ]
 }

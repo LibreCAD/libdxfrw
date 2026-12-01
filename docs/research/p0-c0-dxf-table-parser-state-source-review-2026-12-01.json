@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "354daac7c40674f12f6ce0a92cc6f68b34420bf0",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF TABLE parser state and modeled equality",
+  "scope": "Compare the standalone TABLE decoder state/finalization with pinned bundled entity parsing using an intentionally incomplete generated AC1021 TABLE. Not semantic interoperability or output qualification.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledReaderFile": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "bundledEntityParserFile": "libraries/libdxfrw/src/drw_entities.cpp",
+    "bundledEntityParserBlob": "bb6bae561077c273241670843137e10b4c3e9ba1",
+    "facts": [
+      "Target processTable calls DRW_Table::parseCode and delivers the entity at the boundary. Its ensureGrid marks semantic content complete when rows and columns are allocated, without a corresponding DXF finalization step in that routine.",
+      "Standalone performs boundary finalization before publication; its finalizer clears semantic completeness when the declared grid lacks the expected row heights, widths or cell records, among other recognized incompleteness conditions."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxftable.h",
+      "candidateBlob": "46ef32ee39594effb760b18d0b43f2fc6bda18cd",
+      "candidateMode": "100644",
+      "candidateSha256": "6c789d573106c15cbdfec4f165e328ec2121599b12e003d7c1adee55ce50d8bc",
+      "lockedTargetBlob": null,
+      "classification": "shared TABLE parser entry, completion and modeled-state observer",
+      "facts": [
+        "Production processTable routes records through this decoder and invokes finish before publication; observation is a nonallocating snapshot of parser progress. The separate sameModel helper compares selected concrete modeled content, not dependency resolution or an output certificate.",
+        "On a locally generated AC1021 ASCII TABLE with 1 row and 1 column but no row heights, column widths or cell records, both readers delivered handle 4F2, owner 1F, block *T1, insertion (1,2,3), a 1\u00d71 grid and hasSemanticContent=1. Bundled reported semanticContentComplete=1; standalone reported 0. The standalone state snapshot counted zero row heights, widths and cells."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceReceipt": "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+    "sourceRecipe": "Use exact generated AC1021 ASCII sourceText and sha256 from sourceReceipt. The selected entity is ACAD_TABLE 4F2; its 1\u00d71 grid has no explicit height, width or cell records. The associated object sections are not a graph-closure assertion.",
+    "sourceSha256": "c320bdbd221bed8a5f67cf5bf028198ddd4d9b09d7fafd0fbd29419029de8fc6",
+    "commonProbeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\nclass Probe:public NoOpAdapter {public:unsigned tables=0;void addDimArc(const DRW_DimArc*) override {}void addTable(const DRW_Table& t) override {++tables;std::cout<<\"table handle=\"<<std::hex<<t.handle<<\" owner=\"<<t.parentHandle<<std::dec<<\" block=\"<<t.name<<\" x=\"<<t.basePoint.x<<\" y=\"<<t.basePoint.y<<\" z=\"<<t.basePoint.z<<\" rows=\"<<t.m_content.m_rows.size()<<\" columns=\"<<t.m_content.m_columns.size()<<\" has=\"<<t.m_hasSemanticContent<<\" complete=\"<<t.m_semanticContentComplete<<\"\\n\";}};\nint main(int argc,char**argv){if(argc!=2)return 2;dxfRW r(argv[1]);Probe p;bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" tables=\"<<p.tables<<\"\\n\";return ok?0:1;}\n",
+    "standaloneStateProbeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include \"intern/dxftable.h\"\n#include <iostream>\nclass Probe:public NoOpAdapter {public:unsigned tables=0;void addDimArc(const DRW_DimArc*) override {}void addTable(const DRW_Table& t) override {++tables;auto state=dxfTable::Decoder::observe(t);std::cout<<\"state rows=\"<<state.rows<<\" columns=\"<<state.columns<<\" rowHeights=\"<<state.rowHeights<<\" columnWidths=\"<<state.columnWidths<<\" nextCell=\"<<state.nextCell<<\" unsupported=\"<<state.unsupported<<\"\\n\";std::cout<<\"table handle=\"<<std::hex<<t.handle<<\" owner=\"<<t.parentHandle<<std::dec<<\" block=\"<<t.name<<\" x=\"<<t.basePoint.x<<\" y=\"<<t.basePoint.y<<\" z=\"<<t.basePoint.z<<\" rows=\"<<t.m_content.m_rows.size()<<\" columns=\"<<t.m_content.m_columns.size()<<\" has=\"<<t.m_hasSemanticContent<<\" complete=\"<<t.m_semanticContentComplete<<\"\\n\";}};\nint main(int argc,char**argv){if(argc!=2)return 2;dxfRW r(argv[1]);Probe p;bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" tables=\"<<p.tables<<\"\\n\";return ok?0:1;}\n",
+    "adapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "procedure": "Compile the common probe with clang++ -std=c++17 against the target headers and library; compile the standalone state probe against the candidate headers and independently configured candidate static library; run on sourceText. Target libdxfrw.cpp and drw_entities.cpp match the pinned git blobs; the previously built target library is reused, so its full build was not independently reproduced. Candidate library was freshly built at candidateCommit with CMake Release and tests enabled.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateLibrarySha256": "ffc8c2d351cecbeecd0711764d967cd4d2bb0191b9abc17019de0572859b9330",
+    "results": {
+      "bundled": "table handle=4f2 owner=1f block=*T1 x=1 y=2 z=3 rows=1 columns=1 has=1 complete=1; read=1 tables=1",
+      "standalone": "state rows=1 columns=1 rowHeights=0 columnWidths=0 nextCell=0 unsupported=0; table handle=4f2 owner=1f block=*T1 x=1 y=2 z=3 rows=1 columns=1 has=1 complete=0; read=1 tables=1"
+    },
+    "owningControls": [
+      "libdxfrw_table_original_inputs passed on the isolated candidate build",
+      "libdxfrw_table_value_payload passed on the isolated candidate build"
+    ],
+    "baselineFailures": "Two additional isolated candidate controls failed before fixture repairs: libdxfrw_table_legacy_merge (missing block provider) and libdxfrw_table_original_bodies (fixture nonzero unsupported border-color mask). These failures and subsequent validation are tracked separately and do not count as passes for this source comparison."
+  },
+  "relatedEvidence": [
+    "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+    "tests/table_input_controls.h",
+    "tests/table_legacy_merge_controls.h"
+  ],
+  "supportClaimEffect": "Inventory review only. This incomplete locally generated source does not establish native producer behavior, graph closure or full TABLE interoperability; no support promotion."
+}
