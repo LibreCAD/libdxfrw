@@ -9505,11 +9505,11 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        // Synthesized AC1018–AC1024 layer 0 uses role-5 nulls in its
-        // fixed PLOTSTYLE slot and, from AC1021, its MATERIAL slot.
+        // Synthesized layer 0 in AC1018–AC1024 and AC1032 uses role-5
+        // nulls for absent PLOTSTYLE and MATERIAL pointers.
         const bool typedLayerPointers = typedWriterNulls
             && (version == DRW::AC1018 || version == DRW::AC1021
-                || version == DRW::AC1024);
+                || version == DRW::AC1024 || version == DRW::AC1032);
         if (version > DRW::AC1014) {
             auto plotStyle = makeRefW(plotStyleHandle.ref, DRW::DwgHardPointer);
             if (typedLayerPointers)
@@ -9528,7 +9528,7 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             // Preserve an explicitly typed null from a parsed or authored
             // trailing hard pointer, as for the xref field above.
             if (unknown.ref == 0u
-                && ((version == DRW::AC1027 && typedWriterNulls)
+                && (((version == DRW::AC1027 || version == DRW::AC1032) && typedWriterNulls)
                     || (unknownHandle.ref64 == 0u
                         && unknownHandle.code == DRW::DwgHardPointer)))
                 unknown.code = DRW::DwgHardPointer;
@@ -10135,10 +10135,10 @@ bool DRW_Vport::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         const auto reference = [version, typedNullReferences](std::uint32_t ref,
                                                               std::uint8_t role) {
             dwgHandle value = makeRefW(ref, role);
-            // ODA-produced AC1021, AC1024 and AC1027 *ACTIVE records
-            // store typed nulls here; caller records retain their path.
+            // ODA-produced AC1021 through AC1032 *ACTIVE records store
+            // typed nulls here. Caller records retain their path.
             if ((version == DRW::AC1021 || version == DRW::AC1024
-                 || version == DRW::AC1027)
+                 || version == DRW::AC1027 || version == DRW::AC1032)
                 && typedNullReferences && ref == 0u)
                 value.code = role;
             return value;

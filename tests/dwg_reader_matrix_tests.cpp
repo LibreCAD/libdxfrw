@@ -21799,7 +21799,8 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1018;
         const bool typedLayerPointers = mode == 0
-            && (version == DRW::AC1018 || version == DRW::AC1021 || version == DRW::AC1024);
+            && (version == DRW::AC1018 || version == DRW::AC1021
+                || version == DRW::AC1024 || version == DRW::AC1032);
         const auto plotStyleNullRole = typedLayerPointers
             ? DRW::DwgHardPointer : DRW::DwgNullReference;
         const auto materialNullRole = typedLayerPointers && version >= DRW::AC1021
@@ -21956,11 +21957,8 @@ void testActiveVportDefaults(TestContext& t, DRW::Version version,
             ? std::vector<std::uint8_t>{0x41u, 0x08u, 0x30u, 0x50u, 0x50u, 0x50u}
             : version == DRW::AC1018
                 ? std::vector<std::uint8_t>{0x41u, 0x08u, 0x50u, 0x50u, 0x50u}
-                : (version == DRW::AC1021 || version == DRW::AC1024 || version == DRW::AC1027)
-                    ? std::vector<std::uint8_t>{0x41u, 0x08u, 0x50u, 0x40u, 0x50u,
-                                                0x30u, 0x50u, 0x50u}
-                    : std::vector<std::uint8_t>{0x41u, 0x08u, 0x50u, 0x00u, 0x00u,
-                                                0x00u, 0x50u, 0x50u};
+                : std::vector<std::uint8_t>{0x41u, 0x08u, 0x50u, 0x40u, 0x50u,
+                                            0x30u, 0x50u, 0x50u};
         t.expect(encoded && handles.data() == expected,
                  "*ACTIVE typed null handle bytes and ordering: " + label);
         if (version == DRW::AC1015) {
@@ -22240,10 +22238,10 @@ void testLegacySyntheticTableNullRoles(TestContext& t) {
                 static_cast<std::uint8_t>(typed ? 0x50u : 0x00u),0x51u,0x71u};
             if (version > DRW::AC1018)
                 layerExpected.push_back(synthetic && (version == DRW::AC1021
-                    || version == DRW::AC1024) ? 0x50u : 0x00u);
+                    || version == DRW::AC1024 || version == DRW::AC1032) ? 0x50u : 0x00u);
             layerExpected.push_back(0x51u); layerExpected.push_back(0x72u);
             if (version >= DRW::AC1027)
-                layerExpected.push_back(version == DRW::AC1027 && synthetic ? 0x50u : 0x00u);
+                layerExpected.push_back(synthetic ? 0x50u : 0x00u);
             t.expect(layerEncoded && layerHandles.data() == layerExpected,
                      "synthetic/caller LAYER nulls and following refs");
             DRW_Textstyle style;

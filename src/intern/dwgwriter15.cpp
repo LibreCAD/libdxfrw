@@ -3995,7 +3995,7 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
         return false;
     const bool typedWriterNulls = (handle == DRW::DwgLayer0Handle && !m_haveLayer0
         && (m_version == DRW::AC1015 || m_version == DRW::AC1018
-            || m_version == DRW::AC1021 || m_version == DRW::AC1024
+            || m_version == DRW::AC1021 || m_version == DRW::AC1024 || m_version == DRW::AC1032
             || (m_version == DRW::AC1027 && defaultDwgMaterialGraphActive())))
         || (m_version == DRW::AC1015 && m_defaultPlotStyleDictionaryHandle != 0u
             && layerCopy.plotStyleHandle.ref == m_defaultPlotStylePlaceholderHandle

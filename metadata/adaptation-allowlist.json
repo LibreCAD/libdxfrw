@@ -543,6 +543,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_table_projection_ac1018_candidate.h",
       "sha256": "25409f05f4ea086a44c9189805ae4028e47fe30ef965f3ec70c0ed1012a8d8cc"
+    },
+    {
+      "blob": "865c8a4a47f41ab5d6200b8f9b6ebdf272fbe52c",
+      "evidence": "docs/research/p0-c0-ac1018-tablecontent-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLECONTENT observation and same-import binding",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablecontent_ac1018_candidate.h",
+      "sha256": "cbb67dd8de64eb995b2a5e3588190166c96a36b5771f89198d81dc36cc52fa62"
     }
   ]
 }

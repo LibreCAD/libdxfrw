@@ -1,0 +1,473 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "97ee620b3",
+  "scope": "C1.1 AC1027 LTYPE_CONTROL special-slot position, independent semantic reopen and existing whole-drawing refusal.",
+  "authority": {
+    "oda": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "20.1",
+      "20.2",
+      "20.4.57",
+      "20.4.58"
+    ],
+    "statement": "Section 20.4.57 lists BYLAYER followed by BYBLOCK at the end of LTYPE_CONTROL, with hard-owner special references separate from the counted soft-owner entries."
+  },
+  "sourceProvenance": {
+    "recreated": "Four local ezdxf DXFs authored as default LINE, separate built-in linetypes, named ordinary linetypes/layers, and BYBLOCK/BYLAYER children under a named block with an explicit INSERT linetype. ODA File Converter 27.1 wrote and reopened them as AC1027. Their DWG APPINFO identifies Teigha 27.1.",
+    "autocad2016": "Two external local dwg_samples AC1027 files whose repository documents trial AutoCAD 2016 M.49.0.0. DWG APPINFO independently agrees with AutoCAD 20.1.49.0.0 / M.49.0.0. Same-version ODA reopened both.",
+    "dwgSamplesRevision": "ff05d5a89ce123da511ed93c5fe5e6df85e02ab8",
+    "dwgSamplesReadme": {
+      "path": "/Users/dli/dev/dwg_samples/README.md",
+      "sha256": "da81cb341fa276bde53fe5bf144a93427344318ea2724ba162184e247c8f97a7"
+    },
+    "otherLocal": "Cover APPINFO lists Teigha 4.3.2.0. Three GNU LibreDWG corpus files supply additional Autodesk APPINFO versions 19.0.55 and 22.0.48 and physical corroboration. The APPINFO identification describes the local sample and is not a cryptographic producer attribution. One generated IDBUFFER control supplies a known libdxfrw comparator."
+  },
+  "physical": {
+    "extractor": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/extract-ac1027.cpp",
+      "sha256": "0066f5bd222a0b6ddda7c75424cea8e14c86275eb6e605edf7d9a47f8a772743"
+    },
+    "auditScript": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/audit-ac1027.py",
+      "sha256": "5030650bd75de222a902c6d5d4e42b740fa2870e16ef885bcd2d3cf1668f7b4a"
+    },
+    "auditResult": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/evidence/physical-slot-results.json",
+      "sha256": "3329a00b65d7dc7294963ecd2239c4712f948ccd9af0e86714192de268fa95fd"
+    },
+    "result": "Ten producer and corpus DWGs place role-3 BYBLOCK before BYLAYER at the 43-bit handle boundary, verified from CRC-bound frames, independent detached TU spelling, and raw consecutive role-5 HEADER LTYPE references. The generated IDBUFFER comparator places BYLAYER before BYBLOCK and uses a 72-bit boundary with 30 extra zero bits. GNU LibreDWG 0.14 labels the special positions BYBLOCK and BYLAYER, so only its labels for the generated comparator disagree with those resolved names.",
+    "additionalScope": "The AutoCAD 2016 samples each count a role-2 zero-width ordinary slot and use one-filled terminal alignment. The other Autodesk samples include one-filled alignment, and the 22.0.48 one counts two zero-width ordinary slots. The four new ODA sources use zero-filled terminal bits and nonnull ordinary slots.",
+    "witnessSummaries": [
+      {
+        "file": "block-inherit",
+        "producerMetadata": "Teigha(R) 27.1.0.0",
+        "sourceSha256": "6e83590f325a0a99957da48e99fe6b0805faf40b680895f5b1c8c0af4c6be056",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "3589",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          38,
+          47
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "cover-local",
+        "producerMetadata": "Teigha(R) 4.3.2.0",
+        "sourceSha256": "3a6c23151ebec25320722f0ecaaf20a10073c60079d3616181395f1c73deee42",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "9ac1",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          22
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "default-line",
+        "producerMetadata": "Teigha(R) 27.1.0.0",
+        "sourceSha256": "e09ac68c9d8d054edec287aeab9dee17cd321a6aa4b00fa1945e1b60942787aa",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "14c3",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          38
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "exact-idbuffer-baseline",
+        "producerMetadata": "LibreCAD",
+        "sourceSha256": "ee4412587b214028ac82074536fb1965ef1781ea55ca6fac842e43d12b1b3723",
+        "physicalSpecialOrder": [
+          "BYLAYER",
+          "BYBLOCK"
+        ],
+        "controlCrc16": "6f1d",
+        "handleStartBit": 72,
+        "countedOrdinaryValues": [
+          17
+        ],
+        "terminalPaddingBits": 0,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "independent-states",
+        "producerMetadata": "Teigha(R) 27.1.0.0",
+        "sourceSha256": "0ad7be34474df9991107b769c4158f90016185fb8cb5beec32d587b00ff8980e",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "14c3",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          38
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "libredwg-2013-example",
+        "producerMetadata": "22.0.48.M.294",
+        "sourceSha256": "ce80953e4881899cde8c42b97919feb2697259554ca54dc4005b19068a12c18f",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "8ccf",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          22,
+          0,
+          0
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 31
+      },
+      {
+        "file": "libredwg-2013-line",
+        "producerMetadata": "19.0.55.0.0",
+        "sourceSha256": "351a239cdae05894fe11863aabecfde171bd4d1758a3dd1c9868d8fe534fe6c1",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "b03b",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          22,
+          425
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 31
+      },
+      {
+        "file": "libredwg-2013-polyline",
+        "producerMetadata": "19.0.55.0.0",
+        "sourceSha256": "9dd9152a053fceca8b339c2a6a892cef22505a4fbd3bf312dbbdd75f2f766f0f",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "b03b",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          22,
+          425
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 31
+      },
+      {
+        "file": "line-samples",
+        "producerMetadata": "20.1.49.0.0",
+        "sourceSha256": "3815af3bfe9a0d45c1ce764a37871104eff791dd95cd095b338cc24863baa66f",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "2324",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          93,
+          0
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 31
+      },
+      {
+        "file": "ordinary-and-inherit",
+        "producerMetadata": "Teigha(R) 27.1.0.0",
+        "sourceSha256": "3b84f2425e493327fcc3d837b2f1bfa2ce6f55cc280c7fa5094662fee9bf8634",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "4951",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          38,
+          47,
+          49
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 0
+      },
+      {
+        "file": "polyline-samples",
+        "producerMetadata": "20.1.49.0.0",
+        "sourceSha256": "045a3a627af55d2a2d432d470c06e7bc9d81d47c1a1b45e7ffaab9ef249cab8b",
+        "physicalSpecialOrder": [
+          "BYBLOCK",
+          "BYLAYER"
+        ],
+        "controlCrc16": "2324",
+        "handleStartBit": 43,
+        "countedOrdinaryValues": [
+          93,
+          0
+        ],
+        "terminalPaddingBits": 5,
+        "terminalPaddingValue": 31
+      }
+    ]
+  },
+  "reopen": {
+    "producer": "ODA File Converter 27.1.0.0 with ACAD2013, DXF, recursion 0 and audit 0. Independent verification with GNU LibreDWG 0.14 plus ezdxf 1.4.5.",
+    "result": "Six same-version DXFs produced without .err and with no ezdxf audit errors or fixes. All four recreated inputs preserve selected model and block geometry, layer names and BYLAYER, BYBLOCK, CONTINUOUS or explicit ordinary linetype assignments. Independent GNU DWG entity flags and explicit handle target identities reproduce the exact native DXF linetype strings.",
+    "verification": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/verify-semantic-reopen.py",
+      "sha256": "d4cca410e657abe07bce8480b8caf627c2028f2e85802f06a1914ea91bc56943"
+    },
+    "report": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/evidence/native-semantic-readback.json",
+      "sha256": "e6139593304c5bb4d5e5ab7304a890b5e735f392016740beae458c79e0b28b16"
+    }
+  },
+  "guard": {
+    "result": "Preserve the existing whole-drawing refusal. All 24 strict/explicit-partial ASCII/Binary CLI attempts on the six native-tested inputs fully read and preserve the sentinel at the same AC1027 source-reference guard.",
+    "independentBlockers": "The four ODA controls each retain an unclassified 739-byte HEADER suffix and can pass the coarse membership predicate while leaving the source gate closed. The AutoCAD 2016 specimens have false LTYPE membership with the observed counted ordinary null, and one-filled terminal alignment is independent of the slot order. This scoped slot observation does not replace physical LTYPE/LAYER/entity dependency and staged output proofs.",
+    "membershipProbe": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/evidence/source-membership.log",
+      "sha256": "9736574d6e9b08387c616ceda73bad5a6d02bd6f07c5502d2f51506a96ab4316"
+    },
+    "ctest": {
+      "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/guard-ctest.log",
+      "sha256": "941a93fe70736c0c89e437618a2b26a237dc880194154a690a6b9051acf82a83"
+    },
+    "cliCases": {
+      "block-inherit-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/block-inherit-ascii-partial.log",
+          "sha256": "fb285bb19833167687f040d13510a6daa1da4889879fbe8329433f7ccd3f885e"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "block-inherit-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/block-inherit-ascii-strict.log",
+          "sha256": "e32f467d5c06fe44035052243402a9561a7927b5bcfd2086ce38002bd61ba160"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "block-inherit-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/block-inherit-binary-partial.log",
+          "sha256": "f75da6ca17b48154b91ebef0e8a936c7c6074e6cf497b6d60b5b4e6d37ddd789"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "block-inherit-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/block-inherit-binary-strict.log",
+          "sha256": "7699770e8a8946b2e5c4c84996fe5e534ddcf7517d7ea3cd172e5416c7dc9030"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "default-line-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/default-line-ascii-partial.log",
+          "sha256": "f186e1bc17fc0bd17e6dbaf24853e04290e146e013011596aa4e3f4d51a5db65"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "default-line-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/default-line-ascii-strict.log",
+          "sha256": "4c3a342467ade97e405f41d700db6f8a18fdd23e273d5aeaf5e7b535c9d56a59"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "default-line-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/default-line-binary-partial.log",
+          "sha256": "36a2b6c6b56838e76bd6b4f2b85da9ad719d62f6f235da6d6bf260615e51ee3b"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "default-line-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/default-line-binary-strict.log",
+          "sha256": "07e00e8994332e906bc379e2aaaf937f35cc3361c8de17d4c1c022ddfa841e85"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "independent-states-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/independent-states-ascii-partial.log",
+          "sha256": "edb2596d2b2daf3c4bd6fc81f9f083e9d5b913c8900c45338a55234d190585f3"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "independent-states-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/independent-states-ascii-strict.log",
+          "sha256": "eaf8116aef0119d8f951544aaf32a5547b915aa319b05cf200713fcda8e53d70"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "independent-states-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/independent-states-binary-partial.log",
+          "sha256": "9ee15c80433ee06f71dbe20ba859880fddbe0ce374c125f7d44c27ccbc028d10"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "independent-states-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/independent-states-binary-strict.log",
+          "sha256": "7e94a3abe3f60ce0c1cb33779adda9b189ed7dee9aab468fb60afb02d4efae25"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "line-samples-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/line-samples-ascii-partial.log",
+          "sha256": "f6d764d568cd95aabea5336aa29bae9fdc5c462743b6ef690755a5d7622fdebd"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "line-samples-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/line-samples-ascii-strict.log",
+          "sha256": "26d7c4b0e481ec25ab46b8eed03953ffcf020fa7bda4eb8e298ddf3d7286cd27"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "line-samples-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/line-samples-binary-partial.log",
+          "sha256": "6ead28a75912161d4ed1e147c98861a0b20c1996c98f6522f31bfa2a6ac1bb42"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "line-samples-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/line-samples-binary-strict.log",
+          "sha256": "6cc5f5a0cdd778c733ebacb28a2598c8691481846c0936c0aaf8435db5c88783"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "ordinary-and-inherit-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/ordinary-and-inherit-ascii-partial.log",
+          "sha256": "1e01b33c4d21370d85526d024ff8ee7d602a03275ff3aa3943c1b875d23cbba7"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "ordinary-and-inherit-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/ordinary-and-inherit-ascii-strict.log",
+          "sha256": "50be68f69a1f78fcca3880d06fd8f10297ccc7bee6eb301d5aee30d2764d7c71"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "ordinary-and-inherit-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/ordinary-and-inherit-binary-partial.log",
+          "sha256": "4b570abbd660d0b758e4b1ee348cfc1ae7f649f86bcf247800ed3d250c2f3517"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "ordinary-and-inherit-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/ordinary-and-inherit-binary-strict.log",
+          "sha256": "a9fe908aae78059c4e5e9fbaa5ed2305c1da0803366786aa4a767de5ee17731c"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 739
+      },
+      "polyline-samples-ascii-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/polyline-samples-ascii-partial.log",
+          "sha256": "541679b0e5a97736ed2797e5bb9d582f8f1ad96e4a674095a87cbef350bd477d"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "polyline-samples-ascii-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/polyline-samples-ascii-strict.log",
+          "sha256": "eb3a205c8324462f5c74702d4e215ea19b5374158dcba2098c8c5175afe31d09"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "polyline-samples-binary-partial": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/polyline-samples-binary-partial.log",
+          "sha256": "af682dcfd4155b7f961af9bbf5dbc9dedd0fa515bad0f4e4e941f7b66d0e3da2"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      },
+      "polyline-samples-binary-strict": {
+        "log": {
+          "path": "/private/tmp/libdxfrw-c1-ac1027-ltype-slots.6jAxUD/cli/polyline-samples-binary-strict.log",
+          "sha256": "8f72c696c83039dce1791fa8fe71290d6b14212af64b040883d1fd3cb7d45684"
+        },
+        "declined": true,
+        "sentinelPreserved": true,
+        "headerUnclaimedBytes": 0
+      }
+    }
+  },
+  "disposition": "Keep production code and graph admission unchanged. The independently observed slot order is now recorded for the witnessed producers, alongside the conflict with ODA v5.4.1 and the remaining source gates."
+}

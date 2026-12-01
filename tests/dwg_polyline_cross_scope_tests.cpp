@@ -5,6 +5,7 @@
 #include "intern/dwgwriter18.h"
 #include "intern/dwgwriter24.h"
 #include "intern/dwgwriter27.h"
+#include "intern/dwgwriter32.h"
 #include "lc3_compat_check.cpp"
 #include <algorithm>
 #include <array>
@@ -176,6 +177,8 @@ public:
             writer = std::make_unique<dwgWriter21>(nullptr, &header);
         else if (version == DRW::AC1027)
             writer = std::make_unique<dwgWriter27>(nullptr, &header);
+        else if (version == DRW::AC1032)
+            writer = std::make_unique<dwgWriter32>(nullptr, &header);
         else
             writer = std::make_unique<dwgWriter24>(nullptr, &header);
         auto* observed = writer.get();
@@ -223,7 +226,8 @@ public:
         const auto& owned = blockEntities;
         const bool scopedVersion = version == DRW::AC1018 || version == DRW::AC1021
             || version == DRW::AC1024
-            || (version == DRW::AC1027 && otherPolylineFlags != 0);
+            || ((version == DRW::AC1027 || version == DRW::AC1032)
+                && otherPolylineFlags != 0);
         const bool scopedSurface = scopedVersion && otherPolylineFlags != 0;
         const std::size_t expected = scopedVersion ? 2u : compoundFrames + 1u;
         if (owned.size() != expected || owned[0] != line.handle
@@ -302,6 +306,7 @@ public:
         if (version == DRW::AC1018) writer = std::make_unique<dwgWriter18>(nullptr, &header);
         else if (version == DRW::AC1021) writer = std::make_unique<dwgWriter21>(nullptr, &header);
         else if (version == DRW::AC1027) writer = std::make_unique<dwgWriter27>(nullptr, &header);
+        else if (version == DRW::AC1032) writer = std::make_unique<dwgWriter32>(nullptr, &header);
         else writer = std::make_unique<dwgWriter24>(nullptr, &header);
         auto* observed = writer.get();
         facade.writer = std::move(writer);
@@ -471,7 +476,7 @@ int main() {
   for (const bool is3d : {false,true}) for (const bool explicitOwner : {false,true}) for (int fault=0;fault!=3;++fault)
    if (!DwgBlockRecordXrefWireTestAccess::runNamedBlock(version,is3d,explicitOwner,fault)) {std::cerr << "named " << int(version) << " fault " << fault << "\n"; return 1;}
  }
- for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024, DRW::AC1027}) {
+ for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
   for (int flags : {16,64}) for (bool paper : {false,true}) for (bool explicitOwner : {false,true}) {
    if (!DwgBlockRecordXrefWireTestAccess::run(version,false,paper,explicitOwner,flags)) {
     std::cerr << "mesh/polyface membership failed for " << int(version)

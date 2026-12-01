@@ -424,7 +424,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
 bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointers) {
 
     const bool polylineChild = (m_version == DRW::AC1021 || m_version == DRW::AC1024
-        || m_version == DRW::AC1027) && ent != nullptr
+        || m_version == DRW::AC1027 || m_version == DRW::AC1032) && ent != nullptr
         && m_ac1021PolylineChildPermit == ent
         && (dynamic_cast<DRW_Vertex*>(ent) != nullptr
             || dynamic_cast<DRW_SeqEnd*>(ent) != nullptr);
