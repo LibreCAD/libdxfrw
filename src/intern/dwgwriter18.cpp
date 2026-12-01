@@ -16,7 +16,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <string_view>
+#include <string>
 #include "dwgwriter18.h"
 #include "dwgtemplate.h"
 #include "drw_reserve.h"
@@ -94,7 +94,7 @@ constexpr std::uint32_t kR2004AppInfoPageSize = 0x80;
 constexpr std::size_t kR2004FileHeaderSize = 0x100;
 constexpr std::uint64_t kR2004PageAlignment = 0x20;
 
-constexpr std::array<std::string_view, 17> kR2004SectionMapOrder = {
+constexpr std::array<const char*, 17> kR2004SectionMapOrder = {
     "AcDb:Security",
     "AcDb:FileDepList",
     "AcDb:AcDsPrototype_1b",
@@ -114,7 +114,7 @@ constexpr std::array<std::string_view, 17> kR2004SectionMapOrder = {
     "AcDb:Signature",
 };
 
-constexpr std::array<std::string_view, 17> kR2004StreamOrder = {
+constexpr std::array<const char*, 17> kR2004StreamOrder = {
     "AcDb:SummaryInfo",
     "AcDb:Preview",
     "AcDb:VBAProject",
@@ -136,9 +136,10 @@ constexpr std::array<std::string_view, 17> kR2004StreamOrder = {
 
 template <std::size_t N>
 std::size_t sectionOrderRank(
-        std::string_view name,
-        const std::array<std::string_view, N>& order) {
-    const auto it = std::find(order.cbegin(), order.cend(), name);
+        const std::string& name,
+        const std::array<const char*, N>& order) {
+    const auto it = std::find_if(order.cbegin(), order.cend(),
+                                 [&name](const char* item) { return name == item; });
     return it == order.cend()
         ? order.size()
         : static_cast<std::size_t>(it - order.cbegin());
