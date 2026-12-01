@@ -36,7 +36,7 @@ class Capture final:public DxfReadRecordObserver {
         owner->source.fields.push_back({v.code,span(v)});
     }
 public:
-    Capture(dxfReader& value,const DRW_Interface& iface,bool selected,std::string_view name) noexcept:reader(value) {
+    Capture(dxfReader& value,const DRW_Interface& iface,bool selected,const std::string& name) noexcept:reader(value) {
         if(!selected)return;
         publication=reader.objectPhysicalPublication();reader.objectPhysicalPublication()=this;
         previous=reader.exchangeRecordObserver(this);attached=true;

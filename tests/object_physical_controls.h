@@ -139,8 +139,9 @@ bool test(const std::filesystem::path& dir) {
         auto budget=std::make_shared<DxfReadRetainedBudget>(1024u*1024u);reader.setRetainedByteBudget(budget);
         struct Counter:DxfReadRecordObserver {std::size_t records=0u;void observe(const DxfReadRecordView&)noexcept override{++records;}} parent,identity;
         reader.exchangeRecordObserver(&parent);reader.exchangeIdentityObserver(&identity);int code=-1;if(!reader.readRec(&code)||code)return false;
+        const std::string objectName("VISUALSTYLE");
         std::optional<dxfObjectPhysicalSource::Capture> capture;long remaining=offset;const auto before=symbolFailedAllocations;
-        {SymbolAllocationFailure fault(remaining);capture.emplace(reader,policy,true,std::string_view("VISUALSTYLE"));remaining=symbolAllocationsBeforeFailure;}
+        {SymbolAllocationFailure fault(remaining);capture.emplace(reader,policy,true,objectName);remaining=symbolAllocationsBeforeFailure;}
         struct Fault:DxfReadRecordObserver {dxfObjectPhysicalSource::Capture& capture;long& remaining;
             Fault(dxfObjectPhysicalSource::Capture& c,long& r):capture(c),remaining(r){}
             void observe(const DxfReadRecordView& value)noexcept override{SymbolAllocationFailure fault(remaining);capture.observe(value);remaining=symbolAllocationsBeforeFailure;}

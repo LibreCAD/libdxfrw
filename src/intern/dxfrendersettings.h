@@ -7,7 +7,6 @@
 #include "dxfwriter.h"
 #include <array>
 #include <cmath>
-#include <string_view>
 
 // Keep the positional vectors for existing consumers, but project named fields
 // only from their original base subclass. Derived and foreign repeated codes
@@ -140,7 +139,7 @@ class Decoder {
             || value.m_kind == DRW_RenderSettings::RapidRT
             || value.m_kind == DRW_RenderSettings::MentalRay;
     }
-    std::string_view baseSubclass() const noexcept {
+    const char* baseSubclass() const noexcept {
         switch (value.m_kind) {
         case DRW_RenderSettings::Global: return "AcDbRenderGlobal";
         case DRW_RenderSettings::Environment: return "AcDbRenderEnvironment";
