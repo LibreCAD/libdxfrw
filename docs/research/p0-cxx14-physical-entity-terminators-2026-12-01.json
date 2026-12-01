@@ -3,7 +3,7 @@
   "id": "p0-cxx14-physical-entity-terminators-2026-12-01",
   "date": "2026-12-01",
   "baseCommit": "1ea6d821fb43116b0a07941f7bc02b420e5bbe39",
-  "candidateCommit": "dd1355f875715670f08861e89978fd1802aff9ba",
+  "candidateCommit": "503c64e0c8388da6bb9fca2718774b8ef32a7ced",
   "scope": "C0.2: retain the private DXF physical-entity capture terminator as a static literal pointer and compare keyword literals without an additional string_view.",
   "supportClaimEffect": "none",
   "progressEffect": "partial C0.2 slice only; progress remains 27/82 units complete",
