@@ -1601,16 +1601,27 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_dwg_mline_style_preview PROPERTIES
         LABELS "fast;dwg;mline;generated;transaction;AC1018;AC1021;AC1024" TIMEOUT 60)
     if(TARGET dwg2dxf)
-        add_executable(libdxfrw_mline_preview_cache_allocation_tests
-            tests/dwg_mline_preview_cache_allocation_tests.cpp)
-        target_compile_features(libdxfrw_mline_preview_cache_allocation_tests PRIVATE cxx_std_17)
-        target_include_directories(libdxfrw_mline_preview_cache_allocation_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-        target_link_libraries(libdxfrw_mline_preview_cache_allocation_tests PRIVATE dxfrw)
+        # An executable's replacement operator new does not reliably
+        # interpose allocations inside a separately linked Windows DLL.
+        # Keep the CLI regression active; omit only this fault-injection lane.
+        if(WIN32 AND BUILD_SHARED_LIBS)
+            set(_mline_preview_interposition OFF)
+            set(_mline_preview_allocator "")
+        else()
+            set(_mline_preview_interposition ON)
+            add_executable(libdxfrw_mline_preview_cache_allocation_tests
+                tests/dwg_mline_preview_cache_allocation_tests.cpp)
+            target_compile_features(libdxfrw_mline_preview_cache_allocation_tests PRIVATE cxx_std_17)
+            target_include_directories(libdxfrw_mline_preview_cache_allocation_tests PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+            target_link_libraries(libdxfrw_mline_preview_cache_allocation_tests PRIVATE dxfrw)
+            set(_mline_preview_allocator "$<TARGET_FILE:libdxfrw_mline_preview_cache_allocation_tests>")
+        endif()
         add_test(NAME dwg2dxf_mline_style_preview_cli
             COMMAND ${CMAKE_COMMAND}
                 "-DAUTHOR=$<TARGET_FILE:libdxfrw_dwg_local_roundtrip>"
-                "-DALLOCATOR=$<TARGET_FILE:libdxfrw_mline_preview_cache_allocation_tests>"
+                "-DALLOCATOR=${_mline_preview_allocator}"
+                "-DALLOCATION_INTERPOSITION_SUPPORTED=${_mline_preview_interposition}"
                 "-DCLI=$<TARGET_FILE:dwg2dxf>"
                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/mline-preview-cli"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_mline_style_preview_cli.cmake")

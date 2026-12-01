@@ -30,5 +30,11 @@
     "Independent ODA AC1021 producer evidence belongs to the prior preview receipt; the 513 and 4097 reference cases are locally generated.",
     "Noncontiguous sources do not use the cache and remain subject to the 512-miss cap. Separate source, graph and output gates remain."
   ],
-  "integration": "The isolated tested source blobs are integrated with this receipt and the completion ledger. Git history identifies the integration commit."
+  "integration": "The isolated tested source blobs are integrated with this receipt and the completion ledger. Git history identifies the integration commit.",
+  "allocationTestPortabilityFollowup": {
+    "testedIsolatedCommit": "d7c3e476fb22325ec1de3aabc6152842c2b812ee",
+    "behavior": "Skip only executable-level allocation interception for WIN32 and BUILD_SHARED_LIBS, where interception across the DLL boundary is not guaranteed. The ordinary CLI conversion test still runs.",
+    "validation": "macOS arm64 static and shared CLI CTests pass 1/1 each and both observe the injected failure; a direct macOS script invocation with interposition OFF and a nonexistent allocator passes ordinary CLI controls. This OFF-path simulation is not a Windows build or test. Frozen inventory remains 1434 tests; release inventory remains 1577 files.",
+    "sourceHashesNote": "The sourceHashes above identify the original tested cache source; the later portability follow-up modifies CMakeLists.txt and tests/run_mline_style_preview_cli.cmake without changing the cached implementation."
+  }
 }

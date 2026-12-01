@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Preserve existing partial behavior by default; explicit preview requirement
 # refuses unavailable/raw-only styles before it can overwrite the destination.
-if(NOT DEFINED AUTHOR OR NOT DEFINED CLI OR NOT DEFINED ALLOCATOR OR NOT DEFINED WORK)
-    message(FATAL_ERROR "AUTHOR, ALLOCATOR, CLI and WORK are required")
+if(NOT DEFINED AUTHOR OR NOT DEFINED CLI OR NOT DEFINED WORK
+   OR NOT DEFINED ALLOCATION_INTERPOSITION_SUPPORTED)
+    message(FATAL_ERROR "AUTHOR, CLI, WORK and ALLOCATION_INTERPOSITION_SUPPORTED are required")
+endif()
+if(ALLOCATION_INTERPOSITION_SUPPORTED AND (NOT DEFINED ALLOCATOR OR "${ALLOCATOR}" STREQUAL ""))
+    message(FATAL_ERROR "ALLOCATOR is required when allocation interposition is enabled")
 endif()
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
@@ -11,12 +15,16 @@ execute_process(COMMAND "${AUTHOR}" --mline-preview-create-fixtures "${WORK}"
 if(NOT "${_auth}" STREQUAL "0")
     message(FATAL_ERROR "Could not create MLINE controls: ${_authout}\n${_autherr}")
 endif()
-execute_process(COMMAND "${ALLOCATOR}" "${WORK}/0.dwg"
-    RESULT_VARIABLE _allocation OUTPUT_VARIABLE _allocout ERROR_VARIABLE _allocerr)
-if(NOT "${_allocation}" STREQUAL "0")
-    message(FATAL_ERROR "Cache allocation fallback failed: ${_allocout}\n${_allocerr}")
+if(ALLOCATION_INTERPOSITION_SUPPORTED)
+    execute_process(COMMAND "${ALLOCATOR}" "${WORK}/0.dwg"
+        RESULT_VARIABLE _allocation OUTPUT_VARIABLE _allocout ERROR_VARIABLE _allocerr)
+    if(NOT "${_allocation}" STREQUAL "0")
+        message(FATAL_ERROR "Cache allocation fallback failed: ${_allocout}\n${_allocerr}")
+    endif()
+    message(STATUS "${_allocout}")
+else()
+    message(STATUS "Skipping allocation fault injection: executable operator new cannot reliably interpose a Windows shared library; CLI checks still run")
 endif()
-message(STATUS "${_allocout}")
 set(_output "${WORK}/out.dxf")
 file(WRITE "${_output}" "PRESERVE_DESTINATION")
 execute_process(COMMAND "${CLI}" "${WORK}/0.dwg" -y -v2010
