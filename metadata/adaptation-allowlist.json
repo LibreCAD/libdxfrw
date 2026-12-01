@@ -951,6 +951,22 @@
       "mode": "100644",
       "path": "src/intern/dxfentitiesdelivery.h",
       "sha256": "783b48ba2bdc8579bb844c5967fb9aca80e1dc88959fd2f365ee4b229000bdc0"
+    },
+    {
+      "blob": "919f215bfd1a481c2dafb3864b7e2e90be86504e",
+      "evidence": "docs/research/p0-c0-dxf-identity-physical-entity-header-review-2026-12-01.json",
+      "family": "DXF physical identity and entity observations",
+      "mode": "100644",
+      "path": "src/intern/dxfidentitysource.h",
+      "sha256": "3f0c60b69046c6ba910dd45836c8e4cdd7b9674e7d64085dde07ebc2bc9f5153"
+    },
+    {
+      "blob": "f72961fc6512a1a7c08f497e2e90a3ebd5d05fae",
+      "evidence": "docs/research/p0-c0-dxf-identity-physical-entity-header-review-2026-12-01.json",
+      "family": "DXF physical identity and entity observations",
+      "mode": "100644",
+      "path": "src/intern/dxfphysicalentities.h",
+      "sha256": "02dc387de216cc9431a52e6f3ecc3824ed8bf532df441a7afb48190a6e5ff3a1"
     }
   ]
 }
