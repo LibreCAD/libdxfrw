@@ -1,0 +1,52 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-selected-continuous-source-transaction-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "cdea08ba18f3655ed9760d168bcfd79de0a272a1",
+  "status": "PRIVATE_SELECTED_SOURCE_AND_STAGED_OUTPUT_COMPOSITION",
+  "supportClaimEffect": "none",
+  "authority": {
+    "LTYPE": "https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-F57A316C-94A2-416C-8280-191E34B182AC.htm",
+    "entity": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "note": "The selected output carries explicit LINE linetype name and a unique zero-pattern Continuous provider with the source flag and descriptive text. Existing source receipts give the separate ODA DWG frame evidence; no DWG reader was modified."
+  },
+  "source": {
+    "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg",
+    "sha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+    "provenance": "Locally authored ezdxf drawing converted by ODA 27.1. Prior receipts record independent LibreDWG source frame/role and ezdxf readback evidence.",
+    "control": "0x02",
+    "provider": "0x26",
+    "line": "0x2F",
+    "coverage": "155 finalized published frame rows; selected LINE publication offset 2857, ordinal 45.",
+    "previousReceipts": [
+      "docs/research/p6-c1-ac1024-continuous-live-source-binding-2026-12-01.json",
+      "docs/research/p6-c1-ac1024-continuous-selected-frame-census-2026-12-01.json",
+      "docs/research/p0-c3-continuous-provider-source-projection-2026-12-01.json"
+    ],
+    "fixtureCommitted": false
+  },
+  "implementation": {
+    "path": "src/intern/dxf_source_continuous_transaction.h",
+    "scope": "Private caller-installed composition only. It joins the selected LTYPE census, current read generation, LINE typed callback/publication and frame row; freezes the selected line and LTYPE models, predeclares canonical LTYPE metadata and rechecks source state at TABLES, BLOCKS, ENTITIES and finalization. It checks the mapped 0x26\u21920x16 provider against the staged table and source flag/description, then checks the mapped LINE and model-space output owner through the existing staged entity inspector. The line and provider mapping must still match at finalization.",
+    "sessionContract": "The consumer owns callback counts and monotonically advanced generation stamps; the helper cannot authenticate forged stamps. All borrowed inputs and the helper must outlive the writer inspectors and finish. Advance generation before invalidating borrowed source pointers. prepare stages canonical metadata, with writer setup failure reported by the subsequent write.",
+    "behavior": "The selected transaction writes the frozen LINE snapshot; it does not add a CLI inspector, weaken ordinary strict/partial gates, or imply that all graph references are bound."
+  },
+  "validation": {
+    "focusedCTest": "libdxfrw_dwg_ac1024_ltype_member_wire PASS 1/1 including generated transaction controls.",
+    "realSource": "<build>/tests/libdxfrw_dwg_ac1024_ltype_member_wire_tests --live <source.dwg> <role.dwg> <target.dwg> <name.dwg> <output-directory>; current local inputs are recorded in the prior live-source receipt. All four ASCII/Binary \u00d7 standalone/LibreCAD profiles succeeded.",
+    "negativeModes": "Twenty per-profile controls preserve a sentinel destination and then succeed on corrected retry with the same writer: stale current generation, changed source LTYPE, changed LINE before entities and during objects, stale receipt and LINE-publication generation, altered provider/LINE output mappings, changed staged description/flag, changed LINE publication source location, incomplete coverage, wrong section, late LTYPE/generation/publication/coverage changes, duplicate LINE count and stale LINE generation. Source whole-DWG role/target/name mutations still suppress the selected receipt and allow same-reader retry.",
+    "independentReadback": "ezdxf 1.4.5 reads all four transaction outputs: one Continuous LINE from (1.25,-2.5,0) to (7,11,0), unique Continuous LTYPE 0x16 owned by table 0x05, flags 64, empty description and zero audit errors/fixes.",
+    "outputSha256": {
+      "ascii": "adc325bd31ea2611a8c3872e873f2002767d67732a832e7ed2ad04469139cb2c",
+      "binary": "1a208c71fa4f0026cbef26dd61d0e7424a973ac3715455d532190e16fffb6888"
+    },
+    "inventory": "Source-release inventory includes the private header; no new CTest name. Build inventory and frozen 1432-test inventory pass."
+  },
+  "limits": [
+    "The native source LINE is outside the exact physical LINE matcher. This checks its same-read typed callback/publication and staged projection, not a complete physical LINE byte proof.",
+    "The selected source LINE callback and publication report parent 0; staged model-space owner 0x1F is an output assertion, not an authenticated source owner relationship.",
+    "The ODA source HEADER still reports separate unclassified integrity warnings; special-slot semantics, remaining dependencies, complete graph, drawing/native appearance and ordinary CLI qualification remain open.",
+    "Caller-owned generation and callback accounting are a lifecycle contract, not an unforgeable reader token. Caller must install the returned checks synchronously and not bypass finalization."
+  ],
+  "next": "Authenticate source LINE bytes and source owner against the object map; independently resolve HEADER and special-slot semantics and qualify remaining graph/output dependencies before generalizing or promoting any production conversion route."
+}

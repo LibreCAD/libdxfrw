@@ -517,6 +517,7 @@ src/intern/dx_raster_dwg_wire.h
 src/intern/dxf_ac1027_bound_layer.h
 src/intern/dxf_hex.h
 src/intern/dxf_raster_output.h
+src/intern/dxf_source_continuous_transaction.h
 src/intern/dxf_staged_output.h
 src/intern/dxf_symbol_name_key.h
 src/intern/dxf_symbol_output.h

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dwg_ac1024_ltype_member_wire.h"
+#include "intern/dxf_source_continuous_transaction.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -53,6 +56,10 @@ public:
     unsigned callbacks{0u}, receipts{0u}, coverageCount{0u}, controlCount{0u}, memberCount{0u};
     std::uint64_t generation{1u}, evidenceGen{0u}, coverageGen{0u}, controlGen{0u}, memberGen{0u}, modelGen{0u};
     bool gotCoverage{false}, gotModel{false};
+    unsigned lineCount{0u}, linePublicationCount{0u};
+    std::uint64_t lineGen{0u}, linePublicationGen{0u};
+    DRW_Line selectedLine;
+    DRW_DwgFramePublication selectedLinePublication;
     DRW_DwgFrameCoverageReport coverage;
     DRW_LType selectedModel;
     dwg_ac1024_ltype_member_wire::LiveEvidence selectedEvidence;
@@ -67,8 +74,15 @@ public:
         if (changeSelection) selection = 0u;
         if (alterCallback) const_cast<DRW_LType&>(value).name = "changed";
     }
+    void addLine(const DRW_Line& value) override {
+        if (value.handle != 47u) return;
+        selectedLine = value; lineGen = generation; ++lineCount;
+    }
     void addDwgFrameCoverageReport(const DRW_DwgFrameCoverageReport& value) override { coverage = value; gotCoverage = true; coverageGen = generation; ++coverageCount; }
     void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle == 47u) {
+            selectedLinePublication=value;linePublicationGen=generation;++linePublicationCount;
+        }
         if (value.m_handle == 2u || value.m_handle == 38u) {
             publications.push_back(value);
             if (value.m_handle == 2u) {controlGen = generation; ++controlCount;}
@@ -88,9 +102,10 @@ public:
             && e.controlOffset == 49u && e.memberOffset == 895u
             && e.offsetSpace == DRW_DwgFrameOffsetSpace::DecodedBuffer;
     }
-    void clear() {callbacks=0u;receipts=0u;coverageCount=controlCount=memberCount=0u;receiptValid=false;publications.clear();
+    void clear() {++generation;callbacks=0u;receipts=0u;coverageCount=controlCount=memberCount=0u;receiptValid=false;publications.clear();
         gotCoverage=false;gotModel=false;coverage={};selectedModel.reset();selectedEvidence={};
-        evidenceGen=coverageGen=controlGen=memberGen=modelGen=0u;++generation;}
+        lineCount=linePublicationCount=0u;lineGen=linePublicationGen=0u;selectedLine.reset();selectedLinePublication={};
+        evidenceGen=coverageGen=controlGen=memberGen=modelGen=0u;}
     bool checkCensus() const {
         if (!gotCoverage || !gotModel || receipts != 1u || publications.size() != 2u) return false;
         const DRW_DwgFramePublication* control = nullptr; const DRW_DwgFramePublication* member = nullptr;
@@ -202,6 +217,86 @@ public:
         return reject(changed);
     }
 };
+static bool selectedTransaction(LiveCapture& capture, const std::filesystem::path& path,
+                                bool binary, dxfRW::DxfCompatibilityProfile profile) {
+    using namespace dwg_ac1024_ltype_member_wire;
+    using namespace dxf_source_continuous_transaction;
+    if (!capture.checkCensus() || capture.lineCount != 1u || capture.linePublicationCount != 1u) return false;
+    const DRW_DwgFramePublication* control=nullptr;const DRW_DwgFramePublication* member=nullptr;
+    for(const auto& row:capture.publications){if(row.m_handle==2u)control=&row;if(row.m_handle==38u)member=&row;}
+    CensusInput input{capture.generation,capture.evidenceGen,capture.coverageGen,capture.controlGen,
+                      capture.memberGen,capture.modelGen,true,capture.receipts,capture.coverageCount,
+                      capture.controlCount,capture.memberCount,capture.callbacks,&capture.selectedEvidence,
+                      &capture.coverage,control,member,&capture.selectedModel};
+    const std::uint64_t sourceGeneration=capture.generation;
+    Source source{input,&capture.generation,&capture.selectedLine,&capture.selectedLinePublication,
+                  capture.lineGen,capture.linePublicationGen,capture.lineCount,capture.linePublicationCount};
+    auto alteredLinePublication=capture.selectedLinePublication;
+    dxfRW writer(path.string().c_str());writer.setDxfCompatibilityProfile(profile);
+    Selected tx(writer);tx.outputProfile(binary,profile);
+    unsigned mode=0u;
+    struct Author final : LC3CompatCheck {
+        dxfRW& writer;Selected& tx;LiveCapture& source;unsigned& mode;bool wrote{false};
+        Author(dxfRW& w,Selected& t,LiveCapture& s,unsigned& m):writer(w),tx(t),source(s),mode(m){}
+        void writeEntities() override {if(mode==3u)source.selectedLine.basePoint.x+=1.0;
+            auto copy=tx.lineSnapshot();wrote=writer.writeLine(&copy);}
+        void writeObjects() override {if(mode==4u)source.selectedLine.secPoint.x+=1.0;
+            if(mode==12u)source.selectedModel.flags=0;
+            if(mode==17u)++source.generation;
+            if(mode==18u){auto* ctx=writer.getWritingContext();if(ctx){auto it=ctx->sourceHandleToMintedMap.find(47u);
+                if(it!=ctx->sourceHandleToMintedMap.end())it->second=0x17u;}}
+            if(mode==19u)++source.selectedLinePublication.m_sourceOffset;
+            if(mode==20u)for(auto& row:source.coverage.m_entries)if(row.m_handle==47u){++row.m_sourceMapOrdinal;break;}}
+        bool finalizeDxfWrite() override {return wrote && tx.finish();}
+    } author(writer,tx,capture,mode);
+    if(!writer.setDxfTablesWriteInspector([&](const auto& view){
+        if(mode==1u)++capture.generation;
+        if(mode==2u)capture.selectedModel.desc="changed";
+        if(mode==10u)capture.coverage.m_complete=false;
+        if(mode==7u){auto* ctx=writer.getWritingContext();if(!ctx)return false;
+            auto it=ctx->sourceHandleToMintedMap.find(38u);if(it==ctx->sourceHandleToMintedMap.end())return false;it->second=0x17u;}
+        if(mode==8u||mode==15u){
+            std::string bytes(view.bytes);dx_raster_output::Cursor cursor(bytes,binary,
+                profile==dxfRW::DxfCompatibilityProfile::StandaloneSafe ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy);
+            dx_raster_output::Token t;bool ltype=false,selected=false;
+            while(!cursor.done()){const auto at=cursor.position();if(!cursor.next(t))return false;
+                if(t.code==0){ltype=t.text=="LTYPE";selected=false;}
+                else if(ltype&&t.code==2&&t.text=="Continuous")selected=true;
+                else if(selected&&((mode==8u&&t.code==3)||(mode==15u&&t.code==70))){std::string changed;
+                    if(binary){changed.push_back(static_cast<char>(t.code));changed.push_back(0);
+                        if(mode==8u){changed+="wrong";changed.push_back(0);}else{changed.push_back(0);changed.push_back(0);}}
+                    else changed=mode==8u?"  3\nwrong\n":" 70\n0\n";
+                    bytes.replace(at,cursor.position()-at,changed);auto altered=view;altered.bytes=bytes;return tx.tables(altered);}}
+            return false;
+        }
+        return tx.tables(view);
+    }))return false;
+    if(!writer.setDxfEntitySectionsWriteInspector([&](const auto& view,std::string_view section){
+        if(mode==16u&&section=="ENTITIES"){auto* ctx=writer.getWritingContext();if(!ctx)return false;
+            auto it=ctx->sourceHandleToMintedMap.find(47u);if(it==ctx->sourceHandleToMintedMap.end())return false;it->second=0x16u;}
+        return tx.section(view,mode==11u&&section=="ENTITIES"?"OBJECTS":section);}))return false;
+    const auto savedLine=capture.selectedLine;const auto savedType=capture.selectedModel;
+    const auto savedCoverage=capture.coverage;const auto savedLinePublication=capture.selectedLinePublication;
+    const auto bytes=[&](){std::ifstream f(path,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});};
+    const auto attempt=[&](){author.wrote=false;if(!tx.prepare(source))return false;return writer.write(&author,DRW::AC1024,binary);};
+    if(!attempt())return false;
+    for(mode=1u;mode<=20u;++mode){
+        {std::ofstream f(path,std::ios::binary|std::ios::trunc);f<<"prior destination";}
+        if(mode==5u)source.census.evidenceGeneration++;
+        if(mode==6u)source.linePublicationGeneration++;
+        if(mode==9u){alteredLinePublication.m_sourceOffset++;source.linePublication=&alteredLinePublication;}
+        if(mode==13u)source.lineCount=2u;
+        if(mode==14u)source.lineGeneration++;
+        if(attempt()||bytes()!="prior destination")return false;
+        source.census.evidenceGeneration=capture.evidenceGen;source.linePublicationGeneration=capture.linePublicationGen;
+        source.linePublication=&capture.selectedLinePublication;capture.coverage=savedCoverage;
+        capture.selectedLinePublication=savedLinePublication;
+        source.lineCount=capture.lineCount;source.lineGeneration=capture.lineGen;
+        capture.generation=sourceGeneration;capture.selectedLine=savedLine;capture.selectedModel=savedType;
+        const auto rejected=mode;mode=0u;if(!attempt())return false;mode=rejected;
+    }
+    return true;
+}
 static bool generatedCensusControls() {
     LiveCapture capture; capture.callbacks=1u;capture.receipts=1u;capture.gotCoverage=true;
     capture.coverageCount=capture.controlCount=capture.memberCount=1u;
@@ -233,10 +328,29 @@ static bool generatedCensusControls() {
     auto special1Entry=controlEntry;special1Entry.m_handle=36u;special1Entry.m_sourceOffset=110u;special1Entry.m_sourceMapOrdinal=10u;
     auto special2Entry=controlEntry;special2Entry.m_handle=37u;special2Entry.m_sourceOffset=120u;special2Entry.m_sourceMapOrdinal=11u;
     capture.coverage.m_entries={controlEntry,memberEntry,otherEntry,special1Entry,special2Entry};
-    return capture.checkCensus();
+    capture.lineCount=capture.linePublicationCount=1u;
+    capture.lineGen=capture.linePublicationGen=capture.generation;
+    capture.selectedLine.handle=47u;capture.selectedLine.parentHandle=0u;
+    capture.selectedLine.lineType="CONTINUOUS";capture.selectedLine.layer="0";
+    capture.selectedLine.basePoint={1.25,-2.5,0.0};capture.selectedLine.secPoint={7.0,11.0,0.0};
+    auto& linePub=capture.selectedLinePublication;linePub.m_version=DRW::AC1024;linePub.m_handle=47u;
+    linePub.m_sourceOffset=2857u;linePub.m_sourceMapOrdinal=45u;linePub.m_hasSourceLocation=true;
+    linePub.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::DecodedBuffer;
+    linePub.m_encodedType=dwgType::LINE;linePub.m_resolvedType=dwgType::LINE;linePub.m_isEntity=true;
+    linePub.m_parentHandle=0u;linePub.m_carrier=DRW_DwgFramePublication::Carrier::Typed;
+    auto lineEntry=controlEntry;lineEntry.m_handle=47u;lineEntry.m_sourceOffset=2857u;lineEntry.m_sourceMapOrdinal=45u;
+    capture.coverage.m_entries.push_back(lineEntry);
+    if(!capture.checkCensus())return false;
+    const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto directory=std::filesystem::temp_directory_path()/
+        ("libdxfrw-selected-source-tx-"+std::to_string(stamp));
+    if(!std::filesystem::create_directory(directory))return false;
+    const bool ok=selectedTransaction(capture,directory/"out.dxf",false,dxfRW::DxfCompatibilityProfile::StandaloneSafe);
+    std::filesystem::remove_all(directory);
+    return ok;
 }
 static bool liveReadControls(int argc, char** argv) {
-    if (argc != 6) return false;
+    if (argc != 6 && argc != 7) return false;
     const auto load = [](const char* path) {
         std::ifstream file(path, std::ios::binary);
         return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(file)), {});
@@ -250,6 +364,16 @@ static bool liveReadControls(int argc, char** argv) {
     if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkCensus()) return false;
     std::cout << "selected census frames=" << capture.coverage.m_entries.size()
               << " generation=" << capture.generation << " joined=1\n";
+    if (argc == 7) {
+        const std::filesystem::path output(argv[6]);
+        for (bool binary : {false,true}) for (const auto profile : {
+                dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy}) {
+            const auto name=std::string(binary?"binary-":"ascii-")+
+                (profile==dxfRW::DxfCompatibilityProfile::StandaloneSafe?"standalone":"librecad")+".dxf";
+            if (!selectedTransaction(capture,output/name,binary,profile)) return false;
+        }
+    }
     const auto staleEvidence = capture.selectedEvidence; const auto staleGeneration = capture.evidenceGen;
     capture.clear();
     if (!read(original) || !capture.checkCensus()) return false;
@@ -273,7 +397,7 @@ static bool liveReadControls(int argc, char** argv) {
     capture.clear(); capture.changeSelection = true;
     if (!read(original) || capture.receipts != 0u) return false;
     capture.changeSelection = false; capture.selection = 38u;
-    for (int index = 3; index < argc; ++index) {
+    for (int index = 3; index < 6; ++index) {
         const auto mutant = load(argv[index]); if (mutant.empty()) return false;
         capture.clear(); const bool mutatedRead = read(mutant);
         if (capture.receipts != 0u) return false;
