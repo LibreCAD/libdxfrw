@@ -607,6 +607,14 @@
       "mode": "100644",
       "path": "src/intern/dxfmleadercolor.h",
       "sha256": "0d639d42ce2cbb33722bf0d0f106ca65cc08e34b3e40034cb6451006613ade28"
+    },
+    {
+      "blob": "505c8628b0225e682cc1d1a7bd834a63804e98bd",
+      "evidence": "docs/research/p0-c0-dwg-hatch-boundary-source-review-2026-12-01.json",
+      "family": "DWG HATCH and MPOLYGON boundary reference partitioning",
+      "mode": "100644",
+      "path": "src/intern/dwghatchboundary.h",
+      "sha256": "d7855c97177c1eec524779e052b5429a7a8f6ae6ddd88bdcea33f9b454585f86"
     }
   ]
 }
