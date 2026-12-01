@@ -23,7 +23,9 @@ inline bool matches(dx_raster_wire::detail::Bits data,
                     std::uint32_t currentHandle, bool strictWidths,
                     Geometry* geometry = nullptr,
                     bool implicitByLayer = false,
-                    bool implicitContinuous = false) noexcept {
+                    bool implicitContinuous = false,
+                    bool xdictMissing = false,
+                    std::uint32_t layerTarget = DRW::DwgLayer0Handle) noexcept {
     using dx_raster_wire::detail::handle;
     if (implicitByLayer && implicitContinuous) return false;
     const auto tag = data.take(2u);
@@ -37,7 +39,7 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         || !at(26u) || data.shortValue() != 0u || !at(28u)
         || data.take(1u) != 0u || data.take(2u) != 2u
         || data.longValue() != 0u || !at(33u)
-        || data.take(1u) != 0u || data.shortValue() != 256u || !at(36u)
+        || data.take(1u) != (xdictMissing ? 1u : 0u) || data.shortValue() != 256u || !at(36u)
         || data.take(2u) != 1u || data.take(2u) != (implicitByLayer ? 0u : implicitContinuous ? 2u : 3u)
         || data.take(2u) != 0u || data.take(2u) != 0u
         || data.take(8u) != 0u || data.take(3u) != 0u
@@ -56,13 +58,16 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         || data.take(1u) != 1u || data.take(1u) != 1u
         || !data.good || data.pos != data.end)
         return false;
-    const auto xdict = handle(refs, DRW::DwgHardOwnership, currentHandle);
+    if (xdictMissing && !implicitContinuous) return false;
+    if (!xdictMissing) {
+        const auto xdict = handle(refs, DRW::DwgHardOwnership, currentHandle);
+        if (!refs.good || xdict.role != DRW::DwgHardOwnership || xdict.length != 0u)
+            return false;
+    }
     const auto layer = handle(refs, DRW::DwgHardPointer, currentHandle);
-    if (!refs.good
-        || xdict.role != DRW::DwgHardOwnership || xdict.length != 0u
+    if (!refs.good || !layerTarget || layerTarget > 0xffu
         || layer.role != DRW::DwgHardPointer || layer.length != 1u
-        || layer.value != DRW::DwgLayer0Handle)
-        return false;
+        || layer.value != layerTarget) return false;
     if (!implicitByLayer && !implicitContinuous) {
         const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
         if (!refs.good || ltype.role != DRW::DwgHardPointer || ltype.length != 1u

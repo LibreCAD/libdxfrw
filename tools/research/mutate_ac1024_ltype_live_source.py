@@ -22,6 +22,8 @@ def main():
     parser.add_argument('decoded_objects', type=Path)
     parser.add_argument('--verifier', required=True, type=Path)
     parser.add_argument('--output-dir', required=True, type=Path)
+    parser.add_argument('--native-line', action='store_true',
+                        help='also emit selected producer LINE frame controls')
     args = parser.parse_args()
     helper = Path(__file__).with_name('mutate_ac1024_header_suffix_traced.py')
     spec = importlib.util.spec_from_file_location('ac1024_traced', helper)
@@ -56,8 +58,12 @@ def main():
         raise ValueError('independent decompression does not match OBJECTS')
     counts = Counter(origins)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    for name, frame, body, bit in (('role', 49, 13, 50), ('target', 49, 13, 58),
-                                   ('name', 895, 33, 100)):
+    controls = [('role', 49, 13, 50), ('target', 49, 13, 58), ('name', 895, 33, 100)]
+    if args.native_line:
+        controls += [('line-xdict', 2857, 44, 33), ('line-ltype', 2857, 44, 38),
+                     ('line-footer', 2857, 44, 328), ('line-layer-role', 2857, 44, 329),
+                     ('line-layer-target', 2857, 44, 337)]
+    for name, frame, body, bit in controls:
         crc_at = frame + 3 + body
         if probe.crc16(decoded[frame:crc_at]) != struct.unpack_from('<H', decoded, crc_at)[0]:
             raise ValueError('source frame CRC mismatch')

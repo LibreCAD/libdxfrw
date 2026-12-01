@@ -428,6 +428,7 @@ src/intern/drw_textcodec.cpp
 src/intern/drw_textcodec.h
 src/intern/dwg_ac1024_ltype_control_wire.h
 src/intern/dwg_ac1024_ltype_member_wire.h
+src/intern/dwg_ac1024_oda_line_source.h
 src/intern/dwg_ac1024_planar_line_wire.h
 src/intern/dwg_ac1024_space_block_wire.h
 src/intern/dwg_cellstylemap_ac1018_candidate.cpp

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dwg_ac1024_ltype_member_wire.h"
+#include "intern/dwg_ac1024_oda_line_source.h"
 #include "intern/dxf_source_continuous_transaction.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
@@ -527,8 +528,84 @@ static bool liveReadControls(int argc, char** argv) {
     std::cout << "producer live map/callback binding and same-reader retries passed\n";
     return true;
 }
+class NativeLineCapture final : public LC3CompatCheck, public DRW_DwgAc1024PlanarSourceHandler {
+public:
+    bool enabled{true}, havePublication{false}, matched{false}, mutationsPassed{false}, completed{false};
+    std::uint32_t expectedLayer{39u};
+    unsigned sources{0u}, ends{0u};
+    DRW_DwgFramePublication publication;
+    bool wantsDwgAc1024PlanarSource() const override {return enabled;}
+    bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,std::uint32_t handle) const override {
+        return kind==DRW_DwgAc1024PlanarSource::Kind::Line && handle==47u;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if(value.m_handle==47u){publication=value;havePublication=true;}
+    }
+    void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source) override {
+        ++sources;
+        if(!havePublication || !source.line || !source.body)return;
+        matched=dwg_ac1024_oda_line_source::matches(source,publication,expectedLayer);
+        if(!matched)return;
+        auto changed=source;auto body=*source.body;changed.body=&body;
+        bool ok=true;
+        for(const std::size_t bit:{18u,26u,29u,31u,33u,34u,38u,40u,42u,52u,55u,57u,
+                                   65u,66u,130u,328u,329u,337u,345u,351u}) {
+            body[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+            ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+            body[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+            ok=ok&&dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+        }
+        auto model=*source.line;changed.line=&model;
+        model.setDwgLayerHandleWireState(40u,40u,DRW::DwgHardPointer);
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+        model=*source.line;model.setDwgLayerHandleWireState(39u,39u,DRW::DwgSoftPointer);
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+        model=*source.line;model.basePoint.x+=1.0;
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+        model=*source.line;model.lineType="BYLAYER";
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,publication,expectedLayer);
+        model=*source.line;auto pub=publication;pub.m_xDictFlag=0u;
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(changed,pub,expectedLayer);
+        ok=ok&&!dwg_ac1024_oda_line_source::matches(source,publication,expectedLayer+1u);
+        mutationsPassed=ok;
+    }
+    void endDwgAc1024PlanarSource(bool value) override {completed=value;++ends;}
+    void clear(){havePublication=matched=mutationsPassed=completed=false;sources=ends=0u;publication={};}
+};
+static bool nativeLineReadControls(int argc,char**argv) {
+    if(argc!=8)return false;
+    const auto load=[](const char* path){std::ifstream f(path,std::ios::binary);
+        return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(f)),{});};
+    const auto original=load(argv[2]);if(original.empty())return false;
+    dwgRW reader("unused");NativeLineCapture capture;
+    const auto read=[&](const std::vector<std::uint8_t>& b){return reader.readBuffer(b.data(),b.size(),&capture,false);};
+    if(!read(original)||capture.sources!=1u||capture.ends!=1u||!capture.completed
+        ||!capture.matched||!capture.mutationsPassed)return false;
+    capture.clear();capture.enabled=false;
+    if(!read(original)||capture.sources||capture.ends)return false;
+    capture.enabled=true;
+    for(int i=3;i<argc;++i){const auto mutant=load(argv[i]);if(mutant.empty())return false;
+        capture.clear();const bool readOk=read(mutant);
+        std::cout<<"native mutation="<<(i-2)<<" read="<<readOk<<" matched="<<capture.matched<<'\n';
+        if(capture.matched)return false;
+        capture.clear();if(!read(original)||capture.sources!=1u||!capture.completed
+            ||!capture.matched||!capture.mutationsPassed)return false;}
+    // A fabricated expected target can make the unresolved-layer fallback
+    // match. The observer intentionally does not authenticate that target.
+    capture.clear();capture.expectedLayer=167u;const auto unbound=load(argv[7]);
+    if(!read(unbound)||!capture.matched)return false;
+    std::cout<<"unbound expected target matched=1; separate layer proof required\n";
+    capture.expectedLayer=39u;
+    capture.clear();if(reader.readBuffer(nullptr,0u,&capture,false)||capture.matched)return false;
+    capture.clear();return read(original)&&capture.sources==1u&&capture.completed
+        &&capture.matched&&capture.mutationsPassed;
+}
 int main(int argc, char** argv) {
-    if (argc > 1) return std::string(argv[1]) == "--live" && liveReadControls(argc, argv) ? 0 : 1;
+    if (argc > 1) {
+        const std::string mode(argv[1]);
+        return (mode=="--live" ? liveReadControls(argc,argv)
+                : mode=="--native-line" ? nativeLineReadControls(argc,argv) : false) ? 0 : 1;
+    }
     if (!generatedCensusControls()) return 1;
     Proof result;
     if (!check(source, result) || !good(result)) return 1;

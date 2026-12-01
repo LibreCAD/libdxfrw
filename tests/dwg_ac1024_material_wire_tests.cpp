@@ -5,6 +5,8 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwg_ac1024_ltype_control_wire.h"
+#include "intern/dwg_ac1024_planar_line_wire.h"
+#include "intern/dwg_ac1024_oda_line_source.h"
 #include "intern/dwgwriter24.h"
 #include "drw_entities.h"
 #include <algorithm>
@@ -63,6 +65,11 @@ public:
   static void setFlags(DRW_Entity &entity, std::uint8_t flags) { entity.ltFlags = flags; }
   static dwgHandle wire(const DRW_Entity &entity) { return entity.lTypeH; }
   static void setWire(DRW_Entity &entity, const dwgHandle &wire) { entity.lTypeH = wire; }
+  static void configureNativeLine(DRW_Line& line) {
+    line.ltFlags=2u;line.xDictFlag=1u;line.commonLinkTailValidated=true;
+    line.layerH.code=DRW::DwgHardPointer;line.layerH.rawCode=DRW::DwgHardPointer;
+    line.layerH.size=1u;line.layerH.ref=39u;line.layerH.ref64=39u;
+  }
 };
 
 namespace {
@@ -987,7 +994,56 @@ bool dictionaryFrameAssembly() {
       && newerFrame.handleStreamBitSize() == 16u && newerFrame.body().size() == 12u;
 }
 } // namespace
+static bool nativeContinuousLineWire() {
+  // Frame body from the documented locally authored ODA AC1024 source.
+  std::array<std::uint8_t,44> body{{
+      0x04,0xc0,0x4b,0xe5,0x76,0x00,0x01,0x0e,0xc0,0x00,0x00,0x00,0x00,0x00,0x3d,0x0f,
+      0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0xc4,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x4c,
+      0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x99,0x03,0x28,0x93,0x80}};
+  const auto check=[&]() {
+    using dx_raster_wire::detail::Bits;
+    dwg_ac1024_planar_line_wire::Geometry g;
+    return dwg_ac1024_planar_line_wire::matches(Bits{body.data(),0u,328u},
+        Bits{body.data(),329u,345u},47u,true,&g,false,true,true,39u)
+        && g.startX==1.25 && g.startY==-2.5 && g.endX==7.0 && g.endY==11.0;
+  };
+  if (!check()) return false;
+  for (const std::size_t bit : {2u,18u,26u,29u,31u,33u,34u,38u,40u,42u,
+                                52u,55u,57u,65u,66u,130u,329u,337u}) {
+    body[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+    if (check()) return false;
+    body[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+    if (!check()) return false;
+  }
+  DRW_Line line;line.handle=47u;line.parentHandle=DRW::NoHandle;line.layer="0";line.lineType="CONTINUOUS";
+  line.basePoint={1.25,-2.5,0.0};line.secPoint={7.0,11.0,0.0};DrwEntityEncodeTestAccess::configureNativeLine(line);
+  DRW_DwgFramePublication publication;publication.m_version=DRW::AC1024;publication.m_handle=47u;
+  publication.m_sourceOffset=2857u;publication.m_sourceMapOrdinal=45u;
+  publication.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::DecodedBuffer;publication.m_hasSourceLocation=true;
+  publication.m_encodedType=19;publication.m_resolvedType=19;publication.m_isEntity=true;
+  publication.m_carrier=DRW_DwgFramePublication::Carrier::Typed;
+  publication.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::ValidatedAbsent);
+  publication.m_parentHandle=DRW::NoHandle;publication.m_xDictFlag=1u;publication.m_xDictHandle=DRW::NoHandle;
+  std::vector<std::uint8_t> physical(body.begin(),body.end());
+  DRW_DwgAc1024PlanarSource source{DRW_DwgAc1024PlanarSource::Kind::Line,47u,2857u,45u,
+      DRW_DwgFrameOffsetSpace::DecodedBuffer,23u,&physical,&line,nullptr};
+  if(!dwg_ac1024_oda_line_source::matches(source,publication,39u)
+      ||dwg_ac1024_oda_line_source::matches(source,publication,40u))return false;
+  for(std::size_t bit=0u;bit<physical.size()*8u;++bit){
+    physical[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+    if(dwg_ac1024_oda_line_source::matches(source,publication,39u))return false;
+    physical[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+    if(!dwg_ac1024_oda_line_source::matches(source,publication,39u))return false;
+  }
+  using dx_raster_wire::detail::Bits;
+  return !dwg_ac1024_planar_line_wire::matches(Bits{body.data(),0u,328u},
+      Bits{body.data(),329u,345u},47u,true,nullptr,false,true,true,40u)
+      && !dwg_ac1024_planar_line_wire::matches(Bits{body.data(),0u,328u},
+          Bits{body.data(),329u,345u},47u,true,nullptr,true,false,true,39u);
+}
+
 int main() {
+  if (!nativeContinuousLineWire()) return 1;
   if (!ltypeControlPhysicalProof() || !dictionaryFrameAssembly() || !dictionaryFrameRollback()
       || !entityLinetypeResolution() || !planarLineFrameAssembly() || !ltypeControlFrameAssembly()
       || !blockRecordFrameAssembly()) return 1;
