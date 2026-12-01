@@ -8,9 +8,9 @@
     "Sub-plan counts overlap and must not be added to form a project percentage.",
     "P9 advisory external dispositions and already completed historical work are excluded.",
     "Codec C1.1/C1.2 correspond to its two bullets and C3.1 to its staged audit.",
-    "P7-S.2\u20133 are the remaining modeler safety actions; P7-S.1 names existing controls and is excluded; each P7 gate row is one unit. P8-D1\u20136 input/implement/fast/exit correspond to the four bullets under each numbered family; P8-D1.active-container is its separate crash follow-up.",
+    "P7-S.2–3 are the remaining modeler safety actions; P7-S.1 names existing controls and is excluded; each P7 gate row is one unit. P8-D1–6 input/implement/fast/exit correspond to the four bullets under each numbered family; P8-D1.active-container is its separate crash follow-up.",
     "Refactoring final integration is shared with P8-G and is not double-counted here.",
-    "P4\u2013P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
+    "P4–P6 .exit criteria are gate conditions, not extra work units; native or other independent evidence is counted only when explicitly a separate action, not twice as a derived gate closure.",
     "Each P8-D family phase requires all currently specified profiles to be covered or explicitly dispositioned; split into stable units when a narrower profile is selected. One example does not close an entire family.",
     "R4.3 and R6.3 close against the applicable families at the frozen candidate or must be split, retired or revised with an explicit scope record.",
     "After the original baseline eighteen broad units were retired and split into separate completed and residual units; retired parent IDs do not contribute to counts. The AC1021 classifier ambiguity was discovered after baseline. These are unequal work units, not an effort-weighted percentage."
@@ -19,14 +19,14 @@
     "codec": {
       "remaining": [
         "C0.1.remaining",
-        "C0.2.remaining-after-wide-dictionary",
+        "C0.2.remaining-after-signed-decimal",
         "C0.3",
         "C0.4",
         "C0.5",
         "C0.6.remaining",
-        "C0.7.remaining-after-group",
+        "C0.7.remaining-after-ac1018-group",
         "C1.1.remaining",
-        "C1.2",
+        "C1.2.remaining-after-layer-target",
         "C3.1",
         "P4-B.1",
         "P4-B.2",
@@ -75,6 +75,27 @@
         "P6-F.3"
       ],
       "completed": [
+        {
+          "id": "C1.2.entity-layer-target",
+          "scope": "Validate explicit representable entity LAYER targets against emitted LAYER records and refuse invalid or wide references with corrected retry.",
+          "evidence": [
+            "docs/research/p6-c1-dwg-entity-layer-target-membership-2026-12-01.json"
+          ]
+        },
+        {
+          "id": "C0.7.ac1018-single-member-group",
+          "scope": "Qualify the bounded AC1018 one-member GROUP and dictionary graph for strict staged ASCII and Binary DXF output.",
+          "evidence": [
+            "docs/research/p6-ac1018-populated-group-strict-output-2026-12-01.json"
+          ]
+        },
+        {
+          "id": "C0.2.signed-decimal-input",
+          "scope": "Port bounded private signed decimal parsing for DXF raw validation, staged group codes and SAT headers with caller-state differential checks.",
+          "evidence": [
+            "docs/research/p0-cxx14-signed-decimal-input-2026-12-01.json"
+          ]
+        },
         {
           "id": "C0.7.idbuffer-whole-width",
           "scope": "Verify complete DWG IDBUFFER reference-width disposition, later-frame continuation and corrected retry across six versions, with independent partial-output readback.",
@@ -453,6 +474,27 @@
       "replacementRemaining": "C0.2.remaining-after-decimal-output",
       "replacementCompleted": "C0.2.decimal-output",
       "reason": "Record the private ASCII DXF decimal writer separately from remaining production, installed-header and ABI work."
+    },
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-wide-dictionary",
+      "replacementRemaining": "C0.2.remaining-after-signed-decimal",
+      "replacementCompleted": "C0.2.signed-decimal-input",
+      "reason": "The private decimal input slice is complete; remaining production, public header and ABI work stays open."
+    },
+    {
+      "type": "split",
+      "retired": "C0.7.remaining-after-group",
+      "replacementRemaining": "C0.7.remaining-after-ac1018-group",
+      "replacementCompleted": "C0.7.ac1018-single-member-group",
+      "reason": "The one-member AC1018 profile is complete; broader versions, graphs and native semantics remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C1.2",
+      "replacementRemaining": "C1.2.remaining-after-layer-target",
+      "replacementCompleted": "C1.2.entity-layer-target",
+      "reason": "Typed entity layer target validation is complete; physical census, raw relocation and broader graph proof remain open."
     }
   ]
 }
