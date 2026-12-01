@@ -679,6 +679,14 @@
       "mode": "100644",
       "path": "src/intern/dxfrendersettings.h",
       "sha256": "dd5d1cd325cdaa78d348034456b258f2e0d1e9600455d860b2e5ae659a6ad7fa"
+    },
+    {
+      "blob": "c2480ce59267def4393cb51453226d5e17bfa00a",
+      "evidence": "docs/research/p0-c0-dxf-field-decoder-source-review-2026-12-01.json",
+      "family": "DXF FIELD decoder and continuation text",
+      "mode": "100644",
+      "path": "src/intern/dxffield.h",
+      "sha256": "ab6aa142bb056aa279a1b6c323700be41a201c55d4c93ad718a6274ce78df5a3"
     }
   ]
 }
