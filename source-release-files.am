@@ -736,6 +736,7 @@ EXTRA_DIST = \
     tests/dwg_modern_header_section_size_tests.cpp \
     tests/dwg_modern_repeated_header_tests.cpp \
     tests/dwg_mtext_rotation_direction_tests.cpp \
+    tests/dwg_object_staging_cxx14_tests.cpp \
     tests/dwg_object_vectors_tests.cpp \
     tests/dwg_physical_source_consumer.cpp \
     tests/dwg_physical_source_file_retry.cmake \
