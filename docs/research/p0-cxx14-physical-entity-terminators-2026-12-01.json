@@ -1,0 +1,45 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-physical-entity-terminators-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "1ea6d821fb43116b0a07941f7bc02b420e5bbe39",
+  "candidateCommit": "dd1355f875715670f08861e89978fd1802aff9ba",
+  "scope": "C0.2: retain the private DXF physical-entity capture terminator as a static literal pointer and compare keyword literals without an additional string_view.",
+  "supportClaimEffect": "none",
+  "progressEffect": "partial C0.2 slice only; progress remains 27/82 units complete",
+  "source": {
+    "path": "src/intern/dxfphysicalentities.h",
+    "baseSha256": "6a88435a83cc8938f10a33a2fa15e01adcffac38d9b3b33e276d924da30404d0",
+    "candidateSha256": "02dc387de216cc9431a52e6f3ecc3824ed8bf532df441a7afb48190a6e5ff3a1",
+    "patchSha256": "12fe46b9c750662c2d23c9c41ca947cbad22b0b7aacee476e658aee993f00701",
+    "method": "Isolated clean build, Apple Clang 21.0.0, macOS arm64, CMake Release with -O0 -DNDEBUG and repository warning-as-error policy."
+  },
+  "contracts": {
+    "ownership": "The only two in-tree constructor callers pass static ENDSEC and ENDBLK literals; the retained pointer therefore remains valid for the capture lifetime and requires no allocation. This is a private template, not an installed API change.",
+    "keyword": "Case-fold only ASCII lowercase in observed record text, require exact full-length equality, and reject embedded NUL, suffixes and non-ASCII bytes as before. The remaining observed text interface still uses std::string_view.",
+    "unchanged": "No public declarations, physical source body layout, source quota formula, or source profile qualification changes. The private capture object representation changes; release ABI remains outside this evidence."
+  },
+  "verification": {
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror /private/tmp/libdxfrw-physical-terminator-differential.cpp -o /private/tmp/libdxfrw-physical-terminator-differential && /private/tmp/libdxfrw-physical-terminator-differential",
+      "probeSourceSha256": "e8862942a0f8a95cd39855a22fc159f1f0c654d20e8dcf0ca44c1fca48e3235e",
+      "method": "Compare the original string_view keyword function against the candidate pointer comparator for ENDSEC, ENDBLK, EOF, SECTION, BLOCK and an empty control. Exercise each byte value in each character position, explicit embedded NUL/suffixes and 200000 deterministic arbitrary-byte strings from mt19937_64 seed 0x762314.",
+      "result": "1241580 keyword comparisons passed",
+      "artifactNote": "The direct comparison probe is temporary source identified by hash; it is not a committed test."
+    },
+    "focusedCtest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-next-slice4-build --output-on-failure -R '^(libdxfrw_entities_source_transport|libdxfrw_block_children_source)$'",
+      "tests": [
+        "libdxfrw_entities_source_transport",
+        "libdxfrw_block_children_source"
+      ],
+      "passed": 2,
+      "logSha256": "34bf8c69fd91547dd0d4002ee96c2c6d04109334e0511c6c9d573403f338d5af",
+      "coverage": "These physical-source controls cover ASCII and binary, selected historical versions, resource limits, malformed source handling, retained state and corrected retries."
+    }
+  },
+  "limits": [
+    "The borrowed record text view, other private and public C++17 types, installed-header C++14 compatibility and release ABI remain open.",
+    "No new format, producer or native application support is claimed."
+  ]
+}
