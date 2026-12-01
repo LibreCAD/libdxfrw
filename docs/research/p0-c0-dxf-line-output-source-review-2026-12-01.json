@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "a4e04b476090eb2ce95ebbbbce5f7f7380bf93a8",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF staged planar LINE output inspection",
+  "scope": "Review the standalone staged planar LINE output inspector and compare locally generated selected writer output to the pinned target. Not a comprehensive LINE support or native interoperability qualification.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledWriterFile": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledWriterBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "Pinned bundled writeLine emits AcDbLine and planar XY endpoints, omitting default Z, zero thickness and default extrusion; nonzero thickness or nondefault extrusion are handled by the target writer but outside the standalone inspector\u2019s plain profile. The pinned target has no inspectDxfPlainLineOutput implementation.",
+      "Default and selected nondefault appearance in the generated controls produced identical LINE tags across these tested prebuilt libraries. The complete files were not byte-identical and are not asserted equivalent."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/dxf_line_output.cpp",
+      "candidateBlob": "52c27a17ad21cf479a5875d7ae5fef533335f60c",
+      "candidateMode": "100644",
+      "candidateSha256": "a4ffec51e72cb201661679a7ab94b84b3ec20705e68b491060388623f14d0719",
+      "lockedTargetBlob": null,
+      "classification": "bounded staged-output inspector for selected planar LINE records",
+      "facts": [
+        "The inspector checks the current staged write, AC1024, transport and classifier profile, assigned handle, owner, and a restricted model-space DRW_Line. It accepts only the modeled attribute and geometry groups with no duplicates, checking optional default omissions against the expected value; non-default attributes must be present.",
+        "The target has neither this file nor inspectDxfPlainLineOutput. Both target and standalone emitted matching selected LINE group/value sequences on each locally generated ASCII AC1024 default and styled example; this compares writer output, not target implementation of staged inspection.",
+        "Owning generated controls exercise ASCII and Binary with both profiles, line attributes, reordered, missing, duplicate or wrong values, and refusal/rollback; they are not evidence of every possible output."
+      ]
+    }
+  ],
+  "validation": {
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#include <string>\nclass Adapter:public NoOpAdapter {public: dxfRW& out; DRW_Line line; bool wrote=false; explicit Adapter(dxfRW& w):out(w){} void addDimArc(const DRW_DimArc*){} void writeEntities() override {wrote=out.writeLine(&line);} };\nint main(int argc,char** argv) {if(argc!=3)return 2; dxfRW w(argv[1]); Adapter a(w); a.line.layer=\"0\";a.line.basePoint=DRW_Coord(1,2,0);a.line.secPoint=DRW_Coord(3,4,0); if(std::string(argv[2])==\"styled\") {a.line.color=7;a.line.ltypeScale=2.5;a.line.visible=false;} bool ok=w.write(&a,DRW::AC1024,false); std::cout<<\"write=\"<<ok<<\" line=\"<<a.wrote<<\"\\n\";return ok&&a.wrote?0:1;}\n",
+    "adapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "inspectionScript": "from pathlib import Path\nimport hashlib, json\nresults={}\nfor side in ('bundled','standalone'):\n for mode in ('default','styled'):\n  p=Path('/private/tmp/line-review13-'+side+'-'+mode+'.dxf'); lines=p.read_text().splitlines(); tags=list(zip(lines[::2],lines[1::2])); i=next(i for i,v in enumerate(tags) if v[0].strip()=='0' and v[1]=='LINE'); j=next(j for j in range(i+1,len(tags)) if tags[j][0].strip()=='0'); results[side+'/'+mode]={'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'lineTags':[[int(x),y.strip()] for x,y in tags[i:j]]}\nprint(json.dumps(results,indent=2))\n",
+    "procedure": "Compile probe and adapter separately with clang++ -std=c++17 against the matching target or standalone headers and library. Call with output path and default or styled; the probe supplies endpoints (1,2,0) to (3,4,0), layer 0, and for styled color 7, scale 2.5 and invisible. Run inspectionScript to read only the physical LINE record from each generated ASCII file. Target libdxfrw.cpp and standalone libdxfrw.cpp plus dxf_line_output.cpp source blobs match candidate revisions; prebuilt libraries were reused and a complete rebuild was not independently verified.",
+    "results": {
+      "bundled/default": {
+        "sha256": "a47d482a5a6ac4477b6028fde8069858364ec2fbff5b1029418ac354db0d5f14",
+        "lineTags": [
+          [
+            0,
+            "LINE"
+          ],
+          [
+            5,
+            "33"
+          ],
+          [
+            330,
+            "1F"
+          ],
+          [
+            100,
+            "AcDbEntity"
+          ],
+          [
+            8,
+            "0"
+          ],
+          [
+            6,
+            "BYLAYER"
+          ],
+          [
+            62,
+            "256"
+          ],
+          [
+            370,
+            "-1"
+          ],
+          [
+            100,
+            "AcDbLine"
+          ],
+          [
+            10,
+            "1"
+          ],
+          [
+            20,
+            "2"
+          ],
+          [
+            11,
+            "3"
+          ],
+          [
+            21,
+            "4"
+          ]
+        ]
+      },
+      "bundled/styled": {
+        "sha256": "08e0b340868f7a4260888e116692bbb6e052d8006dcd5016c55099cd3a4dd983",
+        "lineTags": [
+          [
+            0,
+            "LINE"
+          ],
+          [
+            5,
+            "33"
+          ],
+          [
+            330,
+            "1F"
+          ],
+          [
+            100,
+            "AcDbEntity"
+          ],
+          [
+            8,
+            "0"
+          ],
+          [
+            6,
+            "BYLAYER"
+          ],
+          [
+            62,
+            "7"
+          ],
+          [
+            48,
+            "2.5"
+          ],
+          [
+            60,
+            "1"
+          ],
+          [
+            370,
+            "-1"
+          ],
+          [
+            100,
+            "AcDbLine"
+          ],
+          [
+            10,
+            "1"
+          ],
+          [
+            20,
+            "2"
+          ],
+          [
+            11,
+            "3"
+          ],
+          [
+            21,
+            "4"
+          ]
+        ]
+      },
+      "standalone/default": {
+        "sha256": "7c4c6e8c5d441857eca8ddbb56b081978275a663b4134cdb3ed30a5fc2a0721a",
+        "lineTags": [
+          [
+            0,
+            "LINE"
+          ],
+          [
+            5,
+            "33"
+          ],
+          [
+            330,
+            "1F"
+          ],
+          [
+            100,
+            "AcDbEntity"
+          ],
+          [
+            8,
+            "0"
+          ],
+          [
+            6,
+            "BYLAYER"
+          ],
+          [
+            62,
+            "256"
+          ],
+          [
+            370,
+            "-1"
+          ],
+          [
+            100,
+            "AcDbLine"
+          ],
+          [
+            10,
+            "1"
+          ],
+          [
+            20,
+            "2"
+          ],
+          [
+            11,
+            "3"
+          ],
+          [
+            21,
+            "4"
+          ]
+        ]
+      },
+      "standalone/styled": {
+        "sha256": "be0655d3d86a55d2c0e207f39bd57ef3af737bb8bb8ce79462cbc10a35b16185",
+        "lineTags": [
+          [
+            0,
+            "LINE"
+          ],
+          [
+            5,
+            "33"
+          ],
+          [
+            330,
+            "1F"
+          ],
+          [
+            100,
+            "AcDbEntity"
+          ],
+          [
+            8,
+            "0"
+          ],
+          [
+            6,
+            "BYLAYER"
+          ],
+          [
+            62,
+            "7"
+          ],
+          [
+            48,
+            "2.5"
+          ],
+          [
+            60,
+            "1"
+          ],
+          [
+            370,
+            "-1"
+          ],
+          [
+            100,
+            "AcDbLine"
+          ],
+          [
+            10,
+            "1"
+          ],
+          [
+            20,
+            "2"
+          ],
+          [
+            11,
+            "3"
+          ],
+          [
+            21,
+            "4"
+          ]
+        ]
+      }
+    },
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "c7d7e230942359fc14a9438826b86cb7f0d46954faa2dd016f9ed797d6d467c9",
+    "owningControls": [
+      "libdxfrw_dxf_staged_image_reference passed, including generated planar LINE inspector acceptance and altered-output refusal checks in ASCII and Binary under both classifier profiles",
+      "libdxfrw_dxf_sparse_material_raw passed, including the selected LINE staged material reference path"
+    ]
+  },
+  "relatedEvidence": [
+    "docs/research/p0-cxx14-staged-observer-integer-2026-12-01.json"
+  ],
+  "supportClaimEffect": "Source inventory review only. Generated write controls do not establish native producer witness, broad LINE appearance or graph closure, or target-side staged inspection. No support promotion."
+}

@@ -687,6 +687,14 @@
       "mode": "100644",
       "path": "src/intern/dxffield.h",
       "sha256": "ab6aa142bb056aa279a1b6c323700be41a201c55d4c93ad718a6274ce78df5a3"
+    },
+    {
+      "blob": "52c27a17ad21cf479a5875d7ae5fef533335f60c",
+      "evidence": "docs/research/p0-c0-dxf-line-output-source-review-2026-12-01.json",
+      "family": "DXF staged planar LINE output inspection",
+      "mode": "100644",
+      "path": "src/dxf_line_output.cpp",
+      "sha256": "a4ffec51e72cb201661679a7ab94b84b3ec20705e68b491060388623f14d0719"
     }
   ]
 }
