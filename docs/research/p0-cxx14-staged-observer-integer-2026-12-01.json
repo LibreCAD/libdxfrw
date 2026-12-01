@@ -3,7 +3,7 @@
   "id": "p0-cxx14-staged-observer-integer-2026-12-01",
   "date": "2026-12-01",
   "baseCommit": "3479c33dfdad66465b166531af13670e4ed10f53",
-  "candidateCommit": "fbdda898597adcb2dc3e9c661e53b2aff88fa357",
+  "candidateCommit": "aba244429a127c6046947ce52820c44537a8a66f",
   "scope": "C0.2: remove std::from_chars from the independent staged DXF observer without reusing the production numeric parsers.",
   "supportClaimEffect": "none",
   "source": {
