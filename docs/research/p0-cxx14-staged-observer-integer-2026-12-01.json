@@ -1,0 +1,49 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-staged-observer-integer-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "3479c33dfdad66465b166531af13670e4ed10f53",
+  "candidateCommit": "fbdda898597adcb2dc3e9c661e53b2aff88fa357",
+  "scope": "C0.2: remove std::from_chars from the independent staged DXF observer without reusing the production numeric parsers.",
+  "supportClaimEffect": "none",
+  "source": {
+    "path": "src/intern/dxf_raster_output.h",
+    "baseSha256": "eacd39a11b9f2a972ebc49064bd2030cc6001688f376d73eae643c0ca3d24e96",
+    "candidateSha256": "f1a1628486db446c724d29612de34d4ce457b71ba489233104a2886cc6ce9e9d",
+    "patchSha256": "8f0ee42f11d93ff55498f2bbff64cede374d1c01624cb12976ebd41eaa12d1c9",
+    "method": "Isolated CMake Release build, macOS arm64, Apple Clang 21.0.0, warning-as-error policy retained. Source and test files at the build checkout match the base commit except for this candidate header."
+  },
+  "contracts": {
+    "independence": "The observer uses its own digit and overflow loop and does not call production DXF reader, writer or numeric parsing helpers.",
+    "numbers": "Strip surrounding spaces and tabs. Decimal accepts a single leading plus only before a digit; hexadecimal does not accept plus. Signed types permit a minus; unsigned types do not. Reject empty, malformed and overflowing tokens. Preserve publication of a representable parsed prefix even when trailing text causes the full-token result to be false; preserve the incoming output for absent digits or overflow.",
+    "limits": "The remaining std::string_view observer interface is still C++17. This change does not establish installed-header, full-library or release ABI compatibility."
+  },
+  "verification": {
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isrc /private/tmp/libdxfrw-observer-charconv-differential.cpp -o /private/tmp/libdxfrw-observer-charconv-differential && /private/tmp/libdxfrw-observer-charconv-differential",
+      "probeSourceSha256": "397cd577f0ae73c4a5d25e10d5df92aba5f8086384e19a82f7a41e51ee0d2fc9",
+      "method": "Compare result and output value against the original trimmed std::from_chars wrapper for int32, uint32, int64 and uint64. Directed boundary, sign and whitespace strings are checked across bases 2 through 36. An mt19937_64 seed of 0xf913b6 drives 200000 mixed-character strings and 100000 independently formatted signed values with and without trailing nonnumeric text. Inputs include mixed case, spaces, tabs, embedded NUL, overflow and partial tokens.",
+      "result": "1602520 result and output comparisons passed",
+      "sanitizedResult": "The same 1602520 comparisons passed with -fsanitize=address,undefined -fno-omit-frame-pointer.",
+      "artifactNote": "The comparison probe is local temporary source, identified by hash; it is not a committed test."
+    },
+    "focusedCtest": {
+      "command": "ctest --output-on-failure -R '^(libdxfrw_dwg_default_material_optin|libdxfrw_dxf_sparse_material_raw|libdxfrw_dxf_staged_image_reference|libdxfrw_dxf_lightlist_reference|libdxfrw_dxf_lightlist_resolver_snapshot|libdxfrw_blockrepresentation_objects_allocation)$'",
+      "tests": [
+        "libdxfrw_dwg_default_material_optin",
+        "libdxfrw_dxf_sparse_material_raw",
+        "libdxfrw_dxf_staged_image_reference",
+        "libdxfrw_dxf_lightlist_reference",
+        "libdxfrw_dxf_lightlist_resolver_snapshot",
+        "libdxfrw_blockrepresentation_objects_allocation"
+      ],
+      "passed": 6,
+      "logSha256": "93e133da52f7191bb9536b8f37b99107efe5e41cc1150dde159f0d22b092999f",
+      "coverage": "The staged image control includes ASCII and binary, both standalone and LibreCAD compatibility profiles, plain LINE visibility, material references and refusal/retry checks."
+    }
+  },
+  "limits": [
+    "No whole-library C++14, installed API, release ABI or native CAD application qualification is claimed.",
+    "Generated/reference controls do not broaden qualified format status."
+  ]
+}
