@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "ca0ccb5b15aeffabdaa675ecdfb12627d6eb5f2b",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Rebind the private selected LTYPE observer after adding an optional common-frame join for the two special targets.",
+  "targetComparison": "The pinned bundled target manifest has no same-named source; see prior LTYPE source reviews.",
+  "previousReview": "docs/research/p0-c0-ac1024-ltype-special-publication-source-review-2026-12-01.json",
+  "evidence": [
+    "docs/research/p6-c1-ac1024-ltype-special-common-frames-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "4aa5d1603b9b7a6d5ff5dd861384f9978a6d5a11",
+      "candidateSha256": "4ff4e156b0348ab5dd0e0115c247ff430cfd6f7dcf74bceb1bf37676b15c1c38",
+      "lockedTargetBlob": null,
+      "classification": "private selected source census, publication and bounded common-frame joins",
+      "facts": [
+        "The optional common-frame observer joins four CRC-checked selected frames, bounds allocation, checks their mutual disjointness and the special targets common identity/handle tails.",
+        "A resealed change in each uninspected target body remains accepted; no slot meanings are assigned.",
+        "Caller-supplied source association is not independently established; no DWG parser, CLI admission or output gate changes."
+      ],
+      "open": [
+        "Unrelated frame overlap, complete target bodies/names, special-slot meaning, authenticated input provenance, full source/output graph and native qualification remain open."
+      ]
+    }
+  ]
+}

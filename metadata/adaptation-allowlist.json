@@ -729,12 +729,12 @@
       "sha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6"
     },
     {
-      "blob": "c620b3f632c4d8622963074a5b8233fc3c24fd13",
-      "evidence": "docs/research/p0-c0-ac1024-ltype-special-publication-source-review-2026-12-01.json",
+      "blob": "4aa5d1603b9b7a6d5ff5dd861384f9978a6d5a11",
+      "evidence": "docs/research/p0-c0-ac1024-ltype-special-common-frames-review-2026-12-01.json",
       "family": "DWG LTYPE_CONTROL physical source qualification",
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
-      "sha256": "fe4adbd390f99816dbc495ff83bb8c3d9432549501ae88e51af0086f6fe5abf9"
+      "sha256": "4ff4e156b0348ab5dd0e0115c247ff430cfd6f7dcf74bceb1bf37676b15c1c38"
     },
     {
       "blob": "db75f4738d09282c4c37433118d04e84665696bb",
