@@ -735,6 +735,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
       "sha256": "226b60e9e41b13f552a8ed136d14c2df1ccabb29971fdf244c4bf6012b6fbbb3"
+    },
+    {
+      "blob": "db75f4738d09282c4c37433118d04e84665696bb",
+      "evidence": "docs/research/p0-c0-dwg-assoc-value-kind-source-review-2026-12-01.json",
+      "family": "DWG associative action value-kind dispatch",
+      "mode": "100644",
+      "path": "src/intern/dwgvaluekind.h",
+      "sha256": "7a5105dd5e405290aeb707ab9fc2463aeebfa77093bee5839fe5230d0849bf2f"
     }
   ]
 }
