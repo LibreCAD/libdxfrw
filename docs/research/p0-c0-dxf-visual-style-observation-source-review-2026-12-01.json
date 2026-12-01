@@ -72,9 +72,11 @@
     "owningControls": [
       "libdxfrw_rendering_model_failures passed in the earlier isolated build",
       "libdxfrw_rendering_original_sources passed in the earlier isolated build",
-      "libdxfrw_render_preset_sources passed in the earlier isolated build"
+      "libdxfrw_render_preset_sources passed in the earlier isolated build",
+      "libdxfrw_visual_style_primary_properties passed after building its fixture executable in the earlier isolated build",
+      "libdxfrw_rendering_model_replay passed after building its fixture executable in the earlier isolated build"
     ],
-    "additionalControl": "The dedicated libdxfrw_visual_style_primary_properties executable was not yet available in that build when this receipt was prepared; the direct eight generated differential controls above exercise the cited property behavior."
+    "additionalControl": "The dedicated visual-style fixture tests used the earlier isolated build described above; the reviewed helper, parser, reader and named test source blobs match the current candidate. The unrelated DWG writer difference and reused target library limitations still apply."
   },
   "relatedEvidence": [
     "tests/visual_style_property_controls.h",
