@@ -35,6 +35,12 @@ qualification. Ordinary library writers default to Compatible; the CLI explicitl
 opts into RequireLossless without an additional command-line switch.
 .PP
 DWG reads are strict by default: semantic read incompleteness prevents output.
+The optional --require-dwg-mline-style requires an available, validated
+style for every DWG MLINE before conversion. An unsupported or
+unresolved style refuses conversion before output, including in partial mode.
+It currently covers selected AC1018 and AC1024 styles. Without this option,
+existing import and conversion behavior is unchanged.
+.PP
 The explicit --allow-partial-dwg-read option permits output only when the read
 succeeded and every source frame has a bounded terminal disposition. It does
 not enable recovery or relax owner/reference closure, source-text checks,
@@ -52,6 +58,8 @@ input      existing file to convert
               optional with -o; otherwise the source revision is retained)
    --dxf-codepage-policy=compatible|exact-named
               explicit DXF input mapping policy (default: compatible)
+   --require-dwg-mline-style
+              refuse DWG conversion if an MLINE style cannot be resolved
    --allow-partial-dwg-read
               explicitly allow bounded terminal DWG frame losses (default: strict)
    output     output file name

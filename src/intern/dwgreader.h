@@ -2316,6 +2316,12 @@ public:
   /// styleName onto each MLINE entity post-parse (DXF code 2 / DWG 340
   /// resolves to a name only after the OBJECTS section is read).
   std::unordered_map<std::uint32_t, std::string> mlineStyleNameMap;
+  // Bounded previews are attached to MLINE events and never consume a style
+  // object or alter its ordinary OBJECTS publication.
+  std::size_t m_mlineStylePreviewAttempts{0u};
+  std::shared_ptr<const DRW_MLineStyle> probeMLineStylePreview(
+      dwgBuffer* source, std::uint32_t entityHandle,
+      std::uint32_t styleHandle, std::uint8_t expectedElements) noexcept;
 
   /// SCALE (AcDbScale) handle → entry. Populated as SCALE objects are
   /// parsed in the OBJECTS section. Foundation for per-viewport-scale

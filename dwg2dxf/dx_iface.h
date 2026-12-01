@@ -59,7 +59,7 @@ class DxIfaceExtensionGraphTestAccess;
 class DxIfaceTableSourceTestAccess;
 class DxIfaceDwgLtypeControlOutputTestAccess;
 
-class dx_iface : public DRW_Interface, public DRW_DxfClassSourceHandler, public DRW_DxfClassShapeHandler, public DRW_DwgHeaderMaterialSourceHandler, public DRW_DwgAc1024HeaderMaterialSourceHandler, public DRW_DwgAc1024LayerSourceHandler, public DRW_DwgAc1024LayerControlSourceHandler, public DRW_DwgAc1024AppIdSourceHandler, public DRW_DwgProxyGraphicsResourceOrderHandler, public DRW_UnmodeledDxfObjectHandler,
+class dx_iface : public DRW_Interface, public DRW_DwgMLineStylePreviewHandler, public DRW_DxfClassSourceHandler, public DRW_DxfClassShapeHandler, public DRW_DwgHeaderMaterialSourceHandler, public DRW_DwgAc1024HeaderMaterialSourceHandler, public DRW_DwgAc1024LayerSourceHandler, public DRW_DwgAc1024LayerControlSourceHandler, public DRW_DwgAc1024AppIdSourceHandler, public DRW_DwgProxyGraphicsResourceOrderHandler, public DRW_UnmodeledDxfObjectHandler,
                  public DRW_DwgDbColorEedSourceHandler,
                  public DRW_DwgClassSourceHandler, public DRW_DxfTableSourceHandler,
                  public DRW_DxfSymbolSourceHandler, public DRW_DxfRootDictionarySourceHandler,
@@ -81,6 +81,26 @@ class dx_iface : public DRW_Interface, public DRW_DxfClassSourceHandler, public 
                  public DRW_DwgAc1024PlanarSourceHandler,
                  public DwgVerifiedLineLayerSink {
 public:
+    // Explicitly opt in to early per-MLINE style checks. An unavailable
+    // preview is observable; ordinary typed/raw callbacks still run.
+    void requireDwgMLineStylePreview(bool value) noexcept { m_requireMLinePreview = value; }
+    bool wantsDwgMLineStylePreview() const noexcept override { return m_requireMLinePreview; }
+    bool dwgMLineStylePreviewFailed() const noexcept { return m_mlinePreviewFailed; }
+    std::uint32_t dwgMLineStylePreviewFailedEntity() const noexcept { return m_previewFailedEntity; }
+    std::uint32_t dwgMLineStylePreviewFailedStyle() const noexcept { return m_previewFailedStyle; }
+    void previewDwgMLineStyle(std::uint32_t entity, std::uint32_t style,
+                              const DRW_MLineStyle* value) override {
+        m_pendingMLinePreview = {};
+        m_pendingMLinePreview.entity = entity;
+        m_pendingMLinePreview.style = style;
+        m_pendingMLinePreview.seen = true;
+        if (!value || value->handle != style || value->name.empty()) {
+            noteMLinePreviewFailure(entity, style);
+            return;
+        }
+        try { m_pendingMLinePreview.name = value->name; }
+        catch (...) { noteMLinePreviewFailure(entity, style); }
+    }
     bool wantsLegacyBlockRecordSource(DRW::Version version) const noexcept override;
     void legacyBlockRecordSource(const DwgLegacyBlockRecordSourceTicket&) noexcept override;
     void legacyBlockRecordSourceFailed() noexcept override;
@@ -1167,8 +1187,24 @@ public:
         retainTypedEntity<DRW_Insert>(data);
     }
     void addMLine(const DRW_MLine* data) override {
-        if (data != nullptr)
-            retainTypedEntity<DRW_MLine>(*data);
+        if (data == nullptr) { m_pendingMLinePreview = {}; return; }
+        if (m_requireMLinePreview && cData != nullptr && cData->sourceFormat == dx_source_format::DWG) {
+            const auto &pending = m_pendingMLinePreview;
+            if (!pending.seen || pending.entity != data->handle || pending.style != data->styleHandle
+                || pending.name.empty() || (!data->styleName.empty() && data->styleName != pending.name)) {
+                noteMLinePreviewFailure(data->handle, data->styleHandle);
+            } else {
+                try {
+                    DRW_MLine resolved(*data);
+                    resolved.styleName = pending.name;
+                    m_pendingMLinePreview = {};
+                    retainTypedEntity<DRW_MLine>(resolved);
+                    return;
+                } catch (...) { noteMLinePreviewFailure(data->handle, data->styleHandle); }
+            }
+        }
+        m_pendingMLinePreview = {};
+        retainTypedEntity<DRW_MLine>(*data);
     }
     void addMLeader(const DRW_MLeader* data) override {
         if (data != nullptr)
@@ -3710,6 +3746,18 @@ public:
     dx_ifaceBlock* currentBlock {nullptr};
 
 private:
+    struct PendingMLinePreview {
+        std::uint32_t entity{0u}, style{0u};
+        std::string name;
+        bool seen{false};
+    };
+    PendingMLinePreview m_pendingMLinePreview;
+    bool m_requireMLinePreview{false}, m_mlinePreviewFailed{false};
+    std::uint32_t m_previewFailedEntity{0u}, m_previewFailedStyle{0u};
+    void noteMLinePreviewFailure(std::uint32_t entity, std::uint32_t style) noexcept {
+        if (!m_mlinePreviewFailed) { m_previewFailedEntity = entity; m_previewFailedStyle = style; }
+        m_mlinePreviewFailed = true;
+    }
     // Opt-in observation only; never used as an output eligibility decision.
     struct Ac1024LineLayerObservation {
         const dx_data* owner{nullptr};

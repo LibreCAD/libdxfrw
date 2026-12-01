@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Preserve existing partial behavior by default; explicit preview requirement
+# refuses unavailable/raw-only styles before it can overwrite the destination.
+if(NOT DEFINED AUTHOR OR NOT DEFINED CLI OR NOT DEFINED WORK)
+    message(FATAL_ERROR "AUTHOR, CLI and WORK are required")
+endif()
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+execute_process(COMMAND "${AUTHOR}" --mline-preview-create-fixtures "${WORK}"
+    RESULT_VARIABLE _auth OUTPUT_VARIABLE _authout ERROR_VARIABLE _autherr)
+if(NOT "${_auth}" STREQUAL "0")
+    message(FATAL_ERROR "Could not create MLINE controls: ${_authout}\n${_autherr}")
+endif()
+set(_output "${WORK}/out.dxf")
+file(WRITE "${_output}" "PRESERVE_DESTINATION")
+execute_process(COMMAND "${CLI}" "${WORK}/0.dwg" -y -v2010
+    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+    RESULT_VARIABLE _ok OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+if(NOT "${_ok}" STREQUAL "0")
+    message(FATAL_ERROR "Valid preview conversion failed: ${_stdout}\n${_stderr}")
+endif()
+file(READ "${_output}" _data)
+if("${_data}" STREQUAL "PRESERVE_DESTINATION" OR NOT _data MATCHES "AcDbMline[\r\n]+  *2[\r\n]+STANDARD[\r\n]")
+    message(FATAL_ERROR "Valid preview conversion did not publish MLINE with resolved style")
+endif()
+foreach(_wire 1 3 4)
+    file(WRITE "${_output}" "PRESERVE_DESTINATION")
+    execute_process(COMMAND "${CLI}" "${WORK}/${_wire}.dwg" -y -v2010
+        --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+        RESULT_VARIABLE _bad OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+    file(READ "${_output}" _data)
+    if("${_bad}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
+       OR NOT "${_stderr}" MATCHES "MLINE style")
+        message(FATAL_ERROR "Invalid preview ${_wire} did not refuse atomically: ${_stdout}\n${_stderr}")
+    endif()
+endforeach()
+# The selected MLINESTYLE frame has an invalid CRC while its enclosing page
+# remains valid. The read itself may fail before the option-specific diagnostic.
+file(WRITE "${_output}" "PRESERVE_DESTINATION")
+execute_process(COMMAND "${CLI}" "${WORK}/5.dwg" -y -v2010
+    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+    RESULT_VARIABLE _crc OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+file(READ "${_output}" _data)
+if("${_crc}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
+   OR NOT "${_stdout}" MATCHES "Error reading file")
+    message(FATAL_ERROR "Corrupted style CRC did not refuse atomically: ${_stdout}\n${_stderr}")
+endif()
+# Raw-only MLINE remains eligible for the established explicit partial path
+# when the new preview requirement is not selected.
+file(WRITE "${_output}" "PRESERVE_DESTINATION")
+execute_process(COMMAND "${CLI}" "${WORK}/1.dwg" -y -v2010
+    --allow-partial-dwg-read "${_output}"
+    RESULT_VARIABLE _old OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+file(READ "${_output}" _data)
+if(NOT "${_old}" STREQUAL "0" OR "${_data}" STREQUAL "PRESERVE_DESTINATION")
+    message(FATAL_ERROR "Default partial behavior changed: ${_stdout}\n${_stderr}")
+endif()
+file(REMOVE_RECURSE "${WORK}")

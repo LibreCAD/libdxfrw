@@ -10,7 +10,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Codec, source graphs and versions
 
-**23 / 216 (10.6%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
+**24 / 216 (11.1%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -56,7 +56,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `C0.6.remaining-after-mline-style-wire.s01` | Qualify a specified MLINE duplicate-style, allocation, 3D or native-edit profile | implementation | retired | — | Replaced by a tilted-plane source witness and remaining implementation/native profiles. |
 | `C0.6.remaining-after-mline-style-wire.s01.tilted-producer` | Verify ODA AC1018 and AC1024 tilted-plane MLINE source, style and callbacks | source-evidence | complete | — | Locally authored source, ODA, LibreDWG and callback/refusal/retry controls. |
 | `C0.6.remaining-after-mline-style-wire.s01.remaining` | Implement and qualify remaining MLINE duplicate-style, allocation, 3D output and native-edit profiles | implementation | retired | — | Replaced by the opt-in style-preview implementation and remaining MLINE profiles. |
-| `C0.6.remaining-after-mline-style-wire.s01.remaining.style-preview` | Provide a bounded opt-in same-read MLINE style preview before selected AC1018/AC1024 entity callbacks | implementation | open | ready | Selected producer witness, transactional reader and an actual opt-in consumer with explicit refusal. |
+| `C0.6.remaining-after-mline-style-wire.s01.remaining.style-preview` | Provide a bounded opt-in same-read MLINE style preview before selected AC1018/AC1024 entity callbacks | implementation | complete | — | Selected producer witness, transactional reader and an actual opt-in consumer with explicit refusal. |
 | `C0.6.remaining-after-mline-style-wire.s01.remaining.remaining` | Implement and qualify other MLINE duplicate-style, allocation, 3D output and native-edit profiles | implementation | open | conditional | Source, implementation and native/output evidence beyond the selected preview. |
 | `C0.6.remaining-after-mline-style-wire.s02` | Verify HELIX exactly-once delivery for old and new adapters | test | retired | — | Replaced by a selected AC1027 named-block callback witness and residual profiles. |
 | `C0.6.remaining-after-mline-style-wire.s02.ac1027-block` | Verify selected ODA AC1027 DWG named-block HELIX delivery for rebuilt typed and spline-only adapters | test | complete | — | ODA producer, independent block-membership inspection and focused adapter controls in both extrusion modes. |

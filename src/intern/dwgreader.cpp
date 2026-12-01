@@ -7745,6 +7745,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   m_dwgHeaderCurrentReferences = {};
   m_dwgHeaderCurrentMLineStyle.reset();
   mlineStyleNameMap.clear();
+  m_mlineStylePreviewAttempts = 0u;
   m_dwgNodPublished = false;
   m_dwgNodFailureReported = false;
   hdr.m_dwgNamedObjectDictionaryReference.reset();
@@ -12435,6 +12436,55 @@ void dwgReader::abandonDeferredCompoundState() {
 /**
  * Reads a dwg drawing entity (dwg object entity) given its offset in the file
  */
+// A preview never consumes a map entry, publishes an OBJECTS frame, or
+// changes record-level failure accounting. It is deliberately narrower than
+// general MLINESTYLE parsing; unsupported or malformed sources return null.
+std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
+    dwgBuffer *source, std::uint32_t entityHandle, std::uint32_t styleHandle,
+    std::uint8_t expectedElements) noexcept {
+  constexpr std::size_t kMaxAttempts = 512u;
+  constexpr std::int32_t kMaxFrameBytes = 4096;
+  if (m_mlineStylePreviewAttempts >= kMaxAttempts)
+    return {};
+  ++m_mlineStylePreviewAttempts;
+  if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1024)
+      || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
+      || expectedElements == 0u || expectedElements > 4u)
+    return {};
+  try {
+    const auto first = ObjectMap.find(styleHandle);
+    const auto deferred = objObjectMap.find(styleHandle);
+    if ((first == ObjectMap.end()) == (deferred == objObjectMap.end()))
+      return {};
+    const objHandle &object = first != ObjectMap.end() ? first->second : deferred->second;
+    if (object.handle != styleHandle) return {};
+    auto sizeProbe = source->forkIndependent();
+    if (!sizeProbe.setPosition(object.loc)) return {};
+    const auto size = sizeProbe.getModularShort();
+    if (!sizeProbe.isGood() || size <= 0 || size > kMaxFrameBytes) return {};
+    auto probe = source->forkIndependent();
+    DwgFrameClassification classification;
+    DwgObjectFrame frame;
+    if (!classifyDwgSourceFrame(&probe, object, classification)
+        || classification.route != DwgFrameClassification::Route::Object
+        || classification.resolvedType != dwgObjType::MLINESTYLE
+        || !frame.readAt(probe, version, object.loc)) return {};
+    auto style = std::make_shared<DRW_MLineStyle>();
+    dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
+    if (!style->parseDwg(version, &body, frame.bodyBitSize()) || !body.isGood()
+        || style->handle != styleHandle || style->name.empty() || style->name.size() > 256u
+        || style->description.size() > 256u || style->elements.size() != expectedElements
+        || !style->extData.empty() || !style->appData.empty()
+        || style->reactorHandles.size() > 16u) return {};
+    for (const auto &element : style->elements) {
+      if (element.colorName.size() > 256u || element.colorBookName.size() > 256u
+          || element.linetype.size() > 256u) return {};
+    }
+    parseAttribs(style.get());
+    return style;
+  } catch (...) { return {}; }
+}
+
 bool dwgReader::readDwgEntity(dwgBuffer *dbuf, objHandle &obj,
                               DRW_Interface &intfa, bool *frameFailure,
                               DwgIntegrityAddressSpace offsetSpace) {
@@ -13433,6 +13483,22 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             auto it = mlineStyleNameMap.find(e.styleHandle);
             if (it != mlineStyleNameMap.end() && e.styleName.empty()) {
               e.styleName = it->second;
+            }
+          }
+          if (auto *preview = dynamic_cast<DRW_DwgMLineStylePreviewHandler*>(&intfa)) {
+            if (preview->wantsDwgMLineStylePreview()) {
+              struct Preview {
+                std::uint32_t entity, style;
+                std::shared_ptr<const DRW_MLineStyle> value;
+              };
+              Preview event{e.handle, e.styleHandle,
+                  probeMLineStylePreview(dbuf, e.handle, e.styleHandle, e.numLines)};
+              // The preview belongs to this entity's existing journal lease;
+              // it does not publish or consume the style OBJECTS frame.
+              output.appendValue(event, [](DRW_Interface &consumer, const Preview &value) {
+                auto *sink = dynamic_cast<DRW_DwgMLineStylePreviewHandler*>(&consumer);
+                if (sink) sink->previewDwgMLineStyle(value.entity, value.style, value.value.get());
+              });
             }
           }
           output.appendValue(e, &DRW_Interface::addMLine);

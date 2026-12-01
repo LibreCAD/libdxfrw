@@ -52,6 +52,13 @@ int main(){
             return 1;
         }
     }
+    dwg2dxfCli::Options preview;
+    if (preview.requireDwgMLineStylePreview
+        || !dwg2dxfCli::applyOption("--require-dwg-mline-style", preview, false)
+        || !preview.requireDwgMLineStylePreview) return 1;
+    dwg2dxfCli::Options invalidPreview;
+    if (dwg2dxfCli::applyOption("--require-dwg-mline-style-extra", invalidPreview, true)
+        || invalidPreview.requireDwgMLineStylePreview) return 1;
     dwg2dxfCli::Options options;
     if (!dwg2dxfCli::applyOption("-Y", options, false) || !options.overwrite
         || !dwg2dxfCli::applyOption("-D", options, false) || !options.debug

@@ -55122,6 +55122,12 @@ bool dx_iface::finalizeDwgPlotSettingsOutputProofs() noexcept {
 void dx_iface::addUnsupportedObject(const DRW_UnsupportedObject& data) {
     if (cData == nullptr)
         return;
+    // A raw-only MLINE has no typed callback and therefore no preview. Keep
+    // its raw carrier, but fail the explicit preview requirement.
+    if (m_requireMLinePreview && cData->sourceFormat == dx_source_format::DWG
+        && data.m_isEntity && data.m_objectType == dwgType::MLINE
+        && !data.m_typedPayloadValidated)
+        noteMLinePreviewFailure(data.m_handle, 0u);
     const bool underlayDefinitionClass =
         data.m_recordName == "PDFDEFINITION"
         || data.m_recordName == "DGNDEFINITION"
@@ -82631,6 +82637,9 @@ bool validateNamedObjectRootForExport(const dx_data& data,
 
 bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
                           DRW::DxfCodePagePolicy codePagePolicy){
+    m_pendingMLinePreview = {};
+    m_mlinePreviewFailed = false;
+    m_previewFailedEntity = m_previewFailedStyle = 0u;
     m_ac1024LineLayerObservation = {};
     m_ac1024LineLayerSelection = 0u;
     m_ac1024LineLayerObservationEnabled = debug;

@@ -1596,6 +1596,20 @@ if(LIBDXFRW_BUILD_TESTS)
         COMMAND libdxfrw_dwg_local_roundtrip --mline-style-handle-wire)
     set_tests_properties(libdxfrw_dwg_mline_style_handle_wire PROPERTIES
         LABELS "fast;dwg;dxf;mline;generated;transaction;AC1018;AC1024" TIMEOUT 30)
+    add_test(NAME libdxfrw_dwg_mline_style_preview
+        COMMAND libdxfrw_dwg_local_roundtrip --mline-style-preview)
+    set_tests_properties(libdxfrw_dwg_mline_style_preview PROPERTIES
+        LABELS "fast;dwg;mline;generated;transaction;AC1018;AC1024" TIMEOUT 60)
+    if(TARGET dwg2dxf)
+        add_test(NAME dwg2dxf_mline_style_preview_cli
+            COMMAND ${CMAKE_COMMAND}
+                "-DAUTHOR=$<TARGET_FILE:libdxfrw_dwg_local_roundtrip>"
+                "-DCLI=$<TARGET_FILE:dwg2dxf>"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/mline-preview-cli"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_mline_style_preview_cli.cmake")
+        set_tests_properties(dwg2dxf_mline_style_preview_cli PROPERTIES
+            LABELS "fast;dwg;mline;cli;transaction" TIMEOUT 60)
+    endif()
     add_test(NAME libdxfrw_dwg_r2007_lwpolyline_footer
         COMMAND libdxfrw_dwg_local_roundtrip --r2007-lwpolyline-footer)
     set_tests_properties(libdxfrw_dwg_r2007_lwpolyline_footer PROPERTIES

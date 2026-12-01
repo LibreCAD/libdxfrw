@@ -16,6 +16,7 @@
 // Allows consumers that also support older bundled forks to declare this
 // optional callback with an override specifier only when it exists.
 #define LIBDXFRW_HAS_BLOCK_RECORD_CALLBACK 1
+#define LIBDXFRW_HAS_DWG_MLINE_STYLE_PREVIEW 1
 #define LIBDXFRW_HAS_EXPERIMENTAL_EMPTY_NAMED_SORTENTS 1
 #define LIBDXFRW_HAS_DWG_AC1024_LAYER_SOURCE 1
 #define LIBDXFRW_HAS_DWG_AC1024_PLANAR_SOURCE 1
@@ -1217,6 +1218,24 @@ public:
       const DRW_DwgAc1024AppIdControlSource& source) noexcept {
     (void)source;
   }
+};
+
+/** Optional per-MLINE style preview, separate from DRW_Interface's vtable.
+ * For an opting-in DWG consumer, one preview precedes each typed MLINE. The
+ * style pointer is borrowed for this callback only. A null pointer means the
+ * reference was absent, unsupported, invalid, unavailable or over budget;
+ * consumers requiring a style must treat it as unresolved. The normal
+ * addMLineStyle callback still occurs in OBJECTS and is not replaced. A
+ * preview may run inside an active BLOCK scope and is bound to the MLINE
+ * event, not a style-frame publication. Currently up to 512 references per
+ * read are probed; each style frame is limited to 4096 bytes and four elements. */
+class DRW_DwgMLineStylePreviewHandler {
+public:
+  virtual ~DRW_DwgMLineStylePreviewHandler() = default;
+  virtual bool wantsDwgMLineStylePreview() const noexcept { return false; }
+  virtual void previewDwgMLineStyle(std::uint32_t entityHandle,
+                                  std::uint32_t styleHandle,
+                                  const DRW_MLineStyle* style) = 0;
 };
 
 /** Optional source-slot metadata for decoding DWG proxy graphic resources.

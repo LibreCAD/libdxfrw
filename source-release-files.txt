@@ -1029,6 +1029,7 @@ tests/run_freecad_installed_dwg2dxf_test.cmake
 tests/run_freecad_sat_v1_external_cli_test.cmake.in
 tests/run_freecad_sat_v1_runtime_test.cmake.in
 tests/run_freecad_shared_installed_3d_line_test.cmake
+tests/run_mline_style_preview_cli.cmake
 tests/run_r11_paper_space_cli_test.cmake.in
 tests/run_sunstudy_dxf_graph_test.cmake
 tests/run_sunstudy_objects_allocation_test.cmake

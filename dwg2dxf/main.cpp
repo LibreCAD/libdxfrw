@@ -65,6 +65,8 @@ void usage(){
     std::cout << "   An emitted DXF may not itself qualify for another conversion." << std::endl;
     std::cout << "   --dwg-eed-layer-byte-order=little|big selects DWG EED layer decoding" << std::endl;
     std::cout << "   for a known producer; default is little. Unresolved targets fail output." << std::endl;
+    std::cout << "   --require-dwg-mline-style requires an available, validated MLINE style;" << std::endl;
+    std::cout << "   unsupported or unresolved DWG styles refuse conversion." << std::endl;
     std::cout << "   --allow-partial-dwg-read permits bounded terminal DWG frame losses;" << std::endl;
     std::cout << "   strict is the default; owner/reference checks remain strict and" << std::endl;
     std::cout << "   partial output is not a complete DWG semantics/support claim." << std::endl;
@@ -323,6 +325,7 @@ bool convertFile(std::string inName, std::string outName, DRW::Version ver,
                  DRW::DxfCodePagePolicy codePagePolicy = DRW::DxfCodePagePolicy::Compatible,
                  bool allowPartialDwgRead = false,
                  bool observeWholeDxfSource = false,
+                 bool requireDwgMLineStylePreview = false,
                  DRW::DwgEedLayerByteOrder dwgEedLayerByteOrder = DRW::DwgEedLayerByteOrder::LegacyLittleEndian){
     bool badState = false;
     namespace fs = std::filesystem;
@@ -383,6 +386,7 @@ bool convertFile(std::string inName, std::string outName, DRW::Version ver,
     dx_data fData;
     //First read a dwg or dxf file
     dx_iface input;
+    input.requireDwgMLineStylePreview(requireDwgMLineStylePreview);
     if (!input.enableDxfWideGraphProjection()) return false;
     if (!input.setDwgEedLayerByteOrder(dwgEedLayerByteOrder)) return false;
     if (observeWholeDxfSource && !input.enableWholeDxfSourceObservation()) {
@@ -392,6 +396,18 @@ bool convertFile(std::string inName, std::string outName, DRW::Version ver,
     badState = input.fileImport(inName, &fData, debug, codePagePolicy);
     if (!badState) {
         std::cout << "Error reading file " << inName << std::endl;
+        return false;
+    }
+
+    if (requireDwgMLineStylePreview && fData.sourceFormat == dx_source_format::DWG
+        && fData.dwgReadOutcome.observations.entityParseFailures != 0u) {
+        std::cerr << "Error: DWG entity read was incomplete; MLINE styles cannot be guaranteed" << std::endl;
+        return false;
+    }
+    if (requireDwgMLineStylePreview && input.dwgMLineStylePreviewFailed()) {
+        std::cerr << "Error: DWG MLINE style unavailable for entity "
+                  << input.dwgMLineStylePreviewFailedEntity() << " and style "
+                  << input.dwgMLineStylePreviewFailedStyle() << std::endl;
         return false;
     }
 
@@ -485,7 +501,7 @@ int runCli(int argc, char *argv[]) {
                                     options.binary, options.overwrite,
                                     options.debug, true, options.codePagePolicy,
                                     options.allowPartialDwgRead,
-                                    options.observeWholeDxfSource, options.dwgEedLayerByteOrder);
+                                    options.observeWholeDxfSource, options.requireDwgMLineStylePreview, options.dwgEedLayerByteOrder);
         if (ok) {
             std::cout << "Success: converted " << fileName << " to " << outName << std::endl;
             return 0;
@@ -514,7 +530,7 @@ int runCli(int argc, char *argv[]) {
     if (!options.batch){ //no batch mode, only one file
         bool ok = convertFile(fileName, outName, options.version, options.binary,
                               options.overwrite, options.debug, false, options.codePagePolicy,
-                              options.allowPartialDwgRead, options.observeWholeDxfSource, options.dwgEedLayerByteOrder);
+                              options.allowPartialDwgRead, options.observeWholeDxfSource, options.requireDwgMLineStylePreview, options.dwgEedLayerByteOrder);
         if (ok) {
             std::cout << "Success: converted " << fileName << " to " << outName << std::endl;
             return 0;
@@ -623,7 +639,7 @@ int runCli(int argc, char *argv[]) {
                 && convertFile(inputs[index], output, options.version,
                                options.binary, options.overwrite,
                                options.debug, true, options.codePagePolicy,
-                               options.allowPartialDwgRead, options.observeWholeDxfSource, options.dwgEedLayerByteOrder);
+                               options.allowPartialDwgRead, options.observeWholeDxfSource, options.requireDwgMLineStylePreview, options.dwgEedLayerByteOrder);
             std::cout << (ok ? "Success: " : "Failed: ") << inputs[index]
                       << " -> " << output << '\n';
             allOk = ok && allOk;

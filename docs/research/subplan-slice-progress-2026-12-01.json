@@ -557,12 +557,14 @@
         "readiness": "ready",
         "dependsOn": "The tilted producer witness, MLINESTYLE source/CRC parsing, block journal lifecycle and a real opt-in consumer able to refuse unavailable previews.",
         "acceptance": "Implement a bounded opt-in MLINE-scoped preview for the selected AC1018/AC1024 producer profiles that validates the referenced style before entity delivery without consuming the object frame. Preserve unchanged behavior for old consumers, ordinary later MLINESTYLE typed/raw callbacks and frame coverage. Exercise an actual opt-in production consumer, model and named blocks, multiple shared styles, missing/wrong-kind/corrupt targets, bounded allocation, callback exceptions and same-instance retry. Record independent producer controls and the scope of downstream adapter integration; do not claim the existing unmodified LibreCAD is fixed or qualify broader MLINE output/native editing.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected opt-in preview and consuming path; remaining MLINE implementation, output and native profiles remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The selected producer witness, style parser, transactional journal and prospective opt-in consumer are available for implementation."
+        "readinessReason": "Completed selected opt-in preview, actual converter consumer, source/CRC/refusal and shared-boundary controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining",

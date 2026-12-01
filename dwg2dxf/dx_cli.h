@@ -23,6 +23,7 @@ struct Options {
     bool debug = false;
     bool allowPartialDwgRead = false;
     bool observeWholeDxfSource = false;
+    bool requireDwgMLineStylePreview = false;
     DRW::DxfCodePagePolicy codePagePolicy = DRW::DxfCodePagePolicy::Compatible;
     bool haveCodePagePolicy = false;
     DRW::DwgEedLayerByteOrder dwgEedLayerByteOrder = DRW::DwgEedLayerByteOrder::LegacyLittleEndian;
@@ -54,6 +55,8 @@ inline bool applyOption(const std::string& token, Options& options,
         options.batch = true;
     } else if (token == "--allow-partial-dwg-read") {
         options.allowPartialDwgRead = true;
+    } else if (token == "--require-dwg-mline-style") {
+        options.requireDwgMLineStylePreview = true;
     } else if (token == "--observe-whole-dxf-source") {
         options.observeWholeDxfSource = true;
     } else if (token == "--dwg-eed-layer-byte-order=little"
