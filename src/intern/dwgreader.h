@@ -1285,6 +1285,13 @@ private:
   DRW_DwgAc1024PlanarSourceHandler *m_planarSourceSink{nullptr};
   std::vector<PlanarSourcePending> m_planarSources;
   bool m_planarSourceFailed{false};
+  struct PlanarBlockControlSource {
+    bool present{false};
+    DwgSourceFrameId source{};
+    std::array<std::uint8_t, 10> body{};
+    std::uint32_t model{0u}, paper{0u};
+  } m_planarBlockControl;
+  std::optional<DRW_DwgBlockReachability> m_planarBlockReachability;
   void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,
                          const DRW_Line &line) noexcept;
   void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,

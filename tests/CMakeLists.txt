@@ -828,6 +828,40 @@ if(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL)
             "${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}"
             "${LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT}"
             "${LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT}")
+    set(LIBDXFRW_AC1024_BLOCK_MUTANT_DIR "" CACHE PATH
+        "Optional directory of four checksum-resealed BLOCK source mutants")
+    if(LIBDXFRW_AC1024_BLOCK_MUTANT_DIR)
+        foreach(_block_mutant control-role control-target member-role member-target)
+            if(NOT EXISTS "${LIBDXFRW_AC1024_BLOCK_MUTANT_DIR}/block-${_block_mutant}.dwg")
+                message(FATAL_ERROR "Missing block-${_block_mutant}.dwg in mutant directory")
+            endif()
+        endforeach()
+        add_test(NAME libdxfrw_dwg_ac1024_block_source_mutants
+            COMMAND libdxfrw_dwg_ac1024_layer_binding_tests --native-block-mutants
+                "${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}"
+                "${LIBDXFRW_AC1024_BLOCK_MUTANT_DIR}/block-control-role.dwg"
+                "${LIBDXFRW_AC1024_BLOCK_MUTANT_DIR}/block-control-target.dwg"
+                "${LIBDXFRW_AC1024_BLOCK_MUTANT_DIR}/block-member-role.dwg"
+                "${LIBDXFRW_AC1024_BLOCK_MUTANT_DIR}/block-member-target.dwg")
+        set_tests_properties(libdxfrw_dwg_ac1024_block_source_mutants PROPERTIES
+            LABELS "dwg;external;source;transaction")
+    endif()
+    set(LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR "" CACHE PATH
+        "Optional directory of ODA-converted empty, circle, and multi-LINE sources")
+    if(LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR)
+        foreach(_shape empty circle multi)
+            if(NOT EXISTS "${LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR}/${_shape}.dwg")
+                message(FATAL_ERROR "Missing ${_shape}.dwg in observation shapes directory")
+            endif()
+        endforeach()
+        add_test(NAME libdxfrw_dwg_ac1024_observation_shapes
+            COMMAND libdxfrw_dwg_ac1024_layer_binding_tests --native-observation-shapes
+                "${LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR}/empty.dwg"
+                "${LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR}/circle.dwg"
+                "${LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR}/multi.dwg")
+        set_tests_properties(libdxfrw_dwg_ac1024_observation_shapes PROPERTIES
+            LABELS "dwg;external;source;transaction")
+    endif()
     add_test(NAME dwg2dxf_ac1024_line_layer_debug_projection
         COMMAND ${CMAKE_COMMAND}
             -DDWG2DXF=$<TARGET_FILE:dwg2dxf>

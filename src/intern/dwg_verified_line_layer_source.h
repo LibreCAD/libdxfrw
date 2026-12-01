@@ -3,6 +3,7 @@
 #define DWG_VERIFIED_LINE_LAYER_SOURCE_H
 
 #include "drw_objects.h"
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -18,6 +19,16 @@ public:
     DwgVerifiedLineLayerRead& operator=(const DwgVerifiedLineLayerRead&) = delete;
     DwgVerifiedLineLayerRead(DwgVerifiedLineLayerRead&&) = delete;
     DwgVerifiedLineLayerRead& operator=(DwgVerifiedLineLayerRead&&) = delete;
+    struct BlockWitness {
+        bool present{false};
+        std::array<std::uint8_t, 10> controlBody{};
+        std::array<std::uint8_t, 49> recordBody{};
+        DRW_DwgSourceFrame control{}, record{}, block{}, line{}, endBlock{};
+        std::uint32_t paperRecord{0u};
+    };
+    const BlockWitness& blockWitness() const noexcept { return block_; }
+private:
+    BlockWitness block_{};
 };
 
 // Each ticket is constructed only by the DWG reader after its own completed

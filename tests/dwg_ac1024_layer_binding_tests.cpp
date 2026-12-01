@@ -153,6 +153,26 @@ public:
     }
 };
 
+// The production validator is linked from the in-tree adapter, not public library API.
+bool dwgNativeAc1024SelectedBlockBody(const DwgVerifiedLineLayerRead::BlockWitness&,
+                                      const DRW_Block_Record&, const DRW_DwgFramePublication&);
+
+// Force the first private model-record snapshot allocation to fail. This
+// exercises the normal reader capture path while preserving parsing.
+class BlockCaptureAllocationAdapter : public dx_iface {
+public:
+    mutable bool inject{true};
+private:
+    bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,
+                                     std::uint32_t handle) const override {
+        if (inject && kind == DRW_DwgAc1024PlanarSource::Kind::BlockRecord && handle == 0x17u) {
+            inject = false;
+            captureAllocationCountdown = 0;
+        }
+        return kind == DRW_DwgAc1024PlanarSource::Kind::Line;
+    }
+};
+
 class DxIfaceStandardDwgCaptureTestAccess {
 public:
     static bool lineLayer(const dx_iface& iface, const dx_data& data) {
@@ -208,6 +228,70 @@ public:
         if (lineLayer(iface, data)) return false;
         iface.m_ac1024LineLayerObservation.publications = 1u;
         return lineLayer(iface, data);
+    }
+    static std::shared_ptr<const DwgVerifiedLineLayerRead> blockToken(const dx_data& data) {
+        return data.m_ac1024LineLayerReadToken;
+    }
+    static bool rejectsStaleBlockToken(dx_data& data,
+            const std::shared_ptr<const DwgVerifiedLineLayerRead>& stale) {
+        if (!stale || !data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        const auto current=data.m_ac1024LineLayerReadToken;
+        data.m_ac1024LineLayerReadToken=stale;
+        const bool rejected=!data.hasCompleteDwgBlockRecordControlMembership();
+        data.m_ac1024LineLayerReadToken=current;
+        return rejected && data.hasCompleteDwgBlockRecordControlMembership();
+    }
+    static bool verifiedSelectedBlock(const dx_data& data) {
+        return data.m_ac1024BlockWitnessRequired && data.m_ac1024LineLayerReadToken
+            && data.m_ac1024LineLayerReadToken->blockWitness().present
+            && data.hasCompleteDwgBlockRecordControlMembership();
+    }
+    static bool selectedBlockMutations(dx_data& data) {
+        if (!data.m_ac1024BlockWitnessRequired || !data.m_ac1024LineLayerReadToken
+            || !data.m_ac1024LineLayerReadToken->blockWitness().present
+            || !data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        const auto witness=data.m_ac1024LineLayerReadToken->blockWitness();
+        auto model=std::find_if(data.blockRecords.begin(),data.blockRecords.end(),
+            [&](const DRW_Block_Record& item){return item.handle==witness.record.m_handle;});
+        if (model==data.blockRecords.end() || !data.mBlock) return false;
+        const auto& control=data.m_dwgBlockControlPublication;
+        if (!dwgNativeAc1024SelectedBlockBody(witness,*model,control)) return false;
+        for (const std::size_t bit : {298u,306u}) {
+            auto damaged=witness;
+            damaged.recordBody[bit/8u] ^= static_cast<std::uint8_t>(0x80u >> (bit%8u));
+            if (dwgNativeAc1024SelectedBlockBody(damaged,*model,control)) return false;
+        }
+
+        DRW_Line* line=nullptr;
+        for (auto* entity:data.mBlock->ent) if (entity && entity->handle==witness.line.m_handle)
+            line=dynamic_cast<DRW_Line*>(entity);
+        if (!line) return false;
+        const auto savedToken=data.m_ac1024LineLayerReadToken;
+        data.m_ac1024LineLayerReadToken.reset();
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        data.m_ac1024LineLayerReadToken=savedToken;
+        ++data.m_ac1024BlockWitnessGeneration;
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        --data.m_ac1024BlockWitnessGeneration;
+        const auto oldCanExplode=model->canExplode;model->canExplode=!oldCanExplode;
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        model->canExplode=oldCanExplode;
+        const auto oldLayout=model->layoutHandle;model->layoutHandle^=1u;
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        model->layoutHandle=oldLayout;
+        const auto oldParent=line->parentHandle;line->parentHandle=0xF1u;
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        line->parentHandle=oldParent;
+        auto& handles=data.m_dwgBlockControlPublication.m_controlHandles;
+        if (handles.size()!=2u) return false;
+        std::swap(handles[0],handles[1]);
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        std::swap(handles[0],handles[1]);
+        const auto offset=data.m_dwgBlockControlPublication.m_sourceOffset;
+        ++data.m_dwgBlockControlPublication.m_sourceOffset;
+        if (data.hasCompleteDwgBlockRecordControlMembership()) return false;
+        data.m_dwgBlockControlPublication.m_sourceOffset=offset;
+        return data.hasCompleteDwgBlockRecordControlMembership();
     }
     static bool complete(const dx_iface& iface, const dx_data& data) {
         return iface.hasCompleteAc1024LayerSourceEvidence(data);
@@ -1904,6 +1988,41 @@ static bool checkMechanicalCurrentMaterial(const std::array<const char*, 4>& sou
 }
 
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string(argv[1]) == "--native-observation-shapes") {
+        for (int i=2; i<argc; ++i) {
+            dx_iface adapter;
+            dx_data data;
+            if (!adapter.fileImport(argv[i], &data, false) || !data.mBlock) return 1;
+            const std::size_t expected = static_cast<std::size_t>(i-2);
+            const bool selected = expected == 2u;
+            if (data.mBlock->ent.size()!=expected
+                || data.dwgReadOutcome.firstLineLayerSourceSelected != selected
+                || data.dwgReadOutcome.firstLineLayerSourceVerified != selected
+                || DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(data)) return 1;
+            std::cout << argv[i] << " entities=" << data.mBlock->ent.size()
+                      << " lineSelected=" << data.dwgReadOutcome.firstLineLayerSourceSelected
+                      << " lineVerified=" << data.dwgReadOutcome.firstLineLayerSourceVerified << '\n';
+        }
+        return 0;
+    }
+    if (argc >= 4 && std::string(argv[1]) == "--native-block-mutants") {
+        dx_iface adapter;
+        dx_data initial;
+        if (!adapter.fileImport(argv[2], &initial, false)
+            || !DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(initial)) return 1;
+        for (int i = 3; i < argc; ++i) {
+            dx_data altered;
+            (void)adapter.fileImport(argv[i], &altered, false);
+            const bool proof = DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(altered);
+            std::cout << argv[i] << " proof=" << proof << " generic="
+                      << altered.hasCompleteDwgBlockRecordControlMembership() << '\n';
+            if (proof) return 1;
+            dx_data retry;
+            if (!adapter.fileImport(argv[2], &retry, false)
+                || !DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(retry)) return 1;
+        }
+        return 0;
+    }
     if (argc == 5 && std::string(argv[1]) == "--native-bound-line") {
         static_assert(!std::is_default_constructible<DwgVerifiedLineLayerRead>::value,
                       "reader identity is not constructible by consumers");
@@ -1920,6 +2039,16 @@ int main(int argc, char** argv) {
                       DRW_DwgFrameCoverageEntry,
                       std::shared_ptr<const DwgVerifiedLineLayerRead>>::value,
                       "consumer cannot create a reader ticket");
+        BlockCaptureAllocationAdapter failedCapture;
+        dx_data failedCaptureData;
+        captureAllocationFailed = false;
+        if (!failedCapture.fileImport(argv[2], &failedCaptureData, false)
+            || !captureAllocationFailed || failedCapture.inject
+            || DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(failedCaptureData)) return 1;
+        dx_iface correctedCapture;
+        dx_data correctedCaptureData;
+        if (!correctedCapture.fileImport(argv[2], &correctedCaptureData, false)
+            || !DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(correctedCaptureData)) return 1;
         dx_iface guardedAdapter;
         dx_data guarded;
         guarded.importGeneration = (std::numeric_limits<std::uint64_t>::max)();
@@ -1936,12 +2065,14 @@ int main(int argc, char** argv) {
         if (!adapter.fileImport(argv[2], &original, true)
             || !original.dwgReadOutcome.firstLineLayerSourceSelected
             || !original.dwgReadOutcome.firstLineLayerSourceVerified
-            || !DxIfaceStandardDwgCaptureTestAccess::lineLayerMutations(adapter, original)) return 1;
+            || !DxIfaceStandardDwgCaptureTestAccess::lineLayerMutations(adapter, original)
+            || !DxIfaceStandardDwgCaptureTestAccess::selectedBlockMutations(original)) return 1;
         dx_iface quietAdapter;
         dx_data quiet;
         if (!quietAdapter.fileImport(argv[2], &quiet, false)
-            || quiet.dwgReadOutcome.firstLineLayerSourceSelected
-            || quiet.dwgReadOutcome.firstLineLayerSourceVerified) return 1;
+            || !quiet.dwgReadOutcome.firstLineLayerSourceSelected
+            || !quiet.dwgReadOutcome.firstLineLayerSourceVerified
+            || !DxIfaceStandardDwgCaptureTestAccess::selectedBlockMutations(quiet)) return 1;
         for (int index = 3; index < 5; ++index) {
             dx_data changed;
             (void)adapter.fileImport(argv[index], &changed, true);
@@ -1968,12 +2099,14 @@ int main(int argc, char** argv) {
             || !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, *first)) {
             first->~dx_data(); return 1;
         }
+        const auto previousToken=DxIfaceStandardDwgCaptureTestAccess::blockToken(*first);
         first->~dx_data();
         auto* second = new (storage) dx_data;
         dx_iface other;
         const bool safe = other.fileImport(argv[2], second, true)
             && DxIfaceStandardDwgCaptureTestAccess::lineLayer(other, *second)
-            && !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, *second);
+            && !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, *second)
+            && DxIfaceStandardDwgCaptureTestAccess::rejectsStaleBlockToken(*second, previousToken);
         second->~dx_data();
         if (!safe) return 1;
         std::cout << "native same-read LINE/LAYER/CONTROL binding and retries passed\n";

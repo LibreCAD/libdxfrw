@@ -29262,6 +29262,7 @@ bool dx_iface::selectDwgAc1024PlanarSource(
 }
 
 void dx_iface::addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source) {
+    if (source.kind == DRW_DwgAc1024PlanarSource::Kind::BlockRecord) return;
     auto& proof = m_ac1024LineLayerObservation;
     if (!cData || typeid(*this) != typeid(dx_iface)
         || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
@@ -29332,10 +29333,25 @@ void dx_iface::verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) no
     }
     proof.readToken = ticket.read();
     cData->m_ac1024LineLayerReadToken = proof.readToken;
+    cData->m_ac1024BlockWitnessReadToken = proof.readToken;
+    cData->m_ac1024BlockWitnessOwner = cData;
+    cData->m_ac1024BlockWitnessGeneration = cData->importGeneration;
+    cData->m_ac1024BlockWitnessRequired = proof.readToken->blockWitness().present;
 }
 
 void dx_iface::endDwgAc1024PlanarSource(bool complete) {
-    m_ac1024LineLayerObservation.completed = complete;
+    auto& proof = m_ac1024LineLayerObservation;
+    proof.completed = complete;
+    if (!complete) {
+        proof.readToken.reset();
+        if (cData && proof.owner == cData) {
+            cData->m_ac1024LineLayerReadToken.reset();
+            cData->m_ac1024BlockWitnessReadToken.reset();
+            cData->m_ac1024BlockWitnessOwner = nullptr;
+            cData->m_ac1024BlockWitnessGeneration = 0u;
+            cData->m_ac1024BlockWitnessRequired = false;
+        }
+    }
 }
 
 void dx_iface::addDwgAc1024LayerControlSource(
@@ -78475,6 +78491,82 @@ bool dx_data::getCompleteDwgDictionaryOwner(
     return true;
 }
 
+// Narrow ODA AC1024 model-space LINE source profile. The constant bytes are
+// producer-witnessed scalar/string layouts; only the one-byte handle values
+// vary. All handle roles and full boundaries are checked independently below.
+bool dwgNativeAc1024SelectedBlockBody(
+        const DwgVerifiedLineLayerRead::BlockWitness& source,
+        const DRW_Block_Record& record, const DRW_DwgFramePublication& control) {
+    using dx_raster_wire::detail::Bits;
+    constexpr std::array<std::uint8_t, 10> expectedControl{{
+        0x0c,0x00,0x42,0x6b,0x10,0x0c,0x45,0xcc,0x46,0xc0}};
+    constexpr std::array<std::uint8_t, 49> expectedRecord{{
+        0x0c,0x40,0x45,0xeb,0x01,0x01,0xa8,0x02,0xa0,0x08,0x61,0x50,0x02,
+        0x68,0x03,0x78,0x03,0x20,0x03,0x28,0x03,0x60,0x02,0xf8,0x02,0x98,
+        0x03,0x80,0x03,0x08,0x03,0x18,0x03,0x28,0x05,0x67,0x00,0x50,0x42,
+        0x54,0x0c,0x46,0x0c,0x4b,0xcc,0x46,0x54,0x46,0x80}};
+    const auto matches = [](const auto& actual, const auto& expected, const auto& variable) {
+        for (std::size_t bit=0u; bit<actual.size()*8u; ++bit) {
+            bool ignored=false;
+            for (const auto& range:variable) if (bit>=range.first && bit<range.second) ignored=true;
+            if (!ignored && ((actual[bit/8u]^expected[bit/8u]) & (0x80u>>(bit%8u)))) return false;
+        }
+        return true;
+    };
+    constexpr std::array<std::pair<std::size_t,std::size_t>,3> controlValues{{
+        {18u,26u},{50u,58u},{66u,74u}}};
+    constexpr std::array<std::pair<std::size_t,std::size_t>,6> recordValues{{
+        {18u,26u},{306u,314u},{330u,338u},{346u,354u},{362u,370u},{378u,386u}}};
+    if (!source.present || !matches(source.controlBody,expectedControl,controlValues)
+        || !matches(source.recordBody,expectedRecord,recordValues)
+        || !source.control.m_hasSourceLocation || !source.record.m_hasSourceLocation
+        || !source.block.m_hasSourceLocation || !source.line.m_hasSourceLocation
+        || !source.endBlock.m_hasSourceLocation || source.control.m_handle != control.m_handle
+        || source.control.m_sourceOffset != control.m_sourceOffset
+        || source.control.m_sourceMapOrdinal != control.m_sourceMapOrdinal
+        || source.control.m_sourceOffsetSpace != control.m_sourceOffsetSpace
+        || source.record.m_handle != record.handle || record.parentHandle != control.m_handle
+        || control.m_controlHandles.size()!=2u || control.m_controlHandles[0]!=record.handle
+        || control.m_controlHandles[1]!=source.paperRecord || !source.paperRecord
+        || record.name!="*Model_Space" || record.flags!=64 || record.xrefUnloaded
+        || record.xrefIndex!=-1 || record.insUnits!=0 || !record.canExplode
+        || record.blockScaling!=0 || record.basePoint.x!=0.0 || record.basePoint.y!=0.0
+        || record.basePoint.z!=0.0 || !record.xrefPath.empty() || !record.description.empty()
+        || !record.previewData.empty() || record.insertCount!=0u || !record.insertHandles.empty()
+        || record.xrefBlockHandle.ref || record.reactorCount()!=0 || !record.reactorHandles.empty()
+        || record.extensionDictionaryFlag()!=1u || record.xDictHandle
+        || record.hasDataStorageBinaryData() || !record.extData.empty() || !record.appData.empty())
+        return false;
+    const auto token = [](Bits& bits, std::uint8_t role, std::uint8_t size, std::uint32_t expected) {
+        const auto value=dx_raster_wire::detail::handle(bits,role,0u);
+        return bits.good && value.role==role && value.length==size && value.value==expected;
+    };
+    Bits controlPrefix{source.controlBody.data(),0u,34u};
+    if (controlPrefix.take(2u)!=0u || controlPrefix.take(8u)!=48u
+        || !token(controlPrefix,0u,1u,control.m_handle)) return false;
+    Bits recordPrefix{source.recordBody.data(),0u,298u};
+    if (recordPrefix.take(2u)!=0u || recordPrefix.take(8u)!=49u
+        || !token(recordPrefix,0u,1u,record.handle)) return false;
+    Bits controls{source.controlBody.data(),34u,80u};
+    if (!token(controls,DRW::DwgSoftPointer,0u,0u)
+        || !token(controls,DRW::DwgHardOwnership,1u,record.handle)
+        || !token(controls,DRW::DwgHardOwnership,1u,source.paperRecord)
+        || controls.take(6u)!=0u || !controls.good || controls.pos!=controls.end) return false;
+    Bits refs{source.recordBody.data(),298u,392u};
+    if (!token(refs,DRW::DwgSoftPointer,1u,control.m_handle)
+        || !token(refs,DRW::DwgHardPointer,0u,0u)
+        || !token(refs,DRW::DwgHardOwnership,1u,source.block.m_handle)
+        || !token(refs,DRW::DwgHardOwnership,1u,source.line.m_handle)
+        || !token(refs,DRW::DwgHardOwnership,1u,source.endBlock.m_handle)
+        || !token(refs,DRW::DwgHardPointer,1u,record.layoutHandle)
+        || refs.take(6u)!=0u || !refs.good || refs.pos!=refs.end) return false;
+    DRW_DwgBlockReachability reach;
+    reach.m_version=DRW::AC1024; reach.m_complete=true; reach.m_blockRecord=source.record;
+    reach.m_block=source.block; reach.m_endBlock=source.endBlock;
+    reach.m_entities.push_back(source.line);
+    return record.matchesDwgBlockReachability(reach);
+}
+
 bool dx_data::hasCompleteDwgBlockRecordControlMembership() const noexcept {
     const DRW_DwgFramePublication& control =
         m_dwgBlockControlPublication;
@@ -78522,7 +78614,40 @@ bool dx_data::hasCompleteDwgBlockRecordControlMembership() const noexcept {
                 || declaredHandles.erase(record.handle) != 1u)
                 return false;
         }
-        return declaredHandles.empty();
+        if (!declaredHandles.empty()) return false;
+        // A reader-issued native LINE/model-space candidate has stronger
+        // evidence available. Revalidate it against current models; profiles
+        // without that optional witness retain their previous behavior.
+        if (m_ac1024BlockWitnessRequired) {
+            if (!m_ac1024LineLayerReadToken
+                || m_ac1024BlockWitnessReadToken != m_ac1024LineLayerReadToken
+                || !m_ac1024LineLayerReadToken->blockWitness().present
+                || !dwgReadOutcome.firstLineLayerSourceVerified
+                || m_ac1024BlockWitnessOwner != this
+                || m_ac1024BlockWitnessGeneration != importGeneration) return false;
+            const auto& witness=m_ac1024LineLayerReadToken->blockWitness();
+            const DRW_Block_Record* model=nullptr;
+            for (const auto& record:blockRecords) if (record.handle==witness.record.m_handle) {
+                if (model) return false;
+                model=&record;
+            }
+            if (!model || !dwgNativeAc1024SelectedBlockBody(witness,*model,control)) return false;
+            unsigned lines=0u;
+            const auto inspect = [&](const dx_ifaceBlock* block) {
+                if (!block) return true;
+                for (const auto* entity:block->ent) if (entity && entity->handle==witness.line.m_handle) {
+                    const auto* line=dynamic_cast<const DRW_Line*>(entity);
+                    if (++lines!=1u || !line || line->eType!=DRW::LINE
+                        || line->space!=DRW::ModelSpace || line->parentHandle!=DRW::NoHandle)
+                        return false;
+                }
+                return true;
+            };
+            if (!inspect(mBlock)) return false;
+            for (const auto* block:blocks) if (!inspect(block)) return false;
+            if (lines!=1u) return false;
+        }
+        return true;
     } catch (...) {
         return false;
     }
@@ -82642,9 +82767,15 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
     m_previewFailedEntity = m_previewFailedStyle = 0u;
     m_ac1024LineLayerObservation = {};
     m_ac1024LineLayerSelection = 0u;
-    m_ac1024LineLayerObservationEnabled = debug;
+    // The bounded first-LINE observation also supports ordinary exports;
+    // debug controls only reporting, not whether its source proof is captured.
+    m_ac1024LineLayerObservationEnabled = true;
     if (fData) {
         fData->m_ac1024LineLayerReadToken.reset();
+        fData->m_ac1024BlockWitnessReadToken.reset();
+        fData->m_ac1024BlockWitnessOwner = nullptr;
+        fData->m_ac1024BlockWitnessGeneration = 0u;
+        fData->m_ac1024BlockWitnessRequired = false;
         fData->dwgReadOutcome.firstLineLayerSourceSelected = false;
         fData->dwgReadOutcome.firstLineLayerSourceVerified = false;
     }
@@ -83314,7 +83445,7 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
             // still compares its independent description, not that name.
             validateStandardDwgObjectPayloads(standardObjectRange);
         }
-        if (debug && dwg.getVersion() == DRW::AC1024) {
+        if (dwg.getVersion() == DRW::AC1024) {
             fData->dwgReadOutcome.firstLineLayerSourceSelected = m_ac1024LineLayerSelection != 0u;
             fData->dwgReadOutcome.firstLineLayerSourceVerified = hasAc1024LineLayerObservation(*fData);
         }

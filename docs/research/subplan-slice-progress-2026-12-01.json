@@ -3314,17 +3314,15 @@
         "parent": "C3.1.remaining-after-mechanical-header",
         "deliverable": "Bind the selected LINE physical layer target to a unique same-read LAYER name, source publication and LAYER_CONTROL membership",
         "stage": "implementation",
-        "readiness": "conditional",
+        "readiness": "ready",
         "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
-        "status": "complete",
-        "evidence": [
-          "docs/research/p0-c3-reader-owned-line-layer-source-2026-12-01.json"
-        ],
+        "status": "open",
+        "evidence": [],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "Completed the selected reader-issued LINE/LAYER/CONTROL identity, source review and focused lifetime and producer controls."
+        "readinessReason": "The reader identity header changed to carry block ownership; rebind the prior source review to the new blob."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged",

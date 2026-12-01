@@ -24,6 +24,8 @@ def main():
     parser.add_argument('--output-dir', required=True, type=Path)
     parser.add_argument('--native-line', action='store_true',
                         help='also emit selected producer LINE frame controls')
+    parser.add_argument('--native-block', action='store_true',
+                        help='also emit selected producer BLOCK control/member controls')
     args = parser.parse_args()
     helper = Path(__file__).with_name('mutate_ac1024_header_suffix_traced.py')
     spec = importlib.util.spec_from_file_location('ac1024_traced', helper)
@@ -63,6 +65,13 @@ def main():
         controls += [('line-xdict', 2857, 44, 33), ('line-ltype', 2857, 44, 38),
                      ('line-footer', 2857, 44, 328), ('line-layer-role', 2857, 44, 329),
                      ('line-layer-target', 2857, 44, 337)]
+    if args.native_block:
+        # BLOCK_RECORD owner bytes are shared compressed literals in this
+        # source; they are deliberately not altered by this physical mutator.
+        controls += [('block-control-role', 4, 10, 42),
+                     ('block-control-target', 4, 10, 50),
+                     ('block-member-role', 660, 49, 338),
+                     ('block-member-target', 660, 49, 346)]
     for name, frame, body, bit in controls:
         crc_at = frame + 3 + body
         if probe.crc16(decoded[frame:crc_at]) != struct.unpack_from('<H', decoded, crc_at)[0]:

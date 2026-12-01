@@ -8495,6 +8495,10 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   m_verifiedTableCacheSourceBytes = 0u;
   m_verifiedTableCacheSourceFailed = false;
   m_ac1024LayerControlSource.reset();
+  m_planarBlockControl = {};
+  m_planarBlockReachability.reset();
+  m_planarSources.clear();
+  m_planarSourceFailed = false;
   m_ac1024AppIdSource.reset();
   m_ac1024AppIdControlSource.reset();
   m_continuousLtypeEvidence = {};
@@ -8546,6 +8550,10 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     m_deferredRawObjects.clear();
     m_deferredTableFramePublications.clear();
     m_ac1024LayerControlSource.reset();
+    m_planarBlockControl = {};
+    m_planarBlockReachability.reset();
+    m_planarSources.clear();
+    m_planarSourceFailed = false;
     m_ac1024AppIdSource.reset();
     m_ac1024AppIdControlSource.reset();
     m_danglingBlockRecords.clear();
@@ -8650,6 +8658,17 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!control.parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || control.handle != object.handle)
       return false;
+    // Bounded optional source capture; it never changes parser acceptance.
+    if (m_planarSourceSink && version == DRW::AC1024
+        && descriptor.controlType == DRW::DwgBlockControlObjectType
+        && frame.body().size() == m_planarBlockControl.body.size()
+        && frame.bodyBitSize() == 46u && control.orderedHandleSlots.size() == 2u) {
+      m_planarBlockControl.source = sourceFrameId(object);
+      std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.body.begin());
+      m_planarBlockControl.model = control.orderedHandleSlots[0];
+      m_planarBlockControl.paper = control.orderedHandleSlots[1];
+      m_planarBlockControl.present = true;
+    }
     if (version <= DRW::AC1018)
       return true;
 
@@ -10832,8 +10851,14 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
         }
         if (journalled) {
           journalled = transaction.replay(intfa);
-          if (journalled)
+          if (journalled) {
             bkr->name = bk.name;
+            if (m_planarBlockControl.present && bkr->handle == m_planarBlockControl.model
+                && reachability && reachability->m_entities.size() == 1u) {
+              try { m_planarBlockReachability = *reachability; }
+              catch (...) { m_planarBlockReachability.reset(); }
+            }
+          }
         }
       } catch (...) {
         journalled = false;
@@ -14775,7 +14800,12 @@ void dwgReader::stagePlanarSource(const objHandle &object,
   if (!m_planarSourceSink || m_planarSourceFailed || version != DRW::AC1024) return;
   try {
     const auto kind = DRW_DwgAc1024PlanarSource::Kind::BlockRecord;
-    if (!m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle)) return;
+    const bool selected = m_planarSourceSink->selectDwgAc1024PlanarSource(kind, object.handle);
+    // A private sink may also receive the model record named by this reader's
+    // selected BLOCK_CONTROL. Generic public observer selection is unchanged.
+    const bool privateModel = dynamic_cast<DwgVerifiedLineLayerSink*>(m_planarSourceSink)
+        && m_planarBlockControl.present && object.handle == m_planarBlockControl.model;
+    if (!selected && !privateModel) return;
     const bool boundedSpans = record.m_dwgHandleFieldSpans.size() <= 64u &&
         std::all_of(record.m_dwgHandleFieldSpans.begin(), record.m_dwgHandleFieldSpans.end(),
                     [](const DRW_DwgSubrecordRange &span) { return span.m_name.size() <= 64u; });
@@ -14806,7 +14836,13 @@ void dwgReader::stagePlanarSource(const objHandle &object,
 
 void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
   auto *sink = m_planarSourceSink;
-  if (!sink) return;
+  if (!sink) {
+    m_planarBlockControl = {};
+    m_planarBlockReachability.reset();
+    m_planarSources.clear();
+    m_planarSourceFailed = false;
+    return;
+  }
   bool complete = readSucceeded && version == DRW::AC1024 && !m_planarSourceFailed &&
       m_entityParseFailures == 0u && m_objectParseFailures == 0u &&
       !m_dwgFrameCoverageIntegrityViolation &&
@@ -14858,8 +14894,51 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
               && layer != control && lineRow->m_sourceOffset == item.source.offset
               && lineRow->m_sourceMapOrdinal == item.source.ordinal
               && lineRow->m_sourceOffsetSpace == item.source.offsetSpace) {
-            std::shared_ptr<const DwgVerifiedLineLayerRead> read(
-                new DwgVerifiedLineLayerRead);
+            std::shared_ptr<DwgVerifiedLineLayerRead> read(new DwgVerifiedLineLayerRead);
+            // Enrich this same immutable reader identity only for the narrow
+            // one-LINE model-space candidate. Every row is authenticated in
+            // the reader's finalized ledger, never by adapter-supplied stamps.
+            if (m_planarBlockControl.present && m_planarBlockReachability) {
+              const auto& reach = *m_planarBlockReachability;
+              const auto model = std::find_if(m_planarSources.begin(), m_planarSources.end(),
+                  [&](const PlanarSourcePending& p) {
+                    return p.kind == DRW_DwgAc1024PlanarSource::Kind::BlockRecord
+                        && p.source.handle == m_planarBlockControl.model;
+                  });
+              const auto same = [&](const DRW_DwgSourceFrame& id) {
+                const auto* row = findPublished(id.m_handle);
+                return id.m_hasSourceLocation && row
+                    && row->m_sourceOffset == id.m_sourceOffset
+                    && row->m_sourceMapOrdinal == id.m_sourceMapOrdinal
+                    && row->m_sourceOffsetSpace == id.m_sourceOffsetSpace;
+              };
+              const auto* controlFrame = findPublished(m_planarBlockControl.source.handle);
+              if (model != m_planarSources.end() && model->body.size() == 49u
+                  && model->bodyBitSize == 94u && model->blockRecord
+                  && reach.m_complete && reach.m_version == DRW::AC1024
+                  && reach.m_entities.size() == 1u && reach.m_entities[0].m_handle == item.source.handle
+                  && reach.m_blockRecord.m_handle == model->source.handle
+                  && reach.m_blockRecord.m_sourceOffset == model->source.offset
+                  && reach.m_blockRecord.m_sourceMapOrdinal == model->source.ordinal
+                  && reach.m_blockRecord.m_sourceOffsetSpace == model->source.offsetSpace
+                  && same(reach.m_blockRecord) && same(reach.m_block)
+                  && same(reach.m_endBlock) && same(reach.m_entities[0])
+                  && controlFrame && controlFrame->m_sourceOffset == m_planarBlockControl.source.offset
+                  && controlFrame->m_sourceMapOrdinal == m_planarBlockControl.source.ordinal
+                  && controlFrame->m_sourceOffsetSpace == m_planarBlockControl.source.offsetSpace) {
+                auto& witness = read->block_;
+                witness.controlBody = m_planarBlockControl.body;
+                std::copy(model->body.begin(), model->body.end(), witness.recordBody.begin());
+                witness.control = {controlFrame->m_handle, controlFrame->m_sourceOffset,
+                    controlFrame->m_sourceMapOrdinal, controlFrame->m_sourceOffsetSpace, true};
+                witness.record = reach.m_blockRecord;
+                witness.block = reach.m_block;
+                witness.line = reach.m_entities[0];
+                witness.endBlock = reach.m_endBlock;
+                witness.paperRecord = m_planarBlockControl.paper;
+                witness.present = true;
+              }
+            }
             const DwgVerifiedLineLayerTicket ticket(*lineRow, *layerRow, *controlRow,
                                                     std::move(read));
             verified->verifiedDwgLineLayer(ticket);
@@ -14870,6 +14949,10 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
   }
   try { sink->endDwgAc1024PlanarSource(complete); } catch (...) {}
   m_planarSourceSink = nullptr;
+  m_planarBlockControl = {};
+  m_planarBlockReachability.reset();
+  m_planarSources.clear();
+  m_planarSourceFailed = false;
 }
 
 void dwgReader::deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept {
