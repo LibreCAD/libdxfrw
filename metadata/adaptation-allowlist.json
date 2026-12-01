@@ -559,6 +559,14 @@
       "mode": "100644",
       "path": "src/intern/dx_ac1027_plotstyle_wire.h",
       "sha256": "5a6a82b76e81d7f32a079b9a161ef37a29009f902a363f379ced6d14b749b3f5"
+    },
+    {
+      "blob": "61bde30cff71a40eaa6ff5a268dfa1798e662728",
+      "evidence": "docs/research/p0-c0-sortents-diagnostic-source-inventory-2026-12-01.json",
+      "family": "SORTENTSTABLE source span diagnostics",
+      "mode": "100644",
+      "path": "src/intern/dwgsortentsdiagnostic.h",
+      "sha256": "0602db6bdf12e0ca2e460b5de4dba83f51645e19d883d3308bb0942ca56bcfd4"
     }
   ]
 }
