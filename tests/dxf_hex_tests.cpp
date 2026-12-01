@@ -39,6 +39,16 @@ bool expectPrefix(const std::string& text, std::size_t digits, UInt expected) {
         && actual == (digits != 0u ? expected : sentinel);
 }
 
+template <typename Int>
+bool expectSignedDecimal(const std::string& text, std::size_t consumed, Int expected) {
+    const Int sentinel = static_cast<Int>(37);
+    Int actual = sentinel;
+    const char* begin = text.data();
+    const char* end = DxfNumeric::parseSignedDecimalPrefix(begin, begin + text.size(), actual);
+    return end == (consumed != 0u ? begin + consumed : nullptr)
+        && actual == (consumed != 0u ? expected : sentinel);
+}
+
 #ifdef LIBDXFRW_TEST_HAS_CHARCONV
 template <typename UInt>
 bool compare(const std::string& text) {
@@ -56,6 +66,29 @@ bool compare(const std::string& text) {
     return success == expected && (expected ? actual == reference : actual == sentinel)
         && consumed == (prefixExpected ? parsed.ptr : nullptr)
         && prefix == reference;
+}
+
+template <typename Int>
+bool compareSignedDecimal(const std::string& text) {
+    Int reference = 37;
+    Int actual = 37;
+    const char* first = text.data();
+    const char* last = first + text.size();
+    const auto parsed = std::from_chars(first, last, reference);
+    const char* consumed = DxfNumeric::parseSignedDecimalPrefix(first, last, actual);
+    return consumed == (parsed.ec == std::errc{} ? parsed.ptr : nullptr)
+        && actual == reference;
+}
+
+bool checkGroupCodeState(const std::string& code, bool valid, int expected) {
+    const auto bytes = code + "\nvalue\n";
+    const dxfRW::DxfObjectsWriteView view{bytes, DRW::AC1027, false, "UTF-8",
+        dxfRW::DxfCompatibilityProfile::StandaloneSafe};
+    dx_standard_output::RecordCursor cursor(bytes, view);
+    dx_standard_output::RecordCursor::Token token;
+    return cursor.next(token) == valid && token.code == expected
+        && token.text == (valid ? "value" : "")
+        && cursor.position() == (valid ? bytes.size() : code.size() + 1u);
 }
 
 bool checkReader(const std::string& text, bool typed, bool raw,
@@ -148,6 +181,25 @@ int main() {
         !expectPrefix<U64>("FFFFFFFFFFFFFFFFZ", 16, (std::numeric_limits<U64>::max)()) ||
         !expectPrefix<U64>("10000000000000000Z", 0, 0))
         return 8;
+    using I32 = std::int32_t;
+    using I64 = std::int64_t;
+    if (!expectSignedDecimal<I32>("", 0, 0) ||
+        !expectSignedDecimal<I32>("+1", 0, 0) ||
+        !expectSignedDecimal<I32>(" 1", 0, 0) ||
+        !expectSignedDecimal<I32>("-", 0, 0) ||
+        !expectSignedDecimal<I32>("0000000000000000000000000012x", 28, 12) ||
+        !expectSignedDecimal<I32>("-0x", 2, 0) ||
+        !expectSignedDecimal<I32>("2147483647!", 10, (std::numeric_limits<I32>::max)()) ||
+        !expectSignedDecimal<I32>("-2147483648!", 11, (std::numeric_limits<I32>::min)()) ||
+        !expectSignedDecimal<I32>("2147483648", 0, 0) ||
+        !expectSignedDecimal<I32>("-2147483649", 0, 0) ||
+        !expectSignedDecimal<I64>("9223372036854775807!", 19, (std::numeric_limits<I64>::max)()) ||
+        !expectSignedDecimal<I64>("-9223372036854775808!", 20, (std::numeric_limits<I64>::min)()) ||
+        !expectSignedDecimal<I64>("9223372036854775808", 0, 0) ||
+        !expectSignedDecimal<I64>("-9223372036854775809", 0, 0)) {
+        std::cerr << "signed decimal prefix boundary mismatch\n";
+        return 11;
+    }
 
     // The buffer is intentionally not null-terminated at the selected end.
     const char bounded[] = {'A', '1', 'f', 'G'};
@@ -206,10 +258,16 @@ int main() {
     if (dx_standard_output::handleValue(DRW_Variant(330, std::string("ab!")), handle)
         || handle != 0xABu)
         return 10;
+    if (!checkGroupCodeState("\t+-0\t", true, 0)
+        || !checkGroupCodeState("+12x", false, 12)
+        || !checkGroupCodeState("2147483648", false, -1)
+        || !checkGroupCodeState("1072", false, 1072))
+        return 12;
 
     // Compare successful prefix output and consumption with from_chars.
     // Complete-token failure must still leave the caller's output untouched.
     std::uint32_t seed = 0x41D3E5F7u;
+    std::uint32_t decimalSeed = 0xA1935BD7u;
     for (std::size_t size = 0; size <= 32; ++size) {
         for (unsigned sample = 0; sample < 4000; ++sample) {
             std::string text(size, '\0');
@@ -223,6 +281,20 @@ int main() {
                 std::cerr << "hex differential mismatch: size=" << size
                           << " sample=" << sample << '\n';
                 return 3;
+            }
+            for (char& c : text) {
+                decimalSeed ^= decimalSeed << 13;
+                decimalSeed ^= decimalSeed >> 17;
+                decimalSeed ^= decimalSeed << 5;
+                c = (decimalSeed & 7u)
+                    ? static_cast<char>('0' + decimalSeed % 10u)
+                    : static_cast<char>(decimalSeed >> 24);
+            }
+            if (!text.empty() && (decimalSeed & 1u)) text[0] = '-';
+            if (!compareSignedDecimal<I32>(text) || !compareSignedDecimal<I64>(text)) {
+                std::cerr << "signed decimal differential mismatch: size=" << size
+                          << " sample=" << sample << '\n';
+                return 13;
             }
         }
     }

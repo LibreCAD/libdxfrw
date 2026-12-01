@@ -8049,6 +8049,29 @@ bool dwgWriter15::recordRawBlockOwnedEntity(
     return true;
 }
 
+bool dwgWriter15::resolveEntityLayer(DRW_Entity &entity) {
+    // A retained wide identity cannot be represented by the entity encoder.
+    const std::uint32_t target = entity.layerH.ref;
+    if (entity.layerH.ref64 != 0u && entity.layerH.ref64 != target)
+        return false;
+    if (target == 0u) {
+        const auto row = m_writingCtx.layerMap.find(toUpperCase(entity.layer));
+        entity.layerH.ref = row != m_writingCtx.layerMap.end()
+            ? row->second : DRW::DwgLayer0Handle;
+        return true;
+    }
+    if (!m_dwgTableRecordsComplete)
+        return true;
+    if (m_emittedDwgTableRecordHandles.count(target) != 1u)
+        return false;
+    if (target == DRW::DwgLayer0Handle)
+        return true;
+    // addLayer appends records in the allocator's handle order.
+    const auto row = std::lower_bound(m_pendingLayers.cbegin(), m_pendingLayers.cend(), target,
+        [](const auto& entry, std::uint32_t handle) { return entry.first < handle; });
+    return row != m_pendingLayers.cend() && row->first == target;
+}
+
 dwgWriter15::ScopedEntityLinetype::ScopedEntityLinetype(DRW_Entity &value) noexcept
     : entity(value), handle(value.lTypeH), flags(value.ltFlags) {}
 
@@ -8272,14 +8295,10 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
         classCheckpoint = checkpointCompoundWrite();
         hasClassCheckpoint = true;
     }
-    // Resolve layer name → handle.  Caller may have pre-set layerH.ref for
-    // round-trip; only resolve from name when the handle is unset.
-    if (ent->layerH.ref == 0) {
-        auto layerUp = toUpperCase(ent->layer);
-        auto it = m_writingCtx.layerMap.find(layerUp);
-        ent->layerH.ref = (it != m_writingCtx.layerMap.end())
-            ? it->second
-            : DRW::DwgLayer0Handle;  // fallback: layer "0"
+    if (!resolveEntityLayer(*ent)) {
+        (void)fail();
+        markObjectWriteFailure();
+        return false;
     }
     // BYLAYER/BYBLOCK/CONTINUOUS are common-header flags, not named LTYPE
     // references. Resolving them to table rows would turn the implicit state

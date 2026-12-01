@@ -813,6 +813,73 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
     }
     return true;
 }
+
+class LayerReferenceAuthor final : public LC3CompatCheck {
+public:
+    explicit LayerReferenceAuthor(dwgRW& writer) : output(writer) {
+        target.name = "REFERENCE_LAYER";
+        line.layer = "0";
+        line.basePoint = {1., 2., 0.};
+        line.secPoint = {4., 5., 0.};
+    }
+
+    void writeLayers() override { registered = output.addLayer(&target); }
+    void writeEntities() override {
+        const auto low = repair ? target.handle : static_cast<std::uint32_t>(reference);
+        const auto full = repair ? target.handle : reference;
+        line.setDwgLayerHandleWireState(low, full, DRW::DwgHardPointer);
+        written = output.writeLine(&line);
+        unchanged = line.dwgLayerHandle() == low && line.dwgLayerHandle64() == full
+            && line.dwgLayerHandleRole() == DRW::DwgHardPointer && line.layer == "0";
+    }
+
+    dwgRW& output;
+    DRW_Layer target;
+    DRW_Line line;
+    std::uint64_t reference{0u};
+    bool registered{false}, written{false}, unchanged{false}, repair{false};
+};
+
+static bool checkEntityLayerReferences(const std::filesystem::path& scratch, bool keep) {
+    constexpr std::uint64_t upper = std::uint64_t{1} << 32u;
+    const std::array<std::uint64_t, 4> invalid{{DRW::DwgLtypeContinuousHandle, 0x1234u,
+        upper, upper | DRW::DwgLayer0Handle}};
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                               DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const auto reference : invalid) {
+            const auto file = scratch / ("line-layer-target-" + std::to_string(version)
+                + "-" + std::to_string(reference) + ".dwg");
+            const std::string sentinel = "preserve invalid entity layer destination\n";
+            { std::ofstream destination(file, std::ios::binary); destination << sentinel; }
+            dwgRW writer(file.string().c_str());
+            LayerReferenceAuthor author(writer);
+            author.reference = reference;
+            if (writer.write(&author, version, false) || !author.registered
+                || author.written || !author.unchanged)
+                return false;
+            {
+                std::ifstream destination(file, std::ios::binary);
+                if (std::string(std::istreambuf_iterator<char>(destination), {}) != sentinel)
+                    return false;
+            }
+            author.repair = true;
+            if (!writer.write(&author, version, false) || !author.registered
+                || !author.written || !author.unchanged)
+                return false;
+            dwgRW reader(file.string().c_str());
+            LinetypeReadback capture;
+            if (!reader.read(&capture, false) || capture.count != 1u || !capture.snapshot
+                || capture.snapshot->layer != author.target.name
+                || capture.snapshot->dwgLayerHandle() != author.target.handle
+                || capture.snapshot->dwgLayerHandle64() != author.target.handle
+                || capture.snapshot->dwgLayerHandleRole() != DRW::DwgHardPointer)
+                return false;
+            if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
+        }
+    }
+    return true;
+}
+
 static bool hasCustomDimStyle(const dx_data& data) {
     const auto style = std::find_if(data.textStyles.begin(), data.textStyles.end(),
         [](const DRW_Textstyle& item) { return item.name == "P6_CUSTOM_TEXT"; });
@@ -1712,6 +1779,10 @@ int main(int argc, char** argv) {
     if (!std::filesystem::create_directory(scratch, error)) return 1;
     if (!checkLinetypeWrites(scratch, keep)) {
         std::cerr << "DWG entity linetype write/readback failed\n";
+        return 1;
+    }
+    if (!checkEntityLayerReferences(scratch, keep)) {
+        std::cerr << "DWG entity layer reference write/readback failed\n";
         return 1;
     }
     if (!checkDimStyleVersions(scratch, keep)) return 1;

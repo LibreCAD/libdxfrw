@@ -1,0 +1,277 @@
+{
+  "title": "Typed DWG entity layer target membership and retained handle width",
+  "date": "2026-12-01",
+  "subplan": "First subplan, C1.2 typed entity table-reference output",
+  "baseCommit": "19d2c1f2a9f8dcaf78dc5a6bf73ac13cb267157a",
+  "sourceArchive": "/private/tmp/libdxfrw-c1-entity-layer.qOVdWl/src",
+  "build": "Ninja Release, Apple Clang 21.0.0, Darwin arm64, existing warnings-as-errors settings",
+  "specification": {
+    "title": "Open Design Specification for .dwg files, v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13 (pp. 15–16)": "Code 5 denotes hard pointer, code 2 soft ownership and code 4 soft pointer.",
+      "20.4.2 (pp. 110–111)": "Common Entity Handle Data includes a LAYER hard pointer in both R13–R14 and R2000+ layouts.",
+      "20.4.53 (pp. 165–166)": "LAYER_CONTROL counts layer 0 and includes soft ownership handles for member LAYER records.",
+      "20.4.54 (pp. 166–167)": "A LAYER's control handle is a soft pointer."
+    }
+  },
+  "baseline": {
+    "method": "Scratch C++ author linked to a preserved unmodified dylib. All four bad explicit inputs and the valid control returned true in both AC1015 and AC1024. Independently opened each published file with GNU LibreDWG 0.14 dwgread MINJSON.",
+    "probe": {
+      "file": "probe.cpp",
+      "sha256": "f3da6c960f233bcb07f0f5ed7ccfdc9840cec99d1c22ea27e23f5c27de0e9dd4"
+    },
+    "authorLog": {
+      "file": "prior-probe.log",
+      "sha256": "b6ec6493171d87e95951a43f8a909de4aa3aea0c67b821682f312a1ef6cc1cfe"
+    },
+    "peerIndex": {
+      "file": "baseline-peer.json",
+      "sha256": "9b23069e6b7bdfaa3d450c2d63178eb6a453acaaf7387b22d412cbb79154d72c"
+    },
+    "cases": {
+      "valid control": "LINE hard pointer 0x30 resolved to registered LAYER PROBE_LAYER.",
+      "0x11": "LINE hard pointer resolved to LTYPE CONTINUOUS.",
+      "0x1234": "LINE hard pointer had no object record at its target.",
+      "0x100000000": "LINE hard pointer became 0x12, the reserved layer 0.",
+      "0x100000012": "LINE hard pointer became 0x12, the reserved layer 0."
+    }
+  },
+  "change": {
+    "patch": {
+      "file": "entity-layer-target.patch",
+      "sha256": "665acdfc8052f0b5b34f8c202405b8431a3e855b37c7fae17b65863a71321fd2"
+    },
+    "files": [
+      "src/intern/dwgwriter15.cpp",
+      "src/intern/dwgwriter15.h",
+      "src/intern/dwgwriter24.cpp",
+      "tests/dwg_ac1024_layer_binding_tests.cpp"
+    ],
+    "writer": "Typed encoders refuse wide or inconsistent retained identity up front. After table emission, a representable explicit reference must select an emitted LAYER member, including the reserved layer 0. Failures follow the existing transaction and sticky object failure path.",
+    "existingBehavior": "Representable explicit references retain precedence over display names. An unset reference resolves by name and falls back to layer 0."
+  },
+  "verification": {
+    "focusedCTest": {
+      "passed": [
+        "libdxfrw_dwg_ac1024_material_wire",
+        "libdxfrw_dwg_ac1024_layer_source_binding",
+        "libdxfrw_dwg_entity_table_ref_diagnostic"
+      ],
+      "log": {
+        "file": "ctest.log",
+        "sha256": "61a8b737c1740b2637c11ce4dbaa0d77c070f498b63ab4a1d93ea5f64de6801c"
+      }
+    },
+    "broaderCTest": {
+      "passed": [
+        "libdxfrw_dwg_local_roundtrip",
+        "libdxfrw_dwg_ac1015_ltype_count",
+        "libdxfrw_ac1018plus_layer_body_handle_roles",
+        "dwg_r2007_polyline3d_closed_flag_roundtrip",
+        "dwg_block_record_layout_association",
+        "dwg_layout_compound_insert_owner_roundtrip",
+        "libdxfrw_dwg_ac1027_default_graph_strict",
+        "libdxfrw_dwg_eed_layer_write"
+      ],
+      "log": {
+        "file": "broad-ctest.log",
+        "sha256": "a6820de64e53aa3964890d5c57f976570dedd3b41fe2f0b4b92652d94bbb40e7"
+      }
+    },
+    "negativeCases": "Across AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032, the LINE callback and containing write refuse each of the four invalid references. Every existing sentinel destination stays byte-for-byte intact and caller layer identity and display name stay intact. An updated reference to the registered REFERENCE_LAYER then succeeds using the same writer, and libdxfrw typed readback checks the LINE and reference.",
+    "correctedOutput": {
+      "consumer": "GNU LibreDWG 0.14 dwgread MINJSON",
+      "observations": "All 24 corrected files contain a LINE code-5 edge to REFERENCE_LAYER, which has code-2 ownership from LAYER_CONTROL and a code-4 backlink to that control.",
+      "peerIndex": {
+        "file": "retry-peer.json",
+        "sha256": "786f9ab5f2fee7156d15aea2bc73570e70164ffdd732953b187d3bc5fcb11b62"
+      },
+      "versionMatrix": {
+        "AC1015": {
+          "count": 4,
+          "drawingSha256": [
+            "bd9508f232750b9307bb089b924c24832d7d64c285b68f7bf1a3bab409815b08"
+          ]
+        },
+        "AC1018": {
+          "count": 4,
+          "drawingSha256": [
+            "a70757ff6ef78ae4922149d33ed15c1158721e6f64c3ca2175c366d2d4910bbd"
+          ]
+        },
+        "AC1021": {
+          "count": 4,
+          "drawingSha256": [
+            "32dafc69844aff0248ddc9f78339d8611d1e8df4a2d72100aa4ad8686e4a25a8"
+          ]
+        },
+        "AC1024": {
+          "count": 4,
+          "drawingSha256": [
+            "81f6a8e6397bd203ebc22c4b12cfa096c383739256e5b0484c10d12e3d829a70"
+          ]
+        },
+        "AC1027": {
+          "count": 4,
+          "drawingSha256": [
+            "e9ed2e8ec9bd54556249af5e1203a800e9b365297acfe756734b8b0b4186de52"
+          ]
+        },
+        "AC1032": {
+          "count": 4,
+          "drawingSha256": [
+            "bfab854b7583260ca3e8d201d7629c4c9eda68b852d0c8bb1cf7bf9122317953"
+          ]
+        }
+      }
+    },
+    "authenticWireControl": {
+      "source": "Scratch DXF by ezdxf 1.4.5, two model-space lines on PROBE_LAYER and 0. ODA File Converter 27.1.0.0 saved an audited DWG in each version.",
+      "input": {
+        "file": "oda/in/source.dxf",
+        "sha256": "0604e71784a864746eab9126a09849a54392254b550fe4c3c8641b352325591c"
+      },
+      "consumer": "GNU LibreDWG 0.14 dwgread MINJSON",
+      "observations": "Both LINE targets in each drawing are typed hard pointers to LAYER members of LAYER_CONTROL, each with a soft ownership entry and a soft pointer back-link.",
+      "peerIndex": {
+        "file": "oda-peer.json",
+        "sha256": "8150c6e4db3fa69e9a443b37cab8864b245949e9934114783ddbabb27c07f349"
+      },
+      "drawings": [
+        {
+          "version": "AC1015",
+          "drawing": {
+            "file": "oda/ACAD2000/source.dwg",
+            "sha256": "f389c68d709e52929ad467a1369378365a041d0b8d9d87afa7d27653a5be7eda"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        },
+        {
+          "version": "AC1018",
+          "drawing": {
+            "file": "oda/ACAD2004/source.dwg",
+            "sha256": "d8abd174142841a40cb759382d498118d58c4336df3908b8ae77dfe68f31271e"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        },
+        {
+          "version": "AC1021",
+          "drawing": {
+            "file": "oda/ACAD2007/source.dwg",
+            "sha256": "f89f345abaf3957fc25e2778c897e6ac773ed305762f1755cec358832c8ed29d"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        },
+        {
+          "version": "AC1024",
+          "drawing": {
+            "file": "oda/ACAD2010/source.dwg",
+            "sha256": "b83e48c68fdd5d7b7f5056b1a13b59c067d880a7a951398939975c24a426f2de"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        },
+        {
+          "version": "AC1027",
+          "drawing": {
+            "file": "oda/ACAD2013/source.dwg",
+            "sha256": "5e5b1e576c6eb24a0a401e659e27e18e1f1bec8b401907d093ebae7273a182b5"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        },
+        {
+          "version": "AC1032",
+          "drawing": {
+            "file": "oda/ACAD2018/source.dwg",
+            "sha256": "fe4dcca192a1e196707cce556f0de4fa5acf69155f20bd719affa617b9799545"
+          },
+          "lines": [
+            {
+              "handle": 48,
+              "reference": 47,
+              "target": "PROBE_LAYER",
+              "role": 5
+            },
+            {
+              "handle": 49,
+              "reference": 39,
+              "target": "0",
+              "role": 5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Witnesses cover the common typed writer path with LINE, six target versions and this layer edge only.",
+    "The peer is an independent DWG decoder. The corrected outputs have no native AutoCAD or ODA opening qualification from this receipt.",
+    "Raw record relocation, reader diagnostics and remaining table graph edges are outside this patch. Full-version and whole-drawing interoperability stay open.",
+    "No external drawing or generated witness is added to the repository."
+  ]
+}

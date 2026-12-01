@@ -325,6 +325,7 @@ protected:
         dwgHandle handle;
         std::uint8_t flags;
     };
+    bool resolveEntityLayer(DRW_Entity &entity);
     /// Resolve named entity linetypes while keeping built-ins as DWG flags.
     bool resolveEntityLinetype(DRW_Entity &entity);
     enum class StyleTargetKind : std::uint8_t { Unknown, Text, Shape };

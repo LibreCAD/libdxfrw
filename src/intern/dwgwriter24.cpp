@@ -483,13 +483,10 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
         classCheckpoint = checkpointCompoundWrite();
         hasClassCheckpoint = true;
     }
-    // Layer name → handle resolution (same logic as dwgWriter15::encodeEntity).
-    if (ent->layerH.ref == 0) {
-        auto layerUp = toUpperCase(ent->layer);
-        auto it = m_writingCtx.layerMap.find(layerUp);
-        ent->layerH.ref = (it != m_writingCtx.layerMap.end())
-            ? it->second
-            : static_cast<std::uint32_t>(0x12);
+    if (!resolveEntityLayer(*ent)) {
+        (void)fail();
+        markObjectWriteFailure();
+        return false;
     }
     ScopedEntityLinetype linetypeScope(*ent);
     if (!resolveEntityLinetype(*ent)) {

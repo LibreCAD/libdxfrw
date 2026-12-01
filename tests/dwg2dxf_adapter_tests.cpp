@@ -11617,7 +11617,8 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
         if (!applicationEqual(data.xRecords.front(),scope,0xB030u)) return fail("native XRECORD application source did not preserve exact values/scope");
         const bool modern = version > DRW::AC1018;
         for (const auto handle : {0xB010u,0xB020u,0xB030u}) {
-            if (Access::standardSourceEligible(data,handle) != modern) return fail("standard chunk source gate was unexpectedly closed or upgraded");
+            const bool legacyGroup = version == DRW::AC1015 && handle == 0xB030u;
+            if (Access::standardSourceEligible(data,handle) != (modern || legacyGroup)) return fail("standard chunk source gate was unexpectedly closed or upgraded");
         }
         const auto originalDictionary = std::find_if(data.dictionaries.begin(),data.dictionaries.end(),[](const auto& value) { return value.handle == 0xB010u; });
         if (originalDictionary == data.dictionaries.end()) return fail("standard chunk native dictionary missing");
@@ -11724,10 +11725,10 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                 return fail("standard compatible projection failed source=" + std::to_string(version) + " target=" + std::to_string(outputVersion)
                     + " binary=" + std::to_string(binary) + " materialEmitted=" + std::to_string(exporter.emitted) + " applicationScope=" + std::to_string(scope));
             for (const auto handle : {0xB010u,0xB020u,0xB030u}) {
-                const bool legacyDictionary = version == DRW::AC1015
-                    && handle == 0xB010u;
+                const bool legacyOutput = version == DRW::AC1015
+                    && (handle == 0xB010u || handle == 0xB030u);
                 if (Access::standardOutputHas(exporter,handle)
-                    != (modern || legacyDictionary))
+                    != (modern || legacyOutput))
                     return fail("standard chunk modeled output proof missing kind-handle=" + std::to_string(handle)
                         + " size=" + std::to_string(size) + " source=" + std::to_string(version) + " target=" + std::to_string(outputVersion)
                         + " binary=" + std::to_string(binary));
@@ -11846,10 +11847,10 @@ bool standardDwgBinaryTransport(StandardDwgProbe probe = StandardDwgProbe::Binar
                 exporter.afterObjects = {}; exporter.beforeFinalize = {}; data.xRecords.front() = original;
                 if (!Access::unchanged(importer) || !write()) return fail("restored native XRECORD source did not retry");
                 for (const auto handle : {0xB010u,0xB020u,0xB030u}) {
-                    const bool legacyDictionary = version == DRW::AC1015
-                        && handle == 0xB010u;
+                    const bool legacyOutput = version == DRW::AC1015
+                        && (handle == 0xB010u || handle == 0xB030u);
                     if (Access::standardOutputHas(exporter,handle)
-                        != (modern || legacyDictionary))
+                        != (modern || legacyOutput))
                         return fail("restored native application retry changed source qualification");
                 }
                 dx_data readback; dx_iface reread;

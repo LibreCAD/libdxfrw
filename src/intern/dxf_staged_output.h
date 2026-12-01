@@ -6,7 +6,6 @@
 // bodies. The first pass records physical presence/scope so tolerant defaults
 // and ignored unknown groups cannot become preservation evidence.
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstring>
 #include <istream>
@@ -20,6 +19,7 @@
 #include <vector>
 #include "libdxfrw.h"
 #include "intern/dxf_hex.h"
+#include "intern/dxfnumber.h"
 #include "intern/dxfreader.h"
 #include "intern/dxfblockrecord.h"
 
@@ -193,8 +193,9 @@ public:
             while (!code.empty() && (code.front() == ' ' || code.front() == '\t')) code.remove_prefix(1);
             while (!code.empty() && (code.back() == ' ' || code.back() == '\t')) code.remove_suffix(1);
             if (!code.empty() && code.front() == '+') code.remove_prefix(1);
-            const auto parsed = std::from_chars(code.data(), code.data() + code.size(), token.code);
-            return !code.empty() && parsed.ec == std::errc{} && parsed.ptr == code.data() + code.size()
+            const char* end = code.data() + code.size();
+            return !code.empty()
+                && DxfNumeric::parseSignedDecimalPrefix(code.data(), end, token.code) == end
                 && token.code >= 0 && token.code <= 1071 && line(token.text);
         }
         if (bytes.size() - at < 2u) return false;

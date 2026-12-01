@@ -2574,15 +2574,14 @@ bool writeDxfSatV1Text(dxfWriter *writer,
     for (int field = 0; field < 4; ++field) {
         while (cursor < headerEnd && (*cursor == ' ' || *cursor == '\t')) ++cursor;
         std::int64_t number = 0;
-        const auto parsed = std::from_chars(cursor, headerEnd, number);
-        if (parsed.ec != std::errc{} || parsed.ptr == cursor ||
-            (parsed.ptr < headerEnd && *parsed.ptr != ' ' && *parsed.ptr != '\t' &&
-             *parsed.ptr != '\r')) {
+        const char* next = DxfNumeric::parseSignedDecimalPrefix(cursor, headerEnd, number);
+        if (next == nullptr
+            || (next < headerEnd && *next != ' ' && *next != '\t' && *next != '\r')) {
             hasProductLine = false;
             break;
         }
         if (field == 0) satVersion = number;
-        cursor = parsed.ptr;
+        cursor = next;
     }
     while (cursor < headerEnd && (*cursor == ' ' || *cursor == '\t' || *cursor == '\r')) ++cursor;
     hasProductLine = hasProductLine && cursor == headerEnd && satVersion >= 200;
@@ -33098,8 +33097,7 @@ bool parseDxfIntegerString(const std::string& text, std::int64_t minimum,
     }
 
     std::int64_t value = 0;
-    const std::from_chars_result result = std::from_chars(begin, end, value);
-    return result.ec == std::errc{} && result.ptr == end
+    return DxfNumeric::parseSignedDecimalPrefix(begin, end, value) == end
         && value >= minimum && value <= maximum;
 }
 
@@ -33176,8 +33174,7 @@ bool isValidRawDxfMaterialColorLexeme(const std::string& text) {
         if (++first == last || *first < '0' || *first > '9')
             return false;
     }
-    const auto parsed = std::from_chars(first, last, value, 10);
-    return parsed.ec == std::errc{} && parsed.ptr == last
+    return DxfNumeric::parseSignedDecimalPrefix(first, last, value) == last
         && value >= std::numeric_limits<std::int32_t>::min()
         && value <= static_cast<std::int64_t>(
             std::numeric_limits<std::uint32_t>::max());

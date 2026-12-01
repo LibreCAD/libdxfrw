@@ -11,6 +11,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #if defined(__APPLE__)
 #include <xlocale.h>
 #endif
@@ -93,6 +94,41 @@ inline long long strtollC(const char* text, char** end) {
 inline bool isSpace(char value) {
     return value == ' ' || value == '\t' || value == '\r'
         || value == '\n' || value == '\v' || value == '\f';
+}
+
+// Publish a representable signed decimal prefix and return its end. The
+// caller handles whitespace, plus signs and token boundaries. No digits or
+// overflow return nullptr and leave output unchanged.
+template <typename Int>
+const char* parseSignedDecimalPrefix(const char* first, const char* last,
+                                     Int& output) noexcept {
+    static_assert(std::is_integral<Int>::value && std::is_signed<Int>::value,
+                  "Decimal prefix requires a signed integer");
+    using UInt = typename std::make_unsigned<Int>::type;
+    if (first == last)
+        return nullptr;
+    const bool negative = *first == '-';
+    const char* const digits = first + (negative ? 1u : 0u);
+    const Int minimum = (std::numeric_limits<Int>::min)();
+    const UInt limit = negative ? static_cast<UInt>(-(minimum + Int{1})) + UInt{1}
+        : static_cast<UInt>((std::numeric_limits<Int>::max)());
+    UInt magnitude = 0;
+    const char* cursor = digits;
+    for (; cursor != last && *cursor >= '0' && *cursor <= '9'; ++cursor) {
+        const UInt digit = static_cast<UInt>(*cursor - '0');
+        if (magnitude > (limit - digit) / 10u)
+            return nullptr;
+        magnitude = static_cast<UInt>(magnitude * 10u + digit);
+    }
+    if (cursor == digits)
+        return nullptr;
+    if (negative && magnitude == limit)
+        output = minimum;
+    else if (negative)
+        output = -static_cast<Int>(magnitude);
+    else
+        output = static_cast<Int>(magnitude);
+    return cursor;
 }
 
 // ARCALIGNEDTEXT D2T fields become binary64 DXF values. Preserve representable
