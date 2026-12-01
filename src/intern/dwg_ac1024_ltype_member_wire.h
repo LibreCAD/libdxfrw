@@ -216,9 +216,14 @@ inline bool inspectCensus(const CensusInput& input, CensusProof& output) noexcep
         || !m.m_commonHandleDataValidated || m.m_numReactors != 0 || !m.m_reactorHandles.empty()
         || m.m_xDictFlag != 1u || m.m_xDictHandle != 0u) return false;
     unsigned controlMatches = 0u, memberMatches = 0u;
+    unsigned special1Matches = 0u, special2Matches = 0u;
     for (const auto& row : report.m_entries) {
         if (row.m_disposition != DRW_DwgFrameDisposition::Published || row.m_publicationCount != 1u)
             return false;
+        // Bind both recorded special-slot targets without assigning their
+        // disputed names or implying their object types and body semantics.
+        if (row.m_handle == e.edge.special1 && ++special1Matches > 1u) return false;
+        if (row.m_handle == e.edge.special2 && ++special2Matches > 1u) return false;
         if (row.m_handle != e.edge.control && row.m_handle != e.edge.member) {
             // Source-map ordinals are unique, and offsets identify frames
             // within their offset space. A competing row makes the selected
@@ -237,7 +242,8 @@ inline bool inspectCensus(const CensusInput& input, CensusProof& output) noexcep
         if (control) ++controlMatches; else ++memberMatches;
         if (controlMatches > 1u || memberMatches > 1u) return false;
     }
-    if (controlMatches != 1u || memberMatches != 1u) return false;
+    if (controlMatches != 1u || memberMatches != 1u
+        || special1Matches != 1u || special2Matches != 1u) return false;
     output = {input.generation, e.edge.control, e.edge.member, report.m_entries.size()};
     return true;
 }

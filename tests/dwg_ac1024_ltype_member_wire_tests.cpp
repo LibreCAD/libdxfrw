@@ -167,6 +167,29 @@ public:
         }
         changed = input; changed.coverage = &report;
         if (!changedSpace || !inspectCensus(changed, proof) || proof.generation != generation) return false;
+        // The two recorded special targets must each exist exactly once in
+        // the same finalized publication census, without assigning meanings.
+        for (const auto special : {selectedEvidence.edge.special1, selectedEvidence.edge.special2}) {
+            report = coverage;
+            report.m_entries.erase(std::remove_if(report.m_entries.begin(), report.m_entries.end(),
+                [special](const DRW_DwgFrameCoverageEntry& row) { return row.m_handle == special; }),
+                report.m_entries.end());
+            changed = input; changed.coverage = &report;
+            if (report.m_entries.size() + 1u != coverage.m_entries.size() || !reject(changed)) return false;
+            report = coverage;
+            const auto found = std::find_if(report.m_entries.begin(), report.m_entries.end(),
+                [special](const DRW_DwgFrameCoverageEntry& row) { return row.m_handle == special; });
+            if (found == report.m_entries.end()) return false;
+            const auto duplicate = *found;
+            report.m_entries.push_back(duplicate);
+            if (!reject(changed)) return false;
+        }
+        auto swappedEvidence = selectedEvidence;
+        std::swap(swappedEvidence.edge.special1, swappedEvidence.edge.special2);
+        auto swappedControl = *control;
+        std::swap(swappedControl.m_controlHandles[1], swappedControl.m_controlHandles[2]);
+        changed = input; changed.evidence = &swappedEvidence; changed.control = &swappedControl;
+        if (!inspectCensus(changed, proof) || proof.generation != generation) return false;
         auto controlCopy=*control; controlCopy.m_controlHandles[0]++;changed=input;changed.control=&controlCopy;
         if (!reject(changed)) return false;
         auto memberCopy=*member; memberCopy.m_parentHandle++;changed=input;changed.member=&memberCopy;
@@ -207,7 +230,9 @@ static bool generatedCensusControls() {
     controlEntry.m_disposition=DRW_DwgFrameDisposition::Published;controlEntry.m_publicationCount=1u;
     auto memberEntry=controlEntry;memberEntry.m_handle=38u;memberEntry.m_sourceOffset=895u;memberEntry.m_sourceMapOrdinal=8u;
     auto otherEntry=controlEntry;otherEntry.m_handle=3u;otherEntry.m_sourceOffset=100u;otherEntry.m_sourceMapOrdinal=9u;
-    capture.coverage.m_entries={controlEntry,memberEntry,otherEntry};
+    auto special1Entry=controlEntry;special1Entry.m_handle=36u;special1Entry.m_sourceOffset=110u;special1Entry.m_sourceMapOrdinal=10u;
+    auto special2Entry=controlEntry;special2Entry.m_handle=37u;special2Entry.m_sourceOffset=120u;special2Entry.m_sourceMapOrdinal=11u;
+    capture.coverage.m_entries={controlEntry,memberEntry,otherEntry,special1Entry,special2Entry};
     return capture.checkCensus();
 }
 static bool liveReadControls(int argc, char** argv) {
