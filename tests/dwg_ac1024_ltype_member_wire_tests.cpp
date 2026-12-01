@@ -65,6 +65,9 @@ public:
     dwg_ac1024_ltype_member_wire::LiveEvidence selectedEvidence;
     bool receiptValid{false};
     std::vector<DRW_DwgFramePublication> publications;
+    DRW_DwgFramePublication special1, special2;
+    std::uint64_t special1Gen{0u}, special2Gen{0u};
+    unsigned special1Count{0u}, special2Count{0u};
     std::uint32_t selectedContinuousLtype() const noexcept override { return selection; }
     void addLType(const DRW_LType& value) override {
         if (value.handle != 38u) return;
@@ -83,6 +86,8 @@ public:
         if (value.m_handle == 47u) {
             selectedLinePublication=value;linePublicationGen=generation;++linePublicationCount;
         }
+        if (value.m_handle == 36u) { special1=value; special1Gen=generation; ++special1Count; }
+        if (value.m_handle == 37u) { special2=value; special2Gen=generation; ++special2Count; }
         if (value.m_handle == 2u || value.m_handle == 38u) {
             publications.push_back(value);
             if (value.m_handle == 2u) {controlGen = generation; ++controlCount;}
@@ -105,7 +110,8 @@ public:
     void clear() {++generation;callbacks=0u;receipts=0u;coverageCount=controlCount=memberCount=0u;receiptValid=false;publications.clear();
         gotCoverage=false;gotModel=false;coverage={};selectedModel.reset();selectedEvidence={};
         lineCount=linePublicationCount=0u;lineGen=linePublicationGen=0u;selectedLine.reset();selectedLinePublication={};
-        evidenceGen=coverageGen=controlGen=memberGen=modelGen=0u;}
+        evidenceGen=coverageGen=controlGen=memberGen=modelGen=0u;
+        special1={};special2={};special1Gen=special2Gen=0u;special1Count=special2Count=0u;}
     bool checkCensus() const {
         if (!gotCoverage || !gotModel || receipts != 1u || publications.size() != 2u) return false;
         const DRW_DwgFramePublication* control = nullptr; const DRW_DwgFramePublication* member = nullptr;
@@ -216,6 +222,109 @@ public:
         evidenceCopy=selectedEvidence; evidenceCopy.edge.special2=evidenceCopy.edge.special1;
         return reject(changed);
     }
+    bool checkSpecialTargets() const {
+        using namespace dwg_ac1024_ltype_member_wire;
+        if (!gotCoverage || !gotModel || publications.size() != 2u) return false;
+        const DRW_DwgFramePublication* control = nullptr;
+        const DRW_DwgFramePublication* member = nullptr;
+        for (const auto& row : publications) {
+            if (row.m_handle == 2u) control = &row;
+            if (row.m_handle == 38u) member = &row;
+        }
+        CensusInput input{generation,evidenceGen,coverageGen,controlGen,memberGen,modelGen,true,
+                          receipts,coverageCount,controlCount,memberCount,callbacks,
+                          &selectedEvidence,&coverage,control,member,&selectedModel};
+        SpecialTargetPublications targets{special1Gen,special2Gen,special1Count,special2Count,
+                                           &special1,&special2};
+        SpecialTargetProof proof;
+        const auto good = [&](const SpecialTargetProof& p) {
+            return p.generation == generation && p.control == 2u && p.member == 38u
+                && p.first == 36u && p.second == 37u && p.frameCount == coverage.m_entries.size();
+        };
+        if (!inspectSpecialTargetPublications(input,targets,proof) || !good(proof)) return false;
+        const auto reject = [&](const CensusInput& changedInput, const SpecialTargetPublications& changedTargets) {
+            SpecialTargetProof p{99u,99u,99u,99u,99u,99u};
+            return !inspectSpecialTargetPublications(changedInput,changedTargets,p)
+                && p.generation==0u && p.control==0u && p.member==0u && p.first==0u && p.second==0u && p.frameCount==0u
+                && inspectSpecialTargetPublications(input,targets,p) && good(p);
+        };
+        auto altered = targets; altered.firstGeneration++; if (!reject(input,altered)) return false;
+        altered = targets; altered.secondGeneration++; if (!reject(input,altered)) return false;
+        altered = targets; altered.firstCount=0u; if (!reject(input,altered)) return false;
+        altered = targets; altered.secondCount=0u; if (!reject(input,altered)) return false;
+        altered = targets; altered.firstCount=2u; if (!reject(input,altered)) return false;
+        altered = targets; altered.secondCount=2u; if (!reject(input,altered)) return false;
+        altered = targets; altered.first=nullptr; if (!reject(input,altered)) return false;
+        altered = targets; altered.second=nullptr; if (!reject(input,altered)) return false;
+        for (unsigned slot=0u; slot<2u; ++slot) for (unsigned field=0u; field<17u; ++field) {
+            auto publication = slot == 0u ? special1 : special2;
+            switch (field) {
+            case 0: publication.m_handle++; break;
+            case 1: publication.m_sourceOffset++; break;
+            case 2: publication.m_sourceMapOrdinal++; break;
+            case 3: publication.m_sourceOffsetSpace=DRW_DwgFrameOffsetSpace::PhysicalFile; break;
+            case 4: publication.m_hasSourceLocation=false; break;
+            case 5: publication.m_encodedType++; break;
+            case 6: publication.m_resolvedType++; break;
+            case 7: publication.m_version=DRW::AC1027; break;
+            case 8: publication.m_isEntity=true; break;
+            case 9: publication.m_isCustomClass=true; break;
+            case 10: publication.m_classStreamOrdinal=0u; break;
+            case 11: publication.m_className="unexpected"; break;
+            case 12: publication.m_recordName="other"; break;
+            case 13: publication.m_carrier=DRW_DwgFramePublication::Carrier::Raw; break;
+            case 14: publication.m_commonHandleDataValidated=false; break;
+            case 15: publication.m_commonLinkEvidence=DRW_DwgCommonLinkEvidence::Unknown; break;
+            case 16: publication.m_parentHandle++; break;
+            }
+            altered=targets; if (slot==0u) altered.first=&publication; else altered.second=&publication;
+            if (!reject(input,altered)) return false;
+        }
+        // A third frame may not alias either target's source-map position.
+        for (unsigned mutation=0u;mutation<4u;++mutation) {
+            auto report=coverage; bool changedOther=false;
+            for (auto& row : report.m_entries) {
+                if (row.m_handle==2u || row.m_handle==38u || row.m_handle==36u || row.m_handle==37u) continue;
+                const auto& p = mutation < 2u ? special1 : special2;
+                if (mutation % 2u == 0u) row.m_sourceMapOrdinal=p.m_sourceMapOrdinal;
+                else { row.m_sourceOffset=p.m_sourceOffset; row.m_sourceOffsetSpace=p.m_sourceOffsetSpace; }
+                changedOther=true; break;
+            }
+            auto changed=input; changed.coverage=&report;
+            if (!changedOther || !reject(changed,targets)) return false;
+        }
+        for (unsigned mutation=0u;mutation<2u;++mutation) {
+            auto report=coverage;
+            auto publication=special1;
+            if (mutation==0u) publication.m_sourceMapOrdinal=special2.m_sourceMapOrdinal;
+            else publication.m_sourceOffset=special2.m_sourceOffset;
+            for (auto& row : report.m_entries) if (row.m_handle==36u) {
+                row.m_sourceMapOrdinal=publication.m_sourceMapOrdinal;
+                row.m_sourceOffset=publication.m_sourceOffset;
+                break;
+            }
+            auto changed=input;changed.coverage=&report;
+            altered=targets;altered.first=&publication;
+            if (!reject(changed,altered)) return false;
+        }
+        auto reordered=coverage;
+        std::reverse(reordered.m_entries.begin(),reordered.m_entries.end());
+        auto reorderedInput=input;reorderedInput.coverage=&reordered;
+        if (!inspectSpecialTargetPublications(reorderedInput,targets,proof) || !good(proof)) return false;
+        // Consistently swapping evidence, control order and publications keeps
+        // the join valid, with no claim about which slot is BYBLOCK/BYLAYER.
+        auto swappedEvidence=selectedEvidence;
+        std::swap(swappedEvidence.edge.special1,swappedEvidence.edge.special2);
+        auto swappedControl=*control;
+        std::swap(swappedControl.m_controlHandles[1],swappedControl.m_controlHandles[2]);
+        auto changed=input;changed.evidence=&swappedEvidence;changed.control=&swappedControl;
+        altered=targets;std::swap(altered.first,altered.second);
+        std::swap(altered.firstGeneration,altered.secondGeneration);
+        std::swap(altered.firstCount,altered.secondCount);
+        if (!inspectSpecialTargetPublications(changed,altered,proof)
+            || proof.generation!=generation || proof.first!=37u || proof.second!=36u) return false;
+        return true;
+    }
 };
 static bool selectedTransaction(LiveCapture& capture, const std::filesystem::path& path,
                                 bool binary, dxfRW::DxfCompatibilityProfile profile) {
@@ -318,6 +427,12 @@ static bool generatedCensusControls() {
     member.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::Validated);member.m_xDictFlag=1u;member.m_xDictHandle=0u;
     member.m_carrier=DRW_DwgFramePublication::Carrier::Typed;
     capture.publications={control,member};
+    capture.special1=member;capture.special1.m_handle=36u;
+    capture.special1.m_sourceOffset=110u;capture.special1.m_sourceMapOrdinal=10u;
+    capture.special2=member;capture.special2.m_handle=37u;
+    capture.special2.m_sourceOffset=120u;capture.special2.m_sourceMapOrdinal=11u;
+    capture.special1Gen=capture.special2Gen=capture.generation;
+    capture.special1Count=capture.special2Count=1u;
     capture.coverage.m_status=DRW_DwgFrameCoverageStatus::FinalizedComplete;
     capture.coverage.m_complete=true;
     DRW_DwgFrameCoverageEntry controlEntry;controlEntry.m_handle=2u;controlEntry.m_sourceOffset=49u;
@@ -340,7 +455,7 @@ static bool generatedCensusControls() {
     linePub.m_parentHandle=0u;linePub.m_carrier=DRW_DwgFramePublication::Carrier::Typed;
     auto lineEntry=controlEntry;lineEntry.m_handle=47u;lineEntry.m_sourceOffset=2857u;lineEntry.m_sourceMapOrdinal=45u;
     capture.coverage.m_entries.push_back(lineEntry);
-    if(!capture.checkCensus())return false;
+    if(!capture.checkCensus() || !capture.checkSpecialTargets())return false;
     const auto stamp=std::chrono::steady_clock::now().time_since_epoch().count();
     const auto directory=std::filesystem::temp_directory_path()/
         ("libdxfrw-selected-source-tx-"+std::to_string(stamp));
@@ -361,7 +476,7 @@ static bool liveReadControls(int argc, char** argv) {
     const auto read = [&](const std::vector<std::uint8_t>& bytes) {
         return reader.readBuffer(bytes.data(), bytes.size(), &capture, false);
     };
-    if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkCensus()) return false;
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkCensus() || !capture.checkSpecialTargets()) return false;
     std::cout << "selected census frames=" << capture.coverage.m_entries.size()
               << " generation=" << capture.generation << " joined=1\n";
     if (argc == 7) {
@@ -376,12 +491,12 @@ static bool liveReadControls(int argc, char** argv) {
     }
     const auto staleEvidence = capture.selectedEvidence; const auto staleGeneration = capture.evidenceGen;
     capture.clear();
-    if (!read(original) || !capture.checkCensus()) return false;
+    if (!read(original) || !capture.checkCensus() || !capture.checkSpecialTargets()) return false;
     const auto currentEvidence = capture.selectedEvidence; const auto currentGeneration = capture.evidenceGen;
     capture.selectedEvidence = staleEvidence; capture.evidenceGen = staleGeneration;
     if (capture.checkCensus()) return false;
     capture.selectedEvidence = currentEvidence; capture.evidenceGen = currentGeneration;
-    if (!capture.checkCensus()) return false;
+    if (!capture.checkCensus() || !capture.checkSpecialTargets()) return false;
     capture.clear(); capture.selection = 0u;
     if (!read(original) || capture.receipts != 0u) return false;
     capture.clear(); capture.selection = 36u;
@@ -393,7 +508,7 @@ static bool liveReadControls(int argc, char** argv) {
     if (read(original) || capture.receipts != 0u) return false;
     capture.throwCallback = false;
     capture.clear();
-    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkSpecialTargets()) return false;
     capture.clear(); capture.changeSelection = true;
     if (!read(original) || capture.receipts != 0u) return false;
     capture.changeSelection = false; capture.selection = 38u;
@@ -404,11 +519,11 @@ static bool liveReadControls(int argc, char** argv) {
         std::cout << "mutation=" << (index - 2) << " read=" << mutatedRead
                   << " callbacks=" << capture.callbacks << " receipts=" << capture.receipts << '\n';
         capture.clear();
-        if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+        if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkSpecialTargets()) return false;
     }
     capture.clear();
     if (reader.readBuffer(nullptr, 0u, &capture, false) || capture.receipts != 0u) return false;
-    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid || !capture.checkSpecialTargets()) return false;
     std::cout << "producer live map/callback binding and same-reader retries passed\n";
     return true;
 }

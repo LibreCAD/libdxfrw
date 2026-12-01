@@ -247,5 +247,66 @@ inline bool inspectCensus(const CensusInput& input, CensusProof& output) noexcep
     output = {input.generation, e.edge.control, e.edge.member, report.m_entries.size()};
     return true;
 }
+// Optional second-stage join: callers retain one publication per special
+// target and stamp both in the same read generation as the selected census.
+// This checks fixed LTYPE identity and owner, not special-slot semantics or
+// the target body. The previous census observer remains independently usable.
+struct SpecialTargetPublications {
+    std::uint64_t firstGeneration{0u}, secondGeneration{0u};
+    std::uint32_t firstCount{0u}, secondCount{0u};
+    const DRW_DwgFramePublication* first{nullptr};
+    const DRW_DwgFramePublication* second{nullptr};
+};
+struct SpecialTargetProof {
+    std::uint64_t generation{0u};
+    std::uint32_t control{0u}, member{0u}, first{0u}, second{0u};
+    std::size_t frameCount{0u};
+};
+inline bool inspectSpecialTargetPublications(
+        const CensusInput& input, const SpecialTargetPublications& targets,
+        SpecialTargetProof& output) noexcept {
+    output = {};
+    CensusProof selected;
+    if (!inspectCensus(input, selected) || targets.firstCount != 1u
+        || targets.secondCount != 1u || targets.firstGeneration != input.generation
+        || targets.secondGeneration != input.generation || !targets.first || !targets.second)
+        return false;
+    const auto& edge = input.evidence->edge;
+    const auto valid = [&](const DRW_DwgFramePublication& row, std::uint32_t handle) {
+        return row.m_version == DRW::AC1024 && row.m_handle == handle
+            && row.m_hasSourceLocation && row.m_sourceOffsetSpace == input.evidence->offsetSpace
+            && row.m_encodedType == DRW::DwgLTypeObjectType
+            && row.m_resolvedType == DRW::DwgLTypeObjectType
+            && row.m_carrier == DRW_DwgFramePublication::Carrier::Typed
+            && !row.m_isEntity && !row.m_isCustomClass && !row.m_classStreamOrdinal
+            && row.m_className.empty() && row.m_recordName == "linetype"
+            && row.m_commonLinkEvidence == DRW_DwgCommonLinkEvidence::Validated
+            && row.m_commonHandleDataValidated && row.m_parentHandle == edge.control;
+    };
+    if (!valid(*targets.first, edge.special1) || !valid(*targets.second, edge.special2)) return false;
+    unsigned firstMatches = 0u, secondMatches = 0u;
+    for (const auto& row : input.coverage->m_entries) {
+        const auto matchesLocation = [&](const DRW_DwgFramePublication& p) {
+            return row.m_sourceOffset == p.m_sourceOffset && row.m_sourceMapOrdinal == p.m_sourceMapOrdinal
+                && row.m_sourceOffsetSpace == p.m_sourceOffsetSpace;
+        };
+        if (row.m_handle == edge.special1) {
+            if (!matchesLocation(*targets.first) || ++firstMatches > 1u) return false;
+        } else if (row.m_handle == edge.special2) {
+            if (!matchesLocation(*targets.second) || ++secondMatches > 1u) return false;
+        }
+        const auto collides = [&](const DRW_DwgFramePublication& p) {
+            return row.m_handle != p.m_handle
+                && (row.m_sourceMapOrdinal == p.m_sourceMapOrdinal
+                    || (row.m_sourceOffsetSpace == p.m_sourceOffsetSpace
+                        && row.m_sourceOffset == p.m_sourceOffset));
+        };
+        if (collides(*targets.first) || collides(*targets.second)) return false;
+    }
+    if (firstMatches != 1u || secondMatches != 1u) return false;
+    output = {selected.generation, edge.control, edge.member, edge.special1,
+              edge.special2, selected.frameCount};
+    return true;
+}
 } // namespace dwg_ac1024_ltype_member_wire
 #endif
