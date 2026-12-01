@@ -3,7 +3,7 @@
   "id": "p0-cxx14-private-source-render-names-2026-12-01",
   "date": "2026-12-01",
   "baseCommit": "f5bf79c3e9704668c56da3727263375c778fed5a",
-  "candidateCommit": "ed8ce870ecde1bdba1f669b91cbf662c15147f69",
+  "candidateCommit": "898dd8cc5b365d5f5ffd8fb3244b2a347840a811",
   "scope": "C0.2: remove private string_view signatures in DXF object physical-source capture and render-subclass selection.",
   "supportClaimEffect": "none",
   "source": {
