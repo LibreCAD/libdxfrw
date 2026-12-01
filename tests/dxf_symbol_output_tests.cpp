@@ -10,6 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "libdxfrw.h"
 #include "dx_iface.h"
@@ -403,6 +404,14 @@ void testSymbolUnicodeKeys(TestContext& t) {
         a = "PREVIOUS_KEY";
         t.expect(!dx_symbol_output::nameKey(text, a) && a.empty(), "Malformed UTF8 refuses without retaining a prior/partial key");
     }
+    const char embedded[] = {'A', '\0', 'B', '\0'};
+    const std::string owned(embedded, 3u);
+    t.expect(dx_symbol_output::nameKey(embedded, a) && a == "a",
+             "C-string symbol keys stop at the first NUL");
+    t.expect(dx_symbol_output::nameKey(owned, a) && a == std::string("a\0b", 3u),
+             "Owned symbol keys retain embedded NUL bytes");
+    t.expect(dx_symbol_output::nameKey(std::string_view(owned.data(), 1u), a) && a == "a",
+             "Borrowed symbol keys honor the supplied byte length");
     std::string large;
     large.reserve(512u * 1024u);
     for (std::size_t index = 0u; index < 256u * 1024u; ++index) large += u8"\u0390";

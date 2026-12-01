@@ -5,15 +5,29 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
-#include <string_view>
+#include <utility>
 #include "intern/drw_symbol_casefold_data.h"
 
 namespace dx_symbol_output {
+// Borrowed bytes preserve the caller's exact length without allocating. The
+// C-string constructor retains the former NUL-terminated literal behavior.
+class NameView {
+    const char* m_data;
+    std::size_t m_size;
+public:
+    NameView() noexcept : m_data(nullptr), m_size(0u) {}
+    NameView(const char* text) : m_data(text), m_size(std::char_traits<char>::length(text)) {}
+    template<class Text, class = decltype(std::declval<const Text&>().data()),
+             class = decltype(std::declval<const Text&>().size())>
+    NameView(const Text& text) noexcept : m_data(text.data()), m_size(text.size()) {}
+    std::size_t size() const noexcept { return m_size; }
+    char operator[](std::size_t index) const noexcept { return m_data[index]; }
+};
 // Ambiguity detection only: never rewrite semantic/output spelling. The
 // pinned invariant Unicode closure includes simple-uppercase and full-fold
 // equivalents without depending on process locale or an optional platform
 // Unicode library. This is not a native consumer collation certificate.
-inline bool nameKey(std::string_view text, std::string& key) {
+inline bool nameKey(NameView text, std::string& key) {
     constexpr std::size_t maxInput = 512u * 1024u, maxKey = 3u * maxInput;
     key.clear();
     const auto fail = [&]() { key.clear(); return false; };
