@@ -9943,6 +9943,58 @@ bool rootedXrecordStringWidths(bool faultsOnly = false) {
     return true;
 }
 
+// The branched source exercises XRECORD root relocation. Remove the writer's
+// default plot-style graph as a unit before relocating that source root.
+bool omitBranchedXrecordFixturePlotStyle(std::string& bytes, std::size_t prefix, bool binary) {
+    using namespace dx_raster_output;
+    Cursor cursor(std::string_view(bytes).substr(prefix),binary);
+    std::vector<std::pair<std::size_t,std::size_t>> omissions;
+    std::string_view section, record;
+    std::size_t recordStart = prefix;
+    bool removeRecord = false, root = false;
+    unsigned classes = 0u, dictionary = 0u, placeholder = 0u, layers = 0u, rootEntries = 0u;
+    Token token;
+    while (!cursor.done()) {
+        const auto start = prefix + cursor.position();
+        if (!cursor.next(token)) return false;
+        if (token.type != Kind::Text) continue;
+        if (token.code == 0) {
+            if (removeRecord) omissions.emplace_back(recordStart,start);
+            record = token.text;
+            recordStart = start;
+            removeRecord = root = false;
+            if (record == "ENDSEC") section = {};
+        } else if (record == "SECTION" && token.code == 2) {
+            section = token.text;
+        } else if (section == "CLASSES" && record == "CLASS" && token.code == 1
+            && (token.text == "ACDBDICTIONARYWDFLT" || token.text == "ACDBPLACEHOLDER")) {
+            removeRecord = true;
+            ++classes;
+        } else if (section == "TABLES" && record == "LAYER" && token.code == 390 && token.text == "F") {
+            omissions.emplace_back(start,prefix + cursor.position());
+            ++layers;
+        } else if (section == "OBJECTS" && token.code == 5) {
+            root = record == "DICTIONARY" && token.text == "C";
+            if (record == "ACDBDICTIONARYWDFLT" && token.text == "E") {
+                removeRecord = true;
+                ++dictionary;
+            }
+            if (record == "ACDBPLACEHOLDER" && token.text == "F") {
+                removeRecord = true;
+                ++placeholder;
+            }
+        } else if (root && token.code == 3 && token.text == "ACAD_PLOTSTYLENAME") {
+            if (!cursor.next(token) || token.code != 350 || token.type != Kind::Text || token.text != "E") return false;
+            omissions.emplace_back(start,prefix + cursor.position());
+            ++rootEntries;
+        }
+    }
+    if (removeRecord || classes != 2u || dictionary != 1u || placeholder != 1u || layers != 1u || rootEntries != 1u) return false;
+    for (auto omission = omissions.rbegin(); omission != omissions.rend(); ++omission)
+        bytes.erase(omission->first,omission->second - omission->first);
+    return true;
+}
+
 bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
     using Access = DxIfaceStandardDwgCaptureTestAccess;
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -10119,13 +10171,14 @@ bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
             || !author.ok) return fail("multiple public source authoring failed native=" + std::to_string(native));
         author.dxfW = nullptr; author.native = nullptr;
         if (branches && !native) {
-            // Author a distinct physical DXF NOD identity, not a private
-            // import receipt or a remap installed after facade planning.
-            // Preserve every unrelated byte of this scratch-produced file.
+            // Author a distinct physical DXF NOD identity and preserve the
+            // other fields in the scratch fixture.
             std::ifstream input(source,std::ios::binary);
-            const std::string bytes((std::istreambuf_iterator<char>(input)),{}); input.close();
+            std::string bytes((std::istreambuf_iterator<char>(input)),{}); input.close();
             const std::size_t prefix = sourceBinary ? 22u : 0u;
             if (bytes.size() < prefix) return fail("branch source binary sentinel was truncated");
+            if (!faultsOnly && !omitBranchedXrecordFixturePlotStyle(bytes,prefix,sourceBinary))
+                return fail("branch fixture default plot-style graph did not match the generated profile");
             const std::string_view fields(bytes.data() + prefix,bytes.size() - prefix);
             dx_raster_output::Cursor cursor(fields,sourceBinary); dx_raster_output::Token token;
             std::string output = bytes.substr(0,prefix);

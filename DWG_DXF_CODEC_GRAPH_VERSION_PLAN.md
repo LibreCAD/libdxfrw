@@ -43,7 +43,7 @@ The C0.7 AC1015 GROUP slice verifies the inline common-handle roles and complete
 
 The C0.7 AC1018 GROUP slice admits the source-bound one-member graph after independently checking the inline dictionary and GROUP bytes, handle roles, membership and padding. Strict ASCII and Binary outputs pass independent graph readback; larger graphs and native editing remain open. [Evidence](docs/research/p6-ac1018-populated-group-strict-output-2026-12-01.json)
 
-The generated XRECORD matrix now checks AC1027 source-reference preflight refusal and destination preservation in 12 cells and retains 204 export/readback and reexport cells. The separate branched-root success matrix still encounters its pre-existing cross-version LAYER plot-style profile gate and remains under investigation.
+The ordinary and branched XRECORD matrices each check AC1027 source-reference preflight refusal and destination preservation in 12 cells and retain 204 export/readback and reexport cells. The branched fixture now isolates its rekeyed root from an incidental default plot graph; dedicated plot graph controls remain in place. [Fixture evidence](docs/research/p6-branched-xrecord-root-fixture-2026-12-01.json)
 
 The C0.7 IDBUFFER controls now exercise complete generated drawings in six DWG versions. Overwide entries retain an exact raw frame, truncation fails only the affected frame, and later IDBUFFER and LINE callbacks survive corrected retry. Strict output refused with the destination intact. Independent readback verified both LINEs in all eligible partial outputs. [IDBUFFER evidence](docs/research/p6-idbuffer-wide-whole-drawing-2026-11-30.json)
 
