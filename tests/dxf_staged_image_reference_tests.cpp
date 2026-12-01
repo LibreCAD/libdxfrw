@@ -908,6 +908,114 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
     reopened.setDxfCompatibilityProfile(profile);
     return reopened.read(&reader, false) && reader.count == 1u && reader.visible == visible && reader.scale == scale && reader.color == color;
 }
+
+bool runPlainLineWeight(const std::filesystem::path& path, bool binary,
+                        dxfRW::DxfCompatibilityProfile profile) {
+    struct Lines : LC3CompatCheck {
+        dxfRW& writer;
+        DRW_Line expected;
+        bool ok = false;
+        explicit Lines(dxfRW& output) : writer(output) {
+            expected.handle = 0x600u;
+            expected.basePoint = {1.25, -2.5, 0};
+            expected.secPoint = {7.0, 11.0, 0};
+        }
+        void writeEntities() override { DRW_Line copy(expected); ok = writer.writeLine(&copy); }
+        bool finalizeDxfWrite() override { return ok; }
+    };
+    struct Reader : LC3CompatCheck {
+        unsigned count = 0u;
+        DRW_LW_Conv::lineWidth weight = DRW_LW_Conv::widthDefault;
+        void addLine(const DRW_Line& line) override { ++count; weight = line.lWeight; }
+    };
+    static constexpr int values[] = {0,5,9,13,15,18,20,25,30,35,40,50,
+                                     53,60,70,80,90,100,106,120,140,158,200,211};
+    dxfRW writer(path.string().c_str());
+    writer.setDxfCompatibilityProfile(profile);
+    Lines adapter(writer);
+    unsigned mode = 0;
+    if (!writer.setDxfEntitySectionsWriteInspector([&](const auto& view, std::string_view section) {
+        if (section == "BLOCKS") return true;
+        if (section != "ENTITIES") return false;
+        const auto* context = writer.getWritingContext();
+        if (!context) return false;
+        const auto it = context->sourceHandleToMintedMap.find(0x600u);
+        if (it == context->sourceHandleToMintedMap.end()) return false;
+        auto expected = adapter.expected;
+        const auto owner = static_cast<std::uint32_t>(DRW::DxfModelSpaceBlockRecordHandle);
+        if (mode == 9) expected.lWeight = static_cast<DRW_LW_Conv::lineWidth>(24);
+        if (mode == 10) expected.lWeight = DRW_LW_Conv::widthByBlock;
+        if (mode == 11) expected.lWeight = DRW_LW_Conv::widthDefault;
+        if (mode == 0 || mode >= 9)
+            return writer.inspectDxfPlainLineOutput(view, it->second, owner, expected);
+        std::string changed(view.bytes);
+        const auto outputProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+            ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+        dx_raster_output::Cursor cursor(changed, binary, outputProfile);
+        dx_raster_output::Token token;
+        std::size_t field = 0u, fieldEnd = 0u, layer = 0u, geometry = 0u;
+        while (!cursor.done()) {
+            const auto at = cursor.position();
+            if (!cursor.next(token)) return false;
+            if (token.code == 8) layer = at;
+            if (token.code == 370) { field = at; fieldEnd = cursor.position(); }
+            if (token.code == 100 && token.text == "AcDbLine") { geometry = cursor.position(); break; }
+        }
+        if (!layer || !field || field <= layer || fieldEnd >= geometry) return false;
+        changed.erase(field, fieldEnd - field);
+        geometry -= fieldEnd - field;
+        const auto group = [binary](int value) {
+            if (!binary) return "370\n" + std::to_string(value) + "\n";
+            return std::string{char(0x72), char(0x01), static_cast<char>(static_cast<unsigned>(value) & 0xffu),
+                               static_cast<char>((static_cast<unsigned>(value) >> 8) & 0xffu)};
+        };
+        const int value = DRW_LW_Conv::lineWidth2dxfInt(expected.lWeight);
+        const auto canonical = group(value);
+        switch (mode) {
+        case 1: changed.insert(layer, group(value == 25 ? 5 : 25)); break;
+        case 2: break;
+        case 3: changed.insert(layer, canonical + canonical); break;
+        case 4: changed.insert(geometry, canonical); break;
+        case 5: changed.insert(layer, canonical); break;
+        case 6: changed.insert(layer, group(-2)); break;
+        case 7: changed.insert(layer, group(-3)); break;
+        case 8: changed.insert(layer, group(1)); break;
+        default: return false;
+        }
+        auto altered = view;
+        altered.bytes = changed;
+        return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
+    })) return false;
+    const auto readWeight = [&]() {
+        Reader reader;
+        dxfRW reopened(path.string().c_str());
+        reopened.setDxfCompatibilityProfile(profile);
+        return reopened.read(&reader, false) && reader.count == 1u && reader.weight == adapter.expected.lWeight;
+    };
+    for (unsigned i = 0; i <= std::size(values); ++i) {
+        const auto weight = i == std::size(values) ? DRW_LW_Conv::widthByLayer
+            : static_cast<DRW_LW_Conv::lineWidth>(i);
+        adapter.expected.lWeight = weight;
+        if (DRW_LW_Conv::lineWidth2dxfInt(weight) != (i == std::size(values) ? -1 : values[i])) return false;
+        mode = 0;
+        if (!writer.write(&adapter, DRW::AC1024, binary) || !readWeight()) return false;
+    }
+    for (const auto weight : {DRW_LW_Conv::widthByLayer, DRW_LW_Conv::width00,
+                              DRW_LW_Conv::width07, DRW_LW_Conv::width23}) {
+        adapter.expected.lWeight = weight;
+        for (mode = 1; mode <= 11; ++mode) {
+            { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
+            const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
+            const bool legal = mode == 5 || (mode == 2 && weight == DRW_LW_Conv::widthByLayer);
+            if (accepted != legal || (!legal && read(path) != "sentinel")) return false;
+            const unsigned mutation = mode;
+            mode = 0;
+            if (!writer.write(&adapter, DRW::AC1024, binary) || !readWeight()) return false;
+            mode = mutation;
+        }
+    }
+    return true;
+}
 }
 int main() {
     const auto directory = std::filesystem::temp_directory_path() /
@@ -942,6 +1050,14 @@ int main() {
                                       << " scale=" << scale << " color=" << color << '\n';
                             return 1;
                         }
+    for (const bool binary : {false, true})
+        for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                                   dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
+            if (!runPlainLineWeight(directory / "plain-line-weight.dxf", binary, profile)) {
+                std::cerr << "staged plain LINE weight failed, binary=" << binary
+                          << " profile=" << static_cast<int>(profile) << '\n';
+                return 1;
+            }
     for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})
         for (const bool binary : {false, true})
           for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
