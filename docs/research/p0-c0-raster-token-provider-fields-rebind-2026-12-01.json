@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "28fbbe61092be093b99f4875d1f0bc94cf48f2db",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF staged token observer and legacy width profiles",
+  "scope": "Rebind the private staged token observer after adding selected Continuous source flag and description checks.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "facts": [
+      "The pinned target has no matching standalone observer. The earlier source-family reviews retain the pinned bundled-reader group-1009 width and adjacent-token evidence.",
+      "This change adds an opt-in exact source projection; the token kind classifier and omitted-projection behavior remain unchanged."
+    ]
+  },
+  "previousReview": "docs/research/p0-c0-raster-token-provider-source-rebind-2026-12-01.json",
+  "evidence": [
+    "docs/research/p0-c0-dxf-raster-token-source-review-2026-12-01.json",
+    "docs/research/p0-c3-continuous-ltype-provider-2026-12-01.json",
+    "docs/research/p0-c3-continuous-provider-source-projection-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_raster_output.h",
+      "candidateMode": "100644",
+      "candidateBlob": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+      "candidateSha256": "ed090ee24dbb0b5f2fe273ea61dd60a7a6e367e29fdc5a1bac5df6bfa222d8ad",
+      "lockedTargetBlob": null,
+      "classification": "private staged token observer with selected Continuous provider projection",
+      "facts": [
+        "The prior group-1009 finite-double framing observation and legacy width limitations remain in force.",
+        "The default provider inspector retains its flags-0 behavior. The new opt-in source profile also checks exact flag 64 and empty description, without establishing the source identity or installing a CLI gate.",
+        "Producer-derived staged outputs, wrong-field and wrong-mapping rollback/retry controls, and independent ezdxf readback are recorded separately."
+      ],
+      "open": [
+        "Other descriptions, flags, source and entity profiles, complete graph and HEADER classification, native display and group-1009 semantics remain separate."
+      ]
+    }
+  ]
+}
