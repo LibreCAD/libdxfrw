@@ -522,12 +522,14 @@
         "readiness": "ready",
         "dependsOn": "A reproducible locally authored tilted-plane DXF, ODA converter, independent LibreDWG decoder and selected MLINE callback controls.",
         "acceptance": "Produce ODA AC1018 and AC1024 drawings with a tilted planar MLINE containing nonzero varying Z. Independently verify source vertices, normal, directions, miters, style target/owner and following LINE; compare typed library delivery in both extrusion modes. Record exact source/producer provenance, a reproducible focused regression, truncated or malformed refusal and corrected same-reader retry. This specific producer/callback witness does not qualify native edit, output or nonplanar behavior; retain the parent implementation gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-oda-tilted-mline-source-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected tilted-plane producer-to-callback witness; MLINE behavior implementation, native edits and other profiles remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "ODA and LibreDWG are available and the named tilted-plane source is reproducible."
+        "readinessReason": "Completed the selected tilted-plane ODA producer witness, independent read and typed callback/retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining",

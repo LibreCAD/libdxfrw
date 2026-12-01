@@ -891,6 +891,33 @@ target_include_directories(libdxfrw_mline_source_dependency_tests PRIVATE
 target_link_libraries(libdxfrw_mline_source_dependency_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_mline_source_dependency COMMAND libdxfrw_mline_source_dependency_tests)
 set_tests_properties(libdxfrw_mline_source_dependency PROPERTIES LABELS "dxf;fast")
+
+# Optional independent producer/reader witness; drawings stay in the build tree.
+option(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL
+    "Enable ODA and LibreDWG AC1018/AC1024 tilted MLINE control" OFF)
+if(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    find_program(LIBDXFRW_TILTED_MLINE_ODA NAMES ODAFileConverter)
+    find_program(LIBDXFRW_TILTED_MLINE_DWGREAD NAMES dwgread)
+    if(NOT LIBDXFRW_TILTED_MLINE_ODA OR NOT LIBDXFRW_TILTED_MLINE_DWGREAD)
+        message(FATAL_ERROR "Tilted MLINE control requires ODAFileConverter and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_tilted_mline_callback_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_tilted_mline_callback_tests.cpp)
+    target_compile_features(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE dxfrw)
+    add_test(NAME libdxfrw_dwg_tilted_mline_oda
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_tilted_mline_control.py
+            --source ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dxf/ac1015_helix_freecad_control.dxf
+            --oda ${LIBDXFRW_TILTED_MLINE_ODA}
+            --dwgread ${LIBDXFRW_TILTED_MLINE_DWGREAD}
+            --probe $<TARGET_FILE:libdxfrw_dwg_tilted_mline_callback_tests>
+            --workdir ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(libdxfrw_dwg_tilted_mline_oda PROPERTIES
+        LABELS "dwg_read;AC1018;AC1024;mline;generated;oda" TIMEOUT 300)
+endif()
 add_test(NAME libdxfrw_mline_layer_source_live
     COMMAND libdxfrw_mline_source_dependency_tests --layer-source-live)
 set_tests_properties(libdxfrw_mline_layer_source_live PROPERTIES LABELS "dxf;fast" TIMEOUT 30)

@@ -1,0 +1,70 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-oda-tilted-mline-source-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_ODA_AC1018_AC1024_TILTED_MLINE_CALLBACKS_VERIFIED",
+  "supportClaimEffect": "none",
+  "baseCommit": "273104b9541a98687202d108a99af33bb3031f09",
+  "testCommit": "6aa28b901e1b555b6e4a59660d886317ccb1c5ed",
+  "scope": "A locally authored three-vertex MLINE in the tilted XZ plane, its two-element MLINESTYLE and a following modelspace LINE, independently produced by ODA as AC1018 and AC1024 DWG. This is a selected import/callback witness, not native 3D edit/rendering or general output qualification.",
+  "specification": {
+    "authority": "Open Design Specification for .dwg files v5.4.1 sections 2.13 and 20.4.50",
+    "pdfSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "rule": "MLINE encodes its baseline, extrusion, vertex geometry and per-element data, with an MLINESTYLE hard-pointer handle. The CTest additionally checks the independently decoded modelspace and style/dictionary relationships."
+  },
+  "producer": {
+    "baseDxf": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "baseSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "rights": "The tracked base is locally authored (DWG_DXF_3D_SUPPORT_PLAN.md S8.15.8). The standard-library generator replaces its entities with locally authored MLINE and LINE records and adds a locally authored MLINESTYLE dictionary; no generated drawing is committed.",
+    "generatedDxfSha256": "70df3e164b518165eec1f65a191093d945f1d02270fb0503bae599160b6e0130",
+    "oda": "ODA File Converter 27.1.0.0 macOS ARM64",
+    "odaExecutableSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "odaCommand": "ODAFileConverter SOURCE_DIR OUTPUT_DIR ACAD2004 or ACAD2010 DWG 0 1 *.dxf",
+    "dwgread": "GNU LibreDWG dwgread 0.14",
+    "dwgreadExecutableSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "actualRunHashes": {
+      "AC1018": {
+        "dwg": "2ff3490e6b155a292d46bf85987da7b214651bfdc928d8ebf5c0c8f7a9a2f1e7",
+        "json": "45eb7984e3ad8bdbdb39db98102d5cda40e8304510c5f94ac5d742eee6fe392e"
+      },
+      "AC1024": {
+        "dwg": "17ca12cebbaf78eba2dbc4c70e7e2a3de6b09b84c169a43739da15b800aa92c3",
+        "json": "1174180efeb99c973c5384da5e0b0a89397b9530871d07f7052b25f100600c27"
+      }
+    },
+    "hashLimit": "The CTest emits fresh DWGs and prints their hashes; producer metadata can vary, so verification checks decoded relationships and values rather than expecting stable DWG bytes."
+  },
+  "independentRead": {
+    "command": "dwgread -O JSON -o OUTPUT.json INPUT.dwg",
+    "checks": "Both versions contain MLINE 0x42 with role-5 style target 0x41, MLINESTYLE 0x41 with role-4 owner dictionary 0x44, dictionary 0x44 and named-object root 0x45 with their role-2 links, and following LINE 0x43. Modelspace contains each entity exactly once. The style has two offsets +0.5/-0.5. The three WCS baseline vertices are (0,0,0), (10,0,4), (15,0,2), extrusion (0,1,0); all direction/miter vectors and both segment/fill parameter arrays per vertex match the locally authored geometry.",
+    "geometryLimit": "The MLINE is planar within a tilted XZ plane, not an arbitrarily nonplanar 3D multiline."
+  },
+  "typedCallbacks": {
+    "checks": "For both versions and extrusion settings, the library returns BAD_NONE and delivers exactly one typed MLINE and MLINESTYLE with matching handles, owner, all selected vertex/parameter geometry, style offsets and following LINE. Six-byte truncation is refused without selected callbacks, then a corrected full read on the same reader succeeds.",
+    "styleNameObservation": "A separate exact-base observer and log show the MLINE callback carries styleHandle 0x41 with empty styleName, followed later by MLINESTYLE name Standard in both versions and modes. The durable geometry test accepts an empty styleName or the correctly resolved Standard; it does not enshrine the missing name or the callback ordering. The observation does not by itself justify changing publication order or inventing an unresolved name.",
+    "observerSource": "#include \"libdwgr.h\"\n#include \"lc3_compat_check.cpp\"\n#include <cstdint>\n#include <iostream>\n#include <string>\nstruct Sink : LC3CompatCheck {\n std::string order, name; std::uint32_t ref=0, style=0, owner=0;\n void addMLine(const DRW_MLine* value) override { order+='M'; if(value){name=value->styleName;ref=value->styleHandle;} }\n void addLine(const DRW_Line&) override { order+='L'; }\n void addMLineStyle(const DRW_MLineStyle& value) override {order+='S';style=value.handle;owner=value.parentHandle;}\n};\nint main(int argc,char** argv) {\n if(argc!=3)return 2;\n for(int i=1;i<3;++i)for(bool ext:{false,true}) {\n  dwgR reader(argv[i]); Sink sink;const bool ok=reader.read(&sink,ext);\n  std::cout<<\"input=\"<<i<<\" ext=\"<<ext<<\" ok=\"<<ok<<\" error=\"<<reader.getError()\n   <<\" order=\"<<sink.order<<\" styleName=\"<<(sink.name.empty()?\"<empty>\":sink.name)\n   <<\" reference=\"<<std::hex<<sink.ref<<\" style=\"<<sink.style<<\" owner=\"<<sink.owner<<std::dec<<'\\n';\n  if(!ok||reader.getError()!=DRW::BAD_NONE)return 1;\n }\n}\n",
+    "observerSha256": "6fabf2b955c171365cebdff95233e4d1b8601be2afb55c94efd95397d44ceac4",
+    "observerLogSha256": "3a8e8f7d23eb88db45d27106d224d38c6bbf4fcd3885feb7d7e5c3ff056a6521",
+    "observerOutput": "input=1 ext=0 ok=1 error=0 order=MLS styleName=<empty> reference=41 style=41 owner=44\ninput=1 ext=1 ok=1 error=0 order=MLS styleName=<empty> reference=41 style=41 owner=44\ninput=2 ext=0 ok=1 error=0 order=MLS styleName=<empty> reference=41 style=41 owner=44\ninput=2 ext=1 ok=1 error=0 order=MLS styleName=<empty> reference=41 style=41 owner=44\n",
+    "observerBuild": "At baseCommit, c++ -std=c++17 -Wall -Wextra -Werror -I src -I tests PROBE.cpp BUILD/libdxfrw.a -o PROBE; BUILD is the exact-base clean library build described below.",
+    "observerRun": "PROBE AC1018_DWG AC1024_DWG; the probe uses both extrusion modes. Input SHA-256: AC1018 f1eb67e62c5145bac39a9a69266018a5ed14ae961329c0a48d0ad42f2538673e, AC1024 b303c0148e2678208442165caea2f2bc78cf1c5325924b6e0e223e8f7a755786. These are separate ODA conversions of the documented generated DXF; regenerated DWG hashes may differ."
+  },
+  "validation": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL=ON -DLIBDXFRW_TILTED_MLINE_ODA=PATH_TO_ODA -DLIBDXFRW_TILTED_MLINE_DWGREAD=PATH_TO_DWGREAD",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_tilted_mline_callback_tests libdxfrw_dwg_local_roundtrip -j 5",
+    "tests": "ctest --test-dir BUILD -R \"^libdxfrw_dwg_tilted_mline_oda$\" --output-on-failure -V; ctest --test-dir BUILD -R \"^libdxfrw_dwg_mline_style_handle_wire$\" --output-on-failure",
+    "result": "PASS both CTests separately in fresh exact-base -Werror AppleClang 21 macOS ARM64 build. ODA GUI runtime required execution outside the local sandbox. Default configuration leaves the control OFF, does not discover its external tools and lists 1,432 tests.",
+    "sourceReleaseInventory": "PASS 1575 files; both new test files are included in generated release inventories."
+  },
+  "sourceHashes": {
+    "tests/dwg_tilted_mline_callback_tests.cpp": "3195721340a0067dc96d64a34e0e7591a6c146bc119366f578e66d3f4145b9bf",
+    "tests/run_dwg_tilted_mline_control.py": "fce618ef3589d3dafaee5216955963bbc0e57a47470e655322451268991461dc"
+  },
+  "limitations": [
+    "The input is locally authored and ODA-converted, with independent LibreDWG decoding. Only the selected two-element tilted plane and two DWG versions are covered; other producers, styles and geometry are open.",
+    "The independent semantic graph is not an independent physical bit walk, and this does not authenticate complete source ownership or reference framing.",
+    "There is no CLI output, native application rendering/editing, allocation-failure or complete graph-closure claim. Style resolution and callback delivery order require separate production work and consumer tests.",
+    "The external-tool CTest is opt-in and is not run in ordinary CI without ODA and LibreDWG."
+  ],
+  "integration": "The tested isolated source/test commit is recorded above; identical test and registration changes are integrated in the same Git commit as this receipt and progress update. Git history identifies the integration commit."
+}

@@ -773,6 +773,7 @@ EXTRA_DIST = \
     tests/dwg_tablestyle_xrecord_reader_binding_tests.cpp \
     tests/dwg_text_alignment_elevation_tests.cpp \
     tests/dwg_text_style_resolution_tests.cpp \
+    tests/dwg_tilted_mline_callback_tests.cpp \
     tests/dwg_vertex_tangent_units_tests.cpp \
     tests/dwg_view_angle_units_tests.cpp \
     tests/dwg_viewport_angle_units_tests.cpp \
@@ -1000,6 +1001,7 @@ EXTRA_DIST = \
     tests/run_dwg_tablestyle_extension_dictionary_reader_lease.cmake \
     tests/run_dwg_tablestyle_reader_source.cmake \
     tests/run_dwg_tablestyle_xrecord_full_bundle.cmake \
+    tests/run_dwg_tilted_mline_control.py \
     tests/run_dxf_roundtrip_splinepoints_test.cmake \
     tests/run_extension_graph_limits_test.cmake \
     tests/run_freecad_2d_lwpolyline_oda_cli_test.cmake \
