@@ -609,6 +609,39 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected AC1021 preview.",
         "acceptance": "Implement and qualify remaining named MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A selected style preview does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.preview-cache",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Replaced by the bounded repeated-style preview cache and remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.preview-cache",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Support repeated same-style MLINE previews with a bounded source-revalidated per-read cache",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Existing AC1018/AC1021/AC1024 opt-in preview, generated bulk fixture and live source-frame/CRC identity checks.",
+        "acceptance": "Implement bounded per-read reuse of validated style snapshots for selected preview profiles, preserving source type, location, byte/body/bit-size, CRC and backing-buffer identity checks on every hit. Keep explicit independent limits for total attempts and distinct uncached probes and clear state on every read. Verify 513 shared-style MLINEs through the real strict CLI, distinct and total quotas, changed/corrupt/wrong-kind/missing source, callback exception, same-reader retry and existing old/ordinary style callbacks. Record performance and producer limits without claiming native output or broader formats.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers bounded repeated-style previews only; other MLINE implementation, output and native profiles remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The current production 513-reference refusal and existing bulk and frame controls are reproducible."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected cache.",
+        "acceptance": "Implement and qualify remaining named MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded preview cache does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -5611,6 +5644,25 @@
       "newActiveTotal": 217,
       "oldCompletedTotal": 25,
       "newCompletedTotal": 25,
+      "evidence": [
+        "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate the reproducible 513-shared-style preview limit from remaining MLINE profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.preview-cache",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 217,
+      "newActiveTotal": 218,
+      "oldCompletedTotal": 26,
+      "newCompletedTotal": 26,
       "evidence": [
         "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json"
       ]
