@@ -990,6 +990,14 @@
       "mode": "100644",
       "path": "src/intern/dxfwholesource.h",
       "sha256": "e92693ee989935d1ac48faff709832f184a0e09cce0886cfba6cb5b73c499dfd"
+    },
+    {
+      "blob": "cea0a24c6a6faa66922a233c183319f1616226f6",
+      "evidence": "docs/research/p0-c3-reader-owned-line-layer-source-2026-12-01.json",
+      "family": "AC1024 selected LINE layer reader-issued source identity",
+      "mode": "100644",
+      "path": "src/intern/dwg_verified_line_layer_source.h",
+      "sha256": "7f1f1edd65afdd31222ab1c1d58ca720355a5be2dffd6680b691708bd2d9fa40"
     }
   ]
 }

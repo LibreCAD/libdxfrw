@@ -3247,12 +3247,14 @@
         "readiness": "conditional",
         "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c3-reader-owned-line-layer-source-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The current prototype is reachable only through test access and lacks instrumented lifetime/reproducible mutation coverage; a usable internal path is still required."
+        "readinessReason": "Completed the selected reader-issued LINE/LAYER/CONTROL identity, source review and focused lifetime and producer controls."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged",

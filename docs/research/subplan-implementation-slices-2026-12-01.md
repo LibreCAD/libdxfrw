@@ -10,7 +10,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Codec, source graphs and versions
 
-**21 / 214 (9.8%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
+**22 / 214 (10.3%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -81,7 +81,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `C3.1.remaining-after-mechanical-header.s01` | Build one bounded reusable ASCII and Binary staged-record index with duplicate, overflow and reordering controls | implementation | complete | — | Existing staged ASCII/Binary record views and deterministic index/duplicate controls. |
 | `C3.1.remaining-after-mechanical-header.s02` | Bind an unchecked AC1024 LINE presence field or a distinct producer source separately from normalized defaults; do not reuse the already qualified generated example | implementation | open | conditional | Selected AC1024 physical LINE source and typed publication, with source/default distinctions. |
 | `C3.1.remaining-after-mechanical-header.s03` | Bind LINE group 8 to an independently source-verified unique LAYER and provider | implementation | retired | — | Replaced by source and staged children below. |
-| `C3.1.remaining-after-mechanical-header.s03.source` | Bind the selected LINE physical layer target to a unique same-read LAYER name, source publication and LAYER_CONTROL membership | implementation | open | conditional | Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests. |
+| `C3.1.remaining-after-mechanical-header.s03.source` | Bind the selected LINE physical layer target to a unique same-read LAYER name, source publication and LAYER_CONTROL membership | implementation | complete | — | Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests. |
 | `C3.1.remaining-after-mechanical-header.s03.staged` | Bind staged DXF LINE group 8 to the authenticated source LAYER and unique output provider | implementation | open | conditional | C3.1.remaining-after-mechanical-header.s03.source, selected source-to-output mappings and the existing staged ASCII/Binary LINE and LAYER inspectors. |
 | `C3.1.remaining-after-mechanical-header.s04` | Compose source-bound linetype and layer identities with the existing selected staged LINE transaction | implementation | open | conditional | C1.2 source-buffer binding and C3.1.s02–s03 for the same source; production admission also requires C1.1 slot semantics. |
 | `C3.1.remaining-after-mechanical-header.s05` | Qualify a source-proven true-color group 420 or transparency group 440 profile not already covered by the baseline | implementation | open | conditional | An explicitly witnessed appearance profile, selected source values and staged ASCII/Binary controls. |

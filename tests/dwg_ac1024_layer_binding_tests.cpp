@@ -180,6 +180,10 @@ public:
         control.m_controlHandles[0] = control.m_controlHandles[1];
         if (lineLayer(iface, data)) return false;
         control.m_controlHandles = handles;
+        control.m_controlHandles.erase(std::remove(control.m_controlHandles.begin(),
+            control.m_controlHandles.end(), layer->handle), control.m_controlHandles.end());
+        if (lineLayer(iface, data)) return false;
+        control.m_controlHandles = handles;
         auto& source = *data.m_ac1024NoExtensionLayerControlSource;
         const auto start = source.m_raw.m_rawBytes.size() * 8u - source.m_raw.m_bodyBitSize;
         const auto bit = start + 8u; // first member role after compact null owner
@@ -193,12 +197,16 @@ public:
         layer->parentHandle++;
         if (lineLayer(iface, data)) return false;
         layer->parentHandle = parent;
-        ++iface.m_ac1024LineLayerObservation.sources;
+        iface.m_ac1024LineLayerObservation.sources = 0u;
         if (lineLayer(iface, data)) return false;
-        --iface.m_ac1024LineLayerObservation.sources;
-        ++iface.m_ac1024LineLayerObservation.publications;
+        iface.m_ac1024LineLayerObservation.sources = 2u;
         if (lineLayer(iface, data)) return false;
-        --iface.m_ac1024LineLayerObservation.publications;
+        iface.m_ac1024LineLayerObservation.sources = 1u;
+        iface.m_ac1024LineLayerObservation.publications = 0u;
+        if (lineLayer(iface, data)) return false;
+        iface.m_ac1024LineLayerObservation.publications = 2u;
+        if (lineLayer(iface, data)) return false;
+        iface.m_ac1024LineLayerObservation.publications = 1u;
         return lineLayer(iface, data);
     }
     static bool complete(const dx_iface& iface, const dx_data& data) {
