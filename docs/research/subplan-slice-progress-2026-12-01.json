@@ -996,17 +996,15 @@
         "parent": "C1.2.remaining-after-ucs-control",
         "deliverable": "Join selected LINE to BLOCK_RECORD and control ownership with source and same-generation publications",
         "stage": "source-evidence",
-        "readiness": "conditional",
+        "readiness": "ready",
         "dependsOn": "Selected LINE and BLOCK_RECORD/control physical publications with same-read ownership evidence.",
         "acceptance": "Required outcome: Join selected LINE to BLOCK_RECORD and control ownership with source and same-generation publications. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "complete",
-        "evidence": [
-          "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
-        ],
+        "status": "open",
+        "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Completed the selected same-read source identity, production membership validation and focused producer/retry controls."
+        "readinessReason": "The selected source-identity header changed; rerun producer controls and rebind the hash-locked source review to the integrated source commit."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s05",
@@ -3389,14 +3387,12 @@
         "readiness": "ready",
         "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
-        "status": "complete",
-        "evidence": [
-          "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
-        ],
+        "status": "open",
+        "evidence": [],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "Completed the selected same-read source identity, production membership validation and focused producer/retry controls."
+        "readinessReason": "The selected source-identity header changed; rerun producer controls and rebind the hash-locked source review to the integrated source commit."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged",
@@ -5717,6 +5713,23 @@
       "newActiveTotal": 219,
       "oldCompletedTotal": 27,
       "newCompletedTotal": 27,
+      "evidence": [
+        "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "reopen_completed_slices",
+      "plan": "codec",
+      "reason": "The selected LINE source identity header changed for generated staged binding; both completed source reviews cite its previous exact blob and must be revalidated and rebound.",
+      "reopenedIds": [
+        "C1.2.remaining-after-ucs-control.s04",
+        "C3.1.remaining-after-mechanical-header.s03.source"
+      ],
+      "replacementIds": [],
+      "oldActiveTotal": 219,
+      "newActiveTotal": 219,
+      "oldCompletedTotal": 27,
+      "newCompletedTotal": 25,
       "evidence": [
         "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
       ]

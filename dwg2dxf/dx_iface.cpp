@@ -29276,7 +29276,8 @@ void dx_iface::addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source)
         return;
     }
     proof.layer = source.line->dwgLayerHandle();
-    proof.matched = dwg_ac1024_oda_line_source::matches(source, proof.publication, proof.layer);
+    proof.matched = dwg_ac1024_oda_line_source::matches(source, proof.publication, proof.layer)
+        || (source.line && source.line->matchesAc1024PlanarDwgSourceExact(source, proof.publication));
 }
 
 std::uint32_t dx_iface::dwgLineLayerControl(std::uint32_t line,
@@ -64976,6 +64977,47 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
     }
 }
 
+namespace {
+static bool sameBoundLineDouble(double a, double b) noexcept {
+        return a == b && (a != 0.0 || std::signbit(a) == std::signbit(b));
+    }
+static bool sameBoundLine(const DRW_Line& a, const DRW_Line& b) noexcept {
+        return a.eType == b.eType && a.handle == b.handle && a.parentHandle == b.parentHandle
+            && a.space == b.space && a.layer == b.layer && a.lineType == b.lineType
+            && a.dwgLinetypeHandle() == b.dwgLinetypeHandle()
+            && a.dwgLayerHandle() == b.dwgLayerHandle() && a.dwgLayerHandle64() == b.dwgLayerHandle64()
+            && a.dwgLayerHandleRole() == b.dwgLayerHandleRole()
+            && a.dwgReactorCount() == b.dwgReactorCount()
+            && a.dwgXDictionaryFlag() == b.dwgXDictionaryFlag()
+            && a.hasDwgCommonLinkTail() == b.hasDwgCommonLinkTail()
+            && a.haveExtrusion == b.haveExtrusion && a.color == b.color && a.lWeight == b.lWeight && a.visible == b.visible
+            && sameBoundLineDouble(a.ltypeScale,b.ltypeScale) && sameBoundLineDouble(a.thickness,b.thickness)
+            && sameBoundLineDouble(a.basePoint.x,b.basePoint.x) && sameBoundLineDouble(a.basePoint.y,b.basePoint.y)
+            && sameBoundLineDouble(a.basePoint.z,b.basePoint.z) && sameBoundLineDouble(a.secPoint.x,b.secPoint.x)
+            && sameBoundLineDouble(a.secPoint.y,b.secPoint.y) && sameBoundLineDouble(a.secPoint.z,b.secPoint.z)
+            && sameBoundLineDouble(a.extPoint.x,b.extPoint.x) && sameBoundLineDouble(a.extPoint.y,b.extPoint.y)
+            && sameBoundLineDouble(a.extPoint.z,b.extPoint.z) && a.material == b.material
+            && a.plotStyle == b.plotStyle && a.color24 == b.color24 && a.colorName == b.colorName
+            && a.transparency == b.transparency && a.shadow == b.shadow
+            && a.shadowHandle == b.shadowHandle && a.fullVisualStyleHandle == b.fullVisualStyleHandle
+            && a.faceVisualStyleHandle == b.faceVisualStyleHandle && a.edgeVisualStyleHandle == b.edgeVisualStyleHandle
+            && a.extData.empty() && a.appData.empty() && a.reactorHandles.empty()
+            && a.pendingAppIdResolutions.empty() && a.pendingLayerRefResolutions.empty()
+            && a.xDictHandle == b.xDictHandle && a.numProxyGraph == b.numProxyGraph
+            && a.proxyGraphics.empty() && a.hasDataStorageRecord == b.hasDataStorageRecord
+            && a.hasDataStorageBinaryData() == b.hasDataStorageBinaryData()
+            && a.dataStorageHandle == b.dataStorageHandle && a.dataStorageHandleKey.empty()
+            && a.dataStorageData.empty() && a.dataStorageSegmentIndex == b.dataStorageSegmentIndex
+            && a.dataStorageSchemaIndex == b.dataStorageSchemaIndex
+            && a.hasDataStoragePayloadMarker == b.hasDataStoragePayloadMarker
+            && a.dataStoragePayloadMarkerOffset == b.dataStoragePayloadMarkerOffset
+            && a.dataStoragePayloadMarkerLength == b.dataStoragePayloadMarkerLength
+            && a.dataStoragePayloadMarkerSection.empty()
+            && a.hasDwgAcDbColorHandle() == b.hasDwgAcDbColorHandle()
+            && a.dwgAcDbColorHandle() == b.dwgAcDbColorHandle();
+    }
+}
+
 bool dx_iface::hasAc1024LineLayerObservation(const dx_data& data) const noexcept {
     const auto& observation = m_ac1024LineLayerObservation;
     if (!m_ac1024LineLayerSelection || observation.owner != &data
@@ -65007,6 +65049,135 @@ bool dx_iface::hasAc1024LineLayerObservation(const dx_data& data) const noexcept
         }
     }
     return matches == 1u;
+}
+
+bool dx_iface::hasAc1024BoundLineSource() const noexcept {
+    if (!cData || !cData->m_ac1024LineLayerReadToken
+        || !cData->m_ac1024BlockWitnessRequired
+        || !cData->hasCompleteDwgBlockRecordControlMembership()
+        || cData->m_ac1024BlockWitnessReadToken != cData->m_ac1024LineLayerReadToken
+        || cData->m_ac1024BlockWitnessOwner != cData
+        || cData->m_ac1024BlockWitnessGeneration != cData->importGeneration
+        || !cData->dwgReadOutcome.firstLineLayerSourceVerified
+        || !hasCompleteAc1024LayerSourceEvidence(*cData)
+        || !cData->m_ac1024NoExtensionLayerControlSource
+        || !cData->m_dwgLayerControlPublicationSeen
+        || !cData->m_ac1024NoExtensionLayerControlSource->matchesAc1024LayerControlWithoutDictionaryFrame(
+             cData->m_dwgLayerControlPublication)) return false;
+    try {
+        const auto& token=*cData->m_ac1024LineLayerReadToken;
+        const auto* snapshot=token.lineSnapshot();
+        const auto& line=token.lineSource(); const auto& layer=token.layerSource();
+        const auto& control=token.layerControlSource();
+        const auto& witness=token.blockWitness();
+        if (!witness.present || !witness.line.m_hasSourceLocation
+            || witness.line.m_handle!=line.m_handle
+            || witness.line.m_sourceOffset!=line.m_sourceOffset
+            || witness.line.m_sourceMapOrdinal!=line.m_sourceMapOrdinal
+            || witness.line.m_sourceOffsetSpace!=line.m_sourceOffsetSpace)
+            return false;
+        const auto valid=[](const DRW_DwgFrameCoverageEntry& row) {
+            return row.m_handle && row.m_disposition==DRW_DwgFrameDisposition::Published
+                && row.m_publicationCount==1u && row.m_sourceOffsetSpace!=DRW_DwgFrameOffsetSpace::Unknown;
+        };
+        if (!snapshot || !token.generatedLineProfile() || !valid(line) || !valid(layer) || !valid(control)
+            || snapshot->handle!=line.m_handle || snapshot->dwgLayerHandle()!=layer.m_handle
+            || snapshot->layer!="0" || control.m_handle!=cData->m_dwgLayerControlPublication.m_handle
+            || control.m_sourceOffset!=cData->m_dwgLayerControlPublication.m_sourceOffset
+            || control.m_sourceMapOrdinal!=cData->m_dwgLayerControlPublication.m_sourceMapOrdinal
+            || control.m_sourceOffsetSpace!=cData->m_dwgLayerControlPublication.m_sourceOffsetSpace
+            || std::count(cData->m_dwgLayerControlPublication.m_controlHandles.begin(),
+                          cData->m_dwgLayerControlPublication.m_controlHandles.end(),layer.m_handle)!=1)
+            return false;
+        const auto at=cData->m_ac1024LayerSources.find(layer.m_handle);
+        if (at==cData->m_ac1024LayerSources.end() || at->second.m_sourceOffset!=layer.m_sourceOffset
+            || at->second.m_sourceMapOrdinal!=layer.m_sourceMapOrdinal
+            || at->second.m_sourceOffsetSpace!=layer.m_sourceOffsetSpace) return false;
+        const DRW_Line* found=nullptr;
+        const auto visit=[&](const dx_ifaceBlock* block) {
+            if (!block) return true;
+            for (const auto* entity:block->ent) if (entity && entity->handle==line.m_handle) {
+                const auto* current=dynamic_cast<const DRW_Line*>(entity);
+                if (found || !current || block!=cData->mBlock) return false;
+                found=current;
+            }
+            return true;
+        };
+        if (!visit(cData->mBlock)) return false;
+        for (const auto* block:cData->blocks) if (!visit(block)) return false;
+        if (!found || !sameBoundLine(*found,*snapshot)) return false;
+        const DRW_DwgAc1024PlanarSource original{
+            DRW_DwgAc1024PlanarSource::Kind::Line, line.m_handle,
+            line.m_sourceOffset, line.m_sourceMapOrdinal, line.m_sourceOffsetSpace,
+            token.lineBodyBitSize(), &token.lineBody(), found, nullptr};
+        return found->matchesAc1024PlanarDwgSourceExact(original,token.linePublication());
+    } catch (...) { return false; }
+}
+
+bool dx_iface::inspectAc1024BoundLineLayer(const dxfRW::DxfTablesWriteView& view) noexcept {
+    if (!m_ac1024BoundLineRequired) return true;
+    if (!dxfW || !hasAc1024BoundLineSource() || m_ac1024BoundLineLayerInspected
+        || view.version!=DRW::AC1024 || !usesAc1024DefaultLayersProfile()) return false;
+    try {
+        const auto& token=*cData->m_ac1024LineLayerReadToken;
+        const auto target=dxfW->dxfWriteEmittedSourceTableHandle(token.layerSource().m_handle);
+        if (!target) return false;
+        unsigned matches=0u;
+        const bool inspected=dx_standard_output::inspectSelected(view,
+            [](std::string_view name,std::uint32_t){return name=="LAYER";},
+            [&](const auto& shape,std::string_view body) {
+                dx_standard_output::RecordCursor cursor(body,view);
+                dx_standard_output::RecordCursor::Token value;
+                unsigned names=0u, depth=0u;
+                bool selected=false;
+                while (!cursor.done()) {
+                    if (!cursor.next(value)) return false;
+                    if (value.code==102) {
+                        if (value.text=="}") { if (!depth) return false; --depth; }
+                        else if (!value.text.empty() && value.text.front()=='{') ++depth;
+                        else return false;
+                    } else if (!depth && value.code==2) {
+                        if (++names!=1u) return false;
+                        selected=asciiIdentifierEquals(value.text,"0");
+                    }
+                }
+                if (depth || names!=1u) return false;
+                if (selected && (++matches!=1u || shape.handle!=target)) return false;
+                return shape.handle!=target || selected;
+            });
+        if (!inspected || matches!=1u) return false;
+        m_ac1024BoundLayerEmitted=target;
+        m_ac1024BoundLineLayerInspected=true;
+        return true;
+    } catch (...) { return false; }
+}
+
+bool dx_iface::inspectAc1024BoundLineEntity(const dxfRW::DxfObjectsWriteView& view,
+                                             std::string_view section) noexcept {
+    if (!m_ac1024BoundLineRequired) return true;
+    if (section=="BLOCKS") return hasAc1024BoundLineSource();
+    if (section!="ENTITIES" || !dxfW || !m_ac1024BoundLineLayerInspected
+        || m_ac1024BoundLineEntitiesInspected || !hasAc1024BoundLineSource()) return false;
+    const auto& token=*cData->m_ac1024LineLayerReadToken;
+    const auto* context=dxfW->getWritingContext();
+    if (!context) return false;
+    const auto at=context->sourceHandleToMintedMap.find(token.lineSource().m_handle);
+    if (at==context->sourceHandleToMintedMap.end() || !at->second
+        || !dxfW->inspectDxfPlainLineOutput(view,at->second,
+                 DRW::DxfModelSpaceBlockRecordHandle,*token.lineSnapshot())) return false;
+    m_ac1024BoundLineEmitted=at->second;
+    m_ac1024BoundLineEntitiesInspected=true;
+    return true;
+}
+
+bool dx_iface::finalizeAc1024BoundLine() const noexcept {
+    if (!m_ac1024BoundLineRequired) return true;
+    if (!dxfW || !m_ac1024BoundLineLayerInspected || !m_ac1024BoundLineEntitiesInspected
+        || !hasAc1024BoundLineSource()) return false;
+    const auto& token=*cData->m_ac1024LineLayerReadToken;
+    return dxfW->dxfWriteEmittedSourceTableHandle(token.layerSource().m_handle)==m_ac1024BoundLayerEmitted
+        && dxfW->dxfWriteSourceEntityHasIdentity(token.lineSource().m_handle,m_ac1024BoundLineEmitted,
+              "LINE","ENTITIES",DRW::DxfModelSpaceBlockRecordHandle);
 }
 
 bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
@@ -78491,15 +78662,22 @@ bool dx_data::getCompleteDwgDictionaryOwner(
     return true;
 }
 
-// Narrow ODA AC1024 model-space LINE source profile. The constant bytes are
-// producer-witnessed scalar/string layouts; only the one-byte handle values
-// vary. All handle roles and full boundaries are checked independently below.
+// Narrow AC1024 model-space LINE source profiles: one ODA-produced and one
+// locally generated. Only selected one-byte handle values vary; full body
+// boundaries and handle roles are checked below.
 bool dwgNativeAc1024SelectedBlockBody(
         const DwgVerifiedLineLayerRead::BlockWitness& source,
         const DRW_Block_Record& record, const DRW_DwgFramePublication& control) {
     using dx_raster_wire::detail::Bits;
     constexpr std::array<std::uint8_t, 10> expectedControl{{
         0x0c,0x00,0x42,0x6b,0x10,0x0c,0x45,0xcc,0x46,0xc0}};
+    constexpr std::array<std::uint8_t, 14> generatedControl{{
+        0x0c,0x00,0x40,0x69,0x00,0x00,0x00,0x00,0x40,0x30,0x31,0x17,0x31,0x18}};
+    constexpr std::array<std::uint8_t, 49> generatedRecord{{
+        0x0c,0x40,0x45,0xe9,0x01,0x01,0xa8,0x02,0x80,0x08,0x61,0x50,0x02,
+        0x68,0x03,0x78,0x03,0x20,0x03,0x28,0x03,0x60,0x02,0xf8,0x02,0x98,
+        0x03,0x80,0x03,0x08,0x03,0x18,0x03,0x28,0x05,0x67,0x00,0x50,0x40,
+        0x4c,0x14,0x0c,0x46,0xcc,0x4d,0x8c,0x47,0x14,0x00}};
     constexpr std::array<std::uint8_t, 49> expectedRecord{{
         0x0c,0x40,0x45,0xeb,0x01,0x01,0xa8,0x02,0xa0,0x08,0x61,0x50,0x02,
         0x68,0x03,0x78,0x03,0x20,0x03,0x28,0x03,0x60,0x02,0xf8,0x02,0x98,
@@ -78517,8 +78695,15 @@ bool dwgNativeAc1024SelectedBlockBody(
         {18u,26u},{50u,58u},{66u,74u}}};
     constexpr std::array<std::pair<std::size_t,std::size_t>,6> recordValues{{
         {18u,26u},{306u,314u},{330u,338u},{346u,354u},{362u,370u},{378u,386u}}};
-    if (!source.present || !matches(source.controlBody,expectedControl,controlValues)
-        || !matches(source.recordBody,expectedRecord,recordValues)
+    constexpr std::array<std::pair<std::size_t,std::size_t>,3> generatedControlValues{{
+        {18u,26u},{88u,96u},{104u,112u}}};
+    constexpr std::array<std::pair<std::size_t,std::size_t>,5> generatedRecordValues{{
+        {18u,26u},{306u,314u},{338u,346u},{354u,362u},{370u,378u}}};
+    if (!source.present || (source.generated
+            ? (!matches(source.generatedControlBody,generatedControl,generatedControlValues)
+                || !matches(source.recordBody,generatedRecord,generatedRecordValues))
+            : (!matches(source.controlBody,expectedControl,controlValues)
+                || !matches(source.recordBody,expectedRecord,recordValues)))
         || !source.control.m_hasSourceLocation || !source.record.m_hasSourceLocation
         || !source.block.m_hasSourceLocation || !source.line.m_hasSourceLocation
         || !source.endBlock.m_hasSourceLocation || source.control.m_handle != control.m_handle
@@ -78529,36 +78714,39 @@ bool dwgNativeAc1024SelectedBlockBody(
         || control.m_controlHandles.size()!=2u || control.m_controlHandles[0]!=record.handle
         || control.m_controlHandles[1]!=source.paperRecord || !source.paperRecord
         || record.name!="*Model_Space" || record.flags!=64 || record.xrefUnloaded
-        || record.xrefIndex!=-1 || record.insUnits!=0 || !record.canExplode
+        || record.xrefIndex!=-1 || record.insUnits!=0 || record.canExplode != !source.generated
         || record.blockScaling!=0 || record.basePoint.x!=0.0 || record.basePoint.y!=0.0
         || record.basePoint.z!=0.0 || !record.xrefPath.empty() || !record.description.empty()
         || !record.previewData.empty() || record.insertCount!=0u || !record.insertHandles.empty()
         || record.xrefBlockHandle.ref || record.reactorCount()!=0 || !record.reactorHandles.empty()
-        || record.extensionDictionaryFlag()!=1u || record.xDictHandle
+        || record.extensionDictionaryFlag()!=(source.generated ? 0u : 1u) || record.xDictHandle
         || record.hasDataStorageBinaryData() || !record.extData.empty() || !record.appData.empty())
         return false;
     const auto token = [](Bits& bits, std::uint8_t role, std::uint8_t size, std::uint32_t expected) {
         const auto value=dx_raster_wire::detail::handle(bits,role,0u);
         return bits.good && value.role==role && value.length==size && value.value==expected;
     };
-    Bits controlPrefix{source.controlBody.data(),0u,34u};
+    const auto* controlBytes = source.generated ? source.generatedControlBody.data() : source.controlBody.data();
+    Bits controlPrefix{controlBytes,0u,source.generated ? 64u : 34u};
     if (controlPrefix.take(2u)!=0u || controlPrefix.take(8u)!=48u
         || !token(controlPrefix,0u,1u,control.m_handle)) return false;
     Bits recordPrefix{source.recordBody.data(),0u,298u};
     if (recordPrefix.take(2u)!=0u || recordPrefix.take(8u)!=49u
         || !token(recordPrefix,0u,1u,record.handle)) return false;
-    Bits controls{source.controlBody.data(),34u,80u};
+    Bits controls{controlBytes,source.generated ? 64u : 34u,source.generated ? 112u : 80u};
     if (!token(controls,DRW::DwgSoftPointer,0u,0u)
+        || (source.generated && !token(controls,DRW::DwgHardOwnership,0u,0u))
         || !token(controls,DRW::DwgHardOwnership,1u,record.handle)
         || !token(controls,DRW::DwgHardOwnership,1u,source.paperRecord)
-        || controls.take(6u)!=0u || !controls.good || controls.pos!=controls.end) return false;
+        || (!source.generated && controls.take(6u)!=0u) || !controls.good || controls.pos!=controls.end) return false;
     Bits refs{source.recordBody.data(),298u,392u};
     if (!token(refs,DRW::DwgSoftPointer,1u,control.m_handle)
+        || (source.generated && !token(refs,DRW::DwgHardOwnership,0u,0u))
         || !token(refs,DRW::DwgHardPointer,0u,0u)
         || !token(refs,DRW::DwgHardOwnership,1u,source.block.m_handle)
         || !token(refs,DRW::DwgHardOwnership,1u,source.line.m_handle)
         || !token(refs,DRW::DwgHardOwnership,1u,source.endBlock.m_handle)
-        || !token(refs,DRW::DwgHardPointer,1u,record.layoutHandle)
+        || !token(refs,DRW::DwgHardPointer,source.generated ? 0u : 1u,record.layoutHandle)
         || refs.take(6u)!=0u || !refs.good || refs.pos!=refs.end) return false;
     DRW_DwgBlockReachability reach;
     reach.m_version=DRW::AC1024; reach.m_complete=true; reach.m_blockRecord=source.record;
@@ -86381,7 +86569,7 @@ bool dx_iface::finalizeDxfWrite() {
         || !hasUnchangedDwgScales()
         || (!m_dwgScaleOutputSources.empty() && !m_dwgScalesInspected)) return false;
     if(!hasUnchangedDxfDictionaryVars()||(!m_dxfDictionaryVars.empty()&&!m_dxfDictionaryVarsInspected))return false;
-    if(!finalizeDxfHeaderMaterial()||!finalizeDxfLayerMaterials()||!finalizeAc1027DefaultLayerOutput()||!finalizeAc1024DefaultLayersOutput()||!finalizeDxfFullStyles()||!finalizeDxfCommonReferences(347,m_dxfMaterialReferenceState))return false;
+    if(!finalizeDxfHeaderMaterial()||!finalizeDxfLayerMaterials()||!finalizeAc1027DefaultLayerOutput()||!finalizeAc1024DefaultLayersOutput()||!finalizeAc1024BoundLine()||!finalizeDxfFullStyles()||!finalizeDxfCommonReferences(347,m_dxfMaterialReferenceState))return false;
     finalizationPhase = "render presets, visual styles, and shade consumers";
     if (!hasUnchangedDxfRenderPresetSources()
         || (!m_dxfRenderPresetSources.empty() && !m_dxfRenderPresetInspected)) return false;
@@ -91377,6 +91565,12 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                      m_hatchOwnerBlocks, m_hatchOwnerContext, m_hatchPlanningFailed,
                      m_preserveGraphSourceIdentities};
     cData = fData;
+    m_ac1024BoundLineRequired = fData && v==DRW::AC1024 && ac1027GuardStrict
+        && fData->m_ac1024LineLayerReadToken && fData->m_ac1024LineLayerReadToken->generatedBlockCandidate()
+        && fData->m_ac1024LineLayerReadToken->lineSnapshot();
+    m_ac1024BoundLineLayerInspected = false;
+    m_ac1024BoundLineEntitiesInspected = false;
+    m_ac1024BoundLineEmitted = m_ac1024BoundLayerEmitted = 0u;
     m_dwgDynamicBlockOutputSources.clear();
     m_dwgDynamicAssociativeDependencies.clear();
     m_dwgDynamicAssociativeGroups.clear();
@@ -96312,7 +96506,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                 return false;
             }
             if (!inspectLegacyPlotTables(view) || !inspectDxfLayerMaterials(view) || !inspectAc1027DefaultLayerOutput(view)
-                || !inspectAc1024DefaultLayersOutput(view)) {
+                || !inspectAc1024DefaultLayersOutput(view) || !inspectAc1024BoundLineLayer(view)) {
                 reportPreflightFailure(
                     "LAYER material or source-bound default-layer output proof");
                 return false;
@@ -96591,7 +96785,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             return false;
         }
     }
-    if ((needsUnderlayReferences || needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines)
+    if ((needsUnderlayReferences || needsRasterOutput || needsDwgOle2FrameOutput || needsShadeEntities || needsFullStyles || needsMaterialReferences || needsMlines || m_ac1024BoundLineRequired)
         && !dxfW->setDxfEntitySectionsWriteInspector([this, underlayReferences = std::move(underlayPlan.references), needsUnderlayReferences, needsRasterOutput, needsDwgOle2FrameOutput, needsShadeEntities, needsFullStyles, needsMaterialReferences, needsMlines](const auto& view, auto section) {
             if (needsUnderlayReferences) {
                 try {
@@ -96601,7 +96795,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                     if (!UnderlayOutputPlan::inspectReferences(*dxfW, view, expected)) return false;
                 } catch (...) { return false; }
             }
-            return (!needsMlines || inspectDxfMLineConsumers(view,section))
+            return inspectAc1024BoundLineEntity(view,section)
+                && (!needsMlines || inspectDxfMLineConsumers(view,section))
                 && (!needsFullStyles || inspectDxfFullStyles(view,section))
                 && (!needsMaterialReferences || inspectDxfCommonReferences(view,section,347,m_dxfMaterialReferenceState))
                 && (!needsRasterOutput || inspectRasterImageEdges(view, section))

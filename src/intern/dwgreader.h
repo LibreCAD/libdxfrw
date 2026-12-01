@@ -1281,15 +1281,17 @@ private:
     std::uint32_t bodyBitSize{0};
     std::vector<std::uint8_t> body;
     std::unique_ptr<DRW_Line> line;
+    std::optional<DRW_DwgFramePublication> linePublication;
     std::unique_ptr<DRW_Block_Record> blockRecord;
   };
   DRW_DwgAc1024PlanarSourceHandler *m_planarSourceSink{nullptr};
   std::vector<PlanarSourcePending> m_planarSources;
   bool m_planarSourceFailed{false};
   struct PlanarBlockControlSource {
-    bool present{false};
+    bool present{false}, generated{false};
     DwgSourceFrameId source{};
     std::array<std::uint8_t, 10> body{};
+    std::array<std::uint8_t, 14> generatedBody{};
     std::uint32_t model{0u}, paper{0u};
   } m_planarBlockControl;
   std::optional<DRW_DwgBlockReachability> m_planarBlockReachability;

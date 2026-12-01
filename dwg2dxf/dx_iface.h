@@ -3784,6 +3784,13 @@ private:
     std::uint32_t dwgLineLayerControl(std::uint32_t line, std::uint32_t layer) const noexcept override;
     void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket&) noexcept override;
     bool hasAc1024LineLayerObservation(const dx_data&) const noexcept;
+    bool m_ac1024BoundLineRequired{false}, m_ac1024BoundLineLayerInspected{false};
+    bool m_ac1024BoundLineEntitiesInspected{false};
+    std::uint32_t m_ac1024BoundLineEmitted{0u}, m_ac1024BoundLayerEmitted{0u};
+    bool hasAc1024BoundLineSource() const noexcept;
+    bool inspectAc1024BoundLineLayer(const dxfRW::DxfTablesWriteView&) noexcept;
+    bool inspectAc1024BoundLineEntity(const dxfRW::DxfObjectsWriteView&, std::string_view) noexcept;
+    bool finalizeAc1024BoundLine() const noexcept;
     DRW::DwgEedLayerByteOrder m_dwgEedLayerByteOrder{DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
     DRW::DwgEedLayerByteOrder m_activeDwgEedLayerByteOrder{DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
     // Keep the generated AC1018 profile isolated from existing opt-ins and

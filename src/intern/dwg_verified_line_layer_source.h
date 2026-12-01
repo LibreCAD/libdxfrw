@@ -3,6 +3,7 @@
 #define DWG_VERIFIED_LINE_LAYER_SOURCE_H
 
 #include "drw_objects.h"
+#include "drw_entities.h"
 #include <array>
 #include <memory>
 #include <utility>
@@ -20,15 +21,31 @@ public:
     DwgVerifiedLineLayerRead(DwgVerifiedLineLayerRead&&) = delete;
     DwgVerifiedLineLayerRead& operator=(DwgVerifiedLineLayerRead&&) = delete;
     struct BlockWitness {
-        bool present{false};
+        bool present{false}, generated{false};
         std::array<std::uint8_t, 10> controlBody{};
+        std::array<std::uint8_t, 14> generatedControlBody{};
         std::array<std::uint8_t, 49> recordBody{};
         DRW_DwgSourceFrame control{}, record{}, block{}, line{}, endBlock{};
         std::uint32_t paperRecord{0u};
     };
     const BlockWitness& blockWitness() const noexcept { return block_; }
+    const DRW_Line* lineSnapshot() const noexcept { return line_.get(); }
+    bool generatedLineProfile() const noexcept { return generatedLineProfile_; }
+    bool generatedBlockCandidate() const noexcept { return generatedBlockCandidate_; }
+    const std::vector<std::uint8_t>& lineBody() const noexcept { return lineBody_; }
+    std::uint32_t lineBodyBitSize() const noexcept { return lineBodyBitSize_; }
+    const DRW_DwgFramePublication& linePublication() const noexcept { return linePublication_; }
+    const DRW_DwgFrameCoverageEntry& lineSource() const noexcept { return lineSource_; }
+    const DRW_DwgFrameCoverageEntry& layerSource() const noexcept { return layerSource_; }
+    const DRW_DwgFrameCoverageEntry& layerControlSource() const noexcept { return layerControlSource_; }
 private:
     BlockWitness block_{};
+    std::unique_ptr<const DRW_Line> line_;
+    bool generatedLineProfile_{false}, generatedBlockCandidate_{false};
+    std::vector<std::uint8_t> lineBody_;
+    std::uint32_t lineBodyBitSize_{0};
+    DRW_DwgFramePublication linePublication_{};
+    DRW_DwgFrameCoverageEntry lineSource_{}, layerSource_{}, layerControlSource_{};
 };
 
 // Each ticket is constructed only by the DWG reader after its own completed

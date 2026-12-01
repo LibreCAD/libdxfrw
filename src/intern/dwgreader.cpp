@@ -8663,10 +8663,15 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     // Bounded optional source capture; it never changes parser acceptance.
     if (m_planarSourceSink && version == DRW::AC1024
         && descriptor.controlType == DRW::DwgBlockControlObjectType
-        && frame.body().size() == m_planarBlockControl.body.size()
-        && frame.bodyBitSize() == 46u && control.orderedHandleSlots.size() == 2u) {
+        && ((frame.body().size() == m_planarBlockControl.body.size() && frame.bodyBitSize() == 46u)
+            || (frame.body().size() == m_planarBlockControl.generatedBody.size() && frame.bodyBitSize() == 48u))
+        && control.orderedHandleSlots.size() == 2u) {
       m_planarBlockControl.source = sourceFrameId(object);
-      std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.body.begin());
+      m_planarBlockControl.generated = frame.body().size() == m_planarBlockControl.generatedBody.size();
+      if (m_planarBlockControl.generated)
+        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.generatedBody.begin());
+      else
+        std::copy(frame.body().begin(), frame.body().end(), m_planarBlockControl.body.begin());
       m_planarBlockControl.model = control.orderedHandleSlots[0];
       m_planarBlockControl.paper = control.orderedHandleSlots[1];
       m_planarBlockControl.present = true;
@@ -13334,6 +13339,16 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
           stagePlanarSource(obj, frame, e);
+          // Optional source evidence must never alter entity admission.
+          if (!m_planarSourceFailed && !m_planarSources.empty()
+              && m_planarSources.back().kind == DRW_DwgAc1024PlanarSource::Kind::Line
+              && m_planarSources.back().source.handle == obj.handle) {
+            try {
+              DRW_DwgFramePublication publication;
+              if (materializeCurrentFramePublication(publication))
+                m_planarSources.back().linePublication = std::move(publication);
+            } catch (...) { m_planarSourceFailed = true; }
+          }
           output.appendValue(e, &DRW_Interface::addLine);
         }
         break;
@@ -14948,6 +14963,19 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
               && lineRow->m_sourceMapOrdinal == item.source.ordinal
               && lineRow->m_sourceOffsetSpace == item.source.offsetSpace) {
             std::shared_ptr<DwgVerifiedLineLayerRead> read(new DwgVerifiedLineLayerRead);
+            read->line_ = std::make_unique<const DRW_Line>(*item.line);
+            // Reader-owned exact wire + typed publication match; size alone
+            // never grants the generated-source output capability.
+            read->generatedLineProfile_ = item.linePublication
+                && item.line->matchesAc1024PlanarDwgSourceExact(source, *item.linePublication);
+            if (read->generatedLineProfile_) {
+              read->lineBody_ = item.body;
+              read->lineBodyBitSize_ = item.bodyBitSize;
+              read->linePublication_ = *item.linePublication;
+            }
+            read->lineSource_ = *lineRow;
+            read->layerSource_ = *layerRow;
+            read->layerControlSource_ = *controlRow;
             // Enrich this same immutable reader identity only for the narrow
             // one-LINE model-space candidate. Every row is authenticated in
             // the reader's finalized ledger, never by adapter-supplied stamps.
@@ -14980,7 +15008,9 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
                   && controlFrame->m_sourceMapOrdinal == m_planarBlockControl.source.ordinal
                   && controlFrame->m_sourceOffsetSpace == m_planarBlockControl.source.offsetSpace) {
                 auto& witness = read->block_;
+                witness.generated = m_planarBlockControl.generated;
                 witness.controlBody = m_planarBlockControl.body;
+                witness.generatedControlBody = m_planarBlockControl.generatedBody;
                 std::copy(model->body.begin(), model->body.end(), witness.recordBody.begin());
                 witness.control = {controlFrame->m_handle, controlFrame->m_sourceOffset,
                     controlFrame->m_sourceMapOrdinal, controlFrame->m_sourceOffsetSpace, true};
@@ -14992,6 +15022,8 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
                 witness.present = true;
               }
             }
+            read->generatedBlockCandidate_ = read->generatedLineProfile_
+                && read->block_.present && read->block_.generated;
             const DwgVerifiedLineLayerTicket ticket(*lineRow, *layerRow, *controlRow,
                                                     std::move(read));
             verified->verifiedDwgLineLayer(ticket);

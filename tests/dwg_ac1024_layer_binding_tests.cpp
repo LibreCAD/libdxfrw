@@ -7,6 +7,7 @@
 #include "intern/dwgobjectframe.h"
 #include "intern/dwg_fixed_handles.h"
 #include "intern/dwg_xrecord_verified_source.h"
+#include "intern/dxf_raster_output.h"
 #include "intern/drw_textcodec.h"
 #include <algorithm>
 #include <array>
@@ -93,10 +94,57 @@ public:
     }
     static void changeLayerHandleSize(DRW_Line& line) { ++line.layerH.size; }
     static void changeLinetypeHandleCode(DRW_Line& line) { ++line.lTypeH.code; }
+    static void toggleWireField(DRW_Line& line, int field) {
+        switch (field) {
+        case 0: line.plotFlags ^= 1u; break;
+        case 1: line.materialFlag ^= 1u; break;
+        case 2: line.shadowFlag ^= 1u; break;
+        case 3: line.hasFullVisualStyle ^= 1u; break;
+        case 4: line.hasFaceVisualStyle ^= 1u; break;
+        case 5: line.hasEdgeVisualStyle ^= 1u; break;
+        case 6: line.nextEntLink ^= 1u; break;
+        case 7: line.prevEntLink ^= 1u; break;
+        case 8: line.ownerHandle = !line.ownerHandle; break;
+        case 9: line.layerH.size ^= 1u; break;
+        case 10: line.lTypeH.rawCode ^= 1u; break;
+        }
+    }
 };
 
 class DwgReadObservationTestAccess {
 public:
+    // Keep the same framed length and reseal the CRC of one generated LINE.
+    static bool changeGeneratedLineBit(dwgRW& facade, std::size_t bit) {
+        return changeGeneratedFrameBit(facade,dwgType::LINE,45u,31u,bit);
+    }
+    static bool changeGeneratedFrameBit(dwgRW& facade, int expectedType,
+                                        std::size_t expectedSize, std::uint32_t expectedBits,
+                                        std::size_t bit) {
+        auto* reader=dynamic_cast<dwgReader18*>(facade.reader.get());
+        if (!reader || !reader->objData || reader->uncompSize>INT32_MAX) return false;
+        dwgBuffer data(reader->objData.get(),reader->uncompSize);
+        for (const auto& object:reader->ObjectMap) {
+            DwgObjectFrame frame;
+            if (!frame.readAt(data,DRW::AC1024,object.second.loc) || frame.body().size()!=expectedSize
+                || frame.bodyBitSize()!=expectedBits) continue;
+            dwgBuffer type(frame.body().data(),frame.body().size());
+            if (type.getObjType(DRW::AC1024)!=expectedType || !type.isGood()) continue;
+            if (bit>=frame.body().size()*8u || !data.setPosition(object.second.loc)
+                || data.getModularShort()!=static_cast<std::int32_t>(frame.body().size())) return false;
+            (void)data.getUModularChar();
+            if (!data.isGood() || data.getBitPos()!=0) return false;
+            const auto body=data.getPosition(), end=body+frame.body().size();
+            if (end+2u>reader->uncompSize) return false;
+            reader->objData[body+bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+            const auto crc=data.crc8(0xC0C1,object.second.loc,static_cast<std::int32_t>(end));
+            reader->objData[end]=static_cast<std::uint8_t>(crc);
+            reader->objData[end+1u]=static_cast<std::uint8_t>(crc>>8u);
+            DwgObjectFrame check;
+            return check.readAt(data,DRW::AC1024,object.second.loc)
+                && check.body().size()==expectedSize && check.bodyBitSize()==expectedBits;
+        }
+        return false;
+    }
     // Mutate only the CRC-validated BLOCK body after TABLES has been read.
     // This supplies a deliberately different BLOCK name without a fixture.
     static bool changeModelBlockName(dwgRW& facade) {
@@ -319,6 +367,80 @@ public:
     static bool outputInspected(const dx_iface& iface) {
         return iface.m_ac1024DefaultLayersInspected;
     }
+    static DwgVerifiedLineLayerRead::BlockWitness* mutableWitness(dx_data& data) {
+        if (!data.m_ac1024LineLayerReadToken) return nullptr;
+        // The reader allocated a mutable object before publishing it as const;
+        // mutation is confined to this test and restored before retry.
+        return const_cast<DwgVerifiedLineLayerRead::BlockWitness*>(
+            &data.m_ac1024LineLayerReadToken->blockWitness());
+    }
+    static void setBlockWitnessRequired(dx_data& data, bool value) {
+        data.m_ac1024BlockWitnessRequired=value;
+    }
+    // Exercise the actual private staged LAYER inspector using malformed
+    // copies of its current TABLES view. The real destination is untouched
+    // when the inspector rejects; the writer is retried without this hook.
+    static bool installBoundProviderMutation(dx_iface& iface, int mode,
+                                             bool& inspected, bool& changed) {
+        if (!iface.dxfW || !iface.m_ac1024BoundLineRequired
+            || !iface.dxfW->m_dxfTablesWriteInspector) return false;
+        iface.dxfW->m_dxfTablesWriteInspector = [&iface,mode,&inspected,&changed](const auto& view) {
+            std::string bytes(view.bytes);
+            const auto profile=view.compatibilityProfile==dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+            dx_raster_output::Cursor cursor(bytes,view.binary,profile);
+            dx_raster_output::Token token;
+            std::size_t begin=std::string::npos, end=std::string::npos;
+            std::size_t typeAt=std::string::npos, nameAt=std::string::npos, handleAt=std::string::npos;
+            bool layer=false, selected=false;
+            while (!cursor.done()) {
+                const auto start=cursor.position();
+                if (!cursor.next(token)) return false;
+                if (token.code==0) {
+                    if (layer && selected) { end=start; break; }
+                    layer=token.text=="LAYER"; selected=false;
+                    if (layer) { begin=start; typeAt=static_cast<std::size_t>(token.text.data()-bytes.data()); handleAt=std::string::npos; }
+                } else if (layer && token.code==5 && token.text=="10") {
+                    handleAt=static_cast<std::size_t>(token.text.data()-bytes.data());
+                } else if (layer && token.code==2 && token.text=="0") {
+                    selected=true; nameAt=static_cast<std::size_t>(token.text.data()-bytes.data());
+                }
+            }
+            if (!selected || begin==std::string::npos || end==std::string::npos
+                || typeAt==std::string::npos || nameAt==std::string::npos || handleAt==std::string::npos || end<=begin) return false;
+            switch (mode) {
+            case 1: bytes.replace(typeAt,5u,"STYLE"); break; // wrong kind
+            case 2: bytes.insert(end,bytes.substr(begin,end-begin)); break; // duplicate
+            case 3: bytes.erase(begin,end-begin); break; // missing
+            case 4: bytes[nameAt]='X'; break; // renamed
+            case 5: bytes[handleAt+1u]='1'; break; // wrong target
+            default: return false;
+            }
+            // Keep the altered view structurally tokenizable so the target
+            // must reject the selected provider change itself.
+            if (!dx_raster_output::inspect(bytes,view.binary,
+                    [](std::string_view,std::uint32_t,std::string_view){return true;},profile)) return false;
+            changed=true;
+            // Exercise this target directly, rather than relying on a prior
+            // general table inspector to reject the manipulated bytes.
+            auto mutated=view; mutated.bytes=bytes; inspected=true;
+            return iface.inspectAc1024BoundLineLayer(mutated);
+        };
+        return true;
+    }
+    static bool boundLineRequired(const dx_iface& iface) { return iface.m_ac1024BoundLineRequired; }
+    static bool boundLineInspected(const dx_iface& iface) {
+        return iface.m_ac1024BoundLineRequired && iface.m_ac1024BoundLineLayerInspected
+            && iface.m_ac1024BoundLineEntitiesInspected && iface.m_ac1024BoundLineEmitted
+            && iface.m_ac1024BoundLayerEmitted;
+    }
+    static std::shared_ptr<const DwgVerifiedLineLayerRead> replaceLineToken(
+            dx_data& data, std::shared_ptr<const DwgVerifiedLineLayerRead> replacement) {
+        auto old=data.m_ac1024LineLayerReadToken;
+        data.m_ac1024LineLayerReadToken=std::move(replacement);
+        return old;
+    }
+
     static DRW_UnsupportedObject& materialFrame(dx_data& data) {
         return data.m_opaqueDwgSourceFrames.at({data.importGeneration, data.materials.front().handle});
     }
@@ -1219,9 +1341,20 @@ static bool checkOutput(const std::filesystem::path& input,
         || capturedHeader->ref != originalHeader.ref) return false;
     class Writer final : public dx_iface {
     public:
-        bool mutate = false, mutated = false;
+        bool mutate = false, mutated = false, mutateLine = false;
+        int providerMutation=0;
+        bool providerHookInstalled=false, providerInspected=false, providerChanged=false;
+        void writeHeader(DRW_Header& header) override {
+            if (providerMutation) providerHookInstalled=DxIfaceStandardDwgCaptureTestAccess::installBoundProviderMutation(
+                *this,providerMutation,providerInspected,providerChanged);
+            dx_iface::writeHeader(header);
+        }
         void writeObjects() override {
             dx_iface::writeObjects();
+            if (mutateLine && cData && cData->mBlock && !cData->mBlock->ent.empty()) {
+                auto* line=dynamic_cast<DRW_Line*>(cData->mBlock->ent.front());
+                if (line) { line->layer="wrong"; mutated=true; }
+            }
             if (mutate && cData != nullptr) {
                 DxIfaceStandardDwgCaptureTestAccess::materialFrame(*cData).m_rawBytes.front() ^= 0x80u;
                 mutated = true;
@@ -1230,7 +1363,7 @@ static bool checkOutput(const std::filesystem::path& input,
     } writer;
     const auto write = [&]() {
         return writer.fileExport(output.string(), DRW::AC1024, binary, &source,
-            true, true, dx_dxfSourceTextPolicy::Compatible,
+            false, true, dx_dxfSourceTextPolicy::Compatible,
             DRW::DxfTextWritePolicy::Compatible, dx_dxfProxyGraphicsPolicy::Compatible,
             dx_dwgReadCompletenessPolicy::Legacy);
     };
@@ -1294,7 +1427,9 @@ static bool checkOutput(const std::filesystem::path& input,
         }
         return true;
     };
-    if (!write() || !DxIfaceStandardDwgCaptureTestAccess::outputInspected(writer) || !verify()) {
+    if (!write() || !DxIfaceStandardDwgCaptureTestAccess::outputInspected(writer)
+        || (expectReactors && !DxIfaceStandardDwgCaptureTestAccess::boundLineInspected(writer))
+        || !verify()) {
         std::cerr << "AC1024 selected layer output failed\n"; return false;
     }
     const std::string sentinel = "keep AC1024 layer destination\n";
@@ -1304,6 +1439,87 @@ static bool checkOutput(const std::filesystem::path& input,
         std::ifstream f(output, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(f), {}) == sentinel;
     };
+    if (expectReactors) {
+        if (!source.mBlock || source.mBlock->ent.size()!=1u) return false;
+        auto* selected=dynamic_cast<DRW_Line*>(source.mBlock->ent.front());
+        if (!selected) return false;
+        auto* witness=DxIfaceStandardDwgCaptureTestAccess::mutableWitness(source);
+        if (!witness || !witness->present || !witness->generated) return false;
+        const auto savedWitness=*witness;
+        for (int mode=1; mode<=5; ++mode) {
+            writer.providerMutation=mode;
+            writer.providerHookInstalled=writer.providerInspected=writer.providerChanged=false;
+            if (!refuse() || !writer.providerHookInstalled || !writer.providerInspected
+                || !writer.providerChanged) {
+                std::cerr << "staged provider mutation not inspected, mode=" << mode << '\n';
+                return false;
+            }
+            writer.providerMutation=0;
+            if (!write() || !DxIfaceStandardDwgCaptureTestAccess::boundLineInspected(writer)
+                || !verify()) return false;
+        }
+        witness->present=false;
+        if (!refuse()) return false;
+        *witness=savedWitness;
+        DxIfaceStandardDwgCaptureTestAccess::setBlockWitnessRequired(source,false);
+        if (!refuse()) return false;
+        DxIfaceStandardDwgCaptureTestAccess::setBlockWitnessRequired(source,true);
+        ++witness->line.m_sourceOffset;
+        if (!refuse()) return false;
+        *witness=savedWitness;
+        ++witness->record.m_handle;
+        if (!refuse()) return false;
+        *witness=savedWitness;
+        ++witness->control.m_sourceMapOrdinal;
+        if (!refuse()) return false;
+        *witness=savedWitness;
+        // Role and target controls: mutate source evidence only after capture,
+        // then require the staged writer to refuse before publication.
+        for (const std::size_t bit : {64u,72u,80u,88u,96u,104u}) {
+            witness->generatedControlBody[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+            if (!refuse()) return false;
+            *witness=savedWitness;
+        }
+        for (const std::size_t bit : {298u,306u,314u,322u,330u,338u,346u,354u,362u,370u,378u}) {
+            witness->recordBody[bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+            if (!refuse()) return false;
+            *witness=savedWitness;
+        }
+        const auto originalAngle=selected->xAxisAngle;
+        selected->xAxisAngle=1.0;
+        if (!refuse()) return false;
+        selected->xAxisAngle=originalAngle;
+        const auto originalFlags=DrwEntityEncodeTestAccess::linetypeFlags(*selected);
+        DrwEntityEncodeTestAccess::setLinetypeFlags(*selected,static_cast<std::uint8_t>(originalFlags^1u));
+        if (!refuse()) return false;
+        DrwEntityEncodeTestAccess::setLinetypeFlags(*selected,originalFlags);
+        for (int field=0; field<=10; ++field) {
+            DrwEntityEncodeTestAccess::toggleWireField(*selected,field);
+            if (!refuse()) return false;
+            DrwEntityEncodeTestAccess::toggleWireField(*selected,field);
+        }
+        const auto name=selected->layer;
+        selected->layer="wrong";
+        if (!refuse()) return false;
+        selected->layer=name;
+        const auto saved=selected->basePoint.x;
+        selected->basePoint.x+=1.0;
+        if (!refuse()) return false;
+        selected->basePoint.x=saved;
+        writer.mutateLine=true; writer.mutated=false;
+        if (!refuse() || !writer.mutated) return false;
+        writer.mutateLine=false; selected->layer=name;
+        source.layers.push_back(source.layers.front());
+        if (!refuse()) return false;
+        source.layers.pop_back();
+        dx_iface otherReader; dx_data other;
+        if (!otherReader.fileImport(input.string(), &other, false)) return false;
+        const auto otherToken=DxIfaceStandardDwgCaptureTestAccess::blockToken(other);
+        const auto currentToken=DxIfaceStandardDwgCaptureTestAccess::replaceLineToken(source,otherToken);
+        if (!refuse()) return false;
+        DxIfaceStandardDwgCaptureTestAccess::replaceLineToken(source,currentToken);
+        if (!write() || !DxIfaceStandardDwgCaptureTestAccess::boundLineInspected(writer)) return false;
+    }
     auto& layer = source.layers.front();
     const auto savedPlot = layer.plotStyleHandle.ref;
     layer.plotStyleHandle.ref ^= 1u;
@@ -1375,8 +1591,159 @@ static bool checkOutput(const std::filesystem::path& input,
     writer.mutate = true;
     if (!refuse() || !writer.mutated) return false;
     raw = savedRaw; writer.mutate = false;
-    return write() && DxIfaceStandardDwgCaptureTestAccess::outputInspected(writer) && verify();
+    return write() && DxIfaceStandardDwgCaptureTestAccess::outputInspected(writer)
+        && (!expectReactors || DxIfaceStandardDwgCaptureTestAccess::boundLineInspected(writer)) && verify();
 }
+static bool checkMultiLineDefaultExport(const std::filesystem::path& input,
+                                        const std::filesystem::path& output, bool binary) {
+    dx_iface reader; dx_data source;
+    if (!reader.fileImport(input.string(),&source,false) || !source.mBlock || source.mBlock->ent.size()!=17u) return false;
+    dx_iface writer;
+    if (!writer.fileExport(output.string(),DRW::AC1024,binary,&source,false,true,
+            dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,
+            dx_dxfProxyGraphicsPolicy::Compatible,dx_dwgReadCompletenessPolicy::RequireComplete)
+        || DxIfaceStandardDwgCaptureTestAccess::boundLineRequired(writer)) return false;
+    dx_iface importer; dx_data actual;
+    return importer.fileImport(output.string(),&actual,false) && actual.mBlock && actual.mBlock->ent.size()==17u;
+}
+class GeneratedLineReaderCapture final : public LC3CompatCheck,
+        public DRW_DwgAc1024PlanarSourceHandler, public DwgVerifiedLineLayerSink {
+public:
+    dwgRW* facade{nullptr};
+    bool mutate{false}, mutationWorked{false}, complete{false}, qualifiedBlock{false};
+    DwgVerifiedLineLayerRead::BlockWitness witness;
+    std::optional<DRW_Block_Record> model;
+    DRW_DwgFramePublication blockControl;
+    mutable bool injectAllocation{false};
+    unsigned tickets{0u}; bool generated{false}; std::uint32_t control{0u};
+    void addHeader(const DRW_Header*) override {
+        if (mutate && facade) mutationWorked=DwgReadObservationTestAccess::changeGeneratedLineBit(*facade,39u);
+    }
+    void addBlockRecord(const DRW_Block_Record& value) override {
+        if (value.name=="*Model_Space") model=value;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& p) override {
+        if (p.m_encodedType==DRW::DwgLayerControlObjectType) control=p.m_handle;
+        if (p.m_encodedType==DRW::DwgBlockControlObjectType) blockControl=p;
+    }
+    bool wantsDwgAc1024PlanarSource() const override { return true; }
+    bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,std::uint32_t) const override {
+        return kind==DRW_DwgAc1024PlanarSource::Kind::Line;
+    }
+    void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource&) override {}
+    void endDwgAc1024PlanarSource(bool value) override { complete=value; }
+    std::uint32_t dwgLineLayerControl(std::uint32_t,std::uint32_t) const noexcept override {
+        if (injectAllocation) { injectAllocation=false; captureAllocationCountdown=0; }
+        return control;
+    }
+    void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) noexcept override {
+        ++tickets; generated=ticket.read() && ticket.read()->generatedLineProfile();
+        try {
+            if (ticket.read()) witness=ticket.read()->blockWitness();
+            qualifiedBlock=ticket.read() && model && ticket.read()->blockWitness().generated
+                && dwgNativeAc1024SelectedBlockBody(ticket.read()->blockWitness(),*model,blockControl);
+        } catch (...) { qualifiedBlock=false; }
+    }
+};
+
+// Mutate one source body bit in the uncompressed generated OBJECTS page,
+// reseal that frame and its enclosing page. Reject ambiguous matches; these
+// are source-file role controls rather than edits to the published witness.
+template <std::size_t N>
+static bool mutateGeneratedBlockSource(const std::vector<std::uint8_t>& original,
+        const std::array<std::uint8_t,N>& body, std::size_t bit,
+        std::vector<std::uint8_t>& output) {
+    if (bit>=N*8u) return false;
+    const auto hit=std::search(original.cbegin(),original.cend(),body.cbegin(),body.cend());
+    if (hit==original.cend() || std::search(std::next(hit),original.cend(),body.cbegin(),body.cend())!=original.cend()) return false;
+    const auto at=static_cast<std::size_t>(hit-original.cbegin());
+    dwgBuffer input(original.data(),original.size()); DwgObjectFrame frame;
+    bool found=false; std::size_t frameOffset=0u;
+    for (std::size_t prefix=2u; prefix<=10u; ++prefix) {
+        if (at>=prefix && frame.readAt(input,DRW::AC1024,at-prefix)
+            && frame.body().size()==N && std::equal(frame.body().begin(),frame.body().end(),body.begin())
+            && input.getPosition()==at+N+2u) {found=true;frameOffset=at-prefix;break;}
+    }
+    if (!found) return false;
+    const auto get32=[](const std::uint8_t* p){ return static_cast<std::uint32_t>(p[0])
+        | static_cast<std::uint32_t>(p[1])<<8u | static_cast<std::uint32_t>(p[2])<<16u
+        | static_cast<std::uint32_t>(p[3])<<24u;};
+    const auto put32=[](std::uint8_t* p,std::uint32_t n){for(unsigned i=0;i<4u;++i)p[i]=static_cast<std::uint8_t>(n>>(i*8u));};
+    std::size_t page=0u; std::vector<std::uint8_t> header(32u);
+    for (std::size_t p=0x100u;p+32u<=at;p+=0x20u) {
+        std::copy_n(original.data()+p,32u,header.data());dwgCompressor::decrypt18Hdr(header.data(),32u,p);
+        const auto size=get32(header.data()+8u);
+        if(get32(header.data())!=0x4163043bu || size!=get32(header.data()+12u)
+            || size>original.size()-(p+32u) || at<p+32u || at+N+2u>p+32u+size) continue;
+        const auto dataCrc=dwgUtil::checksum18(0u,original.data()+p+32u,size);
+        const auto headerCrc=get32(header.data()+24u);put32(header.data()+24u,0u);
+        if(dataCrc!=get32(header.data()+28u) || dwgUtil::checksum18(dataCrc,header.data(),32u)!=headerCrc) continue;
+        if(page) return false;
+        page=p;
+    }
+    if (!page) return false;
+    output=original; output[at+bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+    dwgBuffer changed(output.data(),output.size());
+    const auto crc=changed.crc8(0xC0C1,static_cast<std::int32_t>(frameOffset),static_cast<std::int32_t>(at+N));
+    output[at+N]=static_cast<std::uint8_t>(crc); output[at+N+1u]=static_cast<std::uint8_t>(crc>>8u);
+    std::copy_n(output.data()+page,32u,header.data());dwgCompressor::decrypt18Hdr(header.data(),32u,page);
+    const auto size=get32(header.data()+8u), pageCrc=dwgUtil::checksum18(0u,output.data()+page+32u,size);
+    put32(header.data()+28u,pageCrc);put32(header.data()+24u,0u);
+    put32(header.data()+24u,dwgUtil::checksum18(pageCrc,header.data(),32u));
+    dwgCompressor::decrypt18Hdr(header.data(),32u,page);std::copy(header.begin(),header.end(),output.begin()+static_cast<std::ptrdiff_t>(page));
+    dwgBuffer verified(output.data(),output.size());
+    return frame.readAt(verified,DRW::AC1024,frameOffset) && frame.body().size()==N;
+}
+
+static bool checkGeneratedLineCapabilityCollision(const std::filesystem::path& path) {
+    std::ifstream input(path,std::ios::binary);
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)),{});
+    if (bytes.empty()) return false;
+    dwgRW reader(path.string().c_str()); GeneratedLineReaderCapture sink; sink.facade=&reader;
+    if (!reader.readBuffer(bytes.data(),bytes.size(),&sink,false)
+        || !sink.complete || sink.tickets!=1u || !sink.generated) return false;
+    sink.mutate=true; sink.tickets=0u; sink.generated=false;
+    const bool read=reader.readBuffer(bytes.data(),bytes.size(),&sink,false);
+    if (!sink.mutationWorked || !read || !sink.complete || sink.tickets!=1u || sink.generated) {
+        std::cerr << "collision control: mutation=" << sink.mutationWorked << " read=" << read
+                  << " complete=" << sink.complete << " tickets=" << sink.tickets
+                  << " generated=" << sink.generated << '\n'; return false;
+    }
+    sink.mutate=false; sink.tickets=0u; sink.generated=false;
+    if (!reader.readBuffer(bytes.data(),bytes.size(),&sink,false)
+        || !sink.complete || sink.tickets!=1u || !sink.generated) return false;
+    sink.injectAllocation=true; captureAllocationFailed=false; sink.tickets=0u;
+    if (!reader.readBuffer(bytes.data(),bytes.size(),&sink,false)
+        || !captureAllocationFailed || sink.complete || sink.tickets!=0u) return false;
+    sink.tickets=0u; sink.generated=false; sink.qualifiedBlock=false;
+    if (!reader.readBuffer(bytes.data(),bytes.size(),&sink,false)
+        || !sink.complete || sink.tickets!=1u || !sink.generated || !sink.qualifiedBlock) return false;
+    // Independently alter each selected role/target in the source file and
+    // repair frame/page checksums; the positive bytes are retried each time.
+    const auto witness=sink.witness;
+    for (const int kind : {1,2}) {
+        const std::vector<std::size_t> bits=kind==1
+            ? std::vector<std::size_t>{64u,72u,80u,88u,96u,104u}
+            : std::vector<std::size_t>{298u,306u,314u,322u,330u,338u,346u,354u,362u,370u,378u};
+        for (const auto bit : bits) {
+            std::vector<std::uint8_t> damaged;
+            const bool changed=kind==1
+                ? mutateGeneratedBlockSource(bytes,witness.generatedControlBody,bit,damaged)
+                : mutateGeneratedBlockSource(bytes,witness.recordBody,bit,damaged);
+            if (!changed) { std::cerr << "source mutation failed kind=" << kind << " bit=" << bit << '\n'; return false; }
+            sink.model.reset(); sink.blockControl={}; sink.tickets=0u; sink.qualifiedBlock=false;
+            (void)reader.readBuffer(damaged.data(),damaged.size(),&sink,false);
+            if (sink.qualifiedBlock) { std::cerr << "source mutation qualified kind=" << kind << " bit=" << bit << '\n'; return false; }
+            sink.model.reset(); sink.blockControl={}; sink.tickets=0u; sink.generated=false; sink.qualifiedBlock=false;
+            if (!reader.readBuffer(bytes.data(),bytes.size(),&sink,false)
+                || !sink.complete || sink.tickets!=1u || !sink.generated || !sink.qualifiedBlock) {
+                std::cerr << "source retry failed kind=" << kind << " bit=" << bit << '\n'; return false;
+            }
+        }
+    }
+    return true;
+}
+
 class PlanarCapture final : public LC3CompatCheck,
                             public DRW_DwgAc1024PlanarSourceHandler {
 public:
@@ -2260,12 +2627,16 @@ int main(int argc, char** argv) {
         || !reactorAuthor.lineLinetypeUnchanged
         || !checkFile(reactorPath, true) || !checkOutput(reactorPath, asciiPath, false, 1u, true)
         || !checkOutput(reactorPath, binaryPath, true, 1u, true)
-        || !checkPlanarCapture(reactorPath) || !checkLtypeControlCapture(reactorPath)
+        || !checkPlanarCapture(reactorPath) || !checkGeneratedLineCapabilityCollision(reactorPath) || !checkLtypeControlCapture(reactorPath)
         || !checkPublicPhysicalSourceConsumer(reactorPath.string().c_str())) return 1;
     if (keep && !std::filesystem::copy_file(reactorPath, scratch / "selected-block-record.dwg", error)) return 1;
     reactorAuthor.lineCount = 17;
     if (!reactorWriter.write(&reactorAuthor, DRW::AC1024, false)
         || !checkPlanarQuota(reactorPath)) return 1;
+    const auto multiAscii=scratch/"multi-ascii.dxf", multiBinary=scratch/"multi-binary.dxf";
+    if (!checkMultiLineDefaultExport(reactorPath,multiAscii,false)
+        || !checkMultiLineDefaultExport(reactorPath,multiBinary,true)) return 1;
+    if (!keep) { std::filesystem::remove(multiAscii,error); std::filesystem::remove(multiBinary,error); }
     if (keep) std::cout << "AC1024_OUTPUT " << scratch.string() << '\n';
     return 0;
 }
