@@ -1,0 +1,170 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "c0-mline-dwg-style-handle-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "bd4c12ffce4ed3138c52b0962c52a75ae5c289c9",
+  "scope": "Generated whole-DWG MLINE style-handle framing, typed and raw delivery, and strict or partial DXF output.",
+  "supportClaimEffect": "None.",
+  "scratch": "/private/tmp/libdxfrw-mline-style-handle.MLPJaw",
+  "sourceReference": "Local ODA Open Design Specification for .dwg files v5.4.1, sections 2.13 and 20.4.50. The latter assigns the MLINESTYLE edge a hard-pointer handle.",
+  "provenance": {
+    "method": "Archive the exact tracked commit into scratch. Author complete files with dwgRW, a fixed MLINE on layer 0, its style object under ACAD_MLINESTYLE, and a following LINE. A fixture-only MLINE encoder subclass changes only the final style handle after the regular entity encode and lets the DWG writer assemble valid object and container framing.",
+    "identities": {
+      "mline": "C100",
+      "followingLine": "C101",
+      "style": "1234",
+      "styleDictionary": "1235"
+    },
+    "dwgVersions": [
+      "AC1018",
+      "AC1024"
+    ],
+    "styleFields": [
+      {
+        "case": "correctedHardPointer",
+        "hex": "52 12 34",
+        "identity": "0x1234"
+      },
+      {
+        "case": "wrongRole",
+        "hex": "42 12 34",
+        "identity": "0x1234"
+      },
+      {
+        "case": "unrepresentableHardPointer",
+        "hex": "55 01 00 00 12 34",
+        "identity": "0x100001234"
+      },
+      {
+        "case": "truncatedToken",
+        "hex": "52 12",
+        "comment": "One payload byte for a header declaring two."
+      },
+      {
+        "case": "absentField",
+        "hex": "",
+        "comment": "The complete object has no explicit style token."
+      }
+    ],
+    "finalCtestFixtures": "The final test generates and removes its own temporary fixtures. The hashed diagnostic DWGs record the earlier standalone runs.",
+    "savedDiagnosticDwgSha256": {
+      "unmodifiedBaseline": {
+        "baseline-fixtures/v14-style0.dwg": "21d35551258e5c94e209e120c08b9fce9a928e1edbdfc99d4d7f76ff7ceef442",
+        "baseline-fixtures/v14-style1.dwg": "0a3b2697ff6c064ea16f886abb4d2479f92a30f4c41ddbd0289a7f5fab1d9d98",
+        "baseline-fixtures/v14-style2.dwg": "27cb5d32d61c4690c0d5546fe34d927a5c330186fac6814709851a7bfcdffcc6",
+        "baseline-fixtures/v16-style0.dwg": "61f21816564cdadcd55c5f5852328dc99532f98a01b390f9d67aec679d1a823d",
+        "baseline-fixtures/v16-style1.dwg": "ddd62c15b082bf25e95155ca0db556dad27709a9879fac4213c69ceea75d9cb0",
+        "baseline-fixtures/v16-style2.dwg": "5285c32b7ef3e7b5006908cb02552fdbef00608fd7c8e6ec3eb5560893e55406"
+      },
+      "prototypeStandardStyleDiagnostics": {
+        "prototype-standard-fixtures/v14-style0.dwg": "e4621eb81a3f4e34a4c13257959866361a47bf1221ebfe435f5589ddc2d2a113",
+        "prototype-standard-fixtures/v14-style1.dwg": "cffbc85d8fe4988a2154d055d9c6f9ae3e0c109f13fa3cef3afc0cabb8d45664",
+        "prototype-standard-fixtures/v14-style2.dwg": "ca016414adc7e39f9ff3430044ac5c8ef040e2d959a6479fc6566c3178207904",
+        "prototype-standard-fixtures/v16-style0.dwg": "6b4bdbee3ac6ae0f0e4ba979830641024df62b18fa217b21358eeea29b228ed3",
+        "prototype-standard-fixtures/v16-style1.dwg": "1781b8ac5b1b860aea1d0ea194d2e91642fe97dd9f8843a712840e4c73e34084",
+        "prototype-standard-fixtures/v16-style2.dwg": "d627a6c2789f3b199d67f769a26e7062f5692bf591f0a6f07ee09989e0638915"
+      },
+      "prototypeTruncatedAndAbsentDiagnostics": {
+        "prototype-truncated-fixtures/v14-style3.dwg": "1df8b9598c25a4a3251380123d026c2142ceb0a1c00c208a6e91b91b4274ced7",
+        "prototype-truncated-fixtures/v14-style4.dwg": "5607cb441ea382dd34b1d23a0396d73faa99857f38061f53fdf105b8209b8179",
+        "prototype-truncated-fixtures/v16-style3.dwg": "1c6f154c1667f81d41e93db39c31c42c275c5746e5999c95db6b93856213efa1",
+        "prototype-truncated-fixtures/v16-style4.dwg": "d313004a4386efc083087769ebf7de395db10061ae191b331960b67f9befe223"
+      }
+    }
+  },
+  "patches": {
+    "prototypeProduction": {
+      "path": "/private/tmp/mline-prototype-bd4.patch",
+      "sha256": "7d281ccab4c35eddb24336b81fd23a19c866780f5b65d1de26cecb7324e817ea",
+      "bytes": 4357
+    },
+    "regressionTest": {
+      "path": "mline-style-handle-regression.patch",
+      "sha256": "003331af15d9cba19e9402741521fbc2172b42a8b03871c0906640fb039ad902",
+      "bytes": 17778
+    },
+    "fileSha256": {
+      "src/drw_entities.cpp": {
+        "baselineSha256": "e93c0e92d478a835ba022e9ce61e60be2b617df7ba55121582e2d757acdba968",
+        "candidateSha256": "625b9a774686cd21f3ea0eb1e55d99bf93cff571561d86c509abc4ebb837a6c1"
+      },
+      "src/drw_entities.h": {
+        "baselineSha256": "8592837efc074a0853463eb8091455e70a3f3161e871d9e0ab591d97cc582d5e",
+        "candidateSha256": "195b5f5a43295ffdb144a7d63268dd2f022375280adb2ed8ce994ca0f1f89117"
+      },
+      "src/intern/dwgreader.cpp": {
+        "baselineSha256": "d3f866071817f82d4cb152ed05b12b30a0a59d4b0c36705a1b051d410bbe733c",
+        "candidateSha256": "2e4b8dc606e6ee21ac5eceb15dbca8d56a6aee01c9fc1ae11abf247c588141fe"
+      },
+      "src/intern/dwgreader.h": {
+        "baselineSha256": "d4dd3049ababc61991b04a18e8b3f92a12b78e61311f4be0b4e9688ce0f28d99",
+        "candidateSha256": "14f452b50ff307df2d5b92ef4f185a36ff503369f8aa59ab63de237131e89c02"
+      },
+      "CMakeLists.txt": {
+        "baselineSha256": "def51055a8d37fd715135aee64d81a00df5072b9301203c7fec6d2f9f26c1ba7",
+        "candidateSha256": "79290085b8bafa091b5a342e737dc1ee4426fdcdd2799be8e939b7c6de572d64"
+      },
+      "tests/dwg_local_roundtrip_tests.cpp": {
+        "baselineSha256": "63953ce92378958474a13b08306ddd7dfbc5c5dd57589557c628caad08c9995e",
+        "candidateSha256": "6c6c4671f03c76f587165c84c5ae0d6b5c8edb687f05394bd4f34cf4e2e23e2b"
+      }
+    }
+  },
+  "commands": {
+    "archive": "git archive bd4c12ffce4ed3138c52b0962c52a75ae5c289c9 | tar -x -C src",
+    "configure": "cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O0 -DNDEBUG' -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "baselineBuild": "cmake --build build --parallel 5 --target libdxfrw_dwg_local_roundtrip",
+    "baselineCompile": "/usr/bin/c++ -std=c++17 -Wall -Wextra -Werror -DNDEBUG -Isrc -Isrc/src -Isrc/dwg2dxf probe.cpp build/CMakeFiles/libdxfrw_root_test_adapter.dir/dwg2dxf/dx_iface.cpp.o -Lbuild -ldxfrw -Wl,-rpath,\"$PWD/build\" -o probe",
+    "baselineRun": "./probe baseline-fixtures diagnostic",
+    "productionPatch": "git -C src apply /private/tmp/mline-prototype-bd4.patch",
+    "candidateBuild": "cmake --build build --parallel 4 --target libdxfrw_dwg_local_roundtrip",
+    "candidateCtest": "ctest --test-dir build -V -R '^libdxfrw_dwg_mline_style_handle_wire$'",
+    "compiler": "AppleClang 21.0.0.21000334"
+  },
+  "baseline": {
+    "scope": "Standalone diagnostic on unmodified production code, using the generated WIRE_STYLE object. The final CTest uses a STANDARD style for its strict positive retry.",
+    "result": "Both adverse tokens yielded a typed MLINE whose style handle was 0x1234 in both DWG versions. Each delivered the later LINE, produced no raw MLINE callback, and counted zero incomplete entities. Partial DXF output reopened both entities in both encodings. The diagnostic's strict attempts reached independent opaque-output qualification refusals.",
+    "source": {
+      "path": "probe.cpp",
+      "sha256": "67971bec296dd81c614e19225c3e73051d57a84b4b6e8a300824adacab5be815",
+      "bytes": 10964
+    },
+    "log": {
+      "path": "baseline-probe.log",
+      "sha256": "9cde831f04ef61dfd815728f5b9b1c82d91c8992de773bb1af675c2b9f8eaa4f",
+      "bytes": 8388
+    }
+  },
+  "candidate": {
+    "completeUnqualified": "Four raw-only MLINE publications with exact input tail bytes, one incomplete-entity observation per input, and a following LINE.",
+    "structurallyIncompleteToken": "Two inputs with one failed MLINE frame and one incomplete-entity observation each. Neither produced a typed or raw MLINE callback or a MLINE publication. The following LINE was delivered.",
+    "absentStyleField": "Both inputs preserve historical typed delivery with style handle zero and no incomplete-entity observation. These inputs cover reader behavior only.",
+    "output": "Twelve strict preflight refusals preserved a seeded destination. Sixteen partial ASCII/Binary DXF outputs reopened. The adverse inputs reopened with only the following LINE, and the corrected inputs reopened with the MLINE and LINE. Corrected AC1024 also reopened both entities through strict output in each encoding.",
+    "ctest": {
+      "pass": 1,
+      "fail": 0,
+      "elapsedSeconds": 0.78,
+      "sourceInputs": 10
+    },
+    "log": {
+      "path": "regression-final-prototype.log",
+      "sha256": "abcef823184bf428fa765ff939e02065859430a8ce2b0e075ae572c5f6d56547",
+      "bytes": 15550
+    },
+    "rawAndDetachedOffsets": {
+      "path": "prototype-offsets.log",
+      "sha256": "568b02d281437857bf3de21a9aca20436e89030962572302f2dc607db3e4d03f",
+      "bytes": 13820
+    },
+    "truncatedAndAbsentLog": {
+      "path": "prototype-truncated.log",
+      "sha256": "7d0c5fc74cf7345501e7b4624fcbcb13ead1cf88cbb8dd5ff9e2c17a9fb51080",
+      "bytes": 8536
+    }
+  },
+  "limits": [
+    "The test uses locally generated CAD-format inputs and library readback. It supplies neither independent producer or consumer evidence nor a general MLINE support claim.",
+    "Strict success was exercised for corrected AC1024 only. The AC1018 fixture has independent legacy opaque-output qualification limits, with corrected retry verified through partial output.",
+    "The final candidate pass uses the saved prototype patch. The baseline result is the separately captured unmodified standalone diagnostic, with no rerun of the final CTest on that baseline."
+  ]
+}

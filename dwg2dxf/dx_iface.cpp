@@ -47286,7 +47286,17 @@ bool dx_iface::prepareDxfHeaderMaterial(DRW::Version targetVersion) noexcept {
         ||!cData->headerC.getDxfMaterialReferenceHandle(state.target,state.present))return false;
     state.owner=cData;state.generation=cData->importGeneration;
     state.format=cData->sourceFormat;state.version=cData->sourceVersion;
-    if (usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()) {
+    // The independently qualified mechanical graph already publishes all
+    // three default MATERIAL providers. Its nondefault current choice still
+    // needs the same staged HEADER and provider-identity checks.
+    const bool mechanicalCurrentMaterial = targetVersion == DRW::AC1024
+        && state.format == dx_source_format::DWG && state.version == DRW::AC1024
+        && cData->m_ac1024HeaderMaterialSource
+        && cData->m_ac1024HeaderMaterialSource->ref != 0x96u
+        && hasStrictDxfExportLease(cData)
+        && hasQualifiedAc1024MechanicalGlobalTileSources(*cData);
+    if (usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()
+        || mechanicalCurrentMaterial) {
         if (state.present || !(usesAc1027DefaultLayerProfile()
                 ? validateAc1027HeaderMaterial(state.target)
                 : validateAc1024HeaderMaterial(state.target))) return false;
@@ -47318,7 +47328,7 @@ bool dx_iface::hasUnchangedDxfHeaderMaterial() const noexcept {
         return cData==state.owner && cData->importGeneration==state.generation
             && validateAc1027HeaderMaterial(target) && target==state.target && state.present;
     if (state.format == dx_source_format::DWG && state.version == DRW::AC1024
-        && usesAc1024DefaultLayersProfile())
+        && state.active && state.present && state.target != 0u)
         return cData==state.owner && cData->importGeneration==state.generation
             && validateAc1024HeaderMaterial(target) && target==state.target && state.present;
     return cData==state.owner&&cData->importGeneration==state.generation
@@ -98259,12 +98269,15 @@ bool dx_iface::validateAc1027HeaderMaterial(std::uint32_t& target) const noexcep
 
 bool dx_iface::validateAc1024HeaderMaterial(std::uint32_t& target) const noexcept {
     target = 0u;
-    if (!usesAc1024DefaultLayersProfile() || !cData || cData->m_ac1024HeaderMaterialDuplicate
+    if (!cData || cData->m_ac1024HeaderMaterialDuplicate
         || cData->m_ac1024HeaderMaterialGeneration != cData->importGeneration
         || !cData->m_ac1024HeaderMaterialSource || !cData->m_ac1024HeaderMaterialBaseline
-        || !hasCompleteAc1024DefaultMaterialSourceEvidence(*cData)
-        || !hasUnchangedExtensionMaterialSources()
-        || !hasUnchangedDwgDictionaryDefaultOutputSources()) return false;
+        || !hasUnchangedExtensionMaterialSources()) return false;
+    if (usesAc1024DefaultLayersProfile()) {
+        if (!hasCompleteAc1024DefaultMaterialSourceEvidence(*cData)
+            || !hasUnchangedDwgDictionaryDefaultOutputSources()) return false;
+    } else if (!hasStrictDxfExportLease(cData)
+               || !hasQualifiedAc1024MechanicalGlobalTileSources(*cData)) return false;
     const auto& source = *cData->m_ac1024HeaderMaterialSource;
     const auto& baseline = *cData->m_ac1024HeaderMaterialBaseline;
     if (source.code != baseline.code || source.rawCode != baseline.rawCode

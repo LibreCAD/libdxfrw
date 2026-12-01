@@ -1,0 +1,165 @@
+{
+  "date": "2026-12-01",
+  "plan": "C3.1",
+  "baseCommit": "bd4c12ffce4ed3138c52b0962c52a75ae5c289c9",
+  "supportClaimEffect": "none",
+  "patch": {
+    "path": "c3-mechanical-header-material.patch",
+    "sha256": "697a758ab4cebef12a2205add8caa3e3fd65a91344292c8d04fdb03484d1e9f7"
+  },
+  "source": {
+    "sample": "Autodesk-hosted mechanical_example-imperial.dwg, AC1024.",
+    "url": "https://download.autodesk.com/us/samplefiles/acad/mechanical_example-imperial.dwg",
+    "sha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+    "secondary": "GNU LibreDWG test/test-data/2010/Line.dwg at checkout 6d6a33987a1a97095b069c799c3d8a793320f812. Original producer build is unverified.",
+    "screen": {
+      "path": "screen.json",
+      "sha256": "3f9ed532db4f0adcb585cb039128edc80ae056e2acf26d4c35c543b9f42a5e19"
+    },
+    "physicalWire": {
+      "path": "independent-wire.json",
+      "sha256": "8e0767c4e4e36e2f308f5b45799bb488229c338de81f8ec18d0876a5f8262b7a"
+    },
+    "walk": {
+      "path": "walk-source.py",
+      "sha256": "d645b19c8300a2a923564e02ae6e711416f58d1bac1bf4420c49c625f9032420"
+    },
+    "probe": {
+      "path": "source-probe.cpp",
+      "sha256": "3614508f30a92ec74707f2b7d3dd30dc670c8699845ca159bf0b7ba505caddd5"
+    },
+    "probeRuns": [
+      {
+        "path": "mechanical-probe.log",
+        "sha256": "6871048828fbf1c6f8c4295e45b038cf11b33764217c9fef5c2fe3eda212adb3"
+      },
+      {
+        "path": "independent-line-probe.log",
+        "sha256": "2d249ee0b298a7f839ec419a01b311cf2a1e4f3d21752345c63accf85d0c98bd"
+      }
+    ],
+    "method": "GNU LibreDWG 0.14 role census and offsets, separate realDragonium/dwg-verifier 5a7dc5c6790cd8fece1494c710585019a253dbba page extraction, ODA v5.4.1 sections 20.2 and 20.4.21, independent bounded bit walk and CRC. Physical bytes equal the codec's borrowed source captures.",
+    "limits": "Mechanical 0x357 body 38 bytes, handle bits 31, CRC D24B. Corpus 0x1CA body 45 bytes, handle bits 23, CRC 8035. Both use two-byte self identities, implicit BYLAYER, missing xdictionary and seven trailing one bits. Both still refuse the exact generated LINE source predicate."
+  },
+  "header": {
+    "default": "Source 5.1.96 resolves to ByLayer. Autodesk documents ByLayer as the initial value. Omission alone does not establish a semantic defect. Original ByLayer outputs remain byte-identical.",
+    "defaultAuthority": "https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-Core/files/GUID-28B84E0C-4C55-442B-A09C-7B71682481F3.htm",
+    "mutation": "From the source checksum above, replace the current material handle at decompressed HEADER bit 6232. Reseal HEADER CRC and page checksums and run the independent whole-container structural checker. Three complete LibreDWG parsed derivatives differ solely at HEADER.CMATERIAL.",
+    "controls": [
+      {
+        "path": "mechanical-current-global.dwg",
+        "sha256": "9e4c05e2100dbd47e1b6ac224f689f8e707a934316b9dd9dcd3c252dd6073b29"
+      },
+      {
+        "path": "mechanical-current-byblock.dwg",
+        "sha256": "4a1074be3cfdef5af0012695c41e20608955498940223f3dfbe69237ad9b7646"
+      },
+      {
+        "path": "mechanical-current-wrong-kind.dwg",
+        "sha256": "9defcc8990fc6aefb1437311ad14f93ef992a6526476492d9fd6f93ac7cdf272"
+      }
+    ],
+    "author": {
+      "path": "current-material-mutation.py",
+      "sha256": "1d3cad2655bb90d05f0f2244f5a57747fbbb6ff4a9a79744e818b8be4adddf34"
+    },
+    "baseline": "Candidate source observer reports 5.1.98 Global. Baseline strict ASCII and Binary overwrite the destination with byte-identical copies of the ByLayer outputs, with $CMATERIAL omitted.",
+    "candidate": "The qualified mechanical graph provides the original HEADER source target and verifies its staged output plus emitted MATERIAL identity and dictionary ownership. Global 0x98 and ByBlock 0x97 are emitted. Wrong-kind LTYPE 0x15 refuses."
+  },
+  "verification": {
+    "build": "Apple Clang 21.0.0 arm64, shared Ninja Release -O0 -DNDEBUG with -Wall -Wextra -pedantic -Werror and LIBDXFRW_DEDUP_TEST_ADAPTER=ON.",
+    "ctest": {
+      "path": "candidate-ctest.log",
+      "sha256": "ffe5e1c57c3d482f19d0a59109165c6fe99e2103c4c1e8849d33788fa137ce30"
+    },
+    "testsPassed": [
+      "libdxfrw_dwg_ac1024_layer_source_binding",
+      "libdxfrw_dxf_sparse_material_raw",
+      "libdxfrw_dxf_staged_image_reference",
+      "libdxfrw_dxf_compact_material_graph"
+    ],
+    "matrix": {
+      "path": "candidate-matrix.json",
+      "sha256": "7ff860b635498cb3358a9184c792cb9b6e9e6c330c754bba3c5ecbfffc768448"
+    },
+    "sameAdapter": {
+      "path": "header-material-retry.log",
+      "sha256": "ab19b4a972ede5e1d7673350d0959859fa72a15a38a290f3ac09325ca7ea0dd6"
+    },
+    "sameAdapterSource": {
+      "path": "header-material-retry.cpp",
+      "sha256": "48f465c1f988dcb0d220dc37df704061da98fd89de006015eb4ae71e5fc4b1e4"
+    },
+    "sameAdapterScope": "Wrong kind preserves the existing destination, then the same dx_iface imports the corrected input and successfully replaces the same destination in both encodings.",
+    "reader": "ezdxf 1.4.5 and its raw tag loaders.",
+    "readback": {
+      "path": "independent-readback.json",
+      "sha256": "a9a40c74d4551378d3ee87f5675f54a0aa570e6dae40eb0c2350a7b392d9b1af"
+    },
+    "readbackSource": {
+      "path": "read-results.py",
+      "sha256": "9e331445326d689c9e2ddc7063e3d0ce8c2de79cb6b914c6376ff6a57813df45"
+    },
+    "result": "Eight outputs preserve exact independently walked LINE coordinates and the model-space owner, selected material dictionary links and reactors, Global extension and four TILE XRECORD links, and the expected physical HEADER presence and targets. Zero audit errors or fixes.",
+    "applyCheck": "git apply --check --index --whitespace=error passed on exact base."
+  },
+  "limits": [
+    "Both encodings omit physical Center LAYER group 347. The source points to Global, which ezdxf models as the default. Physical LAYER transport stays open.",
+    "This patch covers strict same-version output for the qualified AC1024 mechanical graph. Other profiles, native AutoCAD/LibreCAD reopen, exact LINE expansion and whole-file support qualification remain open.",
+    "Original independent DWG source is distinguished from the checksum-valid Global, ByBlock and wrong-kind derivatives. No source drawing, binary, or fixture enters the repository."
+  ],
+  "reproducibleRegression": {
+    "patch": {
+      "path": "c3-mechanical-header-material-regression.patch",
+      "sha256": "7c6ac1a22998df6026f6f8d5ed5c3efa77a1e264b831bc175012161db64963ff"
+    },
+    "changedFiles": [
+      "tools/research/mutate_ac1024_header_suffix_traced.py",
+      "tests/dwg_ac1024_layer_binding_tests.cpp"
+    ],
+    "build": "cmake --build <candidate-build> --target libdxfrw_dwg_ac1024_layer_binding_tests",
+    "command": "python3 tools/research/mutate_ac1024_header_suffix_traced.py mechanical-current-material <local-mechanical-dwg> --verifier <local-pinned-dwg-verifier> --dwgread <dwgread> --adapter-test <candidate-build>/tests/libdxfrw_dwg_ac1024_layer_binding_tests [--baseline-cli <pre-fix-build>/dwg2dxf/dwg2dxf] [--artifacts <new-scratch-directory>]",
+    "requires": "Enable LIBDXFRW_BUILD_TESTS when configuring the candidate. Use a separately installed ezdxf and LibreDWG. The run used ezdxf 1.4.5, LibreDWG 0.14 and pre-fix commit bd4c12ffce4ed3138c52b0962c52a75ae5c289c9.",
+    "sourceSha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+    "fixtureScope": "The caller supplies the exact-hash independent AC1024 drawing and local decoder. The command checks the hash, performs no retrieval, and generates scratch-only derivatives. An ordinary CTest run requires no external drawing. Neither manifests nor repository fixture inventory changes. Native reopen and whole-file qualification stay open.",
+    "positiveAndRefusal": "Both encodings reproduced the old Global loss, retained the intended physical original/default omission, emitted the corrected Global and ByBlock references, rejected the wrong-kind LTYPE without replacing the destination, and wrote the corrected Global on the same adapter. ezdxf independently read eight outputs.",
+    "historicalSuffixControls": {
+      "receipt": "docs/research/p6-ac1024-header-suffix-oda-audited-mutation-2026-11-29.json",
+      "originalSha256": "3e2732452a4b669c5b3dce4d145e5249a73548400d80ded8bd8d0a1e98632ff2",
+      "decoded": {
+        "path": "legacy-regression/decoded.bin",
+        "sha256": "07942fac3769fa24fc9e3c4c391fd76d46587c854f7c0c42cf3c754849d45004"
+      },
+      "zeroDerivative": {
+        "path": "legacy-regression/zero.dwg",
+        "sha256": "03b0c02a138937153e6986a1f5b3666b9279bbb44e74ce4767704d4c2d148b72"
+      },
+      "xorDerivative": {
+        "path": "legacy-regression/xor.dwg",
+        "sha256": "f980f79b14c661460279b7f2bf27685bd0822a3fe3f20b8678f5e5696ca34749"
+      },
+      "result": "The historical CLI runs both variants and produces the exact recorded output hashes, applying 739 bytes through 735 literal origins."
+    },
+    "wrongHashRefusal": {
+      "path": "wrong-hash-regression.log",
+      "sha256": "45c4208ac91d7e523d20618054e2dfdad67a7b60da0f72acfa298ee9457e37de"
+    },
+    "run": {
+      "path": "regression-final-run.log",
+      "sha256": "9867751a2a52f5684334a0ea8e6de0372196301b6db3da5f74c7222ee1148ff2"
+    },
+    "report": {
+      "path": "regression-final-report.json",
+      "sha256": "b6ee77a079f206e0018eda498a0bbd3a8e55673f09f0068b3044d7176b61013a"
+    },
+    "ctest": {
+      "path": "regression-ctest.log",
+      "sha256": "7bef7edb18df807147688a392fd86dd44edeec9c6de96852d377e1011fd82e87"
+    },
+    "baselineCli": {
+      "path": "baseline-build/dwg2dxf/dwg2dxf",
+      "sha256": "eb1bd82695d9cf99c06ad2911c41490d4f47803b62f3d4709d3a4598f80fed8d"
+    },
+    "applyCheck": "The production and regression patches pass a concurrent git apply --check --whitespace=error on exact bd4c12ffc."
+  }
+}

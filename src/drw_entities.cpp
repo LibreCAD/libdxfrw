@@ -19044,6 +19044,21 @@ void DRW_MLine::resetDwgState() {
 }
 
 bool DRW_MLine::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    bool rawOnly = false;
+    if (!parseDwgForReader(version, buf, bs, rawOnly))
+        return false;
+    if (rawOnly) {
+        if (buf != nullptr)
+            buf->invalidate();
+        resetDwgState();
+        return false;
+    }
+    return true;
+}
+
+bool DRW_MLine::parseDwgForReader(DRW::Version version, dwgBuffer *buf,
+                                  std::uint32_t bs, bool &rawOnly){
+    rawOnly = false;
     resetDwgState();
     dwgBuffer *sourceBuf = buf;
     auto fail = [this, sourceBuf]() {
@@ -19199,12 +19214,20 @@ bool DRW_MLine::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     if (version > DRW::AC1014
         && proxyEntityHasBits(handleProbe, handleEndBit, 8)) {
         dwgHandle styleH;
-        if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, true,
+        if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, false,
                                   styleH))
             return fail();
         if (!handleProbe.isGood())
             return fail();
-        parsedStyleHandle = styleH.ref;
+        // ODA §§2.13 and 20.4.50 assign this edge a hard-pointer role.
+        // Keep a complete frame raw when the wire identity cannot be
+        // represented or is not a hard pointer, instead of publishing a
+        // narrowed or relabelled MLINESTYLE target.
+        const bool canonicalNull = styleH.rawCode == 0u && styleH.size == 0u;
+        rawOnly = styleH.ref64 > (std::numeric_limits<std::uint32_t>::max)()
+            || (!canonicalNull && styleH.rawCode != DRW::DwgHardPointer);
+        if (!rawOnly)
+            parsedStyleHandle = styleH.ref;
         DRW_DBG(" MLINE style handle: ");
         DRW_DBGHL(styleH.code, styleH.size, styleH.ref); DRW_DBG("\n");
     }

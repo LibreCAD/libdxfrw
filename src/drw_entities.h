@@ -2629,6 +2629,8 @@ public:
 protected:
     void resetDwgState();
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
+    bool parseDwgForReader(DRW::Version version, dwgBuffer *buf,
+                           std::uint32_t bs, bool &rawOnly);
     [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 public:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;

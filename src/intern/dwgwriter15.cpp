@@ -467,11 +467,12 @@ bool hasR2007DetachedControlHandles(std::uint16_t type) noexcept {
 
 bool writeControlEntryCount(dwgBufferW& body, std::uint16_t objectType,
                             std::uint32_t count, DRW::Version version) {
-    // ODA v5.4.1 §20.4.57 specifies BL for LTYPE_CONTROL.
+    // ODA v5.4.1 §§20.4.57 and 20.4.61 specify BL for LTYPE_CONTROL and UCS_CONTROL.
     if ((version == DRW::AC1015 || version == DRW::AC1018
          || version == DRW::AC1021 || version == DRW::AC1024 || version == DRW::AC1027
          || version == DRW::AC1032)
-        && objectType == DRW::DwgLTypeControlObjectType) {
+        && (objectType == DRW::DwgLTypeControlObjectType
+            || objectType == DRW::DwgUcsControlObjectType)) {
         if (count > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()))
             return false;
         body.putBitLong(static_cast<std::int32_t>(count));

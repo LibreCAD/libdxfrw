@@ -1751,7 +1751,65 @@ static bool checkBlockNameWitnesses() {
     return true;
 }
 
+static bool checkMechanicalCurrentMaterial(const std::array<const char*, 4>& sources,
+                                           const std::filesystem::path& directory) {
+    if (!std::filesystem::is_directory(directory)) return false;
+    const auto read = [](dx_iface& adapter, const char* path, dx_data& data) {
+        return adapter.fileImport(path, &data, false)
+            && data.sourceFormat == dx_source_format::DWG && data.sourceVersion == DRW::AC1024;
+    };
+    const auto write = [](dx_iface& adapter, dx_data& data, const std::filesystem::path& path,
+                          bool binary) {
+        return adapter.fileExport(path.string(), DRW::AC1024, binary, &data, false, true,
+                                  dx_dxfSourceTextPolicy::RequireValidSource,
+                                  DRW::DxfTextWritePolicy::RequireLossless,
+                                  dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+                                  dx_dwgReadCompletenessPolicy::RequireComplete);
+    };
+    const std::array<std::string, 3> labels{{"original", "global", "byblock"}};
+    const std::string sentinel = "preserve current-material destination";
+    for (const bool binary : {false, true}) {
+        const char* suffix = binary ? "-binary.dxf" : "-ascii.dxf";
+        for (std::size_t i = 0; i < labels.size(); ++i) {
+            dx_data data;
+            dx_iface adapter;
+            if (!adapter.enableDxfWideGraphProjection() || !read(adapter, sources[i], data)
+                || !write(adapter, data, directory / (labels[i] + suffix), binary)) {
+                std::cerr << "Strict mechanical HEADER export failed for " << labels[i] << suffix << '\n';
+                return false;
+            }
+        }
+
+        const auto output = directory / (std::string("retry") + suffix);
+        dx_data wrongKind, corrected;
+        dx_iface adapter;
+        if (!adapter.enableDxfWideGraphProjection() || !read(adapter, sources[3], wrongKind))
+            return false;
+        {
+            std::ofstream file(output, std::ios::binary | std::ios::trunc);
+            file << sentinel;
+            if (!file) return false;
+        }
+        if (write(adapter, wrongKind, output, binary)) {
+            std::cerr << "Wrong-kind mechanical current material was accepted" << suffix << '\n';
+            return false;
+        }
+        {
+            std::ifstream file(output, std::ios::binary);
+            const std::string saved{std::istreambuf_iterator<char>(file), {}};
+            if (saved != sentinel) return false;
+        }
+        if (!read(adapter, sources[1], corrected) || !write(adapter, corrected, output, binary)) {
+            std::cerr << "Corrected mechanical HEADER retry failed" << suffix << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 7 && std::string(argv[1]) == "--mechanical-current-material")
+        return checkMechanicalCurrentMaterial({{argv[2], argv[3], argv[4], argv[5]}}, argv[6]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--planar-capture")
         return checkPlanarCapture(argv[2]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--physical")

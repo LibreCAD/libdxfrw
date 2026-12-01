@@ -763,6 +763,10 @@ public:
 class MLineCodecProbe final : public DRW_MLine {
 public:
     using DRW_MLine::encodeDwg;
+    using DRW_MLine::encodeDwgCommon;
+    using DRW_MLine::encodeDwgEntHandle;
+    using DRW_MLine::parseDwg;
+    using DRW_MLine::parseDwgForReader;
 
     void setDwgType(std::int16_t value) { oType = value; }
     std::int16_t dwgType() const { return oType; }
@@ -29952,6 +29956,70 @@ void testMLineDwgEncodeAllocationRollback(TestContext &t) {
   }
 }
 
+void testMLineDwgStyleReferenceDisposition(TestContext &t) {
+  // ODA §§2.13, 20.1 and 20.4.50: the style edge is a hard pointer.
+  const auto frame = [](DRW::Version version, std::uint8_t role,
+                        std::uint8_t length, std::uint64_t reference) {
+    dwgBufferW body, handles;
+    MLineCodecProbe source;
+    source.setDwgType(47); source.handle = 0x32u;
+    source.setDwgLayerHandle(0x12u);
+    if (!source.encodeDwgCommon(version, &body)
+        || !source.encodeDwgEntHandle(version, &body, &handles))
+      return std::vector<std::uint8_t>{};
+    dwgBuffer prefix(body.data().data(), body.size());
+    if (prefix.getObjType(version) != 47u) return std::vector<std::uint8_t>{};
+    const auto sizeOffset = prefix.getPosition() * 8u + prefix.getBitPos();
+    body.putBitDouble(1.0); body.putRawChar8(0u);
+    body.put3BitDouble({0., 0., 0.}); body.putExtrusion({0., 0., 1.}, false);
+    body.putBitShort(1u); body.putRawChar8(0u); body.putBitShort(0u);
+    const auto end = static_cast<std::uint32_t>(body.bitCount());
+    const std::uint8_t sizeBytes[] = {static_cast<std::uint8_t>(end),
+        static_cast<std::uint8_t>(end >> 8u), static_cast<std::uint8_t>(end >> 16u),
+        static_cast<std::uint8_t>(end >> 24u)};
+    if (!body.patchRawBytesAtBit(sizeOffset, sizeBytes, sizeof sizeBytes))
+      return std::vector<std::uint8_t>{};
+    handles.putFixedHandle(role, length, reference);
+    appendBits(body, handles);
+    body.alignToByte();
+    return body.data();
+  };
+  for (const auto version : {DRW::AC1015, DRW::AC1018}) {
+    const auto valid = frame(version, DRW::DwgHardPointer, 2u, 0x1234u);
+    const auto wrongRole = frame(version, DRW::DwgSoftPointer, 2u, 0x1234u);
+    const auto wide = frame(version, DRW::DwgHardPointer, 5u, UINT64_C(0x100001234));
+    const auto null = frame(version, 0u, 0u, 0u);
+    MLineCodecProbe parser;
+    const auto read = [&](const std::vector<std::uint8_t> &bytes, bool &raw) {
+      dwgBuffer input(bytes.data(), bytes.size());
+      return parser.parseDwgForReader(version, &input, 0u, raw) && input.isGood();
+    };
+    bool raw = false;
+    t.expect(!valid.empty() && read(valid, raw) && !raw && parser.styleHandle == 0x1234u,
+             "MLINE publishes a representable hard-pointer style");
+    for (const auto *bad : {&wrongRole, &wide}) {
+      raw = false;
+      const bool retained = read(*bad, raw) && raw && parser.styleHandle == 0u;
+      raw = true;
+      const bool retry = read(valid, raw) && !raw && parser.styleHandle == 0x1234u;
+      t.expect(retained && retry, "MLINE retains unqualified style frames for raw delivery and corrected retry");
+      dwgBuffer direct(bad->data(), bad->size());
+      t.expect(!parser.parseDwg(version, &direct, 0u) && parser.styleHandle == 0u,
+               "direct MLINE parsing cannot publish a narrowed or wrong-role style");
+    }
+    raw = true;
+    t.expect(read(null, raw) && !raw && parser.styleHandle == 0u,
+             "MLINE retains the canonical null style encoding");
+    auto truncated = valid;
+    truncated.pop_back();
+    raw = false;
+    const bool failed = !read(truncated, raw) && parser.styleHandle == 0u;
+    raw = true;
+    t.expect(failed && read(valid, raw) && !raw && parser.styleHandle == 0x1234u,
+             "truncated MLINE style fails and a complete frame retries");
+  }
+}
+
 void testShapeDwgHandleRoles(TestContext &t) {
   // Independently authored SHAPE bodies (ODA 20.4.1, 20.4.37).
   const auto frame = [](DRW::Version version, std::uint8_t role,
@@ -34222,6 +34290,7 @@ int main(int argc, char** argv) {
                          "--mline-dwg-encode-allocation-rollback") {
       TestContext context;
       testMLineDwgEncodeAllocationRollback(context);
+      testMLineDwgStyleReferenceDisposition(context);
       std::cout << "MLINE DWG encoder allocation rollback/retry: "
                 << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
       return context.failures == 0 ? 0 : 1;

@@ -1592,6 +1592,10 @@ if(LIBDXFRW_BUILD_TESTS)
         COMMAND libdxfrw_dwg_local_roundtrip --r2007-primitive-footers)
     set_tests_properties(libdxfrw_dwg_r2007_primitive_footers PROPERTIES
         LABELS "fast;dwg;AC1021;generated;transaction")
+    add_test(NAME libdxfrw_dwg_mline_style_handle_wire
+        COMMAND libdxfrw_dwg_local_roundtrip --mline-style-handle-wire)
+    set_tests_properties(libdxfrw_dwg_mline_style_handle_wire PROPERTIES
+        LABELS "fast;dwg;dxf;mline;generated;transaction;AC1018;AC1024" TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_r2007_lwpolyline_footer
         COMMAND libdxfrw_dwg_local_roundtrip --r2007-lwpolyline-footer)
     set_tests_properties(libdxfrw_dwg_r2007_lwpolyline_footer PROPERTIES
@@ -2023,6 +2027,11 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_ac1015_ltype_count
         COMMAND libdxfrw_dwg_reader_matrix_tests --ac1015-ltype-count)
     set_tests_properties(libdxfrw_dwg_ac1015_ltype_count PROPERTIES
+        LABELS "fast;dwg;tables;generated"
+        TIMEOUT 15)
+    add_test(NAME libdxfrw_dwg_ucs_control_count
+        COMMAND libdxfrw_dwg_reader_matrix_tests --ucs-control-count)
+    set_tests_properties(libdxfrw_dwg_ucs_control_count PROPERTIES
         LABELS "fast;dwg;tables;generated"
         TIMEOUT 15)
     add_test(NAME libdxfrw_dwg_space_block_delimiter_owner

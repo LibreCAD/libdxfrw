@@ -240,7 +240,7 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     EntityLineTypeHandleRole,
     /// A LAYER LTYPE handle does not use a hard-pointer source role.
     LayerLineTypeHandleRole,
-    /// A non-null LTYPE_CONTROL member does not use its source ownership role.
+    /// A non-null table-control member does not use its required source role.
     TableControlHandleRole,
     /// A declared table-control slot has no referenced table-record target.
     TableControlNullMember,

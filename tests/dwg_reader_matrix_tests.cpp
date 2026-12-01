@@ -8442,8 +8442,9 @@ void testAc1015LtypeControlCountBoundary(TestContext& t) {
              "truncated old BS LTYPE_CONTROL fails closed");
 }
 
-std::vector<std::uint8_t> makeAppIdControlCountBody(
-    DRW::Version version, std::uint16_t count, bool legacyShort) {
+std::vector<std::uint8_t> makeLegacyControlCountBody(
+    DRW::Version version, std::uint16_t count, bool legacyShort,
+    std::uint16_t objectType = DRW::DwgAppIdControlObjectType) {
     auto h = [](std::uint8_t code, std::uint32_t reference) {
         dwgHandle value;
         value.code = code;
@@ -8456,10 +8457,17 @@ std::vector<std::uint8_t> makeAppIdControlCountBody(
     };
 
     dwgBufferW body;
-    body.putObjType(version, DRW::DwgAppIdControlObjectType);
-    body.putRawLong32(0u); // R2000+ object-data boundary, patched below.
-    body.putHandle(h(0u, DRW::DwgAppIdControlHandle));
+    body.putObjType(version, objectType);
+    auto boundary = body.bitCount();
+    if (version >= DRW::AC1015)
+        body.putRawLong32(0u);
+    body.putHandle(h(0u, objectType == DRW::DwgUcsControlObjectType
+        ? DRW::DwgUcsControlHandle : DRW::DwgAppIdControlHandle));
     body.putBitShort(0u); // Empty EED.
+    if (version < DRW::AC1015) {
+        boundary = body.bitCount();
+        body.putRawLong32(0u); // R13/R14 place their boundary after EED.
+    }
     body.putBitLong(0); // No reactors.
     if (version > DRW::AC1015)
         body.putBit(1); // No extension dictionary.
@@ -8472,7 +8480,11 @@ std::vector<std::uint8_t> makeAppIdControlCountBody(
 
     const std::uint32_t objectDataBits =
         static_cast<std::uint32_t>(body.bitCount());
-    body.patchRawLong32AtBit(10u, objectDataBits);
+    std::array<std::uint8_t, 4> encodedBoundary{};
+    for (unsigned i = 0u; i < encodedBoundary.size(); ++i)
+        encodedBoundary[i] = static_cast<std::uint8_t>(objectDataBits >> (8u * i));
+    if (!body.patchRawBytesAtBit(boundary, encodedBoundary.data(), encodedBoundary.size()))
+        return {};
     body.putHandle(h(DRW::DwgSoftPointer, 0u)); // Null control owner.
     if (version <= DRW::AC1015)
         body.putHandle(h(DRW::DwgHardOwnership, 0u));
@@ -8482,13 +8494,14 @@ std::vector<std::uint8_t> makeAppIdControlCountBody(
     return body.data();
 }
 
-struct ModernAppIdControlBody {
+struct ModernControlCountBody {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleStreamBits{0};
 };
 
-ModernAppIdControlBody makeModernAppIdControlCountBody(
-    DRW::Version version, std::uint16_t count, bool legacyShort) {
+ModernControlCountBody makeModernControlCountBody(
+    DRW::Version version, std::uint16_t count, bool legacyShort,
+    std::uint16_t objectType = DRW::DwgAppIdControlObjectType, bool alignedFooter = true) {
     auto h = [](std::uint8_t code, std::uint32_t reference) {
         dwgHandle value;
         value.code = code;
@@ -8501,8 +8514,9 @@ ModernAppIdControlBody makeModernAppIdControlCountBody(
     };
 
     dwgBufferW body;
-    body.putObjType(version, DRW::DwgAppIdControlObjectType);
-    body.putHandle(h(0u, DRW::DwgAppIdControlHandle));
+    body.putObjType(version, objectType);
+    body.putHandle(h(0u, objectType == DRW::DwgUcsControlObjectType
+        ? DRW::DwgUcsControlHandle : DRW::DwgAppIdControlHandle));
     body.putBitShort(0u);
     body.putBitLong(0);
     body.putBit(1); // No extension dictionary.
@@ -8513,10 +8527,12 @@ ModernAppIdControlBody makeModernAppIdControlCountBody(
     else
         body.putBitLong(static_cast<std::int32_t>(count));
     body.putBit(0); // No detached string stream.
-    body.alignToByte();
-    body.putRawChar8(0);
-    body.putRawChar8(0);
-    body.putRawChar8(0); // AC1024+ absent-string trailer.
+    if (alignedFooter) {
+        body.alignToByte();
+        body.putRawChar8(0);
+        body.putRawChar8(0);
+        body.putRawChar8(0); // AC1024+ writer's zero trailer.
+    }
     const std::uint32_t objectDataBits =
         static_cast<std::uint32_t>(body.bitCount());
     body.putHandle(h(DRW::DwgSoftPointer, 0u)); // Null owner.
@@ -8534,7 +8550,7 @@ void testAppIdControlCountBoundary(TestContext& t) {
         decoder.setVersion(version, false);
         for (const unsigned count : {255u, 256u, 257u}) {
             for (const bool legacyShort : {false, true}) {
-                const auto bytes = makeAppIdControlCountBody(
+                const auto bytes = makeLegacyControlCountBody(
                     version, static_cast<std::uint16_t>(count), legacyShort);
                 dwgBuffer input(bytes.data(), bytes.size(), &decoder);
                 DRW_ObjControl control;
@@ -8561,7 +8577,7 @@ void testAppIdControlCountBoundary(TestContext& t) {
     }
 
     const auto truncatedBytes =
-        makeAppIdControlCountBody(DRW::AC1021, 257u, false);
+        makeLegacyControlCountBody(DRW::AC1021, 257u, false);
     std::vector<std::uint8_t> truncated = truncatedBytes;
     truncated.pop_back();
     dwgBuffer invalid(truncated.data(), truncated.size(), &decoder);
@@ -8577,7 +8593,7 @@ void testAppIdControlCountBoundary(TestContext& t) {
         decoder.setVersion(version, false);
         for (const std::uint16_t count : {255u, 256u, 257u}) {
             for (const bool legacyShort : {false, true}) {
-                const auto frame = makeModernAppIdControlCountBody(
+                const auto frame = makeModernControlCountBody(
                     version, count, legacyShort);
                 dwgBuffer input(frame.bytes.data(), frame.bytes.size(),
                                 &decoder);
@@ -8604,7 +8620,7 @@ void testAppIdControlCountBoundary(TestContext& t) {
             }
         }
 
-        const auto validFrame = makeModernAppIdControlCountBody(
+        const auto validFrame = makeModernControlCountBody(
             version, 257u, false);
         auto truncatedBytes = validFrame.bytes;
         truncatedBytes.pop_back();
@@ -8622,6 +8638,68 @@ void testAppIdControlCountBoundary(TestContext& t) {
                  "truncated modern APPID_CONTROL fails closed and retries");
     }
 }
+
+void testUcsControlCountBoundary(TestContext& t) {
+    DRW_TextCodec decoder;
+    for (const auto version : {DRW::AC1012, DRW::AC1014, DRW::AC1015,
+                               DRW::AC1018, DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        decoder.setVersion(version, false);
+        for (const std::uint16_t count : {0u, 255u, 256u, 257u, 513u}) {
+            for (const bool legacyShort : {false, true}) {
+                ModernControlCountBody frame;
+                if (version < DRW::AC1024) {
+                    frame.bytes = makeLegacyControlCountBody(
+                        version, count, legacyShort, DRW::DwgUcsControlObjectType);
+                } else {
+                    frame = makeModernControlCountBody(
+                        version, count, legacyShort, DRW::DwgUcsControlObjectType, legacyShort);
+                }
+                dwgBuffer input(frame.bytes.data(), frame.bytes.size(), &decoder);
+                DRW_ObjControl control;
+                bool complete = control.parseDwg(version, &input, frame.handleStreamBits)
+                    && control.handlesList.size() == count
+                    && control.orderedHandleSlots.size() == count
+                    && control.orderedHandleRoles.size() == count;
+                const auto base = version < DRW::AC1024 ? 0x1000u : 0x2000u;
+                for (std::size_t index = 0u; complete && index < count; ++index) {
+                    complete = control.orderedHandleSlots[index] == base + index
+                        && control.orderedHandleRoles[index] == DRW::DwgSoftOwnership;
+                }
+                t.expect(complete, "UCS_CONTROL " + std::to_string(version)
+                    + (legacyShort ? " bounded legacy BS " : " normative BL ")
+                    + std::to_string(count) + " preserves the complete ordered membership");
+            }
+        }
+    }
+
+    decoder.setVersion(DRW::AC1024, false);
+    const auto frame = makeModernControlCountBody(
+        DRW::AC1024, 256u, false, DRW::DwgUcsControlObjectType, false);
+    auto wrongFlag = frame.bytes;
+    const auto absentBit = wrongFlag.size() * 8u - frame.handleStreamBits - 1u;
+    wrongFlag[absentBit / 8u] |= static_cast<std::uint8_t>(0x80u >> (absentBit % 8u));
+    dwgBuffer invalid(wrongFlag.data(), wrongFlag.size(), &decoder);
+    DRW_ObjControl control;
+    const bool rejected = !control.parseDwg(DRW::AC1024, &invalid, frame.handleStreamBits)
+        && control.orderedHandleSlots.empty();
+    dwgBuffer retry(frame.bytes.data(), frame.bytes.size(), &decoder);
+    t.expect(rejected && control.parseDwg(DRW::AC1024, &retry, frame.handleStreamBits)
+        && control.orderedHandleSlots.size() == 256u,
+        "UCS_CONTROL rejects an unqualified string marker and retries on corrected bytes");
+
+    // Moving the handle stream eight bits later leaves a count that can
+    // look valid under both scalar reads, but neither reaches its boundary.
+    const auto ambiguousBoundary = frame.handleStreamBits - 8u;
+    dwgBuffer unclassified(frame.bytes.data(), frame.bytes.size(), &decoder);
+    const bool refused = !control.parseDwg(DRW::AC1024, &unclassified, ambiguousBoundary)
+        && control.orderedHandleSlots.empty();
+    dwgBuffer corrected(frame.bytes.data(), frame.bytes.size(), &decoder);
+    t.expect(refused && control.parseDwg(DRW::AC1024, &corrected, frame.handleStreamBits)
+        && control.orderedHandleSlots.size() == 256u,
+        "UCS_CONTROL refuses plausible scalar readings without a discriminating boundary and retries");
+}
+
 
 void testErasedBlockRecordTableRecovery(TestContext& t) {
     const auto samplePath = std::filesystem::path(
@@ -26721,6 +26799,12 @@ int main(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--ucs-control-count") {
+        TestContext focused;
+        testUcsControlCountBoundary(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2
         && std::string(argv[1]) == "--space-block-delimiter-owner") {
         TestContext focused;
@@ -26878,6 +26962,7 @@ int main(int argc, char** argv) {
     testEntitySpaceFromBlockRecord(context);
     testErasedBlockRecordTableRecovery(context);
     testAppIdControlCountBoundary(context);
+    testUcsControlCountBoundary(context);
     testMixedMissingBlockOwnership(context);
     testBoundedEedApplicationChunks(context);
     testMalformedEedEntityDoesNotBlockFollowingEntity(context);

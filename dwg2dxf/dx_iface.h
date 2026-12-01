@@ -1735,14 +1735,14 @@ public:
         }
         //complete copy of header vars:
         data = cData->headerC;
-        if (usesAc1027DefaultLayerProfile() || usesAc1024DefaultLayersProfile()) {
-            std::uint32_t source = 0u;
-            if (!(usesAc1027DefaultLayerProfile() ? validateAc1027HeaderMaterial(source)
-                                                   : validateAc1024HeaderMaterial(source))) {
+        if (dxfW != nullptr && m_dxfHeaderMaterialState.active
+            && m_dxfHeaderMaterialState.format == dx_source_format::DWG
+            && m_dxfHeaderMaterialState.target != 0u) {
+            if (!hasUnchangedDxfHeaderMaterial()) {
                 data.addStr("$CMATERIAL", "-1", 347);
                 return;
             }
-            data.addStr("$CMATERIAL", DRW::toHexStr(source), 347);
+            data.addStr("$CMATERIAL", DRW::toHexStr(m_dxfHeaderMaterialState.target), 347);
         }
         if (dxfW != nullptr) {
             static constexpr std::array<std::pair<const char*, int>, 3>

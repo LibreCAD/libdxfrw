@@ -43672,6 +43672,347 @@ bool testPhysicalAc1018TableBodyWholeFileRoundTrip(
 
 } // namespace
 
+namespace mline_style_wire {
+constexpr std::uint32_t styleHandle = 0x1234u;
+constexpr std::uint32_t dictionaryHandle = 0x1235u;
+constexpr std::uint32_t multilineHandle = 0xC100u;
+constexpr std::uint32_t lineHandle = 0xC101u;
+enum class StyleWire { HardPointer, SoftPointer, WideHardPointer, Truncated, Absent };
+
+class MLineFixture final : public DRW_MLine {
+public:
+    explicit MLineFixture(StyleWire wire) : wire(wire) {
+        handle = multilineHandle;
+        styleHandle = 0x1234u;
+        layer = "0";
+        basePoint = {1, 2, 0};
+        extPoint = {0, 0, 1};
+        numLines = 2;
+        numVerts = 2;
+        for (int n = 0; n < 2; ++n) {
+            DRW_MLineVertex vertex;
+            vertex.position = {1.0 + n * 4.0, 2, 0};
+            vertex.vertexDir = {1, 0, 0};
+            vertex.miterDir = {0, 1, 0};
+            vertex.segParms = {{0.5, 4.0}, {-0.5, 4.0}};
+            vertex.areaFillParms = {{}, {}};
+            vertlist.push_back(std::move(vertex));
+        }
+    }
+    std::vector<std::uint8_t> fieldBytes;
+
+
+protected:
+    bool encodeDwg(DRW::Version version, dwgBufferW* body, std::uint32_t bs,
+                   dwgBufferW* strings, dwgBufferW* handles) override {
+        if (!DRW_MLine::encodeDwg(version, body, bs, strings, handles))
+            return false;
+        dwgBufferW* output = handles ? handles : body;
+        if (output->bitCount() < 24u) return false;
+        const auto fieldBit = output->bitCount() - 24u;
+        switch (wire) {
+        case StyleWire::HardPointer:
+            return true;
+        case StyleWire::SoftPointer:
+            fieldBytes = {0x42u, 0x12u, 0x34u};
+            break;
+        case StyleWire::WideHardPointer:
+            fieldBytes = {0x55u, 1u, 0u, 0u, 0x12u, 0x34u};
+            break;
+        case StyleWire::Truncated:
+        case StyleWire::Absent:
+            // Reassemble a complete object frame with either an incomplete
+            // handle token or no style token at all.
+            if (!handles || (fieldBit & 7u) != 0u) return false;
+            output->truncate(fieldBit / 8u
+                + (wire == StyleWire::Truncated ? 2u : 0u));
+            return true;
+        }
+        if (!output->patchRawBytesAtBit(fieldBit, fieldBytes.data(), 3u))
+            return false;
+        for (std::size_t i = 3u; i < fieldBytes.size(); ++i)
+            output->putRawChar8(fieldBytes[i]);
+        return true;
+    }
+private:
+    StyleWire wire;
+};
+
+class Author final : public dx_iface {
+public:
+    Author(dwgRW& writer, StyleWire wire) : writer(writer), fixture(wire) {}
+    void writeHeader(DRW_Header& header) override { header.vars.clear(); }
+    void writeDwgClasses() override {
+        wrote = writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", dictionaryHandle);
+    }
+    void collectDwgAppIds() override {}
+    void writeAppId() override {}
+    void writeLTypes() override {}
+    void writeLayers() override {}
+    void writeTextstyles() override {}
+    void writeViews() override {}
+    void writeUCSs() override {}
+    void writeVports() override {}
+    void writeDimstyles() override {}
+    void writeBlocks() override {}
+    void writeEntities() override {
+        wrote = wrote && writer.writeMLine(&fixture) && writer.getLastDwgObjectFrame(frame);
+        DRW_Line line;
+        line.handle = lineHandle;
+        line.layer = "0";
+        line.basePoint = {11, 12, 13};
+        line.secPoint = {14, 15, 16};
+        wrote = writer.writeLine(&line) && wrote;
+    }
+    void writeObjects() override {
+        DRW_Dictionary dictionary;
+        dictionary.handle = dictionaryHandle;
+        dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        dictionary.hardOwner = 0;
+        dictionary.cloning = 1;
+        dictionary.m_entries = {{"Standard", styleHandle}};
+        dictionary.reactorHandles = {DRW::DwgNamedObjectsDictionaryHandle};
+        dictionary.setDwgCommonObjectState(1,1,false);
+        DRW_MLineStyle style;
+        style.handle = styleHandle;
+        style.parentHandle = dictionaryHandle;
+        style.name = "STANDARD";
+        style.fillColor = 256;
+        style.startAngle = 90.0;
+        style.endAngle = 90.0;
+        style.reactorHandles = {dictionaryHandle};
+        style.setDwgCommonObjectState(1,1,false);
+        for (const double offset : {0.5,-0.5}) {
+            auto& element = style.elements.emplace_back();
+            element.offset = offset;
+            element.color = 256;
+            element.linetypeIndex = 32767;
+        }
+        wrote = writer.writeDictionary(&dictionary) && writer.writeMLineStyle(&style) && wrote;
+    }
+    bool finalizeDwgWrite() override { return wrote; }
+    dwgRW& writer;
+    MLineFixture fixture;
+    DRW::DwgObjectFrameReceipt frame;
+    bool wrote{true};
+};
+
+class Reader final : public dx_iface {
+public:
+    void addMLine(const DRW_MLine* value) override {
+        if (value) {
+            lines.push_back(*value);
+            order.push_back('M');
+        }
+        dx_iface::addMLine(value);
+    }
+    void addLine(const DRW_Line& value) override {
+        if (value.basePoint.x == 11 && value.secPoint.x == 14) {
+            ++laterLines;
+            order.push_back('L');
+        }
+        dx_iface::addLine(value);
+    }
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        if (value.m_handle == multilineHandle) {
+            raw.push_back(value);
+            order.push_back('R');
+        }
+        dx_iface::addUnsupportedObject(value);
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle == multilineHandle)
+            publications.push_back(value);
+        dx_iface::addDwgFramePublication(value);
+    }
+    std::vector<DRW_MLine> lines;
+    std::vector<DRW_UnsupportedObject> raw;
+    std::vector<DRW_DwgFramePublication> publications;
+    unsigned laterLines{0};
+    std::vector<char> order;
+};
+
+std::string load(const std::filesystem::path& path) {
+    std::ifstream stream(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(stream), {}};
+}
+
+bool matchesBits(const std::vector<std::uint8_t>& actual, std::size_t start,
+                 const std::vector<std::uint8_t>& expected) {
+    if (start + expected.size() * 8u > actual.size() * 8u) return false;
+    for (std::size_t offset = 0; offset < expected.size() * 8u; ++offset) {
+        const auto pos = start + offset;
+        if (((actual[pos / 8u] >> (7 - pos % 8u)) & 1u)
+            != ((expected[offset / 8u] >> (7 - offset % 8u)) & 1u))
+            return false;
+    }
+    return true;
+}
+
+bool matchesTail(const std::vector<std::uint8_t>& raw,
+                 const std::vector<std::uint8_t>& field) {
+    if (raw.size() < field.size()) return false;
+    const auto unpadded = (raw.size() - field.size()) * 8u;
+    for (std::size_t padding = 0; padding <= std::min<std::size_t>(7u, unpadded);
+         ++padding) {
+        const unsigned mask = (1u << padding) - 1u;
+        if ((raw.back() & mask) == 0u
+            && matchesBits(raw, unpadded - padding, field))
+            return true;
+    }
+    return false;
+}
+
+bool run() {
+    std::error_code error;
+    const auto directory = libdxfrw_test::reserveTestScratch(
+        std::filesystem::temp_directory_path(), "libdxfrw-mline-style-wire", error);
+    if (error || directory.empty()) return false;
+    struct Cleanup {
+        std::filesystem::path directory;
+        ~Cleanup() { std::error_code ec; std::filesystem::remove_all(directory,ec); }
+    } cleanup{directory};
+
+    unsigned checked = 0, partialReadbacks = 0, strictRefusals = 0, strictReadbacks = 0;
+    unsigned rawFrames = 0, truncatedFrames = 0, absentFields = 0;
+    for (const auto version : {DRW::AC1018, DRW::AC1024}) {
+        Reader importer;
+        dx_iface exporter;
+        for (const auto wire : {StyleWire::SoftPointer, StyleWire::WideHardPointer,
+                                StyleWire::Truncated, StyleWire::Absent, StyleWire::HardPointer}) {
+            const auto label = "v" + std::to_string(version)
+                + "-style" + std::to_string(static_cast<int>(wire));
+            const auto fail = [&label](const char* context) {
+                std::cerr << label << ' ' << context << '\n';
+                return false;
+            };
+            const auto source = directory / (label + ".dwg");
+            dwgRW writer(source.string().c_str());
+            Author author(writer, wire);
+            if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
+                || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
+                || !writer.write(&author, version, true) || !author.wrote)
+                return fail("native author failed");
+
+            importer.lines.clear(); importer.raw.clear(); importer.publications.clear();
+            importer.laterLines = 0; importer.order.clear();
+            dx_data data;
+            const bool imported = importer.fileImport(source.string(), &data, false);
+            const auto& outcome = data.dwgReadOutcome;
+            using Carrier = DRW_DwgFramePublication::Carrier;
+            const bool good = wire == StyleWire::HardPointer;
+            const bool absent = wire == StyleWire::Absent;
+            const bool truncated = wire == StyleWire::Truncated;
+            const bool typed = good || absent;
+            const auto delivery = truncated ? std::vector<char>{'L'}
+                : std::vector<char>{typed ? 'M' : 'R', 'L'};
+            const auto& observed = outcome.observations;
+            const auto failed = static_cast<std::size_t>(DRW_DwgFrameDisposition::Failed);
+            if (!imported || !outcome.operationSucceeded || data.sourceVersion != version
+                || data.mLineStyles.size() != 1u || data.mLineStyles.front().handle != styleHandle
+                || data.mLineStyles.front().name != "STANDARD" || importer.laterLines != 1u
+                || importer.order != delivery || importer.lines.size() != (typed ? 1u : 0u)
+                || importer.raw.size() != (typed || truncated ? 0u : 1u)
+                || importer.publications.size() != (truncated ? 0u : 1u)
+                || observed.frames.dispositions[failed] != (truncated ? 1u : 0u)
+                || observed.entityParseFailures != (typed ? 0u : 1u)) {
+                std::cerr << "MLINE typed=" << importer.lines.size() << " raw=" << importer.raw.size()
+                          << " incomplete=" << observed.entityParseFailures << '\n';
+                return fail("source delivery mismatch");
+            }
+            if (!truncated) {
+                const auto& publication = importer.publications.front();
+                if (!publication.m_hasSourceLocation || !publication.m_isEntity
+                    || publication.m_carrier != (typed ? Carrier::Typed : Carrier::Raw))
+                    return fail("incorrect frame publication carrier");
+            }
+            if (typed) {
+                if (importer.lines.front().styleHandle != (absent ? 0u : styleHandle)
+                    || importer.lines.front().vertlist.size() != 2u)
+                    return fail("typed MLINE changed style identity or vertices");
+            } else if (!truncated) {
+                const auto& raw = importer.raw.front();
+                if (!raw.m_isEntity || raw.m_isCustomClass || raw.m_objectType != 47
+                    || raw.m_typedPayloadValidated || raw.m_objectSize != raw.m_rawBytes.size()
+                    || raw.m_objectOffset != importer.publications.front().m_sourceOffset
+                    || !matchesTail(raw.m_rawBytes, author.fixture.fieldBytes)
+                    || (version == DRW::AC1024 && raw.m_bodyBitSize != author.frame.handleBitSize))
+                    return fail("raw callback did not retain the exact style field");
+                ++rawFrames;
+            }
+            ++checked;
+            if (truncated) ++truncatedFrames;
+            if (absent) {
+                // Reader compatibility test only. An unresolved style does
+                // not establish a projected DXF graph.
+                ++absentFields;
+                continue;
+            }
+
+            for (const bool binary : {false, true}) {
+                const auto target = directory / (std::to_string(version)
+                    + (binary ? "-binary.dxf" : "-ascii.dxf"));
+                const std::string original = "PRESERVE_DESTINATION";
+                {
+                    std::ofstream stream(target, std::ios::binary);
+                    if (!(stream << original)) return fail("could not seed destination");
+                }
+                const auto save = [&](dx_dwgReadCompletenessPolicy policy) {
+                    return exporter.fileExport(target.string(),version,binary,&data,false,true,
+                        dx_dxfSourceTextPolicy::Compatible, DRW::DxfTextWritePolicy::Compatible,
+                        dx_dxfProxyGraphicsPolicy::Compatible,policy);
+                };
+                const auto readback = [&]() {
+                    dx_data drawing;
+                    Reader follow;
+                    if (!follow.fileImport(target.string(),&drawing,false)
+                        || follow.laterLines != 1u || follow.lines.size() != (good ? 1u : 0u))
+                        return false;
+                    return !good || (follow.lines.front().styleName == "STANDARD"
+                        && follow.lines.front().vertlist.size() == 2u);
+                };
+                // AC1018's other generated opaque records do not have a
+                // same-version strict output profile. Exercise the strict
+                // success retry where that profile is available in AC1024.
+                if (!good || version == DRW::AC1024) {
+                    std::ostringstream diagnostics;
+                    bool strict = false;
+                    {
+                        struct Redirect {
+                            std::streambuf* old;
+                            ~Redirect() { std::cerr.rdbuf(old); }
+                        } redirect{std::cerr.rdbuf(diagnostics.rdbuf())};
+                        strict = save(dx_dwgReadCompletenessPolicy::RequireComplete);
+                    }
+                    if (good) {
+                        if (!strict || !readback())
+                            return fail("corrected native source did not pass strict output/readback");
+                        ++strictReadbacks;
+                    } else {
+                        if (strict || load(target) != original || diagnostics.str().find(
+                            "strict-complete conversion requires successful, complete DWG read disposition")
+                                == std::string::npos)
+                            return fail("strict completeness did not preserve the destination");
+                        ++strictRefusals;
+                    }
+                }
+                if (!save(dx_dwgReadCompletenessPolicy::AllowPartial) || !readback())
+                    return fail("bounded partial output/readback did not preserve admitted entities");
+                ++partialReadbacks;
+            }
+        }
+    }
+    std::cout << "MLINE DWG style-handle inputs=" << checked
+              << " partial readbacks=" << partialReadbacks
+              << " strict refusals=" << strictRefusals
+              << " corrected strict readbacks=" << strictReadbacks
+              << " exact raw frames=" << rawFrames << " truncated frames=" << truncatedFrames
+              << " absent fields=" << absentFields << '\n';
+    return checked == 10u && partialReadbacks == 16u && strictRefusals == 12u
+        && strictReadbacks == 2u && rawFrames == 4u && truncatedFrames == 2u && absentFields == 2u;
+}
+} // namespace mline_style_wire
+
 int main(int argc, char** argv) {
     if (argc == 2
         && std::string(argv[1]) == "--table-ac1018-extension-expect-refusal") {
@@ -45491,6 +45832,8 @@ int main(int argc, char** argv) {
         const bool passed = DwgBlockRecordXrefWireTestAccess::checkR2007Polyline3dFooter();
         std::cout << "DWG R2007 POLYLINE_3D footer: " << (passed ? "PASS" : "FAIL") << '\n';
         return passed ? 0 : 1;
+    } else if (argc == 2 && std::string(argv[1]) == "--mline-style-handle-wire") {
+        return mline_style_wire::run() ? 0 : 1;
     } else if (argc == 2 && std::string(argv[1]) == "--r2007-lwpolyline-footer") {
         const bool passed = DwgBlockRecordXrefWireTestAccess::checkR2007LwPolylineFooter();
         std::cout << "DWG R2007 LWPOLYLINE footer: " << (passed ? "PASS" : "FAIL") << '\n';

@@ -2568,6 +2568,12 @@ private:
     return finishEntryParse(e, buff, ret);
   }
 
+  bool entryParse(DRW_MLine &e, dwgBuffer &buff, std::uint32_t bs,
+                  bool &ret, bool &rawOnly) {
+    ret = e.parseDwgForReader(version, &buff, bs, rawOnly);
+    return finishEntryParse(e, buff, ret);
+  }
+
   template <class T>
   bool finishEntryParse(T &e, dwgBuffer &buff, bool &ret) {
     // Some legacy object parsers return true after an optional/common

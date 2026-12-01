@@ -179,64 +179,60 @@ dwgReader::DwgEntityOutput::SourceScope dwgReader::DwgEntityOutput::bindSource(
   return SourceScope(*this, source);
 }
 
+namespace {
+template <typename Callback>
+const Callback &asDwgValueCallback(const Callback &callback) {
+  return callback;
+}
+
+template <typename Member, typename Owner>
+auto asDwgValueCallback(Member Owner::*callback) {
+  return std::mem_fn(callback);
+}
+
+// Prefer the copied value by reference when both forms are callable.
+template <typename Callback, typename T>
+auto deliverDwgValue(const Callback &callback, DRW_Interface &target,
+                     const T &value, int)
+    -> decltype(callback(target, value), void()) {
+  callback(target, value);
+}
+
+template <typename Callback, typename T>
+auto deliverDwgValue(const Callback &callback, DRW_Interface &target,
+                     const T &value, long)
+    -> decltype(callback(target, &value), void()) {
+  callback(target, &value);
+}
+} // namespace
+
 template <typename T, typename Callback>
-void dwgReader::DwgEntityOutput::appendValue(const T &value,
-                                             Callback callback) {
-  if constexpr (std::is_invocable_v<Callback, DRW_Interface &, const T &>) {
-    class ReferenceEvent final : public Event {
-    public:
-      ReferenceEvent(const T &eventValue, Callback eventCallback,
-                     const std::optional<DwgSourceFrameId> &source)
-          : m_value(eventValue), m_callback(eventCallback), m_source(source) {}
+void dwgReader::DwgEntityOutput::appendValue(const T &value, Callback callback) {
+  class ValueEvent final : public Event {
+  public:
+    ValueEvent(const T &eventValue, Callback eventCallback,
+               const std::optional<DwgSourceFrameId> &source)
+        : m_value(eventValue), m_callback(eventCallback), m_source(source) {}
 
-      bool replay(dwgReader &, DRW_Interface &target) const override {
-        std::invoke(m_callback, target, m_value);
-        return true;
-      }
+    bool replay(dwgReader &, DRW_Interface &target) const override {
+      deliverDwgValue(asDwgValueCallback(m_callback), target, m_value, 0);
+      return true;
+    }
 
-      bool hasSource() const noexcept override { return m_source.has_value(); }
+    bool hasSource() const noexcept override { return m_source.has_value(); }
 
-      DwgSourceFrameId source() const noexcept override {
-        return m_source.value_or(DwgSourceFrameId{});
-      }
+    DwgSourceFrameId source() const noexcept override {
+      return m_source.value_or(DwgSourceFrameId{});
+    }
 
-      bool completesSource() const noexcept override { return false; }
+    bool completesSource() const noexcept override { return false; }
 
-    private:
-      T m_value;
-      Callback m_callback;
-      std::optional<DwgSourceFrameId> m_source;
-    };
-    append(std::make_unique<ReferenceEvent>(value, callback, m_activeSource));
-  } else {
-    static_assert(std::is_invocable_v<Callback, DRW_Interface &, const T *>,
-                  "DWG entity output callback must accept a copied value");
-    class PointerEvent final : public Event {
-    public:
-      PointerEvent(const T &eventValue, Callback eventCallback,
-                   const std::optional<DwgSourceFrameId> &source)
-          : m_value(eventValue), m_callback(eventCallback), m_source(source) {}
-
-      bool replay(dwgReader &, DRW_Interface &target) const override {
-        std::invoke(m_callback, target, &m_value);
-        return true;
-      }
-
-      bool hasSource() const noexcept override { return m_source.has_value(); }
-
-      DwgSourceFrameId source() const noexcept override {
-        return m_source.value_or(DwgSourceFrameId{});
-      }
-
-      bool completesSource() const noexcept override { return false; }
-
-    private:
-      T m_value;
-      Callback m_callback;
-      std::optional<DwgSourceFrameId> m_source;
-    };
-    append(std::make_unique<PointerEvent>(value, callback, m_activeSource));
-  }
+  private:
+    T m_value;
+    Callback m_callback;
+    std::optional<DwgSourceFrameId> m_source;
+  };
+  append(std::make_unique<ValueEvent>(value, callback, m_activeSource));
 }
 
 void dwgReader::DwgEntityOutput::appendValue(
@@ -3085,6 +3081,51 @@ bool readControlBit(dwgBuffer &buffer, std::uint64_t endBit, bool &value) {
   return readControlValue<bool>(
       buffer, endBit, [](dwgBuffer &probe) { return probe.getBit() != 0; },
       value);
+}
+
+bool readUcsControlCount(dwgBuffer &buffer, DRW::Version version,
+                         std::uint64_t dataEnd, std::int32_t &count) {
+  dwgBuffer tagProbe = buffer.forkIndependent();
+  const std::uint8_t tag = tagProbe.get2Bits();
+  if (!tagProbe.isGood())
+    return false;
+  // Compact BS and BL spellings are byte-identical. A tag-0 BS can
+  // decode the low word of a BL without revealing the width.
+  if (tag == 1u || tag == 2u)
+    return readControlBitLong(buffer, dataEnd, count);
+
+  // ODA §20.4.61 and the producer count-256 frame use a BL count.
+  // Older writers used BS. Choose an extended form only when exactly
+  // one candidate ends at the bound declared ahead of the handle stream.
+  const auto matchesBoundary = [&](dwgBuffer probe) {
+    std::uint64_t end = 0;
+    if (!controlCurrentBit(probe, end) || end > dataEnd)
+      return false;
+    if (version <= DRW::AC1018)
+      return end == dataEnd;
+    if (end == dataEnd || (end + 1u != dataEnd
+        && (version < DRW::AC1024
+            || ((end + 8u) & ~std::uint64_t{7}) + 24u != dataEnd)))
+      return false;
+    // With no strings, the count is followed by an absent flag. The
+    // prior R2010+ writer can also have the aligned zero footer.
+    for (; end < dataEnd; ++end)
+      if (probe.getBit() != 0 || !probe.isGood())
+        return false;
+    return true;
+  };
+  dwgBuffer bitLong = buffer.forkIndependent();
+  dwgBuffer legacyShort = buffer.forkIndependent();
+  std::int32_t longCount = 0, shortCount = 0;
+  const bool validLong = tag == 0u && readControlBitLong(bitLong, dataEnd, longCount)
+      && longCount >= 0 && matchesBoundary(bitLong);
+  const bool validShort = readControlBitShort(legacyShort, dataEnd, shortCount)
+      && shortCount >= 256 && matchesBoundary(legacyShort);
+  if (validLong == validShort)
+    return false;
+  buffer = validLong ? bitLong : legacyShort;
+  count = validLong ? longCount : shortCount;
+  return true;
 }
 
 bool asciiCaseEqualsAt(const std::string &value, std::size_t offset,
@@ -8671,6 +8712,28 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     return true;
   };
+  const auto recordViewUcsControlRoles = [&](const objHandle &source,
+                                             const DwgTableDescriptor &descriptor,
+                                             const DRW_ObjControl &control) {
+    if (version != DRW::AC1024)
+      return;
+    // ODA §§20.4.59 and 20.4.61, corroborated by AC1024 producer saves.
+    // Preserve the tolerant table callback and report the first unmatched
+    // role so strict output cannot infer ownership from a decoded ID alone.
+    for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
+      const auto member = control.orderedHandleSlots[index];
+      const auto role = control.orderedHandleRoles[index];
+      if (member == DRW::NoHandle || role == DRW::DwgSoftOwnership)
+        continue;
+      recordIntegrityDiagnostic(
+          DwgIntegritySeverity::Error, offsetSpace,
+          DwgIntegrityPhase::SectionParser,
+          DwgIntegrityCheckKind::TableControlHandleRole, secEnum::OBJECTS, -1,
+          descriptor.controlReceiptName, 0u, false, source.loc, true, member,
+          true, DRW::DwgSoftOwnership, role, true);
+      break;
+    }
+  };
   const auto stageControlReceipt = [&](const objHandle &object,
                                        const DwgTableDescriptor &descriptor,
                                        const DRW_ObjControl &control) {
@@ -9713,6 +9776,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     DRW_DBG("\n");
     DRW_ObjControl viewControl;
     const bool parsed = parseControl(oc, kViewTable, viewControl);
+    if (parsed)
+      recordViewUcsControlRoles(oc, kViewTable, viewControl);
     const bool claimed = parsed && claimControlHandles(viewControl);
     const bool staged =
         claimed && stageControlReceipt(oc, kViewTable, viewControl);
@@ -9766,6 +9831,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     DRW_DBG("\n");
     DRW_ObjControl ucsControl;
     const bool parsed = parseControl(oc, kUcsTable, ucsControl);
+    if (parsed)
+      recordViewUcsControlRoles(oc, kUcsTable, ucsControl);
     const bool claimed = parsed && claimControlHandles(ucsControl);
     const bool staged =
         claimed && stageControlReceipt(oc, kUcsTable, ucsControl);
@@ -13241,7 +13308,17 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       }
       case dwgType::MLINE: {
         DRW_MLine e;
-        if (entryParse(e, buff, bs, ret)) {
+        bool rawOnly = false;
+        if (entryParse(e, buff, bs, ret, rawOnly)) {
+          if (rawOnly) {
+            DRW_UnsupportedObject raw = makeRawEntity(
+                oType, nullptr, e.hasDataStorageBinaryData(), DRW::NoHandle,
+                &e, false);
+            raw.m_typedPayloadValidated = false;
+            incompleteEntity = true;
+            output.appendUnsupportedObject(std::move(raw));
+            break;
+          }
           if (e.styleHandle != 0) {
             auto it = mlineStyleNameMap.find(e.styleHandle);
             if (it != mlineStyleNameMap.end() && e.styleName.empty()) {
@@ -17269,6 +17346,9 @@ bool DRW_ObjControl::parseDwg(DRW::Version version, dwgBuffer *buf,
         countRead = true;
       }
     }
+  } else if (oType == DRW::DwgUcsControlObjectType
+             && version >= DRW::AC1012 && objSize != 0u) {
+    countRead = readUcsControlCount(*buf, version, bodyEndBit, rawNumEntries);
   } else {
     countRead = controlEntryCountUsesBitShort(oType)
         ? readControlBitShort(*buf, bodyEndBit, rawNumEntries)

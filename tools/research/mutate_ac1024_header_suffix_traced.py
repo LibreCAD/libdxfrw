@@ -9,9 +9,12 @@ import argparse
 import hashlib
 import importlib.util
 import inspect
+import json
 from pathlib import Path
 import struct
+import subprocess
 import sys
+import tempfile
 
 PINNED = {
     '__init__.py': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
@@ -82,12 +85,17 @@ def logical_header_size(data, layout, structural, r2004):
     return sizes[0]
 
 
-def run(args):
-    r2004, structural = load_verifier(args.verifier)
+def load_header_probe():
     probe_path = Path(__file__).resolve().parents[1] / 'mutate_r2004_header_suffix_probe.py'
     spec = importlib.util.spec_from_file_location('header_probe', probe_path)
     probe = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(probe)
+    return probe
+
+
+def run(args):
+    r2004, structural = load_verifier(args.verifier)
+    probe = load_header_probe()
     if args.source.stat().st_size > MAX_SOURCE or args.decoded_header.stat().st_size > MAX_WINDOW:
         raise ValueError('source or logical HEADER exceeds the experiment limit')
     drawing = bytearray(args.source.read_bytes())
@@ -164,8 +172,201 @@ def run(args):
         len(logical) - suffix_at, len(roots), sha(drawing)))
 
 
+MECHANICAL_SOURCE_SHA256 = '854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858'
+MECHANICAL_TARGETS = {'global': 0x98, 'byblock': 0x97, 'wrong-kind': 0x15}
+MECHANICAL_HEADER_HANDLES = bytes.fromhex('5110520178511551965202425118')
+MECHANICAL_MATERIAL_OFFSET = 779
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def mechanical_variants(source, verifier, directory):
+    require(source.stat().st_size == 142267, 'unexpected mechanical source size')
+    original = source.read_bytes()
+    require(sha(original) == MECHANICAL_SOURCE_SHA256, 'mechanical source SHA-256 mismatch')
+    r2004, structural = load_verifier(verifier)
+    probe = load_header_probe()
+    layout = structural.read_layout(original)
+    section, = (row for row in layout.sections if row.name == 'AcDb:Header')
+    ref, = section.pages
+    page, = (row for row in layout.pages if row.number == ref.number)
+    require(section.compressed != 1 and ref.start_offset == 0, 'unexpected HEADER layout')
+    require(structural._check_data_page(original, section, ref, page, section.name) is None,
+            'original HEADER data page failed validation')
+    payload_at = page.address + r2004.DATA_PAGE_HEADER_SIZE
+    payload = original[payload_at:payload_at + ref.data_size]
+    decoded, origins = traced_decoder(r2004)(payload, section.max_page_size)
+    require(decoded == r2004.decompress(payload, section.max_page_size),
+            'traced and independent decompressions differ')
+    logical_size = logical_header_size(original, layout, structural, r2004)
+    logical = decoded[:logical_size]
+    end = logical.find(probe.END)
+    crc_at = end - 2
+    require(logical.startswith(probe.BEGIN) and crc_at > MECHANICAL_MATERIAL_OFFSET
+            and logical.find(probe.END, end + 1) == -1, 'unexpected HEADER envelope')
+    require(probe.crc16(logical[16:crc_at]) == int.from_bytes(logical[crc_at:end], 'little'),
+            'original HEADER CRC mismatch')
+    start = logical.find(MECHANICAL_HEADER_HANDLES)
+    require(start != -1 and logical.find(MECHANICAL_HEADER_HANDLES, start + 1) == -1
+            and start + 8 == MECHANICAL_MATERIAL_OFFSET, 'mechanical HEADER material span mismatch')
+
+    paths = {'original': source}
+    for name, handle in MECHANICAL_TARGETS.items():
+        changed = bytearray(decoded)
+        changed[MECHANICAL_MATERIAL_OFFSET] = handle
+        struct.pack_into('<H', changed, crc_at, probe.crc16(changed[16:crc_at]))
+        patched_payload = bytearray(payload)
+        for offset, (before, after) in enumerate(zip(decoded, changed)):
+            if before != after:
+                patched_payload[origins[offset]] = after
+        require(r2004.decompress(patched_payload, section.max_page_size) == changed,
+                'a compressed literal affects bytes outside the expected HEADER edit')
+        drawing = bytearray(original)
+        drawing[payload_at:payload_at + ref.data_size] = patched_payload
+        header = bytearray(r2004.unmask_data_page_header(original[page.address:payload_at],
+                                                        page.address))
+        checksum = r2004.page_checksum(patched_payload)
+        struct.pack_into('<II', header, 24, 0, checksum)
+        struct.pack_into('<I', header, 24, r2004.page_checksum(header, checksum))
+        mask = 0x4164536B ^ page.address
+        for offset in range(0, len(header), 4):
+            word, = struct.unpack_from('<I', header, offset)
+            struct.pack_into('<I', drawing, page.address + offset, word ^ mask)
+        result = structural.check_bytes(drawing)
+        require(not result.findings and not result.unsupported,
+                f'{name}: derivative failed the pinned container check')
+        path = directory / f'{name}.dwg'
+        with path.open('xb') as out:
+            out.write(drawing)
+        paths[name] = path
+    return paths
+
+
+def check_mechanical_peer(paths, decoder):
+    def read(path):
+        completed = subprocess.run([decoder, '-O', 'JSON', path], check=True,
+                                   capture_output=True, timeout=30)
+        document = json.loads(completed.stdout)
+        return document['HEADER'].pop('CMATERIAL'), document
+
+    reference, original = read(paths['original'])
+    require(reference == [5, 1, 0x96, 0x96], 'unexpected original CMATERIAL role or target')
+    objects = {row['handle'][2]: row for row in original['OBJECTS'] if 'handle' in row}
+    for label, handle in MECHANICAL_TARGETS.items():
+        reference, derivative = read(paths[label])
+        require(reference == [5, 1, handle, handle] and derivative == original,
+                f'{label}: LibreDWG found changes beyond the intended CMATERIAL pointer')
+    require(objects[0x98]['object'] == 'MATERIAL' and objects[0x98]['name'] == 'Global'
+            and objects[0x97]['object'] == 'MATERIAL' and objects[0x97]['name'] == 'ByBlock'
+            and objects[0x15]['object'] == 'LTYPE', 'unexpected reference target kinds')
+
+
+def check_mechanical_dxf(directory, ezdxf):
+    from io import StringIO
+    from ezdxf.lldxf.tagger import ascii_tags_loader, binary_tags_loader
+
+    expected = {'original': None, 'global': 'Global', 'byblock': 'ByBlock', 'retry': 'Global'}
+    result = []
+    for binary in (False, True):
+        encoding = 'binary' if binary else 'ascii'
+        for label, name in expected.items():
+            path = directory / f'{label}-{encoding}.dxf'
+            data = path.read_bytes()
+            require(data.startswith(b'AutoCAD Binary DXF\r\n\x1a\0') == binary,
+                    f'{path.name}: incorrect encoding')
+            tags = list(binary_tags_loader(data) if binary
+                        else ascii_tags_loader(StringIO(data.decode('utf-8'))))
+            references = [tags[index + 1] for index, tag in enumerate(tags[:-1])
+                          if tag == (9, '$CMATERIAL')]
+            doc = ezdxf.readfile(path)
+            dictionary = doc.rootdict['ACAD_MATERIAL']
+            target = None
+            if name:
+                material = dictionary[name]
+                target = material.dxf.handle
+                require(material.dxftype() == 'MATERIAL' and material.dxf.name == name
+                        and material.dxf.owner == dictionary.dxf.handle
+                        and material.get_reactors() == [dictionary.dxf.handle],
+                        f'{path.name}: material membership, owner or reactor mismatch')
+            require(doc.dxfversion == 'AC1024'
+                    and dictionary.dxf.owner == doc.rootdict.dxf.handle
+                    and references == ([(347, target)] if target else [])
+                    and doc.header.get('$CMATERIAL') == target,
+                    f'{path.name}: HEADER material reference mismatch')
+            result.append({'case': label, 'encoding': encoding, 'material': name,
+                           'target': target, 'sha256': sha(data)})
+    return result
+
+
+def check_mechanical_baseline(cli, paths, directory):
+    for binary in (False, True):
+        encoding = 'binary' if binary else 'ascii'
+        outputs = []
+        for label in ('original', 'global'):
+            destination = directory / f'baseline-{label}-{encoding}.dxf'
+            command = [cli, paths[label], '-y', '-v2010']
+            if binary:
+                command.append('-b')
+            subprocess.run(command + [destination], check=True, stdout=sys.stderr, timeout=30)
+            outputs.append(destination.read_bytes())
+        require(outputs[0] == outputs[1] and b'$CMATERIAL' not in outputs[1],
+                f'{encoding}: baseline no longer reproduces the nondefault loss')
+
+
+def mechanical_main(argv):
+    parser = argparse.ArgumentParser(
+        description='Audit strict AC1024 mechanical HEADER material output using a supplied source.',
+        epilog='Build libdxfrw_dwg_ac1024_layer_binding_tests with LIBDXFRW_BUILD_TESTS=ON. '
+               'Supply a local pinned dwg-verifier checkout, LibreDWG dwgread and ezdxf. '
+               'Use --baseline-cli with a pre-fix dwg2dxf to demonstrate the original loss. '
+               'All variants are scratch controls. Native reopen and whole-file support stay separate.')
+    parser.add_argument('source', type=Path, help=f'Local DWG with SHA-256 {MECHANICAL_SOURCE_SHA256}')
+    parser.add_argument('--verifier', required=True, type=Path)
+    parser.add_argument('--dwgread', required=True, type=Path)
+    parser.add_argument('--adapter-test', required=True, type=Path)
+    parser.add_argument('--baseline-cli', type=Path)
+    parser.add_argument('--artifacts', type=Path, help='Create this new directory and retain the witnesses')
+    args = parser.parse_args(argv)
+    try:
+        import ezdxf
+    except ImportError:
+        parser.error('install ezdxf for independent DXF readback')
+
+    try:
+        def run_check(directory):
+            paths = mechanical_variants(args.source.resolve(strict=True), args.verifier, directory)
+            check_mechanical_peer(paths, args.dwgread.resolve(strict=True))
+            if args.baseline_cli:
+                check_mechanical_baseline(args.baseline_cli.resolve(strict=True), paths, directory)
+            subprocess.run([args.adapter_test.resolve(strict=True), '--mechanical-current-material',
+                            *paths.values(), directory], check=True, stdout=sys.stderr, timeout=90)
+            outputs = check_mechanical_dxf(directory, ezdxf)
+            print(json.dumps({
+                'sourceSha256': MECHANICAL_SOURCE_SHA256,
+                'derivativeSha256': {name: sha(paths[name].read_bytes()) for name in MECHANICAL_TARGETS},
+                'baselineLossReproduced': bool(args.baseline_cli),
+                'wrongKindPreservedDestination': True,
+                'sameAdapterRetrySucceeded': True,
+                'outputs': outputs,
+            }, indent=2))
+
+        if args.artifacts:
+            args.artifacts.mkdir()
+            run_check(args.artifacts.resolve())
+        else:
+            with tempfile.TemporaryDirectory(prefix='ac1024-mechanical-material-') as temp:
+                run_check(Path(temp))
+    except (OSError, ImportError, ValueError, LookupError, subprocess.SubprocessError,
+            StopIteration, struct.error, ezdxf.DXFError) as exc:
+        parser.exit(1, f'mechanical HEADER material regression refused: {exc}\n')
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__,
+        epilog='See mechanical-current-material --help for the source-bound export regression.')
     parser.add_argument('source', type=Path)
     parser.add_argument('decoded_header', type=Path)
     parser.add_argument('output', type=Path)
@@ -180,4 +381,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:2] == ['mechanical-current-material']:
+        mechanical_main(sys.argv[2:])
+    else:
+        main()
