@@ -409,20 +409,20 @@
       "sha256": "760ad8f65bfd3a4091d8f85abb6737fd6e93fa42a31bc8d614e65eda6f40f601"
     },
     {
-      "blob": "86f4b62fa9a513646f0a766e2d29f9e10cdd07d9",
-      "evidence": "docs/research/p0-c0-symbol-key-cxx14-rebind-2026-12-01.json",
+      "blob": "7088feea1514edb4f1e450513eb53adf82d175ca",
+      "evidence": "docs/research/p0-c0-staged-symbol-view-cxx14-rebind-2026-12-01.json",
       "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
       "mode": "100644",
       "path": "src/intern/dxf_symbol_name_key.h",
-      "sha256": "add8749f4f2bfe16dc3109df7061cb2cbd64737a78e6e300434c9cc6f0686d23"
+      "sha256": "07e08bffef4a48a08c02d21170a040b42937517d143c7b6b963b7bb3f4013f11"
     },
     {
-      "blob": "1c89a46324622d2f6c8e246dbdf521dacec2bb4f",
-      "evidence": "docs/research/p0-c0-staged-layer-source-rebind-2026-12-01.json",
+      "blob": "5e8e7615c573a20d3cf0445ca7523eb9002c0a11",
+      "evidence": "docs/research/p0-c0-staged-symbol-view-cxx14-rebind-2026-12-01.json",
       "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
       "mode": "100644",
       "path": "src/intern/dxf_symbol_output.h",
-      "sha256": "0311bf0cec3d7616a57e3e019c580586a6f7af3bba9eb84a8e0d994522e51321"
+      "sha256": "bd724be031e1a7e97fb92955dc90f3d036c06b0445496870d451bfe6768caff3"
     },
     {
       "blob": "18ab620ef7f2cb3d812709448496ff190150d7a0",
