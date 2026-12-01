@@ -13,7 +13,8 @@
 #include "drw_cptable_iso8859_4.h"
 
 namespace {
-bool codePageNameEquals(std::string_view source, std::string_view key) noexcept {
+template <typename Source, typename Key>
+bool codePageNameEquals(const Source& source, const Key& key) noexcept {
     if (source.size() != key.size()) return false;
     for (std::size_t i = 0; i < source.size(); ++i) {
         const auto byte = static_cast<unsigned char>(source[i]);
@@ -26,7 +27,8 @@ bool codePageNameEquals(std::string_view source, std::string_view key) noexcept 
 
 // Share the existing UTF8 scalar rules with input observations, without a
 // substring allocation. Malformed input consumes one byte, as before.
-int decodeUtf8Scalar(std::string_view text, int* consumed) noexcept {
+template <typename Text>
+int decodeUtf8Scalar(const Text& text, int* consumed) noexcept {
     if (consumed == nullptr) return -1;
     *consumed = 1;
     if (text.empty()) return -1;
@@ -264,7 +266,7 @@ std::string DRW_TextCodec::toUtf8(
     const bool decodeDxfAsciiCaret = decodeDxfAsciiControlEscapes && m_dxfFormat;
     const bool scopedUtf8 = m_dxfCodePagePolicy == DRW::DxfCodePagePolicy::DeclaredUtf8;
     const bool declaredUtf8 = m_dxfInputResolution.decoderName != nullptr
-        && std::string_view(m_dxfInputResolution.decoderName) == "UTF-8"
+        && std::strcmp(m_dxfInputResolution.decoderName, "UTF-8") == 0
         && m_dxfInputResolution.status == DRW_CodePageMappingStatus::ExactImplementationAvailable;
     const bool exactPolicy = m_dxfFormat
         && m_dxfCodePagePolicy != DRW::DxfCodePagePolicy::Compatible
@@ -275,7 +277,7 @@ std::string DRW_TextCodec::toUtf8(
         const bool available = (m_dxfCodePagePolicy == DRW::DxfCodePagePolicy::ExactNamed || scopedUtf8)
             && m_dxfInputResolution.status == DRW_CodePageMappingStatus::ExactImplementationAvailable;
         const bool recovering1252 = available && m_dxfInputResolution.decoderName != nullptr
-            && std::string_view(m_dxfInputResolution.decoderName) == "ANSI_1252"
+            && std::strcmp(m_dxfInputResolution.decoderName, "ANSI_1252") == 0
             && m_dxfTextEncoding == DRW::DxfTextEncoding::LegacyLibreCadUtf8 && m_legacyDxfInputEligible;
         if (available && !recovering1252) {
             if (!m_exactDxfInputConverter)
@@ -1265,46 +1267,46 @@ DRW_CodePageResolution DRW_TextCodec::resolveCodePage(
     if (implementedName)
         return {declaration, requested, declaration.selectedName,
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-1")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-1") == 0)
         return {declaration, requested, "ISO8859-1",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-2")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-2") == 0)
         return {declaration, requested, "ISO8859-2",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-3")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-3") == 0)
         return {declaration, requested, "ISO8859-3",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-5")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-5") == 0)
         return {declaration, requested, "ISO8859-5",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-6")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-6") == 0)
         return {declaration, requested, "ISO8859-6",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-7")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-7") == 0)
         return {declaration, requested, "ISO8859-7",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-8")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-8") == 0)
         return {declaration, requested, "ISO8859-8",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-9")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-9") == 0)
         return {declaration, requested, "ISO8859-9",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-10")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-10") == 0)
         return {declaration, requested, "ISO8859-10",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-11")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-11") == 0)
         return {declaration, requested, "ISO8859-11",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-13")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-13") == 0)
         return {declaration, requested, "ISO8859-13",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-14")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-14") == 0)
         return {declaration, requested, "ISO8859-14",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-15")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-15") == 0)
         return {declaration, requested, "ISO8859-15",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::string_view(requested) == "ISO8859-4")
+    if (requested != nullptr && std::strcmp(requested, "ISO8859-4") == 0)
         return {declaration, requested, "ISO8859-4",
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
     return {declaration, requested, nullptr,
@@ -1316,33 +1318,33 @@ std::unique_ptr<DRW_Converter> DRW_TextCodec::createExactCodePageConverter(std::
     const auto resolved = resolveCodePage(name, DRW_CodePageMappingPolicy::ExactNamed);
     if (resolved.status != DRW_CodePageMappingStatus::ExactImplementationAvailable
         || resolved.decoderName == nullptr) return nullptr;
-    if (std::string_view(resolved.decoderName) == "ISO8859-1")
+    if (std::strcmp(resolved.decoderName, "ISO8859-1") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_1, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-2")
+    if (std::strcmp(resolved.decoderName, "ISO8859-2") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_2, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-3")
+    if (std::strcmp(resolved.decoderName, "ISO8859-3") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_3, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-5")
+    if (std::strcmp(resolved.decoderName, "ISO8859-5") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_5, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-6")
+    if (std::strcmp(resolved.decoderName, "ISO8859-6") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_6, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-7")
+    if (std::strcmp(resolved.decoderName, "ISO8859-7") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_7, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-8")
+    if (std::strcmp(resolved.decoderName, "ISO8859-8") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_8, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-9")
+    if (std::strcmp(resolved.decoderName, "ISO8859-9") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_9, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-10")
+    if (std::strcmp(resolved.decoderName, "ISO8859-10") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_10, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-11")
+    if (std::strcmp(resolved.decoderName, "ISO8859-11") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_11, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-13")
+    if (std::strcmp(resolved.decoderName, "ISO8859-13") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_13, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-14")
+    if (std::strcmp(resolved.decoderName, "ISO8859-14") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_14, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-15")
+    if (std::strcmp(resolved.decoderName, "ISO8859-15") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_15, CPLENGTHCOMMON);
-    if (std::string_view(resolved.decoderName) == "ISO8859-4")
+    if (std::strcmp(resolved.decoderName, "ISO8859-4") == 0)
         return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_4, CPLENGTHCOMMON);
     // Reuse the existing canonical converter construction, without changing
     // any caller's codec, DXF metadata, version or future input policy.
