@@ -117,6 +117,8 @@ The C0.2 BLOCK source and delivery snapshots now use a private immutable, in-pla
 
 The C0.2 staged DWG legacy-link scope now uses in-place C++14 storage. Nested and conflicting contexts, exception unwinding, old/new scope traces and four legacy-chain drawing controls passed, including instrumented runs. This partial slice leaves whole-library C++14, installed headers and ABI open. [Evidence](docs/research/p0-cxx14-staged-dwg-legacy-link-scope-2026-12-01.json)
 
+The C0.2 AC1021 writer now uses C++14-compatible section-name comparisons. Old/new lookup controls, 15 byte-identical generated drawings and three opaque-section controls passed, including instrumented runs. LibreDWG independently read the three AC1021 LINE cases with matching counts and coordinates. This partial slice leaves broader source parity, full-library C++14 and ABI open. [Evidence](docs/research/p0-cxx14-ac1021-section-names-2026-12-01.json)
+
 The C0.2 private DXF binary-value helper now accepts strings and borrowed views without directly depending on `string_view`. Old/new binary and limit comparisons, an isolated C++14 header control and FIELD/TABLE/BLOCK tests passed, including instrumented runs; its standalone source review is re-bound. Full-library C++14 and ABI qualification remain open. [Evidence](docs/research/p0-c0-dxf-binary-value-cxx14-rebind-2026-12-01.json)
 
 The C0.2 FIELD decoder now uses a text-generic encoding-boundary check and binary-chunk path without directly naming `string_view`. Old/new decision comparisons and FIELD source, multichunk and allocation tests passed, including instrumented runs. Its borrowed reader interface, full-library C++14 and ABI remain open. [Evidence](docs/research/p0-cxx14-field-text-boundary-2026-12-01.json)
