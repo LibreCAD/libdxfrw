@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "f57c751623044238ca6a7751a52ffa483947cb4b",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+  "scope": "C0.2 replace the private Unicode symbol-key helper\u2019s direct std::string_view parameter with a C++14-compatible borrowed pointer/length view; rebind its existing standalone-source review.",
+  "relatedEvidence": [
+    "docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_symbol_name_key.h",
+      "candidateBlob": "86f4b62fa9a513646f0a766e2d29f9e10cdd07d9",
+      "candidateMode": "100644",
+      "candidateSha256": "add8749f4f2bfe16dc3109df7061cb2cbd64737a78e6e300434c9cc6f0686d23",
+      "lockedTargetBlob": null,
+      "classification": "private deterministic Unicode case-closure key for DXF symbol ambiguity detection",
+      "facts": [
+        "Owned strings and borrowed views retain their supplied byte lengths; C strings preserve NUL-terminated conversion behavior. The view borrows input without allocation and the existing UTF-8 validation, pinned case-fold mapping and limits are unchanged.",
+        "Permanent tests distinguish C-string NUL termination, owned embedded NUL bytes and bounded borrowed views. The prior target comparison and supported profile limitations remain as recorded."
+      ],
+      "open": [
+        "Native application collation, complete symbol graph closure, installed API and release ABI remain separate."
+      ]
+    }
+  ],
+  "validation": {
+    "baseCommit": "1ddb6af53293cb77ef1a418aa5e705e458dd08a9",
+    "patchSha256": "db017a5d80372afe20e12e22f9bfc322874665a7824b78b5c01a992882d2cb4d",
+    "baseTestSha256": "9803352ae818bb2d8756517aeeb26aca40eeb9904937e06faf83e402748069d4",
+    "candidateTestSha256": "edfc12032fecfc30182f795d3365882c9193f529f97becbe49af1c04a8395f51",
+    "build": "Isolated macOS arm64 build, Apple Clang 21.0.0, CMake Release -O0 -DNDEBUG with warnings treated as errors.",
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isrc /private/tmp/libdxfrw-symbol-key-differential.cpp -o /private/tmp/libdxfrw-symbol-key-differential && /private/tmp/libdxfrw-symbol-key-differential",
+      "sourceSha256": "cc12db92ab70e6bfa3d0482f2318b3e6f3301772ab59394fcbe38473b0a40d3a",
+      "method": "Compile the actual old helper from the base commit alongside the candidate header. Compare result and bytes for every pinned mapping, 120000 arbitrary byte strings, 80000 generated valid-Unicode strings, size boundaries, C strings, owned strings, borrowed views and 5000 bounded same-object observations. Repeat with address/undefined instrumentation and UBSAN_OPTIONS=halt_on_error=1.",
+      "result": "609773 old/new comparisons passed in each run.",
+      "limits": "Same-object comparisons are bounded observations, not a portable aliasing guarantee. The comparator is temporary source identified by hash; it is not a committed test."
+    },
+    "cxx14": {
+      "command": "clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror -Isrc /private/tmp/libdxfrw-symbol-key-cxx14.cpp -o /private/tmp/libdxfrw-symbol-key-cxx14 && /private/tmp/libdxfrw-symbol-key-cxx14",
+      "sourceSha256": "af914f892216cf4cd79c12943c82806422b4b8ba2a3504a1a78bf2d8dca069ac",
+      "method": "Compile and run the actual standalone helper header with owned string, literal, embedded-NUL C string, Unicode expansion and malformed UTF-8; repeat with address/undefined instrumentation.",
+      "result": "Both passed. This does not qualify installed headers or the complete library as C++14."
+    },
+    "ctest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-next-slice11-build --output-on-failure -R '^(libdxfrw_dxf_tables_write_inspection|libdxfrw_dxf_objects_callback_bad_alloc|libdxfrw_symbol_name_wire_inspection|libdxfrw_dxf_source_table_identities|libdxfrw_symbol_unicode_keys|libdxfrw_resource_original_publications|libdxfrw_symbol_original_publications)$'",
+      "passed": 7,
+      "logSha256": "c76d0bf86db14e588e3a75a87432de2d833485aa0f24e65b2144a9752d550e43",
+      "coverage": "Unicode mapping and malformed/limit controls, table and object output inspection, source bindings and resource/symbol publications."
+    },
+    "instrumentedCtest": {
+      "command": "UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-next-slice11-sanitized-build --output-on-failure -R '^(libdxfrw_dxf_tables_write_inspection|libdxfrw_dxf_objects_callback_bad_alloc|libdxfrw_symbol_name_wire_inspection|libdxfrw_dxf_source_table_identities|libdxfrw_symbol_unicode_keys|libdxfrw_resource_original_publications|libdxfrw_symbol_original_publications)$'",
+      "flags": "-O0 -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer on library and tests, with matching sanitizer linker flags.",
+      "passed": 7,
+      "logSha256": "cb0a5ed009661f84abd178d7b26d39296ea506d00749576789aadd6ebf4fe113",
+      "coverage": "Actual instrumented Unicode symbol-key, output-inspection, allocation rollback and source/publication tests.",
+      "limit": "Selected macOS controls only; no complete C++14, native collation or ABI qualification."
+    }
+  },
+  "progressEffect": "Partial C0.2 slice; codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%) remain unchanged.",
+  "supportClaimEffect": "No format, native collation or producer profile is promoted; full C++14 and ABI remain open."
+}
