@@ -343,6 +343,8 @@ The AutoCAD 2007 selector now rejects malformed dotted versions and identity-att
 
 ### P6-E · HEADER suffix and defaults
 
+The selected ODA AC1024 CONTINUOUS LINE independently confirms a separate 739-byte logical suffix at `[843,1582)`. Two checksum-valid suffix mutations reopen to equivalent normalized DXF in the same producer family; this does not classify native state. Strict and partial refusal remain, alongside a separate HEADER integrity observation. [Source-specific controls](docs/research/p6-c1-ac1024-continuous-header-suffix-controls-2026-12-01.json)
+
 All five modern ODA MINSERT saves have 739 logical bytes after the CRC-validated HEADER trailer. The AC1015 logical section ends at the trailer. Two audited same-version resaves retained the offsets and selected drawing values while changing every suffix byte. A distinct ODA control breaks the observed low-bit relationship. The suffix remains unclassified, and both conversion modes preserve the destination on refusal. [HEADER matrix evidence](docs/research/p6e-oda-minsert-header-matrix-2026-11-30.json)
 
 1. [P6-E.1] **Input/owner:** Preserve the linked producer-specific AC1024 maintenance-55 source and exact `[887,1626)` 739-byte suffix; seek an independently decoded discriminator accounting for every byte and native state beyond DXF. Identify HEADER framing and reader/transaction owners.

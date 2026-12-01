@@ -85,6 +85,9 @@ The staged AC1024 planar LINE audit also checks standard explicit lineweights, w
 
 The selected generated AC1024 CONTINUOUS LINE now uses the bounded adjacent absent-string framing and passes exact source-frame checks. The CLI still lacks that source-facet binding, and the ODA source remains blocked by its unclassified HEADER suffix. [Framing evidence](docs/research/p0-c3-continuous-line-framing-2026-12-01.json) · [Prior source boundary](docs/research/p0-c3-continuous-cli-source-boundary-2026-12-01.json)
 
+The ODA CONTINUOUS source’s `[843,1582)` HEADER suffix remains unclassified after byte-exact independent decode and two source-specific mutations. Strict and partial output still refuse; normalized DXF equality in the ODA family is not native-state proof. [Suffix controls](docs/research/p6-c1-ac1024-continuous-header-suffix-controls-2026-12-01.json)
+
+
 An opt-in staged CONTINUOUS LINE and LTYPE provider check binds the selected table membership and output owner, with producer-frame and refusal/retry controls. CLI integration and broader graph closure remain open. [Provider evidence](docs/research/p0-c3-continuous-ltype-provider-2026-12-01.json)
 
 The staged model-space AC1024 LINE audit now also checks CONTINUOUS, with producer and refusal/retry controls; LTYPE provider closure remains separate. [CONTINUOUS linetype evidence](docs/research/p0-c3-planar-line-continuous-linetype-2026-12-01.json)
