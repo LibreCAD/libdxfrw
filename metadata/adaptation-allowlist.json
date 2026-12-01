@@ -631,6 +631,14 @@
       "mode": "100644",
       "path": "src/intern/dxfviewucs.h",
       "sha256": "4488660c2f658d30dd544309a0c354ae0df2df580ac74376d82e709e7ca29fae"
+    },
+    {
+      "blob": "1ada1fb15b9d18566ad34af618a915ed77139765",
+      "evidence": "docs/research/p0-c0-dxf-layout-source-review-2026-12-01.json",
+      "family": "DXF LAYOUT source capture and subclass routing",
+      "mode": "100644",
+      "path": "src/intern/dxflayout.h",
+      "sha256": "625f2f46b1f7749f205fc977d094ab4985c8673e2521e8618dafbd723b4dff8d"
     }
   ]
 }
