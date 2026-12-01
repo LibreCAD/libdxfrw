@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "40b92faf9cd54f5532045ffd968c6f6b5f23e8d8",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+  "scope": "Rebind the two previously reviewed AC1024 planar LINE proof sources after adding the narrowly observed implicit CONTINUOUS flag-2 frame. The pinned bundled-source comparison remains as in the original review.",
+  "relatedEvidence": [
+    "docs/research/p0-c0-ac1024-planar-source-inventory-2026-12-01.json",
+    "docs/research/p0-c3-continuous-line-framing-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/dwg_ac1024_planar_source.cpp",
+      "candidateBlob": "daab1512e43169b262a405dffd4c4b1586b4ebed",
+      "candidateMode": "100644",
+      "candidateSha256": "f0731b5a7513fa5efd61f87102f290e10272ddc8c9707b39ad13b3059fd6190f",
+      "lockedTargetBlob": null,
+      "classification": "bounded AC1024 planar LINE exact source observer",
+      "facts": [
+        "The previous reviewed BYLAYER and bounded block-record behavior remains retained; the new exact CONTINUOUS case is conditional on the selected 45-byte, 31-bit-handle-stream profile with implicit flag 2.",
+        "The pinned bundled target lacks this standalone proof helper. Producer frame comparisons and writer/output checks are in the linked CONTINUOUS framing receipt."
+      ],
+      "open": [
+        "Only the selected generated CONTINUOUS frame is newly matched. The separate native common-entity shape, complete source graph, HEADER suffix, general version support and native display remain open."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ac1024_planar_line_wire.h",
+      "candidateBlob": "6c5245000436e730b22ffbb240f2251e91628844",
+      "candidateMode": "100644",
+      "candidateSha256": "cd386ffc9cce02f9be8b6b9fa017bb3be8bc0c2f63e9f310cd1fa6f908bfd7bb",
+      "lockedTargetBlob": null,
+      "classification": "allocation-free AC1024 planar LINE wire observer",
+      "facts": [
+        "The previous reviewed BYLAYER and bounded block-record behavior remains retained; the new exact CONTINUOUS case is conditional on the selected 45-byte, 31-bit-handle-stream profile with implicit flag 2.",
+        "The pinned bundled target lacks this standalone proof helper. Producer frame comparisons and writer/output checks are in the linked CONTINUOUS framing receipt."
+      ],
+      "open": [
+        "Only the selected generated CONTINUOUS frame is newly matched. The separate native common-entity shape, complete source graph, HEADER suffix, general version support and native display remain open."
+      ]
+    }
+  ],
+  "validation": {
+    "focused": "Three AC1024 source/material/binding CTests pass; the new profile includes source mutations and injected write rollback/retry.",
+    "physical": "CRC-checked comparison changes only the selected LINE frame, removing 23 zero prehandle bits; ODA reopen and independent GNU LibreDWG/ezdxf readback pass.",
+    "sourceLimit": "The ordinary adapter still does not capture this exact source facet, and no general source or graph support is inferred."
+  },
+  "supportClaimEffect": "No broad format, consumer, native display or API/ABI support claim is promoted."
+}

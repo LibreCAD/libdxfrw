@@ -449,20 +449,20 @@
       "sha256": "b3add05e8a9ae0d5b30e38704310559c68389c5d31eeccd1478d051e1e53e322"
     },
     {
-      "blob": "375019879617ff7953bbc6c1e37fd8c577477e49",
-      "evidence": "docs/research/p0-c0-ac1024-planar-source-inventory-2026-12-01.json",
+      "blob": "daab1512e43169b262a405dffd4c4b1586b4ebed",
+      "evidence": "docs/research/p0-c0-continuous-planar-source-rebind-2026-12-01.json",
       "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
       "mode": "100644",
       "path": "src/dwg_ac1024_planar_source.cpp",
-      "sha256": "9ec8955bf7aa05d3dfcc0b1c0618a27c3b0638217fee1f6a41d5bb936f0a71b0"
+      "sha256": "f0731b5a7513fa5efd61f87102f290e10272ddc8c9707b39ad13b3059fd6190f"
     },
     {
-      "blob": "72955a4b4790e6e7bd757e766762a23fc3a03f49",
-      "evidence": "docs/research/p0-c0-ac1024-planar-source-inventory-2026-12-01.json",
+      "blob": "6c5245000436e730b22ffbb240f2251e91628844",
+      "evidence": "docs/research/p0-c0-continuous-planar-source-rebind-2026-12-01.json",
       "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_planar_line_wire.h",
-      "sha256": "ec75d5dba065e02bec6ae562d6926007fb8e2424848c93fd15e34ea5626d1fb5"
+      "sha256": "cd386ffc9cce02f9be8b6b9fa017bb3be8bc0c2f63e9f310cd1fa6f908bfd7bb"
     },
     {
       "blob": "7604a4b4a6e6e229289363505cb8473234b47291",
