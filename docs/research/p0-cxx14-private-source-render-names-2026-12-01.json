@@ -57,6 +57,6 @@
   "limits": [
     "This evidence does not qualify full C++14, installed API, release ABI or native application rendering.",
     "Generated/reference controls do not broaden qualified format status.",
-    "Three render preset selectors fail identically on the exact base commit; they remain unresolved and are not counted as passing controls."
+    "Three render preset selectors failed identically on the exact base commit and are not counted as passing in this historical control. Later test fixture corrections and passing selectors are recorded in p0-c3-render-preset-test-fixture-correction-2026-12-01.json."
   ]
 }
