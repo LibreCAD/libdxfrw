@@ -40,10 +40,11 @@ bool isBinaryDxfCode(int code) {
     return isAsciiDxfCode(code) && code != 999;
 }
 
-bool isSafeAsciiDxfString(std::string_view value) {
-    return value.find('\r') == std::string_view::npos
-        && value.find('\n') == std::string_view::npos
-        && value.find('\0') == std::string_view::npos;
+template <typename Text>
+bool isSafeAsciiDxfString(const Text& value) {
+    return value.find('\r') == Text::npos
+        && value.find('\n') == Text::npos
+        && value.find('\0') == Text::npos;
 }
 
 bool writeAsciiDxfNewline(std::ostream* stream) {
@@ -57,8 +58,9 @@ bool writeAsciiDxfNewline(std::ostream* stream) {
     return stream->good();
 }
 
-bool isSafeBinaryDxfString(std::string_view value) {
-    return value.find('\0') == std::string_view::npos;
+template <typename Text>
+bool isSafeBinaryDxfString(const Text& value) {
+    return value.find('\0') == Text::npos;
 }
 
 std::size_t encodeDxfAsciiControl(unsigned char value, char* encoded) {
@@ -78,7 +80,8 @@ std::size_t encodeDxfAsciiControl(unsigned char value, char* encoded) {
     return 0u;
 }
 
-bool hasDxfAsciiControlToEscape(std::string_view text) {
+template <typename Text>
+bool hasDxfAsciiControlToEscape(const Text& text) {
     for (const unsigned char value : text) {
         char encoded[2] = {};
         if (encodeDxfAsciiControl(value, encoded) != 0u)
@@ -87,7 +90,8 @@ bool hasDxfAsciiControlToEscape(std::string_view text) {
     return false;
 }
 
-bool dxfAsciiEqualIgnoreCase(std::string_view left,
+template <typename Text>
+bool dxfAsciiEqualIgnoreCase(const Text& left,
                              const char* right) {
     std::size_t index = 0;
     for (; index < left.size() && right[index] != '\0'; ++index) {
@@ -98,7 +102,8 @@ bool dxfAsciiEqualIgnoreCase(std::string_view left,
     return index == left.size() && right[index] == '\0';
 }
 
-std::string normalizeDxfRecordName(std::string_view text) {
+template <typename Text>
+std::string normalizeDxfRecordName(const Text& text) {
     std::string normalized;
     normalized.reserve(text.size());
     for (unsigned char character : text)
@@ -106,7 +111,8 @@ std::string normalizeDxfRecordName(std::string_view text) {
     return normalized;
 }
 
-bool parseDxfRecordHandle(std::string_view text, std::uint64_t& handle) {
+template <typename Text>
+bool parseDxfRecordHandle(const Text& text, std::uint64_t& handle) {
     if (text.empty() || text.size() > 16u)
         return false;
     handle = 0;
