@@ -727,6 +727,14 @@
       "mode": "100644",
       "path": "src/intern/dxfrenderingsource.h",
       "sha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6"
+    },
+    {
+      "blob": "0258238968a270c0b3a858540a10949a4feb7d92",
+      "evidence": "docs/research/p0-c0-ac1024-ltype-member-edge-source-review-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "sha256": "78c825f2f6540c008931d2c7f2ed18c6ef888f236e6077c432114bc4e50f2bb6"
     }
   ]
 }

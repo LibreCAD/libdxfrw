@@ -429,6 +429,7 @@ EXTRA_DIST = \
     src/intern/drw_textcodec.cpp \
     src/intern/drw_textcodec.h \
     src/intern/dwg_ac1024_ltype_control_wire.h \
+    src/intern/dwg_ac1024_ltype_member_wire.h \
     src/intern/dwg_ac1024_planar_line_wire.h \
     src/intern/dwg_ac1024_space_block_wire.h \
     src/intern/dwg_cellstylemap_ac1018_candidate.cpp \
@@ -679,6 +680,7 @@ EXTRA_DIST = \
     tests/dwg_ac1024_layer_binding_tests.cpp \
     tests/dwg_ac1024_layer_control_source_tests.cpp \
     tests/dwg_ac1024_layer_source_tests.cpp \
+    tests/dwg_ac1024_ltype_member_wire_tests.cpp \
     tests/dwg_ac1024_material_wire_tests.cpp \
     tests/dwg_ac1024_plotstyle_graph_tests.cpp \
     tests/dwg_ac1024_plotstyle_wire_tests.cpp \
