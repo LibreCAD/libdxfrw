@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "3df584650c2f62cd4dbe1f565413168a18617ceb",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Rebind the private selected LTYPE observer after addition of a caller-stamped frame-census join.",
+  "targetComparison": "The pinned bundled target manifest has no same-named source; see prior LTYPE family reviews.",
+  "previousReview": "docs/research/p0-c0-ac1024-ltype-live-source-review-2026-12-01.json",
+  "evidence": [
+    "docs/research/p6-c1-ac1024-continuous-live-source-binding-2026-12-01.json",
+    "docs/research/p6-c1-ac1024-continuous-selected-frame-census-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "ad4c9eefd3ca9684d7c105bce04e6482e78bdc0f",
+      "candidateSha256": "412356eb7c00ea1f4e85048c304a2cf2607eb966aef9c19a40126cb63be47f39",
+      "lockedTargetBlob": null,
+      "classification": "private selected source observation and caller-stamped census join",
+      "facts": [
+        "The original edge-only, selected-body and live-source receipts retain their separate scopes.",
+        "The private allocation-free join checks caller-owned generation stamps, callback counts, selected publications, typed model and a finalized bounded frame report.",
+        "Generation ownership, the HEADER, unrelated graph edges, special-slot meanings and output admission remain separate."
+      ],
+      "open": [
+        "Production consumer lifecycle binding and complete graph/output qualification remain open."
+      ]
+    }
+  ]
+}
