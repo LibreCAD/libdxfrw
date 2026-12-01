@@ -1110,18 +1110,21 @@ bool dwgWriter18::finalize() {
     validationSnapshot.pageSizes = std::move(pageSizes);
     validationSnapshot.fileHeader = std::move(fileHdr);
     validationSnapshot.assembled = std::move(assembled);
+#ifdef DWG_LAYOUT_VALIDATION_TESTS
     dwgWriterLayoutValidation::Snapshot validationVariant{
         std::move(validationSnapshot)};
-#ifdef DWG_LAYOUT_VALIDATION_TESTS
     if (!dwgWriterLayoutValidation::reserveTestMutationCapacity(
             validationVariant))
         return false;
     dwgWriterLayoutValidation::notifyTestSnapshot(validationVariant);
-#endif
     const auto* validated = std::get_if<
         dwgWriterLayoutValidation::R2004Snapshot>(&validationVariant);
-    if (validated == nullptr
-        || !dwgWriterLayoutValidation::validate(*validated))
+    if (validated == nullptr)
+        return false;
+#else
+    const auto* validated = &validationSnapshot;
+#endif
+    if (!dwgWriterLayoutValidation::validate(*validated))
         return false;
 
     m_stream->write(reinterpret_cast<const char*>(validated->assembled.data()),

@@ -8714,7 +8714,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   const auto recordSoftOwnedControlMemberRoles = [&](const objHandle &source,
                                                      const DwgTableDescriptor &descriptor,
                                                      const DRW_ObjControl &control) {
-    // ODA §§20.4.53, 20.4.55, 20.4.59, 20.4.61 and 20.4.65.
+    // ODA §§20.4.53, 20.4.55, 20.4.59, 20.4.61, 20.4.65 and 20.4.67.
     // Preserve the tolerant table callback and report the first unmatched
     // role so strict output cannot infer ownership from a decoded ID alone.
     for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
@@ -9007,6 +9007,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           resolveRelativeBacklink = true;
         }
         break;
+      case DRW::DwgDimStyleObjectType:
+        if (version == DRW::AC1024) {
+          backlinkSection = "DIMSTYLE";
+          expectedControl = hdr.dimstyleCtrl;
+          resolveRelativeBacklink = true;
+        }
+        break;
       case DRW::DwgViewObjectType:
         backlinkSection = "VIEW";
         expectedControl = hdr.viewCtrl;
@@ -9020,9 +9027,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       }
     }
     if (backlinkSection != nullptr) {
-      // ODA §§20.1, 20.4.54, 20.4.56, 20.4.60, 20.4.62 and 20.4.66 place
-      // the control backlink first in the handle stream. The typed table
-      // record retains only the low word, so check the full resolved identity.
+      // ODA §§20.1, 20.4.54, 20.4.56, 20.4.60, 20.4.62, 20.4.66 and
+      // 20.4.68 place the control backlink first in the handle stream.
+      // The typed record retains only the low word of the resolved identity.
       const auto handleStart = version == DRW::AC1021
           ? typeBuffer.getRawLong32() : frame.objectDataBitSize();
       if (!typeBuffer.isGood() || !typeBuffer.setPosition(handleStart >> 3u))
@@ -9582,6 +9589,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     eraseObject(mit);
     DRW_ObjControl dimstyControl;
     ret2 = parseControl(oc, kDimStyleTable, dimstyControl);
+    // The supplemental hard pointers follow the ordinary member slots.
+    if (ret2 && version == DRW::AC1024)
+      recordSoftOwnedControlMemberRoles(oc, kDimStyleTable, dimstyControl);
     ret2 = ret2 && claimControlHandles(dimstyControl);
     ret2 = ret2 && stageControlReceipt(oc, kDimStyleTable, dimstyControl);
     if (!ret2) {

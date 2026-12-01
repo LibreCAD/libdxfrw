@@ -659,7 +659,7 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
 }
 
 bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
-                        dxfRW::DxfCompatibilityProfile profile) {
+                        dxfRW::DxfCompatibilityProfile profile, bool visible) {
     struct Lines : LC3CompatCheck {
         dxfRW& writer;
         DRW_Line expected;
@@ -676,9 +676,15 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         }
         bool finalizeDxfWrite() override { return ok; }
     };
+    struct LineReader : LC3CompatCheck {
+        unsigned count = 0u;
+        bool visible = false;
+        void addLine(const DRW_Line& line) override { ++count; visible = line.visible; }
+    };
     dxfRW writer(path.string().c_str());
     writer.setDxfCompatibilityProfile(profile);
     Lines adapter(writer);
+    adapter.expected.visible = visible;
     unsigned mode = 0;
     if (!writer.setDxfEntitySectionsWriteInspector([&](const auto& view, std::string_view section) {
         if (section == "BLOCKS") return true;
@@ -699,6 +705,7 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         if (mode == 13) expected.setDwgAcDbColorHandle(true, 1);
         if (mode == 14) expected.dataStorageData.push_back(1);
         if (mode == 15) expected.lineType = "ByBlock";
+        if (mode == 18) expected.visible = !expected.visible;
         if (mode == 17) {
             auto altered = view;
             altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
@@ -706,13 +713,49 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
                 : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
             return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
         }
-        if (mode < 4 || (mode >= 9 && mode != 16))
+        if (mode < 4 || (mode >= 9 && mode <= 18 && mode != 16))
             return writer.inspectDxfPlainLineOutput(view, it->second, owner, expected);
         std::string changed(view.bytes);
         const auto outputProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
             ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
         dx_raster_output::Cursor cursor(changed, binary, outputProfile);
         dx_raster_output::Token token;
+        if (mode >= 19) {
+            std::size_t field = 0u, fieldEnd = 0u, layer = 0u, geometry = 0u;
+            while (!cursor.done()) {
+                const auto at = cursor.position();
+                if (!cursor.next(token)) return false;
+                if (token.code == 8) layer = at;
+                if (token.code == 60) { field = at; fieldEnd = cursor.position(); }
+                if (token.code == 100 && token.text == "AcDbLine") {
+                    geometry = cursor.position();
+                    break;
+                }
+            }
+            if (!layer || !geometry || (fieldEnd == 0u) != visible
+                || (fieldEnd && (field <= layer || fieldEnd >= geometry))) return false;
+            if (fieldEnd) {
+                changed.erase(field, fieldEnd - field);
+                geometry -= fieldEnd - field;
+            }
+            const auto group = [binary](int value) {
+                return binary ? std::string{char(60), char(0), static_cast<char>(value), char(0)}
+                              : " 60\n" + std::to_string(value) + "\n";
+            };
+            const auto canonical = group(visible ? 0 : 1);
+            switch (mode) {
+            case 19: changed.insert(layer, group(visible ? 1 : 0)); break;
+            case 20: if (visible) changed.insert(layer, canonical); break;
+            case 21: changed.insert(layer, canonical + canonical); break;
+            case 22: changed.insert(geometry, canonical); break;
+            case 23: changed.insert(layer, group(2)); break;
+            case 24: changed.insert(layer, canonical); break;
+            default: return false;
+            }
+            auto altered = view;
+            altered.bytes = changed;
+            return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
+        }
         std::size_t xBegin = 0, xEnd = 0, yBegin = 0, yEnd = 0;
         while (!cursor.done()) {
             const auto start = cursor.position();
@@ -753,14 +796,22 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         return writer.inspectDxfPlainLineOutput(altered, it->second, owner, expected);
     })) return false;
     if (!writer.write(&adapter, DRW::AC1024, binary)) return false;
-    for (mode = 1; mode <= 17; ++mode) {
+    for (mode = 1; mode <= 24; ++mode) {
+        if (mode == 24 && visible) continue;
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
         const bool accepted = writer.write(&adapter, DRW::AC1024, binary);
-        if (mode == 6 || mode == 7) { if (!accepted) return false; }
-        else if (accepted || read(path) != "sentinel") return false;
+        const bool legal = mode == 6 || mode == 7 || mode == 24 || (mode == 20 && visible);
+        if (accepted != legal || (!legal && read(path) != "sentinel")) {
+            std::cerr << "staged LINE check failed, mode=" << mode << " visible=" << visible << '\n';
+            return false;
+        }
     }
     mode = 0;
-    return writer.write(&adapter, DRW::AC1024, binary);
+    if (!writer.write(&adapter, DRW::AC1024, binary)) return false;
+    LineReader reader;
+    dxfRW reopened(path.string().c_str());
+    reopened.setDxfCompatibilityProfile(profile);
+    return reopened.read(&reader, false) && reader.count == 1u && reader.visible == visible;
 }
 }
 int main() {
@@ -787,11 +838,12 @@ int main() {
     for (const bool binary : {false, true})
         for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
                                    dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
-            if (!runPlainLineOutput(directory / "plain-line.dxf", binary, profile)) {
-                std::cerr << "staged plain LINE failed, binary=" << binary
-                          << " profile=" << static_cast<int>(profile) << '\n';
-                return 1;
-            }
+            for (const bool visible : {true, false})
+                if (!runPlainLineOutput(directory / "plain-line.dxf", binary, profile, visible)) {
+                    std::cerr << "staged plain LINE failed, binary=" << binary
+                              << " profile=" << static_cast<int>(profile) << " visible=" << visible << '\n';
+                    return 1;
+                }
     for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})
         for (const bool binary : {false, true})
           for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,

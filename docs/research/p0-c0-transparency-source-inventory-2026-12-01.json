@@ -27,7 +27,7 @@
         "For a generated R2010 LINE with DXF group 440 value 0x02000080, the bundled reader delivered 0x02000080 while standalone delivered 0x03000080. On the bundled-normalized ASCII/Binary files both wrote the selected group 440 and line geometry, and ezdxf independently read those values."
       ],
       "open": [
-        "The original ezdxf-authored ASCII input delivered its LINE to standalone but subsequently failed with BAD_CODE_PARSED; the offending record is not yet isolated. The bundled-normalized files were used for the direct replay comparison. Do not infer complete source interoperability, alpha rendering or producer-wide support from the selected fields."
+        "The original ezdxf-authored ASCII input delivered its LINE but then failed with BAD_CODE_PARSED in the no-op adapter. Follow-up isolated an ezdxf MATERIAL shape that the explicit sparse raw-capture policy accepts; the standard CLI imports it but encounters a separate LAYER plot-style output gate. The bundled-normalized files were used for this replay comparison. Do not infer complete source interoperability, alpha rendering or producer-wide support from the selected fields."
       ]
     }
   ],
@@ -133,7 +133,8 @@
     }
   },
   "relatedEvidence": [
-    "docs/research/p6-transparency-format-boundary-roundtrip-2026-11-11.json"
+    "docs/research/p6-transparency-format-boundary-roundtrip-2026-11-11.json",
+    "docs/research/p0-c0-ezdxf-transparency-source-material-boundary-2026-12-01.json"
   ],
   "supportClaimEffect": "No consumer, native alpha or source profile is promoted."
 }

@@ -1480,18 +1480,21 @@ bool dwgWriter21::finalize() {
     validationSnapshot.fileHeaderPage = std::move(fileHeaderPage);
     validationSnapshot.fileHeaderData = std::move(fileHeaderData);
     validationSnapshot.assembled = std::move(assembled);
+#ifdef DWG_LAYOUT_VALIDATION_TESTS
     dwgWriterLayoutValidation::Snapshot validationVariant{
         std::move(validationSnapshot)};
-#ifdef DWG_LAYOUT_VALIDATION_TESTS
     if (!dwgWriterLayoutValidation::reserveTestMutationCapacity(
             validationVariant))
         return false;
     dwgWriterLayoutValidation::notifyTestSnapshot(validationVariant);
-#endif
     const auto* validated = std::get_if<
         dwgWriterLayoutValidation::R2007Snapshot>(&validationVariant);
-    if (validated == nullptr
-        || !dwgWriterLayoutValidation::validate(*validated))
+    if (validated == nullptr)
+        return false;
+#else
+    const auto* validated = &validationSnapshot;
+#endif
+    if (!dwgWriterLayoutValidation::validate(*validated))
         return false;
     m_stream->write(reinterpret_cast<const char*>(validated->assembled.data()),
                     static_cast<std::streamsize>(validated->assembled.size()));

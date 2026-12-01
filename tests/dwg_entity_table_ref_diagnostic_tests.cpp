@@ -513,6 +513,53 @@ public:
     std::vector<DRW_DwgFramePublication> members;
 };
 
+class DimstyleControlAuthor final : public LC3CompatCheck {
+public:
+    explicit DimstyleControlAuthor(dwgRW& output) : output(output) {}
+    void writeDimstyles() override {
+        DRW_Dimstyle style;
+        style.name = "CONTROL_DIMSTYLE";
+        style.dimtxt = 0.75;
+        registered = output.addDimstyle(&style);
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.basePoint = {21., 22., 0.};
+        line.secPoint = {23., 24., 0.};
+        registered = output.writeLine(&line) && registered;
+    }
+    dwgRW& output;
+    bool registered{false};
+};
+
+class DimstyleControlReader final : public LC3CompatCheck {
+public:
+    void addDimStyle(const DRW_Dimstyle& style) override {
+        if (style.handle == DRW::DwgStandardDimstyleHandle) ++standardStyles;
+        if (style.name == "CONTROL_DIMSTYLE" && style.dimtxt == 0.75) {
+            ++namedStyles;
+            namedHandle = style.handle;
+        }
+    }
+    void addLine(const DRW_Line& line) override {
+        if (line.basePoint.x == 21. && line.secPoint.y == 24.) ++lines;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& frame) override {
+        if (frame.m_resolvedType == DRW::DwgDimStyleControlObjectType)
+            controls.push_back(frame);
+        if (frame.m_resolvedType == DRW::DwgDimStyleObjectType)
+            members.push_back(frame);
+    }
+    bool complete() const {
+        return standardStyles == 1u && namedStyles == 1u && lines == 1u
+            && controls.size() == 1u && members.size() == 2u;
+    }
+    unsigned standardStyles{0}, namedStyles{0}, lines{0};
+    std::uint32_t namedHandle{0};
+    std::vector<DRW_DwgFramePublication> controls;
+    std::vector<DRW_DwgFramePublication> members;
+};
+
 struct TableReferenceDescriptor {
     const char* controlName;
     const char* recordName;
@@ -530,6 +577,9 @@ constexpr TableReferenceDescriptor kAppIdReferences{
 constexpr TableReferenceDescriptor kStyleReferences{
     "STYLE_CONTROL", "STYLE", DRW::DwgStyleControlHandle,
     DRW::DwgStandardTextStyleHandle, DRW::DwgLayerControlHandle};
+constexpr TableReferenceDescriptor kDimstyleReferences{
+    "DIMSTYLE_CONTROL", "DIMSTYLE", DRW::DwgDimstyleControlHandle,
+    DRW::DwgStandardDimstyleHandle, DRW::DwgLayerControlHandle};
 
 enum class TableReferenceCase { MembershipRole, OtherControl, EquivalentRelative };
 
@@ -912,6 +962,10 @@ int main(){
  if (!checkAc1024TableReferences<TextStyleControlAuthor, TextStyleControlReader>(dimensionFile, kStyleReferences)) {
     std::cerr << "AC1024 STYLE control references and retry failed\n";
     return 11;
+ }
+ if (!checkAc1024TableReferences<DimstyleControlAuthor, DimstyleControlReader>(dimensionFile, kDimstyleReferences)) {
+    std::cerr << "AC1024 DIMSTYLE control references and retry failed\n";
+    return 12;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

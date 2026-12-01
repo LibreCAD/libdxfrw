@@ -392,11 +392,12 @@ public:
     bool inspectDxfEntityMaterialReferences(
         const DxfObjectsWriteView& view,
         const std::vector<DxfEntityMaterialReference>& expected) const noexcept;
-    /** Inspect one default-appearance, planar AC1024 LINE in a staged entity
-     * section. The expected model is borrowed; entity and owner are emitted
-     * output identities. Only printable ASCII layer names without DXF escapes
-     * and no application/XDATA/extension sidecars are admitted. Omitted and
-     * explicit default-valued optional groups are equivalent for this check;
+    /** Inspect one planar AC1024 LINE with default appearance apart from
+     * visibility in a staged entity section. The expected model is borrowed;
+     * entity and owner are emitted output identities. Only printable ASCII
+     * layer names without DXF escapes and no application/XDATA/extension
+     * sidecars are admitted. Invisible LINEs require explicit group 60 = 1.
+     * Omitted and explicit default-valued optional groups are equivalent;
      * source presence and raw spelling require separate evidence. The check is
      * synchronous and does not establish source provenance, other records,
      * graph closure or publication. Call from the active section inspector. */
