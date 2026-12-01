@@ -723,7 +723,7 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
         if (mode == 45) expected.color = 257;
         if (mode == 46) expected.color24 = 0;
         if (mode == 47) expected.colorName = "RED";
-        if (mode == 52) expected.lineType = "CONTINUOUS";
+        if (mode == 52) expected.lineType = "DASHED";
         if (mode == 17) {
             auto altered = view;
             altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
@@ -759,8 +759,9 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
             switch (mode) {
             case 48: changed.insert(layer, canonical + canonical); break;
             case 49: changed.insert(geometry, canonical); break;
-            case 50: changed.insert(layer, group(lineType == "ByLayer" ? "bylayer" : "byblock")); break;
-            case 51: changed.insert(layer, group("CONTINUOUS")); break;
+            case 50: changed.insert(layer, group(lineType == "ByLayer" ? "bylayer"
+                : lineType == "ByBlock" ? "byblock" : "continuous")); break;
+            case 51: changed.insert(layer, group("DASHED")); break;
             default: return false;
             }
             auto altered = view;
@@ -890,7 +891,7 @@ bool runPlainLineOutput(const std::filesystem::path& path, bool binary,
                 if (mode == 7) changed.erase(start, cursor.position() - start);
                 else {
                     const auto offset = static_cast<std::size_t>(token.text.data() - changed.data());
-                    if (token.text.size() != 7u) return false;
+                    if (token.text.size() != lineType.size()) return false;
                     changed.replace(offset, token.text.size(), lineType == "ByLayer" ? "ByBlock" : "ByLayer");
                 }
                 auto altered = view; altered.bytes = changed;
@@ -1082,8 +1083,8 @@ int main() {
             for (const bool visible : {true, false})
                 for (const double scale : {1.0, 0.5, 2.5})
                     for (const int color : {0, 1, 7, 255, 256})
-                        for (const std::string& lineType : {std::string("ByLayer"), std::string("ByBlock")}) {
-                            if (lineType == "ByBlock" && (!visible || scale != 1.0 || (color != 0 && color != 256)))
+                        for (const std::string& lineType : {std::string("ByLayer"), std::string("ByBlock"), std::string("Continuous")}) {
+                            if (lineType != "ByLayer" && (!visible || scale != 1.0 || (color != 0 && color != 256)))
                                 continue;
                             if (!runPlainLineOutput(directory / "plain-line.dxf", binary, profile, visible, scale, color, lineType)) {
                                 std::cerr << "staged plain LINE failed, binary=" << binary

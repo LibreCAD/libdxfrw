@@ -393,10 +393,11 @@ public:
         const DxfObjectsWriteView& view,
         const std::vector<DxfEntityMaterialReference>& expected) const noexcept;
     /** Inspect one planar AC1024 LINE with default appearance apart from
-     * BYBLOCK linetype, visibility, positive finite linetype scale, BYBLOCK or indexed color and
+     * BYBLOCK or CONTINUOUS linetype, visibility, positive finite linetype scale, BYBLOCK or indexed color and
      * BYBLOCK or explicit lineweight in a staged entity section. Non-default scale,
      * color and lineweight require groups 48, 62 and 370 respectively.
-     * BYBLOCK linetype requires group 6.
+     * BYBLOCK and CONTINUOUS linetypes require group 6; LTYPE table membership
+     * needs a separate check.
      * The expected model is borrowed;
      * entity and owner are emitted output identities. Only printable ASCII
      * layer names without DXF escapes and no application/XDATA/extension
