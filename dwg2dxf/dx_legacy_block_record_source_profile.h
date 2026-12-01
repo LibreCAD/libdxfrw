@@ -2,8 +2,8 @@
 #ifndef DX_LEGACY_BLOCK_RECORD_SOURCE_PROFILE_H
 #define DX_LEGACY_BLOCK_RECORD_SOURCE_PROFILE_H
 #include "drw_objects.h"
+#include "intern/dxf_hex.h"
 #include <array>
-#include <charconv>
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -32,8 +32,7 @@ inline bool sameAsciiName(std::string_view a,std::string_view b)noexcept {
 }
 inline bool handle(const DRW_Variant& v,std::uint32_t& out)noexcept {
  const auto s=text(v);if(s.empty()||s.size()>16u)return false;std::uint64_t n=0;
- const auto p=std::from_chars(s.data(),s.data()+s.size(),n,16);
- if (p.ec != std::errc{} || p.ptr != s.data() + s.size() || n > UINT32_MAX)
+ if (!DxfHex::parse(s.data(), s.data() + s.size(), n) || n > UINT32_MAX)
    return false;
  out = static_cast<std::uint32_t>(n);
  return true;
