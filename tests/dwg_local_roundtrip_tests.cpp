@@ -18525,7 +18525,7 @@ bool runDxfTypedAcdsPrimitiveRoundTrip(
     bool binary, const std::filesystem::path& directory, bool keepOutput,
     int cmcMutation = 0, bool historylessCompanion = false,
     DRW::Version targetVersion = DRW::AC1027, bool torus = false,
-    int torusMutation = 0) {
+    int torusMutation = 0, bool explicitNullPlotStyle = false) {
     if (targetVersion != DRW::AC1027 && targetVersion != DRW::AC1032) return false;
     const std::filesystem::path output = directory /
         (std::string("libdxfrw-ac1027-typed-acds-")
@@ -18546,6 +18546,14 @@ bool runDxfTypedAcdsPrimitiveRoundTrip(
     const std::vector<std::uint8_t> payload = makeLocalSabCarrierToken(0x21u);
 
     dx_data source;
+    if (explicitNullPlotStyle) {
+        // Keep the ACDS/MATERIAL graph test independent of the separate
+        // strict replay profile for a nonzero default plot-style reference.
+        DRW_Layer layer;
+        layer.name = "0";
+        layer.handlePlotS = "0";
+        source.layers.push_back(layer);
+    }
     auto* modeler = new DRW_ModelerGeometry(DRW::E3DSOLID);
     modeler->handle = modelerHandle;
     modeler->m_modelerVersion = 2;
@@ -19096,11 +19104,19 @@ bool acdsHistoryDxfReplayFaults(const std::filesystem::path& keepDirectory = {},
     } } cleanup{directory, keepDirectory.empty()};
     unsigned refusals = 0u, retries = 0u, late = 0u;
     for (const auto version : {DRW::AC1027, DRW::AC1032}) for (bool binary : {false, true}) {
-        if (!runDxfTypedAcdsPrimitiveRoundTrip(binary, directory, true, 0, true, version)) return false;
+        if (!runDxfTypedAcdsPrimitiveRoundTrip(binary, directory, true, 0, true,
+                                               version, false, 0, strict)) return false;
         const auto input = directory / (std::string("libdxfrw-ac1027-typed-acds-box-")
             + (binary ? "binary" : "ascii") + (version == DRW::AC1032 ? "-AC1032" : "") + "-historyless-companion.dxf");
         dx_data source; dx_iface reader;
         if (!reader.fileImport(input.string(), &source, false) || source.rawAcdsHistoryObjects.size() != 3u) return false;
+        if (strict) {
+            std::uint32_t plotStyle = DRW::NoHandle;
+            bool present = false;
+            if (source.layers.size() != 1u || source.layers.front().name != "0"
+                || !source.layers.front().getDxfPlotStyleHandle(plotStyle, present)
+                || !present || plotStyle != 0u) return false;
+        }
         const auto raw = source.rawAcdsHistoryObjects;
         const auto graphs = source.evaluationGraphs;
         const auto shells = source.acshHistoryObjects;
@@ -19136,6 +19152,11 @@ bool acdsHistoryDxfReplayFaults(const std::filesystem::path& keepDirectory = {},
             if (strict) {
                 if (!actual.hasNamedObjectDictionary || actual.materials.size() != materials.size()
                     || actual.rawMaterialObjects.size() != rawMaterials.size()) return false;
+                std::uint32_t plotStyle = DRW::NoHandle;
+                bool present = false;
+                if (actual.layers.size() != 1u || actual.layers.front().name != "0"
+                    || !actual.layers.front().getDxfPlotStyleHandle(plotStyle, present)
+                    || !present || plotStyle != 0u) return false;
                 const DRW_Dictionary* dictionary = nullptr;
                 unsigned roots = 0u;
                 for (const auto& entry : actual.namedObjectDictionary.m_entries)
@@ -46231,8 +46252,8 @@ int main(int argc, char** argv) {
         return acdsRawScalarWireControls() ? 0 : 1;
     } else if (argc == 2 && std::string(argv[1]) == "--material-raw-scalar-wire-controls") {
         return acdsRawScalarWireControls(true) ? 0 : 1;
-    } else if (argc == 2 && std::string(argv[1]) == "--acds-strict-material-closure") {
-        return acdsHistoryDxfReplayFaults({}, true) ? 0 : 1;
+    } else if ((argc == 2 || argc == 3) && std::string(argv[1]) == "--acds-strict-material-closure") {
+        return acdsHistoryDxfReplayFaults(argc == 3 ? std::filesystem::path(argv[2]) : std::filesystem::path{}, true) ? 0 : 1;
     } else if ((argc == 2 || argc == 3) && std::string(argv[1]) == "--acds-history-reexport-faults") {
         return acdsHistoryDxfReplayFaults(argc == 3 ? std::filesystem::path(argv[2]) : std::filesystem::path{}) ? 0 : 1;
     } else if (argc == 2 && std::string(argv[1]) == "--acds-typed-historyless-companion") {
@@ -46482,7 +46503,7 @@ int main(int argc, char** argv) {
                      " [--acds-typed-torus]"
                      " [--acds-history-reexport-faults [EMPTY_DIRECTORY]]"
                      " [--acds-raw-scalar-wire-controls]"
-                     " [--material-raw-scalar-wire-controls] [--acds-strict-material-closure]"
+                     " [--material-raw-scalar-wire-controls] [--acds-strict-material-closure [EMPTY_DIRECTORY]]"
                      " [--acds-record-wire-controls]"
                      " [--modeler-dxf-long-carrier]"
                      " [--modeler-dxf-chunk-boundaries]"

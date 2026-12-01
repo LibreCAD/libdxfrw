@@ -34990,41 +34990,26 @@ bool DRW_Polyline::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_
 
             dwgBufferW *const handleOutput =
                 handles != nullptr ? handles : body;
-            if (plannedLegacy) {
-                dwgHandle first, last, seqEnd;
-                first.code = last.code = DRW::DwgSoftPointer;
-                first.ref = vertlist.empty() ? 0u : vertlist.front()->handle;
-                last.ref = vertlist.empty() ? 0u : vertlist.back()->handle;
-                seqEnd.code = DRW::DwgHardOwnership;
-                seqEnd.ref = seqEndH.ref;
-                handleOutput->putHandle(first);
-                handleOutput->putHandle(last);
-                handleOutput->putHandle(seqEnd);
+            const bool surface = oType == 0x1D || oType == 0x1E;
+            const bool legacy = version < DRW::AC1018;
+            if (legacy) {
+                // ODA §§20.4.33–34 specify soft-pointer vertex endpoints.
+                const auto role = plannedLegacy || surface
+                    ? DRW::DwgSoftPointer : DRW::DwgHardPointer;
+                putDwgReference(handleOutput, role,
+                                vertlist.empty() ? 0u : vertlist.front()->handle);
+                putDwgReference(handleOutput, role,
+                                vertlist.empty() ? 0u : vertlist.back()->handle);
             } else {
-                if (version < DRW::AC1018) {
-                    putAbsHandle(handleOutput,
-                                 vertlist.empty() ? 0u : vertlist.front()->handle);
-                    putAbsHandle(handleOutput,
-                                 vertlist.empty() ? 0u : vertlist.back()->handle);
-                } else if (oType == 0x0F || oType == 0x10) {
-                    for (const auto &vertex : vertlist) {
-                        dwgHandle vertexHandle;
-                        vertexHandle.code = DRW::DwgHardOwnership;
-                        vertexHandle.ref = vertex ? vertex->handle : 0u;
-                        handleOutput->putHandle(vertexHandle);
-                    }
-                    dwgHandle seqEnd;
-                    seqEnd.code = DRW::DwgHardOwnership;
-                    seqEnd.ref = seqEndH.ref;
-                    handleOutput->putHandle(seqEnd);
-                    return true;
-                } else {
-                    for (const auto &vertex : vertlist)
-                        putAbsHandle(handleOutput,
-                                     vertex ? vertex->handle : 0u);
-                }
-                putAbsHandle(handleOutput, seqEndH.ref);
+                // Preserve the existing mesh and polyface member profile
+                // pending resolution of the producer and specification roles.
+                const auto role = surface ? DRW::DwgHardPointer : DRW::DwgHardOwnership;
+                for (const auto &vertex : vertlist)
+                    putDwgReference(handleOutput, role, vertex->handle);
             }
+            const auto sequenceRole = !legacy || plannedLegacy || surface
+                ? DRW::DwgHardOwnership : DRW::DwgHardPointer;
+            putDwgReference(handleOutput, sequenceRole, seqEndH.ref);
             return true;
         });
 }

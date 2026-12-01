@@ -1,0 +1,48 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C0.2/C3 regression fixture: restore the generated strict ACDS history and MATERIAL graph selector while leaving plot-style qualification unchanged.",
+  "baseCommit": "70637d19bee229ea6a9baf431e79e1a0545d1d24",
+  "baseline": "The prior selector generated a default nonzero plot-style reference and then expected strict same-version replay in AC1027 and AC1032; the independent plot-style source profile refused that replay before the ACDS fault checks. The earlier exact-baseline failure is recorded in p6-material-strict-color-plot-replay-control-2026-12-01.json.",
+  "repair": {
+    "source": "tests/dwg_local_roundtrip_tests.cpp",
+    "sha256": "a4972fffe88a6421c8dc994b6471d5d013237fa25852ef03373b3acd90048d39",
+    "description": "For this strict ACDS matrix, explicitly author the layer-0 null plot-style reference. The source and each strict replay must retain the present zero-valued reference. The separate nonstrict selector remains unchanged. An optional output directory retains generated controls for independent inspection.",
+    "unchangedAssertions": "All original ACDS and MATERIAL preflight, late-edit, destination preservation, graph readback and same-adapter retry assertions still run."
+  },
+  "verification": {
+    "ctestPassed": [
+      "dwg2dxf_acds_strict_material_closure",
+      "dwg2dxf_acds_history_reexport_faults",
+      "dwg2dxf_acds_typed_historyless_companion",
+      "libdxfrw_material_strict_color_closure",
+      "libdxfrw_material_raw_scalar_wire_controls",
+      "libdxfrw_dxf_default_plotstyle_graph"
+    ],
+    "strictMatrix": "133 preflight refusals, 200 late refusals, 333 corrected readbacks across AC1027/AC1032 and ASCII/Binary.",
+    "independentReadback": "ezdxf 1.4.5 opened all four final strict retries and independently reported the correct version, layer-0 plotstyle handle 0, two 3DSOLID records and three MATERIAL dictionary entries.",
+    "files": [
+      {
+        "name": "AC1027-retry-ascii.dxf",
+        "sha256": "5608e99680341c0e0abe759a140d3713d7ce0dd745c7cef75d73d890285285f5"
+      },
+      {
+        "name": "AC1027-retry-binary.dxf",
+        "sha256": "0a6a23aa5aefba9eccaecbb26a5b1d9164b03b44f8a6677f095bfb396f28fce1"
+      },
+      {
+        "name": "AC1032-retry-ascii.dxf",
+        "sha256": "a51e5b8856f0685de867312747db7dd252d1a025f1e0cf4b0f6bfc9889b07076"
+      },
+      {
+        "name": "AC1032-retry-binary.dxf",
+        "sha256": "1e972a77c1c4b1dbb79f77d8409a71d44920bbacb886d81bb45904d051704038"
+      }
+    ],
+    "finalStrictLogSha256": "c2d188cc1dba040010a5d29fc992f17935da1073ba81dd0b6d48bcd54f4bbd97"
+  },
+  "limits": [
+    "Generated inputs and peer parsing do not establish native modeler geometry, plotting or whole-file support.",
+    "This fixture does not assert strict replay of the separate nonzero default plot graph, and no plot-style policy or production code changed."
+  ]
+}

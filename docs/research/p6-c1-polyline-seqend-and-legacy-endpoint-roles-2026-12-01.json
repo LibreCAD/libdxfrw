@@ -1,0 +1,95 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 MESH/PFACE compound parent handle roles, matching slots and open modern member conflict",
+  "baseCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "testFixturePrerequisites": [
+    "polyline-valid-mesh-polyface-test-fixtures.patch",
+    "polyline-additional-valid-topology-fixtures.patch"
+  ],
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Role 3 is hard ownership. Role 4 is a soft pointer. Role 5 is a hard pointer.",
+      "20.4.33\u201334": "PFACE and polygon-mesh POLYLINE legacy first/last and modern ordered VERTEX references are labeled soft pointers. Both SEQEND entries specify hard ownership (role 3)."
+    },
+    "policy": "Current repository instructions treat v5.4.1 as the layout authority. Physical producer evidence of role 3 in the modern ordered member slot is recorded as a discrepancy."
+  },
+  "producerEvidence": {
+    "sourceGeometry": {
+      "file": "oda-input/mesh-polyface.dxf",
+      "sha256": "35c707edf536243709613932c75dbd58e11b0267d79aafee768a8f063cde16dd"
+    },
+    "converter": "Installed ODA File Converter/Teigha 27.1.0.0, direct audit-enabled DXF-to-DWG save",
+    "reader": "GNU LibreDWG 0.14 independent trace and JSON",
+    "method": "The Objects section was decompressed with the existing section reader. A standalone bit reader used the independent Object Map address and checked the object-length prefix, embedded handle boundary or UMC span, CRC16, each raw role and target, and terminal padding. Independent JSON cross-checks target existence and child backlinks.",
+    "odaRaw": {
+      "file": "oda-physical-roles.json",
+      "sha256": "81c9f0f0a3735ff472e8a117741c6424022642b1aaba2e5dcf649620eb190cd1"
+    },
+    "odaFrames": 12,
+    "comparativeRaw": {
+      "file": "second-producer-physical-roles.json",
+      "sha256": "e032fc1bccfbec0e295e1b154ec6fb5e8d3a7cf43904102c9e86e51037db94a0"
+    },
+    "comparativeFrames": 7,
+    "comparativeSource": "Both AC1021 MESH objects in local tablet.dwg (17.0.48.0) and one PFACE per AC1018/21/24/27/32 in the LibreDWG example drawing lineage. These example files are lineage controls, not distinct producers on each version.",
+    "observedRoles": {
+      "AC1015": {
+        "firstLast": 4,
+        "seqend": 3
+      },
+      "AC1018\u2013AC1032": {
+        "orderedVertices": 3,
+        "seqend": 3
+      }
+    }
+  },
+  "candidate": {
+    "patch": {
+      "file": "polyline-seqend-legacy-endpoint-roles.patch",
+      "sha256": "a61f47314de5c5cc1da95dd40c4a5d0aa12fbc7724aa678a3cbeb6119ba96442"
+    },
+    "changed": [
+      "src/drw_entities.cpp",
+      "tests/dwg_polyline_owned_handle_roles_tests.cpp"
+    ],
+    "behavior": "Emit role-4 first/last vertices for legacy MESH/PFACE and role-3 SEQEND for MESH/PFACE on all supported writer versions. Keep the existing modern MESH/PFACE vertex role and 2D/3D behavior. The relevant reader and membership paths are unchanged.",
+    "writerPairsRaw": {
+      "file": "generated-physical-role-comparison.json",
+      "sha256": "cf4cb3cacf9678e36ecf660e7f749b2ccb67f2f87ed9b0e7e4008c9d48a67a32"
+    },
+    "writerPairsResult": "Both family frames on all six writer versions have unchanged lengths, handle positions and values. Only the intended role nibbles and each enclosing CRC differ.",
+    "readerBefore": {
+      "file": "baseline-read.log",
+      "sha256": "397174dfdee65d657e3278af96b19dfe899be186165bb715357b6ddcac839641"
+    },
+    "readerAfter": {
+      "file": "candidate-read.log",
+      "sha256": "a7704f69a83f7ef0cd8b4e1a54976353af315538cc83fff9e8b0de1fd7f44bcb"
+    },
+    "readerResult": "The candidate returns success, complete frame coverage, exact 4-child callbacks for each family, and one following LINE for each of the six ODA files, six old-writer files, and six corrected files. The new reader has byte-for-byte identical callback reports on the 12 source/baseline files. Before/after generated semantic reports match after pairing file names.",
+    "nativeMatrix": {
+      "file": "native-reopen-matrix.json",
+      "sha256": "d824c3a5b0004804b7fb67297c85424ede00b425ee7a3dcef05acc61a61276ec"
+    },
+    "nativeResult": "For each revision, ODA File Converter returned a matching error transcript on the old and new libdxfrw-generated files, with a terminal AcDbLayerTableRecord (12) error and no output DXF."
+  },
+  "tests": {
+    "command": "ctest --test-dir build -j4 --output-on-failure -R 'polyline'",
+    "passed": 24,
+    "log": {
+      "file": "candidate-ctest.log",
+      "sha256": "fc2411ea231038a9941d2f3815bf79510dfed9cb491f0dcde42b6f3e221cdeab"
+    },
+    "wireTest": "libdxfrw_dwg_polyline_owned_handle_roles reads separate vertex and SEQEND roles across the writer revisions and retains historical role-5 acceptance for both MESH/PFACE and 2D/3D in direct AC1021 body controls.",
+    "transactionCoverage": "The same cohort exercises block membership, cross-scope retry, compound allocation rollback, legacy chain, and subtype payload guards."
+  },
+  "planWording": "C1 MESH/PFACE writer SEQEND uses hard ownership across AC1015\u2013AC1032, and AC1015 first/last vertices use soft pointers. Modern ordered vertex roles remain open. ODA v5.4.1 documents soft pointers, while physically verified ODA-authored AC1018\u2013AC1032 files and the comparison corpus use hard ownership. Qualify a spec-conforming modern change with a minimal native reopen control that reaches these records.",
+  "limits": [
+    "Role 5 remains in modern MESH/PFACE candidate ordered vertex slots. This receipt does not qualify those slots or broaden known support.",
+    "The source classification is limited to these observed files and neither identifies the author of every LibreDWG example nor imputes behavior to all products.",
+    "Independent parser and libdxfrw readback establish scoped roles and graph traversability. Whole native output qualification remains blocked by the existing LAYER record."
+  ]
+}
