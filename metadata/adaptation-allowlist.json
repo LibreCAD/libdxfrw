@@ -473,12 +473,12 @@
       "sha256": "6729d4b3d52c211e0fbca0292ee0ce8167314d9e6ce3599ecdd81352f6ac207f"
     },
     {
-      "blob": "7ab347e88a595996544ebcee95eb7b81ea25550b",
-      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "blob": "ca6046b7eea4e0988cd644a6f6101ce00de95ecc",
+      "evidence": "docs/research/p0-c0-ac1032-default-material-source-rebind-2026-12-01.json",
       "family": "Selected DWG and DXF MATERIAL projection",
       "mode": "100644",
       "path": "src/intern/dwg_default_material.h",
-      "sha256": "a47f926e5cf5bbc34f19de17af841c651031384c727d71adbcfb3dbf6ec18ab6"
+      "sha256": "4fae80c553c90a9f143162683ac3b0c9e5167b8309b60bdbbfe8b19a4aa44cad"
     },
     {
       "blob": "379a976664d3ee10462bb9a4f23b3f9342586f97",
