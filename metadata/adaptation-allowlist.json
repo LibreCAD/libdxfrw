@@ -655,6 +655,14 @@
       "mode": "100644",
       "path": "src/intern/dxfcompound.h",
       "sha256": "f1a981b1341adf96d09c6ee433cf2d2b7a29438cc9517bb0c702e81017d3f778"
+    },
+    {
+      "blob": "70ac4e16d005796f93e77493123f7de9370d154f",
+      "evidence": "docs/research/p0-c0-dxf-raster-token-source-review-2026-12-01.json",
+      "family": "DXF staged token observer and legacy width profiles",
+      "mode": "100644",
+      "path": "src/intern/dxf_raster_output.h",
+      "sha256": "e75ddc27e327879dc2004a4011842a91b7cda58a1ed3aec2c20f11b8c3e83ff7"
     }
   ]
 }
