@@ -1,0 +1,57 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1024-ltype-member-physical-edge-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "6acbd12a9ca5b5d165bc6b5b24c78b5b91ae2243",
+  "status": "PRIVATE_BOUNDED_PHYSICAL_EDGE_OBSERVER",
+  "supportClaimEffect": "none",
+  "authority": {
+    "ODA": "Open Design Specification for .dwg files v5.4.1 \u00a720.4.57 and \u00a720.4.58",
+    "observation": "One ordinary LTYPE_CONTROL member has soft-owner role, while the LTYPE uses a parent reference. The two final special entries are hard-owner roles; their semantic order remains disputed by observed producers and is not inferred here."
+  },
+  "source": {
+    "origin": "Locally authored ezdxf drawing converted by ODA 27.1 to AC1024. Independently decoded with LibreDWG and independently walked frame bit offsets and CRCs; see prior receipt for full provenance and hashes.",
+    "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg",
+    "sha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+    "decodedObjects": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.objects.bin",
+    "decodedObjectsSha256": "92b4fde2a9f14c50371ba1b06d46de3724ff60849c02f3c4fdcb54c3e8a7317f",
+    "priorReceipt": "docs/research/p0-c3-continuous-ltype-provider-2026-12-01.json",
+    "control": {
+      "offset": 49,
+      "bodyBytes": 13,
+      "dataBits": 42,
+      "crc16": "c5d1",
+      "handle": "0x02",
+      "ordinaryRole": 2,
+      "ordinaryTarget": "0x26",
+      "specialTargets": [
+        "0x24",
+        "0x25"
+      ]
+    },
+    "member": {
+      "offset": 895,
+      "bodyBytes": 33,
+      "dataBits": 240,
+      "crc16": "d07f",
+      "handle": "0x26",
+      "ownerRole": 4,
+      "ownerTarget": "0x02",
+      "xrefRole": 5,
+      "xrefTarget": 0
+    },
+    "fixturesCommitted": false
+  },
+  "implementation": {
+    "file": "src/intern/dwg_ac1024_ltype_member_wire.h",
+    "operation": "Bounded private observer validates both separate CRC-checked frames, non-overlap, AC1024 shape, zero EED/reactors, extension-dictionary flags, physical control/member types and identities, one ordinary and two distinct special role/target slots, member owner and null xref; compares all four handles to caller-provided expected identities. It uses independent buffer cursors, clears output on failure and does not mutate the input cursor.",
+    "preciseLimit": "The member body after the common prologue is intentionally uninspected: its name, linetype pattern and string-stream semantics are not proven by this observer. A positive result alone is not evidence of authentic object-map offsets, complete graph/callback census, resolved special-slot meaning, source publication or output eligibility. The selected member physical bit shape is narrow; other layouts remain unqualified. This helper is not wired into reader, writer or CLI gates."
+  },
+  "validation": {
+    "sourceProbe": "Compile /private/tmp/libdxfrw-header-suffix-evidence-20261201/member-source.cpp against candidate headers and library; direct production-decoded section with offsets 49 and 895 reports control=2, member=38, specials=36,37.",
+    "ctest": "cmake -S . -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON; cmake --build <build> --target libdxfrw_dwg_ac1024_ltype_member_wire_tests -j 3; ctest --test-dir <build> -R ^libdxfrw_dwg_ac1024_ltype_member_wire$ --output-on-failure",
+    "result": "PASS 1/1. The embedded selected producer-frame bytes exercise 23 individually CRC-resealed control/provider role, identity, count, prologue and padding mutations, each with cleared proof and valid retry. Additional controls cover wrong version, bad CRC, truncated frame, wrong caller target, same-buffer corrected retry and aliased input/output proof. An intentionally uninspected member-body mutation remains accepted, demonstrating the edge-only boundary.",
+    "independentReadback": "Earlier producer evidence used LibreDWG object trace and ezdxf reopening of staged ASCII/Binary DXF, with correct CONTINUOUS provider and no audit errors; see linked prior receipt. This commit does not claim a new CLI export."
+  },
+  "next": "Authenticate both offsets and typed callbacks to the same live source generation, independently bind the complete provider payload/name and every delivered frame to the object map, then compose source graph with staged output checks and wrong-role/wrong-target preservation/retry. Preserve separate HEADER and special-slot gates."
+}

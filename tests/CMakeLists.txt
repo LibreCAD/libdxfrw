@@ -7828,3 +7828,13 @@ add_test(NAME libdxfrw_parity_source_file_triage
     COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/parity_source_file_triage_tests.py)
 set_tests_properties(libdxfrw_parity_extra_sources libdxfrw_parity_source_file_triage PROPERTIES
     LABELS "fast;provenance;source" TIMEOUT 45)
+
+# Independent-frame source edge observation; this is not an output admission gate.
+add_executable(libdxfrw_dwg_ac1024_ltype_member_wire_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_ltype_member_wire_tests.cpp)
+target_compile_features(libdxfrw_dwg_ac1024_ltype_member_wire_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_ac1024_ltype_member_wire_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_ac1024_ltype_member_wire_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_ac1024_ltype_member_wire_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_dwg_ac1024_ltype_member_wire COMMAND libdxfrw_dwg_ac1024_ltype_member_wire_tests)
+set_tests_properties(libdxfrw_dwg_ac1024_ltype_member_wire PROPERTIES LABELS "dwg;fast;table" TIMEOUT 30)

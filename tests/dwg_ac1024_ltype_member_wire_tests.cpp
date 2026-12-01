@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "intern/dwg_ac1024_ltype_member_wire.h"
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+using dwg_ac1024_ltype_member_wire::Proof;
+static const std::vector<std::uint8_t> source{
+    0x0d,0x00,0x3e,0x0e,0x00,0x40,0xaa,0x80,0x90,0x08,0x49,0x8c,0x49,0x0c,0x49,0x40,0xd1,0xc5,
+    0xff,0xff,0xff,0xff,0xff,
+    0x21,0x00,0x18,0x0e,0x40,0x49,0xab,0x48,0x20,0x08,0x52,0x18,0x03,0x78,0x03,0x70,0x03,0xa0,0x03,
+    0x48,0x03,0x70,0x03,0xa8,0x03,0x78,0x03,0xa8,0x03,0x98,0x05,0x58,0x01,0x41,0x02,0x50,0x7f,0xd0};
+static constexpr std::size_t memberOffset = 23u;
+static void changeBit(std::vector<std::uint8_t>& data, std::size_t frame, std::size_t bit) {
+    data[frame + 3u + bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+}
+static void reseal(std::vector<std::uint8_t>& data, std::size_t start, std::size_t end) {
+    dwgBuffer bytes(data.data(), data.size(), nullptr);
+    const auto crc = bytes.crc8(0xc0c1, static_cast<std::int32_t>(start), static_cast<std::int32_t>(end));
+    data[end] = static_cast<std::uint8_t>(crc);
+    data[end + 1u] = static_cast<std::uint8_t>(crc >> 8u);
+}
+static bool check(const std::vector<std::uint8_t>& bytes, Proof& result,
+                  DRW::Version version = DRW::AC1024) {
+    dwgBuffer buffer(bytes.data(), bytes.size(), nullptr);
+    return dwg_ac1024_ltype_member_wire::inspect(buffer, version, 0u, memberOffset, Proof{2u,38u,36u,37u}, result);
+}
+static bool good(const Proof& p) { return p.control == 2u && p.member == 38u && p.special1 == 36u && p.special2 == 37u; }
+int main() {
+    Proof result;
+    if (!check(source, result) || !good(result)) return 1;
+    // Resealed mutations cover object type/self, common fields, count, owner,
+    // member role/target, special roles/targets/padding, and provider identity/owner/xref.
+    for (const auto bit : {2u, 18u, 26u, 28u, 30u, 32u, 41u, 42u, 50u, 58u, 66u, 74u, 82u, 90u, 98u}) {
+        auto mutated = source; changeBit(mutated, 0u, bit); reseal(mutated, 0u, 16u);
+        result = {99u,99u,99u,99u};
+        if (check(mutated, result) || result.control || result.member || result.special1 || result.special2
+            || !check(source, result) || !good(result)) {
+            std::cerr << "control mutation accepted or retry failed: " << bit << '\n'; return 1;
+        }
+    }
+    for (const auto bit : {2u, 18u, 26u, 28u, 30u, 240u, 248u, 256u}) {
+        auto mutated = source; changeBit(mutated, memberOffset, bit); reseal(mutated, memberOffset, memberOffset + 36u);
+        result = {99u,99u,99u,99u};
+        if (check(mutated, result) || result.control || result.member || result.special1 || result.special2
+            || !check(source, result) || !good(result)) {
+            std::cerr << "member mutation accepted or retry failed: " << bit << '\n'; return 1;
+        }
+    }
+    // The name and non-common LTYPE body are deliberately outside this proof.
+    // A successful edge observation must never be treated as full payload proof.
+    auto uninspected = source;
+    changeBit(uninspected, memberOffset, 100u);
+    reseal(uninspected, memberOffset, memberOffset + 36u);
+    if (!check(uninspected, result) || !good(result)) return 1;
+    auto invalid = source; invalid[16] ^= 1u;
+    result = {99u,99u,99u,99u};
+    if (check(invalid, result) || result.control || check(source, result, DRW::AC1027)) return 1;
+    invalid = source; invalid.pop_back();
+    if (check(invalid, result) || !check(source, result) || !good(result)) return 1;
+    auto reusable = source;
+    changeBit(reusable, memberOffset, 248u);
+    reseal(reusable, memberOffset, memberOffset + 36u);
+    dwgBuffer buffer(reusable.data(), reusable.size(), nullptr);
+    const Proof expected{2u,38u,36u,37u};
+    if (dwg_ac1024_ltype_member_wire::inspect(buffer, DRW::AC1024, 0u, memberOffset, expected, result)
+        || result.control || buffer.getPosition() != 0u || !buffer.isGood()) return 1;
+    std::copy(source.begin(), source.end(), reusable.begin());
+    if (!dwg_ac1024_ltype_member_wire::inspect(buffer, DRW::AC1024, 0u, memberOffset, expected, result)
+        || !good(result) || buffer.getPosition() != 0u) return 1;
+    Proof aliased = expected;
+    if (!dwg_ac1024_ltype_member_wire::inspect(buffer, DRW::AC1024, 0u, memberOffset, aliased, aliased)
+        || !good(aliased)) return 1;
+    const Proof wrong{2u,39u,36u,37u};
+    if (dwg_ac1024_ltype_member_wire::inspect(buffer, DRW::AC1024, 0u, memberOffset, wrong, result)
+        || result.control) return 1;
+    std::cout << "AC1024 selected LTYPE member physical edge, resealed mutations and retries passed\n";
+}
