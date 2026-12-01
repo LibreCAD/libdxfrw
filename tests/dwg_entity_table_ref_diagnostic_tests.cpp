@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dwgreader27.h"
+#include "intern/dwgwriter21.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwgutil.h"
 #include "intern/dwgsafety.h"
@@ -17,6 +18,7 @@
 #include <cstdlib>
 #include <new>
 #include <memory>
+#include <sstream>
 #include <utility>
 
 static std::atomic<int> failAfter{-1};
@@ -483,6 +485,137 @@ bool checkViewUcsControlBacklinks(const std::filesystem::path& path, bool wide) 
     return true;
 }
 
+// Edit the R2007 decoded Objects stream before its writer seals the container.
+// The RL endbit is not necessarily a byte boundary.
+bool editR2007TableReference(dwgWriter21& writer, std::uint16_t type,
+                             std::uint32_t source, std::uint32_t control,
+                             bool memberRole) {
+    auto& bytes = const_cast<std::vector<std::uint8_t>&>(writer.buffer());
+    dwgBuffer objects(bytes.data(), bytes.size());
+    for (std::size_t offset = 0u; offset + 8u < bytes.size(); ++offset) {
+        DwgObjectFrame frame;
+        if (!frame.readAt(objects, DRW::AC1021, offset)) continue;
+        dwgBuffer body(frame.body().data(), frame.body().size());
+        const auto recordType = body.getObjType(DRW::AC1021);
+        const auto endbit = body.getRawLong32();
+        const auto own = body.getHandle();
+        if (!body.isGood() || recordType != type || own.ref64 != source) continue;
+        if (endbit + (memberRole ? 48u : 16u) > frame.body().size() * 8u) return false;
+        const auto crcAt = objects.getPosition() - 2u;
+        const auto bodyAt = crcAt - frame.body().size();
+        const auto tail = bodyAt * 8u + endbit;
+        const auto byteAt = [&](std::size_t bit) {
+            std::uint8_t value = 0u;
+            for (unsigned i = 0u; i < 8u; ++i)
+                value = static_cast<std::uint8_t>((value << 1u)
+                    | ((bytes[(bit + i) / 8u] >> (7u - (bit + i) % 8u)) & 1u));
+            return value;
+        };
+        if (memberRole) {
+            if (byteAt(tail) != 0x40u || byteAt(tail + 8u) != 0x30u
+                || byteAt(tail + 16u) != 0x21u || byteAt(tail + 32u) != 0x21u) return false;
+        } else if (byteAt(tail) != 0x41u || byteAt(tail + 8u) != control) return false;
+        const auto bit = tail + (memberRole ? 32u : 8u);
+        const auto changed = memberRole ? 0x41u :
+            (control == DRW::DwgViewControlHandle ? DRW::DwgUcsControlHandle : DRW::DwgViewControlHandle);
+        for (unsigned i = 0u; i < 8u; ++i) {
+            const auto mask = static_cast<std::uint8_t>(1u << (7u - (bit + i) % 8u));
+            auto& target = bytes[(bit + i) / 8u];
+            target = static_cast<std::uint8_t>((target & ~mask)
+                | (((changed >> (7u - i)) & 1u) ? mask : 0u));
+        }
+        const auto crc = objects.crc8(0xC0C1u, static_cast<std::int32_t>(offset),
+                                     static_cast<std::int32_t>(crcAt));
+        bytes[crcAt] = static_cast<std::uint8_t>(crc);
+        bytes[crcAt + 1u] = static_cast<std::uint8_t>(crc >> 8u);
+        return true;
+    }
+    return false;
+}
+
+bool writeR2007ViewUcsDrawing(const std::filesystem::path& path, bool edit,
+                               bool view = false, bool memberRole = false) {
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    DRW_Header header;
+    dwgWriter21 writer(&output, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()) return false;
+    std::uint32_t viewHandle = 0u, ucsHandle = 0u;
+    for (const auto suffix : {"1", "2"}) {
+        DRW_View viewRecord;
+        viewRecord.name = std::string("CENSUS_VIEW_") + suffix;
+        viewRecord.size = {12., 14., 0.};
+        viewRecord.viewDirectionFromTarget = {0., 0., 1.};
+        viewRecord.lensLen = 50.;
+        viewRecord.xrefBlockHandle.code = DRW::DwgHardPointer;
+        viewRecord.setDwgCommonObjectState(0, 1, false);
+        DRW_UCS ucsRecord;
+        ucsRecord.name = std::string("CENSUS_UCS_") + suffix;
+        ucsRecord.origin = {3., 5., 7.};
+        ucsRecord.xAxisDirection = {1., 0., 0.};
+        ucsRecord.yAxisDirection = {0., 1., 0.};
+        ucsRecord.xrefBlockHandle.code = DRW::DwgHardPointer;
+        ucsRecord.setDwgCommonObjectState(0, 1, false);
+        if (!writer.addView(viewRecord) || !writer.addUcs(ucsRecord)) return false;
+        viewHandle = viewRecord.handle;
+        ucsHandle = ucsRecord.handle;
+    }
+    DRW_Line line;
+    line.basePoint = {21., 22., 0.};
+    line.secPoint = {23., 24., 0.};
+    if (!writer.writeDwgObjects() || !writer.encodeEntity(&line)
+        || !writer.emitDeferredBlockControl() || !writer.finalizeHeaderHandseed()) return false;
+    if (edit) {
+        const auto control = view ? DRW::DwgViewControlHandle : DRW::DwgUcsControlHandle;
+        const auto type = memberRole ? (view ? DRW::DwgViewControlObjectType : DRW::DwgUcsControlObjectType)
+                                     : (view ? DRW::DwgViewObjectType : DRW::DwgUcsObjectType);
+        const auto source = memberRole ? control : (view ? viewHandle : ucsHandle);
+        if (!editR2007TableReference(writer, type, source, control, memberRole)) return false;
+    }
+    return writer.writeDwgHandles() && writer.writeSecondHeader() && writer.finalize();
+}
+
+bool checkR2007ViewUcsControl(const std::filesystem::path& path) {
+    if (!writeR2007ViewUcsDrawing(path, false)) return false;
+    const auto valid = readControlDrawing(path);
+    dwgRW reader(path.string().c_str());
+    ViewUcsReader baseline;
+    if (!reader.read(&baseline, false) || !baseline.complete() || !reader.getIntegrityDiagnostics().empty())
+        return false;
+    for (const bool view : {false, true}) for (const bool memberRole : {false, true}) {
+        if (!writeR2007ViewUcsDrawing(path, true, view, memberRole)) return false;
+        ViewUcsReader actual;
+        if (!reader.read(&actual, false) || !actual.complete()) return false;
+        const auto rows = reader.getIntegrityDiagnostics();
+        if (rows.size() != 1u) return false;
+        const auto& row = rows.front();
+        const auto kind = memberRole ? DwgIntegrityCheckKind::TableControlHandleRole
+                                     : DwgIntegrityCheckKind::TableControlOwnerReference;
+        const auto expected = memberRole ? DRW::DwgSoftOwnership
+                                        : view ? DRW::DwgViewControlHandle : DRW::DwgUcsControlHandle;
+        const auto observed = memberRole ? DRW::DwgSoftPointer
+                                        : view ? DRW::DwgUcsControlHandle : DRW::DwgViewControlHandle;
+        const auto section = memberRole ? (view ? "VIEW_CONTROL" : "UCS_CONTROL")
+                                        : (view ? "VIEW" : "UCS");
+        const auto& frames = memberRole ? actual.controls : actual.members;
+        const auto publication = std::find_if(frames.begin(), frames.end(), [&](const auto& frame) {
+            const bool matchesRecord = memberRole ? frame.m_recordName == section
+                : frame.m_resolvedType == (view ? DRW::DwgViewObjectType : DRW::DwgUcsObjectType);
+            return matchesRecord && frame.m_sourceOffset == row.fileOffset
+                && (memberRole ? frame.m_controlHandles.back() : frame.m_handle) == row.logicalHandle;
+        });
+        if (row.kind != kind || row.severity != DwgIntegritySeverity::Error
+            || row.version != DRW::AC1021 || row.offsetSpace != DwgIntegrityAddressSpace::DecodedBuffer
+            || !row.hasLogicalHandle || !row.hasFileOffset || row.sectionName != section
+            || !row.hasExpected || row.expected != expected || !row.hasObserved || row.observed != observed
+            || publication == frames.end()) return false;
+        ViewUcsReader corrected;
+        if (!writeControlDrawing(path, valid) || !reader.read(&corrected, false)
+            || !corrected.complete() || !reader.getIntegrityDiagnostics().empty()) return false;
+    }
+    return true;
+}
+
 }
 
 int main(){
@@ -514,6 +647,10 @@ int main(){
      || !checkViewUcsControlBacklinks(dimensionFile, true)) {
     std::cerr << "AC1024 VIEW/UCS control backlinks and retry failed\n";
     return 7;
+ }
+ if (!checkR2007ViewUcsControl(dimensionFile)) {
+    std::cerr << "AC1021 VIEW/UCS control references and retry failed\n";
+    return 8;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

@@ -8715,9 +8715,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   const auto recordViewUcsControlRoles = [&](const objHandle &source,
                                              const DwgTableDescriptor &descriptor,
                                              const DRW_ObjControl &control) {
-    if (version != DRW::AC1024)
+    if (version != DRW::AC1021 && version != DRW::AC1024)
       return;
-    // ODA §§20.4.59 and 20.4.61, corroborated by AC1024 producer saves.
+    // ODA §§20.4.59 and 20.4.61, corroborated by AC1021 and AC1024 producer saves.
     // Preserve the tolerant table callback and report the first unmatched
     // role so strict output cannot infer ownership from a decoded ID alone.
     for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
@@ -8984,7 +8984,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
-    if (version == DRW::AC1024
+    if ((version == DRW::AC1021 || version == DRW::AC1024)
         && (descriptor.recordType == DRW::DwgViewObjectType
             || descriptor.recordType == DRW::DwgUcsObjectType)) {
       // ODA §§20.1, 20.4.60 and 20.4.62 place the control backlink first
@@ -8993,8 +8993,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       // to the control whose membership selected this record.
       const bool view = descriptor.recordType == DRW::DwgViewObjectType;
       const auto expectedControl = view ? hdr.viewCtrl : hdr.ucsCtrl;
-      const auto handleStart = frame.objectDataBitSize();
-      if (!typeBuffer.setPosition(handleStart >> 3u))
+      const auto handleStart = version == DRW::AC1021
+          ? typeBuffer.getRawLong32() : frame.objectDataBitSize();
+      if (!typeBuffer.isGood() || !typeBuffer.setPosition(handleStart >> 3u))
         return false;
       typeBuffer.setBitPos(static_cast<std::uint8_t>(handleStart & 7u));
       dwgHandle backlink;

@@ -653,12 +653,14 @@ void dwgWriter24::finishObject() {
         && m_objectStrings.data().empty()
         && m_objectBody.bitCount() == 35u
         && m_objectHandles.bitCount() == (profileBlock ? 48u : 16u);
-    // Exact-bit trailers are witnessed only for the opt-in AC1027 default
-    // material graph and its internally synthesized layer 0.
-    const bool exactLayer = m_version == DRW::AC1027
+    // The selected AC1027/AC1032 default MATERIAL and synthesized layer 0
+    // producer frames use exact-bit detached strings (ODA §20.1).
+    const bool exactDefaultMaterialVersion = m_version == DRW::AC1027
+        || m_version == DRW::AC1032;
+    const bool exactLayer = exactDefaultMaterialVersion
         && defaultDwgMaterialGraphActive() && !m_haveLayer0
         && m_currentHandle == DRW::DwgLayer0Handle;
-    const bool exactMaterial = m_version == DRW::AC1027
+    const bool exactMaterial = exactDefaultMaterialVersion
         && m_writingDefaultMaterialGraph
         && std::find(m_defaultMaterialHandles.begin() + 1,
                      m_defaultMaterialHandles.end(), m_currentHandle)

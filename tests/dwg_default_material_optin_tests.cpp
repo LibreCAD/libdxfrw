@@ -3,6 +3,7 @@
 #include "libdwgr.h"
 #include "intern/dwgwriter24.h"
 #include "intern/dwgwriter27.h"
+#include "intern/dwgwriter32.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/drw_textcodec.h"
 #include "intern/dxfmaterial.h"
@@ -231,8 +232,15 @@ struct ThrowingWriter : dwgWriter24 {
     }
     bool failAdmission = false, failEmission = false;
 };
-struct MutatingAc1027Writer : dwgWriter27 {
-    using dwgWriter27::dwgWriter27;
+template <class Writer>
+struct MutatingDefaultMaterialWriter : Writer {
+    using Writer::Writer;
+    using Writer::m_currentHandle;
+    using Writer::m_defaultMaterialHandles;
+    using Writer::m_objectBody;
+    using Writer::m_objectHandles;
+    using Writer::m_objectStrings;
+    using Writer::m_writingDefaultMaterialGraph;
     int mutation=0;
     void finishObject() override {
         if (mutation && m_writingDefaultMaterialGraph
@@ -243,12 +251,12 @@ struct MutatingAc1027Writer : dwgWriter27 {
             if (mutation==4) { mutation=0; throw std::bad_alloc(); }
             mutation=0;
         }
-        dwgWriter27::finishObject();
+        Writer::finishObject();
     }
 };
 bool directAc1027Controls() {
     for (int phase : {0,1,2,3,4,5,6}) {
-        DRW_Header h; MutatingAc1027Writer w(nullptr,&h);
+        DRW_Header h; MutatingDefaultMaterialWriter<dwgWriter27> w(nullptr,&h);
         if (!w.stageDefaultDwgPlotStyleGraph() || !w.stageDefaultDwgMaterialGraph()
             || !w.prepareDwgClassManifest() || !w.writeFileHeaderStub()
             || !w.writeDwgHeader() || !w.writeDwgClasses()) return false;
@@ -1063,12 +1071,13 @@ bool inspect(const std::string& path,const std::array<std::uint32_t,4>& h,bool s
              DRW::Version version, std::uint32_t expectedPlotStyle=0u,
              std::uint32_t expectedCurrent=0u) {
     dwgRW reader(path.c_str()); Capture capture;
-    // AC1021/AC1024 decode the bounded nonprocedural body; AC1027 additionally
-    // requires the exact generated default body/string profile. Retained raw
-    // payload is still checked for AC1021 and AC1027.
+    // AC1021/AC1024 decode the bounded nonprocedural body, and AC1027
+    // requires its exact defaults. AC1032 retains the bounded raw body.
+    // Check retained raw payloads for AC1021, AC1027 and AC1032.
     capture.requireSemantic = version == DRW::AC1021
         || version == DRW::AC1024 || version == DRW::AC1027;
-    capture.requireRaw = version == DRW::AC1021 || version == DRW::AC1027;
+    capture.requireRaw = version == DRW::AC1021 || version == DRW::AC1027
+        || version == DRW::AC1032;
     capture.rawVersion = version;
     const bool read = reader.read(&capture, false);
     const bool headerMatched = version == DRW::AC1024
@@ -1994,6 +2003,78 @@ bool ac1027DefaultMaterialReplayAllocationSweep(
               << successfulOffset << " injected allocation offsets\n";
     return true;
 }
+bool ac1032DefaultMaterialControls(const std::filesystem::path& path) {
+    DRW_Header header;
+    MutatingDefaultMaterialWriter<dwgWriter32> writer(nullptr, &header);
+    if (!writer.stageDefaultDwgPlotStyleGraph() || !writer.stageDefaultDwgMaterialGraph()
+        || !writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()) return false;
+    writer.freezeDwgClasses();
+    if (!writer.writeDwgObjects()) return false;
+    const auto checkpoint = writer.checkpointCompoundWrite();
+    const auto original = writer.buffer();
+    for (const int mutation : {0, 1, 2, 3, 4}) {
+        if (mutation == 0) DwgBlockRecordXrefWireTestAccess::failAfterDictionary(writer);
+        else writer.mutation = mutation;
+        if (writer.completeDeferredDwgObjects() || writer.buffer() != original) return false;
+        const auto after = writer.checkpointCompoundWrite();
+        if (after.objectMapSize != checkpoint.objectMapSize
+            || after.defaultMaterialHandles != checkpoint.defaultMaterialHandles
+            || after.defaultMaterialGraphEmitted != checkpoint.defaultMaterialGraphEmitted
+            || after.classInstanceEmittedHandles != checkpoint.classInstanceEmittedHandles
+            || after.classInstanceEmissionCounts != checkpoint.classInstanceEmissionCounts) return false;
+    }
+    if (!writer.completeDeferredDwgObjects() || !writer.validateDwgNamedObjectDictionaryEntries()
+        || !writer.validateDwgClassInstanceCounts() || !writer.validateDwgClassInstanceFrames()) return false;
+
+    const auto filename = path.string();
+    dwgRW output(filename.c_str());
+    Adapter adapter(output);
+    adapter.version = DRW::AC1032;
+    const auto publish = [&]() {
+        return output.write(&adapter, DRW::AC1032, true)
+            && adapter.plotStylePlaceholder != 0u
+            && inspect(filename, adapter.handles, false, DRW::AC1032,
+                       adapter.plotStylePlaceholder);
+    };
+    const auto preservesDestination = [&]() {
+        std::ofstream(path, std::ios::binary) << "prior destination";
+        if (output.write(&adapter, DRW::AC1032, true)) return false;
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {}) == "prior destination";
+    };
+    if (!publish()) return false;
+    for (const auto mode : {Mode::EarlyRoot, Mode::LateRoot, Mode::HeaderInvalid,
+                            Mode::SuppliedLayer, Mode::SuppliedLayerGlobal,
+                            Mode::ExtraLayerGlobal, Mode::CallerMaterial, Mode::EarlyRawSection,
+                            Mode::LateRawSection, Mode::RawObject, Mode::LateEntityHandle}) {
+        adapter.mode = mode;
+        if (!preservesDestination()) return false;
+        adapter.mode = Mode::Normal;
+        if (!publish()) return false;
+    }
+    adapter.plotEnabled = false;
+    if (!preservesDestination()) return false;
+    adapter.plotEnabled = true;
+    if (!publish()) return false;
+    adapter.opaqueAbsent = false;
+    if (!preservesDestination()) return false;
+    adapter.opaqueAbsent = true;
+    if (!publish()) return false;
+
+    adapter.enabled = false;
+    adapter.mode = Mode::CallerMaterial;
+    if (!preservesDestination()) return false;
+    adapter.mode = Mode::Normal;
+    if (!output.write(&adapter, DRW::AC1032, true)) return false;
+    dwgRW reader(filename.c_str());
+    Capture withoutGraph;
+    if (!reader.read(&withoutGraph, false) || withoutGraph.root != 0u
+        || !withoutGraph.materials.empty()) return false;
+    adapter.enabled = true;
+    return publish();
+}
+
 int main(int argc,char**argv) {
     if (argc == 3
         && std::string(argv[1]) == "--physical-ac1024-autocad-material-replay") {
@@ -2288,7 +2369,7 @@ int main(int argc,char**argv) {
         {std::ifstream f(path,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(f),{})!="prior destination")return 1;}
         adapter.opaqueAbsent=true;
         if(!output.write(&adapter,version,true)||!inspect(path,adapter.handles,false,version))return 1;
-        for (const auto unsupported : {DRW::AC1015, DRW::AC1018, DRW::AC1032}) {
+        for (const auto unsupported : {DRW::AC1015, DRW::AC1018}) {
             {std::ofstream f(path,std::ios::binary);f<<"prior destination";}
             if(output.write(&adapter,unsupported,true)) return 1;
             std::ifstream f(path,std::ios::binary);
@@ -2306,5 +2387,11 @@ int main(int argc,char**argv) {
         if(!output.write(&adapter,version,true)||!inspect(path,adapter.handles,false,version))return 1;
         if(keep)std::cout<<"OUTPUT "<<path<<'\n';
     }
+    const auto ac1032 = dir / "graph-ac1032.dwg";
+    if (!ac1032DefaultMaterialControls(ac1032)) {
+        std::cerr << "AC1032 default graph transaction controls failed\n";
+        return 1;
+    }
+    if (keep) std::cout << "OUTPUT " << ac1032 << '\n';
     std::cout<<"DWG default material opt-in PASS\n";return 0;
 }

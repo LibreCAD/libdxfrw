@@ -3585,8 +3585,10 @@ bool dwgWriter15::registerDwgNamedObjectDictionaryEntry(
 bool dwgWriter15::stageDefaultDwgMaterialGraph() {
     static_assert(std::is_nothrow_move_assignable<HandleAllocator>::value,
                   "failed material admission must restore allocator state");
-    if ((m_version != DRW::AC1021 && m_version != DRW::AC1024 && m_version != DRW::AC1027)
-        || (m_version == DRW::AC1027 && m_defaultPlotStylePlaceholderHandle == 0)
+    if ((m_version != DRW::AC1021 && m_version != DRW::AC1024
+         && m_version != DRW::AC1027 && m_version != DRW::AC1032)
+        || ((m_version == DRW::AC1027 || m_version == DRW::AC1032)
+            && m_defaultPlotStylePlaceholderHandle == 0)
         || m_dwgClassesFrozen || m_dwgClassManifestPrepared
         || m_sectionOffsets.count(recno::HEADER) || m_sectionOffsets.count(recno::CLASSES)
         || m_dwgTableRecordsComplete || defaultDwgMaterialGraphActive()
@@ -8580,6 +8582,9 @@ bool dwgWriter15::writeDwgObjects() {
 
     // --- LAYER section ---
     {
+        // The AC1032 default material graph binds the synthesized layer 0.
+        if (m_version == DRW::AC1032 && defaultDwgMaterialGraphActive() && m_haveLayer0)
+            return false;
         std::vector<std::uint32_t> layerChildren = {DRW::DwgLayer0Handle};
         for (auto& p : m_pendingLayers) layerChildren.push_back(p.first);
         if (!emitControlObject(

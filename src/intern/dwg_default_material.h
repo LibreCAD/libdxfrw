@@ -12,9 +12,10 @@ namespace drwDwgDefaultMaterial {
 enum class Kind { ByBlock, ByLayer, Global };
 
 // Exact nonprocedural default profiles witnessed in ODA-produced AC1021,
-// AC1024, and AC1027 drawings; no other version or material profile is
-// admitted. AC1027's witnessed defaults use inherited diffuse color, a scene
-// refraction map (and therefore no detached filename), and channel flags 127.
+// AC1024, AC1027, and AC1032 drawings. The selected AC1027 defaults use
+// inherited diffuse color, a scene refraction map and channel flags 127.
+// The AC1032 producer profile has explicit diffuse white, a file refraction
+// map with an empty filename, and channel flags 63, as in the AC1024 profile.
 // On success the two destination buffers are replaced with the body and
 // detached strings.
 // The body deliberately excludes the common preamble and handle stream.
@@ -26,7 +27,8 @@ inline bool build(DRW::Version version, Kind kind,
     case Kind::ByLayer: name = "ByLayer"; break;
     case Kind::Global: name = "Global"; break;
     }
-    if ((version != DRW::AC1021 && version != DRW::AC1024 && version != DRW::AC1027)
+    if ((version != DRW::AC1021 && version != DRW::AC1024
+         && version != DRW::AC1027 && version != DRW::AC1032)
         || name == nullptr || &bodyOut == &stringsOut)
         return false;
     dwgBufferW body, strings;

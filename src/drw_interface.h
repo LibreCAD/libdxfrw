@@ -1262,8 +1262,9 @@ public:
   }
 };
 
-/** Explicit opt-in for the witnessed AC1021, AC1024 and AC1027 default
- * material graphs. AC1027 also requires the staged default plot-style graph.
+/** Explicit opt-in for the witnessed AC1021, AC1024, AC1027 and AC1032
+ * default material graphs. AC1027 and AC1032 require the staged default
+ * plot-style graph. AC1032 requires internally synthesized layer 0.
  * Callers with an existing ACAD_MATERIAL graph must omit this opt-in; an
  * existing or later conflicting registration causes the output to fail.
  * Only internally synthesized layer 0 is bound to Global. Caller layers

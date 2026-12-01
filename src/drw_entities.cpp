@@ -13,7 +13,6 @@
 ******************************************************************************/
 
 #include <algorithm>
-#include <charconv>
 #include <cctype>
 #include <cstdint>
 #include <cmath>
@@ -32,6 +31,7 @@
 #include "drw_entities.h"
 #include "drw_dxf_extrusion.h"
 #include "intern/dxfreader.h"
+#include "intern/dxf_hex.h"
 #include "intern/dxfnumber.h"
 #include "intern/dxfparserlimits.h"
 #include "intern/dxfvalue.h"
@@ -77,9 +77,8 @@ bool readDwgRepresentableAppDataHandle(const DRW_Variant& value,
         || value.content.s == nullptr || value.content.s->empty())
         return false;
     const std::string& text = *value.content.s;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(),
-                                        handle, 16);
-    return parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size();
+    const char* const end = text.data() + text.size();
+    return DxfHex::parsePrefix(text.data(), end, handle) == end;
 }
 
 bool isFiniteDwgCoord(const DRW_Coord& point) noexcept {
@@ -947,15 +946,12 @@ bool validAc1018TableVirtualEdgeLayout(
     return true;
 }
 
-bool parseViewportLayerOverrideHandle(std::string_view text,
+bool parseViewportLayerOverrideHandle(const char* begin, std::size_t size,
                                       std::uint64_t& handle) noexcept {
-    if (text.empty() || text.size() > 16u)
+    if (size == 0u || size > 16u)
         return false;
-    const char* const begin = text.data();
-    const char* const end = begin + text.size();
-    const std::from_chars_result parsed =
-        std::from_chars(begin, end, handle, 16);
-    return parsed.ec == std::errc{} && parsed.ptr == end;
+    const char* const end = begin + size;
+    return DxfHex::parsePrefix(begin, end, handle) == end;
 }
 constexpr std::int32_t kMaxMTextColumnHeights = 4096;
 constexpr std::int32_t kMaxMLeaderItems = 5000;
@@ -34253,7 +34249,8 @@ bool DRW_Viewport::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
             return false;
         LayerOverrideReference reference;
         reference.groupCode = code;
-        if (!parseViewportLayerOverrideHandle(reader->getStringView(),
+        const auto text = reader->getStringView();
+        if (!parseViewportLayerOverrideHandle(text.data(), text.size(),
                                               reference.handle))
             return false;
         layerOverrideReferences.push_back(reference);

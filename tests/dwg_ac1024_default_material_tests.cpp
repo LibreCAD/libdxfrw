@@ -65,10 +65,18 @@ bool run() {
               static_cast<unsigned>(i),
               static_cast<unsigned long long>(body27.bitCount()),
               static_cast<unsigned long long>(strings27.bitCount())); return false; }
+
+        // ODA AC1032 default bodies and detached TUs match the AC1024
+        // profile; the versioned common frame is checked separately.
+        dwgBufferW body32, strings32;
+        if (!drwDwgDefaultMaterial::build(DRW::AC1032, kinds[i], body32, strings32)
+            || body32.bitCount() != body.bitCount() || body32.data() != body.data()
+            || strings32.bitCount() != strings.bitCount() || strings32.data() != strings.data())
+            return false;
     }
     dwgBufferW body, strings;
     body.putRawChar8(0xA5); strings.putRawChar8(0x5A);
-    if (drwDwgDefaultMaterial::build(DRW::AC1032, Kind::Global, body, strings)
+    if (drwDwgDefaultMaterial::build(DRW::AC1018, Kind::Global, body, strings)
         || drwDwgDefaultMaterial::build(DRW::AC1024, static_cast<Kind>(99), body, strings)
         || drwDwgDefaultMaterial::build(DRW::AC1024, Kind::Global, body, body)
         || body.data() != std::vector<std::uint8_t>{0xA5}
