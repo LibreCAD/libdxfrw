@@ -79,6 +79,8 @@ The staged model-space AC1024 LINE audit also preserves explicit BYBLOCK linewei
 
 The staged AC1024 planar LINE audit also checks standard explicit lineweights, with source witnesses, both encodings and refusal/retry controls. The omitted BYLAYER source observation remains bounded. [Lineweight evidence](docs/research/p0-c3-planar-lineweight-2026-12-01.json)
 
+The selected CONTINUOUS CLI route still lacks authenticated LINE-source binding: its generated frame follows a different absent-string-footer path, while the ODA source remains blocked by an unclassified HEADER suffix. Existing generated output success does not close either boundary. [Source boundary](docs/research/p0-c3-continuous-cli-source-boundary-2026-12-01.json)
+
 An opt-in staged CONTINUOUS LINE and LTYPE provider check binds the selected table membership and output owner, with producer-frame and refusal/retry controls. CLI integration and broader graph closure remain open. [Provider evidence](docs/research/p0-c3-continuous-ltype-provider-2026-12-01.json)
 
 The staged model-space AC1024 LINE audit now also checks CONTINUOUS, with producer and refusal/retry controls; LTYPE provider closure remains separate. [CONTINUOUS linetype evidence](docs/research/p0-c3-planar-line-continuous-linetype-2026-12-01.json)
