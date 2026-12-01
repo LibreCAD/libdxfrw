@@ -1055,6 +1055,165 @@ bool runPlainLineWeight(const std::filesystem::path& path, bool binary,
     }
     return true;
 }
+
+bool runContinuousProvider(const std::filesystem::path& path, bool binary,
+                           dxfRW::DxfCompatibilityProfile profile) {
+    struct Lines : LC3CompatCheck {
+        dxfRW& writer; DRW_Line line; bool ok = false;
+        explicit Lines(dxfRW& output) : writer(output) {
+            line.handle = 0x600u; line.lineType = "Continuous";
+            line.basePoint = {1.25, -2.5, 0}; line.secPoint = {7, 11, 0};
+        }
+        void writeEntities() override { DRW_Line copy(line); ok = writer.writeLine(&copy); }
+        bool finalizeDxfWrite() override { return ok; }
+    };
+    struct Reader : LC3CompatCheck {
+        unsigned lines = 0, providers = 0;
+        void addLine(const DRW_Line& line) override { if (line.lineType == "Continuous") ++lines; }
+        void addLType(const DRW_LType& line) override { if (line.name == "Continuous" && line.size == 0 && line.length == 0.0) ++providers; }
+    };
+    dxfRW writer(path.string().c_str()); writer.setDxfCompatibilityProfile(profile);
+    Lines adapter(writer); unsigned mode = 0u; bool tablesAccepted = false;
+    const auto transport = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+        ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
+    if (!writer.setDxfTablesWriteInspector([&](const auto& view) {
+        const auto inspect = [&](const auto& active, std::uint32_t table, std::uint32_t provider) {
+            return active.version == DRW::AC1024 && active.binary == binary && active.compatibilityProfile == profile
+                && dx_ltype_output::inspectContinuous(active.bytes, active.binary, transport, table, provider);
+        };
+        if (mode == 1u) return tablesAccepted = inspect(view, 5u, 0x17u);
+        if (mode == 2u) return tablesAccepted = inspect(view, 6u, 0x16u);
+        if (mode == 17u) { auto altered = view; altered.binary = !binary; return tablesAccepted = inspect(altered, 5u, 0x16u); }
+        if (mode == 18u) { auto altered = view; altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+            ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
+            return tablesAccepted = inspect(altered, 5u, 0x16u); }
+        if (mode == 19u) { auto altered = view; altered.version = DRW::AC1027; return tablesAccepted = inspect(altered, 5u, 0x16u); }
+        if (!mode) return tablesAccepted = inspect(view, 5u, 0x16u);
+        struct Field { int code; std::size_t start, end; std::string value; };
+        struct Record { std::string name; std::size_t start, markerEnd, end; std::vector<Field> fields; };
+        std::string bytes(view.bytes); std::vector<Record> records;
+        dx_raster_output::Cursor cursor(bytes, binary, transport); dx_raster_output::Token token;
+        while (!cursor.done()) {
+            const auto at = cursor.position(); if (!cursor.next(token)) return false;
+            if (token.code == 0) {
+                if (!records.empty()) records.back().end = at;
+                records.push_back({std::string(token.text), at, cursor.position(), bytes.size(), {}});
+            } else {
+                if (records.empty()) return false;
+                records.back().fields.push_back({token.code, at, cursor.position(), std::string(token.text)});
+            }
+        }
+        const auto field = [](const Record& record, int code) -> const Field* {
+            for (const auto& value : record.fields) if (value.code == code) return &value;
+            return nullptr;
+        };
+        const auto find = [&](const char* kind, const char* name) -> const Record* {
+            for (const auto& record : records) {
+                const auto* text = field(record, 2);
+                if (record.name == kind && text && text->value == name) return &record;
+            }
+            return nullptr;
+        };
+        const auto* table = find("TABLE", "LTYPE"); const auto* row = find("LTYPE", "Continuous");
+        if (!table || !row) return false;
+        const auto str = [binary](int code, const std::string& value) {
+            if (!binary) return std::to_string(code) + "\n" + value + "\n";
+            return std::string{static_cast<char>(code & 0xff), static_cast<char>((code >> 8) & 0xff)}
+                + value + std::string(1, '\0');
+        };
+        const auto integer = [binary](int code, int value) {
+            if (!binary) return std::to_string(code) + "\n" + std::to_string(value) + "\n";
+            return std::string{static_cast<char>(code & 0xff), static_cast<char>((code >> 8) & 0xff),
+                static_cast<char>(static_cast<unsigned>(value) & 0xffu),
+                static_cast<char>((static_cast<unsigned>(value) >> 8) & 0xffu)};
+        };
+        const auto replace = [&](const Record& record, int code, const std::string& value) {
+            const auto* item = field(record, code); if (!item) return false;
+            bytes.replace(item->start, item->end - item->start, value); return true;
+        };
+        switch (mode) {
+        case 3: bytes.erase(row->start, row->end - row->start); break;
+        case 4: if (!replace(*row, 330, str(330, "6"))) return false; break;
+        case 5: if (!replace(*row, 5, str(5, "17"))) return false; break;
+        case 6: if (!replace(*row, 2, str(2, "DASHED"))) return false; break;
+        case 7: bytes.replace(row->start, row->markerEnd - row->start, str(0, "STYLE")); break;
+        case 8: bytes.insert(row->end, bytes.substr(row->start, row->end - row->start)); break;
+        case 9: {
+            auto duplicate = bytes.substr(row->start, row->end - row->start); const auto* item = field(*row, 5);
+            if (!item) return false; duplicate.replace(item->start - row->start, item->end - item->start, str(5, "17"));
+            bytes.insert(row->end, duplicate); break;
+        }
+        case 10: if (!replace(*row, 73, integer(73, 1))) return false; break;
+        case 11: if (!replace(*table, 330, str(330, "6"))) return false; break;
+        case 12: if (!replace(*table, 2, str(2, "LAYER"))) return false; break;
+        case 13: {
+            const auto* a = field(*row, 2); const auto* b = field(*row, 70);
+            if (!a || !b || a->end != b->start) return false;
+            bytes.replace(a->start, b->end - a->start, bytes.substr(b->start, b->end - b->start)
+                + bytes.substr(a->start, a->end - a->start)); break;
+        }
+        case 14: bytes.insert(row->markerEnd, str(102, "{UNSUPPORTED") + str(102, "}")); break;
+        case 15: if (!replace(*row, 2, str(2, "continuous"))) return false; break;
+        case 16: { const auto* owner = field(*row, 330); if (!owner) return false; bytes.erase(owner->start, owner->end - owner->start); break; }
+        case 20: { const auto* other = find("LTYPE", "ByBlock"); if (!other || !replace(*other, 2, str(2, "continuou\xc5\xbf"))) return false; break; }
+        case 21: { const auto* other = find("LTYPE", "ByBlock"); if (!other || !replace(*other, 2, str(2, "continuou\\U+0073"))) return false; break; }
+        case 22: if (!replace(*row, 100, str(100, "AcDbEntity"))) return false; break;
+        case 23: { const auto* owner = field(*row, 330); if (!owner) return false; bytes.insert(owner->end, str(330, "5")); break; }
+        case 24: if (!replace(*row, 5, str(5, "5"))) return false; break;
+        case 25: if (!replace(*table, 70, integer(70, 2))) return false; break;
+        case 26: if (!replace(*table, 70, integer(70, 4))) return false; break;
+        case 27: if (!replace(*table, 70, integer(70, -1))) return false; break;
+        case 28: {
+            const auto* other = find("TABLE", "LAYER");
+            if (!other || other->end <= row->end) return false;
+            const auto moved = bytes.substr(row->start, row->end - row->start);
+            const auto destination = other->end - (row->end - row->start);
+            bytes.erase(row->start, row->end - row->start);
+            bytes.insert(destination, moved); break;
+        }
+        case 29: {
+            const Record* end = nullptr;
+            for (const auto& record : records) if (record.start > table->start && record.name == "ENDTAB") { end = &record; break; }
+            if (!end) return false;
+            bytes.insert(end->end, bytes.substr(table->start, end->end - table->start)); break;
+        }
+        case 30: {
+            const auto* owner = field(*row, 330); const auto* name = field(*row, 2);
+            if (!owner || !name || owner->start >= name->start) return false;
+            const auto moved = bytes.substr(owner->start, owner->end - owner->start);
+            const auto destination = name->end - (owner->end - owner->start);
+            bytes.erase(owner->start, owner->end - owner->start);
+            bytes.insert(destination, moved); break;
+        }
+        default: return false;
+        }
+        auto altered = view; altered.bytes = bytes;
+        return tablesAccepted = inspect(altered, 5u, 0x16u);
+    })) return false;
+    if (!writer.setDxfEntitySectionsWriteInspector([&](const auto& view, std::string_view section) {
+        if (section == "BLOCKS") return tablesAccepted;
+        if (section != "ENTITIES" || !tablesAccepted) return false;
+        const auto* context = writer.getWritingContext(); if (!context) return false;
+        const auto it = context->sourceHandleToMintedMap.find(adapter.line.handle);
+        return it != context->sourceHandleToMintedMap.end()
+            && writer.inspectDxfPlainLineOutput(view, it->second, DRW::DxfModelSpaceBlockRecordHandle, adapter.line);
+    })) return false;
+    const auto write = [&]() { tablesAccepted = false; return writer.write(&adapter, DRW::AC1024, binary); };
+    const auto verify = [&]() { Reader reader; dxfRW input(path.string().c_str()); input.setDxfCompatibilityProfile(profile);
+        return input.read(&reader, false) && reader.lines == 1u && reader.providers == 1u; };
+    if (!write() || !verify()) return false;
+    for (mode = 1u; mode <= 30u; ++mode) {
+        { std::ofstream output(path, std::ios::binary | std::ios::trunc); output << "sentinel"; }
+        const bool accepted = write(); const bool legal = mode == 13u || mode == 15u || mode == 26u;
+        if (accepted != legal || (!legal && read(path) != "sentinel")) {
+            std::cerr << "continuous provider failed mode=" << mode << " binary=" << binary << '\n'; return false;
+        }
+        const auto mutation = mode; mode = 0u;
+        if (!write() || !verify()) return false;
+        mode = mutation;
+    }
+    return true;
+}
 }
 int main() {
     const auto directory = std::filesystem::temp_directory_path() /
@@ -1099,6 +1258,13 @@ int main() {
             if (!runPlainLineWeight(directory / "plain-line-weight.dxf", binary, profile)) {
                 std::cerr << "staged plain LINE weight failed, binary=" << binary
                           << " profile=" << static_cast<int>(profile) << '\n';
+                return 1;
+            }
+    for (const bool binary : {false, true})
+        for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                                   dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
+            if (!runContinuousProvider(directory / "continuous-provider.dxf", binary, profile)) {
+                std::cerr << "continuous provider failed binary=" << binary << " profile=" << static_cast<int>(profile) << '\n';
                 return 1;
             }
     for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})

@@ -5,6 +5,8 @@
 // production classifier. Borrowed spans expire with the staged section view.
 // Text comparison qualifies literal ASCII (without escape-looking slashes)
 // and modern UTF-8 bytes only; it is not an independent text decoder.
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -288,4 +290,117 @@ template<class Visitor> bool inspect(std::string_view bytes, bool binary, Visito
     return (name.empty() && bytes.empty()) || (!name.empty() && complete() && visit(name, handle, bytes.substr(begin)));
 }
 } // namespace dx_raster_output
+
+namespace dx_ltype_output {
+// Opt-in, private TABLES check for the selected, unextended solid CONTINUOUS
+// provider. LTYPE rows must have no application groups and their names must
+// be printable ASCII without DXF escapes; the selected record must have no
+// XDATA or noncanonical pattern. The caller binds the borrowed view to its
+// active output version, encoding and writer profile, and separately checks
+// each entity reference.
+// This does not establish source provenance, publication or native rendering.
+inline bool inspectContinuous(std::string_view bytes, bool binary,
+                              dx_raster_output::Profile profile,
+                              std::uint32_t table, std::uint32_t provider) noexcept {
+    using namespace dx_raster_output;
+    if (!table || !provider || table == provider) return false;
+    try {
+        const auto nameEquals = [](std::string_view name, std::string_view wanted) {
+            if (name.size() != wanted.size()) return false;
+            for (std::size_t i = 0u; i < name.size(); ++i) {
+                const unsigned char c = static_cast<unsigned char>(name[i]);
+                if ((c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c)
+                    != static_cast<unsigned char>(wanted[i])) return false;
+            }
+            return true;
+        };
+        bool inside = false, selected = false, tableSeen = false, providerSeen = false;
+        std::uint64_t capacity = 0u, rows = 0u;
+        const bool scanned = inspect(bytes, binary, [&](std::string_view record,
+                std::uint32_t handle, std::string_view body) {
+            if (record == "TABLE") {
+                if (inside) return false;
+                Cursor cursor(body, binary, profile); Token token;
+                std::string_view name; unsigned names = 0u;
+                while (!cursor.done()) {
+                    if (!cursor.next(token)) return false;
+                    if (token.code == 2) { if (++names != 1u || token.type != Kind::Text) return false; name = token.text; }
+                }
+                if (names != 1u) return false;
+                inside = true; selected = name == "LTYPE";
+                if (!selected) return handle != table && handle != provider;
+                if (tableSeen || handle != table) return false;
+                tableSeen = true;
+                Cursor header(body, binary, profile); std::array<bool, 5> seen{};
+                while (!header.done()) {
+                    if (!header.next(token)) return false;
+                    const auto mark = [&](unsigned n) { if (seen[n]) return false; seen[n] = true; return true; };
+                    std::uint32_t value = 0u;
+                    switch (token.code) {
+                    case 2: if (!mark(0) || token.text != "LTYPE") return false; break;
+                    case 5: if (!mark(1) || token.type != Kind::Text || !integer(token.text, value, 16) || value != table) return false; break;
+                    case 330: if (!mark(2) || token.type != Kind::Text || !integer(token.text, value, 16) || value != 0u) return false; break;
+                    case 100: if (!mark(3) || token.type != Kind::Text || token.text != "AcDbSymbolTable") return false; break;
+                    case 70:
+                        if (!mark(4) || token.type != Kind::Integer || token.number < 0) return false;
+                        capacity = static_cast<std::uint64_t>(token.number);
+                        break;
+                    default: return false;
+                    }
+                }
+                return std::all_of(seen.begin(), seen.end(), [](bool x) { return x; });
+            }
+            if (record == "ENDTAB") {
+                if (!inside || !body.empty() || (selected && rows > capacity)) return false;
+                inside = false; selected = false; return true;
+            }
+            if (!inside || handle == table || (handle == provider && (!selected || record != "LTYPE"))) return false;
+            if (!selected) return record != "LTYPE";
+            if (record != "LTYPE") return false;
+            ++rows;
+            Cursor cursor(body, binary, profile); Token token;
+            std::string_view name; unsigned names = 0u;
+            while (!cursor.done()) {
+                if (!cursor.next(token) || token.code == 102) return false;
+                if (token.code == 2) { if (++names != 1u || token.type != Kind::Text) return false; name = token.text; }
+            }
+            if (names != 1u || name.empty()) return false;
+            for (const unsigned char c : name)
+                if (c < 0x20u || c > 0x7eu || c == '\\') return false;
+            const bool named = nameEquals(name, "CONTINUOUS");
+            if (!named && handle != provider) return true;
+            if (!named || handle != provider || providerSeen) return false;
+            providerSeen = true;
+            Cursor row(body, binary, profile); std::array<bool, 8> seen{};
+            unsigned subclass = 0u;
+            while (!row.done()) {
+                if (!row.next(token)) return false;
+                const auto mark = [&](unsigned n) { if (seen[n]) return false; seen[n] = true; return true; };
+                std::uint32_t value = 0u;
+                if (token.code == 100) {
+                    if (subclass == 0u && token.text == "AcDbSymbolTableRecord") subclass = 1u;
+                    else if (subclass == 1u && token.text == "AcDbLinetypeTableRecord") subclass = 2u;
+                    else return false;
+                } else if (subclass == 0u) {
+                    if (token.code == 5) { if (!mark(0) || token.type != Kind::Text || !integer(token.text, value, 16) || value != provider) return false; }
+                    else if (token.code == 330) { if (!mark(1) || token.type != Kind::Text || !integer(token.text, value, 16) || value != table) return false; }
+                    else return false;
+                } else if (subclass == 2u) {
+                    switch (token.code) {
+                    case 2: if (!mark(2) || token.type != Kind::Text || !nameEquals(token.text, "CONTINUOUS")) return false; break;
+                    case 70: if (!mark(3) || token.type != Kind::Integer || token.number != 0) return false; break;
+                    case 3: if (!mark(4) || token.type != Kind::Text) return false; break;
+                    case 72: if (!mark(5) || token.type != Kind::Integer || token.number != 65) return false; break;
+                    case 73: if (!mark(6) || token.type != Kind::Integer || token.number != 0) return false; break;
+                    case 40: if (!mark(7) || token.type != Kind::Double || token.real != 0.0) return false; break;
+                    default: return false;
+                    }
+                } else return false;
+            }
+            return subclass == 2u && std::all_of(seen.begin(), seen.end(), [](bool x) { return x; });
+        }, profile);
+        return scanned && !inside && tableSeen && providerSeen;
+    } catch (...) { return false; }
+}
+} // namespace dx_ltype_output
 #endif
