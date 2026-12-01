@@ -575,6 +575,14 @@
       "mode": "100644",
       "path": "src/intern/dxftablecapacity.h",
       "sha256": "ca7e2230126c8197ecb21a9d34869f5796479d526184ee8d10e36414e0d65d5d"
+    },
+    {
+      "blob": "886292e2d468a15fec9aa301e5d9675fbb99d5d4",
+      "evidence": "docs/research/p0-c0-dxf-field-version-source-inventory-2026-12-01.json",
+      "family": "DXF FIELD and FIELDLIST version capability",
+      "mode": "100644",
+      "path": "src/drw_dxf_capabilities.h",
+      "sha256": "f98ac3029375f1e5abcb28e721c95a330e07f19079b237a848da14fc84c8931c"
     }
   ]
 }
