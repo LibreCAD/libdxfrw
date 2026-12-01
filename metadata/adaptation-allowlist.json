@@ -377,20 +377,20 @@
       "sha256": "f851f3a35177bfc0b9ed454ab14627bc121c359c9f33ebdd94c2252ac44f645f"
     },
     {
-      "blob": "f5f8f9539d4838320eb424674e412a9ef436c14c",
-      "evidence": "docs/research/p0-c0-dxf-block-source-review-2026-11-30.json",
+      "blob": "e2271090199144950fe1d288c1c6e8b6430a57b5",
+      "evidence": "docs/research/p0-c0-block-snapshot-cxx14-rebind-2026-12-01.json",
       "family": "DXF named-block records and child delivery",
       "mode": "100644",
       "path": "src/intern/dxfblockchildren.h",
-      "sha256": "4cd101b5ed4c8a591385a0933e57152002e6c9113539e4b0843f717369da848d"
+      "sha256": "f5c4fc8bc3fdb0a9ef2d1cccfae980eed2d0d3585ca71dfd7af7a532ca37a763"
     },
     {
-      "blob": "dfe5b303bb40292f3068d6224c4d2aa5af213b22",
-      "evidence": "docs/research/p0-c0-dxf-block-source-review-2026-11-30.json",
+      "blob": "67aa3cc6e683e0cdfc07db2c716c9aca40d897e3",
+      "evidence": "docs/research/p0-c0-block-snapshot-cxx14-rebind-2026-12-01.json",
       "family": "DXF named-block records and child delivery",
       "mode": "100644",
       "path": "src/intern/dxfblockdelivery.h",
-      "sha256": "2f7daa015836930bb232e05cd0ab243e007201f8bec0bca18a7b2a8d3fe5d8ba"
+      "sha256": "8444a68cd2afcfbf1472f0fe0972fc6fa454925ebf140b1218b6f14848fc87c8"
     },
     {
       "blob": "967850fc71b3be95407b49b2c363967a270af93c",
