@@ -79,6 +79,8 @@ The staged model-space AC1024 LINE audit also preserves explicit BYBLOCK linewei
 
 The staged AC1024 planar LINE audit also checks standard explicit lineweights, with source witnesses, both encodings and refusal/retry controls. The omitted BYLAYER source observation remains bounded. [Lineweight evidence](docs/research/p0-c3-planar-lineweight-2026-12-01.json)
 
+The staged model-space AC1024 LINE audit also preserves BYBLOCK linetype, with producer and refusal/retry controls; block inheritance and arbitrary LTYPE references remain open. [BYBLOCK linetype evidence](docs/research/p0-c3-planar-line-byblock-linetype-2026-12-01.json)
+
 The staged model-space AC1024 LINE audit also preserves explicit BYBLOCK color, with producer and refusal/retry controls; native block inheritance remains open. [BYBLOCK color evidence](docs/research/p0-c3-planar-line-byblock-color-2026-12-01.json)
 
 The staged AC1024 planar LINE audit now checks explicit indexed color as well as the BYLAYER default, with native producer controls and independent ASCII/Binary readback. [Indexed color evidence](docs/research/p0-c3-planar-line-indexed-color-2026-12-01.json)

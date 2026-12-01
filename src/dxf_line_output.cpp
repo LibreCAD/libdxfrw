@@ -7,10 +7,9 @@
 #include <typeinfo>
 
 namespace {
-// Built-in DXF linetype names are ASCII case-insensitive. Keep this bounded
-// to BYLAYER rather than imposing a collation rule on arbitrary names.
-bool isByLayer(std::string_view name) noexcept {
-    constexpr std::string_view canonical = "BYLAYER";
+// The two inherited DXF linetype names are ASCII case-insensitive. Keep this
+// bounded to those built-ins rather than imposing collation on arbitrary names.
+bool isBuiltin(std::string_view name, std::string_view canonical) noexcept {
     if (name.size() != canonical.size()) return false;
     for (std::size_t i = 0; i < name.size(); ++i) {
         const unsigned char c = static_cast<unsigned char>(name[i]);
@@ -19,13 +18,16 @@ bool isByLayer(std::string_view name) noexcept {
     }
     return true;
 }
+bool isByLayer(std::string_view name) noexcept { return isBuiltin(name, "BYLAYER"); }
+bool isByBlock(std::string_view name) noexcept { return isBuiltin(name, "BYBLOCK"); }
 
 // This is a deliberately bounded first profile. Broader appearance, text and
 // sidecar handling require their own source and staged-output evidence.
 bool isPlainPlanarLine(const DRW_Line& line) {
     if (typeid(line) != typeid(DRW_Line) || line.eType != DRW::LINE ||
         line.space != DRW::ModelSpace || line.layer.empty() ||
-        !isByLayer(line.lineType) || line.color < 0 || line.color > DRW::ColorByLayer ||
+        (!isByLayer(line.lineType) && !isByBlock(line.lineType)) ||
+        line.color < 0 || line.color > DRW::ColorByLayer ||
         (line.lWeight != DRW_LW_Conv::widthByLayer && line.lWeight != DRW_LW_Conv::widthByBlock &&
          (line.lWeight < DRW_LW_Conv::width00 || line.lWeight > DRW_LW_Conv::width23)) ||
         !std::isfinite(line.ltypeScale) ||
@@ -89,7 +91,10 @@ bool matchesLine(std::string_view body, bool binary, dx_raster_output::Profile p
         } else if (subclass == 1) {
             switch (token.code) {
             case 8: if (!mark(Layer) || token.type != Kind::Text || token.text != expected.layer) return false; break;
-            case 6: if (!mark(Ltype) || token.type != Kind::Text || !isByLayer(token.text)) return false; break;
+            case 6:
+                if (!mark(Ltype) || token.type != Kind::Text ||
+                    !(isByLayer(expected.lineType) ? isByLayer(token.text) : isByBlock(token.text))) return false;
+                break;
             case 62: if (!number(Color, expected.color)) return false; break;
             case 370: if (!number(Weight, DRW_LW_Conv::lineWidth2dxfInt(expected.lWeight))) return false; break;
             case 48: if (!real(Scale, expected.ltypeScale)) return false; break;
@@ -119,6 +124,7 @@ bool matchesLine(std::string_view body, bool binary, dx_raster_output::Profile p
         (expected.visible || seen[Visible]) && (expected.ltypeScale == 1.0 || seen[Scale]) &&
         (expected.color == DRW::ColorByLayer || seen[Color]) &&
         (expected.lWeight == DRW_LW_Conv::widthByLayer || seen[Weight]) &&
+        (isByLayer(expected.lineType) || seen[Ltype]) &&
         (!anyExtrusion || (seen[Ex] && seen[Ey] && seen[Ez]));
 }
 } // namespace
