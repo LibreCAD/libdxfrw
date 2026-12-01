@@ -238,6 +238,42 @@ private:
     std::size_t at{0u}, tokens{0u};
 };
 
+// Classify common entity fields without interpreting application data or
+// derived-class data. XDATA follows the normal entity definition.
+class CommonEntityScope {
+public:
+    explicit CommonEntityScope(bool binary) noexcept : binary(binary) {}
+    bool observe(int code, std::string_view text) noexcept {
+        if (code == 999 && !binary) return true;
+        if (section == Section::Xdata) return code >= 1000;
+        if (code == 102) {
+            if (text == "}" && applicationDepth != 0u) --applicationDepth;
+            else if (!text.empty() && text.front() == '{'
+                     && applicationDepth < DRW::kMaxDxfApplicationGroupNesting) ++applicationDepth;
+            else return false;
+            return true;
+        }
+        if (applicationDepth != 0u) return true;
+        if (code >= 1000) section = Section::Xdata;
+        else if (code == 100) {
+            const bool common = text == "AcDbEntity";
+            if (common && seenCommon) return false;
+            seenCommon = seenCommon || common;
+            section = common ? Section::Entity : Section::Derived;
+        }
+        return true;
+    }
+    bool inHeader() const noexcept { return complete() && section == Section::Header; }
+    bool inCommon() const noexcept { return complete() && section == Section::Entity; }
+    bool complete() const noexcept { return applicationDepth == 0u; }
+private:
+    enum class Section { Header, Entity, Derived, Xdata };
+    const bool binary;
+    Section section{Section::Header};
+    unsigned applicationDepth{0u};
+    bool seenCommon{false};
+};
+
 // Check the single selected HEADER reference using the same framing for
 // converter and consumers. Graph closure and source identity are separate.
 inline bool inspectHeaderMaterial(const dxfRW::DxfHeaderWriteView& view,

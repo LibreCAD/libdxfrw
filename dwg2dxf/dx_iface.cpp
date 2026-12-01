@@ -47992,9 +47992,9 @@ bool dx_iface::inspectDxfCommonReferences(const dxfRW::DxfObjectsWriteView& view
                   [&](const auto &shape, std::string_view body) {
                     dx_standard_output::RecordCursor cursor(body, view);
                     dx_standard_output::RecordCursor::Token token;
-                    unsigned depth = 0u, owners = 0u, styles = 0u;
+                    dx_standard_output::CommonEntityScope scope(view.binary);
+                    unsigned owners = 0u, styles = 0u;
                     std::uint32_t owner = 0u, target = 0u;
-                    bool common = false, header = true, xdata = false;
                     const auto handle = [](std::string_view text,
                                            std::uint32_t &value) {
                       while (!text.empty() &&
@@ -48011,44 +48011,17 @@ bool dx_iface::inspectDxfCommonReferences(const dxfRW::DxfObjectsWriteView& view
                              parsed.ptr == text.data() + text.size();
                     };
                     while (!cursor.done()) {
-                      if (!cursor.next(token))
+                      if (!cursor.next(token) || !scope.observe(token.code, token.text))
                         return false;
-                      if (xdata) {
-                        if (token.code < 1000)
-                          return false;
-                        continue;
-                      }
-                      if (token.code == 102) {
-                        if (token.text == "}") {
-                          if (!depth)
-                            return false;
-                          --depth;
-                        } else if (!token.text.empty() &&
-                                   token.text.front() == '{') {
-                          if (++depth > DRW::kMaxDxfApplicationGroupNesting)
-                            return false;
-                        } else
-                          return false;
-                        continue;
-                      }
-                      if (depth)
-                        continue;
-                      if (token.code >= 1000) {
-                        xdata = true;
-                        continue;
-                      }
-                      if (token.code == 100) {
-                        common = token.text == "AcDbEntity";
-                        header = false;
-                      } else if (header && token.code == 330) {
+                      if (scope.inHeader() && token.code == 330) {
                         if (++owners != 1u || !handle(token.text, owner))
                           return false;
-                      } else if (common && token.code == code) {
+                      } else if (scope.inCommon() && token.code == code) {
                         if (++styles != 1u || !handle(token.text, target))
                           return false;
                       }
                     }
-                    if (depth)
+                    if (!scope.complete())
                       return false;
                     if (selectedName == "INSERT" ||
                         selectedName == "POLYLINE" ||

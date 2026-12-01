@@ -466,6 +466,53 @@ public:
     std::vector<DRW_DwgFramePublication> members;
 };
 
+class TextStyleControlAuthor final : public LC3CompatCheck {
+public:
+    explicit TextStyleControlAuthor(dwgRW& output) : output(output) {}
+    void writeTextstyles() override {
+        DRW_Textstyle style;
+        style.name = "CONTROL_STYLE";
+        style.font = "romans.shx";
+        registered = output.addTextstyle(&style);
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.basePoint = {21., 22., 0.};
+        line.secPoint = {23., 24., 0.};
+        registered = output.writeLine(&line) && registered;
+    }
+    dwgRW& output;
+    bool registered{false};
+};
+
+class TextStyleControlReader final : public LC3CompatCheck {
+public:
+    void addTextStyle(const DRW_Textstyle& style) override {
+        if (style.handle == DRW::DwgStandardTextStyleHandle) ++standardStyles;
+        if (style.name == "CONTROL_STYLE" && style.font == "romans.shx") {
+            ++namedStyles;
+            namedHandle = style.handle;
+        }
+    }
+    void addLine(const DRW_Line& line) override {
+        if (line.basePoint.x == 21. && line.secPoint.y == 24.) ++lines;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& frame) override {
+        if (frame.m_resolvedType == DRW::DwgStyleControlObjectType)
+            controls.push_back(frame);
+        if (frame.m_resolvedType == DRW::DwgStyleObjectType)
+            members.push_back(frame);
+    }
+    bool complete() const {
+        return standardStyles == 1u && namedStyles == 1u && lines == 1u
+            && controls.size() == 1u && members.size() == 2u;
+    }
+    unsigned standardStyles{0}, namedStyles{0}, lines{0};
+    std::uint32_t namedHandle{0};
+    std::vector<DRW_DwgFramePublication> controls;
+    std::vector<DRW_DwgFramePublication> members;
+};
+
 struct TableReferenceDescriptor {
     const char* controlName;
     const char* recordName;
@@ -480,6 +527,9 @@ constexpr TableReferenceDescriptor kLayerReferences{
 constexpr TableReferenceDescriptor kAppIdReferences{
     "APPID_CONTROL", "APPID", DRW::DwgAppIdControlHandle,
     DRW::DwgAcadAppIdHandle, DRW::DwgLayerControlHandle};
+constexpr TableReferenceDescriptor kStyleReferences{
+    "STYLE_CONTROL", "STYLE", DRW::DwgStyleControlHandle,
+    DRW::DwgStandardTextStyleHandle, DRW::DwgLayerControlHandle};
 
 enum class TableReferenceCase { MembershipRole, OtherControl, EquivalentRelative };
 
@@ -858,6 +908,10 @@ int main(){
  if (!checkAc1024TableReferences<AppIdControlAuthor, AppIdControlReader>(dimensionFile, kAppIdReferences)) {
     std::cerr << "AC1024 APPID control references and retry failed\n";
     return 10;
+ }
+ if (!checkAc1024TableReferences<TextStyleControlAuthor, TextStyleControlReader>(dimensionFile, kStyleReferences)) {
+    std::cerr << "AC1024 STYLE control references and retry failed\n";
+    return 11;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

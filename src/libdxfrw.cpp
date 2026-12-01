@@ -4806,27 +4806,18 @@ bool dxfRW::inspectDxfEntityMaterialReferences(
                 const auto found = references.find(handle);
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
                 dx_raster_output::Token token;
-                unsigned depth = 0u, commonCount = 0u, materialCount = 0u;
+                dx_standard_output::CommonEntityScope scope(view.binary);
+                unsigned materialCount = 0u;
                 std::uint32_t target = 0u;
-                bool common = false;
                 while (!cursor.done()) {
-                    if (!cursor.next(token)) return false;
-                    if (token.code == 102) {
-                        if (!token.text.empty() && token.text.front() == '{') {
-                            if (++depth > 64u) return false;
-                        } else if (token.text == "}" && depth) --depth;
-                        else return false;
-                    } else if (!depth && token.code == 100) {
-                        common = token.text == "AcDbEntity";
-                        if (common && ++commonCount != 1u) return false;
-                    } else if (!depth && common && token.code == 347) {
-                        if (++materialCount != 1u ||
-                            !dx_raster_output::integer(token.text, target, 16)) return false;
-                    }
+                    if (!cursor.next(token) || !scope.observe(token.code, token.text)) return false;
+                    if (scope.inCommon() && token.code == 347
+                        && (++materialCount != 1u || !dx_raster_output::integer(token.text, target, 16)))
+                        return false;
                 }
-                if (depth) return false;
+                if (!scope.complete()) return false;
                 if (found == references.end()) return target == 0u;
-                return commonCount == 1u && materialCount == 1u && target == found->second
+                return materialCount == 1u && target == found->second
                     && seen.insert(handle).second;
             }, profile);
         return valid && seen.size() == references.size();
@@ -9122,16 +9113,7 @@ bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
         if (value.type() != DRW_Variant::STRING || value.content.s == nullptr)
             return false;
         const std::string& text = *value.content.s;
-        std::uint64_t parsed = 0;
-        const auto result = std::from_chars(text.data(),
-                                            text.data() + text.size(),
-                                            parsed, 16);
-        if (result.ec != std::errc{}
-            || result.ptr != text.data() + text.size()
-            || parsed > std::numeric_limits<std::uint32_t>::max())
-            return false;
-        handle = static_cast<std::uint32_t>(parsed);
-        return true;
+        return DxfHex::parse(text.data(), text.data() + text.size(), handle);
     };
 
     if (!m_referenceResolver) {
@@ -9373,15 +9355,11 @@ bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
                         m_referenceResolver && depth > 0;
                     if (!preserveApplicationReference
                         && isDxfTranslatedHandleCode(data.code())) {
-                        std::uint64_t parsed = 0;
+                        std::uint32_t parsed = 0;
                         const char* begin = originalValue.data();
                         const char* end = begin + originalValue.size();
-                        const auto result = std::from_chars(
-                            begin, end, parsed, 16);
-                        if (result.ec == std::errc{} && result.ptr == end
-                            && parsed <= std::numeric_limits<std::uint32_t>::max()) {
-                            const std::uint32_t remapped = remapObjectHandle(
-                                static_cast<std::uint32_t>(parsed));
+                        if (DxfHex::parse(begin, end, parsed)) {
+                            const std::uint32_t remapped = remapObjectHandle(parsed);
                             if (remapped != parsed) {
                                 remappedValue = toHexStr(remapped);
                                 value = &remappedValue;

@@ -563,22 +563,65 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
             if (mode == 2) expected.clear();
             if (mode == 3) expected.push_back(expected.front());
             if (mode == 4) ++expected.front().entity;
-            if (mode == 5) {
+            if (mode == 5 || mode >= 7) {
                 std::string changed(view.bytes);
                 const auto outputProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
                     ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
                 dx_raster_output::Cursor cursor(changed, binary, outputProfile);
                 dx_raster_output::Token token;
-                bool changedReference = false;
+                std::size_t commonAt = 0u, commonEnd = 0u, layerAt = 0u, referenceAt = 0u, referenceEnd = 0u;
+                std::size_t entityEnd = changed.size();
                 while (!cursor.done()) {
+                    const auto at = cursor.position();
                     if (!cursor.next(token)) return false;
-                    if (token.code != 347 || token.text.empty()) continue;
-                    const auto offset = static_cast<std::size_t>(token.text.data() - changed.data());
-                    changed[offset] = changed[offset] == 'B' ? 'C' : 'B';
-                    changedReference = true;
-                    break;
+                    if (token.code == 0 && referenceEnd != 0u) { entityEnd = at; break; }
+                    if (token.code == 100 && token.text == "AcDbEntity") {
+                        commonAt = at;
+                        commonEnd = cursor.position();
+                    }
+                    if (token.code == 8 && referenceEnd == 0u) layerAt = at;
+                    if (token.code == 347 && referenceEnd == 0u) {
+                        if (token.text.empty()) return false;
+                        referenceAt = at;
+                        referenceEnd = cursor.position();
+                        if (mode == 5) {
+                            const auto value = static_cast<std::size_t>(token.text.data() - changed.data());
+                            changed[value] = changed[value] == 'B' ? 'C' : 'B';
+                            break;
+                        }
+                    }
                 }
-                if (!changedReference) return false;
+                if (commonAt == 0u || layerAt <= commonAt || referenceAt <= layerAt || !referenceEnd) return false;
+                const auto tag = [binary](int code, std::string_view value) {
+                    if (!binary) return std::to_string(code) + "\n" + std::string(value) + "\n";
+                    const std::string prefix{static_cast<char>(code & 0xFF), static_cast<char>(code >> 8)};
+                    return prefix + std::string(value) + std::string(1u, '\0');
+                };
+                const auto material = changed.substr(referenceAt, referenceEnd - referenceAt);
+                const auto xdata = tag(1001, "ACAD") + tag(1000, "tail");
+                if (mode == 7) changed.insert(referenceAt, tag(100, "AcDbEntity"));
+                if (mode == 8) changed.insert(referenceAt, xdata);
+                if (mode == 9)
+                    changed.replace(referenceAt, material.size(), tag(102, "{C3_SCOPE") + material + tag(102, "}"));
+                if (mode == 10)
+                    changed.insert(commonAt, tag(102, "{C3_SCOPE") + tag(330, "E1")
+                                   + tag(347, "E2") + tag(100, "AcDbEntity") + tag(102, "}"));
+                if (mode == 11 || mode == 13)
+                    changed.insert(entityEnd, xdata + (!binary || mode == 13 ? tag(999, "comment") : ""));
+                if (mode == 12) {
+                    changed.erase(referenceAt, material.size());
+                    changed.insert(layerAt, material);
+                }
+                if (mode == 14)
+                    changed.insert(commonAt, tag(102, "{OUTER") + tag(330, "E1")
+                                   + tag(102, "{INNER") + tag(1001, "application data")
+                                   + tag(100, "AcDbEntity") + tag(347, "E2") + tag(102, "}")
+                                   + tag(330, "E3") + tag(102, "}"));
+                if (mode == 15) changed.erase(commonAt, commonEnd - commonAt);
+                if (mode == 16) changed.insert(commonAt, tag(102, "{UNCLOSED"));
+                if (mode == 17) changed.insert(entityEnd, tag(100, "AcDbEntity"));
+                if (mode == 18)
+                    changed.insert(entityEnd, xdata + tag(102, "{APP_AFTER_XDATA") + tag(102, "}"));
                 auto altered = view;
                 altered.bytes = changed;
                 return writer.inspectDxfEntityMaterialReferences(altered, expected);
@@ -595,11 +638,14 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
         return writer.inspectDxfEntityMaterialReferences(view, expected);
     })) return false;
     if (!writer.write(&adapter, version, binary)) return false;
-    for (mode = 1; mode <= 6; ++mode) {
+    for (mode = 1; mode <= 18; ++mode) {
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
-        if (writer.write(&adapter, version, binary) || read(path) != "sentinel" ||
-            (mode == 6 && !mismatchedViewSeen)) {
-            std::cerr << "staged entity material refusal failed, mode=" << mode << '\n';
+        const bool accepted = writer.write(&adapter, version, binary);
+        const bool legal = (mode >= 10 && mode <= 12) || (mode == 13 && !binary) || mode == 14;
+        if (accepted != legal || (!legal && read(path) != "sentinel")
+            || (mode == 6 && !mismatchedViewSeen)) {
+            std::cerr << "staged entity material scope check failed, mode=" << mode
+                      << " binary=" << binary << " accepted=" << accepted << '\n';
             return false;
         }
     }
