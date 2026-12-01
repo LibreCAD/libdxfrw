@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "2769fcc223b4761b19d000e16c7f3c3769aef7a3",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+  "scope": "Review the selected ODA absent-XDICT LINE observer while preserving the earlier generated source and writer profiles.",
+  "targetComparison": "Both standalone private headers are absent from the locked bundled target manifest. Earlier source-family reviews retain their source and writer comparisons.",
+  "previousReview": "docs/research/p0-c0-continuous-planar-source-rebind-2026-12-01.json",
+  "evidence": [
+    "docs/research/p0-c3-continuous-line-framing-2026-12-01.json",
+    "docs/research/p0-c3-native-continuous-line-layer-observer-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_planar_line_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "07e1577902a12f6e614f0b716d0dddfb6d051a8e",
+      "candidateSha256": "10992ab3df540f05b375fdd5ac9019a1b055ae6b80ddc85836a1652cee3258c0",
+      "lockedTargetBlob": null,
+      "classification": "existing narrow LINE bit observer with optional absent-XDICT and external layer target",
+      "facts": [
+        "The previous generated profile and the public two-argument matcher retain their existing defaults.",
+        "The added private observation checks only a producer-witnessed 44-byte absent-XDICT LINE and requires caller-authenticated expected layer.",
+        "Wrong unverified layer expectations can match tolerant fallback; source layer graph, owner, HEADER and output remain separate."
+      ],
+      "open": [
+        "Same-read authenticated LAYER record/control binding, full graph and native output remain open."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ac1024_oda_line_source.h",
+      "candidateMode": "100644",
+      "candidateBlob": "ad6e5ae668b2a078d400cbb2c4607cabfd3009d3",
+      "candidateSha256": "bc742333d040da06b1abe195413db725f3d3282bbf8af20595492c9948208231",
+      "lockedTargetBlob": null,
+      "classification": "private selected ODA LINE physical observer with externally bound layer",
+      "facts": [
+        "The previous generated profile and the public two-argument matcher retain their existing defaults.",
+        "The added private observation checks only a producer-witnessed 44-byte absent-XDICT LINE and requires caller-authenticated expected layer.",
+        "Wrong unverified layer expectations can match tolerant fallback; source layer graph, owner, HEADER and output remain separate."
+      ],
+      "open": [
+        "Same-read authenticated LAYER record/control binding, full graph and native output remain open."
+      ]
+    }
+  ]
+}

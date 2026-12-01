@@ -457,12 +457,12 @@
       "sha256": "f0731b5a7513fa5efd61f87102f290e10272ddc8c9707b39ad13b3059fd6190f"
     },
     {
-      "blob": "6c5245000436e730b22ffbb240f2251e91628844",
-      "evidence": "docs/research/p0-c0-continuous-planar-source-rebind-2026-12-01.json",
+      "blob": "07e1577902a12f6e614f0b716d0dddfb6d051a8e",
+      "evidence": "docs/research/p0-c0-native-line-source-review-2026-12-01.json",
       "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_planar_line_wire.h",
-      "sha256": "cd386ffc9cce02f9be8b6b9fa017bb3be8bc0c2f63e9f310cd1fa6f908bfd7bb"
+      "sha256": "10992ab3df540f05b375fdd5ac9019a1b055ae6b80ddc85836a1652cee3258c0"
     },
     {
       "blob": "7604a4b4a6e6e229289363505cb8473234b47291",
@@ -863,6 +863,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_tablestyle_ac1018_candidate.cpp",
       "sha256": "654d7282506c477fc3b0bfc02d3b38b4a00cf075ebd1a3d9c49c0c6a14dee02c"
+    },
+    {
+      "blob": "ad6e5ae668b2a078d400cbb2c4607cabfd3009d3",
+      "evidence": "docs/research/p0-c0-native-line-source-review-2026-12-01.json",
+      "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_oda_line_source.h",
+      "sha256": "bc742333d040da06b1abe195413db725f3d3282bbf8af20595492c9948208231"
     }
   ]
 }
