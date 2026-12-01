@@ -29779,14 +29779,15 @@ void testVertexPolylineDwgEncodeAllocationRollback(TestContext &t) {
   struct VertexProfile {
     DRW_Vertex::DwgSubtype subtype;
     std::uint16_t encodedType;
+    int flags;
     const char *label;
   };
   const VertexProfile vertexProfiles[] = {
-      {DRW_Vertex::DwgSubtype::Vertex2D, 0x0Au, "VERTEX_2D"},
-      {DRW_Vertex::DwgSubtype::Vertex3D, 0x0Bu, "VERTEX_3D"},
-      {DRW_Vertex::DwgSubtype::Mesh, 0x0Cu, "VERTEX_MESH"},
-      {DRW_Vertex::DwgSubtype::Polyface, 0x0Du, "VERTEX_PFACE"},
-      {DRW_Vertex::DwgSubtype::PolyfaceFace, 0x0Eu, "VERTEX_PFACE_FACE"},
+      {DRW_Vertex::DwgSubtype::Vertex2D, 0x0Au, 0, "VERTEX_2D"},
+      {DRW_Vertex::DwgSubtype::Vertex3D, 0x0Bu, 32, "VERTEX_3D"},
+      {DRW_Vertex::DwgSubtype::Mesh, 0x0Cu, 64, "VERTEX_MESH"},
+      {DRW_Vertex::DwgSubtype::Polyface, 0x0Du, 64 | 128, "VERTEX_PFACE"},
+      {DRW_Vertex::DwgSubtype::PolyfaceFace, 0x0Eu, 128, "VERTEX_PFACE_FACE"},
   };
   for (const VertexProfile &profile : vertexProfiles) {
     VertexCodecProbe vertex;
@@ -29796,16 +29797,22 @@ void testVertexPolylineDwgEncodeAllocationRollback(TestContext &t) {
     vertex.xDictHandle = 0xAF40u;
     vertex.setDwgType(0x777);
     vertex.setDwgSubtype(profile.subtype);
-    vertex.basePoint = DRW_Coord(1.25, 2.5, 3.75);
-    vertex.stawidth = 0.25;
-    vertex.endwidth = 0.5;
-    vertex.bulge = 0.125;
-    vertex.identifier = 7;
-    vertex.tgdir = 15.0;
-    vertex.vindex1 = 1;
-    vertex.vindex2 = 2;
-    vertex.vindex3 = 3;
-    vertex.vindex4 = 4;
+    vertex.flags = profile.flags;
+    if (profile.subtype == DRW_Vertex::DwgSubtype::PolyfaceFace) {
+      vertex.vindex1 = 1;
+      vertex.vindex2 = 2;
+      vertex.vindex3 = 3;
+      vertex.vindex4 = 4;
+    } else {
+      vertex.basePoint = DRW_Coord(1.25, 2.5, 3.75);
+    }
+    if (profile.subtype == DRW_Vertex::DwgSubtype::Vertex2D) {
+      vertex.stawidth = 0.25;
+      vertex.endwidth = 0.5;
+      vertex.bulge = 0.125;
+      vertex.identifier = 7;
+      vertex.tgdir = 15.0;
+    }
     checkEntityDwgEncodeAllocationRollback(
         t, vertex, DRW::AC1024, profile.encodedType,
         std::string("AC1024 ") + profile.label);

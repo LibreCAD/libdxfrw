@@ -1,0 +1,329 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "Restore three neighboring DWG classic POLYLINE topology and allocation tests",
+  "baseCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "20.4.11\u201315 2D, 3D, MESH, PFACE, and PFACE FACE VERTEX bodies",
+      "20.4.33\u201334 PFACE and polygon-mesh POLYLINE"
+    ],
+    "guardCommits": [
+      "26c6e977c Reject inconsistent PFACE and mesh DWG counts",
+      "683b1fe67 Reject lossy DWG vertex fields"
+    ]
+  },
+  "baseline": {
+    "log": {
+      "file": "pre-additional-ctest.log",
+      "sha256": "23772001b43aa9b812c10ec544631ab4a77530ca19ea000d5c209acbb4b1e0ff"
+    },
+    "failures": [
+      "libdxfrw_dwg_ac1021_polyline_block_membership",
+      "libdxfrw_dwg_polyline_cross_scope",
+      "libdxfrw_vertex_polyline_dwg_encode_allocation_rollback"
+    ],
+    "cause": "Both membership suites had zero parent topology counts and ordinary untyped child vertices. Four VERTEX allocation probes also included fields absent from their wire layouts, so their first encode failed before allocation injection."
+  },
+  "repair": {
+    "patch": {
+      "file": "polyline-additional-valid-topology-fixtures.patch",
+      "sha256": "5cd7132e6eed05b693dfcc45109f6b0bda233c4892a0c47207ad73298d92944f"
+    },
+    "changed": [
+      "tests/dwg_ac1021_polyline_block_membership_tests.cpp",
+      "tests/dwg_polyline_cross_scope_tests.cpp",
+      "tests/dwg_object_vectors_tests.cpp"
+    ],
+    "membership": "The tests populate a 2\u00d72 grid and an indexed triangle, including the proper coordinate/face VERTEX roles. They retain the membership, record order, identity, exception, rollback, and retry checks.",
+    "allocation": "All five VERTEX subtypes carry only their representable payload. The allocation-injection, all-stream alias, exact retry, SEQEND, and legacy-link controls remain."
+  },
+  "verification": {
+    "focused": {
+      "tests": [
+        "libdxfrw_dwg_ac1021_polyline_block_membership",
+        "libdxfrw_dwg_polyline_cross_scope",
+        "libdxfrw_vertex_polyline_dwg_encode_allocation_rollback"
+      ],
+      "passed": 3,
+      "log": {
+        "file": "additional-ctest.log",
+        "sha256": "d55c84d3de10369fa7ebf1d438dfaf7cc7c41efb1a2f6903e5394b0a413d59fb"
+      }
+    },
+    "combined": {
+      "command": "ctest --test-dir build -j4 --output-on-failure -R 'polyline'",
+      "passed": 24,
+      "log": {
+        "file": "final-polyline-ctest.log",
+        "sha256": "5a66388766ba8646d64121b62df3db9ff93a6eee99e73e405a685cb5f54f241d"
+      }
+    },
+    "adjacent": {
+      "tests": [
+        "libdxfrw_classic_vertex_xdata",
+        "dxf_polyface_completed_pool"
+      ],
+      "passed": 2,
+      "log": {
+        "file": "pface-ctest.log",
+        "sha256": "2df82b4c9de72862c64998a890819660fd6fc97def6df96606fafac9367b5c60"
+      }
+    }
+  },
+  "independentReadback": {
+    "author": "libdxfrw at the base production commit",
+    "authorProgram": {
+      "file": "peer-fixture-author.cpp",
+      "sha256": "5773236750d7e478262275814176095e9d3f1cfce582180aadcb8d0d4960dc42"
+    },
+    "reader": "GNU LibreDWG 0.14 JSON",
+    "matrix": [
+      {
+        "version": "AC1018",
+        "drawing": {
+          "file": "peer-2004.dwg",
+          "sha256": "64ad17f6e4a97abd6b26c2506bd6d9dee828e672fabd006dfe045e31219e368b"
+        },
+        "readback": {
+          "file": "peer-2004.json",
+          "sha256": "79edfbe7d04f51cbffa3e6ec07970c947a2ed8baefad1de3aaab8ca42234e6a9"
+        },
+        "polylines": [
+          {
+            "family": "MESH",
+            "parent": 48,
+            "vertices": [
+              49,
+              50,
+              51,
+              52
+            ],
+            "coordinates": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "seqend": 53,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          },
+          {
+            "family": "PFACE",
+            "parent": 54,
+            "vertices": [
+              55,
+              56,
+              57,
+              58
+            ],
+            "coordinates": [
+              [
+                2,
+                0,
+                0
+              ],
+              [
+                3,
+                0,
+                0
+              ],
+              [
+                3,
+                1,
+                0
+              ]
+            ],
+            "seqend": 59,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          }
+        ],
+        "followingLine": 60
+      },
+      {
+        "version": "AC1021",
+        "drawing": {
+          "file": "peer-2007.dwg",
+          "sha256": "3bdb92e61fcf9d8375132f31de29203156be7bf98432991c128e79e36426e11e"
+        },
+        "readback": {
+          "file": "peer-2007.json",
+          "sha256": "dcac4c9a74efd85f30ffa28d8f14e22c0b664d1eb312a7b0a27158b0d85b1683"
+        },
+        "polylines": [
+          {
+            "family": "MESH",
+            "parent": 48,
+            "vertices": [
+              49,
+              50,
+              51,
+              52
+            ],
+            "coordinates": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "seqend": 53,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          },
+          {
+            "family": "PFACE",
+            "parent": 54,
+            "vertices": [
+              55,
+              56,
+              57,
+              58
+            ],
+            "coordinates": [
+              [
+                2,
+                0,
+                0
+              ],
+              [
+                3,
+                0,
+                0
+              ],
+              [
+                3,
+                1,
+                0
+              ]
+            ],
+            "seqend": 59,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          }
+        ],
+        "followingLine": 60
+      },
+      {
+        "version": "AC1024",
+        "drawing": {
+          "file": "peer-2010.dwg",
+          "sha256": "3e71bdbe1e9e73fd3f08165943582b853a6057519f15afb795e82c4c4b383381"
+        },
+        "readback": {
+          "file": "peer-2010.json",
+          "sha256": "e310dffc3953f20638c922c32823ea103a51b9371d042c45679c69f9de0f4caf"
+        },
+        "polylines": [
+          {
+            "family": "MESH",
+            "parent": 48,
+            "vertices": [
+              49,
+              50,
+              51,
+              52
+            ],
+            "coordinates": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "seqend": 53,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          },
+          {
+            "family": "PFACE",
+            "parent": 54,
+            "vertices": [
+              55,
+              56,
+              57,
+              58
+            ],
+            "coordinates": [
+              [
+                2,
+                0,
+                0
+              ],
+              [
+                3,
+                0,
+                0
+              ],
+              [
+                3,
+                1,
+                0
+              ]
+            ],
+            "seqend": 59,
+            "memberAndTerminatorRole": 5,
+            "backlinkRole": 4
+          }
+        ],
+        "followingLine": 60
+      }
+    ],
+    "interpretation": "Peer readback confirms four coordinate mesh vertices, three coordinate polyface vertices, triangle indices 1/2/3, child and SEQEND backlinks and the following LINE in the three generated whole drawings."
+  },
+  "limits": [
+    "All changes are test-only and preserve the established production membership and handle-role expectations.",
+    "The generated drawings retain role 5 for parent member and SEQEND links. ODA 20.4.33\u201334 lists soft-pointer vertices and hard-owner SEQEND. These fixture repairs establish no claim of matching producer wire-role behavior.",
+    "macOS ODA File Converter produced no witness in this shell after reporting unavailable pasteboard services. Producer-to-libdxfrw geometry and broader graph closure remain separate."
+  ]
+}
