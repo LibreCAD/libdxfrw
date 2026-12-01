@@ -8580,11 +8580,6 @@ bool buildAc1021VisualStyleRaw(const DRW_VisualStyle& typed,
         output.groups.emplace_back(360, proxyHandleString(typed.xDictHandle));
         output.groups.emplace_back(102, "}");
     }
-    for (const DRW_Variant* value : typed.extData) {
-        if (value == nullptr)
-            return false;
-        output.groups.push_back(*value);
-    }
     output.groups.emplace_back(100, "AcDbVisualStyle");
     output.groups.emplace_back(2, typed.desc);
     output.groups.emplace_back(70, typed.type);
@@ -8659,6 +8654,12 @@ bool buildAc1021VisualStyleRaw(const DRW_VisualStyle& typed,
     appendInteger(173, body.displayShadowType);
     appendInteger(291, body.internalOnly ? 1 : 0);
     appendReal(45, body.legacyReserved);
+    // XDATA follows all definition groups and retains its source order.
+    for (const DRW_Variant* value : typed.extData) {
+        if (value == nullptr)
+            return false;
+        output.groups.push_back(*value);
+    }
     return true;
 }
 
@@ -47667,45 +47668,53 @@ bool dx_iface::inspectDxfLayerMaterials(const dxfRW::DxfTablesWriteView& view) n
     if(state.inspected||view.version<DRW::AC1021)return false;
     state.inspected=true;
     try {
-        std::map<std::string,std::size_t> names;
-        std::unordered_map<std::uint32_t,std::size_t> emitted;
-        for(std::size_t i=0u;i<state.rows.size();++i)
-            if(!names.emplace(state.rows[i].name,i).second)return false;
-        if(!dx_symbol_output::inspect(view,[&](const auto& named) {
-            if(named.type!=dx_symbol_output::Kind::Layer)return true;
-            const auto found=names.find(named.name);if(found==names.end())return true;
-            auto& row=state.rows[found->second];
-            const auto expected=row.handle&&row.handle!=DRW::NoHandle?dxfW->dxfWriteEmittedSourceTableHandle(row.handle):named.handle;
-            if(!named.qualified||row.named||named.owner!=0x2u||named.tableHandle!=0x2u
-                ||!expected||expected!=named.handle||!emitted.emplace(named.handle,found->second).second)return false;
-            row.named=true;row.emitted=named.handle;return true;
-        }))return false;
-        for(const auto& row:state.rows)if(!row.named)return false;
-        std::unordered_map<std::uint32_t,std::uint32_t> targets;
-        for(const auto& provider:state.providers) {
-            const auto target=dxfW->remapHandle(provider.first);
-            if(!target||target==DRW::NoHandle||!targets.emplace(target,provider.first).second)return false;
+        std::map<std::string, std::size_t> names;
+        for (std::size_t i = 0u; i < state.rows.size(); ++i) {
+            std::string key;
+            if (!dx_symbol_output::nameKey(state.rows[i].name, key)
+                || !names.emplace(std::move(key), i).second) return false;
         }
-        if(!dx_symbol_output::inspectLayerReferences(view,state.plotActive,
-            [&](const dx_symbol_output::LayerReferences& actual) {
-                const auto found=emitted.find(actual.handle);
-                if(found!=emitted.end()) {
-                    auto& row=state.rows[found->second];
-                    if(row.inspected||actual.hasMaterial!=row.present
-                        ||actual.material!=(row.target?dxfW->remapHandle(row.target):0u)
-                        ||(state.plotActive&&(!actual.hasPlotStyle
-                            ||actual.plotStyle!=dxfW->remapHandle(state.plotTarget))))return false;
-                    row.inspected=true;
+        std::unordered_map<std::uint32_t, std::uint32_t> targets;
+        for (const auto& provider : state.providers) {
+            const auto target = dxfW->remapHandle(provider.first);
+            if (!target || target == DRW::NoHandle || !targets.emplace(target, provider.first).second)
+                return false;
+        }
+        const auto fields = state.plotActive ? dx_symbol_output::LayerReferenceFields::MaterialAndPlotStyle
+            : dx_symbol_output::LayerReferenceFields::Material;
+        const auto plotTarget = state.plotActive ? dxfW->remapHandle(state.plotTarget) : 0u;
+        std::unordered_set<std::uint32_t> emitted;
+        std::string key;
+        if (!dx_symbol_output::inspect(view, [&](const auto& named) {
+                if (named.type != dx_symbol_output::Kind::Layer) return true;
+                if (!named.handle || !emitted.insert(named.handle).second
+                    || !dx_symbol_output::nameKey(named.name, key)) return false;
+                const auto found = names.find(key);
+                const auto& actual = named.layerReferences;
+                if (found != names.end()) {
+                    auto& row = state.rows[found->second];
+                    const auto handle = row.handle && row.handle != DRW::NoHandle
+                        ? dxfW->dxfWriteEmittedSourceTableHandle(row.handle) : named.handle;
+                    if (row.named || !named.qualified || row.name != named.name
+                        || named.owner != 0x2u || named.tableHandle != 0x2u
+                        || !handle || handle != named.handle || actual.hasMaterial != row.present
+                        || actual.material != (row.target ? dxfW->remapHandle(row.target) : 0u)
+                        || (state.plotActive && (!actual.hasPlotStyle || actual.plotStyle != plotTarget)))
+                        return false;
+                    row.named = row.inspected = true;
+                    row.emitted = named.handle;
                 }
-                if(actual.material) {
-                    if (state.format == dx_source_format::DWG && found == emitted.end()) return false;
-                    const auto provider=targets.find(actual.material);if(provider==targets.end())return false;
-                    state.providers.at(provider->second).observed=true;
+                if (actual.material) {
+                    if (state.format == dx_source_format::DWG && found == names.end()) return false;
+                    const auto provider = targets.find(actual.material);
+                    if (provider == targets.end()) return false;
+                    state.providers.at(provider->second).observed = true;
                 }
                 return true;
-            }))return false;
-        for(const auto& row:state.rows)if(!row.inspected)return false;
-        return true;
+            }, {}, fields)) return false;
+        return std::all_of(state.rows.begin(), state.rows.end(), [](const auto& row) {
+            return row.inspected;
+        });
     }catch(...){return false;}
 }
 

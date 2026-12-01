@@ -20,12 +20,36 @@ inline Kind kind(std::string_view name) noexcept {
         : name == "LTYPE" ? Kind::LineType : Kind::Other;
 }
 
+enum class LayerReferenceFields { None, Material, MaterialAndPlotStyle };
+
+struct LayerReferences {
+    std::uint32_t handle{0u}, material{0u}, plotStyle{0u};
+    bool hasMaterial{false}, hasPlotStyle{false};
+};
+
+inline bool readLayerReference(LayerReferences& row, int code, std::string_view text) {
+    const bool material = code == 347;
+    bool& present = material ? row.hasMaterial : row.hasPlotStyle;
+    std::uint32_t& target = material ? row.material : row.plotStyle;
+    if (present || text.empty() || text.size() > (material ? 16u : 8u)) return false;
+    present = true;
+    for (const unsigned char c : text) {
+        const unsigned digit = c >= '0' && c <= '9' ? c - '0'
+            : c >= 'A' && c <= 'F' ? c - 'A' + 10u
+            : c >= 'a' && c <= 'f' ? c - 'a' + 10u : 16u;
+        if (digit > 15u || target > (UINT32_MAX - digit) / 16u) return false;
+        target = target * 16u + digit;
+    }
+    return true;
+}
+
 struct NameRecord {
     Kind type{Kind::Other};
     std::uint32_t handle{0}, owner{0}, tableHandle{0};
     std::uint32_t tableDictionaryHandle{0};
     std::string name;
     bool qualified{false};
+    LayerReferences layerReferences;
 };
 
 struct LineTypeTargetBinding {
@@ -49,8 +73,10 @@ struct Limits {
 // not a qualification of its dash pattern or recursive dependencies.
 template <class Visitor> bool inspect(
         const dxfRW::DxfTablesWriteView& view, Visitor&& visit,
-        Limits limits = {}) {
-    if (view.bytes.size() > static_cast<std::size_t>((std::numeric_limits<std::streamoff>::max)())) return false;
+        Limits limits = {}, LayerReferenceFields layerFields = LayerReferenceFields::None) {
+    if ((layerFields != LayerReferenceFields::None
+         && view.bytes.size() > 4u * DRW::kMaxDxfBinaryPayloadBytes)
+        || view.bytes.size() > static_cast<std::size_t>((std::numeric_limits<std::streamoff>::max)())) return false;
     dx_standard_output::InputBuffer buffer(view.bytes);
     std::istream input(&buffer);
     auto budget = std::make_shared<DxfReadRetainedBudget>(DRW::kMaxDxfBinaryPayloadBytes);
@@ -67,7 +93,7 @@ template <class Visitor> bool inspect(
     std::uint32_t handle = 0u, owner = 0u;
     unsigned tableDictionaryHandles = 0u;
     bool active = false, valid = true, xdata = false, tableQualified = false;
-    bool inLayerTableXDictionary = false;
+    bool inLayerTableXDictionary = false, inLayerSubclass = false;
     bool sawLayer = false, sawAppId = false, sawLineType = false;
     const auto finish = [&]() {
         if (depth != 0u) return false;
@@ -91,6 +117,7 @@ template <class Visitor> bool inspect(
         } else if (mode == Mode::Row && row.type != Kind::Other) {
             row.handle = handle; row.owner = owner; row.tableHandle = tableHandle;
             row.tableDictionaryHandle = tableDictionaryHandle;
+            row.layerReferences.handle = handle;
             const bool hasOwner = row.type == Kind::Layer || row.type == Kind::LineType
                 || view.version > DRW::AC1014;
             row.qualified = tableQualified && valid && handles == 1u && handle != 0u
@@ -122,10 +149,12 @@ template <class Visitor> bool inspect(
             }
             row = {}; row.type = kind(tableName);
             names = handles = owners = subclasses = capacity = flags = depth = 0u;
-            handle = owner = 0u; valid = true; xdata = false;
+            handle = owner = 0u; valid = true; xdata = false; inLayerSubclass = false;
             continue;
         }
         if (mode != Mode::Header && mode != Mode::Row) return false;
+        const bool inspectLayer = mode == Mode::Row && row.type == Kind::Layer
+            && layerFields != LayerReferenceFields::None;
         // Application metadata cannot spoof the primary name/identity/owner.
         if (code == 102) {
             const auto marker = reader->getStringView();
@@ -154,9 +183,12 @@ template <class Visitor> bool inspect(
             }
             continue;
         }
-        if (code == 1001) xdata = true;
+        if (code == 1001 || (inspectLayer && code >= 1000)) xdata = true;
         if (xdata) {
-            if (code < 1000) valid = false;
+            if (code < 1000) {
+                if (inspectLayer) return false;
+                valid = false;
+            }
             continue;
         }
         if (code == 2) {
@@ -178,14 +210,19 @@ template <class Visitor> bool inspect(
                     && selection != DRW_CodePageKind::ExactAlias) valid = false;
             }
         } else if (code == 5) {
-            if (++handles != 1u || !reader->isValidHandleString()) valid = false;
+            if (++handles != 1u || !reader->isValidHandleString()
+                || (inspectLayer && subclasses != 0u)) valid = false;
             else handle = reader->getHandleString();
         } else if (code == 330) {
-            if (++owners != 1u || !reader->isValidHandleString()) valid = false;
+            // The self handle and owning 330 belong to the common symbol
+            // entry. Application-group handles were consumed above.
+            if (++owners != 1u || !reader->isValidHandleString()
+                || (inspectLayer && subclasses != 0u)) valid = false;
             else owner = reader->getHandleString();
         } else if (code == 100) {
             ++subclasses;
             const auto marker = reader->getStringView();
+            inLayerSubclass = inspectLayer && marker == "AcDbLayerTableRecord";
             if (mode == Mode::Header) {
                 if (subclasses != 1u || marker != "AcDbSymbolTable") valid = false;
             } else if (row.type != Kind::Other) {
@@ -195,6 +232,10 @@ template <class Visitor> bool inspect(
                             ? "AcDbRegAppTableRecord" : "AcDbLinetypeTableRecord"))
                     || subclasses > 2u) valid = false;
             }
+        } else if (inspectLayer && (code == 347 || (code == 390
+                   && layerFields == LayerReferenceFields::MaterialAndPlotStyle))) {
+            if (!inLayerSubclass || !readLayerReference(row.layerReferences, code,
+                                                        reader->getStringView())) return false;
         } else if (code == 70) {
             if (mode == Mode::Header) {
                 if (++capacity != 1u || reader->getInt32() < 0) valid = false;
@@ -266,11 +307,6 @@ inline bool inspectLineTypeTargetBindings(
     }
 }
 
-struct LayerReferences {
-    std::uint32_t handle{0u}, material{0u}, plotStyle{0u};
-    bool hasMaterial{false}, hasPlotStyle{false};
-};
-
 // The visitor sees only physical group-347/390 values in LAYER subclass
 // scope. This observes staged fields; it does not prove target closure.
 template<class Visitor> bool inspectLayerReferences(
@@ -296,16 +332,7 @@ template<class Visitor> bool inspectLayerReferences(
                 if(xdata)return false;
                 if(token.code==100)layer=token.text=="AcDbLayerTableRecord";
                 else if(token.code==347||(inspectPlot&&token.code==390)) {
-                    const bool material=token.code==347;
-                    bool& present=material?row.hasMaterial:row.hasPlotStyle;
-                    std::uint32_t& target=material?row.material:row.plotStyle;
-                    if(!layer||present||token.text.empty()||token.text.size()>(material?16u:8u))return false;
-                    present=true;
-                    for(unsigned char c:token.text) {
-                        const unsigned digit=c>='0'&&c<='9'?c-'0':c>='A'&&c<='F'?c-'A'+10u:c>='a'&&c<='f'?c-'a'+10u:16u;
-                        if(digit>15u||target>(UINT32_MAX-digit)/16u)return false;
-                        target=target*16u+digit;
-                    }
+                    if (!layer || !readLayerReference(row, token.code, token.text)) return false;
                 }
             }
             return depth==0u&&visit(row);

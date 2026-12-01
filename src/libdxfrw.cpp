@@ -6117,7 +6117,8 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
     try {
         std::map<std::string, std::size_t> names;
         std::map<std::uint32_t, std::size_t> handles;
-        std::vector<bool> named(expected.size(), false), inspected(expected.size(), false);
+        std::vector<std::uint32_t> targets(expected.size(), 0u);
+        std::vector<bool> inspected(expected.size(), false);
         std::size_t nameBytes = 0u;
         constexpr std::size_t maxNameBytes = 1024u * 1024u;
         for (std::size_t i = 0; i < expected.size(); ++i) {
@@ -6135,38 +6136,29 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
             if (emitted == 0u || emitted == DRW::NoHandle || !handles.emplace(emitted, i).second
                 || (row.sourceMaterialHandle != 0u && (target == 0u || target == DRW::NoHandle)))
                 return false;
+            targets[i] = target;
         }
         std::string key;
         if (!dx_symbol_output::inspect(view, [&](const auto& row) {
-                if (row.type != dx_symbol_output::Kind::Layer || names.empty()) return true;
+                if (row.type != dx_symbol_output::Kind::Layer) return true;
+                const auto& references = row.layerReferences;
+                if (names.empty()) return references.material == 0u;
                 if (!dx_symbol_output::nameKey(row.name, key)) return false;
-                const auto found = names.find(key);
-                if (found == names.end()) return true;
-                const auto index = found->second;
-                const auto handle = handles.find(row.handle);
-                // A folded alias competes for the same symbol identity, even
-                // if the other row has no material reference of its own.
-                if (named[index] || row.name != expected[index].name
-                    || !row.qualified || row.tableHandle != 0x2u
-                    || row.owner != 0x2u || handle == handles.end() || handle->second != index)
-                    return false;
-                named[index] = true;
+                const auto byName = names.find(key);
+                const auto byHandle = handles.find(row.handle);
+                if (byName == names.end() && byHandle == handles.end())
+                    return references.material == 0u;
+                // Both identities must select the same exact staged row.
+                if (byName == names.end() || byHandle == handles.end()
+                    || byName->second != byHandle->second) return false;
+                const auto index = byName->second;
+                if (inspected[index] || row.name != expected[index].name
+                    || !row.qualified || row.tableHandle != 0x2u || row.owner != 0x2u
+                    || references.hasMaterial != expected[index].present
+                    || references.material != targets[index]) return false;
+                inspected[index] = true;
                 return true;
-            })) return false;
-        if (std::find(named.begin(), named.end(), false) != named.end()) return false;
-        if (!dx_symbol_output::inspectLayerReferences(view, false,
-                [&](const dx_symbol_output::LayerReferences& row) {
-                    const auto found = handles.find(row.handle);
-                    if (found == handles.end()) return row.material == 0u;
-                    const auto index = found->second;
-                    const auto& source = expected[index];
-                    const auto target = source.sourceMaterialHandle == 0u
-                        ? 0u : remapHandle(source.sourceMaterialHandle);
-                    if (inspected[index] || row.hasMaterial != source.present || row.material != target)
-                        return false;
-                    inspected[index] = true;
-                    return true;
-                })) return false;
+            }, {}, dx_symbol_output::LayerReferenceFields::Material)) return false;
         return std::find(inspected.begin(), inspected.end(), false) == inspected.end();
     } catch (...) {
         return false;

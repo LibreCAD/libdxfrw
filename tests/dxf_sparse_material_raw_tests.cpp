@@ -591,6 +591,10 @@ int main(){
   }))return 96;
   std::vector<dxfRW::DxfLayerMaterialReference> layerReferences{{"RAWTEST",0x90,0x21,true}};
   bool wrongPlotTarget=false, wrongLayerKind=false, wrongLayerKindSeen=false;
+  enum class LayerStage { Normal, SubclassOwner, ReactorOnly, ReactorThenOwner, ReorderedReferences,
+                          SubclassHandle, ReorderedCommonFields, DuplicateHandle };
+  LayerStage layerStage = LayerStage::Normal;
+  bool layerMutationSeen = false;
   if(!writer.setDxfTablesWriteInspector([&](const auto& view){
    const auto target=writer.dxfWriteDefaultPlotStylePlaceholderHandle();
    if(!target)return false;
@@ -611,6 +615,57 @@ int main(){
     replaced.replace(materialAt+(binary?2u:4u),4u,value);
     materialView.bytes=replaced;
     wrongLayerKindSeen=true;
+   }
+   if (layerStage != LayerStage::Normal) {
+    const auto textTag = [binary](int code, const std::string& text) {
+     if (!binary) return std::to_string(code) + "\n" + text + "\n";
+     std::string tag{static_cast<char>(code & 0xff), static_cast<char>(code >> 8)};
+     return tag + text + std::string(1u, '\0');
+    };
+    replaced.assign(view.bytes);
+    const auto nameAt = replaced.find("RAWTEST");
+    const auto subclassAt = replaced.rfind("AcDbLayerTableRecord", nameAt);
+    const auto ownerTag = textTag(330, "2");
+    const auto ownerAt = replaced.rfind(ownerTag, subclassAt);
+    if (nameAt == std::string::npos || subclassAt == std::string::npos || ownerAt == std::string::npos)
+     return false;
+    if (layerStage == LayerStage::SubclassHandle || layerStage == LayerStage::ReorderedCommonFields
+        || layerStage == LayerStage::DuplicateHandle) {
+     const auto handle = writer.dxfWriteEmittedSourceTableHandle(0x90u);
+     if (!handle) return false;
+     const auto handleTag = binary ? textTag(5, writer.toHexStrHandle(handle))
+         : "  5\n" + writer.toHexStrHandle(handle) + "\n";
+     const auto handleAt = replaced.rfind(handleTag, ownerAt);
+     if (handleAt == std::string::npos) return false;
+     if (layerStage == LayerStage::SubclassHandle) {
+      replaced.insert(nameAt + sizeof("RAWTEST"), handleTag);
+      replaced.erase(handleAt, handleTag.size());
+     } else if (layerStage == LayerStage::DuplicateHandle) {
+      replaced.insert(ownerAt, handleTag);
+     } else {
+      replaced.insert(ownerAt + ownerTag.size(), handleTag);
+      replaced.erase(handleAt, handleTag.size());
+     }
+    } else if (layerStage == LayerStage::SubclassOwner) {
+     replaced.insert(nameAt + sizeof("RAWTEST"), ownerTag);
+     replaced.erase(ownerAt, ownerTag.size());
+    } else if (layerStage == LayerStage::ReactorOnly || layerStage == LayerStage::ReactorThenOwner) {
+     const auto reactor = textTag(102, "{ACAD_REACTORS") + textTag(330, "B0") + textTag(102, "}");
+     const auto remove = layerStage == LayerStage::ReactorOnly ? ownerTag.size() : 0u;
+     replaced.replace(ownerAt, remove, reactor);
+    } else {
+     const auto material = textTag(347, "F013");
+     const auto plot = textTag(390, value);
+     const auto materialAt = replaced.find(material, nameAt);
+     const auto plotAt = replaced.find(plot, nameAt);
+     if (materialAt == std::string::npos || plotAt == std::string::npos || materialAt == plotAt)
+      return false;
+     const bool plotFirst = plotAt < materialAt;
+     replaced.erase(plotFirst ? materialAt : plotAt, plotFirst ? material.size() : plot.size());
+     replaced.insert(plotFirst ? plotAt : materialAt, plotFirst ? material : plot);
+    }
+    materialView.bytes = replaced;
+    layerMutationSeen = true;
    }
    return !writer.inspectDxfLayerPlotStyleReferences(bad,target)
        && writer.inspectDxfLayerPlotStyleReferences(viewFor(view,GraphView::LayerPlot),wrongPlotTarget?target+1u:target)
@@ -652,6 +707,25 @@ int main(){
   if(writer.write(&graph,DRW::AC1024,binary)||bytes(output)!="sentinel")return 112;
   wrongPlotTarget=false;
   if(!writer.write(&graph,DRW::AC1024,binary))return 113;
+  for (const auto stage : {LayerStage::SubclassHandle, LayerStage::DuplicateHandle,
+                           LayerStage::ReorderedCommonFields, LayerStage::SubclassOwner,
+                           LayerStage::ReactorOnly, LayerStage::ReactorThenOwner,
+                           LayerStage::ReorderedReferences}) {
+   { std::ofstream destination(output, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
+   layerStage = stage;
+   layerMutationSeen = false;
+   const bool accepted = writer.write(&graph, DRW::AC1024, binary);
+   const bool validStage = stage == LayerStage::ReactorThenOwner || stage == LayerStage::ReorderedReferences
+       || stage == LayerStage::ReorderedCommonFields;
+   if (!layerMutationSeen || accepted != validStage || (!accepted && bytes(output) != "sentinel")) {
+    std::cerr << "staged LAYER ownership or order check failed, stage=" << static_cast<int>(stage)
+              << " binary=" << binary << " profile=" << static_cast<int>(profile)
+              << " mutation=" << layerMutationSeen << " accepted=" << accepted << '\n';
+    return 154;
+   }
+   layerStage = LayerStage::Normal;
+   if (!writer.write(&graph, DRW::AC1024, binary)) return 155;
+  }
   for(const auto stage:{GraphView::Header,GraphView::LayerMaterial,GraphView::LayerPlot,GraphView::Dictionary,GraphView::Objects}){
    {std::ofstream f(output);f<<"sentinel";}
    wrongView=stage;

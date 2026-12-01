@@ -36,7 +36,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <utility>
 
 bool dwgReader::missingDwgTemplate() {
@@ -8712,12 +8711,10 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     return true;
   };
-  const auto recordViewUcsControlRoles = [&](const objHandle &source,
-                                             const DwgTableDescriptor &descriptor,
-                                             const DRW_ObjControl &control) {
-    if (version != DRW::AC1021 && version != DRW::AC1024)
-      return;
-    // ODA §§20.4.59 and 20.4.61, corroborated by AC1021 and AC1024 producer saves.
+  const auto recordSoftOwnedControlMemberRoles = [&](const objHandle &source,
+                                                     const DwgTableDescriptor &descriptor,
+                                                     const DRW_ObjControl &control) {
+    // ODA §§20.4.53, 20.4.59 and 20.4.61.
     // Preserve the tolerant table callback and report the first unmatched
     // role so strict output cannot infer ownership from a decoded ID alone.
     for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
@@ -8984,29 +8981,32 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
-    if ((version == DRW::AC1021 || version == DRW::AC1024)
-        && (descriptor.recordType == DRW::DwgViewObjectType
-            || descriptor.recordType == DRW::DwgUcsObjectType)) {
-      // ODA §§20.1, 20.4.60 and 20.4.62 place the control backlink first
-      // in the handle stream. The typed parser checks its role but
-      // retains only the low word of the target. Compare the wire value
-      // to the control whose membership selected this record.
-      const bool view = descriptor.recordType == DRW::DwgViewObjectType;
-      const auto expectedControl = view ? hdr.viewCtrl : hdr.ucsCtrl;
+    const bool layer = version == DRW::AC1024
+        && descriptor.recordType == DRW::DwgLayerObjectType;
+    const bool view = descriptor.recordType == DRW::DwgViewObjectType;
+    const bool ucs = descriptor.recordType == DRW::DwgUcsObjectType;
+    if (layer || ((version == DRW::AC1021 || version == DRW::AC1024)
+                  && (view || ucs))) {
+      // ODA §§20.1, 20.4.54, 20.4.60 and 20.4.62 place the control
+      // backlink first in the handle stream. The typed table record
+      // retains only the low word, so check the full resolved identity.
+      const auto expectedControl = layer ? hdr.layerCtrl : view ? hdr.viewCtrl : hdr.ucsCtrl;
+      const auto *section = layer ? "LAYER" : view ? "VIEW" : "UCS";
       const auto handleStart = version == DRW::AC1021
           ? typeBuffer.getRawLong32() : frame.objectDataBitSize();
       if (!typeBuffer.isGood() || !typeBuffer.setPosition(handleStart >> 3u))
         return false;
       typeBuffer.setBitPos(static_cast<std::uint8_t>(handleStart & 7u));
       dwgHandle backlink;
-      if (!readDwgHandleChecked(typeBuffer, object.handle, false, backlink))
+      // LAYER supports relative soft pointers, like its typed parser.
+      if (!readDwgHandleChecked(typeBuffer, object.handle, layer, backlink))
         return false;
       if (backlink.ref64 != expectedControl) {
         recordIntegrityDiagnostic(
             DwgIntegritySeverity::Error, offsetSpace,
             DwgIntegrityPhase::SectionParser,
             DwgIntegrityCheckKind::TableControlOwnerReference, secEnum::OBJECTS,
-            -1, view ? "VIEW" : "UCS", 0u, false, object.loc, true,
+            -1, section, 0u, false, object.loc, true,
             object.handle, true, expectedControl, backlink.ref64, true);
       }
     }
@@ -9355,6 +9355,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     eraseObject(mit);
     DRW_ObjControl layControl;
     ret2 = parseControl(oc, kLayerTable, layControl);
+    if (ret2 && version == DRW::AC1024)
+      recordSoftOwnedControlMemberRoles(oc, kLayerTable, layControl);
     ret2 = ret2 && claimControlHandles(layControl);
     ret2 = ret2 && stageControlReceipt(oc, kLayerTable, layControl);
     if (!ret2) {
@@ -9803,8 +9805,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     DRW_DBG("\n");
     DRW_ObjControl viewControl;
     const bool parsed = parseControl(oc, kViewTable, viewControl);
-    if (parsed)
-      recordViewUcsControlRoles(oc, kViewTable, viewControl);
+    if (parsed && (version == DRW::AC1021 || version == DRW::AC1024))
+      recordSoftOwnedControlMemberRoles(oc, kViewTable, viewControl);
     const bool claimed = parsed && claimControlHandles(viewControl);
     const bool staged =
         claimed && stageControlReceipt(oc, kViewTable, viewControl);
@@ -9858,8 +9860,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     DRW_DBG("\n");
     DRW_ObjControl ucsControl;
     const bool parsed = parseControl(oc, kUcsTable, ucsControl);
-    if (parsed)
-      recordViewUcsControlRoles(oc, kUcsTable, ucsControl);
+    if (parsed && (version == DRW::AC1021 || version == DRW::AC1024))
+      recordSoftOwnedControlMemberRoles(oc, kUcsTable, ucsControl);
     const bool claimed = parsed && claimControlHandles(ucsControl);
     const bool staged =
         claimed && stageControlReceipt(oc, kUcsTable, ucsControl);
@@ -14989,32 +14991,29 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       return raw;
     };
     // OBJECTS are parsed only after the APPID and layer tables are complete.
-    // Resolve EED's deferred references before any typed callback observes the
-    // record, matching the table-record and entity publication contracts.
-    auto parseTableEntry = [this, &buff, &intfa, bs](auto &entry) {
-      const bool parsed = entry.parseDwg(version, &buff, bs) && buff.isGood();
-      if (parsed) {
-        using Entry = typename std::decay<decltype(entry)>::type;
-        if constexpr (std::is_same<Entry, DRW_PlotSettings>::value) {
-          // parseAttribs clears these deferred source roles after resolving
-          // XDATA's APPID/LAYER strings. Preserve them on this typed snapshot
-          // for exact source-to-output dependency proof.
-          entry.dwgEedAppIdReferences = entry.pendingAppIdResolutions;
-          entry.dwgEedLayerReferences = entry.pendingLayerRefResolutions;
-        }
-        if constexpr (std::is_same<Entry, DRW_DbColor>::value) {
-          // The ordinary callback receives resolved names after parseAttribs
-          // clears these vectors. An opt-in observer can preserve the original
-          // source roles without changing DRW_Interface or DBCOLOR's layout.
-          auto *source = dynamic_cast<DRW_DwgDbColorEedSourceHandler*>(&intfa);
-          if (source != nullptr && source->wantsDwgDbColorEedSource())
-            source->addDwgDbColorEedSource(
-                version, entry.handle, entry.pendingAppIdResolutions,
-                entry.pendingLayerRefResolutions);
-        }
-        parseAttribs(&entry);
-      }
-      return parsed;
+    const auto parseDwgEntry = [this, &buff, bs](auto &entry) {
+      return entry.parseDwg(version, &buff, bs) && buff.isGood();
+    };
+    // Resolve deferred references before the typed callback, as for table
+    // records and entities.
+    const auto parseTableEntry = [this, &parseDwgEntry](auto &entry) {
+      if (!parseDwgEntry(entry))
+        return false;
+      parseAttribs(&entry);
+      return true;
+    };
+    const auto parseDbColorEntry = [this, &intfa, &parseDwgEntry](DRW_DbColor &entry) {
+      if (!parseDwgEntry(entry))
+        return false;
+      // The opt-in source observer sees the original roles before parseAttribs
+      // resolves their names and clears the deferred vectors.
+      auto *source = dynamic_cast<DRW_DwgDbColorEedSourceHandler*>(&intfa);
+      if (source != nullptr && source->wantsDwgDbColorEedSource())
+        source->addDwgDbColorEedSource(
+            version, entry.handle, entry.pendingAppIdResolutions,
+            entry.pendingLayerRefResolutions);
+      parseAttribs(&entry);
+      return true;
     };
     const DRW::Version sourceVersion = version;
     const auto publishValidatedCommonLinks =
@@ -15257,7 +15256,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       }
       case dwgObjType::DBCOLOR: {
         DRW_DbColor e;
-        ret = parseTableEntry(e);
+        ret = parseDbColorEntry(e);
         if (ret) {
           std::string formatted =
               e.bookName.empty() ? e.name : (e.bookName + "$" + e.name);
@@ -15341,7 +15340,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             if (rn == "DBCOLOR" || rn == "ACDBCOLOR" ||
                 cit->second->className == "AcDbColor") {
               DRW_DbColor e;
-              ret = parseTableEntry(e);
+              ret = parseDbColorEntry(e);
               if (ret) {
                 std::string formatted =
                     e.bookName.empty() ? e.name : (e.bookName + "$" + e.name);
@@ -16466,7 +16465,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             // 0x40 handle.
             if (rn == "DBCOLOR" || cit->second->className == "AcDbColor") {
               DRW_DbColor e;
-              ret = parseTableEntry(e);
+              ret = parseDbColorEntry(e);
               if (ret) {
                 std::string formatted =
                     e.bookName.empty() ? e.name : (e.bookName + "$" + e.name);
@@ -16486,8 +16485,13 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             if (rn == "PLOTSETTINGS" ||
                 cit->second->className == "AcDbPlotSettings") {
               DRW_PlotSettings e;
-              ret = parseTableEntry(e);
+              ret = parseDwgEntry(e);
               if (ret) {
+                // Keep the original roles on the typed snapshot for
+                // source-to-output proof before resolving the EED names.
+                e.dwgEedAppIdReferences = e.pendingAppIdResolutions;
+                e.dwgEedLayerReferences = e.pendingLayerRefResolutions;
+                parseAttribs(&e);
                 // AC1015 keeps common links inline after the typed body. The
                 // typed parser qualifies them only after exact body/tail and
                 // role checks; attach that same bounded evidence to this raw

@@ -372,6 +372,140 @@ bool writeControlDrawing(const std::filesystem::path& path,
     return static_cast<bool>(output);
 }
 
+class LayerControlAuthor final : public LC3CompatCheck {
+public:
+    explicit LayerControlAuthor(dwgRW& output) : output(output) {}
+    void writeLayers() override {
+        DRW_Layer layer;
+        layer.name = "CONTROL_LAYER";
+        registered = output.addLayer(&layer);
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.layer = "CONTROL_LAYER";
+        line.basePoint = {21., 22., 0.};
+        line.secPoint = {23., 24., 0.};
+        registered = output.writeLine(&line) && registered;
+    }
+    dwgRW& output;
+    bool registered{false};
+};
+
+class LayerControlReader final : public LC3CompatCheck {
+public:
+    void addLayer(const DRW_Layer& layer) override {
+        if (layer.name == "0") ++zeroLayers;
+        if (layer.name == "CONTROL_LAYER") {
+            ++namedLayers;
+            namedHandle = layer.handle;
+        }
+    }
+    void addLine(const DRW_Line& line) override {
+        if (line.layer == "CONTROL_LAYER" && line.basePoint.x == 21.
+            && line.secPoint.y == 24.) ++lines;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& frame) override {
+        if (frame.m_resolvedType == DRW::DwgLayerControlObjectType)
+            controls.push_back(frame);
+        if (frame.m_resolvedType == DRW::DwgLayerObjectType)
+            members.push_back(frame);
+    }
+    bool complete() const {
+        return zeroLayers == 1u && namedLayers == 1u && lines == 1u
+            && controls.size() == 1u && members.size() == 2u;
+    }
+    unsigned zeroLayers{0}, namedLayers{0}, lines{0};
+    std::uint32_t namedHandle{0};
+    std::vector<DRW_DwgFramePublication> controls;
+    std::vector<DRW_DwgFramePublication> members;
+};
+
+enum class LayerReferenceCase { MembershipRole, OtherControl, EquivalentRelative };
+
+bool editLayerReference(std::vector<std::uint8_t>& bytes,
+                        const LayerControlReader& positive, LayerReferenceCase mode) {
+    const auto& control = positive.controls.front();
+    const auto member = std::find_if(positive.members.begin(), positive.members.end(),
+        [&positive](const auto& frame) { return frame.m_handle == positive.namedHandle; });
+    if (member == positive.members.end() || member->m_handle <= control.m_handle
+        || member->m_handle > 0xFFu || control.m_handle != DRW::DwgLayerControlHandle)
+        return false;
+    if (mode == LayerReferenceCase::MembershipRole) {
+        return editAc1024HandleTail(bytes, control.m_sourceOffset,
+            [&](std::uint8_t* tail, std::size_t size) {
+                if (size != 6u || tail[0] != 0x40u || tail[1] != 0x30u
+                    || tail[2] != 0x21u || tail[3] != DRW::DwgLayer0Handle
+                    || tail[4] != 0x21u || tail[5] != member->m_handle)
+                    return false;
+                tail[4] = 0x41u;
+                return true;
+            });
+    }
+    return editAc1024HandleTail(bytes, member->m_sourceOffset,
+        [&](std::uint8_t* tail, std::size_t size) {
+            if (size < 2u || tail[0] != 0x41u || tail[1] != control.m_handle)
+                return false;
+            if (mode == LayerReferenceCase::EquivalentRelative) {
+                tail[0] = 0xC1u;
+                tail[1] = static_cast<std::uint8_t>(member->m_handle - control.m_handle);
+            } else {
+                tail[1] = DRW::DwgStyleControlHandle;
+            }
+            return true;
+        });
+}
+
+bool checkLayerControlReferences(const std::filesystem::path& path) {
+    dwgRW writer(path.string().c_str());
+    LayerControlAuthor author(writer);
+    if (!writer.write(&author, DRW::AC1024, false) || !author.registered)
+        return false;
+    dwgRW reader(path.string().c_str());
+    LayerControlReader positive;
+    if (!reader.read(&positive, false) || !positive.complete()
+        || !reader.getIntegrityDiagnostics().empty()) return false;
+    const auto valid = readControlDrawing(path);
+    for (const auto mode : {LayerReferenceCase::MembershipRole,
+                            LayerReferenceCase::OtherControl,
+                            LayerReferenceCase::EquivalentRelative}) {
+        auto changed = valid;
+        if (!editLayerReference(changed, positive, mode) || !writeControlDrawing(path, changed))
+            return false;
+        LayerControlReader actual;
+        if (!reader.read(&actual, false) || !actual.complete()) return false;
+        const auto rows = reader.getIntegrityDiagnostics();
+        if (mode == LayerReferenceCase::EquivalentRelative) {
+            if (!rows.empty()) return false;
+        } else {
+            if (rows.size() != 1u) return false;
+            const bool role = mode == LayerReferenceCase::MembershipRole;
+            const auto expected = role ? static_cast<std::uint32_t>(DRW::DwgSoftOwnership)
+                                       : DRW::DwgLayerControlHandle;
+            const auto observed = role ? static_cast<std::uint32_t>(DRW::DwgSoftPointer)
+                                       : DRW::DwgStyleControlHandle;
+            const auto& frames = role ? actual.controls : actual.members;
+            const auto& row = rows.front();
+            const auto frame = std::find_if(frames.begin(), frames.end(), [&](const auto& receipt) {
+                return receipt.m_sourceOffset == row.fileOffset
+                    && (!role ? receipt.m_handle == actual.namedHandle
+                        : receipt.m_controlHandles == positive.controls.front().m_controlHandles);
+            });
+            if (row.kind != (role ? DwgIntegrityCheckKind::TableControlHandleRole
+                                  : DwgIntegrityCheckKind::TableControlOwnerReference)
+                || row.severity != DwgIntegritySeverity::Error || row.version != DRW::AC1024
+                || row.offsetSpace != DwgIntegrityAddressSpace::DecodedBuffer
+                || row.sectionName != (role ? "LAYER_CONTROL" : "LAYER")
+                || !row.hasFileOffset || !row.hasLogicalHandle || row.logicalHandle != actual.namedHandle
+                || !row.hasExpected || row.expected != expected || !row.hasObserved || row.observed != observed
+                || frame == frames.end()) return false;
+        }
+        LayerControlReader corrected;
+        if (!writeControlDrawing(path, valid) || !reader.read(&corrected, false)
+            || !corrected.complete() || !reader.getIntegrityDiagnostics().empty()) return false;
+    }
+    return true;
+}
+
 bool checkViewUcsControlRoles(const std::filesystem::path& path) {
     dwgRW writer(path.string().c_str());
     ViewUcsAuthor author(writer);
@@ -651,6 +785,10 @@ int main(){
  if (!checkR2007ViewUcsControl(dimensionFile)) {
     std::cerr << "AC1021 VIEW/UCS control references and retry failed\n";
     return 8;
+ }
+ if (!checkLayerControlReferences(dimensionFile)) {
+    std::cerr << "AC1024 LAYER control references and retry failed\n";
+    return 9;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

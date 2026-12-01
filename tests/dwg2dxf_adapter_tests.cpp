@@ -53977,6 +53977,21 @@ bool physicalVisualStyleExtensionGraphOutput(
                         && actual->i_val() != expected->i_val()))
                     return fail("DWG VisualStyle EED value changed on readback");
             }
+            if (!original.extData.empty()) {
+                const auto raw = std::find_if(readback.rawVisualStyleObjects.begin(),
+                    readback.rawVisualStyleObjects.end(), [&found](const DRW_RawDxfObject& carrier) {
+                        return carrier.handle == found->handle;
+                    });
+                if (raw == readback.rawVisualStyleObjects.end())
+                    return fail("DWG VisualStyle XDATA ordering needs the raw output record");
+                const auto isXdata = [](const DRW_Variant& group) {
+                    return group.code() >= 1000 && group.code() <= 1071;
+                };
+                const auto start = std::find_if(raw->groups.begin(), raw->groups.end(), isXdata);
+                if (start == raw->groups.end() || start->code() != 1001
+                    || !std::all_of(start, raw->groups.end(), isXdata))
+                    return fail("DWG VisualStyle XDATA must follow all definition groups");
+            }
         }
         for (const DRW_Dictionary& original : selected.dictionaries) {
             const std::uint32_t expectedHandle =
@@ -93705,15 +93720,30 @@ static bool dbColorPhysicalEedSource(const std::filesystem::path& path) {
         return fail("physical DBCOLOR EED did not bind to source APPID rows");
     if (!dbColorSelectedEedProjection(*dictionary, value, DRW::AC1021))
         return fail("selected source graph did not survive rollback, retry and DXF readback");
-    if (DxIfaceExtensionGraphTestAccess::prepare(graph, data, true))
-        return fail("source capture alone incorrectly opened DBCOLOR graph output");
     dx_data selected;
     if (!DxIfaceStandardDwgCaptureTestAccess::selectPhysicalDbColorGraph(
             data, selected, 0x369B0u, 0x6Bu, 0x12u))
         return fail("could not construct exact physical AC1021 DBCOLOR projection");
+    if (!DxIfaceExtensionGraphTestAccess::prepare(graph, selected, true))
+        return fail("physical DBCOLOR projection with complete proof was refused");
+    const auto rejectsMissingDbColorProof = [&]() {
+        return !DxIfaceExtensionGraphTestAccess::prepare(graph, selected, true)
+            && graph.extensionGraphFailure()
+                == dx_iface::ExtensionGraphFailure::InvalidGraph
+            && graph.extensionGraphFailureDetail().find(
+                "DWG DBCOLOR source EED, APPID, or LAYER dependency") == 0u;
+    };
+    selected.appIds.front().name = "ALTERED_ACAD";
+    if (!rejectsMissingDbColorProof())
+        return fail("DBCOLOR graph preparation accepted a changed APPID row");
+    selected.appIds.front().name = "ACAD";
     if (!dbColorPhysicalSelectedAdapterOutput(selected, 0x369B0u, 0x6Bu))
         return fail("adapter DBCOLOR graph output/readback or retry failed");
-    std::cout << "Physical DBCOLOR APPID, rooted owner graph and 13 EED tuples pass selected ASCII/Binary adapter output; whole-source output remains gated\n";
+    DxIfaceExtensionGraphTestAccess::eraseOpaqueClassFrame(
+        selected, selected.importGeneration, key.second);
+    if (!rejectsMissingDbColorProof())
+        return fail("DBCOLOR graph preparation accepted a missing raw source frame");
+    std::cout << "Physical DBCOLOR APPID, rooted owner graph and 13 EED tuples pass selected ASCII/Binary adapter output\n";
     return true;
 }
 
