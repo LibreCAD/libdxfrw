@@ -551,6 +551,14 @@
       "mode": "100644",
       "path": "src/intern/dwg_tablecontent_ac1018_candidate.h",
       "sha256": "cbb67dd8de64eb995b2a5e3588190166c96a36b5771f89198d81dc36cc52fa62"
+    },
+    {
+      "blob": "bc12b563796e63d42b5dde22bbca5835d1f289d9",
+      "evidence": "docs/research/p0-c0-plotstyle-wire-source-inventory-2026-12-01.json",
+      "family": "Selected AC1024 and AC1027 plot-style physical source",
+      "mode": "100644",
+      "path": "src/intern/dx_ac1027_plotstyle_wire.h",
+      "sha256": "5a6a82b76e81d7f32a079b9a161ef37a29009f902a363f379ced6d14b749b3f5"
     }
   ]
 }
