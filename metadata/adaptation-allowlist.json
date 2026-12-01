@@ -719,6 +719,14 @@
       "mode": "100644",
       "path": "src/intern/dxftable.h",
       "sha256": "6c789d573106c15cbdfec4f165e328ec2121599b12e003d7c1adee55ce50d8bc"
+    },
+    {
+      "blob": "a643f73ff8e4efb571e769ab95ae0aae99b92cbf",
+      "evidence": "docs/research/p0-c0-dxf-visual-style-observation-source-review-2026-12-01.json",
+      "family": "DXF VISUALSTYLE property observation",
+      "mode": "100644",
+      "path": "src/intern/dxfrenderingsource.h",
+      "sha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6"
     }
   ]
 }

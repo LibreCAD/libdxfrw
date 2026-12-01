@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "6acbd12a9ca5b5d165bc6b5b24c78b5b91ae2243",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF VISUALSTYLE property observation",
+  "scope": "Standalone VISUALSTYLE primary DXF scalar projection and scoped property observation compared with pinned bundled DXF reader. This does not qualify rendering appearance, native acceptance, complete resource graph or output.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledObjectParserFile": "libraries/libdxfrw/src/drw_objects.cpp",
+    "bundledObjectParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "bundledReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "Pinned bundled DRW_VisualStyle::parseCode models DXF description and type and leaves other properties in the raw object; its native-shaped body remains at defaults for the tested groups.",
+      "Standalone dispatches supported primary scalars by group and captures independent colors and occurrence counts in a borrowed source view; exact source comparison and source publication are distinct from native body or extension qualification."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfrenderingsource.h",
+      "candidateBlob": "a643f73ff8e4efb571e769ab95ae0aae99b92cbf",
+      "candidateMode": "100644",
+      "candidateSha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6",
+      "lockedTargetBlob": null,
+      "classification": "private VISUALSTYLE primary property observation and exact source/model comparisons",
+      "facts": [
+        "Observation projects selected same-role face, edge and display scalars, separately records property values, occurrence counts and scope, and does not treat independent color groups 62, 63 and 421 as a single native mono color. Post-291 tail fields are not primary fields.",
+        "On generated AC1027 ASCII and Binary controls, both readers delivered one typed and one raw VISUALSTYLE. With group 71=3 and 40=0.25, the bundled callback reported native-shaped lighting=0 and opacity=0; standalone reported lighting=3 and opacity=0.25, with color-group observations 7, 256 and 1122867 and one occurrence each.",
+        "When 71 and 40 are omitted, both reported 0/0 and standalone recorded zero group-71 occurrences. A group-71 value 9 after group 291 remained outside the primary field; a duplicate group 71 before 291 instead produced standalone last value 9 and occurrence count 2. The borrowed property view was absent after read returned in all tested standalone cases."
+      ]
+    }
+  ],
+  "validation": {
+    "asciiGenerator": "from pathlib import Path\np=[(0,'SECTION'),(2,'HEADER'),(9,'$ACADVER'),(1,'AC1027'),(0,'ENDSEC'),(0,'SECTION'),(2,'OBJECTS'),(0,'VISUALSTYLE'),(5,'EA01'),(330,'C'),(100,'AcDbVisualStyle'),(2,'primary-style'),(70,8),(71,3),(40,'0.25'),(62,7),(63,256),(421,1122867),(291,0),(0,'ENDSEC'),(0,'EOF')]\nPath('/private/tmp/review17-visual.dxf').write_text(''.join(f'{k}\\n{v}\\n' for k,v in p))\n",
+    "variantRecipe": "Starting from generator output, omitted removes both 71/3 and 40/0.25 tags; tail inserts 71/9 immediately after 291/0; duplicate inserts 71/9 immediately after primary 71/3. All other tags are unchanged.",
+    "binaryGenerator": "from pathlib import Path\nimport struct\nfor name in ('visual','omitted','tail','duplicate'):\n lines=Path('/private/tmp/review17-'+name+'.dxf').read_text().splitlines();tags=list(zip(lines[::2],lines[1::2]));b=bytearray(b'AutoCAD Binary DXF\\r\\n\\x1a\\0')\n for code,value in tags:\n  c=int(code);b+=struct.pack('<H',c)\n  if c==40:b+=struct.pack('<d',float(value))\n  elif c in (62,63,70,71):b+=struct.pack('<h',int(value))\n  elif c==291:b+=struct.pack('<B',int(value))\n  elif c==421:b+=struct.pack('<i',int(value))\n  else:b+=value.encode()+b'\\0'\n Path('/private/tmp/review17-'+name+'-binary.dxf').write_bytes(b)\n",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#ifdef STANDALONE\nclass Probe:public NoOpAdapter,public DRW_DxfResourceSourceHandler {\n#else\nclass Probe:public NoOpAdapter {\n#endif\npublic:\n dxfRW& input;unsigned typed=0,raw=0;explicit Probe(dxfRW& r):input(r){}void addDimArc(const DRW_DimArc*) override {}\n#ifdef STANDALONE\n bool wantsDxfResourceSource() const override{return true;}\n#endif\n void addVisualStyle(const DRW_VisualStyle& v) override {++typed;std::cout<<\"typed desc=\"<<v.desc<<\" type=\"<<v.type<<\" lighting=\"<<v.m_body.faceLightingModel<<\" opacity=\"<<v.m_body.faceOpacity<<\" mono=\"<<v.m_body.faceMonoColor;\n#ifdef STANDALONE\n dxfRW::DxfVisualStylePropertiesView w;bool ok=input.getDxfVisualStylePropertiesView(w);std::cout<<\" view=\"<<ok;if(ok&&w.properties){using I=DRW_DxfVisualStyleProperties::Integer;for(auto x:{I::FaceLightingModel,I::Color62,I::Color63,I::FaceMonoRgb})std::cout<<\" color=\"<<w.properties->value(x)<<\":\"<<w.properties->occurrences(x);}\n#endif\n std::cout<<\"\\n\";}\n void addRawDxfObject(const DRW_RawDxfObject& o) override{if(o.name==\"VISUALSTYLE\"){++raw;std::cout<<\"raw groups=\"<<o.groups.size()<<\"\\n\";}}\n};\nint main(int argc,char**argv){if(argc!=2)return 2;dxfRW r(argv[1]);Probe p(r);bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" typed=\"<<p.typed<<\" raw=\"<<p.raw;\n#ifdef STANDALONE\n dxfRW::DxfVisualStylePropertiesView after;std::cout<<\" expired=\"<<!r.getDxfVisualStylePropertiesView(after);\n#endif\n std::cout<<\"\\n\";return ok?0:1;}\n",
+    "adapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "sourceSha256": {
+      "visual/ascii": "460f37749c7145a25ffffdd0bf5705863ac10044c9e6f936c3ffa467f4d56960",
+      "visual/binary": "29b666ed58b3a05d4933501db6451bde8a2894565d9474ceb42124b059f106ee",
+      "omitted/ascii": "7219339c2587da408a9dbaecb30ad190940081fd1ad214e03b54136c9cbf70cf",
+      "omitted/binary": "a84eea65de7b3192df6f97ad2ec065067481672e232aa70e6d39ad2f0dcc46a3",
+      "tail/ascii": "e493a612d48f34fadc22a6230f74af1f8027a77934bd692a43f6496ccf56331b",
+      "tail/binary": "9652809c60cc95d9ff5618d3ac741491f04e01b8a965d782b4c458fc31cc93d6",
+      "duplicate/ascii": "29e96daf5ab8e11792aed35513b6a327448eb63b8c344307feb5897bef92c71c",
+      "duplicate/binary": "84e4d074af68b63ad0db30ec7c5cbc367d33aac68ca4d89f89e991f0ce206339"
+    },
+    "procedure": "Compile probe separately with clang++ -std=c++17; define STANDALONE and use candidate headers plus isolated static library for standalone, and omit it for bundled headers and library. Run each generated source against each implementation. Output labels color list in order lighting, group 62, group 63, group 421; each is value:occurrences. Bundled sources drw_objects.cpp and libdxfrw.cpp match pinned blobs; the prebuilt bundled library was reused. Standalone library and TABLE test executable were from an isolated earlier candidate build; the reviewed helper, parser, reader and named test source blobs match the current candidate, while an unrelated DWG writer changed since that build. The complete current candidate was not rebuilt for these probes.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "d8414c1a4b694242e757f25e7c9b259979a8e34c911b9ea8225692c65a17a86a",
+    "results": {
+      "baseline": {
+        "bundled": "lighting=0 opacity=0 mono=0; raw groups=11; read=1 typed=1 raw=1",
+        "standalone": "lighting=3 opacity=0.25 mono=0; view=1; values/counts 3:1 7:1 256:1 1122867:1; raw groups=11; read=1 typed=1 raw=1 expired=1"
+      },
+      "omitted": {
+        "bundled": "lighting=0 opacity=0 mono=0; raw groups=9; read=1 typed=1 raw=1",
+        "standalone": "lighting=0 opacity=0 mono=0; view=1; values/counts 0:0 7:1 256:1 1122867:1; raw groups=9; read=1 typed=1 raw=1 expired=1"
+      },
+      "tail": {
+        "bundled": "lighting=0 opacity=0 mono=0; raw groups=12; read=1 typed=1 raw=1",
+        "standalone": "lighting=3 opacity=0.25 mono=0; view=1; values/counts 3:1 7:1 256:1 1122867:1; raw groups=12; read=1 typed=1 raw=1 expired=1"
+      },
+      "duplicate": {
+        "bundled": "lighting=0 opacity=0 mono=0; raw groups=12; read=1 typed=1 raw=1",
+        "standalone": "lighting=9 opacity=0.25 mono=0; view=1; values/counts 9:2 7:1 256:1 1122867:1; raw groups=12; read=1 typed=1 raw=1 expired=1"
+      },
+      "encodingNote": "Each displayed result was observed for both ASCII and Binary."
+    },
+    "owningControls": [
+      "libdxfrw_rendering_model_failures passed in the earlier isolated build",
+      "libdxfrw_rendering_original_sources passed in the earlier isolated build",
+      "libdxfrw_render_preset_sources passed in the earlier isolated build"
+    ],
+    "additionalControl": "The dedicated libdxfrw_visual_style_primary_properties executable was not yet available in that build when this receipt was prepared; the direct eight generated differential controls above exercise the cited property behavior."
+  },
+  "relatedEvidence": [
+    "tests/visual_style_property_controls.h",
+    "tests/rendering_source_controls.h",
+    "docs/research/p0-c0-dxf-render-preset-source-review-2026-12-01.json"
+  ],
+  "supportClaimEffect": "Inventory review only. Locally authored groups and callbacks are not a native producer witness, renderer comparison, semantic graph closure or output qualification; no support promotion."
+}
