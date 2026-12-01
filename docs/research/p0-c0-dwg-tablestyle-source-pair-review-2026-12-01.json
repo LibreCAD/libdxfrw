@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "04abc128b5bd9b1270915b3e4c6e64ca1797029b",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG selected TABLESTYLE source observation",
+  "scope": "Review paired private TABLESTYLE selected-source observation and compare generated AC1018 bodies against the pinned bundled and standalone typed parsers. No general source, color semantic, graph or output qualification.",
+  "targetComparison": {
+    "headersAtTarget": null,
+    "bundledParserFile": "libraries/libdxfrw/src/drw_objects.cpp",
+    "bundledParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "facts": [
+      "The pinned bundled implementation has DRW_TableStyle::parseDwg but no same-named private selected TABLESTYLE source-observer pair.",
+      "On generated variants, different source name and packed color value remained typed-readable in both but fell outside the standalone observer profile. A different owner-handle role was accepted by the bundled typed parser and rejected/reset by standalone. These observations do not establish universal role or color semantics."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_tablestyle_ac1018_candidate.h",
+      "candidateBlob": "1941d2777cd0c6bcb8a2708fcd03f42670b2a041",
+      "candidateMode": "100644",
+      "candidateSha256": "fc6b169b3a1278b84e69e36bd0f4fdc9d1f3145e073fd3af4c8cb9aeb2220f48",
+      "lockedTargetBlob": null,
+      "classification": "private selected TABLESTYLE wire/model observation contract",
+      "facts": [
+        "The pair observes a selected AC1018 profile and separate AC1012/AC1014 compatibility candidates, retaining selected owner, reactor, extension dictionary and text-style handles and their bounded positions. It does not prove full typed-model equality, source provenance or dependency closure.",
+        "On the generated AC1018 body, bundled and standalone typed parsers agreed on Standard, horizontal/vertical margins 1.5, three rows and their selected alignment, height and text-style fields. The standalone selected observer matched data end 1920 and handle end 2032."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_tablestyle_ac1018_candidate.cpp",
+      "candidateBlob": "d714ca35af53800e63cf426721b65be6fac3512f",
+      "candidateMode": "100644",
+      "candidateSha256": "654d7282506c477fc3b0bfc02d3b38b4a00cf075ebd1a3d9c49c0c6a14dee02c",
+      "lockedTargetBlob": null,
+      "classification": "private selected TABLESTYLE wire/model observation implementation",
+      "facts": [
+        "The pair observes a selected AC1018 profile and separate AC1012/AC1014 compatibility candidates, retaining selected owner, reactor, extension dictionary and text-style handles and their bounded positions. It does not prove full typed-model equality, source provenance or dependency closure.",
+        "On the generated AC1018 body, bundled and standalone typed parsers agreed on Standard, horizontal/vertical margins 1.5, three rows and their selected alignment, height and text-style fields. The standalone selected observer matched data end 1920 and handle end 2032."
+      ]
+    }
+  ],
+  "validation": {
+    "generatorExtractionScript": "from pathlib import Path\ns=Path('tests/dwg_tablestyle_ac1018_candidate_tests.cpp').read_text()\ndef block(n):\n a=s.index(n);p=s.index('{',a if n.startswith('struct ') else s.index(')',a));depth=0\n for i in range(p,len(s)):\n  if s[i]=='{':depth+=1\n  elif s[i]=='}':\n   depth-=1\n   if not depth:return s[a:i+1]+(';' if n.startswith('struct ') else '')+'\\n'\n raise SystemExit('unclosed')\nhead='#include \"drw_objects.h\"\\n#include \"intern/dwgbufferw.h\"\\n#include <fstream>\\n#include <iostream>\\n#include <string>\\n'\nmain='''int main(){for(int i=0;i<4;++i){Options o;if(i==1)o.badName=true;if(i==2)o.badColor=true;if(i==3)o.ownerRole=5;auto r=build(o);std::ofstream out(\"/private/tmp/review26-\"+std::to_string(i)+\".bin\",std::ios::binary);out.write((const char*)r.m_rawBytes.data(),r.m_rawBytes.size());}}\\n'''\nPath('/private/tmp/review26-generator.cpp').write_text(head+block('struct Options')+block('void handle(')+block('void color(')+block('DRW_UnsupportedObject build(')+main)\n",
+    "generatorSource": "#include \"drw_objects.h\"\n#include \"intern/dwgbufferw.h\"\n#include <fstream>\n#include <iostream>\n#include <string>\nstruct Options {std::uint8_t ownerRole=4u,reactorRole=4u,xdictRole=3u,textRole=5u;std::uint32_t self=0x6bu,owner=0x6au,table=0x9cu,xdict=0xdbu,text=0x11u;int adjustment=0;bool reverse=false,badColor=false,badName=false,legacy=false,r13=false;};\nvoid handle(dwgBufferW& b,std::uint8_t role,std::uint32_t value){dwgHandle h;h.code=role;h.ref=value;b.putHandle(h);}\nvoid color(dwgBufferW& b,std::uint32_t v){b.putBitShort(0u);b.putBitLong(static_cast<std::int32_t>(v));b.putRawChar8(0u);}\nDRW_UnsupportedObject build(const Options& o={}) {\n    dwgBufferW b;const auto version=o.legacy?(o.r13?DRW::AC1012:DRW::AC1014):DRW::AC1018;\n    b.putObjType(version,505u);std::uint64_t end=0;if(!o.legacy){end=b.bitCount();b.putRawLong32(0u);}\n    handle(b,0u,o.self);b.putBitShort(0u);if(o.legacy){end=b.bitCount();b.putRawLong32(0u);}\n    b.putBitLong(o.legacy?1:2);if(!o.legacy)b.putBit(false);\n    b.putBitShort(8u);for(const auto c:std::string(o.badName?\"Standarx\":\"Standard\"))b.putRawChar8(static_cast<std::uint8_t>(c));b.putBitShort(0u);b.putBitShort(0u);\n    b.putBitDouble(o.legacy?0.06:1.5);b.putBitDouble(o.legacy?0.06:1.5);b.putBit(false);b.putBit(false);\n    const double heights[]{4.5,6.0,4.5};const int align[]{2,5,5};\n    for(std::size_t i=0;i<3u;++i){b.putBitDouble(heights[i]);b.putBitShort(align[i]);color(b,0xc1000000u);\n        color(b,o.badColor && i==1u?0xc8000001u:0xc8000000u);b.putBit(false);\n        for(int j=0;j<6;++j){b.putBitShort(65534u);b.putBit(true);color(b,0xc1000000u);}}\n    const auto dataEnd=static_cast<std::uint32_t>(static_cast<std::int64_t>(b.bitCount())+o.adjustment);\n    if(!o.legacy)b.patchRawLong32AtBit(end,dataEnd);\n    handle(b,o.ownerRole,o.owner);handle(b,o.reactorRole,o.reverse?o.table:o.owner);\n    if(!o.legacy)handle(b,4u,o.reverse?o.owner:o.table);handle(b,o.xdictRole,o.xdict);\n    for(int i=0;i<3;++i)handle(b,o.textRole,o.text);\n    b.alignToByte();DRW_UnsupportedObject r;r.m_version=version;r.m_objectType=505;\n    r.m_handle=o.self;r.m_isCustomClass=r.m_hasClassDefinition=true;r.m_recordName=\"TABLESTYLE\";r.m_className=\"AcDbTableStyle\";\n    r.m_rawBytes=b.data();if(o.legacy)for(unsigned i=0;i<32u;++i){const auto pos=end+i;const auto byte=static_cast<std::uint8_t>(dataEnd>>(8u*(i/8u)));\n        const auto mask=static_cast<std::uint8_t>(0x80u>>(pos%8u));if(byte&(0x80u>>(i%8u)))r.m_rawBytes[pos/8u]|=mask;else r.m_rawBytes[pos/8u]&=static_cast<std::uint8_t>(~mask);}\n    r.m_objectSize=static_cast<std::uint32_t>(r.m_rawBytes.size());return r;\n}\nint main(){for(int i=0;i<4;++i){Options o;if(i==1)o.badName=true;if(i==2)o.badColor=true;if(i==3)o.ownerRole=5;auto r=build(o);std::ofstream out(\"/private/tmp/review26-\"+std::to_string(i)+\".bin\",std::ios::binary);out.write((const char*)r.m_rawBytes.data(),r.m_rawBytes.size());}}\n",
+    "generatorTestFile": "tests/dwg_tablestyle_ac1018_candidate_tests.cpp",
+    "generatorTestBlob": "22f4b691d5ab965cb71ed5fe2363ec51d7569340",
+    "parserProbeSource": "#include \"drw_objects.h\"\n#ifdef STANDALONE\n#include \"intern/dwg_tablestyle_ac1018_candidate.h\"\n#endif\n#include \"intern/dwgbuffer.h\"\n#include \"intern/drw_textcodec.h\"\n#include <fstream>\n#include <iostream>\n#include <iterator>\n#include <vector>\nclass Probe final:public DRW_TableStyle {public:using DRW_TableStyle::parseDwg;};\nint main(int argc,char**argv){if(argc!=2)return 2;std::ifstream in(argv[1],std::ios::binary);std::vector<std::uint8_t>b((std::istreambuf_iterator<char>(in)),{});DRW_TextCodec codec;codec.setVersion(DRW::AC1018,false);dwgBuffer buf(b.data(),b.size(),&codec);Probe p;bool ok=p.parseDwg(DRW::AC1018,&buf,0);std::cout<<\"parse=\"<<ok<<\" good=\"<<buf.isGood()<<\" handle=\"<<std::hex<<p.handle<<\" owner=\"<<p.parentHandle<<\" xdict=\"<<p.xDictHandle<<std::dec<<\" name=\"<<p.m_name<<\" hmargin=\"<<p.m_horizontalCellMargin<<\" vmargin=\"<<p.m_verticalCellMargin<<\" rows=\"<<p.m_rowStyles.size();for(const auto& r:p.m_rowStyles)std::cout<<\" row=\"<<r.m_textAlignment<<\":\"<<r.m_textHeight<<\":\"<<std::hex<<r.m_textStyleHandle<<std::dec<<\":\"<<r.m_borders.size();std::cout<<\" pos=\"<<(buf.getPosition()*8u+buf.getBitPos())<<\"\\n\";\n#ifdef STANDALONE\n DRW_UnsupportedObject raw;raw.m_version=DRW::AC1018;raw.m_objectType=505;raw.m_handle=0x6b;raw.m_isCustomClass=raw.m_hasClassDefinition=true;raw.m_recordName=\"TABLESTYLE\";raw.m_className=\"AcDbTableStyle\";raw.m_rawBytes=b;raw.m_objectSize=static_cast<std::uint32_t>(b.size());DwgTableStyleAc1018Candidate::Result r;bool match=DwgTableStyleAc1018Candidate::inspect(raw,p,r);std::cout<<\"inspect=\"<<match<<\" dataEnd=\"<<r.dataEndBit<<\" ownerStart=\"<<r.ownerStartBit<<\" xdictStart=\"<<r.xdictionaryStartBit<<\" handleEnd=\"<<r.handleEndBit<<\"\\n\";\n#endif\n}\n",
+    "frames": {
+      "selected": {
+        "hex": "3e406001c000005ae4088429ba30b73230b93250000000000001f07e0000000000007c1f8000000000000092020500000018201000000190003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400000000000000184041600000030402000000320007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060800000000000000248082c0000006080400000064000feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c100416a416a419c31db511151115111",
+        "sha256": "8fc864c19c3588fd7167908650b39d7ec369cdeb9508b1337da1873cc5c8abda",
+        "bytes": 254
+      },
+      "differentName": {
+        "hex": "3e406001c000005ae4088429ba30b73230b93c50000000000001f07e0000000000007c1f8000000000000092020500000018201000000190003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400000000000000184041600000030402000000320007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060800000000000000248082c0000006080400000064000feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c100416a416a419c31db511151115111",
+        "sha256": "a1c63e03463a164fe3963eecfa5d92a6c9a14e7095e9af3d3cb9880ecfe99e2b",
+        "bytes": 254
+      },
+      "differentPackedColor": {
+        "hex": "3e406001c000005ae4088429ba30b73230b93250000000000001f07e0000000000007c1f8000000000000092020500000018201000000190003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400000000000000184041600000030402004000320007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060800000000000000248082c0000006080400000064000feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c100416a416a419c31db511151115111",
+        "sha256": "8166d53e789a9955ac05c902d30f4f34387a3c9b2c562e2362ac8b81dbc27193",
+        "bytes": 254
+      },
+      "differentOwnerRole": {
+        "hex": "3e406001c000005ae4088429ba30b73230b93250000000000001f07e0000000000007c1f8000000000000092020500000018201000000190003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400000000000000184041600000030402000000320007f7fe00000030400feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060800000000000000248082c0000006080400000064000feffc00000060801fdff8000000c1003fbff000000182007f7fe00000030400feffc00000060801fdff8000000c100516a416a419c31db511151115111",
+        "sha256": "f29fb41ee668fc70697cdb4a392298e8e38ad4dbd18120192ed222c049f644f9",
+        "bytes": 254
+      }
+    },
+    "procedure": "Extract the generated builder from the cited test, compile generatorSource with clang++ -std=c++17 against standalone headers/library and generate cases 0 selected, 1 different name, 2 different packed CMC word, 3 owner role 5 rather than 4. Embedded frame hex provides exact bytes. Compile parserProbeSource against pinned bundled headers/library, then with STANDALONE defined against standalone headers/library; run each on each frame. Target parser source matches pinned blob but prebuilt target library was reused. The standalone observer pair and owning test blob match an earlier isolated build, and the relevant TABLESTYLE parser region is unchanged; unrelated later helper/reader/encoder edits mean the whole current candidate was not rebuilt.",
+    "priorProducerReceipt": "docs/research/p5-ac1018-tablestyle-cellstylemap-graph-wire-2026-11-11.json records the same selected body SHA for an earlier producer source span; this review generated matching bytes but did not independently reopen that external drawing.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "d8414c1a4b694242e757f25e7c9b259979a8e34c911b9ea8225692c65a17a86a",
+    "results": {
+      "selected": {
+        "bothTyped": "parse=1 good=1 handle=6b owner=6a xdict=db name=Standard hmargin=1.5 vmargin=1.5 rows=[2:4.5:11:6,5:6:11:6,5:4.5:11:6] pos=2032",
+        "standaloneObserver": "inspect=1 dataEnd=1920 ownerStart=1920 xdictStart=1968 handleEnd=2032"
+      },
+      "differentName": {
+        "bothTyped": "parse=1 good=1 handle=6b owner=6a xdict=db name=Standarx; selected margins/rows unchanged; pos=2032",
+        "standaloneObserver": "inspect=0 result cleared"
+      },
+      "differentPackedColor": {
+        "bothTyped": "parse=1 good=1 handle=6b owner=6a xdict=db name=Standard; selected margins/rows unchanged; pos=2032",
+        "standaloneObserver": "inspect=0 result cleared; no semantic meaning assigned to changed packed word"
+      },
+      "differentOwnerRole": {
+        "bundledTyped": "parse=1 good=1 handle=6b owner=6a xdict=db name=Standard; selected margins/rows unchanged; pos=2032",
+        "standaloneTyped": "parse=0 good=0 handle=0 owner=0 xdict=0 name=empty margins=0 rows=0 pos=1920",
+        "standaloneObserver": "inspect=0 result cleared"
+      },
+      "rowFormat": "alignment:textHeight:textStyleHandleHex:borderCount"
+    },
+    "owningControls": [
+      "libdxfrw_dwg_tablestyle_ac1018_candidate passed in earlier isolated build, including selected and legacy generated profiles, every-byte truncation, name/color/role mutations and allocation retry",
+      "libdxfrw_dwg_tablestyle_reader_source passed in that build, including reader-bound legacy ticket controls",
+      "13 parity-extra source unit tests and build inventory check passed on candidate clone"
+    ]
+  },
+  "relatedEvidence": [
+    "docs/research/p5-ac1018-tablestyle-cellstylemap-graph-wire-2026-11-11.json",
+    "tests/dwg_tablestyle_ac1018_candidate_tests.cpp",
+    "tests/dwg_tablestyle_reader_source_tests.cpp"
+  ],
+  "supportClaimEffect": "Inventory review of two source files only. Generated bodies and a prior cited matching hash do not independently prove producer provenance, packed CMC semantics, full typed-model equality, referenced target existence, complete graph closure or output support; no promotion."
+}
