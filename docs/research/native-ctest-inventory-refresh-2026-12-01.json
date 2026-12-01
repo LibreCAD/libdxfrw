@@ -1,0 +1,30 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "native-ctest-inventory-refresh-2026-12-01",
+  "candidateCommit": "37cec663c93a7f3ccb025573a1dbdd6500d8d55e",
+  "supportClaimEffect": "none",
+  "trigger": "Hosted fast workflow at 302942065 failed before build because live default CTest names differed from the frozen broad inventory.",
+  "hostedRun": "https://github.com/LibreCAD/libdxfrw/actions/runs/46761491205",
+  "inventory": {
+    "previousCount": 1432,
+    "currentCount": 1434,
+    "added": [
+      "dwg2dxf_mline_style_preview_cli",
+      "libdxfrw_dwg_mline_style_preview"
+    ],
+    "removed": [],
+    "focusedCount": 7,
+    "focusedNameDigest": "645ee4628852bbd16cda76ef7fd94d82efac5b3ac2b7c328322c9beb3ca6eb79",
+    "broadNameDigest": "2a1d8c2761d98ebe095a3448f63dcd149c181a2bf0062f19f3582e5740ce40b6"
+  },
+  "validation": [
+    "Fresh candidate configure with the hosted default feature profile, BUILD_SHARED_LIBS=OFF and no local sample drawings.",
+    "Compared the complete CTest JSON name set against the previous frozen inventory: exactly the two named preview tests were added; none were removed and no names duplicated.",
+    "Ran tools/run_native_qualification.py freeze-inventory on candidateCommit, then check-manifest, check-inventory and runner self-test; all passed.",
+    "Workflow contract and workflow self-test passed. This refresh changes the test-name contract only; it does not run the full test suite or promote a format-support claim."
+  ],
+  "limits": [
+    "The comparison was performed locally; the hosted workflow must rerun on the updated commit.",
+    "Prior native qualification receipts remain historical and are not evidence for the new implementation digest."
+  ]
+}
