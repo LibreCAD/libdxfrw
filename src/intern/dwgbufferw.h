@@ -328,6 +328,30 @@ private:
     DRW::DwgEedLayerByteOrder m_eedLayerByteOrder {DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
 };
 
+// A local copy used while transactional encoders stage distinct streams.
+// Construct only on demand, and preserve optional::emplace failure semantics.
+class DwgBufferStage final {
+public:
+    DwgBufferStage() noexcept = default;
+    ~DwgBufferStage() { if (m_value) m_value->~dwgBufferW(); }
+    DwgBufferStage(const DwgBufferStage&) = delete;
+    DwgBufferStage& operator=(const DwgBufferStage&) = delete;
+
+    void emplace(const dwgBufferW& source) {
+        if (m_value) {
+            m_value->~dwgBufferW();
+            m_value = nullptr;
+        }
+        m_value = ::new(static_cast<void*>(&m_storage)) dwgBufferW(source);
+    }
+    dwgBufferW& operator*() noexcept { return *m_value; }
+    const dwgBufferW& operator*() const noexcept { return *m_value; }
+
+private:
+    std::aligned_storage<sizeof(dwgBufferW), alignof(dwgBufferW)>::type m_storage;
+    dwgBufferW* m_value{nullptr};
+};
+
 // Ephemeral encoding context; neither buffer nor public entity layout changes.
 // The scope is thread-local and restores any enclosing encoding on unwind.
 class ScopedDwgLegacyEntityLinks {

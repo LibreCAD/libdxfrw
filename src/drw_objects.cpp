@@ -21168,13 +21168,13 @@ bool DRW_TableStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         // Preserve intentional stream aliases while keeping allocation
         // failures from publishing a partial TABLESTYLE body or handle list.
         dwgBufferW bodyStage = *buf;
-        std::optional<dwgBufferW> stringStageStorage;
+        DwgBufferStage stringStageStorage;
         dwgBufferW *stringStage = &bodyStage;
         if (stringBuffer != buf) {
             stringStageStorage.emplace(*stringBuffer);
             stringStage = &*stringStageStorage;
         }
-        std::optional<dwgBufferW> handleStageStorage;
+        DwgBufferStage handleStageStorage;
         dwgBufferW *handleStage = &bodyStage;
         if (handleBuffer == buf) {
             handleStage = &bodyStage;
@@ -22201,13 +22201,13 @@ bool DRW_CellStyleMap::encodeDwg(DRW::Version version, dwgBufferW *buf,
         // Keep aliases shared between staged streams: callers may legally
         // direct multiple output categories to the same buffer.
         dwgBufferW bodyStage = *buf;
-        std::optional<dwgBufferW> stringStageStorage;
+        DwgBufferStage stringStageStorage;
         dwgBufferW *stringStage = &bodyStage;
         if (stringBuffer != buf) {
             stringStageStorage.emplace(*stringBuffer);
             stringStage = &*stringStageStorage;
         }
-        std::optional<dwgBufferW> handleStageStorage;
+        DwgBufferStage handleStageStorage;
         dwgBufferW *handleStage = &bodyStage;
         if (hBuf == buf) {
             handleStage = &bodyStage;
@@ -25982,13 +25982,13 @@ bool DRW_Field::encodeDwg(DRW::Version version, dwgBufferW *buf,
       (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
   try {
     dwgBufferW bodyStage = *buf;
-    std::optional<dwgBufferW> stringStageStorage;
+    DwgBufferStage stringStageStorage;
     dwgBufferW *stringStage = &bodyStage;
     if (sb != buf) {
       stringStageStorage.emplace(*sb);
       stringStage = &*stringStageStorage;
     }
-    std::optional<dwgBufferW> handleStageStorage;
+    DwgBufferStage handleStageStorage;
     dwgBufferW *handleStage = &bodyStage;
     if (hb == buf) {
       handleStage = &bodyStage;
@@ -26088,7 +26088,7 @@ bool DRW_FieldList::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     try {
         dwgBufferW bodyStage = *buf;
-        std::optional<dwgBufferW> handleStageStorage;
+        DwgBufferStage handleStageStorage;
         dwgBufferW *handleStage = &bodyStage;
         if (hb != buf) {
             handleStageStorage.emplace(*hb);
