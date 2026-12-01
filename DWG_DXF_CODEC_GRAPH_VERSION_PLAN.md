@@ -115,6 +115,8 @@ The C0.2 STYLE font marker recognizer now accepts both owned strings and borrowe
 
 The C0.2 BLOCK source and delivery snapshots now use a private immutable, in-place publication helper instead of `optional`. C++14 lifetime controls, C++17 optional comparisons and focused source/delivery tests passed, including instrumented ownership and lifetime runs; both standalone source reviews are re-bound. This partial slice leaves installed-header compatibility, full-library C++14 and ABI open. [Evidence](docs/research/p0-c0-block-snapshot-cxx14-rebind-2026-12-01.json)
 
+The C0.2 TABLESTYLE, CELLSTYLEMAP, FIELD and FIELDLIST encoders now use private in-place C++14 staging storage. Forty-five old/new generated object encodes and 763 allocation-failure/retry cases matched, including instrumented runs. Full-library C++14, source parity and ABI remain open. [Evidence](docs/research/p0-cxx14-dwg-object-staging-2026-12-01.json)
+
 The C0.2 staged DWG legacy-link scope now uses in-place C++14 storage. Nested and conflicting contexts, exception unwinding, old/new scope traces and four legacy-chain drawing controls passed, including instrumented runs. This partial slice leaves whole-library C++14, installed headers and ABI open. [Evidence](docs/research/p0-cxx14-staged-dwg-legacy-link-scope-2026-12-01.json)
 
 The C0.2 AC1021 writer now uses C++14-compatible section-name comparisons. Old/new lookup controls, 15 byte-identical generated drawings and three opaque-section controls passed, including instrumented runs. LibreDWG independently read the three AC1021 LINE cases with matching counts and coordinates. This partial slice leaves broader source parity, full-library C++14 and ABI open. [Evidence](docs/research/p0-cxx14-ac1021-section-names-2026-12-01.json)
