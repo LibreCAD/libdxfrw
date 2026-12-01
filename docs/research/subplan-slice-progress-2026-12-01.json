@@ -843,12 +843,15 @@
         "readiness": "ready",
         "dependsOn": "Selected LINE source plus a unique same-read physical LAYER record, name and control evidence.",
         "acceptance": "Required outcome: Bind LINE group 8 to an independently source-verified unique LAYER and provider. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "Existing staged/source controls are available for the named bounded local slice."
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.source",
+          "C3.1.remaining-after-mechanical-header.s03.staged"
+        ],
+        "readinessReason": "Retired into separately verifiable source and staged-output children; both remain within the original parent gate."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s04",
@@ -3141,6 +3144,36 @@
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
         "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.source",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the selected LINE physical layer target to a unique same-read LAYER name, source publication and LAYER_CONTROL membership",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
+        "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "Requires an owned per-import identity and exact source facet capture; validate address reuse and lifetime before accepting the source edge."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind staged DXF LINE group 8 to the authenticated source LAYER and unique output provider",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.source, selected source-to-output mappings and the existing staged ASCII/Binary LINE and LAYER inspectors.",
+        "acceptance": "Bind staged LINE group 8 to the authenticated source LAYER and uniquely mapped provider for one selected source/profile in both supported encodings. Reject wrong-kind, duplicate, missing or renamed provider and late mutation; independently read the output and verify destination preservation with corrected same-writer retry. Keep unrelated graph, native rendering and output-admission gates open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers staged output for the selected source edge; split any additional producer/version/profile and residual before work.",
+        "supersededBy": [],
+        "readinessReason": "Requires the source-edge child and a selected staged ASCII/Binary transaction for the same import."
       }
     ],
     "consumer_3d_qualification": [
@@ -5054,6 +5087,25 @@
         "refactoring_api": 32
       },
       "effectiveBaseline": "6180c81798f91bea696a896dff8ca315ef9ebb14"
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "The same-read physical LINE-to-LAYER edge and staged DXF group 8 are independently verifiable outcomes; keep both required and preserve the original C3.1 parent gate.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.source",
+        "C3.1.remaining-after-mechanical-header.s03.staged"
+      ],
+      "oldActiveTotal": 207,
+      "newActiveTotal": 208,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 6,
+      "evidence": [
+        "docs/research/p0-c3-native-continuous-line-layer-observer-2026-12-01.json"
+      ]
     }
   ],
   "parentScopes": {
