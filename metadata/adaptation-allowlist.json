@@ -20,7 +20,7 @@
   "entries": [
     {
       "path": "CMakeLists.txt",
-      "reason": "Install the narrow transitive headers required by the imported public fa\u00e7ades; hide HandleAllocator and expose the DataStorage operation enum from the foundational public header.",
+      "reason": "Install the narrow transitive headers required by the imported public façades; hide HandleAllocator and expose the DataStorage operation enum from the foundational public header.",
       "scope": "standalone packaging only"
     },
     {
@@ -47,14 +47,14 @@
     {
       "adaptedSha256": "4f7a0453adc9653886d825409b5b885cc085d8045c89c8237293e244bf806f13",
       "path": "src/libdwgr.h",
-      "reason": "Provide a deprecated composition-based dwgR read fa\u00e7ade instead of an unsafe alias to dwgRW, and expose the diagnostic snapshot on both fa\u00e7ade spellings.",
+      "reason": "Provide a deprecated composition-based dwgR read façade instead of an unsafe alias to dwgRW, and expose the diagnostic snapshot on both façade spellings.",
       "scope": "source compatibility",
       "targetBlob": "7d184f55c632599901f2072f42c80b0b9dd24c03"
     },
     {
       "adaptedSha256": "2d1af7f0f81c9b1dcd9c61fdf588cb3b54802479d777b5548db48bf55b90716c",
       "path": "src/libdwgr.cpp",
-      "reason": "Define the out-of-line dwgR forwarding fa\u00e7ade, preserve null DWG argument/error compatibility, and instrument stage-aware operation diagnostics.",
+      "reason": "Define the out-of-line dwgR forwarding façade, preserve null DWG argument/error compatibility, and instrument stage-aware operation diagnostics.",
       "scope": "source compatibility",
       "targetBlob": "d1237b166b0ac0a03120c3b2eb6213e890832862"
     },
@@ -138,7 +138,7 @@
     {
       "adaptedSha256": "154abe653343ffe9072c7b1f07828da2f41ff1923ef21b9e8df649dd0f4329ea",
       "path": "src/drw_objects.cpp",
-      "reason": "Retain the imported warning-hygiene fixes and correct GEODATA AC1015/AC1018 inline versus R2007+ deferred host-block handle ordering per ODA \u00a720.4.78, with bounded version-2 parity evidence.",
+      "reason": "Retain the imported warning-hygiene fixes and correct GEODATA AC1015/AC1018 inline versus R2007+ deferred host-block handle ordering per ODA §20.4.78, with bounded version-2 parity evidence.",
       "scope": "warning hygiene and DWG object compatibility",
       "targetBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932"
     },
@@ -159,21 +159,21 @@
     {
       "adaptedSha256": "7cabad4f620477b7208358bb8f2d236f0f9756daf23dcff898ded04002119495",
       "path": "src/intern/dxfreader.h",
-      "reason": "Expose the explicit standalone-safe versus LibreCAD-master legacy classifier profile and the last rejected handle-reference group code to the fa\u00e7ade's diagnostic path without changing the public API.",
+      "reason": "Expose the explicit standalone-safe versus LibreCAD-master legacy classifier profile and the last rejected handle-reference group code to the façade's diagnostic path without changing the public API.",
       "scope": "DXF classifier compatibility probing",
       "targetBlob": "bac140e1a647d86c8dd4f7f8e2fbbb995bcebe70"
     },
     {
       "adaptedSha256": "a1ce34a5131f5321577245b46784155966d9c5fdcb8daaac49ff2e21679a3e6f",
       "path": "src/intern/dxfreader.cpp",
-      "reason": "Use the canonical DXF group-code table, preserve integer values in codes 260-269, fail closed on the unassigned 482-998 span, carry an explicit opt-in legacy classifier profile for compatibility probes, and retain the rejected handle-reference group code for fa\u00e7ade diagnostics.",
+      "reason": "Use the canonical DXF group-code table, preserve integer values in codes 260-269, fail closed on the unassigned 482-998 span, carry an explicit opt-in legacy classifier profile for compatibility probes, and retain the rejected handle-reference group code for façade diagnostics.",
       "scope": "DXF classifier correctness",
       "targetBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e"
     },
     {
       "adaptedSha256": "85084d6e22aa8d86a9fa0174ba04755839902a1b5c215425c645192ab49bdbee",
       "path": "src/libdxfrw.cpp",
-      "reason": "Route raw DXF capture and replay through canonical or explicitly selected classifier profiles, expose an additive public compatibility-profile opt-in, preserve null/error compatibility, instrument stage-aware operation diagnostics including duplicate, malformed, and field-context raw-handle context across raw object, entity, and unknown-section paths, keep code-5 identity metadata out of proxy-host registration so raw replay remains authoritative, ignore inactive HATCH gradient carriers while retaining active-gradient validation, emit complete modern MULTILEADER DXF context geometry, transforms, and hard-pointer handles, and keep HandleAllocator implementation-only behind the fa\u00e7ade.",
+      "reason": "Route raw DXF capture and replay through canonical or explicitly selected classifier profiles, expose an additive public compatibility-profile opt-in, preserve null/error compatibility, instrument stage-aware operation diagnostics including duplicate, malformed, and field-context raw-handle context across raw object, entity, and unknown-section paths, keep code-5 identity metadata out of proxy-host registration so raw replay remains authoritative, ignore inactive HATCH gradient carriers while retaining active-gradient validation, emit complete modern MULTILEADER DXF context geometry, transforms, and hard-pointer handles, and keep HandleAllocator implementation-only behind the façade.",
       "scope": "DXF classifier correctness and MULTILEADER parity",
       "targetBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe"
     },
@@ -967,6 +967,14 @@
       "mode": "100644",
       "path": "src/intern/dxfphysicalentities.h",
       "sha256": "02dc387de216cc9431a52e6f3ecc3824ed8bf532df441a7afb48190a6e5ff3a1"
+    },
+    {
+      "blob": "19907762c7c264340ac252cf7e861c14b6d2791b",
+      "evidence": "docs/research/p0-c0-sab-minimum-header-source-review-2026-12-01.json",
+      "family": "DWG/DXF modeler minimum SAB framing",
+      "mode": "100644",
+      "path": "src/intern/sabheader.h",
+      "sha256": "7e75f53df370f4d4a96b7b0f633d79538cbb8db56ee385a3bc5963b66978cf91"
     }
   ]
 }
