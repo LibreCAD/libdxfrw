@@ -267,6 +267,13 @@
       "reason": "Record the conservative R1.4 code-page default through the shared helper.",
       "scope": "standalone compatibility or warning hardening",
       "targetBlob": "203f1f110f65f9a99cc458d33638201b07f72ccc"
+    },
+    {
+      "adaptedSha256": "aff55284c7de8e17bffcbe925e5de7c362c852ee03a7f660e8ff9f1f54147e1c",
+      "path": "src/intern/dwgwriter24.h",
+      "reason": "Private dwgRW-only overload selects the scoped mesh/polyface vertex-role encoder after validated facade guards; the one-argument path retains its default selection. See docs/research/p0-c0-dwgwriter24-header-adaptation-review-2026-12-01.json.",
+      "scope": "DWG selected surface-polyline writer; re-review on header, caller guard, role encoder or locked target change",
+      "targetBlob": "ade35783b9b570ee008efd8698fc68543f1ac006"
     }
   ],
   "purpose": "Standalone build, packaging, CLI, and compatibility adaptations required around the pinned LibreCAD source snapshot.",

@@ -3202,12 +3202,14 @@
         "readiness": "ready",
         "dependsOn": "Candidate blob 7c753a7933797561b94394c1a783ed386e3b4a90, pinned bundled blob ade35783b9b570ee008efd8698fc68543f1ac006, and AC1024 writer/reader controls; re-pin if either blob changes.",
         "acceptance": "Compare the named shared header and its relevant callers against the exact pinned bundle, record concrete behavioral and version differences with focused evidence, and either bind a justified adaptation or document a scoped exclusion and reopening trigger. Do not blanket-allowlist or infer general AC1024 support.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c0-dwgwriter24-header-adaptation-review-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the named header at the pinned source pair; remaining changed shared sources remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The exact committed candidate and pinned bundled source are available for read-only comparison and focused controls."
+        "readinessReason": "Completed exact shared-header comparison and adaptation review; completion commit is identified by Git history."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s02.remaining",
