@@ -1,0 +1,37 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-ezdxf-ac1024-plot-layer-source-boundary-2026-12-01",
+  "date": "2026-12-01",
+  "candidateCommit": "fa81fcdd0b37925a83e291fefb2e335fb971f434",
+  "scope": "Separate source-bound plot-style gate for the two-layer ezdxf-authored AC1024 transparency drawing, preserving the existing output gate.",
+  "source": {
+    "producer": "ezdxf 1.4.5; provenance, MATERIAL raw-policy observations and original source hashes in p0-c0-ezdxf-transparency-source-material-boundary-2026-12-01.json",
+    "asciiSha256": "1dbcf14d9b4dcd0f6118b350460d6d17fae24eba5cb6364b497df724b1507970",
+    "binarySha256": "44ab913bf97c64f1fac5cc17160c8668d167255de829c80fd1776bd23f18f025",
+    "scratchDirectory": "/private/tmp/libdxfrw-c01-transparency-20261201",
+    "rawAsciiObservation": "LAYER 0/0x27 and Defpoints/0x28 each have group 390 = 0x13 and group 347 = 0x21. NOD 0xA references ACAD_PLOTSTYLENAME 0x12, whose Normal entry 350 and default 340 both reference placeholder 0x13; that placeholder owner is 0x12. This is selected source topology, not a complete closure proof.",
+    "remainingStructure": "The NOD contains 12 named entries. Among them are nonempty material, MLEADERSTYLE, MLINESTYLE and EZDXF_META child dictionaries; output fidelity of their descendants is not established by the plot chain."
+  },
+  "sourceReports": {
+    "method": "A separate probe linked the clean Release candidate dwg2dxf adapter and libdxfrw static archive, imported the original ASCII and Binary files through the concrete dx_iface, and queried the public plotStyleSourceReport, resourceOriginReport and dependencyReport immediately after import. Both produced identical results. Numeric states 7/7/8 correspond to SourcesReady, OriginsBound and Unqualified respectively.",
+    "imports": "Both succeeded, each with two LAYERs, 11 ordinary dictionaries, and three typed and three raw MATERIALs.",
+    "plot": "2 physical records, 2 bodies and 2 origins match, one plot target and one named target; default target 0x13 and originalSourcesMatched=true. This verifies the selected captured source pair, not output eligibility.",
+    "resource": "9 resource records, 9 bodies and 9 origins match; this does not prove whole-document ownership.",
+    "dependency": "61 of 87 references matched; 24 were classified OriginalUnavailable, with first source 0xA and target 0xB. Report has zero missing and zero wrong-kind, and originalTargetsMatched=false. Unavailable means the audit could not bind the target; it does not establish that the target object is missing.",
+    "probeSource": "/private/tmp/layergate-probe.cpp",
+    "probeSourceSha256": "44890f69217d1705c291b29380df7023139ad4de8a94eb8edf4a51422bcdfa95",
+    "probeLogSha256": "e8331b470bd3328b25a8eb0812e843385beff68efa0baa683fe471cd6ac6a8d7"
+  },
+  "exportControls": {
+    "method": "Run the clean candidate dwg2dxf with -o OUTPUT -y -v2010 on each source, with each ASCII/Binary output selection and --observe-whole-dxf-source both absent and present. Seed OUTPUT with a binary sentinel before each call.",
+    "results": "All eight calls returned 1, reported the LAYER plot-style carrier preflight gate, and retained the exact sentinel bytes.",
+    "matrix": "/private/tmp/layergate-matrix.py",
+    "matrixSha256": "36715866b3afe0748d10244bf904becf482e0e09574b4ba7d111baa62293c754",
+    "logSha256": "63a2acb16f03e86e2a3dded694af4aed1b895d2759898fc08301984bbe350211"
+  },
+  "interpretation": "The same-version multi-layer default-plot output profile currently requires AC1027 and immutable source, LAYER, material, NOD and child-dictionary evidence plus staged output checks. This AC1024 source reaches the distinct plot gate after material preparation; changing only the version restriction would not prove its broader captured dependency graph or output preservation. Retain refusal pending an operation-scoped source/output profile and independent readback.",
+  "limits": [
+    "No output was emitted or independently reopened for this original source. No native CAD rendering or plot behavior was tested.",
+    "This receipt does not claim the 24 audit-unavailable targets are absent, corrupt or unrepresentable, and does not close C3.1 or expand format support."
+  ]
+}
