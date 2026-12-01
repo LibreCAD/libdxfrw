@@ -2,7 +2,7 @@
   "schema": 1,
   "kind": "libdxfrw-qualified-format-status",
   "freezeState": "FROZEN",
-  "implementationDigestSha256": "0b461d798ea86bde1c2e1511ffc6a6507575d247a3ef12c92a27f50a54e6c139",
+  "implementationDigestSha256": "a8cdaaa892378404a3add1d5d7dc0fa1d2d9a19d36a1d29418635a6920810761",
   "claimsDigestSha256": "7f72bd5c6033fb312c89d56fcc5b476063273a2b24faa863e58114a703956ab8",
   "allowedTransitions": {
     "EXPERIMENTAL": [

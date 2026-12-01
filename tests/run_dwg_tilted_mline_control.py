@@ -153,7 +153,7 @@ def main():
         source.mkdir()
         dxf = source / 'tilted.dxf'
         author(args.source, dxf)
-        for version, target in (('AC1018','ACAD2004'), ('AC1024','ACAD2010')):
+        for version, target in (('AC1018','ACAD2004'), ('AC1021','ACAD2007'), ('AC1024','ACAD2010')):
             output = root / version
             output.mkdir()
             checked([args.oda, str(source), str(output), target, 'DWG', '0', '1', '*.dxf'])

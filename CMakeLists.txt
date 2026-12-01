@@ -1599,7 +1599,7 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_mline_style_preview
         COMMAND libdxfrw_dwg_local_roundtrip --mline-style-preview)
     set_tests_properties(libdxfrw_dwg_mline_style_preview PROPERTIES
-        LABELS "fast;dwg;mline;generated;transaction;AC1018;AC1024" TIMEOUT 60)
+        LABELS "fast;dwg;mline;generated;transaction;AC1018;AC1021;AC1024" TIMEOUT 60)
     if(TARGET dwg2dxf)
         add_test(NAME dwg2dxf_mline_style_preview_cli
             COMMAND ${CMAKE_COMMAND}

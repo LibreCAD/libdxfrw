@@ -592,12 +592,14 @@
         "readiness": "ready",
         "dependsOn": "The AC1018/AC1024 preview implementation, independent ODA AC1021 tilted MLINE witness and R2007 frame/string/CRC controls.",
         "acceptance": "Enable a non-consuming bounded MLINESTYLE preview for the selected AC1021 producer profile after validating R2007 frame size, separate string stream, CRC and the hard-pointer reference. Verify independent source/style ownership, both extrusion modes, typed/raw ordinary publication, missing/wrong-kind/corrupt and quota refusal, callback exception and corrected same-reader retry. Exercise the existing CLI opt-in where output gates permit. Preserve old consumer behavior and leave other versions, native rendering and full output qualification open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-ac1021-mline-style-preview-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers the selected AC1021 preview profile only; other MLINE implementation, output and native profiles stay in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The ODA AC1021 producer, independent decoder and existing preview controls are available."
+        "readinessReason": "Completed the selected AC1021 preview with independent producer, source-frame CRC, callback and focused retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining",

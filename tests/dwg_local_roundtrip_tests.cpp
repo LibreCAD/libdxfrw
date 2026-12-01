@@ -39,6 +39,7 @@
 #include "intern/dwgutil.h"
 #include "intern/dwg_fixed_handles.h"
 #include "intern/dwgreader.h"
+#include "intern/dwgreader21.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwghatchboundary.h"
 #include "intern/dwgwriter15.h"
@@ -44045,7 +44046,12 @@ bool run() {
 class RawStyleSink final : public LC3CompatCheck {
 public:
     DRW_UnsupportedObject style;
-    unsigned matches{0};
+    unsigned matches{0}, entityFrames{0}, styleFrames{0};
+    std::uint32_t entityOffset{0u}, styleOffset{0u};
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle==multilineHandle) { entityOffset=value.m_sourceOffset; ++entityFrames; }
+        if (value.m_handle==styleHandle) { styleOffset=value.m_sourceOffset; ++styleFrames; }
+    }
     void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
         if (value.m_handle == styleHandle) { style = value; ++matches; }
     }
@@ -44126,6 +44132,13 @@ bool writePreviewCliFixtures(const std::filesystem::path& directory) {
             || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
             || !writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
     }
+    for (const auto wire : {StyleWire::HardPointer, StyleWire::SoftPointer, StyleWire::Absent}) {
+        const auto path=directory/("21-"+std::to_string(static_cast<int>(wire))+".dwg");
+        dwgRW writer(path.string().c_str()); Author author(writer,wire);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
+            || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
+            || !writer.write(&author,DRW::AC1021,true) || !author.wrote) return false;
+    }
     const auto corrupt=directory/"5.dwg";
     std::filesystem::copy_file(directory/"0.dwg",corrupt,std::filesystem::copy_options::overwrite_existing,error);
     std::vector<std::uint8_t> original;
@@ -44158,6 +44171,35 @@ public:
     }
     void addMLine(const DRW_MLine*) override { ++mlines; }
     void addMLineStyle(const DRW_MLineStyle&) override { ++styles; }
+};
+
+// AC1021 uses a distinct page encoding. Decode through that reader, then
+// inject a damaged style-frame CRC in the decoded OBJECTS stream and exercise
+// the actual entity dispatch without changing the page or parser contracts.
+class Ac1021DecodedPreviewReader final : public dwgReader21 {
+public:
+    explicit Ac1021DecodedPreviewReader(std::vector<std::uint8_t>& file)
+        : dwgReader21(std::make_unique<dwgBuffer>(file.data(),file.size()),nullptr) {
+        version=DRW::AC1021; decoder.setVersion(version,false);
+    }
+    bool decode(std::vector<std::uint8_t>& objects) {
+        if (!readFileHeader()) return false;
+        const auto section=sections.find(secEnum::OBJECTS);
+        if (section==sections.end() || section->second.size==0u
+            || section->second.size>std::numeric_limits<std::size_t>::max()) return false;
+        objects.resize(static_cast<std::size_t>(section->second.size));
+        return parseDataPage(section->second,objects.data());
+    }
+    void setStyleOffset(std::uint32_t offset) {
+        ObjectMap.clear();
+        ObjectMap.emplace(styleHandle,objHandle(dwgObjType::MLINESTYLE,styleHandle,offset));
+    }
+    bool styleStillMapped() const { return ObjectMap.find(styleHandle)!=ObjectMap.end(); }
+    bool dispatch(std::vector<std::uint8_t>& bytes, std::uint32_t offset, DRW_Interface& sink) {
+        dwgBuffer input(bytes.data(),bytes.size(),&decoder);
+        objHandle object(dwgType::MLINE,multilineHandle,offset);
+        return readDwgEntity(&input,object,sink);
+    }
 };
 
 class BlockAuthor final : public Author {
@@ -44230,7 +44272,7 @@ bool previewTest() {
                 return dynamic_cast<const DRW_MLine*>(entity);
         return nullptr;
     };
-    for (const auto version : {DRW::AC1018, DRW::AC1024}) {
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024}) {
         PreviewReader reader;
         reader.requireDwgMLineStylePreview(true);
         for (const auto wire : {StyleWire::HardPointer, StyleWire::Absent,
@@ -44269,6 +44311,33 @@ bool previewTest() {
                     || model(retried)->styleName!="STANDARD") return false;
             }
         }
+    }
+    // Selected AC1021 target CRC refusal in the actual decoded object stream.
+    // This is a decoded-stream control, not an altered whole DWG page.
+    {
+        const auto path=directory/(std::to_string(DRW::AC1021)+"-0.dwg");
+        RawStyleSink provenance; dwgR readOffsets(path.string().c_str());
+        if (!readOffsets.read(&provenance,false) || provenance.entityFrames!=1u
+            || provenance.styleFrames!=1u || provenance.matches!=1u) return false;
+        const auto file=load(path);
+        std::vector<std::uint8_t> fileBytes(file.begin(),file.end()), objects;
+        Ac1021DecodedPreviewReader reader(fileBytes);
+        if (!reader.decode(objects)) return false;
+        reader.setStyleOffset(provenance.styleOffset);
+        dwgBuffer intact(objects.data(),objects.size(),nullptr); DwgObjectFrame style;
+        if (!style.readAt(intact,DRW::AC1021,provenance.styleOffset)
+            || style.body()!=provenance.style.m_rawBytes || intact.getPosition()<2u) return false;
+        const auto crcOffset=static_cast<std::size_t>(intact.getPosition()-2u);
+        if (crcOffset>=objects.size()) return false;
+        auto broken=objects; broken[crcOffset]^=1u;
+        dwgBuffer crcProbe(broken.data(),broken.size(),nullptr); DwgObjectFrame damaged;
+        if (damaged.readAt(crcProbe,DRW::AC1021,provenance.styleOffset)) return false;
+        SameReaderSink sink; sink.shouldThrow=false; sink.allowMissing=true;
+        if (!reader.dispatch(broken,provenance.entityOffset,sink) || sink.previews!=1u
+            || sink.unavailable!=1u || sink.mlines!=1u || !reader.styleStillMapped()) return false;
+        sink.previews=sink.unavailable=sink.mlines=sink.styles=0u; sink.allowMissing=false;
+        if (!reader.dispatch(objects,provenance.entityOffset,sink) || sink.previews!=1u
+            || sink.unavailable!=0u || sink.mlines!=1u || !reader.styleStillMapped()) return false;
     }
     // A named block replays its entity callbacks within the block scope.
     for (const auto version : {DRW::AC1018, DRW::AC1024}) {
@@ -44329,22 +44398,24 @@ bool previewTest() {
     // Bound retained preview events even when hundreds of entities share the
     // same valid style. The first over-budget reference reports unavailable;
     // the typed entity and later ordinary style callback are still delivered.
-    const auto bulkPath=directory/"bulk.dwg";
-    dwgRW bulkWriter(bulkPath.string().c_str()); BulkAuthor bulk(bulkWriter);
-    if (!bulkWriter.reserveHandle(styleHandle) || !bulkWriter.reserveHandle(dictionaryHandle)) return false;
-    for (std::uint32_t i=0; i<513u; ++i)
-        if (!bulkWriter.reserveHandle(0x2000u+i)) return false;
-    if (!bulkWriter.write(&bulk,DRW::AC1024,true) || !bulk.wrote) return false;
-    PreviewReader bounded; bounded.requireDwgMLineStylePreview(true); dx_data bulkData;
-    if (!bounded.fileImport(bulkPath.string(),&bulkData,false)
-        || bounded.previews!=513u || bounded.available!=512u
-        || bounded.lines.size()!=513u || bounded.styles!=1u || bounded.rawStyles!=1u
-        || bounded.stylePublications!=1u || !bounded.dwgMLineStylePreviewFailed()) return false;
-    bounded.resetObservations(); dx_data retry;
-    const auto validPath=directory/(std::to_string(DRW::AC1024)+"-0.dwg");
-    if (!bounded.fileImport(validPath.string(),&retry,false) || bounded.dwgMLineStylePreviewFailed()
-        || bounded.previews!=1u || bounded.available!=1u || !model(retry)
-        || model(retry)->styleName!="STANDARD") return false;
+    for (const auto version : {DRW::AC1021, DRW::AC1024}) {
+        const auto bulkPath=directory/("bulk-"+std::to_string(version)+".dwg");
+        dwgRW bulkWriter(bulkPath.string().c_str()); BulkAuthor bulk(bulkWriter);
+        if (!bulkWriter.reserveHandle(styleHandle) || !bulkWriter.reserveHandle(dictionaryHandle)) return false;
+        for (std::uint32_t i=0; i<513u; ++i)
+            if (!bulkWriter.reserveHandle(0x2000u+i)) return false;
+        if (!bulkWriter.write(&bulk,version,true) || !bulk.wrote) return false;
+        PreviewReader bounded; bounded.requireDwgMLineStylePreview(true); dx_data bulkData;
+        if (!bounded.fileImport(bulkPath.string(),&bulkData,false)
+            || bounded.previews!=513u || bounded.available!=512u
+            || bounded.lines.size()!=513u || bounded.styles!=1u || bounded.rawStyles!=1u
+            || bounded.stylePublications!=1u || !bounded.dwgMLineStylePreviewFailed()) return false;
+        bounded.resetObservations(); dx_data retry;
+        const auto validPath=directory/(std::to_string(version)+"-0.dwg");
+        if (!bounded.fileImport(validPath.string(),&retry,false) || bounded.dwgMLineStylePreviewFailed()
+            || bounded.previews!=1u || bounded.available!=1u || !model(retry)
+            || model(retry)->styleName!="STANDARD") return false;
+    }
     std::cout << "MLINE preview valid/unavailable/wrong-kind/raw, quota, bad CRC, exception, same-adapter and same-reader retry passed\n";
     return true;
 }

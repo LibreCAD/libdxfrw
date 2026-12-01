@@ -55,4 +55,25 @@ file(READ "${_output}" _data)
 if(NOT "${_old}" STREQUAL "0" OR "${_data}" STREQUAL "PRESERVE_DESTINATION")
     message(FATAL_ERROR "Default partial behavior changed: ${_stdout}\n${_stderr}")
 endif()
+# AC1021: the new admitted source version must produce the resolved MLINE
+# style and must still reject missing or wrong-role style references.
+file(WRITE "${_output}" "PRESERVE_DESTINATION")
+execute_process(COMMAND "${CLI}" "${WORK}/21-0.dwg" -y -v2007
+    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+    RESULT_VARIABLE _good21 OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+file(READ "${_output}" _data)
+if(NOT "${_good21}" STREQUAL "0" OR NOT _data MATCHES "AcDbMline[\r\n]+  *2[\r\n]+STANDARD[\r\n]")
+    message(FATAL_ERROR "Valid AC1021 style conversion failed: ${_stdout}\n${_stderr}")
+endif()
+foreach(_wire 1 4)
+    file(WRITE "${_output}" "PRESERVE_DESTINATION")
+    execute_process(COMMAND "${CLI}" "${WORK}/21-${_wire}.dwg" -y -v2007
+        --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+        RESULT_VARIABLE _bad21 OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+    file(READ "${_output}" _data)
+    if("${_bad21}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
+       OR NOT "${_stderr}" MATCHES "MLINE style")
+        message(FATAL_ERROR "Invalid AC1021 style did not refuse atomically: ${_stdout}\n${_stderr}")
+    endif()
+endforeach()
 file(REMOVE_RECURSE "${WORK}")

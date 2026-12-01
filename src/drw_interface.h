@@ -1228,7 +1228,8 @@ public:
  * addMLineStyle callback still occurs in OBJECTS and is not replaced. A
  * preview may run inside an active BLOCK scope and is bound to the MLINE
  * event, not a style-frame publication. Currently up to 512 references per
- * read are probed; each style frame is limited to 4096 bytes and four elements. */
+ * read are probed; each style frame is limited to 4096 bytes and four elements.
+ * The supported source versions are AC1018, AC1021 and AC1024. */
 class DRW_DwgMLineStylePreviewHandler {
 public:
   virtual ~DRW_DwgMLineStylePreviewHandler() = default;
