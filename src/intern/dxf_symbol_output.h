@@ -15,9 +15,9 @@
 namespace dx_symbol_output {
 
 enum class Kind { Other, Layer, AppId, LineType };
-inline Kind kind(std::string_view name) noexcept {
-    return name == "LAYER" ? Kind::Layer : name == "APPID" ? Kind::AppId
-        : name == "LTYPE" ? Kind::LineType : Kind::Other;
+inline Kind kind(NameView name) noexcept {
+    return name.equals("LAYER") ? Kind::Layer : name.equals("APPID") ? Kind::AppId
+        : name.equals("LTYPE") ? Kind::LineType : Kind::Other;
 }
 
 enum class LayerReferenceFields { None, Material, MaterialAndPlotStyle };
@@ -27,7 +27,7 @@ struct LayerReferences {
     bool hasMaterial{false}, hasPlotStyle{false};
 };
 
-inline bool readLayerReference(LayerReferences& row, int code, std::string_view text) {
+inline bool readLayerReference(LayerReferences& row, int code, NameView text) {
     const bool material = code == 347;
     bool& present = material ? row.hasMaterial : row.hasPlotStyle;
     std::uint32_t& target = material ? row.material : row.plotStyle;
@@ -312,8 +312,8 @@ inline bool inspectLineTypeTargetBindings(
 template<class Visitor> bool inspectLayerReferences(
         const dxfRW::DxfTablesWriteView& view, bool inspectPlot, Visitor&& visit) {
     return dx_standard_output::inspectSelected(view,
-        [](std::string_view name,std::uint32_t){return name=="LAYER";},
-        [&](const auto& shape,std::string_view body) {
+        [](const auto& name,std::uint32_t){return name=="LAYER";},
+        [&](const auto& shape,const auto& body) {
             dx_standard_output::RecordCursor cursor(body,view);
             dx_standard_output::RecordCursor::Token token;
             LayerReferences row;row.handle=shape.handle;

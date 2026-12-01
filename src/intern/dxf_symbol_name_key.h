@@ -21,7 +21,16 @@ public:
              class = decltype(std::declval<const Text&>().size())>
     NameView(const Text& text) noexcept : m_data(text.data()), m_size(text.size()) {}
     std::size_t size() const noexcept { return m_size; }
+    bool empty() const noexcept { return m_size == 0u; }
+    const char* begin() const noexcept { return m_data; }
+    const char* end() const noexcept { return m_size ? m_data + m_size : m_data; }
     char operator[](std::size_t index) const noexcept { return m_data[index]; }
+    bool equals(const char* expected) const noexcept {
+        std::size_t at = 0u;
+        for (; at < m_size && expected[at] != '\0'; ++at)
+            if (m_data[at] != expected[at]) return false;
+        return at == m_size && expected[at] == '\0';
+    }
 };
 // Ambiguity detection only: never rewrite semantic/output spelling. The
 // pinned invariant Unicode closure includes simple-uppercase and full-fold

@@ -412,6 +412,17 @@ void testSymbolUnicodeKeys(TestContext& t) {
              "Owned symbol keys retain embedded NUL bytes");
     t.expect(dx_symbol_output::nameKey(std::string_view(owned.data(), 1u), a) && a == "a",
              "Borrowed symbol keys honor the supplied byte length");
+    const dx_symbol_output::NameView emptyView;
+    t.expect(emptyView.empty() && emptyView.begin() == emptyView.end()
+        && emptyView.equals("") && !emptyView.equals("LAYER"),
+        "Empty borrowed symbol views compare without dereferencing storage");
+    t.expect(dx_symbol_output::kind("LAYER") == dx_symbol_output::Kind::Layer
+        && dx_symbol_output::kind(std::string_view("LAYER\0x", 7u)) == dx_symbol_output::Kind::Other,
+        "Staged table names require the full literal length");
+    dx_symbol_output::LayerReferences layerReferences;
+    t.expect(!dx_symbol_output::readLayerReference(layerReferences, 347, std::string_view("12g"))
+        && layerReferences.hasMaterial && layerReferences.material == 0x12u,
+        "Malformed LAYER references retain the prior admitted prefix state");
     std::string large;
     large.reserve(512u * 1024u);
     for (std::size_t index = 0u; index < 256u * 1024u; ++index) large += u8"\u0390";
