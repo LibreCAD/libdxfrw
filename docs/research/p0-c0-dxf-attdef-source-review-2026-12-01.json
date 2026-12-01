@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "bba9624fcde9f1275e7fa7af6a8500034a1d6b75",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF ATTDEF production and source decoder",
+  "scope": "Compare standalone ATTDEF production/replay helper and optional source callback with the pinned bundled ATTDEF parser, using generated ASCII attribute/XRECORD controls. This classifies a source delta and does not qualify native attribute editing or whole-block output.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledEntityBlob": "bb6bae561077c273241670843137e10b4c3e9ba1",
+    "bundledDxfReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "Both pinned bundled and standalone ATTDEF paths require text, nonempty tag, insertion X/Y and height before delivering the typed record. The standalone private decoder also finalizes embedded MTEXT and refuses an unfinished AcDbXrecord substate.",
+      "The bundled DRW_Attrib parser does not retain the AcDbXrecord subclass distinction in the selected path and maps either group 280 to lockPosition. The standalone path distinguishes the ATTDEF lock field from the subsequent XRECORD duplicate-record policy.",
+      "The standalone reader can optionally publish the original ATTDEF source and context before the existing typed callback in ENTITIES; default-off behavior keeps only the ordinary typed callback. The observed source pair is not whole-import, graph or output proof."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfattdef.h",
+      "candidateBlob": "f98404fc142f6e7e417cee8eb0f037657e0b4655",
+      "candidateMode": "100644",
+      "candidateSha256": "d60e3c32fa75db963a718167ac8c2a80deacf7374e8a054c0931aebf93d1a777",
+      "lockedTargetBlob": null,
+      "classification": "private ATTDEF body admission, nested parser-state observation and model comparison",
+      "facts": [
+        "On a generated ordinary AC1027 ASCII ATTDEF, both readers completed one typed callback with tag TAG, text VALUE, prompt PROMPT, insertion (1,2), height 2.5 and default lock/duplicate fields 0. Standalone source capture produced S then T and 13 body groups; with source capture disabled it delivered T only. Removing insertion Y caused both paths to fail with no callback.",
+        "For a generated ATTDEF containing group 280=0 in the attribute definition, then an AcDbXrecord group 280=1, bundled readback reported lock=1 and duplicate=0. Standalone reported lock=0, duplicate=1 and XRECORD presence; enabling source capture delivered S then T with 16 body groups.",
+        "Omitting the XRECORD group 280 in this selected source was accepted by the bundled reader and delivered a typed record; standalone refused before source or typed callback."
+      ],
+      "open": [
+        "These generated ASCII ENTITIES controls do not establish actual producer distributions, BLOCKS replay and graph closure, complete nested MTEXT or XRECORD semantics, output equivalence, native attribute behavior, or other version/transport profiles."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceRecipe": "The ordinary generated ASCII source is embedded below. Missing-Y removes 20/2; complete XRECORD inserts 280/0, 100/AcDbXrecord, 280/1 immediately after 70/0; incomplete XRECORD omits the final 280/1. No drawing fixture is committed.",
+    "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nATTDEF\n5\n71\n100\nAcDbEntity\n8\n0\n100\nAcDbText\n10\n1\n20\n2\n30\n0\n40\n2.5\n1\nVALUE\n100\nAcDbAttributeDefinition\n3\nPROMPT\n2\nTAG\n70\n0\n0\nENDSEC\n0\nEOF\n",
+    "sourceSha256": {
+      "ordinary": "d910926274c4b630d8da062f153152e242b3f8b66a92da212a9f036940e108df",
+      "missingY": "800e670f7b0d46fd1135e658e7c06edfaf4a68d03e2ef9f75fc4abbacdc70452",
+      "completeXrecord": "33f806f4bf05ea71ef26cd2b827824be606196784e7d870ce7cf7a04eae5ec78",
+      "incompleteXrecord": "67a3c74e19a6eba60f4393fe97175d5240065c82f264844c9e9c750c13f9a166"
+    },
+    "independentTagCheck": "ezdxf 1.4.5 ascii_tags_loader independently observed the attribute-definition marker and 280=0 followed by the AcDbXrecord marker and 280=1; it confirmed the final 280 was absent in the incomplete variant. This is a physical tag check only.",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#include <string>\nstruct Probe : NoOpAdapter\n#ifdef USE_STANDALONE\n,DRW_DxfAttdefSourceHandler\n#endif\n{\n bool selected=false;int typed=0;std::string events;DRW_Attdef value;\n#ifdef USE_STANDALONE\n int source=0;std::size_t groups=0;bool inBlock=false,extrusion=false;\n bool wantsDxfAttdefSource() const override {return selected;}\n void addDxfAttdefSource(const DRW_Attdef&,const DRW_RawDxfObject& raw,const DRW_DxfAttdefSourceContext& ctx) override {++source;events+='S';groups=raw.groups.size();inBlock=ctx.inBlock;extrusion=ctx.applyExtrusion;}\n#endif\n void addDimArc(const DRW_DimArc*) override {}\n void addAttDef(const DRW_Attdef& a) override {++typed;events+='T';value=a;}\n};\nint main(int argc,char** argv){if(argc!=3)return 2;Probe p;p.selected=std::string(argv[2])==\"source\";dxfRW r(argv[1]);bool ok=r.read(&p,false);\n std::cout<<\"read=\"<<ok<<\" error=\"<<static_cast<int>(r.getError())<<\" events=\"<<p.events<<\" typed=\"<<p.typed;\n#ifdef USE_STANDALONE\n std::cout<<\" source=\"<<p.source<<\" groups=\"<<p.groups<<\" block=\"<<p.inBlock<<\" extrusion=\"<<p.extrusion;\n#endif\n if(p.typed){std::cout<<\" tag=\"<<p.value.tag<<\" text=\"<<p.value.text<<\" prompt=\"<<p.value.prompt<<\" x=\"<<p.value.basePoint.x<<\" y=\"<<p.value.basePoint.y<<\" height=\"<<p.value.height<<\" lock=\"<<p.value.lockPosition<<\" duplicate=\"<<static_cast<unsigned>(p.value.keepDuplicateRecords);\n#ifdef USE_STANDALONE\n std::cout<<\" xrecord=\"<<p.value.hasDxfXrecord;\n#endif\n }\n std::cout<<'\\n';}\n",
+    "probeSourceSha256": "e85186b238e562b72527a8b98662b003f5f30da128833d0e98e00e9034a90f37",
+    "probeNoOpAdapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "probeNoOpAdapterSha256": "e0051594f2b3a9c52336965771fd7e2191104fdfc7e6fc04ea96d85711ef00ee",
+    "xrecordLogSha256": {
+      "bundledComplete": "8cb0a61aaf2d1122b40e7fafed927c73210f2d383a3efb3def93824966d68716",
+      "bundledIncomplete": "c11196824fb16b0c6340237e3eeb4e75a8d4beb2852ff24ebecf3f1b3b20e39b",
+      "standaloneComplete": "b7493fb142d8d039cfc1bdd905d40edeb40dc8707239453e51ceb31746edea2e",
+      "standaloneIncomplete": "b393658b15a8c94361b9e5e3435df7cb910d7e5f3cc38ad7d499b0bf9c4a8747",
+      "facetComplete": "5b26638f1b7c793eaa06e6b460ea3244f769a1fd11480b45bf95dde62f62480f",
+      "facetIncomplete": "b393658b15a8c94361b9e5e3435df7cb910d7e5f3cc38ad7d499b0bf9c4a8747"
+    },
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "e1cc624309252e2cdbbcf8623017555874a34a0984f1efee33027412e1d7c855",
+    "buildScope": "Standalone probe used the copied-source build based on f5bf79c3e with deltas overlaid through e97d8cf58 and the separately tested group-1009 correction. The ATTDEF helper, drw_entities.cpp, libdxfrw.cpp and drw_interface.h are unchanged between e97d8cf58 and bba9624fc. The test executable came from another copied-source build with ATTDEF helper, drw_entities.cpp and attdef_source_tests.cpp blobs matching bba9624fc; not every build input is asserted identical.",
+    "focused": "Four CTests passed: ATTDEF source transport and profile, attribute XRECORD, and embedded dual-280 controls.",
+    "focusedLogSha256": "79749a3d0acc8889d1fb7cc46e39886f43e5a6d3edaee54c7df0ecbc9aa39687"
+  },
+  "relatedEvidence": [
+    "docs/research/rpp5gz-attdef-dual-280-source-roles-2026-10-28.json",
+    "docs/research/rpp5id-ac1018-attdef-optin-capture-2026-10-28.json"
+  ],
+  "supportClaimEffect": "No native ATTDEF, complete source graph, output or consumer profile is promoted."
+}

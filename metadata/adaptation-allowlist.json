@@ -663,6 +663,14 @@
       "mode": "100644",
       "path": "src/intern/dxf_raster_output.h",
       "sha256": "db59f8b006ce3f7066e8f782d94287353a33e7fd68fced41948d6ceed108bf72"
+    },
+    {
+      "blob": "f98404fc142f6e7e417cee8eb0f037657e0b4655",
+      "evidence": "docs/research/p0-c0-dxf-attdef-source-review-2026-12-01.json",
+      "family": "DXF ATTDEF production and source decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfattdef.h",
+      "sha256": "d60e3c32fa75db963a718167ac8c2a80deacf7374e8a054c0931aebf93d1a777"
     }
   ]
 }
