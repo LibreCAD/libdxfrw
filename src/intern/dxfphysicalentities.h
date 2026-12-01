@@ -15,17 +15,17 @@ template<class Source,class Limits> class Capture:public DxfReadRecordObserver {
     std::shared_ptr<DxfReadRetainedLease> lease;
     Limits limits;
     Source result;
-    const std::string_view terminator;
+    const char* const terminator;
     DRW_DxfPhysicalRecordSpan firstMarker;
     std::size_t nextOrdinal{0},lastOffset{0};
     using Status=decltype(Source{}.status);
-    static bool keyword(std::string_view value,std::string_view expected) noexcept {
-        if(value.size()!=expected.size())return false;
-        for(std::size_t i=0;i<value.size();++i) {
+    static bool keyword(std::string_view value,const char* expected) noexcept {
+        std::size_t i=0;
+        for(;i<value.size()&&expected[i]!='\0';++i) {
             const char c=value[i]>='a'&&value[i]<='z'?static_cast<char>(value[i]-'a'+'A'):value[i];
             if(c!=expected[i])return false;
         }
-        return true;
+        return i==value.size()&&expected[i]=='\0';
     }
     static DRW_DxfPhysicalRecordSpan span(const DxfReadRecordView& v) noexcept {
         return {v.ordinal,v.beginOffset,v.endOffset,v.ignoredComment};
@@ -79,7 +79,7 @@ template<class Source,class Limits> class Capture:public DxfReadRecordObserver {
 protected:
     Source& storage() noexcept {return result;}
 public:
-    explicit Capture(dxfReader& value,std::string_view end) noexcept:reader(value),terminator(end){}
+    explicit Capture(dxfReader& value,const char* end) noexcept:reader(value),terminator(end){}
     ~Capture() override {detach();}
     Capture(const Capture&)=delete;
     Capture& operator=(const Capture&)=delete;
