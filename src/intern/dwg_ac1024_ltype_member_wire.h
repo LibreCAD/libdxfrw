@@ -84,6 +84,21 @@ inline bool inspect(dwgBuffer& source, DRW::Version version,
         return true;
     } catch (...) { return false; }
 }
+inline bool matchesContinuousModel(const DRW_LType& typed, const Proof& edge) noexcept {
+    return !(typed.tType != DRW::LTYPE || typed.handle != edge.member
+        || typed.parentHandle != edge.control || typed.name != "Continuous"
+        || !typed.desc.empty() || typed.flags != 0x40 || typed.size != 0
+        || typed.length != 0.0 || std::signbit(typed.length) || typed.alignment != 65
+        || !typed.path.empty() || !typed.segments.empty() || !typed.shapeHandles.empty()
+        || typed.reactorCount() != 0 || !typed.reactorHandles.empty()
+        || typed.extensionDictionaryFlag() != 1u || typed.xDictHandle != 0u
+        || !typed.extData.empty() || !typed.appData.empty()
+        || !typed.pendingAppIdResolutions.empty() || !typed.pendingLayerRefResolutions.empty()
+        || typed.xrefBlockHandle.rawCode != 5u || typed.xrefBlockHandle.code != 5u
+        || typed.xrefBlockHandle.size != 0u || typed.xrefBlockHandle.ref64 != 0u
+        || typed.xrefBlockHandle.ref != 0u || typed.hasDataStorageBinaryData());
+}
+
 // Adds the separately witnessed solid Continuous payload and typed callback.
 // The selected R2010 string stream is exactly 172 bits; equivalent but
 // differently encoded bodies are intentionally outside this profile.
@@ -95,19 +110,7 @@ inline bool inspectContinuous(dwgBuffer& source, DRW::Version version,
     output = {};
     Proof edge;
     if (!inspect(source, version, controlOffset, memberOffset, required, edge)
-        || typed.tType != DRW::LTYPE || typed.handle != edge.member
-        || typed.parentHandle != edge.control || typed.name != "Continuous"
-        || !typed.desc.empty() || typed.flags != 0x40 || typed.size != 0
-        || typed.length != 0.0 || std::signbit(typed.length) || typed.alignment != 65
-        || !typed.path.empty() || !typed.segments.empty() || !typed.shapeHandles.empty()
-        || typed.reactorCount() != 0 || !typed.reactorHandles.empty()
-        || typed.extensionDictionaryFlag() != 1u || typed.xDictHandle != 0u
-        || !typed.extData.empty() || !typed.appData.empty()
-        || !typed.pendingAppIdResolutions.empty() || !typed.pendingLayerRefResolutions.empty()
-        || typed.xrefBlockHandle.rawCode != 5u || typed.xrefBlockHandle.code != 5u
-        || typed.xrefBlockHandle.size != 0u || typed.xrefBlockHandle.ref64 != 0u
-        || typed.xrefBlockHandle.ref != 0u || typed.hasDataStorageBinaryData())
-        return false;
+        || !matchesContinuousModel(typed, edge)) return false;
     try {
         auto probe = source.forkIndependent();
         DwgObjectFrame frame;
@@ -132,5 +135,19 @@ inline bool inspectContinuous(dwgBuffer& source, DRW::Version version,
         return true;
     } catch (...) { return false; }
 }
+// Private opt-in read-session receipt. Source offsets and ordinals refer to the
+// reader's decoded OBJECTS map. Delivery does not grant output eligibility.
+struct LiveEvidence {
+    Proof edge;
+    std::uint32_t controlOffset{0u}, memberOffset{0u};
+    std::uint64_t controlOrdinal{0u}, memberOrdinal{0u};
+    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+};
+class LiveSink {
+public:
+    virtual ~LiveSink() = default;
+    virtual std::uint32_t selectedContinuousLtype() const noexcept = 0;
+    virtual void verifiedContinuousLtype(const LiveEvidence&) noexcept = 0;
+};
 } // namespace dwg_ac1024_ltype_member_wire
 #endif

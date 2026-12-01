@@ -1446,6 +1446,7 @@ EXTRA_DIST = \
     tools/research/make_legacy_layout_projection_diagnostic.py \
     tools/research/mutate_ac1024_header_suffix_traced.py \
     tools/research/mutate_ac1024_ltype_control_slots.py \
+    tools/research/mutate_ac1024_ltype_live_source.py \
     tools/research/objectarx_witness.lsp \
     tools/research/objectarx_witness_scan.py \
     tools/research/p4_forum_ltype_oda_compare.py \

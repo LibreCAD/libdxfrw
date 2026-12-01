@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dwg_ac1024_ltype_member_wire.h"
+#include "lc3_compat_check.cpp"
+#include "libdwgr.h"
 #include <algorithm>
 #include <cstdint>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <stdexcept>
 #include <vector>
 
 using dwg_ac1024_ltype_member_wire::Proof;
@@ -40,7 +45,85 @@ static bool checkContinuous(const std::vector<std::uint8_t>& bytes,
     return dwg_ac1024_ltype_member_wire::inspectContinuous(
         buffer, DRW::AC1024, 0u, memberOffset, Proof{2u,38u,36u,37u}, typed, result);
 }
-int main() {
+class LiveCapture final : public LC3CompatCheck,
+                          public dwg_ac1024_ltype_member_wire::LiveSink {
+public:
+    std::uint32_t selection{38u};
+    bool alterCallback{false}, throwCallback{false}, changeSelection{false};
+    unsigned callbacks{0u}, receipts{0u};
+    bool receiptValid{false};
+    std::vector<DRW_DwgFramePublication> publications;
+    std::uint32_t selectedContinuousLtype() const noexcept override { return selection; }
+    void addLType(const DRW_LType& value) override {
+        if (value.handle != 38u) return;
+        ++callbacks;
+        if (throwCallback) throw std::runtime_error("callback control");
+        if (changeSelection) selection = 0u;
+        if (alterCallback) const_cast<DRW_LType&>(value).name = "changed";
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& value) override {
+        if (value.m_handle == 2u || value.m_handle == 38u) publications.push_back(value);
+    }
+    void verifiedContinuousLtype(const dwg_ac1024_ltype_member_wire::LiveEvidence& e) noexcept override {
+        ++receipts;
+        bool control = false, member = false;
+        for (const auto& row : publications) {
+            if (row.m_handle == 2u) control = row.m_sourceOffset == e.controlOffset
+                && row.m_sourceMapOrdinal == e.controlOrdinal && row.m_sourceOffsetSpace == e.offsetSpace;
+            if (row.m_handle == 38u) member = row.m_sourceOffset == e.memberOffset
+                && row.m_sourceMapOrdinal == e.memberOrdinal && row.m_sourceOffsetSpace == e.offsetSpace;
+        }
+        receiptValid = callbacks == 1u && control && member && good(e.edge)
+            && e.controlOffset == 49u && e.memberOffset == 895u
+            && e.offsetSpace == DRW_DwgFrameOffsetSpace::DecodedBuffer;
+    }
+    void clear() {callbacks=0u;receipts=0u;receiptValid=false;publications.clear();}
+};
+static bool liveReadControls(int argc, char** argv) {
+    if (argc != 6) return false;
+    const auto load = [](const char* path) {
+        std::ifstream file(path, std::ios::binary);
+        return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(file)), {});
+    };
+    const auto original = load(argv[2]);
+    if (original.empty()) return false;
+    dwgRW reader("unused"); LiveCapture capture;
+    const auto read = [&](const std::vector<std::uint8_t>& bytes) {
+        return reader.readBuffer(bytes.data(), bytes.size(), &capture, false);
+    };
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    capture.clear(); capture.selection = 0u;
+    if (!read(original) || capture.receipts != 0u) return false;
+    capture.clear(); capture.selection = 36u;
+    if (!read(original) || capture.receipts != 0u) return false;
+    capture.clear(); capture.selection = 38u; capture.alterCallback = true;
+    if (!read(original) || capture.receipts != 0u) return false;
+    capture.alterCallback = false;
+    capture.clear(); capture.throwCallback = true;
+    if (read(original) || capture.receipts != 0u) return false;
+    capture.throwCallback = false;
+    capture.clear();
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    capture.clear(); capture.changeSelection = true;
+    if (!read(original) || capture.receipts != 0u) return false;
+    capture.changeSelection = false; capture.selection = 38u;
+    for (int index = 3; index < argc; ++index) {
+        const auto mutant = load(argv[index]); if (mutant.empty()) return false;
+        capture.clear(); const bool mutatedRead = read(mutant);
+        if (capture.receipts != 0u) return false;
+        std::cout << "mutation=" << (index - 2) << " read=" << mutatedRead
+                  << " callbacks=" << capture.callbacks << " receipts=" << capture.receipts << '\n';
+        capture.clear();
+        if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    }
+    capture.clear();
+    if (reader.readBuffer(nullptr, 0u, &capture, false) || capture.receipts != 0u) return false;
+    if (!read(original) || capture.receipts != 1u || !capture.receiptValid) return false;
+    std::cout << "producer live map/callback binding and same-reader retries passed\n";
+    return true;
+}
+int main(int argc, char** argv) {
+    if (argc > 1) return std::string(argv[1]) == "--live" && liveReadControls(argc, argv) ? 0 : 1;
     Proof result;
     if (!check(source, result) || !good(result)) return 1;
     // Resealed mutations cover object type/self, common fields, count, owner,

@@ -8495,6 +8495,13 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   m_ac1024LayerControlSource.reset();
   m_ac1024AppIdSource.reset();
   m_ac1024AppIdControlSource.reset();
+  m_continuousLtypeEvidence = {};
+  m_continuousLtypeEvidencePresent = false;
+  m_continuousLtypeEvidenceFailed = false;
+  auto* continuousSink = parent && parent->iface
+      ? dynamic_cast<dwg_ac1024_ltype_member_wire::LiveSink*>(parent->iface) : nullptr;
+  const auto selectedContinuous = continuousSink && version == DRW::AC1024
+      ? continuousSink->selectedContinuousLtype() : 0u;
   bool ret = true;
   bool ret2 = true;
   objHandle oc;
@@ -9358,6 +9365,33 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
         ret2 = parseTableRecord(oc, kLTypeTable, lt);
         ret = ret && ret2;
         if (ret2) {
+          if (selectedContinuous != 0u && oc.handle == selectedContinuous) {
+            const auto controlIt = std::find_if(erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
+                [&hdr](const auto& entry) { return entry.source.handle == hdr.linetypeCtrl; });
+            const auto memberIt = std::find_if(erasedObjectHandles.crbegin(), erasedObjectHandles.crend(),
+                [&oc](const auto& entry) { return entry.source.handle == oc.handle; });
+            dwg_ac1024_ltype_member_wire::Proof proof;
+            if (m_continuousLtypeEvidencePresent || controlIt == erasedObjectHandles.crend()
+                || memberIt == erasedObjectHandles.crend() || !controlIt->hasCoverage
+                || !memberIt->hasCoverage || ltControl.orderedHandleSlots.size() != 3u
+                || ltControl.orderedHandleSlots[0] != oc.handle
+                || controlIt->source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+                || memberIt->source.offsetSpace != controlIt->source.offsetSpace
+                || memberIt->source.offset != oc.loc
+                || !dwg_ac1024_ltype_member_wire::inspectContinuous(*dbuf, version,
+                    controlIt->source.offset, memberIt->source.offset,
+                    {hdr.linetypeCtrl, oc.handle, ltControl.orderedHandleSlots[1],
+                     ltControl.orderedHandleSlots[2]}, *lt, proof)) {
+              m_continuousLtypeEvidence = {};
+              m_continuousLtypeEvidencePresent = false;
+              m_continuousLtypeEvidenceFailed = true;
+            } else {
+              m_continuousLtypeEvidence = dwg_ac1024_ltype_member_wire::LiveEvidence{
+                  proof, controlIt->source.offset, memberIt->source.offset,
+                  controlIt->source.ordinal, memberIt->source.ordinal, controlIt->source.offsetSpace};
+              m_continuousLtypeEvidencePresent = true;
+            }
+          }
           const std::string ltypeName = lt->name;
           if (insertTableRecord(ltypemap, std::move(lt), "linetype", oc.handle,
                                 kLTypeTable.recordType))
@@ -14552,6 +14586,34 @@ void dwgReader::deliverVerifiedXRecord(DRW_Interface& target) noexcept {
         candidate.ordinal,candidate.space,candidate.frame);
     sink->verifiedXRecord(ticket);
   }
+}
+
+void dwgReader::deliverContinuousLtypeEvidence(DRW_Interface& target) noexcept {
+  if (!m_continuousLtypeEvidencePresent || m_continuousLtypeEvidenceFailed
+      || m_objectParseFailures != 0u || m_entityParseFailures != 0u
+      || m_dwgFrameCoverageIntegrityViolation
+      || m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::FinalizedComplete) return;
+  auto* sink = dynamic_cast<dwg_ac1024_ltype_member_wire::LiveSink*>(&target);
+  const auto& evidence = m_continuousLtypeEvidence;
+  if (!sink || sink->selectedContinuousLtype() != evidence.edge.member) return;
+  const auto published = [&](std::uint32_t handle, std::uint32_t offset,
+                             std::uint64_t ordinal) {
+    const auto it = m_dwgSourceFrameIndexes.find(handle);
+    if (it == m_dwgSourceFrameIndexes.end() || it->second >= m_dwgSourceFrameLedger.size())
+      return false;
+    const auto& entry = m_dwgSourceFrameLedger[it->second];
+    return entry.m_handle == handle && entry.m_sourceOffset == offset
+        && entry.m_sourceMapOrdinal == ordinal && entry.m_sourceOffsetSpace == evidence.offsetSpace
+        && entry.m_disposition == DRW_DwgFrameDisposition::Published && entry.m_publicationCount == 1u;
+  };
+  const auto model = ltypemap.find(evidence.edge.member);
+  if (!published(evidence.edge.control, evidence.controlOffset, evidence.controlOrdinal)
+      || !published(evidence.edge.member, evidence.memberOffset, evidence.memberOrdinal)
+      || model == ltypemap.end() || !model->second || !model->second->hasDwgCommonLinkTail()
+      || !dwg_ac1024_ltype_member_wire::matchesContinuousModel(*model->second, evidence.edge)) return;
+  sink->verifiedContinuousLtype(evidence);
+  m_continuousLtypeEvidence = {};
+  m_continuousLtypeEvidencePresent = false;
 }
 
 void dwgReader::deliverPhysicalSourceEvidence() noexcept {

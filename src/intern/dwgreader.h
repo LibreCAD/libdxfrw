@@ -22,6 +22,7 @@
 #include "dwgbuffer.h"
 #include "dwgappinfo.h"
 #include "dwgobjectframe.h"
+#include "dwg_ac1024_ltype_member_wire.h"
 #include "dwg_xrecord_verified_source.h"
 #include "dwgsafety.h"
 #include "dwgutil.h"
@@ -1265,6 +1266,10 @@ private:
   void deliverVerifiedXRecord(DRW_Interface& target) noexcept;
   void deliverVerifiedTableCandidates(DRW_Interface& target) noexcept;
   void deliverPhysicalSourceEvidence() noexcept;
+  void deliverContinuousLtypeEvidence(DRW_Interface &target) noexcept;
+  dwg_ac1024_ltype_member_wire::LiveEvidence m_continuousLtypeEvidence{};
+  bool m_continuousLtypeEvidencePresent{false};
+  bool m_continuousLtypeEvidenceFailed{false};
   DRW_DwgPhysicalSourceEvidenceHandler *m_physicalSourceSink{nullptr};
   std::optional<DRW_DwgPhysicalSourceEvidence> m_physicalSourceEvidence;
   bool m_physicalSourceFailed{false};
