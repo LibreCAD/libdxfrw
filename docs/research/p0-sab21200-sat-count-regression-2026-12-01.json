@@ -1,0 +1,47 @@
+{
+  "baseline_commit": "19d2c1f2a9f8dcaf78dc5a6bf73ac13cb267157a",
+  "candidate_archive_commit": "c18f2773114c0ef1c2a97d53dc59252f79757548",
+  "baseline_ctest": {
+    "path": "/private/tmp/libdxfrw-c02-sab-controls.ZgBMu7/baseline-ctest.log",
+    "sha256": "2bae467ded5ac28f584143397a8da12f4ec584cb3ede4e94ce231a9274f53d89"
+  },
+  "baseline_diagnostic": {
+    "path": "/private/tmp/libdxfrw-c02-sab-controls.ZgBMu7/baseline-probe.log",
+    "sha256": "5b42201cf6cc4b6f38ec870876fae21503f0ca06643f53bd5e69c1f091e5c31a"
+  },
+  "finding": {
+    "input": "Generated ACIS 21200 SAB with declared record count 0, one body record and one complete explicit end marker.",
+    "output": "The first SAT line is 21200 1 1 0. The old expected line was 21200 0 1 0. The remaining SAT bytes matched.",
+    "source": "tests/dwg_local_roundtrip_tests.cpp directly calls drw_parseSab and drw_convertSabToSatV1. It does not call the DXF SAT text writer in src/libdxfrw.cpp.",
+    "history": "5132d67e20 switched SAT v1 to output the parsed nonterminal count. The existing cuboid cross-check receipt p7-ac1024-21500-sab-sat-cuboid-crosscheck-2026-11-11 explicitly covers both 21200 and 21500 serializer profiles.",
+    "corrected_probe": "The complete extracted control passed when compiled against both the exact 19d2 baseline and the signed-decimal candidate libraries using AppleClang C++17 with -Wall -Wextra -Werror."
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c02-sab-controls.ZgBMu7/sab21200-sat-count-expectation.patch",
+    "sha256": "2449d28d0dbde970beb9ccd6449f1e5b4d8e35074aab8cc15d069514ea2137b8"
+  },
+  "changed_paths": [
+    "tests/dwg_local_roundtrip_tests.cpp"
+  ],
+  "candidate": {
+    "suffix": "Test-only correction and comment. The input framing, full expected output bytes and remaining assertions stay in the test.",
+    "compiler": "AppleClang 21.0.0.21000334",
+    "configure": "cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O0 -DNDEBUG' -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "build_targets": [
+      "libdxfrw_dwg_local_roundtrip",
+      "libdxfrw_acis_sat_allocation_tests",
+      "libdxfrw_dxf_fixture_tests",
+      "libdxfrw_modeler_dxf_allocation_tests",
+      "libdxfrw_hardening_tests"
+    ],
+    "ctest": "ctest --test-dir build -V -j 3 -R '^(acis_sab21200_sat_v1_token_controls|acis_sat_allocation_rollback_retry|dwg_sat_v1_bounded_extraction|dwg_ac1024_acis700_sat_dxf_roundtrip|dwg2dxf_modeler_sat_token_transaction|libdxfrw_dxf_modeler_sat_token_chunks)$'",
+    "passed": 6,
+    "failed": 0,
+    "elapsed_seconds": 0.22,
+    "test_log": {
+      "path": "/private/tmp/libdxfrw-c02-sab-controls.ZgBMu7/test.log",
+      "sha256": "ac5661fb58a40d59c98784e0d973e7bf83d9c1cecda1f816cb11e6049921739f"
+    }
+  },
+  "limits": "Generated SAB token, serializer and DXF/DWG carrier controls. No external producer coverage or geometry claim."
+}

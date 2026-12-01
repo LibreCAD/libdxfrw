@@ -538,6 +538,7 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
     writer.setHandleRemap({{0xA1u, 0xB1u}});
     Lines adapter(writer);
     unsigned mode = 0;
+    bool mismatchedViewSeen = false;
     if (!writer.setDxfEntitySectionsWriteInspector([&](const auto& view, std::string_view section) {
         std::vector<dxfRW::DxfEntityMaterialReference> expected;
         if (section == "ENTITIES") {
@@ -570,13 +571,25 @@ bool runMaterialReferences(const std::filesystem::path& path, DRW::Version versi
                 altered.bytes = changed;
                 return writer.inspectDxfEntityMaterialReferences(altered, expected);
             }
+            if (mode == 6) {
+                mismatchedViewSeen = true;
+                auto altered = view;
+                altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                    ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
+                    : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
+                return writer.inspectDxfEntityMaterialReferences(altered, expected);
+            }
         } else if (section != "BLOCKS") return false;
         return writer.inspectDxfEntityMaterialReferences(view, expected);
     })) return false;
     if (!writer.write(&adapter, version, binary)) return false;
-    for (mode = 1; mode <= 5; ++mode) {
+    for (mode = 1; mode <= 6; ++mode) {
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
-        if (writer.write(&adapter, version, binary) || read(path) != "sentinel") return false;
+        if (writer.write(&adapter, version, binary) || read(path) != "sentinel" ||
+            (mode == 6 && !mismatchedViewSeen)) {
+            std::cerr << "staged entity material refusal failed, mode=" << mode << '\n';
+            return false;
+        }
     }
     mode = 0;
     if (!writer.write(&adapter, version, binary)) return false;

@@ -28,7 +28,6 @@
 #include <set>
 #include <sstream>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -2427,25 +2426,28 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
 
     std::string text;
     std::size_t column = 0u;
-    const auto appendRaw = [&text, &column](std::string_view value,
-                                            bool wrap) {
+    const auto appendRaw = [&text, &column](const char* bytes,
+                                            std::size_t size, bool wrap) {
         std::size_t offset = 0u;
-        while (offset < value.size()) {
-            if (wrap && column != 0u && column + value.size() - offset > 255u) {
+        while (offset < size) {
+            if (wrap && column != 0u && column + size - offset > 255u) {
                 text.push_back('\n');
                 column = 0u;
             }
-            const std::size_t available = wrap && value.size() - offset > 255u
-                ? 255u : value.size() - offset;
-            text.append(value.data() + offset, available);
+            const std::size_t available = wrap && size - offset > 255u
+                ? 255u : size - offset;
+            text.append(bytes + offset, available);
             offset += available;
             column += available;
-            if (offset < value.size()) {
+            if (offset < size) {
                 text.push_back('\n');
                 column = 0u;
             }
         }
         return true;
+    };
+    const auto appendToken = [&appendRaw](const std::string& value) {
+        return appendRaw(value.data(), value.size(), true);
     };
     const auto appendLineEnd = [&text, &column]() {
         text.push_back('\n');
@@ -2461,18 +2463,18 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
         result = stream.str();
         return !result.empty();
     };
-    const auto appendInteger = [&appendRaw](std::int64_t value,
+    const auto appendInteger = [&appendToken](std::int64_t value,
                                             bool pointer) {
         std::string token = pointer ? "$" : "";
         token += std::to_string(value);
         token.push_back(' ');
-        return appendRaw(token, true);
+        return appendToken(token);
     };
-    const auto appendDouble = [&formatDouble, &appendRaw](double value) {
+    const auto appendDouble = [&formatDouble, &appendToken](double value) {
         std::string token;
         if (!formatDouble(value, token)) return false;
         token.push_back(' ');
-        return appendRaw(token, true);
+        return appendToken(token);
     };
 
     if (!appendInteger(satVersion, false)
@@ -2486,9 +2488,9 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
     const auto appendHeaderString = [&appendRaw, &sab](const std::string& value) {
         const std::string length = (sab.header.version == 700 ? "@" : "")
             + std::to_string(value.size());
-        return appendRaw(length, false)
-            && appendRaw(" ", false) && appendRaw(value, false)
-            && appendRaw(" ", false);
+        return appendRaw(length.data(), length.size(), false)
+            && appendRaw(" ", 1u, false) && appendRaw(value.data(), value.size(), false)
+            && appendRaw(" ", 1u, false);
     };
     if (!appendHeaderString(sab.header.productId)
         || !appendHeaderString(sab.header.acisVersion)
@@ -2604,29 +2606,29 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
             case DRW_SabTag::Short:
                 rendered = std::to_string(token.ival);
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::Pointer:
                 rendered = "$" + std::to_string(token.ival) + " ";
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::Int:
                 if (sab.header.version != 700)
                     rendered.push_back('$');
                 rendered += std::to_string(token.ival);
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::Enum:
                 rendered.push_back('$');
                 rendered += std::to_string(token.ival);
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::Unknown0x17:
                 if (sab.header.version == 21200) {
                     rendered = "$" + std::to_string(token.ival) + " ";
-                    if (!appendRaw(rendered, true)) return false;
+                    if (!appendToken(rendered)) return false;
                 } else if (!appendDouble(token.dval)) {
                     return false;
                 }
@@ -2642,7 +2644,7 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
                 rendered.push_back(' ');
                 rendered += token.sval;
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::Str2:
             case DRW_SabTag::Str3:
@@ -2650,7 +2652,7 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
             case DRW_SabTag::EntityType:
                 rendered = token.sval;
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             case DRW_SabTag::BoolTrue:
             case DRW_SabTag::BoolFalse: {
@@ -2658,14 +2660,14 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
                 if (!booleanWord(record.type, value, booleanOrdinal, rendered))
                     return false;
                 rendered.push_back(' ');
-                if (!appendRaw(rendered, true)) return false;
+                if (!appendToken(rendered)) return false;
                 break;
             }
             case DRW_SabTag::SubtypeStart:
-                if (!appendRaw("{ ", true)) return false;
+                if (!appendRaw("{ ", 2u, true)) return false;
                 break;
             case DRW_SabTag::SubtypeEnd:
-                if (!appendRaw("} ", true)) return false;
+                if (!appendRaw("} ", 2u, true)) return false;
                 break;
             case DRW_SabTag::LocationVec:
             case DRW_SabTag::DirectionVec:
@@ -2678,7 +2680,7 @@ static bool convertSabToSatV1Impl(const std::uint8_t* data, std::size_t length,
             }
         }
         if (!terminal) {
-            if (!appendRaw("#", false)) return false;
+            if (!appendRaw("#", 1u, false)) return false;
             appendLineEnd();
         }
     }

@@ -33947,7 +33947,7 @@ void testMaterialColorLexemes(TestContext& t, bool strict = false) {
     const auto output = directory / "output.dxf";
     const auto replay = directory / "replay.dxf";
     unsigned positives = 0u, replays = 0u, importRefusals = 0u, retries = 0u;
-    unsigned outputRefusals = 0u, outputRetries = 0u;
+    unsigned outputRefusals = 0u, outputRetries = 0u, strictReplayRefusals = 0u;
     for (const auto version : {DRW::AC1027, DRW::AC1032}) {
         const std::string revision = version == DRW::AC1027 ? "AC1027" : "AC1032";
         for (const int code : {90, 91, 92}) {
@@ -33979,13 +33979,50 @@ void testMaterialColorLexemes(TestContext& t, bool strict = false) {
                         continue;
                     ++positives;
                     const auto first = bytes(output);
-                    const bool reexported = reexporter.fileExport(replay.string(), version, !binary, &readback, false, strict);
-                    t.expect(reexported && rereader.fileImport(replay.string(), &second, false)
-                                 && captureMatches(second, code, value.bits, nullptr)
-                                 && bytes(output) == first && bytes(source) == original
-                                 && captureMatches(data, code, value.bits, &value.spelling),
-                             "actual imported MATERIAL opposite-encoding reexport preserves color and source state");
-                    ++replays;
+                    if (strict) {
+                        // The standalone writer adds a default plot graph. This
+                        // one-material drawing is outside the strict replay profile.
+                        std::uint32_t plotTarget = 0u;
+                        bool plotPresent = false;
+                        t.expect(readback.layers.size() == 1u
+                                     && readback.layers.front().getDxfPlotStyleHandle(plotTarget, plotPresent)
+                                     && plotPresent && plotTarget != 0u
+                                     && readback.dictionaryWithDefaults.size() == 1u
+                                     && readback.dictionaryWithDefaults.front().m_defaultEntryHandle == plotTarget
+                                     && readback.rawPlaceholders.size() == 1u
+                                     && readback.rawPlaceholders.front().handle == plotTarget,
+                                 "MATERIAL projection includes the generated default plot graph");
+                        const std::string sentinel = "MATERIAL_PLOT_REPLAY_DESTINATION\n";
+                        {
+                            std::ofstream stream(replay, std::ios::binary);
+                            t.expect(static_cast<bool>(stream << sentinel), "strict MATERIAL replay sentinel is written");
+                        }
+                        std::ostringstream diagnostics;
+                        bool strictReplay = false;
+                        {
+                            struct Redirect {
+                                std::streambuf* old;
+                                ~Redirect() { std::cerr.rdbuf(old); }
+                            } redirect{std::cerr.rdbuf(diagnostics.rdbuf())};
+                            strictReplay = reexporter.fileExport(replay.string(), version, !binary, &readback, false, true);
+                        }
+                        const bool refused = !strictReplay && bytes(replay) == sentinel
+                            && bytes(output) == first && bytes(source) == original
+                            && captureMatches(readback, code, value.bits, binary ? nullptr : &value.spelling)
+                            && diagnostics.str().find("DXF export preflight failed: LAYER plot-style carrier capture incomplete, unsupported, or over budget")
+                                != std::string::npos;
+                        t.expect(refused, "strict MATERIAL replay refuses an unqualified plot graph and preserves both files");
+                        if (refused)
+                            ++strictReplayRefusals;
+                    }
+                    const bool reexported = reexporter.fileExport(replay.string(), version, !binary, &readback, false);
+                    const bool roundtripped = reexported && rereader.fileImport(replay.string(), &second, false)
+                        && captureMatches(second, code, value.bits, nullptr)
+                        && bytes(output) == first && bytes(source) == original
+                        && captureMatches(data, code, value.bits, &value.spelling);
+                    t.expect(roundtripped, "actual imported MATERIAL compatible opposite-encoding replay preserves color and source state");
+                    if (roundtripped)
+                        ++replays;
                 }
             }
             for (const auto& spelling : invalid) {
@@ -34100,12 +34137,14 @@ void testMaterialColorLexemes(TestContext& t, bool strict = false) {
                  && !dx_raster_output::integer("-1", handle, 16),
              "independent observer does not permit decimal sign syntax on hex handles");
     t.expect(positives == 108u && replays == 108u && importRefusals == 72u && retries == 72u
-                 && outputRefusals == 96u && outputRetries == 96u,
+                 && outputRefusals == 96u && outputRetries == 96u
+                 && strictReplayRefusals == (strict ? 108u : 0u),
              "all MATERIAL spelling/revision/encoding/refusal/retry cells execute");
     std::cout << "MATERIAL color controls: " << positives << " projections/"
               << replays << " reexports/" << importRefusals << " import refusals/"
               << retries << " corrected import retries/" << outputRefusals
-              << " output refusals/" << outputRetries << " corrected output readbacks\n";
+              << " output refusals/" << outputRetries << " corrected output readbacks/"
+              << strictReplayRefusals << " strict plot-graph replay refusals\n";
 }
 
 namespace materialConsumerControls {

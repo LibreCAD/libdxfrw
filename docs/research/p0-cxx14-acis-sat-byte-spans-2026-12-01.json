@@ -1,0 +1,88 @@
+{
+  "base_commit": "c18f2773114c0ef1c2a97d53dc59252f79757548",
+  "isolation": "Production baseline and candidate built from matching exact git archives with a one-file production patch in scratch.",
+  "scope": "The private SAT serializer passes borrowed string bytes and explicit size using C++14-compatible types.",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/acis-sat-byte-spans.patch",
+    "sha256": "88f37b0abee846c8b070e0a59faa3df4ecb9b09a444b134c14d917bd7eb80b96"
+  },
+  "changed_paths": [
+    "src/drw_acis.cpp"
+  ],
+  "base_sha256": "42b0e48ea5a2e44f29671c0b05100942a0562778350e959c7e6cfac3bca5090a",
+  "candidate_sha256": "9af52597c25895dc75eea229630c9aa34d7a80d5deed311ba5ad88fc7bb71b33",
+  "behavior": {
+    "bytes": "String spans still use data() and size(), retaining embedded NULs. Fixed literal lengths equal the length previously derived by string_view. No intermediate string is created.",
+    "framing": "The append loop preserves its byte limits, wrap decisions, offsets, columns, header ordering and line breaks.",
+    "failure": "The same parser, token dispatch, allocations and complete-output swap are used. No caller output is published on false or exception.",
+    "symbols": "The old and new AppleClang shared libraries expose identical sets of 10,545 global defined symbols."
+  },
+  "strict_cxx14": {
+    "compiler": "Homebrew GCC 16.2.0",
+    "command": "/opt/homebrew/bin/g++-16 -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Icxx14-projection -c cxx14-projection/drw_acis.cpp -o candidate-gcc-cxx14.o",
+    "projection": "Compile the exact candidate translation unit and its exact drw_acis.h using a scratch drw_base.h that extracts the only two referenced public declarations, the unchanged DRW::Version enum and DRW_Coord class. This isolates this private code from unrelated public C++17 declarations.",
+    "baseline": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/gcc-cxx14-baseline.log",
+      "sha256": "f3ecf8e7e7e7113d9f0f9a34a8c4b38eb3d7aff44c80cf89d04bfc366fce1ada"
+    },
+    "candidate": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/gcc-cxx14-candidate.log",
+      "sha256": "d3e2097de34c3d5976a36ee6277e325f891bdbbc580e98246f03a733bf7d7ae6"
+    },
+    "executed": "Complete SAB 21200 token/torus control with independently corrected expected SAT count. No UBSan findings. Apple libc++ also exposes string_view as an extension in its C++14 mode, so GCC/libstdc++ supplies the discriminating compile."
+  },
+  "differential": {
+    "source": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/compare.cpp",
+      "sha256": "8af100f8e92034880abdce6a94dda1cc0a42e02f55c96a3c6a309843ffc912a0"
+    },
+    "result": "The actual baseline and candidate C++17 shared libraries and separately compiled production C++14 projection produced byte-identical complete records of result status and output.",
+    "generated_cases": 4320,
+    "accepted": 1350,
+    "preserved_output_sentinel_on_refusal": 2970,
+    "retained_embedded_nuls": 870,
+    "matrix": "ACIS versions 700, 21200 and 21500 by eight target versions including UNKNOWNV, thirty string lengths up to 1,024, valid and invalid record counts and endings, embedded NUL and NaN controls. Includes 255-byte wrapping edges and nonempty preexisting output on all calls.",
+    "result_sha256": "e2826f6f8becb7d5d2d89d8e765752b544faf582a1b6a76a14ad216f33eb9f40",
+    "baseline_summary": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/old-diff.log",
+      "sha256": "c3e7ba68e25bd550314588b4fc025ae139bca5fa6188068955014dd6577e96f4"
+    },
+    "candidate_summary": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/candidate-diff.log",
+      "sha256": "c3e7ba68e25bd550314588b4fc025ae139bca5fa6188068955014dd6577e96f4"
+    },
+    "cxx14_summary": {
+      "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/cxx14-diff.log",
+      "sha256": "c3e7ba68e25bd550314588b4fc025ae139bca5fa6188068955014dd6577e96f4"
+    }
+  },
+  "ctest": {
+    "compiler": "AppleClang 21.0.0.21000334",
+    "configure": "cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O0 -DNDEBUG' -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "build": "cmake --build build --parallel 4 --target libdxfrw_dwg_local_roundtrip libdxfrw_acis_sat_allocation_tests libdxfrw_modeler_dxf_allocation_tests libdxfrw_hardening_tests",
+    "tests": [
+      "acis_sab21200_sat_v1_token_controls",
+      "acis_sat_allocation_rollback_retry",
+      "dwg_sat_v1_bounded_extraction",
+      "dwg_ac1024_acis700_sat_dxf_roundtrip",
+      "dwg2dxf_modeler_sat_token_transaction",
+      "libdxfrw_dxf_modeler_sat_token_chunks"
+    ],
+    "production_patch_only": {
+      "passed": 5,
+      "log": {
+        "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/test.log",
+        "sha256": "3f7ddf09679d508d10be9dcbb76c19f640c56d383c2d94cdce2293482fca6ef7"
+      }
+    },
+    "with_separate_sab_count_expectation_patch": {
+      "passed": 6,
+      "log": {
+        "path": "/private/tmp/libdxfrw-c02-acis-sat-byte-spans.lD5CLP/combined-test.log",
+        "sha256": "a9f8e59b1753623147cec3addc0d458b8c863e1ebffc8e508356c019066ce6a7"
+      }
+    },
+    "allocation_rollback_retry_points_sat_writer": 11
+  },
+  "limits": "No full-library or installed-header C++14 claim. No change to the supported SAB profile or native geometry coverage."
+}

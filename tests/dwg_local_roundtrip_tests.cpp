@@ -20391,8 +20391,10 @@ bool runAcisSab21200SatV1Controls() {
     std::vector<std::uint8_t> sat;
     if (!drw_convertSabToSatV1(sab.data(), sab.size(), DRW::AC1021, sat))
         return false;
+    // The source uses a zero count with an explicit terminal marker. The
+    // SAT count covers the single body record.
     const std::string expected =
-        "21200 0 1 0 \n"
+        "21200 1 1 0 \n"
         "1 P 1 A 1 D \n"
         "1 0.10000000000000001 0.01 \n"
         "body -1 4660 1.5 3 xyz ab cde $-7 I F { } #\n"

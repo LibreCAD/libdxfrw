@@ -489,10 +489,13 @@ int main(){
  }
  // A selected graph with three raw-only materials and colliding source
  // handles. This verifies emitted references, not general graph admission.
+ for(const auto profile:{dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                         dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
  for(bool binary:{false,true}){
   const auto input=dir/(binary?"graph-source-binary.dxf":"graph-source-ascii.dxf");
   const auto output=dir/(binary?"graph-output-binary.dxf":"graph-output-ascii.dxf");
   dxfRW writer(output.string().c_str());MaterialGraphWriter graph(writer);
+  writer.setDxfCompatibilityProfile(profile);
   if(writer.dxfWriteDefaultPlotStylePlaceholderHandle()!=0u)return 110;
   const dxfRW::DxfHeaderWriteView inactive{"",DRW::AC1024,binary,"UTF-8",dxfRW::DxfCompatibilityProfile::StandaloneSafe};
   if(writer.inspectDxfHeaderMaterialReference(inactive,false,0u))return 102;
@@ -510,6 +513,18 @@ int main(){
   graph.dict.m_entries={{"ByBlock",0x1F},{"ByLayer",0x20},{"Global",0x21}};
   writer.setHandleRemap({{0xA,0xC},{0xE,0xF010},{0x1F,0xF011},{0x20,0xF012},{0x21,0xF013}});
   writer.setRootDictEntries({{"ACAD_MATERIAL","F010"}});
+  enum class GraphView { Complete, Header, LayerMaterial, LayerPlot, Dictionary, Objects };
+  GraphView wrongView=GraphView::Complete;
+  bool wrongViewSeen=false;
+  const auto viewFor=[&](auto view,GraphView stage) {
+   if(wrongView==stage){
+    wrongViewSeen=true;
+    view.compatibilityProfile=profile==dxfRW::DxfCompatibilityProfile::StandaloneSafe
+        ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
+        : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
+   }
+   return view;
+  };
   std::uint32_t headerSource=0x20;bool headerPresent=true,headerSeen=false;
   if(!writer.setDxfHeaderWriteInspector([&](const auto& view){
    headerSeen=true;std::string changed(view.bytes);const auto at=changed.find("$CMATERIAL");
@@ -517,7 +532,7 @@ int main(){
     changed[at+1u]='c';auto bad=view;bad.bytes=changed;
     if(writer.inspectDxfHeaderMaterialReference(bad,headerPresent,headerSource))return false;
    }
-   return writer.inspectDxfHeaderMaterialReference(view,headerPresent,headerSource);
+   return writer.inspectDxfHeaderMaterialReference(viewFor(view,GraphView::Header),headerPresent,headerSource);
   }))return 96;
   std::vector<dxfRW::DxfLayerMaterialReference> layerReferences{{"RAWTEST",0x90,0x21,true}};
   bool wrongPlotTarget=false;
@@ -532,8 +547,8 @@ int main(){
    changed[valueAt]=changed[valueAt]=='1'?'2':'1';
    auto bad=view;bad.bytes=changed;
    return !writer.inspectDxfLayerPlotStyleReferences(bad,target)
-       && writer.inspectDxfLayerPlotStyleReferences(view,wrongPlotTarget?target+1u:target)
-       && writer.inspectDxfLayerMaterialReferences(view,layerReferences);
+       && writer.inspectDxfLayerPlotStyleReferences(viewFor(view,GraphView::LayerPlot),wrongPlotTarget?target+1u:target)
+       && writer.inspectDxfLayerMaterialReferences(viewFor(view,GraphView::LayerMaterial),layerReferences);
   }))return 87;
   std::vector<const DRW_RawDxfObject*> selected;
   for(const auto& raw:graph.raw)selected.push_back(&raw);
@@ -554,9 +569,9 @@ int main(){
    };
    const bool ownerRejected=rejectsEdit(binary?std::string("\x4a\x01" "0\0",4):"330\n0\n",binary?2u:4u);
    const bool selfRejected=rejectsEdit(binary?std::string("\x05\x00" "C\0",4):"  5\nC\n",binary?2u:4u);
-   const bool root=writer.inspectDxfRootDictionaryEntry(view,"ACAD_MATERIAL",rootTarget,rootRole);
-   const bool materials=writer.inspectDxfRawMaterialRecords(view,selected);
-   if(rootTarget==0xEu&&rootRole==350&&(!root||altered||!materials||!ownerRejected||!selfRejected)){
+   const bool root=writer.inspectDxfRootDictionaryEntry(viewFor(view,GraphView::Dictionary),"ACAD_MATERIAL",rootTarget,rootRole);
+   const bool materials=writer.inspectDxfRawMaterialRecords(viewFor(view,GraphView::Objects),selected);
+   if(rootTarget==0xEu&&rootRole==350&&wrongView==GraphView::Complete&&(!root||altered||!materials||!ownerRejected||!selfRejected)){
     std::cerr<<"root inspection: binary="<<binary<<" root="<<root<<" altered="<<altered
              <<" owner="<<ownerRejected<<" self="<<selfRejected<<" materials="<<materials<<'\n';
    }
@@ -568,7 +583,20 @@ int main(){
   if(writer.write(&graph,DRW::AC1024,binary)||bytes(output)!="sentinel")return 112;
   wrongPlotTarget=false;
   if(!writer.write(&graph,DRW::AC1024,binary))return 113;
+  for(const auto stage:{GraphView::Header,GraphView::LayerMaterial,GraphView::LayerPlot,GraphView::Dictionary,GraphView::Objects}){
+   {std::ofstream f(output);f<<"sentinel";}
+   wrongView=stage;
+   wrongViewSeen=false;
+   if(writer.write(&graph,DRW::AC1024,binary)||!wrongViewSeen||bytes(output)!="sentinel"){
+    std::cerr<<"staged material graph refusal failed, stage="<<static_cast<int>(stage)
+             <<" binary="<<binary<<" profile="<<static_cast<int>(profile)<<'\n';
+    return 123;
+   }
+   wrongView=GraphView::Complete;
+   if(!writer.write(&graph,DRW::AC1024,binary))return 124;
+  }
   Reader check;dxfRW reread(output.string().c_str());
+  reread.setDxfCompatibilityProfile(profile);
   if(!reread.read(&check,false)||check.raw.size()!=3u||check.materials.size()!=3u
      ||check.currentMaterial!="F012")return 69;
   bool rootEdge=false;for(const auto& e:check.root.m_entries)

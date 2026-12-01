@@ -4748,12 +4748,20 @@ bool dxfRW::setDxfHeaderWriteInspector(DxfHeaderWriteInspector inspector) {
     return true;
 }
 
+static dxfRW::DxfCompatibilityProfile activeDxfSectionProfile(
+        const dxfWriter& activeWriter) noexcept {
+    return activeWriter.classifierProfile() == DxfClassifierProfile::StandaloneSafe
+        ? dxfRW::DxfCompatibilityProfile::StandaloneSafe
+        : dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy;
+}
+
 bool dxfRW::inspectDxfHeaderMaterialReference(
         const DxfHeaderWriteView& view, bool present,
         std::uint32_t sourceHandle) const noexcept {
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer
         || m_writeError || writer->hasWriteError() || view.version != version
         || view.version < DRW::AC1021 || view.binary != binFile
+        || view.compatibilityProfile != activeDxfSectionProfile(*writer)
         || (!present && sourceHandle != 0u))
         return false;
     try {
@@ -4778,6 +4786,7 @@ bool dxfRW::inspectDxfEntityMaterialReferences(
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer
         || m_writeError || writer->hasWriteError() || view.version != version
         || view.version < DRW::AC1021 || view.binary != binFile
+        || view.compatibilityProfile != activeDxfSectionProfile(*writer)
         || expected.size() > 4096u) return false;
     try {
         const auto profile = view.compatibilityProfile == DxfCompatibilityProfile::StandaloneSafe
@@ -5676,8 +5685,7 @@ bool dxfRW::inspectDxfWriteSection(const DxfObjectsWriteInspector& inspector,
                                   std::string_view bytes) {
     if (!inspector) return true;
     const std::string codePage = writer->getCodePage();
-    const auto profile = writer->classifierProfile() == DxfClassifierProfile::StandaloneSafe
-        ? DxfCompatibilityProfile::StandaloneSafe : DxfCompatibilityProfile::LibreCadMasterLegacy;
+    const auto profile = activeDxfSectionProfile(*writer);
     struct InspectionScope {
         bool& active;
         explicit InspectionScope(bool& value) : active(value) { active = true; }
@@ -5690,6 +5698,8 @@ bool dxfRW::inspectDxfWriteSection(const DxfObjectsWriteInspector& inspector,
 bool dxfRW::inspectDxfRawMaterialRecords(
         const DxfObjectsWriteView& view,
         const std::vector<const DRW_RawDxfObject*>& expected) const noexcept {
+    if (!writer || view.compatibilityProfile != activeDxfSectionProfile(*writer))
+        return false;
     for (const auto* raw : expected)
         if (!raw || raw->name != "MATERIAL") return false;
     return inspectDxfRawObjectRecords(view, expected);
@@ -5770,6 +5780,7 @@ bool dxfRW::inspectDxfRootDictionaryEntry(
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer
         || m_writeError || writer->hasWriteError() || view.version != version
         || view.version < DRW::AC1014 || view.binary != binFile
+        || view.compatibilityProfile != activeDxfSectionProfile(*writer)
         || name.empty() || name.size() > 1024u || !sourceTarget
         || (role != 350 && role != 360))
         return false;
@@ -6094,6 +6105,7 @@ bool dxfRW::inspectDxfLayerMaterialReferences(
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer
         || m_writeError || writer->hasWriteError() || view.version != version
         || view.version < DRW::AC1021 || view.binary != binFile
+        || view.compatibilityProfile != activeDxfSectionProfile(*writer)
         || expected.size() > 4096u)
         return false;
     try {
@@ -6160,6 +6172,7 @@ bool dxfRW::inspectDxfLayerPlotStyleReferences(
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer ||
         m_writeError || writer->hasWriteError() || view.version != version ||
         view.version <= DRW::AC1014 || view.binary != binFile ||
+        view.compatibilityProfile != activeDxfSectionProfile(*writer) ||
         target == 0u || target == DRW::NoHandle)
         return false;
     try {

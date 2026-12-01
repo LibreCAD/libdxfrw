@@ -19,7 +19,7 @@
     "codec": {
       "remaining": [
         "C0.1.remaining",
-        "C0.2.remaining-after-signed-decimal",
+        "C0.2.remaining-after-acis-byte-spans",
         "C0.3",
         "C0.4",
         "C0.5",
@@ -27,7 +27,7 @@
         "C0.7.remaining-after-ac1018-group",
         "C1.1.remaining",
         "C1.2.remaining-after-layer-target",
-        "C3.1",
+        "C3.1.remaining-after-material-profile",
         "P4-B.1",
         "P4-B.2",
         "P4-B.3",
@@ -75,6 +75,20 @@
         "P6-F.3"
       ],
       "completed": [
+        {
+          "id": "C0.2.acis-sat-byte-spans",
+          "scope": "Replace the private SAT serializer string-view borrow with explicit byte spans while preserving wrapped, embedded-NUL and refusal behavior.",
+          "evidence": [
+            "docs/research/p0-cxx14-acis-sat-byte-spans-2026-12-01.json"
+          ]
+        },
+        {
+          "id": "C3.1.staged-material-profile",
+          "scope": "Bind staged HEADER, entity, layer, dictionary and MATERIAL graph inspections to the active writer compatibility profile.",
+          "evidence": [
+            "docs/research/p0-c3-staged-material-profile-2026-12-01.json"
+          ]
+        },
         {
           "id": "C1.2.entity-layer-target",
           "scope": "Validate explicit representable entity LAYER targets against emitted LAYER records and refuse invalid or wide references with corrected retry.",
@@ -495,6 +509,20 @@
       "replacementRemaining": "C1.2.remaining-after-layer-target",
       "replacementCompleted": "C1.2.entity-layer-target",
       "reason": "Typed entity layer target validation is complete; physical census, raw relocation and broader graph proof remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C3.1",
+      "replacementRemaining": "C3.1.remaining-after-material-profile",
+      "replacementCompleted": "C3.1.staged-material-profile",
+      "reason": "Staged material profile binding is complete; the combined source-bound graph and native qualification remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C0.2.remaining-after-signed-decimal",
+      "replacementRemaining": "C0.2.remaining-after-acis-byte-spans",
+      "replacementCompleted": "C0.2.acis-sat-byte-spans",
+      "reason": "The private SAT byte-span slice is complete; public headers, the full library and ABI qualification remain open."
     }
   ]
 }
