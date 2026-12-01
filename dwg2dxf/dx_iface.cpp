@@ -65,6 +65,7 @@
 #include "dx_mline_dictionary_source_live.h"
 #include "dx_sunstudy_dxf_profile.h"
 #include "dx_mline_layer_source_live.h"
+#include "intern/dwg_ac1024_oda_line_source.h"
 #include "dx_mline_ltype_source_live.h"
 #include "dx_legacy_blockref_source_relation.h"
 #include "dx_layout_associations.h"
@@ -29247,6 +29248,96 @@ void dx_iface::addDwgAc1024LayerSource(
     }
 }
 
+bool dx_iface::wantsDwgAc1024PlanarSource() const {
+    return m_ac1024LineLayerObservationEnabled;
+}
+
+bool dx_iface::selectDwgAc1024PlanarSource(
+        DRW_DwgAc1024PlanarSource::Kind kind, std::uint32_t handle) const {
+    if (!m_ac1024LineLayerObservationEnabled
+        || kind != DRW_DwgAc1024PlanarSource::Kind::Line || !handle)
+        return false;
+    if (!m_ac1024LineLayerSelection) m_ac1024LineLayerSelection = handle;
+    return handle == m_ac1024LineLayerSelection;
+}
+
+void dx_iface::addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source) {
+    auto& proof = m_ac1024LineLayerObservation;
+    if (!cData || typeid(*this) != typeid(dx_iface)
+        || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+        || cData->m_classEvidenceOwner != this
+        || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
+        || cData->m_classEvidenceGeneration != cData->importGeneration
+        || proof.owner != cData || proof.generation != cData->importGeneration
+        || proof.attempt != m_classEvidenceReadAttempt || ++proof.sources != 1u
+        || proof.publications != 1u || !source.line) {
+        proof.matched = false; proof.failed = true;
+        return;
+    }
+    proof.layer = source.line->dwgLayerHandle();
+    proof.matched = dwg_ac1024_oda_line_source::matches(source, proof.publication, proof.layer);
+}
+
+std::uint32_t dx_iface::dwgLineLayerControl(std::uint32_t line,
+                                            std::uint32_t layer) const noexcept {
+    const auto& proof = m_ac1024LineLayerObservation;
+    if (!cData || typeid(*this) != typeid(dx_iface)
+        || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+        || cData->m_classEvidenceOwner != this || proof.owner != cData
+        || proof.attempt != m_classEvidenceReadAttempt || proof.failed
+        || !proof.matched || proof.sources != 1u || proof.publications != 1u
+        || proof.selectedLine != line || proof.layer != layer || !layer
+        || !cData->m_dwgLayerControlPublicationSeen
+        || !cData->m_ac1024NoExtensionLayerControlSource) return 0u;
+    unsigned count = 0u;
+    for (const auto& item : cData->layers) {
+        if (item.handle == layer) {
+            if (++count != 1u || item.parentHandle != cData->m_dwgLayerControlPublication.m_handle)
+                return 0u;
+        }
+    }
+    return count == 1u ? cData->m_dwgLayerControlPublication.m_handle : 0u;
+}
+
+void dx_iface::verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) noexcept {
+    auto& proof = m_ac1024LineLayerObservation;
+    if (!cData || typeid(*this) != typeid(dx_iface)
+        || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+        || cData->m_classEvidenceOwner != this || proof.owner != cData
+        || proof.attempt != m_classEvidenceReadAttempt || proof.failed
+        || !proof.matched || proof.readToken || cData->m_ac1024LineLayerReadToken
+        || !ticket.read() || !cData->m_ac1024NoExtensionLayerControlSource) {
+        proof.failed = true; return;
+    }
+    const auto source = cData->m_ac1024LayerSources.find(proof.layer);
+    if (source == cData->m_ac1024LayerSources.end()) { proof.failed = true; return; }
+    const auto& publication = proof.publication;
+    const auto& layer = source->second;
+    const auto& control = *cData->m_ac1024NoExtensionLayerControlSource;
+    const auto matches = [](const DRW_DwgFrameCoverageEntry& entry,
+                            std::uint32_t handle, std::uint32_t offset,
+                            std::uint64_t ordinal, DRW_DwgFrameOffsetSpace space) {
+        return entry.m_handle == handle && entry.m_sourceOffset == offset
+            && entry.m_sourceMapOrdinal == ordinal && entry.m_sourceOffsetSpace == space
+            && entry.m_disposition == DRW_DwgFrameDisposition::Published
+            && entry.m_publicationCount == 1u;
+    };
+    if (!matches(ticket.line(), publication.m_handle, publication.m_sourceOffset,
+                 publication.m_sourceMapOrdinal, publication.m_sourceOffsetSpace)
+        || !matches(ticket.layer(), layer.m_raw.m_handle, layer.m_sourceOffset,
+                    layer.m_sourceMapOrdinal, layer.m_sourceOffsetSpace)
+        || !matches(ticket.control(), control.m_raw.m_handle, control.m_sourceOffset,
+                    control.m_sourceMapOrdinal, control.m_sourceOffsetSpace)) {
+        proof.failed = true; return;
+    }
+    proof.readToken = ticket.read();
+    cData->m_ac1024LineLayerReadToken = proof.readToken;
+}
+
+void dx_iface::endDwgAc1024PlanarSource(bool complete) {
+    m_ac1024LineLayerObservation.completed = complete;
+}
+
 void dx_iface::addDwgAc1024LayerControlSource(
         const DRW_DwgAc1024LayerControlSource& source) noexcept {
     if (cData != nullptr && source.m_raw.m_xDictHandle == 0u) {
@@ -29584,6 +29675,23 @@ bool dx_iface::hasCurrentDwgLayerControlSourceProof(
 void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
     if (cData == nullptr || !cData->dwgReadOutcome.attempted)
         return;
+    if (m_ac1024LineLayerSelection != 0u && data.m_handle == m_ac1024LineLayerSelection) {
+        auto& proof = m_ac1024LineLayerObservation;
+        if (typeid(*this) != typeid(dx_iface)
+            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+            || cData->m_classEvidenceOwner != this
+            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
+            || cData->m_classEvidenceGeneration != cData->importGeneration
+            || ++proof.publications != 1u) {
+            proof.matched = false; proof.failed = true;
+        } else {
+            try {
+                proof.owner = cData; proof.generation = cData->importGeneration;
+                proof.attempt = m_classEvidenceReadAttempt;
+                proof.selectedLine = data.m_handle; proof.publication = data;
+            } catch (...) { proof.publications = 2u; proof.matched = false; proof.failed = true; }
+        }
+    }
     if (data.m_version == DRW::AC1012 || data.m_version == DRW::AC1014) {
         const bool bound = typeid(*this) == typeid(dx_iface)
             && m_classEvidenceReadData == cData && m_classEvidenceReadAttempt != 0u
@@ -64846,6 +64954,39 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
     }
 }
 
+bool dx_iface::hasAc1024LineLayerObservation(const dx_data& data) const noexcept {
+    const auto& observation = m_ac1024LineLayerObservation;
+    if (!m_ac1024LineLayerSelection || observation.owner != &data
+        || observation.generation != data.importGeneration
+        || observation.attempt != data.m_classEvidenceAttempt
+        || !observation.readToken || observation.readToken != data.m_ac1024LineLayerReadToken
+        || observation.selectedLine != m_ac1024LineLayerSelection
+        || observation.publications != 1u || observation.sources != 1u
+        || observation.failed || !observation.matched || !observation.completed
+        || !hasCompleteAc1024LayerSourceEvidence(data)
+        || data.m_dwgLayerControlCaptureFailed
+        || data.m_ac1024NoExtensionLayerControlCaptureFailed
+        || !data.m_dwgLayerControlPublicationSeen
+        || data.m_dwgLayerControlGeneration != data.importGeneration
+        || !data.m_ac1024NoExtensionLayerControlSource)
+        return false;
+    const auto& control = data.m_dwgLayerControlPublication;
+    if (!data.m_ac1024NoExtensionLayerControlSource
+            ->matchesAc1024LayerControlWithoutDictionaryFrame(control)
+        || control.m_controlHandles.size() != data.layers.size()
+        || std::count(control.m_controlHandles.begin(), control.m_controlHandles.end(),
+                      observation.layer) != 1)
+        return false;
+    unsigned matches = 0u;
+    for (const auto& layer : data.layers) {
+        if (layer.handle == observation.layer) {
+            if (++matches != 1u || layer.name != "0" || layer.parentHandle != control.m_handle)
+                return false;
+        }
+    }
+    return matches == 1u;
+}
+
 bool dx_iface::prepareDxfMLineLinetypes(std::size_t bytes) noexcept {
     m_dxfMLineLinetypes.clear();m_dxfMLineAppIds.clear();m_dxfMLineLayers.clear();
     m_dxfMLineLinetypesInspected=false;m_dxfMLineLinetypeCount=0u;m_dxfMLineLayerCount=0u;
@@ -82490,6 +82631,14 @@ bool validateNamedObjectRootForExport(const dx_data& data,
 
 bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
                           DRW::DxfCodePagePolicy codePagePolicy){
+    m_ac1024LineLayerObservation = {};
+    m_ac1024LineLayerSelection = 0u;
+    m_ac1024LineLayerObservationEnabled = debug;
+    if (fData) {
+        fData->m_ac1024LineLayerReadToken.reset();
+        fData->dwgReadOutcome.firstLineLayerSourceSelected = false;
+        fData->dwgReadOutcome.firstLineLayerSourceVerified = false;
+    }
     if (fData != nullptr) {
         fData->m_legacyBlockRecordSources.clear();
         fData->m_legacyBlockRecordSourceBytes = 0u;
@@ -83155,6 +83304,10 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
             // GROUP names have their final import value. The raw GROUP body
             // still compares its independent description, not that name.
             validateStandardDwgObjectPayloads(standardObjectRange);
+        }
+        if (debug && dwg.getVersion() == DRW::AC1024) {
+            fData->dwgReadOutcome.firstLineLayerSourceSelected = m_ac1024LineLayerSelection != 0u;
+            fData->dwgReadOutcome.firstLineLayerSourceVerified = hasAc1024LineLayerObservation(*fData);
         }
         finishAerialMaterialAppIdSource(
             success && dwg.getError() == DRW::BAD_NONE);

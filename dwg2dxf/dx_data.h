@@ -35,6 +35,7 @@
 #include "dx_rendering_roots.h"
 #include "intern/dwgobjectframe.h"
 #include "intern/dwg_xrecord_verified_source.h"
+#include "intern/dwg_verified_line_layer_source.h"
 
 #include <array>
 #include <atomic>
@@ -171,6 +172,10 @@ struct dx_dwgReadOutcome {
     std::size_t standardObjectOpaquePayloadsMatched{0};
     bool standardObjectPayloadValidationFailed{false};
     bool callbackCountsSaturated{false};
+    // Optional debug-only observation of the first selected AC1024 LINE.
+    // This is source-edge evidence, not an output or completeness claim.
+    bool firstLineLayerSourceSelected{false};
+    bool firstLineLayerSourceVerified{false};
 
     bool hasUnsupportedSourceCodePage() const noexcept {
         return sourceCodePageFieldPresent && !sourceCodePageRecognized
@@ -2716,6 +2721,7 @@ private:
     std::map<std::uint64_t, ClassEvidenceImport> m_classEvidenceImports;
     dx_class_evidence::Result m_classEvidenceFailure;
     std::uint64_t m_classEvidenceAttempt{0}, m_classEvidenceGeneration{0}, m_classEvidenceHighWater{0};
+    std::shared_ptr<const DwgVerifiedLineLayerRead> m_ac1024LineLayerReadToken;
     const void* m_classEvidenceOwner{nullptr};
     std::size_t m_classEvidenceBytes{0}, m_classEvidenceByteLimit{DRW::kMaxDwgClassSourceBytes};
     std::size_t m_classEvidenceCountLimit{1024u};

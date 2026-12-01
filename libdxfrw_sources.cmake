@@ -130,6 +130,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxfwholesource.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dxflayout.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_ac1024_oda_line_source.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_verified_line_layer_source.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_ac1024_planar_line_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_ac1024_space_block_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_wire_bits.h"

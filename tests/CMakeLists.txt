@@ -807,6 +807,39 @@ add_test(NAME libdxfrw_dwg_ac1024_layer_source_binding
         ${CMAKE_CURRENT_BINARY_DIR}/ac1024-layer-binding-scratch)
 set_tests_properties(libdxfrw_dwg_ac1024_layer_source_binding PROPERTIES
     LABELS "fast;dwg;layer;generated;source;transaction" TIMEOUT 30)
+
+# Optional locally authored ODA-converted source and checksum-valid mutants.
+# These inputs are not redistributed. This lane checks one source edge only.
+option(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL
+    "Enable selected AC1024 LINE/LAYER source-edge controls" OFF)
+set(LIBDXFRW_AC1024_LINE_LAYER_SOURCE "" CACHE FILEPATH "External AC1024 LINE source")
+set(LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT "" CACHE FILEPATH "External role mutant")
+set(LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT "" CACHE FILEPATH "External target mutant")
+if(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL)
+    libdxfrw_require_test_cli(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL)
+    foreach(_line_layer_input IN ITEMS LIBDXFRW_AC1024_LINE_LAYER_SOURCE
+            LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT)
+        if(NOT EXISTS "${${_line_layer_input}}")
+            message(FATAL_ERROR "Set ${_line_layer_input} to an existing AC1024 input")
+        endif()
+    endforeach()
+    add_test(NAME libdxfrw_dwg_ac1024_line_layer_reader_identity
+        COMMAND libdxfrw_dwg_ac1024_layer_binding_tests --native-bound-line
+            "${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}"
+            "${LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT}"
+            "${LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT}")
+    add_test(NAME dwg2dxf_ac1024_line_layer_debug_projection
+        COMMAND ${CMAKE_COMMAND}
+            -DDWG2DXF=$<TARGET_FILE:dwg2dxf>
+            -DSOURCE=${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}
+            -DROLE=${LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT}
+            -DTARGET=${LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT}
+            -DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/ac1024-line-layer-debug
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_ac1024_line_layer_debug.cmake)
+    set_tests_properties(libdxfrw_dwg_ac1024_line_layer_reader_identity
+        dwg2dxf_ac1024_line_layer_debug_projection PROPERTIES
+        LABELS "dwg;layer;source;external;transaction" TIMEOUT 60)
+endif()
 add_executable(libdxfrw_dwg_ac1024_plotstyle_graph_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_plotstyle_graph_tests.cpp
     ${_libdxfrw_test_adapter_source})

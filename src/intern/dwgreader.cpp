@@ -20,6 +20,7 @@
 #include "dwgobjectframe.h"
 #include "dwg_ac1024_ltype_control_wire.h"
 #include "dwg_xrecord_verified_source.h"
+#include "dwg_verified_line_layer_source.h"
 #include "dwg_table_model_ac1018_candidate.h"
 #include "dwgsafety.h"
 #include "proxygraphicdecoder.h"
@@ -14765,6 +14766,39 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
             item.source.offset, item.source.ordinal, item.source.offsetSpace,
             item.bodyBitSize, &item.body, item.line.get(), item.blockRecord.get()};
         sink->addDwgAc1024PlanarSource(source);
+        // Only a private consumer can request this reader-issued source-edge
+        // ticket. Look up all three frame identities in this finalized reader
+        // ledger; proposed handles alone never establish physical membership.
+        auto* verified = dynamic_cast<DwgVerifiedLineLayerSink*>(sink);
+        if (verified && item.kind == DRW_DwgAc1024PlanarSource::Kind::Line
+            && item.line) {
+          const auto layer = item.line->dwgLayerHandle();
+          const auto control = verified->dwgLineLayerControl(item.source.handle, layer);
+          const auto findPublished = [this](std::uint32_t handle)
+              -> const DRW_DwgFrameCoverageEntry* {
+            const auto found = m_dwgSourceFrameIndexes.find(handle);
+            if (!handle || found == m_dwgSourceFrameIndexes.end()
+                || found->second >= m_dwgSourceFrameLedger.size()) return nullptr;
+            const auto& row = m_dwgSourceFrameLedger[found->second];
+            return row.m_handle == handle
+                && row.m_disposition == DRW_DwgFrameDisposition::Published
+                && row.m_publicationCount == 1u ? &row : nullptr;
+          };
+          const auto* lineRow = findPublished(item.source.handle);
+          const auto* layerRow = findPublished(layer);
+          const auto* controlRow = findPublished(control);
+          if (lineRow && layerRow && controlRow && layer && control
+              && item.source.handle != layer && item.source.handle != control
+              && layer != control && lineRow->m_sourceOffset == item.source.offset
+              && lineRow->m_sourceMapOrdinal == item.source.ordinal
+              && lineRow->m_sourceOffsetSpace == item.source.offsetSpace) {
+            std::shared_ptr<const DwgVerifiedLineLayerRead> read(
+                new DwgVerifiedLineLayerRead);
+            const DwgVerifiedLineLayerTicket ticket(*lineRow, *layerRow, *controlRow,
+                                                    std::move(read));
+            verified->verifiedDwgLineLayer(ticket);
+          }
+        }
       }
     } catch (...) { complete = false; }
   }

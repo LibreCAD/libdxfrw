@@ -226,6 +226,14 @@ void reportCliConversionProjection(const dx_data& data,
     else
         std::cerr << (data.headerC.canWriteDxfRequiredVersions(targetVersion)
             ? "admitted" : "refused");
+    std::cerr << " sourceDwgFirstLineLayer=";
+    if (!isDwg || data.sourceVersion != DRW::AC1024)
+        std::cerr << "not-applicable";
+    else if (!data.dwgReadOutcome.firstLineLayerSourceSelected)
+        std::cerr << "not-selected";
+    else
+        std::cerr << (data.dwgReadOutcome.firstLineLayerSourceVerified
+            ? "verified" : "unverified");
     std::cerr << " sourceDwgSkippedCustomClassInstances=";
     if (isDwg)
         std::cerr << dwgObservations.skippedCustomClasses.instances;

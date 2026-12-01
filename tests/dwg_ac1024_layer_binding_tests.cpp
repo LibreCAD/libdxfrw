@@ -20,6 +20,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <new>
 #include <string>
 #include <stdexcept>
 #include <utility>
@@ -154,6 +155,52 @@ public:
 
 class DxIfaceStandardDwgCaptureTestAccess {
 public:
+    static bool lineLayer(const dx_iface& iface, const dx_data& data) {
+        return iface.hasAc1024LineLayerObservation(data);
+    }
+    static bool lineLayerMutations(dx_iface& iface, dx_data& data) {
+        if (!lineLayer(iface, data) || data.layers.size() != 2u
+            || !data.m_ac1024NoExtensionLayerControlSource) return false;
+        const auto token = data.m_ac1024LineLayerReadToken;
+        if (!token) return false;
+        data.m_ac1024LineLayerReadToken.reset();
+        if (lineLayer(iface, data)) return false;
+        data.m_ac1024LineLayerReadToken = token;
+        if (!lineLayer(iface, data)) return false;
+        auto layer = std::find_if(data.layers.begin(), data.layers.end(),
+            [](const DRW_Layer& item) { return item.name == "0"; });
+        if (layer == data.layers.end()) return false;
+        const auto name = layer->name;
+        layer->name = "wrong";
+        if (lineLayer(iface, data)) return false;
+        layer->name = name;
+        auto& control = data.m_dwgLayerControlPublication;
+        const auto handles = control.m_controlHandles;
+        if (handles.size() != 2u) return false;
+        control.m_controlHandles[0] = control.m_controlHandles[1];
+        if (lineLayer(iface, data)) return false;
+        control.m_controlHandles = handles;
+        auto& source = *data.m_ac1024NoExtensionLayerControlSource;
+        const auto start = source.m_raw.m_rawBytes.size() * 8u - source.m_raw.m_bodyBitSize;
+        const auto bit = start + 8u; // first member role after compact null owner
+        if (bit >= source.m_raw.m_rawBytes.size() * 8u) return false;
+        auto& byte = source.m_raw.m_rawBytes[bit / 8u];
+        const auto saved = byte;
+        byte ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        if (lineLayer(iface, data)) return false;
+        byte = saved;
+        const auto parent = layer->parentHandle;
+        layer->parentHandle++;
+        if (lineLayer(iface, data)) return false;
+        layer->parentHandle = parent;
+        ++iface.m_ac1024LineLayerObservation.sources;
+        if (lineLayer(iface, data)) return false;
+        --iface.m_ac1024LineLayerObservation.sources;
+        ++iface.m_ac1024LineLayerObservation.publications;
+        if (lineLayer(iface, data)) return false;
+        --iface.m_ac1024LineLayerObservation.publications;
+        return lineLayer(iface, data);
+    }
     static bool complete(const dx_iface& iface, const dx_data& data) {
         return iface.hasCompleteAc1024LayerSourceEvidence(data);
     }
@@ -1849,6 +1896,81 @@ static bool checkMechanicalCurrentMaterial(const std::array<const char*, 4>& sou
 }
 
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string(argv[1]) == "--native-bound-line") {
+        static_assert(!std::is_default_constructible<DwgVerifiedLineLayerRead>::value,
+                      "reader identity is not constructible by consumers");
+        static_assert(!std::is_copy_constructible<DwgVerifiedLineLayerRead>::value
+                      && !std::is_move_constructible<DwgVerifiedLineLayerRead>::value
+                      && !std::is_copy_assignable<DwgVerifiedLineLayerRead>::value
+                      && !std::is_move_assignable<DwgVerifiedLineLayerRead>::value,
+                      "reader identity cannot be replicated by consumers");
+        static_assert(!std::is_copy_constructible<DwgVerifiedLineLayerTicket>::value
+                      && !std::is_move_constructible<DwgVerifiedLineLayerTicket>::value,
+                      "reader ticket cannot escape by copy or move");
+        static_assert(!std::is_constructible<DwgVerifiedLineLayerTicket,
+                      DRW_DwgFrameCoverageEntry, DRW_DwgFrameCoverageEntry,
+                      DRW_DwgFrameCoverageEntry,
+                      std::shared_ptr<const DwgVerifiedLineLayerRead>>::value,
+                      "consumer cannot create a reader ticket");
+        dx_iface guardedAdapter;
+        dx_data guarded;
+        guarded.importGeneration = (std::numeric_limits<std::uint64_t>::max)();
+        guarded.dwgReadOutcome.firstLineLayerSourceSelected = true;
+        guarded.dwgReadOutcome.firstLineLayerSourceVerified = true;
+        if (guardedAdapter.fileImport(argv[2], &guarded, true)
+            || guarded.dwgReadOutcome.firstLineLayerSourceSelected
+            || guarded.dwgReadOutcome.firstLineLayerSourceVerified) return 1;
+        guarded.importGeneration = 0u;
+        if (!guardedAdapter.fileImport(argv[2], &guarded, true)
+            || !guarded.dwgReadOutcome.firstLineLayerSourceVerified) return 1;
+        dx_iface adapter;
+        dx_data original;
+        if (!adapter.fileImport(argv[2], &original, true)
+            || !original.dwgReadOutcome.firstLineLayerSourceSelected
+            || !original.dwgReadOutcome.firstLineLayerSourceVerified
+            || !DxIfaceStandardDwgCaptureTestAccess::lineLayerMutations(adapter, original)) return 1;
+        dx_iface quietAdapter;
+        dx_data quiet;
+        if (!quietAdapter.fileImport(argv[2], &quiet, false)
+            || quiet.dwgReadOutcome.firstLineLayerSourceSelected
+            || quiet.dwgReadOutcome.firstLineLayerSourceVerified) return 1;
+        for (int index = 3; index < 5; ++index) {
+            dx_data changed;
+            (void)adapter.fileImport(argv[index], &changed, true);
+            if (!changed.dwgReadOutcome.firstLineLayerSourceSelected
+                || changed.dwgReadOutcome.firstLineLayerSourceVerified
+                || DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, changed)
+                || DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, original)) return 1;
+            dx_data retry;
+            if (!adapter.fileImport(argv[2], &retry, true)
+                || !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, retry)) return 1;
+        }
+        dx_data beforeOpenFailure;
+        if (!adapter.fileImport(argv[2], &beforeOpenFailure, true)
+            || !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, beforeOpenFailure)) return 1;
+        dx_data badPath;
+        if (adapter.fileImport(std::string(argv[2]) + ".missing.dwg", &badPath, true)
+            || DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, beforeOpenFailure)) return 1;
+        dx_data afterOpenFailure;
+        if (!adapter.fileImport(argv[2], &afterOpenFailure, true)
+            || !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, afterOpenFailure)) return 1;
+        alignas(dx_data) unsigned char storage[sizeof(dx_data)];
+        auto* first = new (storage) dx_data;
+        if (!adapter.fileImport(argv[2], first, true)
+            || !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, *first)) {
+            first->~dx_data(); return 1;
+        }
+        first->~dx_data();
+        auto* second = new (storage) dx_data;
+        dx_iface other;
+        const bool safe = other.fileImport(argv[2], second, true)
+            && DxIfaceStandardDwgCaptureTestAccess::lineLayer(other, *second)
+            && !DxIfaceStandardDwgCaptureTestAccess::lineLayer(adapter, *second);
+        second->~dx_data();
+        if (!safe) return 1;
+        std::cout << "native same-read LINE/LAYER/CONTROL binding and retries passed\n";
+        return 0;
+    }
     if (argc == 7 && std::string(argv[1]) == "--mechanical-current-material")
         return checkMechanicalCurrentMaterial({{argv[2], argv[3], argv[4], argv[5]}}, argv[6]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--planar-capture")

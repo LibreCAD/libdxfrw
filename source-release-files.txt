@@ -462,6 +462,7 @@ src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp
 src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h
 src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp
 src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h
+src/intern/dwg_verified_line_layer_source.h
 src/intern/dwg_wire_bits.h
 src/intern/dwg_xrecord_verified_source.h
 src/intern/dwgappinfo.h
@@ -987,6 +988,7 @@ tests/run_block_owner_rejection_test.cmake
 tests/run_dimassoc_adapter_closure_test.cmake
 tests/run_dwg2dxf_image_path_test.cmake
 tests/run_dwg2dxf_raw_dxf_section_test.cmake
+tests/run_dwg_ac1024_line_layer_debug.cmake
 tests/run_dwg_cellstylemap_reader_source.cmake
 tests/run_dwg_helix_block_control.py
 tests/run_dwg_large_ltype_control.py

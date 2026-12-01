@@ -77,7 +77,9 @@ class dx_iface : public DRW_Interface, public DRW_DxfClassSourceHandler, public 
                  public WholeSourceV2::Handler, public DwgVerifiedXRecordSink,
                  public DwgVerifiedTableCandidateSink,
                  public DwgVerifiedTableCacheSourceSink,
-                 public DwgLegacyBlockRecordSourceSink {
+                 public DwgLegacyBlockRecordSourceSink,
+                 public DRW_DwgAc1024PlanarSourceHandler,
+                 public DwgVerifiedLineLayerSink {
 public:
     bool wantsLegacyBlockRecordSource(DRW::Version version) const noexcept override;
     void legacyBlockRecordSource(const DwgLegacyBlockRecordSourceTicket&) noexcept override;
@@ -3708,6 +3710,32 @@ public:
     dx_ifaceBlock* currentBlock {nullptr};
 
 private:
+    // Opt-in observation only; never used as an output eligibility decision.
+    struct Ac1024LineLayerObservation {
+        const dx_data* owner{nullptr};
+        std::uint64_t generation{0u};
+        std::uint64_t attempt{0u};
+        std::shared_ptr<const DwgVerifiedLineLayerRead> readToken;
+        std::uint32_t selectedLine{0u};
+        std::uint32_t layer{0u};
+        std::uint32_t publications{0u};
+        std::uint32_t sources{0u};
+        bool matched{false};
+        bool completed{false};
+        bool failed{false};
+        DRW_DwgFramePublication publication{};
+    };
+    Ac1024LineLayerObservation m_ac1024LineLayerObservation{};
+    mutable std::uint32_t m_ac1024LineLayerSelection{0u};
+    bool m_ac1024LineLayerObservationEnabled{false};
+    bool wantsDwgAc1024PlanarSource() const override;
+    bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind,
+                                     std::uint32_t) const override;
+    void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource&) override;
+    void endDwgAc1024PlanarSource(bool) override;
+    std::uint32_t dwgLineLayerControl(std::uint32_t line, std::uint32_t layer) const noexcept override;
+    void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket&) noexcept override;
+    bool hasAc1024LineLayerObservation(const dx_data&) const noexcept;
     DRW::DwgEedLayerByteOrder m_dwgEedLayerByteOrder{DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
     DRW::DwgEedLayerByteOrder m_activeDwgEedLayerByteOrder{DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
     // Keep the generated AC1018 profile isolated from existing opt-ins and
