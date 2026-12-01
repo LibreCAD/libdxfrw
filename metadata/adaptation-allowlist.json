@@ -591,6 +591,14 @@
       "mode": "100644",
       "path": "src/intern/dxftransparency.h",
       "sha256": "7575a90c881a856f13080dedcaab355eca9addf413091febba2f3e959c59a45c"
+    },
+    {
+      "blob": "8745855db757602598d638ad25d482455a144680",
+      "evidence": "docs/research/p0-c0-dxf-extrusion-source-review-2026-12-01.json",
+      "family": "DXF legacy extrusion recovery and vertex projection",
+      "mode": "100644",
+      "path": "src/drw_dxf_extrusion.h",
+      "sha256": "f5c4a56cac0b2e422e8b9e2ddb82c926135374283c1f906e72462b6f977588d8"
     }
   ]
 }
