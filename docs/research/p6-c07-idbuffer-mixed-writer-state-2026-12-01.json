@@ -1,0 +1,24 @@
+{
+  "baseline_commit": "d7a1324fb0e787c8ae58f605ee762edae58b985d",
+  "changed_path": "tests/dwg_group_member_role_adapter_tests.cpp",
+  "scope": {
+    "versions": ["AC1021", "AC1024", "AC1032"],
+    "sequence": ["selected IDBUFFER", "duplicate refusal", "nonzero-RC fallback IDBUFFER", "selected IDBUFFER with explicit absent extension dictionary"],
+    "assertions": ["same writeObjects callback", "unchanged caller fields and member vectors", "independently authored raw bytes and body-bit boundaries", "one raw and typed callback for each IDBUFFER", "both member LINEs present", "no object parse failures"],
+    "fixture_provenance": "Generated with the existing WidthAuthor from two LINEs and three IDBUFFERs per version; no stored fixture changes.",
+    "limit": "Repository writer and readback with an independently authored primitive frame. Native IDBUFFER retention remains unqualified. The prior AC1024 ODA reopen preserved the LINEs and dropped the IDBUFFER records on resave."
+  },
+  "commands": {
+    "build": "cmake --build build --parallel 4 --target libdxfrw_dwg_group_member_role_adapter_tests",
+    "positive_retest": "ctest --test-dir build --output-on-failure -R '^libdxfrw_dwg_(group_member_role_adapter|idbuffer_role_adapter)$'",
+    "negative_control": "ctest --test-dir build --output-on-failure -R '^libdxfrw_dwg_idbuffer_role_adapter$'"
+  },
+  "positive": "Both selected tests passed before mutation and after restoring the original production source.",
+  "negative": "In the isolated build, setting active = true instead of active = previous in ~ExactIdBufferScope caused the new mixed check to fail at AC1021 (version enum 15).",
+  "sha256": {
+    "idbuffer-mixed-writer-state.patch": "cfeba7caede155c822b1d99bc1865cf6a3ff4b358e7480d367629cf5f0dbc1b7",
+    "test.log": "29b53f22832961f0fa6465a60f6604545dd84766e1fed1762121a6bccd0f8fa4",
+    "stale-flag-test.log": "e0f5d17367ea26283bc8a53b12b85529d3793eb7b64fd8600848a2fcfbd7063a",
+    "restored-test.log": "0d0492650ae89a2305d47e09c9c4bfad024978a22573a38676ef0f8b8bd233eb"
+  }
+}

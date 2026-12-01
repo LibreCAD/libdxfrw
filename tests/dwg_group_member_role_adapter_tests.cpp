@@ -177,6 +177,8 @@ constexpr std::uint32_t widthProbeId = 0x700u;
 constexpr std::uint32_t firstWidthLineId = 0x701u;
 constexpr std::uint32_t secondWidthLineId = 0x702u;
 constexpr std::uint32_t followingBufferId = 0x703u;
+constexpr std::uint32_t fallbackBufferId = 0x704u;
+constexpr std::uint8_t fallbackClassVersion = 7u;
 
 bool widthLineMatches(const DRW_Line& line, double x, double y) {
     return line.basePoint.x == x && line.basePoint.y == y && line.basePoint.z == 0.
@@ -186,14 +188,23 @@ bool widthLineMatches(const DRW_Line& line, double x, double y) {
 class WidthAuthor final : public LC3CompatCheck {
 public:
     WidthAuthor(dwgRW& writer, DRW_UnsupportedObject* referenceFrame,
-                std::uint32_t secondMember, DRW_UnsupportedObject* followingFrame)
-        : writer_(writer), referenceFrame_(referenceFrame), followingFrame_(followingFrame) {
+                std::uint32_t secondMember, DRW_UnsupportedObject* followingFrame,
+                bool mixed = false)
+        : writer_(writer), referenceFrame_(referenceFrame), followingFrame_(followingFrame),
+          mixed_(mixed) {
         probe_.handle = widthProbeId;
         probe_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         probe_.objIds = {firstWidthLineId, secondMember};
         following_.handle = followingBufferId;
         following_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         following_.objIds = {secondWidthLineId};
+        if (mixed_) {
+            fallback_ = probe_;
+            fallback_.handle = fallbackBufferId;
+            fallback_.classVersion = fallbackClassVersion;
+            following_.setDwgCommonObjectState(0, 1u, false);
+            following_.setDwgCommonLinkTailValidated(true);
+        }
     }
 
     void writeDwgClasses() override {
@@ -201,6 +212,7 @@ public:
                               : writer_.registerIDBufferObjectClass(&probe_);
         ok &= followingFrame_ ? writer_.registerRawDwgObjectClass(followingFrame_)
                               : writer_.registerIDBufferObjectClass(&following_);
+        if (mixed_) ok &= writer_.registerIDBufferObjectClass(&fallback_);
     }
 
     void writeEntities() override {
@@ -218,8 +230,32 @@ public:
     void writeObjects() override {
         ok &= referenceFrame_ ? writer_.writeRawDwgObject(referenceFrame_)
                               : writer_.writeIDBuffer(&probe_);
+        if (mixed_) {
+            ok &= !writer_.writeIDBuffer(&probe_);
+            ok &= writer_.writeIDBuffer(&fallback_);
+        }
         ok &= followingFrame_ ? writer_.writeRawDwgObject(followingFrame_)
                               : writer_.writeIDBuffer(&following_);
+    }
+
+    bool mixedCallerStatePreserved() const {
+        const std::vector<std::uint32_t> members{firstWidthLineId, secondWidthLineId};
+        return probe_.handle == widthProbeId && fallback_.handle == fallbackBufferId
+            && following_.handle == followingBufferId
+            && probe_.parentHandle == DRW::DwgModelSpaceBlockRecordHandle
+            && fallback_.parentHandle == probe_.parentHandle
+            && following_.parentHandle == probe_.parentHandle
+            && probe_.classVersion == 0 && fallback_.classVersion == fallbackClassVersion
+            && following_.classVersion == 0
+            && probe_.extensionDictionaryFlag() == 0u
+            && fallback_.extensionDictionaryFlag() == 0u
+            && following_.extensionDictionaryFlag() == 1u
+            && probe_.xDictHandle == 0u && fallback_.xDictHandle == 0u
+            && following_.xDictHandle == 0u
+            && !probe_.hasDwgCommonLinkTail() && !fallback_.hasDwgCommonLinkTail()
+            && following_.hasDwgCommonLinkTail() && probe_.objIds == members
+            && fallback_.objIds == members
+            && following_.objIds == std::vector<std::uint32_t>{secondWidthLineId};
     }
 
     bool ok = true;
@@ -227,7 +263,8 @@ private:
     dwgRW& writer_;
     DRW_UnsupportedObject* referenceFrame_;
     DRW_UnsupportedObject* followingFrame_;
-    DRW_IDBuffer probe_, following_;
+    bool mixed_;
+    DRW_IDBuffer probe_, fallback_, following_;
 };
 
 class WidthReadback final : public LC3CompatCheck {
@@ -239,6 +276,10 @@ public:
         } else if (value.handle == followingBufferId) {
             ++followingCount;
             followingIds = value.objIds;
+        } else if (value.handle == fallbackBufferId) {
+            ++fallbackCount;
+            fallbackVersion = value.classVersion;
+            fallbackIds = value.objIds;
         }
     }
 
@@ -248,6 +289,9 @@ public:
             raw = value;
         } else if (value.m_handle == followingBufferId) {
             followingRaw = value;
+        } else if (value.m_handle == fallbackBufferId) {
+            ++fallbackRawCount;
+            fallbackRaw = value;
         }
     }
 
@@ -264,9 +308,11 @@ public:
         secondLines += value.handle == secondWidthLineId && widthLineMatches(value, 31., 32.);
     }
 
-    DRW_UnsupportedObject raw, followingRaw;
+    DRW_UnsupportedObject raw, fallbackRaw, followingRaw;
     std::vector<DRW_DwgFramePublication> publications;
-    std::vector<std::uint32_t> probeIds, followingIds;
+    std::vector<std::uint32_t> probeIds, fallbackIds, followingIds;
+    unsigned fallbackCount = 0u, fallbackRawCount = 0u;
+    int fallbackVersion = 0;
     std::uint64_t followingOrdinal = 0u;
     unsigned probeCount = 0u, rawCount = 0u, followingCount = 0u;
     unsigned firstLines = 0u, secondLines = 0u;
@@ -348,7 +394,8 @@ bool widthVariant(const DRW_UnsupportedObject& original,
 // variant from primitive fields. Only class registration and identity
 // come from the typed writer's source frame.
 bool authoredIdBufferFrame(DRW_UnsupportedObject& frame,
-                           const std::vector<std::uint32_t>& members, bool exact = true) {
+                           const std::vector<std::uint32_t>& members, bool exact = true,
+                           std::uint8_t classVersion = 0u) {
     if (!frame.m_hasClassDefinition || frame.m_version < DRW::AC1021) return false;
     dwgBufferW body;
     body.putObjType(frame.m_version, static_cast<std::uint16_t>(frame.m_objectType));
@@ -364,7 +411,7 @@ bool authoredIdBufferFrame(DRW_UnsupportedObject& frame,
     body.putBitLong(0); // reactors
     body.putBit(exact ? 1u : 0u); // xdictionary missing flag
     if (frame.m_version >= DRW::AC1027) body.putBit(0u); // no data storage
-    body.putRawChar8(0u); // IDBUFFER unknown RC
+    body.putRawChar8(classVersion); // IDBUFFER unknown RC
     body.putBitLong(static_cast<std::int32_t>(members.size()));
     if (exact) {
         body.putBit(0u); // absent string stream at the exact data boundary
@@ -602,6 +649,38 @@ bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem:
     return true;
 }
 
+bool verifyMixedIdBufferWrites(const std::filesystem::path& path, DRW::Version version) {
+    dwgRW writer(path.string().c_str());
+    WidthAuthor author(writer, nullptr, secondWidthLineId, nullptr, true);
+    if (!writer.write(&author, version, true) || !author.ok || !author.mixedCallerStatePreserved())
+        return false;
+
+    dwgR reader(path.string().c_str());
+    WidthReadback readback;
+    const std::vector<std::uint32_t> members{firstWidthLineId, secondWidthLineId};
+    const std::vector<std::uint32_t> followingMembers{secondWidthLineId};
+    if (!readWidthDrawing(reader, path, readback)
+        || readback.probeCount != 1u || readback.rawCount != 1u
+        || readback.fallbackCount != 1u || readback.fallbackRawCount != 1u
+        || readback.followingCount != 1u || readback.firstLines != 1u || readback.secondLines != 1u
+        || readback.fallbackVersion != fallbackClassVersion || readback.probeIds != members
+        || readback.fallbackIds != members || readback.followingIds != followingMembers
+        || reader.getReadObservations().objectParseFailures != 0u)
+        return false;
+
+    const auto matches = [](const DRW_UnsupportedObject& actual,
+                            const std::vector<std::uint32_t>& ids,
+                            bool exact, std::uint8_t classVersion) {
+        auto expected = actual;
+        return authoredIdBufferFrame(expected, ids, exact, classVersion)
+            && actual.m_rawBytes == expected.m_rawBytes
+            && actual.m_bodyBitSize == expected.m_bodyBitSize;
+    };
+    return matches(readback.raw, members, true, 0u)
+        && matches(readback.fallbackRaw, members, false, fallbackClassVersion)
+        && matches(readback.followingRaw, followingMembers, true, 0u);
+}
+
 int idbufferWidthControl(const std::filesystem::path& dir) {
     const auto destination = dir / "width.dxf";
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
@@ -655,6 +734,11 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
             }
         } else if (!writeWidthDrawing(wrongKind, version, nullptr, DRW::DwgModelSpaceBlockRecordHandle)) {
             return 25;
+        }
+        if ((version == DRW::AC1021 || version == DRW::AC1024 || version == DRW::AC1032)
+            && !verifyMixedIdBufferWrites(dir / (stem + "-mixed.dwg"), version)) {
+            std::cerr << "IDBUFFER mixed writer state control failed at version enum " << stem << '\n';
+            return 26;
         }
         if (!verifyWidthDrawing(reader, padded, paddedFrame, false, false)
             || !verifyWidthDrawing(reader, wide, wideFrame, true, false)

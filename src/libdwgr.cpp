@@ -3422,7 +3422,7 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     // Producer frames confirm this for MESH and PFACE in the built-in spaces
     // and ordinary named blocks.
     const bool surfaceChildProfile = (version == DRW::AC1018
-        || version == DRW::AC1021 || version == DRW::AC1024)
+        || version == DRW::AC1021 || version == DRW::AC1024 || version == DRW::AC1027)
         && objectWriter != nullptr && !legacyChain
         && (modelScope || paperScope || namedScope)
         && (ent->flags & (16 | 64)) != 0 && typeid(*ent) == typeid(DRW_Polyline)

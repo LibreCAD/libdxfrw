@@ -1,0 +1,86 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 AC1027 MESH/PFACE direct ownership and vertex roles, with bounded AC1032 native diagnostics",
+  "baseCommit": "44571c42927149019f30cf0e060ee6378696d216",
+  "candidatePrerequisite": "Applies after the tested AC1018/AC1021 compound profile.",
+  "authority": {
+    "document": "ODA Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "\u00a720.2 entity modes and compound child owner",
+      "\u00a720.4.52 direct BLOCK_HEADER hard-owner membership",
+      "\u00a7\u00a720.4.33\u201334 role-4 VERTEX and role-3 SEQEND",
+      "\u00a7\u00a720.4.54, 20.4.64 LAYER and VPORT optional handle roles"
+    ],
+    "producerDiscrepancy": "ODA-issued AC1027/AC1032 sample files use role 3 for ordered VERTEX links. The candidate uses the authoritative specification role 4 only in the qualified AC1027 scope."
+  },
+  "comparison": {
+    "physical": {
+      "file": "modern-physical-matrix.json",
+      "sha256": "55e75ad76ce87557c0518aeec5db80c9f1053f3ea6a0a2b80d8e3c29026859f3"
+    },
+    "producer": "Six audited ODA/Teigha 27.1.0.0 files covering both modern revisions and model, built-in paper, and ordinary named scopes. All six reopen in their own revision as DXF.",
+    "method": "LibreDWG 0.14 Object Map and independent raw handle reads in CRC16-bounded Objects frames. Compare anchored BLOCK_HEADER counts, direct members, entmode, child backlinks, typed parent references, INSERT and adjacent lines.",
+    "result": "Nine AC1027 pairs change only the selected BLOCK_HEADER and two compound parent frames. Direct entries are LINE/MESH/PFACE/LINE, child/backlink targets are preserved, and the specified parent roles change from 5 to 4. All six AC1032 compound files are byte-identical to baseline."
+  },
+  "implementation": {
+    "patch": {
+      "file": "ac1027-mesh-polyface-compound-profile.patch",
+      "sha256": "4c281ddf599fa67b50e65b367ecb09f88c8b2c71e93b8b6045c3fd0e3e9b5ffd"
+    },
+    "files": [
+      "src/libdwgr.cpp",
+      "src/intern/dwgwriter24.cpp",
+      "tests/dwg_polyline_cross_scope_tests.cpp"
+    ],
+    "behavior": "Extend the existing authored-populated model, paper and ordinary named-block compound path to AC1027. Keep the selected child identity permit and rollback, and preserve graph admission, direct encoder behavior and adjacent record paths."
+  },
+  "ac1027Native": {
+    "matrix": {
+      "file": "ac1027-native-compound-matrix.json",
+      "sha256": "b4dae0041e2669209ce486a8d7a329643d15f01469597c9017b05b3303298c11"
+    },
+    "configuration": "Explicit default MATERIAL and PLOTSTYLE graphs using the existing author interfaces and graph checks. Material-only authoring remains refused before publication. Other graph configurations still stop at LAYER.",
+    "outcome": "Baseline native LINE succeeds with both options but each compound truncates output at duplicate ownership and SEQEND. All three candidate files reopen to complete AC1027 DXF without .err. Independent ezdxf 1.4.5 checks adjacent LINEs, mesh geometry, polyface vertices and indices, separate model LINE and INSERT as applicable. All three audits report zero errors/fixes."
+  },
+  "ac1032Diagnostics": {
+    "graphGate": "Synthetic default MATERIAL admission remains unavailable. Graph-disabled and plot-only originals fail at LAYER even on LINE-only drawings. This patch contains no AC1032 production change.",
+    "layerFactorial": {
+      "file": "ac1032-layer-diagnostic-matrix.json",
+      "sha256": "5bd2ba3785963b58643eaf2db305b075fcf495627214386c6cdf2ecea0c39bcf"
+    },
+    "layerResult": "Only typing every absent LAYER plot-style/material/trailing hard-pointer slot moves native rejection from LAYER to VPORT in both available graph configurations.",
+    "vportFactorial": {
+      "file": "ac1032-vport-diagnostic-matrix.json",
+      "sha256": "b48f57422a5ec802b1792bb494c9b26f09bf73759ea67e3bc2bf6b5be412c277"
+    },
+    "vportResult": "Keeping typed LAYER roles, only typing all three VPORT background/visual-style/sun null slots allows native LINE output in both configurations. Complete AC1032 DXFs preserve the known LINE and have zero audit findings. These checksum-resealed LINE controls motivate a separate synthetic-default repair."
+  },
+  "verification": {
+    "focusedPassed": 3,
+    "focusedLog": {
+      "file": "focused-ctest.log",
+      "sha256": "3871028729c07e939eddc539aad934adb43fb06956c6aff12c12d8612af1a469"
+    },
+    "focusedTests": [
+      "libdxfrw_dwg_polyline_cross_scope",
+      "libdxfrw_dwg_polyline_owned_handle_roles",
+      "libdxfrw_dwg_ac1027_default_graph_strict"
+    ],
+    "polylineCohortPassed": 25,
+    "polylineCohortLog": {
+      "file": "cohort-ctest.log",
+      "sha256": "90a31318c883b8713da84526bdb608f9a3a3ccbff44316c23e14a4c436032453"
+    },
+    "compatibilityReadback": {
+      "file": "modern-read.log",
+      "sha256": "2edc6b2baeed8deddeb10bc54a5cd95d696929d13311c952bee0ecb6e3e6e2ec"
+    },
+    "result": "30/30 historical, producer and candidate public reads recover both full compounds and the following LINE with complete coverage. AC1027 cross-scope tests cover implicit/explicit owner identities, hooks, exact roles, neighboring lines, injected SEQEND refusal, corrected retry, and early/late named allocation rollback."
+  },
+  "limits": [
+    "AC1027 native results apply to the witnessed shapes and admitted graph options.",
+    "AC1032 graph gates remain unchanged. The positive diagnostic native results cover a minimal LINE."
+  ]
+}
