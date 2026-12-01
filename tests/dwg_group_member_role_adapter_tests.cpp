@@ -344,10 +344,11 @@ bool widthVariant(const DRW_UnsupportedObject& original,
     return true;
 }
 
-// Author the ODA §§20.1 and 20.4.79 exact no-string body from primitive
-// fields, retaining only the seed's class registration and source identity.
-bool canonicalIdBufferFrame(DRW_UnsupportedObject& frame,
-                             const std::vector<std::uint32_t>& members) {
+// Assemble the ODA §§20.1 and 20.4.79 body and the historical padded
+// variant from primitive fields. Only class registration and identity
+// come from the typed writer's source frame.
+bool authoredIdBufferFrame(DRW_UnsupportedObject& frame,
+                           const std::vector<std::uint32_t>& members, bool exact = true) {
     if (!frame.m_hasClassDefinition || frame.m_version < DRW::AC1021) return false;
     dwgBufferW body;
     body.putObjType(frame.m_version, static_cast<std::uint16_t>(frame.m_objectType));
@@ -361,21 +362,30 @@ bool canonicalIdBufferFrame(DRW_UnsupportedObject& frame,
     handle(0u, 2u, frame.m_handle);
     body.putBitShort(0); // EED
     body.putBitLong(0); // reactors
-    body.putBit(1u); // xdictionary absent
+    body.putBit(exact ? 1u : 0u); // xdictionary missing flag
     if (frame.m_version >= DRW::AC1027) body.putBit(0u); // no data storage
     body.putRawChar8(0u); // IDBUFFER unknown RC
     body.putBitLong(static_cast<std::int32_t>(members.size()));
-    body.putBit(0u); // absent string stream at the exact data boundary
+    if (exact) {
+        body.putBit(0u); // absent string stream at the exact data boundary
+    } else {
+        if (frame.m_version >= DRW::AC1024) {
+            body.putRawChar8(0u);
+            body.putRawShort16(0u);
+        }
+        body.alignToByte();
+    }
     const auto handleStart = body.bitCount();
     if (frame.m_version == DRW::AC1021)
         body.patchRawLong32AtBit(rl, static_cast<std::uint32_t>(handleStart));
     handle(4u, 1u, DRW::DwgModelSpaceBlockRecordHandle);
+    if (!exact) body.putRawChar8(0u); // legacy explicit untyped null xdictionary
     for (const auto member : members) handle(4u, 2u, member);
     body.alignToByte();
     if (!body.isGood()) return false;
     frame.m_rawBytes = body.data();
     frame.m_objectSize = static_cast<std::uint32_t>(body.size());
-    frame.m_xDictFlag = 1u;
+    frame.m_xDictFlag = exact ? 1u : 0u;
     if (frame.m_version >= DRW::AC1024)
         frame.m_bodyBitSize = static_cast<std::uint32_t>(body.bitCount() - handleStart);
     return true;
@@ -602,7 +612,8 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
         const auto wide = dir / (stem + "-wide.dwg");
         const auto truncated = dir / (stem + "-truncated.dwg");
         const auto wrongKind = dir / (stem + "-wrong-kind.dwg");
-        const auto strictSource = version >= DRW::AC1021 ? dir / (stem + "-canonical.dwg") : valid;
+        const auto strictSource = version == DRW::AC1027 ? dir / (stem + "-canonical.dwg") : valid;
+        const auto historical = version >= DRW::AC1021 ? dir / (stem + "-historical.dwg") : valid;
         dwgR reader(valid.string().c_str());
         WidthReadback seed;
         if (!writeWidthDrawing(valid, version) || !readWidthDrawing(reader, valid, seed)
@@ -620,12 +631,28 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
             auto canonical = seed.raw;
             auto following = seed.followingRaw;
             auto wrong = seed.raw;
-            if (!canonicalIdBufferFrame(canonical, {firstWidthLineId, secondWidthLineId})
-                || !canonicalIdBufferFrame(following, {secondWidthLineId})
-                || !canonicalIdBufferFrame(wrong, {firstWidthLineId, DRW::DwgModelSpaceBlockRecordHandle})
-                || !writeWidthDrawing(strictSource, version, &canonical, secondWidthLineId, &following)
-                || !writeWidthDrawing(wrongKind, version, &wrong, secondWidthLineId, &following)
-                || !verifyWidthDrawing(reader, strictSource, canonical, false, false)) return 25;
+            auto historicalProbe = seed.raw;
+            auto historicalFollowing = seed.followingRaw;
+            if (!authoredIdBufferFrame(canonical, {firstWidthLineId, secondWidthLineId})
+                || !authoredIdBufferFrame(following, {secondWidthLineId})
+                || !authoredIdBufferFrame(wrong, {firstWidthLineId, DRW::DwgModelSpaceBlockRecordHandle})
+                || !authoredIdBufferFrame(historicalProbe, {firstWidthLineId, secondWidthLineId}, false)
+                || !authoredIdBufferFrame(historicalFollowing, {secondWidthLineId}, false)
+                || !writeWidthDrawing(historical, version, &historicalProbe, secondWidthLineId, &historicalFollowing)
+                || !verifyWidthDrawing(reader, historical, historicalProbe, false, false)
+                || !writeWidthDrawing(wrongKind, version, &wrong, secondWidthLineId, &following)) return 25;
+            if (version == DRW::AC1027) {
+                if (seed.raw.m_rawBytes != historicalProbe.m_rawBytes
+                    || seed.raw.m_bodyBitSize != historicalProbe.m_bodyBitSize
+                    || !writeWidthDrawing(strictSource, version, &canonical, secondWidthLineId, &following)
+                    || !verifyWidthDrawing(reader, strictSource, canonical, false, false)) return 25;
+            } else if (seed.raw.m_rawBytes != canonical.m_rawBytes
+                       || seed.raw.m_bodyBitSize != canonical.m_bodyBitSize
+                       || seed.followingRaw.m_rawBytes != following.m_rawBytes
+                       || seed.followingRaw.m_bodyBitSize != following.m_bodyBitSize) {
+                std::cerr << "IDBUFFER typed writer changed the exact frame boundary at " << stem << '\n';
+                return 25;
+            }
         } else if (!writeWidthDrawing(wrongKind, version, nullptr, DRW::DwgModelSpaceBlockRecordHandle)) {
             return 25;
         }
@@ -633,7 +660,7 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
             || !verifyWidthDrawing(reader, wide, wideFrame, true, false)
             || !verifyWidthDrawing(reader, truncated, truncatedFrame, false, true)
             || !verifyWidthDrawing(reader, valid, seed.raw, false, false)
-            || !verifyWidthExport(wide, valid, strictSource, wrongKind, destination, version)) {
+            || !verifyWidthExport(wide, historical, strictSource, wrongKind, destination, version)) {
             std::cerr << "IDBUFFER whole-drawing width control failed at version enum " << stem << '\n';
             return 24;
         }

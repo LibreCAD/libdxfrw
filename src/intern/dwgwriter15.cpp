@@ -3994,7 +3994,8 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                             fileCodePageId()))
         return false;
     const bool typedWriterNulls = (handle == DRW::DwgLayer0Handle && !m_haveLayer0
-        && (m_version == DRW::AC1015 || m_version == DRW::AC1024
+        && (m_version == DRW::AC1015 || m_version == DRW::AC1018
+            || m_version == DRW::AC1021 || m_version == DRW::AC1024
             || (m_version == DRW::AC1027 && defaultDwgMaterialGraphActive())))
         || (m_version == DRW::AC1015 && m_defaultPlotStyleDictionaryHandle != 0u
             && layerCopy.plotStyleHandle.ref == m_defaultPlotStylePlaceholderHandle
@@ -6561,18 +6562,44 @@ bool dwgWriter15::emitIDBufferObject(
     DRW_UNUSED(sb);
     if (!idBuffer.encodeDwg(m_version, &body, nullptr, hb))
         return false;
+    if (m_writingExactIdBuffer)
+        body.putBit(0u); // ODA §20.1: absent strings immediately precede the handle stream.
 
     finishObject();
     return !objectWriteFailed();
 }
 
-    // PR 13g — broaden gate from AC1021+ to AC1015+.  Encoder is
-    // version-clean (only the standard hb = version > AC1018 split-buffer
-    // routing).
 bool dwgWriter15::writeIDBuffer(const DRW_IDBuffer& idBuffer) {
-    return writeTypedObject(idBuffer, DRW::AC1015,
-                            &dwgWriter::registerIDBufferObjectClass,
-                            &dwgWriter15::emitIDBufferObject);
+    const auto write = [this](const DRW_IDBuffer& value) {
+        return writeTypedObject(value, DRW::AC1015,
+                                &dwgWriter::registerIDBufferObjectClass,
+                                &dwgWriter15::emitIDBufferObject);
+    };
+    // ODA §§20.1 and 20.4.79: the selected model-space graph has no
+    // extension dictionary. Record that absence in the preamble rather
+    // than emitting a null reference between the owner and member list.
+    const bool exact = (m_version == DRW::AC1021 || m_version == DRW::AC1024
+                        || m_version == DRW::AC1032)
+        && idBuffer.parentHandle == DRW::DwgModelSpaceBlockRecordHandle
+        && idBuffer.classVersion == 0 && idBuffer.extData.empty()
+        && idBuffer.appData.empty() && idBuffer.reactorHandles.empty()
+        && idBuffer.extensionDictionaryFlag() <= 1u && idBuffer.xDictHandle == 0u
+        && !idBuffer.hasDataStorageBinaryData()
+        && idBuffer.objIds.size() <= DRW_IDBuffer::kMaxObjectIds
+        && std::all_of(idBuffer.objIds.begin(), idBuffer.objIds.end(),
+            [](std::uint32_t handle) { return handle != 0u && handle != DRW::NoHandle; });
+    if (!exact) return write(idBuffer);
+
+    struct ExactIdBufferScope {
+        bool& active;
+        bool previous;
+        ~ExactIdBufferScope() { active = previous; }
+    } scope{m_writingExactIdBuffer, m_writingExactIdBuffer};
+    m_writingExactIdBuffer = true;
+    if (idBuffer.extensionDictionaryFlag() == 1u) return write(idBuffer);
+    DRW_IDBuffer selected = idBuffer;
+    selected.setDwgCommonObjectState(0, 1u, false);
+    return write(selected);
 }
 
 // LAYER_INDEX (AcDbLayerIndex, custom class 510) — class registration
@@ -8170,6 +8197,10 @@ bool dwgWriter15::resolveEntityLinetype(DRW_Entity &entity) {
 }
 
 bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
+    return encodeEntityWithSurface(ent, nullptr);
+}
+
+bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface) {
 
     const bool modernPolylineChild = m_version == DRW::AC1018 && ent != nullptr
         && m_ac1021PolylineChildPermit == ent
@@ -8407,8 +8438,9 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
             m_legacyModelChainActive ? &body : nullptr,
             m_legacyModelChainActive ? &m_objectHandles : nullptr,
             legacyPrevious, legacyNext);
-        ok = ent->encodeDwg(m_version, &body, /*bs=*/0,
-                             nullptr, &m_objectHandles);
+        ok = surface != nullptr
+            ? surface->encodeDwgWithVertexRoles(m_version, &body, &m_objectHandles, true)
+            : ent->encodeDwg(m_version, &body, /*bs=*/0, nullptr, &m_objectHandles);
     } else {
         ok = ent->encodeDwg(m_version, &body, /*bs=*/0);
     }

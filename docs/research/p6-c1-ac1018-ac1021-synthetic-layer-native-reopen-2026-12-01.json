@@ -1,0 +1,267 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 synthesized layer-0 graph-disabled native reopen for AC1018 and AC1021, including combined model, paper and named MESH/PFACE output.",
+  "authority": {
+    "odaPdfSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "2.13",
+      "20.1",
+      "20.4.54"
+    ],
+    "interpretation": "The PLOTSTYLE slot and version-present MATERIAL slot are role-5 hard pointers. AC1018 has no MATERIAL slot. AC1021 retains its exact R2007 string/footer and handle boundaries."
+  },
+  "source": {
+    "stagedCandidateBase": "44571c42927149019f30cf0e060ee6378696d216",
+    "patch": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/ac1018-ac1021-synthetic-layer-null-roles.patch",
+      "sha256": "8906412dd9c11808ce16f6572a80c322a858a98d1aa627991ddf653b0d2bcafc"
+    },
+    "approach": "Extend the already reviewed synthesized layer-0 pointer policy to AC1018 and AC1021 using two writer predicates. Caller-authored rows use their existing route. No reader layout change."
+  },
+  "AC1018": {
+    "independentReceipt": {
+      "path": "/private/tmp/libdxfrw-ac1018-layer-role.V10wTD/p6-c1-ac1018-synthetic-layer-reopen-2026-12-01.json",
+      "sha256": "6ec6f97a6012868e7ce98b85c66fa26c991d1b3bd65a8b7bec78f398b44fea0b"
+    },
+    "evidence": "Recreated ODA AC1018 producer uses hard PLOTSTYLE pointer, no MATERIAL slot. For a generated graph-disabled file, four-bit role-only PLOTSTYLE null isolation changes fatal layer-0 refusal to native reopen. The production candidate equals that CRC/page-resealed role-5 file byte for byte. Role 4 also opens, making normative and producer role evidence necessary. Graph-enabled output is byte-identical."
+  },
+  "AC1021": {
+    "producerDwg": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/producer-dwg/layer0.dwg",
+      "sha256": "7a9ac015c72455507eedd6e52f882d83618b80abe271bf49906c8d8411d625e4"
+    },
+    "producerReopen": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/producer-back/layer0.dxf",
+      "sha256": "310ef473b023cca7b292686fd543e2d6a24e6be44e4b8643073795f0641e5105"
+    },
+    "independentTrace": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/independent/producer-trace.log",
+      "sha256": "c2469978fa6bbd4f3fee9f438f2418f00a1618d2d1eb2988d4b69b809bf77fa6"
+    },
+    "roleMatrix": [
+      {
+        "roleMask": 0,
+        "decompressedLayerOffset": 161,
+        "plotStyleWire": 0,
+        "materialWire": 0,
+        "changedDecodedBytes": [],
+        "layerCrc16": "439a",
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants-native/mask-0.dxf.err",
+          "sha256": "5c5acf64d89f25fc05f5902cfdb56a585e6a50a2053f237b4e5714cf0eb412a7"
+        },
+        "reopened": false,
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants/mask-0.dwg",
+          "sha256": "906806b144d23d7735ffcbdb82b1d53eb921796370dc660662105c10c75d5ddb"
+        }
+      },
+      {
+        "roleMask": 1,
+        "decompressedLayerOffset": 161,
+        "plotStyleWire": 80,
+        "materialWire": 0,
+        "changedDecodedBytes": [
+          189,
+          194,
+          195
+        ],
+        "layerCrc16": "40aa",
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants-native/mask-1.dxf.err",
+          "sha256": "0821e06478d8d9661b4c9821277ed95e7a2298af08e2121e7424ac00e1da3bc1"
+        },
+        "reopened": false,
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants/mask-1.dwg",
+          "sha256": "0dfdd719c8c41aed8f1d98bbd2f03cc470eb4e01adc5b45eec98b9e42abbf7e8"
+        }
+      },
+      {
+        "roleMask": 2,
+        "decompressedLayerOffset": 161,
+        "plotStyleWire": 0,
+        "materialWire": 80,
+        "changedDecodedBytes": [
+          190,
+          194,
+          195
+        ],
+        "layerCrc16": "b39f",
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants-native/mask-2.dxf.err",
+          "sha256": "7a2a4c4d718708b6eff57bbf06ab278abaf395497738ad98d1e6c935247ee08d"
+        },
+        "reopened": false,
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants/mask-2.dwg",
+          "sha256": "b73af2f020a2fef4b4e7067e3564ab20c158f1b2395862bfe2a25c56b9a1f83e"
+        }
+      },
+      {
+        "roleMask": 3,
+        "decompressedLayerOffset": 161,
+        "plotStyleWire": 80,
+        "materialWire": 80,
+        "changedDecodedBytes": [
+          189,
+          190,
+          194,
+          195
+        ],
+        "layerCrc16": "b0af",
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants-native/mask-3.dxf",
+          "sha256": "a7a25f7340ed63bb683a35e00b338bdd1af5ced680351bed39078940097ff371"
+        },
+        "reopened": true,
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/variants/mask-3.dwg",
+          "sha256": "bf25acebc29ee05442c56a4a893c5d0337b108cfb4f12d2820bfb306a2450a44"
+        }
+      }
+    ],
+    "decodedComparison": "The four masks differ in decoded Objects only at plotstyle and/or material nibble bytes (offsets 189, 190) and frame CRC16 (194, 195). Layer frame at 161 has 31 bytes, expected 186-bit data end and six zero terminal bits. GNU LibreDWG reads the exact pointers. No role or either single role leaves the same fatal AcDbLayerTableRecord (12). Both role-5 nulls reopen. The combined production DWG equals mask 3, and the before/after caller-layer whole DWGs match exactly.",
+    "extractor": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/extract-r2007.cpp",
+      "sha256": "c7910ffe6512fbdd9cc369870051d0d2b0ae73b40ff291673e9f28efc7d3535b"
+    }
+  },
+  "combinedGraphDisabled": {
+    "prerequisite": "Composed reviewed AC1018/AC1021 compound writer sources from the integrated candidate index. The existing beyond-author-matrix and beyond-author-extra-scope controls set both optional graph providers false at mask 0.",
+    "reopen": "ODA File Converter 27.1.0.0 opened all eight same-version DXFs without error files. ezdxf 1.4.5 verified one LINE and model/paper/named MESH/PFACE+adjacent-LINE per revision, all vertices/triangle indices, model LINE and named INSERT, and zero audit errors/fixes.",
+    "outputs": [
+      {
+        "version": 1018,
+        "scope": "line",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1018/line-0.dwg",
+          "sha256": "3716ddd3ebdd46a8fba3e7f27d646a208dd72d74b60154a95acac3b79894eb9f"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1018/line-0.dxf",
+          "sha256": "c6799347da9024b7d09dab11224d1229f2082bc3cf5261f6b62fdb8ae639046d"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1018,
+        "scope": "model",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1018/compound-0.dwg",
+          "sha256": "550c63ebf04e0eae17b3dfcf0a76bdbe4ec47776b76c91cd3a3161ba4005eae3"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1018/compound-0.dxf",
+          "sha256": "112eb8e89a117c2cbe841eb2345c3294625205b5b13471efedcca3ce12c5eb84"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1018,
+        "scope": "paper",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1018/paper-0.dwg",
+          "sha256": "bac776e05b142c70150f71774ab280dc32384614aa8c3e44e9282fdd45d15f36"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1018/paper-0.dxf",
+          "sha256": "5a4bad3bbf226a795b92d2f19964313b5013041156e683fd9580857d4bfbcacd"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1018,
+        "scope": "named",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1018/named-0.dwg",
+          "sha256": "c46a62adff526639ed435016249aa59f1530d5388eabcd0361ddb241d8559f0b"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1018/named-0.dxf",
+          "sha256": "e81a0b565bc4e45fee0795c4ecb7c77d00d0e2b486e563d070fe07b2676312ef"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1021,
+        "scope": "line",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1021/line-0.dwg",
+          "sha256": "bf25acebc29ee05442c56a4a893c5d0337b108cfb4f12d2820bfb306a2450a44"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1021/line-0.dxf",
+          "sha256": "c1e3903331f1440a3b20ee6f5f4fe238520130d38cc1ae638b7b58918552e123"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1021,
+        "scope": "model",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1021/compound-0.dwg",
+          "sha256": "507a476854c38e337fcff78c112f72e4daef84144fda82abe0e38a860165c2f4"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1021/compound-0.dxf",
+          "sha256": "3ea4c5c188d7ced7e931d84f10909db501cc73d52e851ea0af40a81c87da0f52"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1021,
+        "scope": "paper",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1021/paper-0.dwg",
+          "sha256": "0e74683bfb2ae93a5388b588ff80998df3cb1492262a7f10e7ecb3d316b8b640"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1021/paper-0.dxf",
+          "sha256": "8cc8689db1cf3a75f9d87c384654468e8afa151549663ec0cbf23910a6ef8a9e"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      },
+      {
+        "version": 1021,
+        "scope": "named",
+        "source": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-1021/named-0.dwg",
+          "sha256": "0674a853a762ba2e9bc98c34b53faf9100681c6c2de94a4382bc74b2a4f3df73"
+        },
+        "native": {
+          "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/combined-native-1021/named-0.dxf",
+          "sha256": "e03f6c2d578b43cf13c2126e4d217cf2423fe509684c2cb6eb8b663b742ebc1f"
+        },
+        "auditErrors": 0,
+        "auditFixes": 0
+      }
+    ],
+    "verifier": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/verify-layer-native.py",
+      "sha256": "09b1b89a15f8895f10e02f3c14bef05c11a8e45759372f456e960cdedc001ce9"
+    },
+    "verifiedReport": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/verified-layer-native.json",
+      "sha256": "4d40905347c428114a078f8bffc8a6aeeb86e3b3bf16a72db7e5774b452500eb"
+    }
+  },
+  "validation": {
+    "ctest": "ctest --test-dir build -R '^(libdxfrw_dwg_(header_writer_sealing|r2007_layer_string_boundaries|reader_matrix|r2007_generic_control_boundaries))$' --output-on-failure",
+    "passed": 4,
+    "log": {
+      "path": "/private/tmp/libdxfrw-c1-native-layer-r2007.K9VHAu/final-ctest.log",
+      "sha256": "9cde22a5c53260bf7b5d70edb1b6769e245bd147cf368cd370c1c5b5fff7abea"
+    },
+    "rollback": "The existing six-revision writer-sealing control exercises synthesized and caller layer states, invalid caller layer refusal preserving staged bytes and destination, corrected same-writer retry, and retained following LINE. The revised matrix checks the two null slots separately and confirms AC1018 has no material reference."
+  },
+  "limits": "Native results qualify the authored layer and geometry profiles tested with installed ODA 27.1.0.0 and the independently recreated producer controls. Broader owner, plotting, material rendering and other revision profiles remain separate."
+}

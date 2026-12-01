@@ -3421,7 +3421,9 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     // ODA §§20.2 and 20.4.52 give these children to their compound parent.
     // Producer frames confirm this for MESH and PFACE in the built-in spaces
     // and ordinary named blocks.
-    const bool ac1024SurfaceChildProfile = version == DRW::AC1024
+    const bool surfaceChildProfile = (version == DRW::AC1018
+        || version == DRW::AC1021 || version == DRW::AC1024)
+        && objectWriter != nullptr && !legacyChain
         && (modelScope || paperScope || namedScope)
         && (ent->flags & (16 | 64)) != 0 && typeid(*ent) == typeid(DRW_Polyline)
         && !ent->vertlist.empty()
@@ -3430,9 +3432,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         });
     const bool modernChildProfile = (version == DRW::AC1018 || version == DRW::AC1024)
         && objectWriter != nullptr && !legacyChain
-        && (ac1024SurfaceChildProfile || ((ent->flags & (16 | 64)) == 0
-            && (modelScope || paperScope || namedScope)));
-    const bool guardedChildProfile = ac1021ChildProfile || modernChildProfile;
+        && (ent->flags & (16 | 64)) == 0 && (modelScope || paperScope || namedScope);
+    const bool guardedChildProfile = ac1021ChildProfile || modernChildProfile || surfaceChildProfile;
     bool useEntityFrameBatchRollback = !legacyChain && objectWriter != nullptr
         && writer->supportsLastEntityWriteRollback() && !guardedChildProfile;
     dwgWriter::CompoundWriteCheckpoint checkpoint;
@@ -3596,10 +3597,15 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         return true;
     };
 
-    auto* surfaceWriter = ac1024SurfaceChildProfile
-        ? dynamic_cast<dwgWriter24*>(writer.get()) : nullptr;
-    const bool parentEncoded = surfaceWriter != nullptr
-        ? surfaceWriter->encodeEntity(ent, true) : writer->encodeEntity(ent);
+    bool parentEncoded;
+    if (!surfaceChildProfile) {
+        parentEncoded = writer->encodeEntity(ent);
+    } else if (version == DRW::AC1018) {
+        parentEncoded = objectWriter->encodeEntityWithSurface(ent, ent);
+    } else {
+        auto* surfaceWriter = dynamic_cast<dwgWriter24*>(objectWriter);
+        parentEncoded = surfaceWriter != nullptr && surfaceWriter->encodeEntity(ent, true);
+    }
     if (!parentEncoded)
         return fail();
     if (useEntityFrameBatchRollback)

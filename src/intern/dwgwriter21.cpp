@@ -962,7 +962,8 @@ void dwgWriter21::finishObject() {
         return;
     }
     const bool exactStringBoundary = exactLayerBoundary || materialHandle || vertexGroup;
-    const bool mergedHandleBoundary = exactControlBoundary || exactStringBoundary;
+    const bool exactNoStringBoundary = exactControlBoundary || m_writingExactIdBuffer;
+    const bool mergedHandleBoundary = exactNoStringBoundary || exactStringBoundary;
     if (exactControlBoundary) {
         if (m_objectHandles.data().empty()
             || !m_objectStrings.data().empty()
@@ -986,7 +987,7 @@ void dwgWriter21::finishObject() {
             || objectType == dwgType::POLYLINE_3D || objectType == dwgType::LWPOLYLINE
             || objectType == dwgType::SOLID || objectType == dwgType::TRACE))
         m_objectBody.putBit(0u);
-    if (m_objectStrings.data().empty() && !exactControlBoundary)
+    if (m_objectStrings.data().empty() && !exactNoStringBoundary)
         m_objectBody.alignToByte();
     if (m_objectStrings.data().size() > std::numeric_limits<std::uint32_t>::max()
         || m_objectBody.size() > std::numeric_limits<std::uint32_t>::max()

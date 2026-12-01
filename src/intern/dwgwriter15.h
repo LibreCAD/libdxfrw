@@ -861,6 +861,7 @@ protected:
     bool m_haveStandardDimstyle {false};
 
     friend class dwgRW;
+    bool encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface);
     static constexpr std::uint8_t kAfterFirstDeferredTableRecord = 1;
     static constexpr std::uint8_t kAfterFirstBlockRecord = 2;
     static constexpr std::uint8_t kBeforeEndBlockFrame = 3;
@@ -883,6 +884,7 @@ protected:
     // AC1021 POLYLINE facade. Its owner is the polyline, not the block.
     DRW_Entity* m_ac1021PolylineChildPermit {nullptr};
     bool m_writingAc1021PolylineVertexGroup {false};
+    bool m_writingExactIdBuffer {false};
 
 private:
     /// Test-only fault injection used by the DWG transaction regressions.

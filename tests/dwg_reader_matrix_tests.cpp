@@ -21798,7 +21798,11 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1018;
-        const auto layerNullRole = mode == 0 && version == DRW::AC1024
+        const bool typedLayerPointers = mode == 0
+            && (version == DRW::AC1018 || version == DRW::AC1021 || version == DRW::AC1024);
+        const auto plotStyleNullRole = typedLayerPointers
+            ? DRW::DwgHardPointer : DRW::DwgNullReference;
+        const auto materialNullRole = typedLayerPointers && version >= DRW::AC1021
             ? DRW::DwgHardPointer : DRW::DwgNullReference;
         t.expect(read && sink.layerZeroCount == 1u && sink.lines == 1u
                      && sink.layerZeroFlag == (synthesized ? 1u : 0u)
@@ -21810,8 +21814,8 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
                      && sink.layerZeroMaterial.ref64 == 0u
                      && sink.layerZeroPlotStyle.size == 0u
                      && sink.layerZeroMaterial.size == 0u
-                     && sink.layerZeroPlotStyle.rawCode == layerNullRole
-                     && sink.layerZeroMaterial.rawCode == layerNullRole,
+                     && sink.layerZeroPlotStyle.rawCode == plotStyleNullRole
+                     && sink.layerZeroMaterial.rawCode == materialNullRole,
                  "layer 0 source state and following LINE survive readback: " + label);
     }
 }
@@ -22235,7 +22239,8 @@ void testLegacySyntheticTableNullRoles(TestContext& t) {
                 static_cast<std::uint8_t>(typed ? 0x30u : 0x00u),
                 static_cast<std::uint8_t>(typed ? 0x50u : 0x00u),0x51u,0x71u};
             if (version > DRW::AC1018)
-                layerExpected.push_back(version == DRW::AC1024 && synthetic ? 0x50u : 0x00u);
+                layerExpected.push_back(synthetic && (version == DRW::AC1021
+                    || version == DRW::AC1024) ? 0x50u : 0x00u);
             layerExpected.push_back(0x51u); layerExpected.push_back(0x72u);
             if (version >= DRW::AC1027)
                 layerExpected.push_back(version == DRW::AC1027 && synthetic ? 0x50u : 0x00u);

@@ -178,9 +178,8 @@ public:
             return false;
         if (!facade.writePolyline(&poly)) return false;
         const auto& owned = blockEntities;
-        const std::size_t expected = (version == DRW::AC1021
-            || version == DRW::AC1018 || version == DRW::AC1024)
-            && otherPolylineFlags == 0 ? 2u : compoundFrames + 1u;
+        const std::size_t expected = version == DRW::AC1021
+            || version == DRW::AC1018 || version == DRW::AC1024 ? 2u : compoundFrames + 1u;
         if (owned.size() != expected || owned[0] != line.handle
             || owned[1] != poly.handle || observed->m_objectMap.size() != beforeMap + compoundFrames
             || observed->m_ac1021PolylineChildPermit != nullptr)
@@ -429,7 +428,7 @@ int main() {
                 }
     for (const int flags : {16, 64}) {
         if (!DwgBlockRecordXrefWireTestAccess::run(DRW::AC1021, false, false, false, flags)) {
-            std::cerr << "unchanged mesh/polyface ownership failed, flags=" << flags << '\n';
+            std::cerr << "AC1021 mesh/polyface ownership failed, flags=" << flags << '\n';
             return 1;
         }
     }

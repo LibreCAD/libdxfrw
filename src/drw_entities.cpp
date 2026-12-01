@@ -5050,31 +5050,35 @@ bool skipTableCellStyle(DRW::Version version, dwgBuffer *buf,
             || borderOverrides < 0
             || (static_cast<std::uint32_t>(borderOverrides) & ~0x3Fu) != 0u)
             return false;
-        const std::uint32_t overrides =
-            static_cast<std::uint32_t>(borderOverrides);
-        if ((overrides & 0x01u) != 0u
+        // The selected ODA AC1018 down-save stores every border property
+        // after a nonzero edge flag. The ordinary decoder selects the
+        // stored properties by the override mask.
+        const std::uint32_t storedProperties =
+            tableContentCandidateTrace && version == DRW::AC1018
+                ? 0x3Fu : static_cast<std::uint32_t>(borderOverrides);
+        if ((storedProperties & 0x01u) != 0u
             && !skipTableBitLong(*buf, bounds.bodyEndBit)) // border type
             return false;
         std::uint32_t lineTypeHandle = 0;
-        if ((overrides & 0x08u) != 0u
+        if ((storedProperties & 0x08u) != 0u
             && !readBoundedCmColor(*buf, strBuf, bounds.bodyEndBit, version,
                                    color, &rgb, nullptr, &name, &book,
                                    bounds.stringEndBit))
             return false;
-        if ((overrides & 0x02u) != 0u
+        if ((storedProperties & 0x02u) != 0u
             && !skipTableBitLong(*buf, bounds.bodyEndBit)) // lineweight
             return false;
-        if ((overrides & 0x04u) != 0u
+        if ((storedProperties & 0x04u) != 0u
             && (hdlBuf == nullptr
                 // ODA v5.4.1 §20.4.101.4 defines group 340 as a hard pointer.
                 || !readTableHandleWithRole(
                     hdlBuf, bounds.handleEndBit, DRW::DwgHardPointer,
                     lineTypeHandle, "cell-style-linetype", buf, strBuf)))
             return false;
-        if ((overrides & 0x10u) != 0u
+        if ((storedProperties & 0x10u) != 0u
             && !skipTableBitLong(*buf, bounds.bodyEndBit)) // invisibility
             return false;
-        if ((overrides & 0x20u) != 0u
+        if ((storedProperties & 0x20u) != 0u
             && !skipTableBitDouble(*buf, bounds.bodyEndBit)) // double spacing
             return false;
     }

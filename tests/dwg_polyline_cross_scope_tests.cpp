@@ -218,10 +218,10 @@ public:
             return false;
         if (!facade.writePolyline(&poly)) return false;
         const auto& owned = blockEntities;
-        const bool scopedAc1024Surface = version == DRW::AC1024 && otherPolylineFlags != 0;
-        const std::size_t expected = scopedAc1024Surface
-            || ((version == DRW::AC1021 || version == DRW::AC1018 || version == DRW::AC1024)
-                && otherPolylineFlags == 0) ? 2u : compoundFrames + 1u;
+        const bool scopedVersion = version == DRW::AC1018 || version == DRW::AC1021
+            || version == DRW::AC1024;
+        const bool scopedSurface = scopedVersion && otherPolylineFlags != 0;
+        const std::size_t expected = scopedVersion ? 2u : compoundFrames + 1u;
         if (owned.size() != expected || owned[0] != line.handle
             || owned[1] != poly.handle || observed->m_objectMap.size() != beforeMap + compoundFrames
             || observed->m_ac1021PolylineChildPermit != nullptr)
@@ -236,7 +236,7 @@ public:
             if (receipt.frames[i + 1u].frame.objectHandle != poly.vertlist[i]->handle)
                 return false;
         }
-        if (scopedAc1024Surface && !hasSurfaceLinks(poly, receipt))
+        if (scopedSurface && !hasSurfaceLinks(poly, receipt))
             return false;
         if (!facade.rollbackLastDwgObjectWrite()
             || observed->m_buf.size() != beforeBytes
@@ -245,7 +245,7 @@ public:
             || poly.handle != 0u || !childHandlesReset() || poly.parentHandle != originalParent)
             return false;
         if (!facade.writePolyline(&poly)) return false;
-        if (scopedAc1024Surface) {
+        if (scopedSurface) {
             DRW_Line following;
             following.space = line.space;
             following.basePoint = {9., 8., 7.};
@@ -296,6 +296,7 @@ public:
         dwgRW facade(nullptr);
         std::unique_ptr<dwgWriter15> writer;
         if (version == DRW::AC1018) writer = std::make_unique<dwgWriter18>(nullptr, &header);
+        else if (version == DRW::AC1021) writer = std::make_unique<dwgWriter21>(nullptr, &header);
         else writer = std::make_unique<dwgWriter24>(nullptr, &header);
         auto* observed = writer.get();
         facade.writer = std::move(writer);
@@ -464,6 +465,8 @@ int main() {
   for (int kind : {0,1,2}) if (!DwgBlockRecordXrefWireTestAccess::unchangedUnsupportedScope(version,kind)) {std::cerr << "scope " << int(version) << " kind " << kind << "\n"; return 1;}
   for (const bool is3d : {false,true}) for (const bool explicitOwner : {false,true}) for (int fault=0;fault!=3;++fault)
    if (!DwgBlockRecordXrefWireTestAccess::runNamedBlock(version,is3d,explicitOwner,fault)) {std::cerr << "named " << int(version) << " fault " << fault << "\n"; return 1;}
+ }
+ for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024}) {
   for (int flags : {16,64}) for (bool paper : {false,true}) for (bool explicitOwner : {false,true}) {
    if (!DwgBlockRecordXrefWireTestAccess::run(version,false,paper,explicitOwner,flags)) {
     std::cerr << "mesh/polyface membership failed for " << int(version)
@@ -471,12 +474,12 @@ int main() {
     return 1;
    }
   }
- }
- for (int flags : {16,64}) for (bool explicitOwner : {false,true}) for (int fault : {0,1,2}) {
-  if (!DwgBlockRecordXrefWireTestAccess::runNamedBlock(DRW::AC1024,false,explicitOwner,fault,flags)) {
-   std::cerr << "AC1024 named mesh/polyface retry failed, flags=" << flags
-             << ", explicit owner=" << explicitOwner << ", fault=" << fault << '\n';
-   return 1;
+  for (int flags : {16,64}) for (bool explicitOwner : {false,true}) for (int fault : {0,1,2}) {
+   if (!DwgBlockRecordXrefWireTestAccess::runNamedBlock(version,false,explicitOwner,fault,flags)) {
+    std::cerr << "named mesh/polyface retry failed for " << int(version) << ", flags=" << flags
+              << ", explicit owner=" << explicitOwner << ", fault=" << fault << '\n';
+    return 1;
+   }
   }
  }
  const auto path = std::filesystem::temp_directory_path() / ("poly-owner-cross-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");

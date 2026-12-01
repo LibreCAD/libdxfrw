@@ -1,0 +1,99 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C0.7 exact modern typed DWG IDBUFFER write boundaries for the selected model-space owner and member graph.",
+  "base": {
+    "integratedCommit": "fdc6bc133",
+    "baselineTypedNullLayerReceipt": "docs/research/p6-c1-ac1024-synthetic-layer-native-reopen-2026-12-01.json",
+    "incrementalPatch": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/c07-idbuffer-exact-dwg-writer.patch",
+      "sha256": "e9cc6fd10d3794eea88847ef5632d5388df623970669d035ab6e950b040f69d8"
+    },
+    "applyCheck": "git apply --check --index --whitespace=error passed against the fdc6bc133 integrated candidate.",
+    "files": [
+      "src/intern/dwgwriter15.cpp",
+      "src/intern/dwgwriter15.h",
+      "src/intern/dwgwriter21.cpp",
+      "src/intern/dwgwriter24.cpp",
+      "tests/dwg_group_member_role_adapter_tests.cpp"
+    ]
+  },
+  "authority": {
+    "document": "ODA Open Design Specification for .dwg files v5.4.1",
+    "pdfSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "20.1",
+      "20.4.79"
+    ],
+    "rule": "One absent-string bit immediately follows the class data. The handles follow unaligned, with zero terminal padding included in R2010+ handle size. The IDBUFFER list is a counted sequence of absolute soft pointers after common object handles."
+  },
+  "implementation": "The scoped typed IDBUFFER route for AC1021, AC1024 and AC1032 admits zero RC, model-space owner, representable nonnull references, and empty EED/appdata/reactors/data storage/xdictionary. It encodes the missing xdictionary flag and a single absent-string bit. The existing mergers patch the R2007 RL or R2010+ UMC and publish through the ordinary frame transaction.",
+  "independent": {
+    "generator": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/author-idbuffer.cpp",
+      "sha256": "558f6d29b858b8d3fbcef365ef0620772a7e47433575740620cd314bacb772b9"
+    },
+    "verifier": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/verify-idbuffer-writer.py",
+      "sha256": "37087d6007a6abb9778e547fcbe8108fb3de9ac59732e2de969b075436bb7050"
+    },
+    "details": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/independent-writer.json",
+      "sha256": "25d680edcdcfc2fd410584e30ebcc60f4a080934f3c4320d71edb23038696fae"
+    },
+    "producer": "Locally generated complete DWG pair using the same author and independent pre-framing baseline with reviewed AC1024 typed-null layer enabled. The baseline library is /private/tmp/libdxfrw-c1-native-layer-reopen.WlDDDE/build/libdxfrw.a.",
+    "GNU LibreDWG 0.14": "Both IDBUFFERs decode with exact source owner 0x17 and members 0x701/0x702. AC1021 data end changes 104\u219298, AC1024 88\u219258 and AC1032 88\u219259. All other independently decoded object rows match, including the two model-space LINE neighbors. AC1015, AC1018 and AC1027 DWG files are byte-identical to the pre-framing baseline.",
+    "uncompressedRawSpans": "AC1024 and AC1032 match the independently authored canonical body bytes at four unique physical positions with consistent handle-stream size and CRC16. AC1021 exact extracted body size/bits are tested by the complete drawing CTest and peer RL.",
+    "ezdxf 1.4.5": "Reopens ten strict outputs in ASCII/Binary for AC1015/18/21/24/32 with both exact LINE geometries and both IDBUFFER graphs bound to the output model-space owner, with no audit errors or fixes. Both AC1027 CLI outputs retain their sentinel at the existing whole-drawing qualification gate."
+  },
+  "validation": {
+    "ctest": "ctest --test-dir build -R 'idbuffer|group_member_role' --output-on-failure",
+    "ctestLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/writer-ctest.log",
+      "sha256": "43619ccb0246d4806894e2e2b7fdb44853f47bc38b97ffabfceaa3028565dac4"
+    },
+    "passed": 6,
+    "widthMatrix": "Compares direct typed DWG frames with independently hand-authored exact expected bytes. Retains exact historical padded source refusal, AC1027 physical legacy-byte control, all six read-recovery cases, wrong member kind, late edits, inspected output and corrected retry.",
+    "transactionFault": "The scratch author gives an exact-profile IDBUFFER an already emitted LINE identity. The collision is rejected. The following corrected IDBUFFER write and the second IDBUFFER succeed in the same callback. An explicitly failed outer write leaves the prior DWG sentinel intact. The same writer then publishes the valid drawing on a corrected retry, in AC1021, AC1024 and AC1032.",
+    "transactionProbe": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/idbuffer-rollback.cpp",
+      "sha256": "93502cd02cae43950e93faf71193179eddf70f8f1491f3167be523ff29187d40"
+    },
+    "transactionLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/rollback.log",
+      "sha256": "3060a161ce97ebc06c5d6a7b3e2c0a8bce75b621cbeeec2c6f6d34fb1c248d5a"
+    },
+    "build": "Ninja Release configured -O0 -DNDEBUG, Apple Clang 21 arm64, project -Wall -Wextra -pedantic -Werror."
+  },
+  "native": {
+    "producer": "Installed ODA File Converter 27.1.0.0",
+    "DXFCommand": "ODAFileConverter native-in native-out ACAD2010 DXF 0 0 *.dwg",
+    "DWGCommand": "ODAFileConverter native-in native-resave ACAD2010 DWG 0 0 *.dwg",
+    "DXFLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/native-ac1024.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "DWGLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/native-ac1024-resave.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "result": "AC1024 reopened with the reviewed typed-null PLOTSTYLE/MATERIAL LAYER prerequisite and without a native error file. Both LINE geometries are retained in both ODA outputs. ODA emits an IDBUFFER CLASS row in DXF and zero IDBUFFER objects in both DXF and DWG. Native object fidelity remains open.",
+    "artifacts": {
+      "dxf": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/native-out/16.dxf",
+        "sha256": "7ae8644e647f24a77407d58059292735f4de48aea80c3fc428ab392e687a1a53"
+      },
+      "dwg": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-write.u6qprj/native-resave/16.dwg",
+        "sha256": "6ee77e39c64be7cc61057d9d9a25558cb658bf43dfaa6d7a6b7bfd32373c5ad7"
+      },
+      "idbufferClassInDxf": true,
+      "idbuffersInDxf": 0,
+      "idbuffersInDwg": 0
+    }
+  },
+  "limits": [
+    "Current generated baseline is the selected no-string, no-xdictionary model-space graph. Native IDBUFFER retention and actual xref/LAYER_INDEX ownership remain open.",
+    "No AC1027 writer framing or whole-drawing admission change. Other object shapes, owner/reference configurations and existing raw replay retain their prior framing policies."
+  ]
+}

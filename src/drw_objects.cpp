@@ -9505,9 +9505,11 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        // An AC1024 synthesized layer uses typed nulls in the fixed
-        // PLOTSTYLE and MATERIAL pointer slots when no defaults are staged.
-        const bool typedLayerPointers = version == DRW::AC1024 && typedWriterNulls;
+        // Synthesized AC1018–AC1024 layer 0 uses role-5 nulls in its
+        // fixed PLOTSTYLE slot and, from AC1021, its MATERIAL slot.
+        const bool typedLayerPointers = typedWriterNulls
+            && (version == DRW::AC1018 || version == DRW::AC1021
+                || version == DRW::AC1024);
         if (version > DRW::AC1014) {
             auto plotStyle = makeRefW(plotStyleHandle.ref, DRW::DwgHardPointer);
             if (typedLayerPointers)
