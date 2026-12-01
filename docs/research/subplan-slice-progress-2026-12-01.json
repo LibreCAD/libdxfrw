@@ -537,12 +537,14 @@
         "readiness": "ready",
         "dependsOn": "A reproducible ODA AC1027 named-block HELIX producer, independent DWG block-membership inspection and existing typed/spline-only adapter controls.",
         "acceptance": "Produce an AC1027 DWG containing a named-block HELIX and modelspace insertion; independently verify the block-to-HELIX relation and record producer, witness hashes and provenance. Exercise rebuilt typed and spline-only adapters for exactly-once identity and enclosing block in both extrusion modes, with applicable failure/refusal and corrected retry controls. Do not claim general old-binary ABI, other versions or native edit/output qualification.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-ac1027-helix-named-block-callbacks-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected AC1027 named-block callback profile; all other HELIX delivery and binary adapter profiles remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "ODA conversion, independent DWG reader and existing HELIX adapter controls are available for the selected profile."
+        "readinessReason": "Completed the selected ODA named-block witness, independent membership check and rebuilt adapter callback/retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s02.remaining",

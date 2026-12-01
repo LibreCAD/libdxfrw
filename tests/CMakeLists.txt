@@ -7467,6 +7467,31 @@ target_link_libraries(libdxfrw_dxf_spline_helix_dispatch_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dxf_spline_helix_dispatch COMMAND libdxfrw_dxf_spline_helix_dispatch_tests)
 set_tests_properties(libdxfrw_dxf_spline_helix_dispatch PROPERTIES LABELS "dxf;fast;spline;helix;compatibility" TIMEOUT 30)
 
+# Independent ODA-produced named-block witness, with LibreDWG graph inspection.
+# External tools are deliberately optional and the drawing stays in the build tree.
+option(LIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL
+    "Enable the ODA and LibreDWG AC1027 HELIX block control" OFF)
+if(LIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    find_program(LIBDXFRW_HELIX_BLOCK_ODA NAMES ODAFileConverter REQUIRED)
+    find_program(LIBDXFRW_HELIX_BLOCK_DWGREAD NAMES dwgread REQUIRED)
+    add_executable(libdxfrw_dwg_helix_block_callback_tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_helix_block_callback_tests.cpp)
+    target_compile_features(libdxfrw_dwg_helix_block_callback_tests PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_helix_block_callback_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_helix_block_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_helix_block_callback_tests PRIVATE dxfrw)
+    add_test(NAME libdxfrw_dwg_helix_block_oda
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_helix_block_control.py
+            --source ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dxf/ac1015_helix_freecad_control.dxf
+            --oda ${LIBDXFRW_HELIX_BLOCK_ODA}
+            --dwgread ${LIBDXFRW_HELIX_BLOCK_DWGREAD}
+            --probe $<TARGET_FILE:libdxfrw_dwg_helix_block_callback_tests>
+            --workdir ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(libdxfrw_dwg_helix_block_oda PROPERTIES
+        LABELS "dwg_read;AC1027;helix;generated;oda" TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_spline_rational_weight_precision_tests ${CMAKE_CURRENT_SOURCE_DIR}/spline_rational_weight_precision_tests.cpp)
 target_compile_features(libdxfrw_spline_rational_weight_precision_tests PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_spline_rational_weight_precision_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})

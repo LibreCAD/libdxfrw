@@ -716,6 +716,7 @@ EXTRA_DIST = \
     tests/dwg_hatch_ellipse_edge_dwg_tests.cpp \
     tests/dwg_hatch_encoder_allocation_tests.cpp \
     tests/dwg_hatch_pattern_angle_units_tests.cpp \
+    tests/dwg_helix_block_callback_tests.cpp \
     tests/dwg_idbuffer_rc_range_tests.cpp \
     tests/dwg_legacy_block_content_chain_libredwg.py \
     tests/dwg_legacy_block_content_chain_tests.cpp \
@@ -988,6 +989,7 @@ EXTRA_DIST = \
     tests/run_dwg2dxf_image_path_test.cmake \
     tests/run_dwg2dxf_raw_dxf_section_test.cmake \
     tests/run_dwg_cellstylemap_reader_source.cmake \
+    tests/run_dwg_helix_block_control.py \
     tests/run_dwg_read_test.cmake \
     tests/run_dwg_table_candidate_binding.cmake \
     tests/run_dwg_table_entity_reader_lease.cmake \

@@ -1,0 +1,51 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1027-helix-named-block-callbacks-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_ODA_AC1027_DWG_NAMED_BLOCK_CALLBACKS_VERIFIED",
+  "supportClaimEffect": "none",
+  "scope": "One ODA-generated AC1027 DWG with a single HELIX in a named block and a modelspace INSERT. Rebuilt typed HELIX and spline-only fallback consumers, both extrusion modes. This is a selected read/callback check, not complete consumer or DWG qualification.",
+  "baseCommit": "252c7176250eae002ea8b9ff668630ab238afd57",
+  "testCommit": "d8e58d58dd84fb1df41bd8aa8398318645a71e3d",
+  "fixtureProvenance": {
+    "source": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "sourceSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "rights": "The tracked input is locally authored, documented in DWG_DXF_3D_SUPPORT_PLAN.md S8.15.8. The generator moves its original HELIX from modelspace to HELIX_TEST and adds the block record, delimiters and modelspace INSERT. The produced DWG stays in the build temporary directory; no external drawing is committed.",
+    "derivedDxfSha256": "e017392236036d4dc5d7b2d6d3e28dd836a0d385478a6b0aa844f230d3416f3e",
+    "oda": "ODA File Converter 27.1.0.0, macOS ARM64",
+    "odaExecutableSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "odaInvocation": "ODAFileConverter SOURCE_DIR OUTPUT_DIR ACAD2013 DWG 0 1 *.dxf",
+    "actualCtestDwgSha256": "735053e781fe3c1822e0b04e890acede6e90e908e63b0496a6022687a411b6a5",
+    "libredwg": "LibreDWG dwgread 0.14",
+    "dwgreadExecutableSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "dwgreadJsonSha256": "a5e52c7ed322e86032e0c1654e928c4c7a4019c387f568569bc8717e70fe5261",
+    "hashLimit": "The generated DXF is reproducible for this source. ODA-produced DWG bytes may vary between runs; the test reports hashes and validates decoded relationships rather than requiring a fixed generated DWG hash."
+  },
+  "independentObservation": {
+    "command": "dwgread -O JSON -o OUTPUT.json INPUT.dwg",
+    "result": "AC1027; exactly one HELIX 0x22 belongs to named BLOCK_RECORD 0x24, which owns exactly that entity; modelspace BLOCK_RECORD 0x1 owns SPLINE 0x23 and INSERT 0x27; INSERT references 0x24 and 0x24 lists 0x27 reciprocally. HELIX radius/turns/height are 1/1/4, right-handed, constraint type 2. All checks are assertions in the generated-control driver."
+  },
+  "callbackObservations": {
+    "result": "For extrusion false and true, a typed adapter receives one HELIX 0x22 with parent 0x24 in HELIX_TEST, one ordinary modelspace SPLINE 0x23 and one modelspace INSERT 0x27. A spline-only adapter receives exactly one HELIX fallback and one ordinary SPLINE, distinguished by handle, type, scope and owner. HELIX-specific metadata is checked on the typed callback. Both verify the unique named block record and balanced block scope.",
+    "failureRetry": "A six-byte AC1027 prefix is refused without selected callbacks; the same reader then completes a corrected full read and another successful read with the other adapter, in each extrusion mode. A separately ODA-converted original modelspace-only drawing reads successfully but fails the named-block profile in both modes; this proves the negative control is not merely a parser failure.",
+    "limits": "The refusal uses truncated file framing, not an injected malformed HELIX body; no callback-throw or writer rollback behavior is claimed."
+  },
+  "validation": {
+    "build": "Fresh exact-base CMake Ninja Release build, -O0 -DNDEBUG, AppleClang 21 on macOS ARM64, -Werror; built dxfrw and the selected test targets.",
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL=ON -DLIBDXFRW_HELIX_BLOCK_ODA=PATH_TO_ODA -DLIBDXFRW_HELIX_BLOCK_DWGREAD=PATH_TO_DWGREAD",
+    "buildTargets": "cmake --build BUILD --target libdxfrw_dwg_helix_block_callback_tests libdxfrw_dxf_spline_helix_dispatch_tests",
+    "tests": "ctest --test-dir BUILD -R \"^libdxfrw_dwg_helix_block_oda$\" --output-on-failure -V; ctest --test-dir BUILD -R \"^libdxfrw_dxf_spline_helix_dispatch$\" --output-on-failure",
+    "result": "PASS 2/2 separately; ODA test uses independently generated positive and negative drawings, LibreDWG assertions, typed/fallback and retry checks. The ODA application required execution outside the local sandbox for its GUI runtime.",
+    "sourceReleaseInventory": "PASS, 1569 files. The two new test files are included in both generated release inventories. No generated DWG is in source."
+  },
+  "testFiles": {
+    "tests/dwg_helix_block_callback_tests.cpp": "98ac67d694efafb951bc44a38e8b609130acdf68825dcee5d1e9ce41f92fcea6",
+    "tests/run_dwg_helix_block_control.py": "f56f4696c7df461e243342f56bbb2ca760c49c87cad118c57dd5acda4cc5d8ee"
+  },
+  "limitations": [
+    "The optional CTest needs the separately installed ODA File Converter and LibreDWG dwgread; it is not run by ordinary CI unless explicitly enabled.",
+    "Only this AC1027 producer, selected model and named-block instance are covered. Other DWG versions, different producers, broader ownership graphs, native display/edit/save, approximation warnings and historical binary adapters remain open.",
+    "The bounded callback result does not establish graph closure, saved output support, general ABI compatibility, full HELIX preservation or consumer rendering."
+  ],
+  "integration": "The tested isolated source/test commit is recorded above; the identical test and registration changes are integrated in the same Git commit as this receipt and progress update. Git history identifies the integration commit."
+}
