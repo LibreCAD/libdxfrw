@@ -1042,12 +1042,14 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Review standalone source src/intern/dxfentitiesauth.h against the pinned bundled tree, recording exact blob, behavioral comparison and a disposition. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Review standalone source src/intern/dxfentitiesauth.h against the pinned bundled tree, recording exact blob, behavioral comparison and a disposition. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Completed selected standalone source review; completion commit is identified by Git history."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s15",
@@ -1057,12 +1059,14 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Review standalone source src/intern/dxfentitiesdelivery.h against the pinned bundled tree, recording exact blob, behavioral comparison and a disposition. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Review standalone source src/intern/dxfentitiesdelivery.h against the pinned bundled tree, recording exact blob, behavioral comparison and a disposition. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Completed selected standalone source review; completion commit is identified by Git history."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s16",

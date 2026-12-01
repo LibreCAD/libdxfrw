@@ -935,6 +935,22 @@
       "mode": "100644",
       "path": "src/intern/dxf_staged_output.h",
       "sha256": "6da58f26906da697963cb80bb63c746f8eb330a9ca4f606fbef45afe860aa18e"
+    },
+    {
+      "blob": "de98bebb1d924c10600d24460e01055ac693ee9c",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json",
+      "family": "DXF entity physical source and callback delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiesauth.h",
+      "sha256": "e25160629c58687fb40cc9524e2fff1d750b582b33494d8bd1e9dcd941101a81"
+    },
+    {
+      "blob": "4b4e03dff0e85ffd47a9d5eee5d1261e87120eac",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json",
+      "family": "DXF entity physical source and callback delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiesdelivery.h",
+      "sha256": "783b48ba2bdc8579bb844c5967fb9aca80e1dc88959fd2f365ee4b229000bdc0"
     }
   ]
 }
