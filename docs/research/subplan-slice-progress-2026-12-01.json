@@ -644,12 +644,45 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected cache.",
         "acceptance": "Implement and qualify remaining named MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded preview cache does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.five-element-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split the five-element bounded preview from other MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.five-element-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Extend selected bounded MLINE style preview to five elements",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Selected ODA AC1024 five-element MLINE and MLINESTYLE source, independent frame/handle walk, existing bounded preview and cache.",
+        "acceptance": "Admit exactly five style elements on existing preview paths while keeping six and larger unavailable and preserving frame/CRC, attempt, miss and allocation bounds. Verify an ODA-produced AC1024 selected source and independently inspect its five-element framing and style handle, stating page-decompression and peer-decoder limits. Cover generated AC1018/AC1021/AC1024 five/six, count mismatch, repeated cache, corruption, callback exception and same-reader retry; preserve ordinary and old callbacks. Exercise CLI where separate output gates allow. Do not claim broader versions, output, geometry, native behavior or unlimited styles.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only the bounded five-element preview; other MLINE source, geometry, output and native profiles remain in the residual.",
+        "supersededBy": [],
+        "readinessReason": "A locally authored ODA AC1024 five-element source and independent decoded-frame walk are available; exact-head controls and implementation remain."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond five-element preview.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A five-element preview does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
         "supersededBy": [],
-        "readinessReason": "Choose the next MLINE behavior and establish the source, owner and native/output controls."
+        "readinessReason": "Choose the next MLINE behavior and establish source, output and native controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s02",
@@ -5740,6 +5773,25 @@
       "newCompletedTotal": 25,
       "evidence": [
         "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the observed five-element MLINE preview limitation from other source, output and native profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.five-element-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 219,
+      "newActiveTotal": 220,
+      "oldCompletedTotal": 28,
+      "newCompletedTotal": 28,
+      "evidence": [
+        "docs/research/p0-c06-mline-preview-cache-2026-12-01.json"
       ]
     }
   ],
