@@ -60,6 +60,16 @@ public:
 };
 class Sink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
 public:
+    explicit Sink(std::size_t lineCount=2u) : lineCount(lineCount) {}
+    std::size_t lineCount;
+    bool checkOffsets(const DRW_MLineStyle& style) const {
+        if (style.elements.size()!=lineCount) return false;
+        if (lineCount==2u) return near(style.elements[0].offset,0.5) && near(style.elements[1].offset,-0.5);
+        if (lineCount!=5u) return false;
+        const double offsets[]={2.5,2.0,1.5,0.5,-0.5};
+        for (std::size_t i=0; i<5u; ++i) if (!near(style.elements[i].offset,offsets[i])) return false;
+        return true;
+    }
     unsigned mlines{0}, styles{0}, lines{0}, previews{0}, rawStyles{0}, styleFrames{0};
     std::uint32_t styleOffset{0};
     bool throwPreview{false}, previewEnabled{true};
@@ -70,9 +80,7 @@ public:
         if (throwPreview) throw std::runtime_error("injected preview failure");
         valid = valid && entity==0x42u && styleHandle==0x41u && style
             && style->handle==0x41u && style->parentHandle==0x44u
-            && style->name=="Standard" && style->elements.size()==2u;
-        if (style && style->elements.size()==2u)
-            valid = valid && near(style->elements[0].offset,0.5) && near(style->elements[1].offset,-0.5);
+            && style->name=="Standard" && checkOffsets(*style);
     }
     void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
         if (value.m_handle==0x41u) ++rawStyles;
@@ -86,7 +94,7 @@ public:
         if (!mline) { valid = false; return; }
         valid = valid && mline->handle == 0x42u && mline->styleHandle == 0x41u
             && (mline->styleName.empty() || mline->styleName == "Standard")
-            && mline->numVerts == 3u && mline->numLines == 2u && mline->vertlist.size() == 3u
+            && mline->numVerts == 3u && mline->numLines == lineCount && mline->vertlist.size() == 3u
             && same(mline->basePoint, 0, 0, 0) && same(mline->extPoint, 0, 1, 0);
         if (mline->vertlist.size() != 3u) return;
         const double t = 1.0 / std::sqrt(29.0), dx = 5*t, dz = 2*t;
@@ -99,7 +107,7 @@ public:
         const double offsets[] = {-1.0, -std::sqrt(29.0)/5.0, -1.0};
         for (std::size_t i=0; i<3u; ++i) {
             const auto& vertex = mline->vertlist[i];
-            if (vertex.segParms.size() != 2u || vertex.areaFillParms.size() != 2u
+            if (vertex.segParms.size() != lineCount || vertex.areaFillParms.size() != lineCount
                 || vertex.segParms[0].size() != 2u || vertex.segParms[1].size() != 2u) {
                 valid = false;
                 continue;
@@ -107,14 +115,16 @@ public:
             valid = valid && near(vertex.segParms[0][0],0) && near(vertex.segParms[0][1],0)
                 && near(vertex.segParms[1][0],offsets[i]) && near(vertex.segParms[1][1],0)
                 && vertex.areaFillParms[0].empty() && vertex.areaFillParms[1].empty();
+            for (std::size_t j=2u; j<lineCount; ++j)
+                valid = valid && vertex.segParms[j].size()==2u
+                    && near(vertex.segParms[j][0],0) && near(vertex.segParms[j][1],0)
+                    && vertex.areaFillParms[j].empty();
         }
     }
     void addMLineStyle(const DRW_MLineStyle& style) override {
         ++styles;
         valid = valid && style.handle == 0x41u && style.parentHandle == 0x44u
-            && style.name == "Standard" && style.elements.size() == 2u;
-        if (style.elements.size() == 2u)
-            valid = valid && near(style.elements[0].offset,0.5) && near(style.elements[1].offset,-0.5);
+            && style.name == "Standard" && checkOffsets(style);
     }
     void addLine(const DRW_Line& line) override {
         ++lines;
@@ -127,8 +137,11 @@ public:
 };
 }
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
+    const bool five=argc==4 && std::string(argv[3])=="five";
+    if (argc==4 && !five) return 2;
     const std::string expected = argv[2];
+    if (five && expected!="AC1024") return 2;
     const DRW::Version version = expected == "AC1018" ? DRW::AC1018
         : expected == "AC1021" ? DRW::AC1021
         : expected == "AC1024" ? DRW::AC1024 : DRW::UNKNOWNV;
@@ -138,7 +151,8 @@ int main(int argc, char** argv) {
     if (bytes.size() < 6u || std::string(bytes.begin(), bytes.begin()+6) != expected) return 2;
     std::uint32_t styleOffset=0u;
     for (bool extrusion : {false, true}) {
-        dwgR reader(argv[1]); Sink rejected, thrown, accepted, disabled; ClassicSink classic;
+        dwgR reader(argv[1]); Sink rejected(five ? 5u : 2u), thrown(five ? 5u : 2u),
+            accepted(five ? 5u : 2u), disabled(five ? 5u : 2u); ClassicSink classic;
         if (reader.readBuffer(bytes.data(),6u,&rejected,extrusion) || !rejected.empty()) {
             std::cerr << "Truncated input was accepted or published selected callbacks\n";
             return 1;

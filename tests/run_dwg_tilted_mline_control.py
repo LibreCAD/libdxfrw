@@ -8,6 +8,11 @@ import math
 from pathlib import Path
 import subprocess
 import tempfile
+import struct
+import sys
+
+sys.dont_write_bytecode = True
+from run_dwg_large_ltype_control import Bits, frame
 
 
 def author(source, destination):
@@ -130,6 +135,86 @@ def verify(path, expected_version):
 
 
 
+def author_five(source, destination):
+    # Extend the locally authored two-element fixture without third-party DXF
+    # tooling. ODA may sort the style's offsets when writing the DWG.
+    author(source, destination)
+    lines=destination.read_text(encoding='utf-8').splitlines()
+    pairs=[(int(lines[i]),lines[i+1]) for i in range(0,len(lines),2)]
+    start=pairs.index((0,'MLINE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    entity=[(code,'5' if code==73 else value) for code,value in pairs[start:end]]
+    fills=[i for i,(code,_) in enumerate(entity) if code==75]
+    if len(fills)!=6: raise ValueError('unexpected two-element MLINE source')
+    for index in reversed([fills[1],fills[3],fills[5]]):
+        entity[index+1:index+1]=[(74,'2'),(41,'0'),(41,'0'),(75,'0')]*3
+    pairs[start:end]=entity
+    start=pairs.index((0,'MLINESTYLE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    style=[(code,'5' if code==71 else value) for code,value in pairs[start:end]]
+    for offset in ('1.5','2','2.5'):
+        style.extend([(49,offset),(62,'256'),(6,'BYLAYER')])
+    pairs[start:end]=style
+    destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
+
+
+def verify_five(observed, objects):
+    # LibreDWG 0.14 reports an over-conservative final-vertex bound for this
+    # input, so its final MLINE JSON may omit arrays/style. Use its object
+    # inventory/style/dictionary and a separate bit walk of the selected frame.
+    data=json.loads(observed.read_text(encoding='utf-8'))
+    if data['FILEHEADER']['version']!='AC1024': raise ValueError('wrong five-line version')
+    rows=data['OBJECTS']
+    def one(predicate):
+        found=[x for x in rows if predicate(x)]
+        if len(found)!=1: raise ValueError('missing/duplicate selected object')
+        return found[0]
+    def object_with_handle(handle):
+        return one(lambda x:isinstance(x.get('handle'),list) and x['handle'][-1]==handle)
+    line,style,dictionary,model=(object_with_handle(x) for x in (0x42,0x41,0x44,1))
+    if line.get('entity')!='MLINE' or style.get('object')!='MLINESTYLE' or style.get('name')!='Standard':
+        raise ValueError('five-line objects mismatch')
+    if [x['offset'] for x in style['lines']]!=[2.5,2.0,1.5,0.5,-0.5]:
+        raise ValueError('five-line style offsets mismatch')
+    if dictionary.get('items',{}).get('Standard',[None])[-1]!=0x41 or style.get('ownerhandle',[None])[-1]!=0x44:
+        raise ValueError('five-line style ownership mismatch')
+    members=model.get('entities',[])
+    if model.get('object')!='BLOCK_HEADER' or model.get('name')!='*Model_Space' or sum(x[-1]==0x42 for x in members)!=1 or sum(x[-1]==0x43 for x in members)!=1:
+        raise ValueError('five-line modelspace membership mismatch')
+    source=objects.read_bytes(); selected=frame(source,line,47); bits=Bits(selected['body'])
+    # Position 97 is the selected R2010 line-count position observed
+    # independently in the LibreDWG trace, not a general common-header parser.
+    bits.pos=97
+    if bits.take(8)!=5 or bits.compact(2)!=3: raise ValueError('five-line/vertex count mismatch')
+    def bd():
+        tag=bits.take(2)
+        if tag==1:return 1.0
+        if tag==2:return 0.0
+        if tag==0:return struct.unpack('<d',bytes(bits.take(8) for _ in range(8)))[0]
+        raise ValueError('invalid BD')
+    def vec():return [bd(),bd(),bd()]
+    def close(actual,expected):
+        return len(actual)==len(expected) and all(math.isclose(a,b,rel_tol=1e-10,abs_tol=1e-10) for a,b in zip(actual,expected))
+    t=1/math.sqrt(29);dx,dz=5*t,2*t
+    expected=[((0,0,0),(dx,0,dz),(dz,0,-dx),-1),
+              ((10,0,4),(dx,0,-dz),(0,0,-1),-math.sqrt(29)/5),
+              ((15,0,2),(dx,0,-dz),(-dz,0,-dx),-1)]
+    for point,direction,miter,lower in expected:
+        if not close(vec(),point) or not close(vec(),direction) or not close(vec(),miter):
+            raise ValueError('five-line vertex geometry mismatch')
+        for index in range(5):
+            count=bits.compact(2); params=[bd() for _ in range(count)]
+            fill_count=bits.compact(2); fill=[bd() for _ in range(fill_count)]
+            if not close(params,(lower if index==1 else 0,0)) or fill:
+                raise ValueError('five-line parameter block mismatch')
+    if bits.pos+1!=selected['handleStart'] or bits.take(1)!=0: raise ValueError('string presence boundary mismatch')
+    layer,style_ref=bits.handle(),bits.handle()
+    if (layer['role'],layer['width'],layer['value'])!=(5,1,0x21) or (style_ref['role'],style_ref['width'],style_ref['value'])!=(5,1,0x41):
+        raise ValueError('five-line physical handle role/target mismatch')
+    if set(bits.bits[bits.pos:])-{'0'}: raise ValueError('nonzero handle padding')
+    print('AC1024 five-line: independent frame CRC, all vertex blocks and role-5 handles verified; decompression uses libdxfrw')
+
+
 def checked(command):
     result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, timeout=180, check=False)
@@ -144,6 +229,7 @@ def main():
     parser.add_argument('--oda', required=True)
     parser.add_argument('--dwgread', required=True)
     parser.add_argument('--probe', required=True)
+    parser.add_argument('--objects-probe', required=True)
     parser.add_argument('--workdir', type=Path, required=True)
     args = parser.parse_args()
     args.workdir.mkdir(parents=True, exist_ok=True)
@@ -163,6 +249,17 @@ def main():
             print(checked([args.probe, str(dwg), version]).strip())
             for name, artifact in (('source-dxf', dxf), ('oda-dwg', dwg), ('libredwg-json', observed)):
                 print(f'{version} {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
+        five_source=root/'five-source';five_source.mkdir()
+        five_dxf=five_source/'five.dxf';author_five(args.source,five_dxf)
+        five_output=root/'five-output';five_output.mkdir()
+        checked([args.oda,str(five_source),str(five_output),'ACAD2010','DWG','0','1','*.dxf'])
+        five_dwg=five_output/'five.dwg';five_json=five_output/'five.json';five_objects=five_output/'objects.bin'
+        checked([args.dwgread,'-O','JSON','-o',str(five_json),str(five_dwg)])
+        checked([args.objects_probe,str(five_dwg),str(five_objects)])
+        verify_five(five_json,five_objects)
+        print(checked([args.probe,str(five_dwg),'AC1024','five']).strip())
+        for name,artifact in (('source-dxf',five_dxf),('oda-dwg',five_dwg),('libredwg-json',five_json),('objects',five_objects)):
+            print(f'AC1024 five-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
 
 
 if __name__ == '__main__':

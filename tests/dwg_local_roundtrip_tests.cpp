@@ -43808,13 +43808,13 @@ enum class StyleWire { HardPointer, SoftPointer, WideHardPointer, Truncated, Abs
 
 class MLineFixture final : public DRW_MLine {
 public:
-    explicit MLineFixture(StyleWire wire) : wire(wire) {
+    explicit MLineFixture(StyleWire wire, std::uint8_t lineCount=2u) : wire(wire) {
         handle = multilineHandle;
         styleHandle = 0x1234u;
         layer = "0";
         basePoint = {1, 2, 0};
         extPoint = {0, 0, 1};
-        numLines = 2;
+        numLines = lineCount;
         numVerts = 2;
         for (int n = 0; n < 2; ++n) {
             DRW_MLineVertex vertex;
@@ -43823,6 +43823,10 @@ public:
             vertex.miterDir = {0, 1, 0};
             vertex.segParms = {{0.5, 4.0}, {-0.5, 4.0}};
             vertex.areaFillParms = {{}, {}};
+            while (vertex.segParms.size()<lineCount) {
+                vertex.segParms.push_back({static_cast<double>(vertex.segParms.size()), 4.0});
+                vertex.areaFillParms.emplace_back();
+            }
             vertlist.push_back(std::move(vertex));
         }
     }
@@ -43870,7 +43874,9 @@ private:
 
 class Author : public dx_iface {
 public:
-    Author(dwgRW& writer, StyleWire wire) : writer(writer), fixture(wire) {}
+    Author(dwgRW& writer, StyleWire wire, std::uint8_t lineCount=2u,
+           std::uint8_t styleCount=2u)
+        : writer(writer), fixture(wire,lineCount), styleCount(styleCount) {}
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
     void writeDwgClasses() override {
         wrote = writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", dictionaryHandle);
@@ -43912,9 +43918,9 @@ public:
         style.endAngle = 90.0;
         style.reactorHandles = {dictionaryHandle};
         style.setDwgCommonObjectState(1,1,false);
-        for (const double offset : {0.5,-0.5}) {
+        for (std::uint8_t index=0; index<styleCount; ++index) {
             auto& element = style.elements.emplace_back();
-            element.offset = offset;
+            element.offset = index==0u ? 0.5 : index==1u ? -0.5 : static_cast<double>(index);
             element.color = 256;
             element.linetypeIndex = 32767;
         }
@@ -43923,6 +43929,7 @@ public:
     bool finalizeDwgWrite() override { return wrote; }
     dwgRW& writer;
     MLineFixture fixture;
+    std::uint8_t styleCount;
     DRW::DwgObjectFrameReceipt frame;
     bool wrote{true};
 };
@@ -44225,7 +44232,9 @@ bool corruptStyleCrc(const std::filesystem::path& path, DRW::Version version,
 
 class BulkAuthor final : public Author {
 public:
-    explicit BulkAuthor(dwgRW& writer, std::uint32_t count=513u) : Author(writer, StyleWire::HardPointer), count(count) {}
+    explicit BulkAuthor(dwgRW& writer, std::uint32_t count=513u,
+                        std::uint8_t lineCount=2u, std::uint8_t styleCount=2u)
+        : Author(writer, StyleWire::HardPointer,lineCount,styleCount), count(count) {}
     void writeEntities() override {
         for (std::uint32_t i=0; i<count; ++i) {
             fixture.handle=0x2000u+i;
@@ -44260,6 +44269,21 @@ bool writePreviewCliFixtures(const std::filesystem::path& directory) {
     for (std::uint32_t i=0; i<bulk.count; ++i)
         if (!bulkWriter.reserveHandle(0x2000u+i)) return false;
     if (!bulkWriter.write(&bulk,DRW::AC1024,true) || !bulk.wrote) return false;
+    for (const auto shape : {std::pair<int,int>{5,5}, {6,6}, {5,6}}) {
+        const auto path=directory/("elements-"+std::to_string(shape.first)
+                                  +"-"+std::to_string(shape.second)+".dwg");
+        dwgRW writer(path.string().c_str());
+        Author author(writer,StyleWire::HardPointer,static_cast<std::uint8_t>(shape.first),
+                      static_cast<std::uint8_t>(shape.second));
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
+            || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
+            || !writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+    }
+    const auto fiveCorrupt=directory/"elements-5-bad-crc.dwg";
+    std::filesystem::copy_file(directory/"elements-5-5.dwg",fiveCorrupt,
+                               std::filesystem::copy_options::overwrite_existing,error);
+    std::vector<std::uint8_t> fiveOriginal;
+    if (error || !corruptStyleCrc(fiveCorrupt,DRW::AC1024,fiveOriginal)) return false;
     const auto corrupt=directory/"5.dwg";
     std::filesystem::copy_file(directory/"0.dwg",corrupt,std::filesystem::copy_options::overwrite_existing,error);
     std::vector<std::uint8_t> original;
@@ -44310,6 +44334,47 @@ public:
         objHandle object(dwgType::MLINE,multilineHandle,offset);
         return readDwgEntity(&input,object,sink);
     }
+};
+
+class FiveElementSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
+public:
+    FiveElementSink(unsigned lines, unsigned styles, bool available, dwgRW* reader=nullptr)
+        : expectedLines(lines), expectedStyles(styles), expectAvailable(available), reader(reader) {}
+    bool wantsDwgMLineStylePreview() const noexcept override { return true; }
+    void previewDwgMLineStyle(std::uint32_t entity, std::uint32_t style,
+                              const DRW_MLineStyle* value) override {
+        if (throwPreview) throw std::runtime_error("injected five-element preview exception");
+        if (previews==0u && reader)
+            ok=ok && DwgReadObservationTestAccess::misses(*reader)==1u;
+        ok=ok && !pending && style==styleHandle && (value!=nullptr)==expectAvailable;
+        if (value) {
+            ok=ok && value->handle==styleHandle && value->name=="STANDARD"
+                && value->elements.size()==expectedStyles;
+            if (value->elements.size()==5u)
+                ok=ok && value->elements[0].offset==0.5 && value->elements[1].offset==-0.5
+                    && value->elements[2].offset==2.0 && value->elements[3].offset==3.0
+                    && value->elements[4].offset==4.0;
+            ++available;
+        }
+        pending=true; pendingEntity=entity; ++previews;
+    }
+    void addMLine(const DRW_MLine* value) override {
+        ok=ok && pending && value && value->handle==pendingEntity
+            && value->styleHandle==styleHandle && value->numLines==expectedLines
+            && value->vertlist.size()==2u;
+        if (value) for (const auto& vertex:value->vertlist)
+            ok=ok && vertex.segParms.size()==expectedLines && vertex.areaFillParms.size()==expectedLines;
+        pending=false; ++mlines;
+    }
+    void addMLineStyle(const DRW_MLineStyle& value) override {
+        ok=ok && value.handle==styleHandle && value.elements.size()==expectedStyles;
+        ++styles;
+    }
+    unsigned expectedLines,expectedStyles;
+    bool expectAvailable,throwPreview{false},ok{true},pending{false};
+    dwgRW* reader;
+    std::uint32_t pendingEntity{0u};
+    unsigned previews{0u},available{0u},mlines{0u},styles{0u};
 };
 
 class CacheMutationSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
@@ -44619,6 +44684,66 @@ bool previewTest() {
         SameReaderSink retry; retry.shouldThrow=false;
         if (!reader.readBuffer(reinterpret_cast<const std::uint8_t*>(good.data()),good.size(),&retry,false)
             || retry.previews!=3u || retry.unavailable!=0u || retry.mlines!=3u || retry.styles!=1u) return false;
+    }
+    // Five is the newly selected boundary. Six and a five-line entity
+    // referencing a six-element style remain unavailable, with the typed
+    // entity and ordinary style callback still delivered.
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024}) {
+        for (const auto shape : {std::pair<int,int>{5,5}, {6,6}, {5,6}}) {
+            const auto path=directory/("five-boundary-"+std::to_string(version)+"-"
+                                      +std::to_string(shape.first)+"-"+std::to_string(shape.second)+".dwg");
+            dwgRW writer(path.string().c_str());
+            Author author(writer,StyleWire::HardPointer,static_cast<std::uint8_t>(shape.first),
+                          static_cast<std::uint8_t>(shape.second));
+            if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
+                || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
+                || !writer.write(&author,version,true) || !author.wrote) return false;
+            const bool available=shape.first==5 && shape.second==5;
+            dwgR reader(path.string().c_str());
+            for (bool extrusion : {false,true}) {
+                FiveElementSink sink(shape.first,shape.second,available);
+                if (!reader.read(&sink,extrusion) || !sink.ok || sink.pending
+                    || sink.previews!=1u || sink.available!=(available ? 1u : 0u)
+                    || sink.mlines!=1u || sink.styles!=1u) return false;
+            }
+            if (available) {
+                FiveElementSink fail(5,5,true); fail.throwPreview=true;
+                if (reader.read(&fail,false)) return false;
+                FiveElementSink retry(5,5,true);
+                if (!reader.read(&retry,false) || !retry.ok || retry.previews!=1u
+                    || retry.available!=1u || retry.mlines!=1u || retry.styles!=1u) return false;
+            }
+        }
+    }
+    // Three five-element consumers reuse one style decode while retaining
+    // per-entity ordering and ordinary style publication.
+    {
+        const auto path=directory/"five-cached.dwg";
+        dwgRW writer(path.string().c_str()); BulkAuthor author(writer,3u,5u,5u);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)) return false;
+        for (std::uint32_t i=0; i<author.count; ++i)
+            if (!writer.reserveHandle(0x2000u+i)) return false;
+        if (!writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+        dwgRW reader(path.string().c_str()); FiveElementSink sink(5,5,true,&reader);
+        if (!reader.read(&sink,false) || !sink.ok || sink.pending || sink.previews!=3u
+            || sink.available!=3u || sink.mlines!=3u || sink.styles!=1u) return false;
+    }
+    // A selected five-element style with a broken object CRC must not be
+    // previewed; corrected bytes succeed on the exact same reader.
+    for (const auto version : {DRW::AC1018, DRW::AC1024}) {
+        const auto good=directory/("five-boundary-"+std::to_string(version)+"-5-5.dwg");
+        const auto bad=directory/("five-bad-crc-"+std::to_string(version)+".dwg");
+        std::filesystem::copy_file(good,bad,std::filesystem::copy_options::overwrite_existing,error);
+        std::vector<std::uint8_t> original;
+        if (error || !corruptStyleCrc(bad,version,original)) return false;
+        const auto badBytes=load(bad); dwgR reader(bad.string().c_str());
+        FiveElementSink refused(5,5,false);
+        if (reader.readBuffer(reinterpret_cast<const std::uint8_t*>(badBytes.data()),badBytes.size(),&refused,false)
+            || !refused.ok || refused.previews!=1u || refused.available!=0u
+            || refused.mlines!=1u || refused.styles!=0u) return false;
+        FiveElementSink retry(5,5,true);
+        if (!reader.readBuffer(original.data(),original.size(),&retry,false) || !retry.ok
+            || retry.previews!=1u || retry.available!=1u || retry.mlines!=1u || retry.styles!=1u) return false;
     }
     // Repeated references share a validated style snapshot; all still receive
     // their own preview event immediately before the corresponding MLINE.

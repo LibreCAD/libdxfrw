@@ -1231,7 +1231,7 @@ public:
  * are attempted and at most 512 require an uncached probe. Cached references
  * are revalidated and may still succeed after the uncached-probe budget is
  * exhausted. Noncontiguous sources use uncached probes. Each style frame is
- * limited to 4096 bytes and four elements.
+ * limited to 4096 bytes and five elements.
  * The supported source versions are AC1018, AC1021 and AC1024. */
 class DRW_DwgMLineStylePreviewHandler {
 public:

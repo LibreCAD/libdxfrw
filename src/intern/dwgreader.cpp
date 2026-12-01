@@ -12494,7 +12494,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
   };
   if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024)
       || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
-      || expectedElements == 0u || expectedElements > 4u)
+      || expectedElements == 0u || expectedElements > 5u)
     return unavailable();
   try {
     const auto first = ObjectMap.find(styleHandle);

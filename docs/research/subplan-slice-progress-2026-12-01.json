@@ -697,12 +697,14 @@
         "readiness": "ready",
         "dependsOn": "Selected ODA AC1024 five-element MLINE and MLINESTYLE source, independent frame/handle walk, existing bounded preview and cache.",
         "acceptance": "Admit exactly five style elements on existing preview paths while keeping six and larger unavailable and preserving frame/CRC, attempt, miss and allocation bounds. Verify an ODA-produced AC1024 selected source and independently inspect its five-element framing and style handle, stating page-decompression and peer-decoder limits. Cover generated AC1018/AC1021/AC1024 five/six, count mismatch, repeated cache, corruption, callback exception and same-reader retry; preserve ordinary and old callbacks. Exercise CLI where separate output gates allow. Do not claim broader versions, output, geometry, native behavior or unlimited styles.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only the bounded five-element preview; other MLINE source, geometry, output and native profiles remain in the residual.",
         "supersededBy": [],
-        "readinessReason": "A locally authored ODA AC1024 five-element source and independent decoded-frame walk are available; exact-head controls and implementation remain."
+        "readinessReason": "Completed bounded five-element preview, selected ODA producer/frame witness and generated 5/6, cache, failure and retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining",

@@ -993,12 +993,19 @@ if(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL)
     target_compile_options(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
     target_include_directories(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE dxfrw)
+    add_executable(libdxfrw_dwg_tilted_mline_objects_probe
+        ${CMAKE_SOURCE_DIR}/tools/research/dwg_ac1024_object_section_probe.cpp)
+    target_compile_features(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE dxfrw)
     add_test(NAME libdxfrw_dwg_tilted_mline_oda
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_tilted_mline_control.py
+        COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_tilted_mline_control.py
             --source ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dxf/ac1015_helix_freecad_control.dxf
             --oda ${LIBDXFRW_TILTED_MLINE_ODA}
             --dwgread ${LIBDXFRW_TILTED_MLINE_DWGREAD}
             --probe $<TARGET_FILE:libdxfrw_dwg_tilted_mline_callback_tests>
+            --objects-probe $<TARGET_FILE:libdxfrw_dwg_tilted_mline_objects_probe>
             --workdir ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(libdxfrw_dwg_tilted_mline_oda PROPERTIES
         LABELS "dwg_read;AC1018;AC1021;AC1024;mline;generated;oda" TIMEOUT 300)
