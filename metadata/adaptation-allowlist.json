@@ -399,6 +399,22 @@
       "mode": "100644",
       "path": "src/intern/dxfstylefont.h",
       "sha256": "8b9a21371c37a4c6012a95e82f624050e0767fdcbb93d454e3de4e6203de1b99"
+    },
+    {
+      "blob": "1c81092d43f71b9fb26a05677b0b48ff04344732",
+      "evidence": "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json",
+      "family": "DWG raster source-wire observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_wire_bits.h",
+      "sha256": "ee9678b868667b2493a4710c4d2bb2d2c7c9b78d212d9db27f9ae78ba386e347"
+    },
+    {
+      "blob": "a2834880c5ead9c61e8762a091eca432d40f0de4",
+      "evidence": "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json",
+      "family": "DWG raster source-wire observation",
+      "mode": "100644",
+      "path": "src/intern/dx_raster_dwg_wire.h",
+      "sha256": "b3add05e8a9ae0d5b30e38704310559c68389c5d31eeccd1478d051e1e53e322"
     }
   ]
 }

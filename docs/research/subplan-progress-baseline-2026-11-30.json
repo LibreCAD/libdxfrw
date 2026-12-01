@@ -18,7 +18,7 @@
   "plans": {
     "codec": {
       "remaining": [
-        "C0.1.remaining",
+        "C0.1.remaining-after-raster-wire",
         "C0.2.remaining-after-acis-byte-spans",
         "C0.3",
         "C0.4",
@@ -75,6 +75,13 @@
         "P6-F.3"
       ],
       "completed": [
+        {
+          "id": "C0.1.raster-wire-review",
+          "scope": "Compare and hash-bind the bounded DWG bit cursor and IMAGEDEF source-wire observer against the pinned LibreCAD source inventory.",
+          "evidence": [
+            "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json"
+          ]
+        },
         {
           "id": "C0.2.acis-sat-byte-spans",
           "scope": "Replace the private SAT serializer string-view borrow with explicit byte spans while preserving wrapped, embedded-NUL and refusal behavior.",
@@ -523,6 +530,13 @@
       "replacementRemaining": "C0.2.remaining-after-acis-byte-spans",
       "replacementCompleted": "C0.2.acis-sat-byte-spans",
       "reason": "The private SAT byte-span slice is complete; public headers, the full library and ABI qualification remain open."
+    },
+    {
+      "type": "split",
+      "retired": "C0.1.remaining",
+      "replacementRemaining": "C0.1.remaining-after-raster-wire",
+      "replacementCompleted": "C0.1.raster-wire-review",
+      "reason": "The two raster wire helpers are classified; the other source differences and final consumer qualification remain open."
     }
   ]
 }
