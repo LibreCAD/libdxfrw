@@ -16,12 +16,14 @@ bool DRW_Line::matchesAc1024PlanarDwgSourceExact(
     const DRW_DwgAc1024PlanarSource &source,
     const DRW_DwgFramePublication &publication) const noexcept {
     using dx_raster_wire::detail::Bits;
-    const bool implicitByLayer = source.body && source.body->size() == 45u
+    const bool implicit = source.body && source.body->size() == 45u
         && source.bodyBitSize == 31u;
+    const bool implicitByLayer = implicit && ltFlags == 0u;
+    const bool implicitContinuous = implicit && ltFlags == 2u;
     if (source.kind != DRW_DwgAc1024PlanarSource::Kind::Line ||
         source.line != this || source.blockRecord || !source.body ||
         source.handle == DRW::NoHandle || source.handle != handle ||
-        (!implicitByLayer && (source.body->size() != 47u || source.bodyBitSize != 47u)) ||
+        (!implicit && (source.body->size() != 47u || source.bodyBitSize != 47u)) ||
         (source.offsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile &&
          source.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer) ||
         publication.m_version != DRW::AC1024 || !publication.m_hasSourceLocation ||
@@ -52,18 +54,18 @@ bool DRW_Line::matchesAc1024PlanarDwgSourceExact(
         layerH.ref != DRW::DwgLayer0Handle || layerH.ref64 != DRW::DwgLayer0Handle ||
         layerH.code != DRW::DwgHardPointer || layerH.rawCode != DRW::DwgHardPointer ||
         layerH.size != 1u ||
-        (implicitByLayer ? (lTypeH.ref != 0u || lTypeH.ref64 != 0u ||
+        (implicit ? (lTypeH.ref != 0u || lTypeH.ref64 != 0u ||
                             lTypeH.code != 0u || lTypeH.rawCode != 0u || lTypeH.size != 0u)
                          : (lTypeH.ref != DRW::DwgLtypeByLayerHandle ||
                             lTypeH.ref64 != DRW::DwgLtypeByLayerHandle ||
                             lTypeH.code != DRW::DwgHardPointer ||
                             lTypeH.rawCode != DRW::DwgHardPointer || lTypeH.size != 1u)) ||
-        layer != "0" || lineType != "BYLAYER" ||
+        layer != "0" || lineType != (implicitContinuous ? "CONTINUOUS" : "BYLAYER") ||
         color != DRW::ColorByLayer || color24 != -1 || !colorName.empty() ||
         lWeight != DRW_LW_Conv::widthByLayer || ltypeScale != 1.0 || !visible ||
         transparency != DRW::Opaque || shadow != DRW::CastAndReceieveShadows ||
         material != DRW::MaterialByLayer || plotStyle != DRW::DefaultPlotStyle ||
-        ltFlags != (implicitByLayer ? 0u : 3u) || plotFlags != 0u || materialFlag != 0u || shadowFlag != 0u ||
+        ltFlags != (implicitByLayer ? 0u : implicitContinuous ? 2u : 3u) || plotFlags != 0u || materialFlag != 0u || shadowFlag != 0u ||
         hasFullVisualStyle || hasFaceVisualStyle || hasEdgeVisualStyle ||
         shadowHandle || fullVisualStyleHandle || faceVisualStyleHandle || edgeVisualStyleHandle ||
         hasAcDbColorH || acDbColorHandle || haveExtrusion || nextEntLink || prevEntLink ||
@@ -76,14 +78,14 @@ bool DRW_Line::matchesAc1024PlanarDwgSourceExact(
         return false;
     const auto *bytes = source.body->data();
     Bits footer{bytes, 328u, 329u};
-    const auto handleEnd = implicitByLayer ? 353u : 369u;
+    const auto handleEnd = implicit ? 353u : 369u;
     Bits padding{bytes, handleEnd, handleEnd + 7u};
     if (footer.take(1u) != 0u || padding.take(7u) != 0u || !footer.good || !padding.good)
         return false;
     dwg_ac1024_planar_line_wire::Geometry geometry;
     if (!dwg_ac1024_planar_line_wire::matches(
             Bits{bytes, 0u, 328u}, Bits{bytes, 329u, handleEnd}, handle, true, &geometry,
-            implicitByLayer))
+            implicitByLayer, implicitContinuous))
         return false;
     const auto sameDouble = [](double a, double b) noexcept {
         return std::memcmp(&a, &b, sizeof(a)) == 0;

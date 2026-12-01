@@ -617,6 +617,8 @@ public:
     bool accepted{true}, unchanged{false};
 };
 
+static bool checkPlanarCapture(const std::filesystem::path& path);
+
 static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep) {
     struct Example { const char *name; std::uint8_t flags; std::uint32_t preset; std::uint8_t oldFlags; };
     for (const auto& example : {Example{"BYLAYER", 0u, 0u, 0u}, Example{"BYBLOCK", 1u, 0u, 0u},
@@ -644,6 +646,18 @@ static bool checkLinetypeWrites(const std::filesystem::path& scratch, bool keep)
                 || capture.wire.size != 1u) return false;
         } else if (capture.name != example.name || capture.handle != 0u) {
             return false;
+        }
+        if (std::string(example.name) == "CONTINUOUS" && example.preset == 0u) {
+            if (!checkPlanarCapture(file)) return false;
+            const std::string sentinel = "preserve continuous frame destination\n";
+            { std::ofstream out(file, std::ios::binary | std::ios::trunc); out << sentinel; }
+            author.failAfterPlanarLineFrame = true;
+            if (writer.write(&author, DRW::AC1024, false) || !author.lineLinetypeUnchanged) return false;
+            { std::ifstream in(file, std::ios::binary);
+              if (std::string(std::istreambuf_iterator<char>(in), {}) != sentinel) return false; }
+            author.failAfterPlanarLineFrame = false;
+            if (!writer.write(&author, DRW::AC1024, false) || !author.lineLinetypeUnchanged
+                || !checkPlanarCapture(file)) return false;
         }
         if (!keep) { std::error_code ignored; std::filesystem::remove(file, ignored); }
     }
@@ -1304,12 +1318,15 @@ public:
                     0x3c,0x0f,0xf0,0x00,0x00,0x00,0x00,0x00,0x01,0x04,0x00,0x00,0x00,0x00,
                     0x00,0x00,0x00,0x04,0x0c,0x00,0x00,0x00,0x00,0x00,0x00,0x51,0x03,0x18,
                     0x28,0x89,0x00};
-                valid = valid && (*source.body == implicitExpected || *source.body == explicitExpected);
+                auto continuousExpected = implicitExpected;
+                continuousExpected[4] = 0x36;
+                valid = valid && (*source.body == implicitExpected || *source.body == explicitExpected
+                                  || *source.body == continuousExpected);
                 auto changed = source;
                 auto body = *source.body;
                 changed.body = &body;
-                for (const std::size_t bit : std::array<std::size_t, 8>{
-                         26u, 33u, 66u, 328u, 329u, 337u, 353u, source.body->size() * 8u - 1u}) {
+                for (const std::size_t bit : std::array<std::size_t, 10>{
+                         26u, 33u, 38u, 39u, 66u, 328u, 329u, 337u, 353u, source.body->size() * 8u - 1u}) {
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
                     valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
@@ -1331,6 +1348,13 @@ public:
                 valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.layer = "other";
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                alteredLine.lineType = source.line->lineType == "CONTINUOUS" ? "BYLAYER" : "CONTINUOUS";
+                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                alteredLine = *source.line;
+                DrwEntityEncodeTestAccess::setLinetypeFlags(alteredLine,
+                    source.line->lineType == "CONTINUOUS" ? 0u : 2u);
                 valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.xAxisAngle = 1.0;

@@ -22,8 +22,10 @@ inline bool matches(dx_raster_wire::detail::Bits data,
                     dx_raster_wire::detail::Bits refs,
                     std::uint32_t currentHandle, bool strictWidths,
                     Geometry* geometry = nullptr,
-                    bool implicitByLayer = false) noexcept {
+                    bool implicitByLayer = false,
+                    bool implicitContinuous = false) noexcept {
     using dx_raster_wire::detail::handle;
+    if (implicitByLayer && implicitContinuous) return false;
     const auto tag = data.take(2u);
     const auto type = tag == 0u ? data.take(8u) : 0u;
     const auto self = handle(data, 0u, 0u, true);
@@ -36,7 +38,7 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         || data.take(1u) != 0u || data.take(2u) != 2u
         || data.longValue() != 0u || !at(33u)
         || data.take(1u) != 0u || data.shortValue() != 256u || !at(36u)
-        || data.take(2u) != 1u || data.take(2u) != (implicitByLayer ? 0u : 3u)
+        || data.take(2u) != 1u || data.take(2u) != (implicitByLayer ? 0u : implicitContinuous ? 2u : 3u)
         || data.take(2u) != 0u || data.take(2u) != 0u
         || data.take(8u) != 0u || data.take(3u) != 0u
         || data.shortValue() != 0u || !at(57u) || data.take(8u) != 0x1du
@@ -61,7 +63,7 @@ inline bool matches(dx_raster_wire::detail::Bits data,
         || layer.role != DRW::DwgHardPointer || layer.length != 1u
         || layer.value != DRW::DwgLayer0Handle)
         return false;
-    if (!implicitByLayer) {
+    if (!implicitByLayer && !implicitContinuous) {
         const auto ltype = handle(refs, DRW::DwgHardPointer, currentHandle);
         if (!refs.good || ltype.role != DRW::DwgHardPointer || ltype.length != 1u
             || ltype.value != DRW::DwgLtypeByLayerHandle)

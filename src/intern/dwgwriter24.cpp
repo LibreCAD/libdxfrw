@@ -79,11 +79,14 @@ bool isAc1024PlanarLine(const dwgBufferW& body, const dwgBufferW& strings,
         || (handles.bitCount() != 24u && handles.bitCount() != 40u))
         return false;
     using dx_raster_wire::detail::Bits;
-    const bool implicitByLayer = handles.bitCount() == 24u;
-    return dwg_ac1024_planar_line_wire::matches(
-        Bits{body.data().data(), 0u, 328u},
-        Bits{handles.data().data(), 0u, static_cast<std::uint32_t>(handles.bitCount())},
-        currentHandle, false, nullptr, implicitByLayer);
+    const bool implicit = handles.bitCount() == 24u;
+    const auto matches = [&](bool byLayer, bool continuous) {
+        return dwg_ac1024_planar_line_wire::matches(
+            Bits{body.data().data(), 0u, 328u},
+            Bits{handles.data().data(), 0u, static_cast<std::uint32_t>(handles.bitCount())},
+            currentHandle, false, nullptr, byLayer, continuous);
+    };
+    return implicit ? (matches(true, false) || matches(false, true)) : matches(false, false);
 }
 
 // ODA §20.4.57 and the independently observed source profile: the control
