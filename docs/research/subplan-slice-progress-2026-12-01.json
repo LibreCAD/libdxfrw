@@ -294,12 +294,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Obtain an independent MINSERT producer and version source with reproducible array values. Use the pinned source, owner and controls in parentScopes[C0.3]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Obtain an independent MINSERT producer and version source with reproducible array values. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record the actual independent or native witness, source and output identities, producer/version/platform, method and result. A missing witness remains open; synthetic or same-codec results do not substitute.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C0.3.s01.ac1024-callback",
+          "C0.3.s01.remaining"
+        ],
+        "readinessReason": "Split the reproducible AC1024 producer callback from other producer/version witnesses."
+      },
+      {
+        "id": "C0.3.s01.ac1024-callback",
+        "parent": "C0.3",
+        "deliverable": "Make the selected ODA AC1024 MINSERT producer callback witness reproducible",
+        "stage": "witness",
+        "readiness": "ready",
+        "dependsOn": "Locally authored 4-by-3 named-block input, pinned ODA AC1024 producer and independent LibreDWG source-value evidence.",
+        "acceptance": "Provide an opt-in, repeatable AC1024 producer-to-callback regression for both extrusion modes that verifies exact array counts, spacings, insertion and named-block/model callback scopes. Independently check the source block ownership and values, document source and producer provenance, and test truncated or invalid source without false-positive callback plus corrected same-reader retry. State whether negative tests act on whole files or individual frames. Preserve separate graph, strict-output, native-edit and other version gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only the selected AC1024 source/callback witness; additional versions and producer profiles remain in the residual.",
         "supersededBy": [],
-        "readinessReason": "Requires the exact independent or native witness and its provenance; mark blocked if that witness is unavailable."
+        "readinessReason": "The locally authored ODA AC1024 witness and independent reader are available; durable opt-in and retry controls remain."
+      },
+      {
+        "id": "C0.3.s01.remaining",
+        "parent": "C0.3",
+        "deliverable": "Obtain and reproduce remaining MINSERT producer and version witnesses",
+        "stage": "witness",
+        "readiness": "conditional",
+        "dependsOn": "Independent producer/version sources and profile-specific reproducible array values.",
+        "acceptance": "Obtain and reproduce remaining MINSERT producer/version witnesses with scoped array values and source ownership; preserve original parent gates. The selected AC1024 callback witness alone does not close this residual.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split distinct producer/version profiles before completion.",
+        "supersededBy": [],
+        "readinessReason": "Select and verify the next producer/version profile and its controls."
       },
       {
         "id": "C0.3.s02",
@@ -5792,6 +5825,25 @@
       "newCompletedTotal": 28,
       "evidence": [
         "docs/research/p0-c06-mline-preview-cache-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the selected AC1024 producer callback regression from other MINSERT producer and version witnesses.",
+      "retiredIds": [
+        "C0.3.s01"
+      ],
+      "replacementIds": [
+        "C0.3.s01.ac1024-callback",
+        "C0.3.s01.remaining"
+      ],
+      "oldActiveTotal": 220,
+      "newActiveTotal": 221,
+      "oldCompletedTotal": 28,
+      "newCompletedTotal": 28,
+      "evidence": [
+        "docs/research/p0-minsert-oda-planar-version-witness-2026-12-01.json"
       ]
     }
   ],
