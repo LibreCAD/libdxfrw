@@ -4,11 +4,10 @@
 
 #include "../drw_base.h"
 #include <limits>
-#include <string_view>
 #include <vector>
 
 namespace dxfStyleFont {
-inline bool isAcad(std::string_view name) noexcept {
+template<class Text> inline bool isAcad(const Text& name) noexcept {
     return name.size()==4u&&(name[0]=='A'||name[0]=='a')&&(name[1]=='C'||name[1]=='c')
         &&(name[2]=='A'||name[2]=='a')&&(name[3]=='D'||name[3]=='d');
 }
