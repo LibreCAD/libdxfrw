@@ -751,6 +751,14 @@
       "mode": "100644",
       "path": "src/intern/dxfobjectphysicalsource.h",
       "sha256": "63f7507c40359b24d51399a7603231ffe2a2e0fc65fe9986925e960b05365c24"
+    },
+    {
+      "blob": "4743a80121d25002b73b57ecbd38eefc268a04b4",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-scope-review-2026-12-01.json",
+      "family": "DXF ENTITIES physical source intervals",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiessource.h",
+      "sha256": "6fef695995847ac14ed890cc2d86cad257e7e5e0cf094e5c53054d0f28b2daa2"
     }
   ]
 }

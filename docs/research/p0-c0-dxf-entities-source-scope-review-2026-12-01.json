@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "7a94e00b175d8cafa831b7a11a0e09daab963996",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF ENTITIES physical source intervals",
+  "scope": "Compare standalone ENTITIES interval observation to pinned bundled entity delivery for locally generated simple and empty sections. This does not qualify identity, graph closure, entity semantics or output.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledReaderFile": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "bundledTransportBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e",
+    "facts": [
+      "The pinned target has no dxfentitiessource.h or DRW_DxfEntitiesSourceHandler; it still delivers the selected typed entity callbacks with matching values and defaults.",
+      "The standalone optional physical interval is published after accepted ENDSEC and ordinary entity callbacks. Its own quota failure is a source-evidence status and is not proof of complete capture."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfentitiessource.h",
+      "candidateBlob": "4743a80121d25002b73b57ecbd38eefc268a04b4",
+      "candidateMode": "100644",
+      "candidateSha256": "6fef695995847ac14ed890cc2d86cad257e7e5e0cf094e5c53054d0f28b2daa2",
+      "lockedTargetBlob": null,
+      "classification": "private ENTITIES interval capture and process-local scope allocation",
+      "facts": [
+        "This wrapper starts the common physical-entity collector with ENDSEC termination and assigns a nonzero process-local scope ID, refusing to wrap. Scope identity is not an entity owner, semantic classification or output certificate.",
+        "Generated AC1027 ASCII and Binary controls contain one POINT, one LINE and a second empty ENTITIES section. Both readers reported POINT (1,2,3) and LINE (4,5) to (6,7), with default layer 0 and color 256. Standalone additionally reported two distinct nonzero source scopes after the normal entity callbacks.",
+        "The first standalone scope contained two physical records, 18 groups and one comment inside the interval; the comment before its first entity was excluded. The second empty scope had zero records/groups and coincident ENDSEC begin/end markers. Limiting the first scope to one record reported Quota, retained both ordinary callbacks and left the later empty scope Complete."
+      ]
+    }
+  ],
+  "validation": {
+    "fixtureGenerator": "from pathlib import Path\nimport struct\np=[(0,'SECTION'),(2,'HEADER'),(9,'$ACADVER'),(1,'AC1027'),(0,'ENDSEC'),(0,'SECTION'),(2,'ENTITIES'),(999,'before first'),(0,'POINT'),(5,'10'),(100,'AcDbEntity'),(8,'0'),(100,'AcDbPoint'),(10,'1'),(20,'2'),(30,'3'),(999,'inside first'),(0,'LINE'),(5,'11'),(100,'AcDbEntity'),(8,'0'),(100,'AcDbLine'),(10,'4'),(20,'5'),(30,'0'),(11,'6'),(21,'7'),(31,'0'),(0,'ENDSEC'),(0,'SECTION'),(2,'ENTITIES'),(999,'before empty'),(0,'ENDSEC'),(0,'EOF')]\nPath('/private/tmp/review20-ascii.dxf').write_text(''.join(f'{k}\\n{v}\\n' for k,v in p));b=bytearray(b'AutoCAD Binary DXF\\r\\n\\x1a\\0')\nfor code,value in p:\n b+=struct.pack('<H',code)\n if code in (10,20,30,11,21,31):b+=struct.pack('<d',float(value))\n else:b+=str(value).encode()+b'\\0'\nPath('/private/tmp/review20-binary.dxf').write_bytes(b)\n",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#ifdef STANDALONE\nclass Probe:public NoOpAdapter,public DRW_DxfEntitiesSourceHandler {\n#else\nclass Probe:public NoOpAdapter {\n#endif\npublic:\n unsigned points=0,lines=0,sources=0;bool quota=false;void addDimArc(const DRW_DimArc*) override {}\n void addPoint(const DRW_Point& p)override{++points;std::cout<<\"point x=\"<<p.basePoint.x<<\" y=\"<<p.basePoint.y<<\" z=\"<<p.basePoint.z<<\"\\n\";}\n void addLine(const DRW_Line& p)override{++lines;std::cout<<\"line x=\"<<p.basePoint.x<<\" y=\"<<p.basePoint.y<<\" to=\"<<p.secPoint.x<<\",\"<<p.secPoint.y<<\" layer=\"<<p.layer<<\" color=\"<<p.color<<\"\\n\";}\n#ifdef STANDALONE\n std::uint64_t firstScope=0;bool wantsDxfEntitiesSource()const override{return true;} DRW_DxfEntitiesSourceLimits dxfEntitiesSourceLimits()const override{DRW_DxfEntitiesSourceLimits l;if(quota)l.records=1;return l;}\n void addDxfEntitiesSource(const DRW_DxfEntitiesSource& s)override{++sources;bool distinct=!firstScope||firstScope!=s.scopeId;if(!firstScope)firstScope=s.scopeId;std::cout<<\"source status=\"<<static_cast<int>(s.status)<<\" scope=\"<<(s.scopeId!=0)<<\" distinct=\"<<distinct<<\" points=\"<<points<<\" lines=\"<<lines<<\" records=\"<<s.records.size()<<\" groups=\"<<s.groups<<\" comments=\"<<s.ignoredComments<<\" begin=\"<<s.beginMarker.beginOffset<<\":\"<<s.beginMarker.endOffset<<\" end=\"<<s.endMarker.beginOffset<<\":\"<<s.endMarker.endOffset;for(const auto& r:s.records)std::cout<<\" record=\"<<r.name<<\":\"<<r.groups.size();std::cout<<\"\\n\";}\n#endif\n};\nint main(int argc,char**argv){if(argc!=3)return 2;dxfRW r(argv[1]);Probe p;p.quota=argv[2][0]=='1';bool ok=r.read(&p,false);std::cout<<\"read=\"<<ok<<\" points=\"<<p.points<<\" lines=\"<<p.lines<<\" sources=\"<<p.sources<<\"\\n\";return ok?0:1;}\n",
+    "adapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "independentByteVerification": "from pathlib import Path\nfor mode,spans in [('ascii',[(86,94,b'0\\nPOINT\\n'),(238,247,b'0\\nENDSEC\\n'),(285,294,b'0\\nENDSEC\\n')]),('binary',[(106,114,b'\\x00\\x00POINT\\x00'),(293,302,b'\\x00\\x00ENDSEC\\x00'),(338,347,b'\\x00\\x00ENDSEC\\x00')])]:\n b=Path('/private/tmp/review20-'+mode+'.dxf').read_bytes()\n for begin,end,expected in spans:assert b[begin:end]==expected,(mode,begin,end)\n print(mode,'three marker spans match')\n",
+    "fixtureSha256": {
+      "ascii": "05f6ae9301e08e4e5d6a7ca87b77d71c273b531ebd83e72f490058ed367c6d44",
+      "binary": "24fd95c643ddc3d484bce9d0eac1ce9ae3dc3d53cf8740f6ec7a21ee80e062e0"
+    },
+    "procedure": "Generate both sources; compile probe with clang++ -std=c++17 using bundled headers/library without STANDALONE and standalone headers/library with STANDALONE. Pass source and 0 for default interval limits, or 1 for one-record limit. Independently verify marker byte slices with the supplied script. Target reader/transport sources match pinned blobs but target prebuilt library was reused. Standalone used an earlier isolated build; interval helper, common physical collector, transport, reader and owning test/control sources match current candidate blobs, while unrelated DWG writer and staging edits differ and the full current candidate was not rebuilt.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "d8414c1a4b694242e757f25e7c9b259979a8e34c911b9ea8225692c65a17a86a",
+    "results": {
+      "commonBothEncodings": "point x=1 y=2 z=3; line x=4 y=5 to=6,7 layer=0 color=256; read=1 points=1 lines=1",
+      "asciiScopes": "Complete scope1: records=2 groups=18 comments=1 begin=[86,94) end=[238,247), POINT=8 groups LINE=10; Complete scope2: records=0 groups=0 comments=0 begin=end=[285,294); nonzero distinct scope IDs",
+      "binaryScopes": "Complete scope1: records=2 groups=18 comments=1 begin=[106,114) end=[293,302), POINT=8 groups LINE=10; Complete scope2: records=0 groups=0 comments=0 begin=end=[338,347); nonzero distinct scope IDs",
+      "oneRecordLimitBothEncodings": "First scope Quota records=1 groups=8 comments=1 with no complete end marker; second scope Complete and empty. Both ordinary entity callbacks and overall read succeeded."
+    },
+    "owningControls": [
+      "libdxfrw_entities_source_transport passed in earlier isolated build",
+      "libdxfrw_entities_compound_source passed in earlier isolated build",
+      "libdxfrw_entities_primary_source passed in earlier isolated build",
+      "13 parity-extra source unit tests and build inventory check passed on candidate clone"
+    ]
+  },
+  "relatedEvidence": [
+    "tests/entities_source_controls.h",
+    "docs/research/p0-c0-dxf-object-physical-observer-source-review-2026-12-01.json"
+  ],
+  "supportClaimEffect": "Source inventory only. Generated interval scopes, offsets and callbacks do not prove producer provenance, successful semantic interpretation, resolved identity, editable graph closure or output support; no promotion."
+}
