@@ -815,6 +815,22 @@
       "mode": "100644",
       "path": "src/intern/dxf_source_continuous_transaction.h",
       "sha256": "887e0cf8c5116a8f6009e07e3d01532adf65687a7ffd2b0b7cf1b521d6bad1b5"
+    },
+    {
+      "blob": "d9077cffb4cfbe2cbe8437ff0155b71f852d406d",
+      "evidence": "docs/research/p0-c0-dwg-table-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_extension_dictionary_ac1018_candidate.h",
+      "sha256": "1da99a2d5f8ffe13e4c1f7757863b488d8afb68bc64922df8565cb169ab24c0a"
+    },
+    {
+      "blob": "669271ff2ce221f632505d8655193374b93f53ee",
+      "evidence": "docs/research/p0-c0-dwg-table-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_extension_dictionary_ac1018_candidate.cpp",
+      "sha256": "9900b3dd06c4471bba55f064afa889860cea36c6dd47bf9af6ebcf36700b5708"
     }
   ]
 }
