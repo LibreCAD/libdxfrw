@@ -775,6 +775,22 @@
       "mode": "100644",
       "path": "src/intern/dwg_cellstylemap_ac1018_candidate.cpp",
       "sha256": "c9841edf30c69e972bb8e90c3f6df08365ab574f89d776bb5d36714ad391eb91"
+    },
+    {
+      "blob": "f78f22394912f8800578a185e673e5cf464cad48",
+      "evidence": "docs/research/p0-c0-dwg-datatable-source-pair-review-2026-12-01.json",
+      "family": "DWG selected DATATABLE raw-body observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_datatable_ac1018_candidate.h",
+      "sha256": "e9b8b9de5fd70830e52615eee0f63f28e0f8edcd36690bafb3702340de02f862"
+    },
+    {
+      "blob": "e34260fa9cfc93d72452ee41b1dba166c9d5dcb2",
+      "evidence": "docs/research/p0-c0-dwg-datatable-source-pair-review-2026-12-01.json",
+      "family": "DWG selected DATATABLE raw-body observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_datatable_ac1018_candidate.cpp",
+      "sha256": "c13877f188dd4251b7b259d70f058a4b928e76557d42084e0679dd8b8b61f684"
     }
   ]
 }
