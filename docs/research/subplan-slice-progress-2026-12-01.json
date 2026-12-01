@@ -3289,6 +3289,39 @@
         "readiness": "conditional",
         "dependsOn": "The existing C++14 hexadecimal/decimal helpers, relevant caller policies and exact focused tests for each selected family.",
         "acceptance": "Replace remaining applicable private numeric call sites family by family with behavior-preserving C++14-compatible mechanics, with differential and focused controls; explicitly retain any policy-specific callers that do not match. The residual remains open until all applicable calls are dispositioned.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next exact caller or cohesive family plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.mline-dictionary",
+          "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Replaced by the selected MLINE dictionary parser and residual numeric call sites."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.mline-dictionary",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Replace the private live MLINE dictionary handle parser with shared C++14-compatible prefix mechanics",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "dwg2dxf/dx_mline_dictionary_source_live.h, src/intern/dxf_hex.h and the selected live MLINE dictionary controls.",
+        "acceptance": "Replace only parseHandle in the named private MLINE dictionary source helper, preserving its initial zeroing, eight-character maximum, complete-token success and partial-prefix output on failure. Compare actual old/new return and output on malformed, boundary and binary inputs, run focused live MLINE controls and applicable sanitizers, and record durable evidence. Full-library C++14 and ABI remain open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the selected MLINE dictionary parser; all other numeric conversions remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The selected source helper, shared hexadecimal parser and MLINE source-dictionary controls are available."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.remaining",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Disposition remaining private numeric parser and formatter calls outside the selected legacy identity, BLOCK_RECORD and MLINE dictionary parsers",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "The existing C++14 hexadecimal/decimal helpers, relevant caller policies and exact focused tests for each selected family.",
+        "acceptance": "Replace remaining applicable private numeric call sites family by family with behavior-preserving C++14-compatible mechanics and differential and focused controls; retain policy-specific callers that do not match. The residual remains open until all applicable calls are dispositioned.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -5281,6 +5314,25 @@
       "newActiveTotal": 211,
       "oldCompletedTotal": 16,
       "newCompletedTotal": 16,
+      "evidence": [
+        "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate the independently testable live MLINE source-dictionary handle parser from the other numeric call sites.",
+      "retiredIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.mline-dictionary",
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 211,
+      "newActiveTotal": 212,
+      "oldCompletedTotal": 17,
+      "newCompletedTotal": 17,
       "evidence": [
         "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
       ]
