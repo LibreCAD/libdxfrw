@@ -16,7 +16,6 @@
 #include "drw_dxf_capabilities.h"
 #include <cerrno>
 #include <cctype>
-#include <charconv>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -5734,9 +5733,11 @@ bool dxfRW::inspectDxfDefaultMaterialRecords(
             return source == 0u || (target != 0u && target != DRW::NoHandle);
         };
         const auto hex = [](std::uint32_t value) {
-            char buffer[8];
-            const auto result = std::to_chars(buffer, buffer + sizeof(buffer), value, 16);
-            return std::string(buffer, result.ptr);
+            auto text = DxfNumeric::formatHex(value);
+            for (auto& character : text)
+                if (character >= 'A' && character <= 'F')
+                    character = static_cast<char>(character + ('a' - 'A'));
+            return text;
         };
         bool wrongName = false;
         const bool inspected = dx_standard_output::inspectSelected(view,
@@ -21665,9 +21666,8 @@ bool dxfRW::writeObjects() {
         // them, even when an unrelated source has the same integer handle.
         for (const auto& reactor : id->reactors) {
             std::uint32_t emitted = 0u;
-            const auto parsed = std::from_chars(reactor.first.data(),
-                reactor.first.data() + reactor.first.size(), emitted, 16);
-            if (parsed.ec != std::errc{} || parsed.ptr != reactor.first.data() + reactor.first.size()
+            if (!DxfHex::parse(reactor.first.data(),
+                               reactor.first.data() + reactor.first.size(), emitted)
                 || !appendReactor(emitted)) return failDxfWrite();
         }
         // Check collisions without reordering the retained source links or
@@ -40262,11 +40262,7 @@ bool dxfRW::writeLightList(DRW_LightList *ent) {
         if (text.empty())
             return false;
         std::uint64_t parsed = 0u;
-        const auto result = std::from_chars(text.data(),
-                                            text.data() + text.size(),
-                                            parsed, 16);
-        if (result.ec != std::errc{}
-            || result.ptr != text.data() + text.size()
+        if (!DxfHex::parse(text.data(), text.data() + text.size(), parsed)
             || parsed == 0u
             || parsed > std::numeric_limits<std::uint32_t>::max())
             return false;
@@ -43949,10 +43945,7 @@ bool dxfRW::writeBlockRepresentationData(
             return false;
         const std::string& token = *reactor.content.s;
         std::uint32_t handle = 0u;
-        const auto parsed = std::from_chars(
-            token.data(), token.data() + token.size(), handle, 16);
-        return parsed.ec == std::errc{}
-            && parsed.ptr == token.data() + token.size()
+        return DxfHex::parse(token.data(), token.data() + token.size(), handle)
             && handle == static_cast<std::uint32_t>(entry.parentHandle)
             && entry.reactorHandles.front() == handle;
     };
