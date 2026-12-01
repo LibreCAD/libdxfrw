@@ -791,6 +791,22 @@
       "mode": "100644",
       "path": "src/intern/dwg_datatable_ac1018_candidate.cpp",
       "sha256": "c13877f188dd4251b7b259d70f058a4b928e76557d42084e0679dd8b8b61f684"
+    },
+    {
+      "blob": "c9cf7ee870f28f20e9d3b784c5835a1c33f6a31f",
+      "evidence": "docs/research/p0-c0-dwg-table-child-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected table child XRECORD source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_child_xrecord_ac1018_candidate.h",
+      "sha256": "d789ed3f0fe7621719f433db23b1159f9a7faa5063887b8444097e79eeb5b8fb"
+    },
+    {
+      "blob": "a055f4e0127d996d2f455a6e4f6cbb0b17a508c2",
+      "evidence": "docs/research/p0-c0-dwg-table-child-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected table child XRECORD source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_child_xrecord_ac1018_candidate.cpp",
+      "sha256": "6980703db43e07993d66c647f97323329ab45a454ee3c26907e9a356b0f7819a"
     }
   ]
 }
