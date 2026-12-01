@@ -539,6 +539,39 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected source/callback witness.",
         "acceptance": "Implement and qualify remaining named MLINE profiles with the scoped behavior and required source, output and native evidence; preserve the original parent gates. The selected tilted source witness does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.style-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining"
+        ],
+        "readinessReason": "Replaced by the selected opt-in style-preview implementation and remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.style-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Provide a bounded opt-in same-read MLINE style preview before selected AC1018/AC1024 entity callbacks",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "The tilted producer witness, MLINESTYLE source/CRC parsing, block journal lifecycle and a real opt-in consumer able to refuse unavailable previews.",
+        "acceptance": "Implement a bounded opt-in MLINE-scoped preview for the selected AC1018/AC1024 producer profiles that validates the referenced style before entity delivery without consuming the object frame. Preserve unchanged behavior for old consumers, ordinary later MLINESTYLE typed/raw callbacks and frame coverage. Exercise an actual opt-in production consumer, model and named blocks, multiple shared styles, missing/wrong-kind/corrupt targets, bounded allocation, callback exceptions and same-instance retry. Record independent producer controls and the scope of downstream adapter integration; do not claim the existing unmodified LibreCAD is fixed or qualify broader MLINE output/native editing.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the selected opt-in preview and consuming path; remaining MLINE implementation, output and native profiles remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The selected producer witness, style parser, transactional journal and prospective opt-in consumer are available for implementation."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE duplicate-style, allocation, 3D output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected preview.",
+        "acceptance": "Implement and qualify remaining named MLINE profiles with scoped behavior and required source, output and native evidence; preserve the original parent gates. A selected style preview does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -5503,6 +5536,25 @@
       "newCompletedTotal": 22,
       "evidence": [
         "docs/research/c0-mline-dwg-style-handle-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate the selected opt-in MLINE style-preview behavior from the remaining MLINE output and native-edit profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.style-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining"
+      ],
+      "oldActiveTotal": 215,
+      "newActiveTotal": 216,
+      "oldCompletedTotal": 23,
+      "newCompletedTotal": 23,
+      "evidence": [
+        "docs/research/p0-c06-oda-tilted-mline-source-2026-12-01.json"
       ]
     }
   ],
