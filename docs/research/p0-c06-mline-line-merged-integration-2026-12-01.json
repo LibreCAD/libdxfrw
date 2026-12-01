@@ -1,0 +1,29 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-mline-line-merged-integration-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_LINE_AND_MLINE_CONTROLS_PASS_ON_MERGED_SOURCE",
+  "supportClaimEffect": "none",
+  "candidateCommit": "f0edf5a9630fa269ef7cf18188d1d80154dbb238",
+  "scope": "Regression-check the completed bounded MLINE style cache together with selected AC1024 generated LINE staged binding. Prior isolated receipts retain their original source hashes.",
+  "normal": "PASS 8/8 combined selected LINE and MLINE tests on the integration candidate.",
+  "asanUbsan": "PASS same 8/8 in 29.15 seconds on a separate audit clone with all eleven source/test Git blobs identical to the integrated candidate.",
+  "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_mline_style_preview|libdxfrw_dwg_mline_style_handle_wire|dwg2dxf_mline_style_preview_cli)$' --output-on-failure",
+  "sourceHashes": {
+    "CMakeLists.txt": "f2cc360e72b215209b3d7f84b1cf75104ff98f32d0cdd9c0e94368262109a10a",
+    "src/intern/dwgbuffer.h": "5fde3c1f63295561ce294a29f290ecc22d3f2a4cacd1d00ea940582d5f231c65",
+    "src/intern/dwgreader.cpp": "1b0d40ad075d990a9a1dda4551f9ae4f4f58f9a21abad78f806e786df0bb17df",
+    "src/intern/dwgreader.h": "d2c815ff7f4acf9e0959bb064acb37fbaf34d34524ed03453754ddfa3ab54d88",
+    "tests/dwg_local_roundtrip_tests.cpp": "10291ba6f21d5767e4a4505d7f12466b1ffdbd7688db5cab9ceaf1c82df95c6d",
+    "tests/dwg_mline_preview_cache_allocation_tests.cpp": "bc23ecb0fb99085b9b029e395d8bd85d8a577d7eaf4cd388a5b396fd7f9dd4c6",
+    "tests/run_mline_style_preview_cli.cmake": "017477f5ddd7906ae8594f20a6cfcc95edbcde5c2293b9fadb611fc1b03be45a",
+    "dwg2dxf/dx_iface.cpp": "91787308dff390a28dbc2059fec960a8dd23ffa42687af6d7a20a06259720f43",
+    "dwg2dxf/dx_iface.h": "da312bc453bb29be737dc69a6211f77a1234b0cc9e52a234f5aae3de2ccb8567",
+    "src/intern/dwg_verified_line_layer_source.h": "ab56d40bc5b3fcbcdd97a7803f163f99a22bb458e972362a49b549967ec4eba2",
+    "tests/dwg_ac1024_layer_binding_tests.cpp": "7047dad42cca575044f1521061d6d6b99546f8de752d37886840652e2cd62ce7"
+  },
+  "limitations": [
+    "MacOS arm64 only; Windows shared allocation interception is skipped as documented in the cache receipt.",
+    "This combined regression does not promote broader DWG/DXF or native support."
+  ]
+}

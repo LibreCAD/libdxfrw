@@ -1,0 +1,77 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-ac1024-generated-line-staged-output-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_GENERATED_AC1024_LINE_LAYER_STAGED_OUTPUT_VERIFIED",
+  "supportClaimEffect": "none",
+  "baseCommit": "302942065",
+  "sourceCommit": "c6529fb88",
+  "scope": "One locally generated AC1024 model-space planar LINE, on layer 0, with selected same-read LINE, LAYER, LAYER_CONTROL, BLOCK_CONTROL and BLOCK_RECORD evidence. Strict resolved-owner output binds the exact reader-validated source and current model to the staged AC1024 DXF LINE, layer-0 row and emitted modelspace owner, in ASCII and binary. Other source graphs keep existing output handling; no general DWG/DXF, native editing, broad graph closure or renderer qualification is implied.",
+  "identityAndBounds": "A reader-issued immutable token carries the finalized line/layer/control frame identities, a bounded CRC-validated line body and original typed publication, and for the selected one-LINE profile the generated BLOCK_CONTROL and model BLOCK_RECORD bodies, same-read ledger identities and block reachability. At staged inspection and finalization, require the same token/owner/import generation, complete validated block-control membership, all fixed frame bits and handle roles, exact layer identity, and re-run the existing exact source-to-current-LINE matcher. The candidate flag is fixed at read time only when the single-member generated block witness exists; unrelated 17-LINE drawings do not activate it.",
+  "generatedFrames": {
+    "control": "14 body bytes, 48 handle bits; decoded frame offset 1540, RS CRC 0x833d. Tail: soft-null parent, hard-owner-null xdictionary, hard-owner model 0x17, hard-owner paper 0x18; no padding.",
+    "modelRecord": "49 body bytes, 94 handle bits; decoded frame offset 1435, RS CRC 0x76af. Tail: soft-parent 0x1, hard-owner-null xdictionary, hard-pointer-null xref, hard-owner BLOCK 0x1b, hard-owner LINE 0x36, hard-owner ENDBLK 0x1c, hard-pointer-null layout, six zero pad bits.",
+    "independence": "A separate bitwise CRC-16 and MS/MC/handle-tail walk checked source frames extracted after libdxfrw AC1024 page decompression. GNU LibreDWG 0.14 independently decoded the source control, model/paper ownership, line membership, layer edge and coordinates. This is not independent decompression or proof for all variants."
+  },
+  "validation": {
+    "normal": "PASS 5/5 CTests, AppleClang 21 macOS arm64 Release -O0 -DNDEBUG",
+    "sanitizer": "PASS same 5/5 CTests with AddressSanitizer and UndefinedBehaviorSanitizer, Debug -O0 -g0",
+    "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|dwg2dxf_ac1024_line_layer_debug_projection)$' --output-on-failure",
+    "externalSetup": "External optional source/mutants are locally authored scratch controls. LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL=ON, SOURCE=/private/tmp/libdxfrw-block-fresh/output/continuous.dwg, LINE role/target mutants and BLOCK mutant directory=/private/tmp/libdxfrw-block-fresh/mutants, and observation shape directory=/private/tmp/libdxfrw-block-shapes/output.",
+    "negativeControls": "For the selected generated source: CRC-resealed, checksum-valid whole-file flips at all six selected control roles/targets and eleven record roles/targets refuse generated block qualification, followed by corrected same-reader retry; absent witness, disabled witness requirement, wrong line/frame identity, foreign read token, mutated control/record bits, live line geometry/layer/xAxisAngle/linetype and other wire flags, duplicate layer, late callback changes and allocation failures refuse or invalidate selected proof before publication, with destination preservation and corrected retry.",
+    "multiLine": "Strict output of generated 17-LINE input remains accepted with the single-LINE inspector inactive; durable test covers both ASCII and binary readback. No default CTest names were added or removed.",
+    "stagedProviderMutations": "In both ASCII and binary, the actual transaction TABLES inspector is intercepted in the test, and its selected layer-0 provider row is changed in a structurally tokenizable view to a wrong kind, a duplicate, missing, renamed, or a wrong output handle. The test calls the actual source-bound LINE/LAYER inspector directly, requires refusal and sentinel destination preservation, then retries the same writer without the hook and verifies accepted readable output. Earlier general inspectors cannot mask these target-specific negative checks."
+  },
+  "independentReadback": {
+    "method": "Run tests/libdxfrw_dwg_ac1024_layer_binding_tests --keep WORK 3, then dwgread -O JSON -o SOURCE.json WORK/layer-binding-N/selected-block-record.dwg and run verifier below with WORK/layer-binding-N SOURCE.json under ezdxf 1.4.5. The generator leaves scratch files and no drawing fixture is committed.",
+    "verifierSource": "import json, sys\nfrom pathlib import Path\nimport ezdxf\nroot=Path(sys.argv[1]); data=json.loads(Path(sys.argv[2]).read_text())\ndef one(kind, name, value):\n rows=[r for r in data['OBJECTS'] if r.get(kind)==name and (value is None or r.get('name')==value)]\n assert len(rows)==1\n return rows[0]\ndef tok(ref,role,value):return ref[0]==role and ref[-1]==value\ncontrol=one('object','BLOCK_CONTROL',None); model=one('object','BLOCK_HEADER','*Model_Space'); paper=one('object','BLOCK_HEADER','*Paper_Space'); line=one('entity','LINE',None)\nassert tok(control['model_space'],3,23) and tok(control['paper_space'],3,24)\nassert model['handle'][-1]==23 and tok(model['ownerhandle'],4,1) and model['is_xdic_missing']==0\nassert tok(model['block_entity'],3,27) and len(model['entities'])==1 and tok(model['entities'][0],3,54) and tok(model['endblk_entity'],3,28)\nassert tok(model['xref'],5,0) and tok(model['layout'],5,0) and paper['handle'][-1]==24\nassert line['handle'][-1]==54 and tok(line['layer'],5,18) and line['start']==[1.,2.,0.] and line['end']==[4.,5.,0.]\nprint('LibreDWG source graph roles and geometry: PASS')\nfor name,count in [('layers-ascii.dxf',1),('layers-binary.dxf',1),('multi-ascii.dxf',17),('multi-binary.dxf',17)]:\n doc=ezdxf.readfile(root/name);audit=doc.audit();modelspace=doc.modelspace();lines=list(modelspace.query('LINE'))\n assert doc.dxfversion=='AC1024' and len(lines)==count and not audit.errors and not audit.fixes\n assert all(x.dxf.layer=='0' and x.dxf.owner==modelspace.block_record_handle for x in lines)\n if count==1:assert tuple(lines[0].dxf.start)==(1.,2.,0.) and tuple(lines[0].dxf.end)==(4.,5.,0.)\n print(name,'LINEs',len(lines),'model owner',modelspace.block_record_handle,'errors',len(audit.errors),'fixes',len(audit.fixes))\n",
+    "verifierSha256": "b441b390291c3bff76c2be5b10f731f0356122c9cf5d7f06425fe2a1000c725b",
+    "result": "LibreDWG source graph roles and geometry PASS. ezdxf 1.4.5 reads generated ASCII and binary DXF for both single-LINE and 17-LINE cases; AC1024, modelspace owner 1F, layer 0, one or 17 LINEs as expected, zero audit errors and zero fixes. Selected single LINE endpoints (1,2,0)-(4,5,0).",
+    "strictCli": "Non-debug dwg2dxf SOURCE.dwg -y -v2010 OUT.dxf succeeds for the generated 1-LINE and 17-LINE drawings. These are locally generated, not ODA-produced input.",
+    "artifactSha256": {
+      "selected-block-record.dwg": "2ad554ce827820f465d2185afa335eec28848cad4ad00d368330cbd67d3b7dc9",
+      "source.json": "d87b627c6aebc64c1f7b3d575d7088a33a3c0064ae88116180ba678ff5525435",
+      "layers-ascii.dxf": "a50d1c96147aa446182552fc6796cbe066c9ea60bd3f7637e32308a8bac1e8f4",
+      "layers-binary.dxf": "6502c9a30d326cec0555e91bd963164d6e04e26f4732aaf4e73691c761255d8d",
+      "multi-ascii.dxf": "25e3caa1bf2f2b11a3dd5432c9d1525879a143113495bd899a85b16f5a9abaf7",
+      "multi-binary.dxf": "a516f09ae01030e9f650fc6c925530b5239a0e970ddd3bc141642f1eab7499c8"
+    }
+  },
+  "frameExtraction": {
+    "source": "#include \"intern/dwgreader24.h\"\n#include \"intern/dwgobjectframe.h\"\n#include <fstream>\n#include <iostream>\n#include <iomanip>\n#include <iterator>\nclass Reader : public dwgReader24 {public: Reader(std::vector<std::uint8_t>& d):dwgReader24(std::make_unique<dwgBuffer>(d.data(),d.size()),nullptr){version=DRW::AC1024;decoder.setVersion(version,false);} bool dump(std::uint32_t offset){if(!readFileHeader())return false;auto it=sections.find(secEnum::OBJECTS);if(it==sections.end())return false;std::unique_ptr<std::uint8_t[]> out;std::uint64_t size=0;if(!parseDataPage(it->second,out,size))return false;dwgBuffer b(out.get(),size);DwgObjectFrame f;if(!f.readAt(b,DRW::AC1024,offset))return false;std::cout<<\"offset=\"<<offset<<\" size=\"<<f.body().size()<<\" handleBits=\"<<f.bodyBitSize()<<\" hex=\";for(auto v:f.body())std::cout<<std::hex<<std::setw(2)<<std::setfill('0')<<int(v);std::cout<<\" frame=\";for(std::size_t i=offset;i<b.getPosition();++i)std::cout<<std::hex<<std::setw(2)<<std::setfill('0')<<int(out[i]);std::cout<<'\\n';return true;}};\nint main(int n,char**v){if(n!=3)return 2;std::ifstream in(v[1],std::ios::binary);std::vector<std::uint8_t> d((std::istreambuf_iterator<char>(in)),{});Reader r(d);return r.dump(std::stoul(v[2]))?0:1;}\n",
+    "sourceSha256": "07273b7e334f4ca2f48d64170e1824bdc236a06158e9d73561a618349cb3da46",
+    "command": "c++ -std=c++17 -I src -I tests PROBE.cpp BUILD/libdxfrw.a -o PROBE; PROBE selected-block-record.dwg 1540; PROBE selected-block-record.dwg 1435",
+    "controlFrameHex": "0e00300c004069000000004030311731183d83",
+    "recordFrameHex": "31005e0c4045e90101a802800861500268037803200328036002f80298038003080318032805670050404c140c46cc4d8c471400af76",
+    "crcAlgorithm": "Start 0xc0c1. For each frame byte excluding the last two, xor the byte and repeat eight right shifts, xor polynomial 0xa001 when the outgoing low bit is 1; compare with little-endian last two bytes. Handle bits are independently walked starting at body bit 64 or 298, reading role nibble, size nibble and size bytes."
+  },
+  "sourceHashes": {
+    "dwg2dxf/dx_iface.cpp": "91787308dff390a28dbc2059fec960a8dd23ffa42687af6d7a20a06259720f43",
+    "dwg2dxf/dx_iface.h": "da312bc453bb29be737dc69a6211f77a1234b0cc9e52a234f5aae3de2ccb8567",
+    "src/intern/dwg_verified_line_layer_source.h": "ab56d40bc5b3fcbcdd97a7803f163f99a22bb458e972362a49b549967ec4eba2",
+    "src/intern/dwgreader.cpp": "4e355b705e3b5b924ba63afb8989ac8c317209b1f385b9bf9f4e9714b1a1f5ee",
+    "src/intern/dwgreader.h": "ee68e93f876669690c66d84f17ea67a5383d5a80a71181d2e02f80521f8410a4",
+    "tests/dwg_ac1024_layer_binding_tests.cpp": "7047dad42cca575044f1521061d6d6b99546f8de752d37886840652e2cd62ce7"
+  },
+  "limitations": [
+    "Only the exact selected locally generated AC1024 LINE/modelspace frame and layer-0 profile is covered.",
+    "Independent DWG role decoding and DXF readback do not independently validate page decompression, every field or a native CAD render/edit round trip.",
+    "Unsupported graphs continue through their pre-existing path; they do not inherit this selected staged-source proof.",
+    "The test does not claim all arbitrary owner mutations, allocation sites, formats, architectures or platforms."
+  ],
+  "integration": {
+    "mergedSourceCommit": "f0edf5a9630fa269ef7cf18188d1d80154dbb238",
+    "normal": "PASS 8/8 combined LINE and MLINE controls in 9.92 seconds on integrated source.",
+    "sanitizer": "PASS same 8/8 in 29.15 seconds on a merged audit clone; all 11 relevant source/test blobs match integrated commit.",
+    "independentReadback": "PASS LibreDWG source role/geometry and ezdxf 1.4.5 independent ASCII/Binary readback of one LINE and 17 LINEs, with zero errors/fixes, on fresh integrated output.",
+    "sourceHashesNote": "The original sourceHashes identify the isolated source; integratedSourceHashes below capture the exact merged candidate."
+  },
+  "integratedSourceHashes": {
+    "dwg2dxf/dx_iface.cpp": "91787308dff390a28dbc2059fec960a8dd23ffa42687af6d7a20a06259720f43",
+    "dwg2dxf/dx_iface.h": "da312bc453bb29be737dc69a6211f77a1234b0cc9e52a234f5aae3de2ccb8567",
+    "src/intern/dwg_verified_line_layer_source.h": "ab56d40bc5b3fcbcdd97a7803f163f99a22bb458e972362a49b549967ec4eba2",
+    "src/intern/dwgreader.cpp": "1b0d40ad075d990a9a1dda4551f9ae4f4f58f9a21abad78f806e786df0bb17df",
+    "src/intern/dwgreader.h": "d2c815ff7f4acf9e0959bb064acb37fbaf34d34524ed03453754ddfa3ab54d88",
+    "tests/dwg_ac1024_layer_binding_tests.cpp": "7047dad42cca575044f1521061d6d6b99546f8de752d37886840652e2cd62ce7"
+  }
+}

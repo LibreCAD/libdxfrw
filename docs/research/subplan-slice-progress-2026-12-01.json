@@ -999,12 +999,14 @@
         "readiness": "ready",
         "dependsOn": "Selected LINE and BLOCK_RECORD/control physical publications with same-read ownership evidence.",
         "acceptance": "Required outcome: Join selected LINE to BLOCK_RECORD and control ownership with source and same-generation publications. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "The selected source-identity header changed; rerun producer controls and rebind the hash-locked source review to the integrated source commit."
+        "readinessReason": "Completed selected profile with the integrated source re-review, producer controls and focused retry evidence."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s05",
@@ -3387,12 +3389,14 @@
         "readiness": "ready",
         "dependsOn": "Existing selected ODA LINE observer, same-read physical LAYER and LAYER_CONTROL source/publication evidence, and an owned per-import identity that survives address-reuse tests.",
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The selected source-identity header changed; rerun producer controls and rebind the hash-locked source review to the integrated source commit."
+        "readinessReason": "Completed selected profile with the integrated source re-review, producer controls and focused retry evidence."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged",
@@ -3420,12 +3424,16 @@
         "readiness": "ready",
         "dependsOn": "Generated AC1024 one-LINE source with reader-owned same-read LINE, LAYER, LAYER_CONTROL, BLOCK_CONTROL and BLOCK_RECORD evidence; staged TABLES and ENTITIES inspectors.",
         "acceptance": "For the locally generated AC1024 single-LINE model-space profile, bind source LINE group 8 to its authenticated layer and unique staged provider in ASCII and binary. Reject missing, wrong-kind, duplicate, renamed and wrong-handle provider; reject stale source and late mutation. Verify destination preservation and corrected same-writer retry, independent source graph and output readback, and unchanged multi-LINE behavior. Rebind the changed source header review to the integration commit. Preserve all parent source, graph, native and output gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json",
+          "docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json",
+          "docs/research/p0-c06-mline-line-merged-integration-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only the locally generated one-LINE AC1024 profile; ODA and other profiles remain in the residual.",
         "supersededBy": [],
-        "readinessReason": "Generated drawing, independent source and output observers, and focused mutation controls are available; integration and source-review rebind remain."
+        "readinessReason": "Completed selected profile with the integrated source re-review, producer controls and focused retry evidence."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining",
