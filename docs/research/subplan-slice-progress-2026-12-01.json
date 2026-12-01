@@ -126,12 +126,15 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Replace remaining private numeric parser and formatter calls with differential boundary controls. Use the pinned source, owner and controls in parentScopes[C0.2.remaining-after-dwg-value-callback]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Replace remaining private numeric parser and formatter calls with differential boundary controls. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "supersededBy": [
+          "C0.2.remaining-after-dwg-value-callback.s02.legacy-identity",
+          "C0.2.remaining-after-dwg-value-callback.s02.remaining"
+        ],
+        "readinessReason": "Retired into a selected legacy identity parser and remaining numeric-call-site residual."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s03",
@@ -3225,6 +3228,36 @@
         "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
         "supersededBy": [],
         "readinessReason": "Split the next chosen source file or cohesive family into its own child before reviewing it."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.legacy-identity",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Replace the private legacy DXF identity hexadecimal parser with C++14-compatible shared mechanics while preserving prefix, overflow and output mutation behavior",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "dwg2dxf/dx_legacy_identity_join.h, src/intern/dxf_hex.h and the legacy entity/ATTDEF identity controls; preserve std::from_chars prefix, overflow and output side effects.",
+        "acceptance": "Replace the named private hexadecimal parser with existing C++14-compatible mechanics, preserving complete and partial parse result, overflow, output mutation, leading-zero and invalid-character behavior. Run old/new differential boundary controls, focused legacy entity/ATTDEF tests and applicable instrumentation; record the exact evidence. Existing string_view interfaces and full-library C++14 remain open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the named legacy identity parser; all other numeric call sites remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "The existing private hexadecimal helper and selected legacy identity controls are available for a bounded comparison."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Replace remaining private numeric parser and formatter calls outside the selected legacy identity parser",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "The existing C++14 hexadecimal/decimal helpers, relevant caller policies and exact focused tests for each selected family.",
+        "acceptance": "Replace remaining applicable private numeric call sites family by family with behavior-preserving C++14-compatible mechanics, with differential and focused controls; explicitly retain any policy-specific callers that do not match. The residual remains open until all applicable calls are dispositioned.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next exact caller or cohesive family plus residual before work; record denominator changes.",
+        "supersededBy": [],
+        "readinessReason": "Split the next named source family into a bounded child before changing it."
       }
     ],
     "consumer_3d_qualification": [
@@ -5175,6 +5208,25 @@
       "newCompletedTotal": 14,
       "evidence": [
         "docs/research/p0-parity-inventory-baseline-triage-2026-11-29.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate one behavior-preserving private numeric conversion from the remaining production call sites so it can be implemented and verified independently.",
+      "retiredIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02"
+      ],
+      "replacementIds": [
+        "C0.2.remaining-after-dwg-value-callback.s02.legacy-identity",
+        "C0.2.remaining-after-dwg-value-callback.s02.remaining"
+      ],
+      "oldActiveTotal": 209,
+      "newActiveTotal": 210,
+      "oldCompletedTotal": 15,
+      "newCompletedTotal": 15,
+      "evidence": [
+        "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
       ]
     }
   ],
