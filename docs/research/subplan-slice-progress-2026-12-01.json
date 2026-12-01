@@ -504,12 +504,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Qualify a specified MLINE duplicate-style, allocation, 3D or native-edit profile. Use the pinned source, owner and controls in parentScopes[C0.6.remaining-after-mline-style-wire]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Qualify a specified MLINE duplicate-style, allocation, 3D or native-edit profile. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.tilted-producer",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining"
+        ],
+        "readinessReason": "Replaced by the selected tilted-plane producer witness and remaining MLINE implementation and native profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.tilted-producer",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Verify ODA AC1018 and AC1024 tilted-plane MLINE source, style and callbacks",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "dependsOn": "A reproducible locally authored tilted-plane DXF, ODA converter, independent LibreDWG decoder and selected MLINE callback controls.",
+        "acceptance": "Produce ODA AC1018 and AC1024 drawings with a tilted planar MLINE containing nonzero varying Z. Independently verify source vertices, normal, directions, miters, style target/owner and following LINE; compare typed library delivery in both extrusion modes. Record exact source/producer provenance, a reproducible focused regression, truncated or malformed refusal and corrected same-reader retry. This specific producer/callback witness does not qualify native edit, output or nonplanar behavior; retain the parent implementation gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "This child covers only the selected tilted-plane producer-to-callback witness; MLINE behavior implementation, native edits and other profiles remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "ODA and LibreDWG are available and the named tilted-plane source is reproducible."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify remaining MLINE duplicate-style, allocation, 3D output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected source/callback witness.",
+        "acceptance": "Implement and qualify remaining named MLINE profiles with the scoped behavior and required source, output and native evidence; preserve the original parent gates. The selected tilted source witness does not close this residual.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [],
+        "readinessReason": "Choose the next MLINE behavior and establish the source, owner and native/output controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s02",
@@ -5449,6 +5482,25 @@
       "newCompletedTotal": 20,
       "evidence": [
         "docs/research/p6-multiversion-ltype-control-bl-count-2026-11-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate an independently reproducible tilted-plane MLINE producer-to-callback witness while retaining the implementation and native-edit work.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.tilted-producer",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining"
+      ],
+      "oldActiveTotal": 214,
+      "newActiveTotal": 215,
+      "oldCompletedTotal": 22,
+      "newCompletedTotal": 22,
+      "evidence": [
+        "docs/research/c0-mline-dwg-style-handle-2026-12-01.json"
       ]
     }
   ],
