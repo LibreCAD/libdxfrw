@@ -1,0 +1,202 @@
+{
+  "base": "83497b4ef25049e86092fea006bb40a8433df87d",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/cxx14-dxf-version-lookup.patch",
+    "sha256": "0a79da7772db1c3cfb7d950f15c71645253416af0311150f17ea02ec1e18c591"
+  },
+  "changes": [
+    {
+      "file": "src/drw_header.cpp",
+      "function": "dxfVersionFromName",
+      "baselineBlob": "099d19a34c81bcbb2cc2e4d87ae689b1f9df0471",
+      "candidateBlob": "8e02e8c9c3f4d92abc4d1f7f0b19d03d1bd0b171"
+    },
+    {
+      "file": "src/intern/drw_textcodec.cpp",
+      "function": "DRW_TextCodec::setVersion(const std::string&, bool)",
+      "baselineBlob": "3f8e16eaed7d0721d1fdb3e9b731fc71b7fc5394",
+      "candidateBlob": "21660e82fa2c7791505ea705ba6e01b96c77b9b1"
+    }
+  ],
+  "meaning": "Both scans use the same pair members and original map traversal. String value comparison, exact matching and unknown handling retain their semantics. The codec keeps the source reset, the source/normalized distinction, the call into enum-based normalization and its code-page decisions. The HEADER lookup stays independent of codec state. Public declarations and layout are unchanged.",
+  "releaseBuild": {
+    "command": "python3 build.py > build.log 2>&1",
+    "tooling": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/build.py",
+      "sha256": "fc9efca7fb1d061b06e90aac0d96c40989ff9f8f6f1d546227292fc822dba348"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "scope": "Recompile only the two changed production translation units from the isolated checkout using pinned baseline Ninja commands. Update the exact baseline static archive by replacing those two members, then link the fixture target with the same remaining baseline objects.",
+    "baselineOrigin": "/private/tmp/libdxfrw-cxx14-appdata-834.PYu1D4/baseline",
+    "byteIdentity": "Both rebuilt production objects are byte-identical to the original archive members. Archive and executable hashes are listed separately."
+  },
+  "projection": {
+    "sourceExtractor": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/project.py",
+      "sha256": "529033fc33bd17808c443a128b72a65848ea83a256fdf5b4cb63053cc3e22578"
+    },
+    "harness": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/projection.cpp",
+      "sha256": "3e3a124ed512b0271bdeea35e7ff44b47dd3642bcef76ce09b9e96e6f000b2a6"
+    },
+    "projectedVersionTable": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/version-table.inc",
+      "sha256": "525224d877588ecc47c0f2b82d138c4f723ed13fba365829a43a963ba34a9d73"
+    },
+    "projectedFunctions": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/version-loops.inc",
+      "sha256": "996c5b34992ee2164437309b00324d201682cfcc5522c560e6b71ecbb5ae5058"
+    },
+    "commands": [
+      "python3 project.py",
+      "clang++ -std=c++14 -Wall -Wextra -pedantic-errors -Werror projection.cpp -o projection-cxx14",
+      "clang++ -std=c++17 -Wall -Wextra -pedantic-errors -Werror -DBEFORE projection.cpp -o projection-cxx17",
+      "./projection-cxx14 > projection-cxx14.log",
+      "./projection-cxx17 > projection-cxx17.log",
+      "cmp projection-cxx14.log projection-cxx17.log"
+    ],
+    "cxx14Log": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/projection-cxx14.log",
+      "sha256": "fcb6d4a49ca8f208249f894bc3b6e50eb865df1530f3d4f969e4aa6d45d00894"
+    },
+    "cxx17Log": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/projection-cxx17.log",
+      "sha256": "fcb6d4a49ca8f208249f894bc3b6e50eb865df1530f3d4f969e4aa6d45d00894"
+    },
+    "result": "All 19 version table spellings and seven invalid/wrong spellings resolve identically. The differential compares both actual version-lookup bodies and both codec overloads across 6,760 ordered selections, including code-page initialization count and reset eligibility. Projected code-page implementation is a stand-in. Cases are sorted by spelling to make the standalone comparison independent of pointer-key traversal order across binaries."
+  },
+  "direct": {
+    "harness": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/direct.cpp",
+      "sha256": "071bc2629208e9dff25b3b6dc256017a1a9143d33c22c2be5a119392f538353b"
+    },
+    "commands": [
+      "clang++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors -Irepo/src -c direct.cpp -o direct.o",
+      "clang++ direct.o baseline/libdxfrw.a -o baseline/direct && baseline/direct > baseline-direct.log 2>&1",
+      "clang++ direct.o candidate/libdxfrw.a -o candidate/direct && candidate/direct > candidate-direct.log 2>&1",
+      "cmp baseline-direct.log candidate-direct.log"
+    ],
+    "result": "6,760 actual codec sequences across both format switches and five code-page seeds. All 20,280 states and decode-observation summaries match. The harness checks exact, normalized and absent version states, code-page reporting, losses/observations and retry. R2007+ DXF uses UTF-8 with the historical ANSI_1252 metadata spelling, which the direct test checks."
+  },
+  "legacyConsumer": {
+    "commands": [
+      "clang++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors -Irepo/src -c repo/tests/legacy_codepage_consumer_tests.cpp -o legacy-consumer.o",
+      "clang++ legacy-consumer.o baseline/libdxfrw.a -o baseline/legacy-consumer && baseline/legacy-consumer > baseline-legacy-consumer.log 2>&1",
+      "clang++ legacy-consumer.o candidate/libdxfrw.a -o candidate/legacy-consumer && candidate/legacy-consumer > candidate-legacy-consumer.log 2>&1",
+      "cmp baseline-legacy-consumer.log candidate-legacy-consumer.log"
+    ],
+    "result": "The linked legacy consumer target passes on both archives."
+  },
+  "focused": {
+    "runner": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/focused.py",
+      "sha256": "4cb4f51ff87e5e08f67e52e1144c1e096a1e51d2a64bb050df14907191f6629d"
+    },
+    "commands": [
+      "python3 focused.py baseline > focused-baseline.log",
+      "python3 focused.py candidate > focused-candidate.log"
+    ],
+    "selectors": [
+      "--consumer-write-facade 0",
+      "--dxf-consumer-finalization 0",
+      "--header-required-versions 0",
+      "--header-repeated-groups 0",
+      "--header-custom-property-roundtrip 0",
+      "--header-unknown-variable-roundtrip 0",
+      "--header-wide-variable-wire-values 0",
+      "--block-record-xdata-roundtrip 0",
+      "--legacy-mtext-xdata-identity 0",
+      "--xdata-writer-validation 0"
+    ],
+    "result": "Ten existing selectors passed on both archives, including the consumer facade test of file/memory, ASCII/Binary, unknown, missing, repeated declaration ordering, failed and nested operations, and callback reporting."
+  },
+  "baseline": {
+    "releaseArchive": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/libdxfrw.a",
+      "sha256": "5e7b3ab74d04872991681af1a7a5ffb9f40a190689fefe91277842c7933ac9ec"
+    },
+    "fixtureExecutable": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/libdxfrw_dxf_fixture_tests",
+      "sha256": "6ff6646c029ec8203a112801bb8a93b8f851a1d8a0fa4d8684ac748b9c60726f"
+    },
+    "headerObject": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/drw_header.cpp.o",
+      "sha256": "e3ca00836958271581942570b2e6000d1d01af0bba804ac57e666e5ca60122ee"
+    },
+    "codecObject": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/drw_textcodec.cpp.o",
+      "sha256": "05f6fb328b92c153501a3caab62a93e0217144c2f5dc95145f6ea5cccf317aed"
+    },
+    "focusedSummary": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/focused-baseline.log",
+      "sha256": "0fb003cfc704eba04630912192849235032695994e43b23365db31b9fe0a273f"
+    },
+    "direct": {
+      "binary": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/direct",
+        "sha256": "9fb8b2e90511c55f8fc3f7126779c4946b87018d3c1d35d3c8a69598ef27e483"
+      },
+      "log": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline-direct.log",
+        "sha256": "7306b76de35c09a2a5b68f339b1692b32eb30e685496fad28ac0a232250de3f5"
+      }
+    },
+    "legacyConsumer": {
+      "binary": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline/legacy-consumer",
+        "sha256": "8a33a9d0ce38dd387bc7baa8ab3b8446dd6c28627974a05c99965167cf0094a0"
+      },
+      "log": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/baseline-legacy-consumer.log",
+        "sha256": "d4697561c87cda8685e49a132939e1ef4ecac37b1a769b7f05691e046b4b3964"
+      }
+    }
+  },
+  "candidate": {
+    "releaseArchive": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/libdxfrw.a",
+      "sha256": "6b746c2c63554589935891eae7dae1334688c6ae28b2d08c4a794f602ceedf3c"
+    },
+    "fixtureExecutable": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/libdxfrw_dxf_fixture_tests",
+      "sha256": "82475a1b4262a215b5b8ef7b7c3013b50305dd4a92d5bed4f25e6308cea599de"
+    },
+    "headerObject": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/drw_header.cpp.o",
+      "sha256": "e3ca00836958271581942570b2e6000d1d01af0bba804ac57e666e5ca60122ee"
+    },
+    "codecObject": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/drw_textcodec.cpp.o",
+      "sha256": "05f6fb328b92c153501a3caab62a93e0217144c2f5dc95145f6ea5cccf317aed"
+    },
+    "focusedSummary": {
+      "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/focused-candidate.log",
+      "sha256": "0fb003cfc704eba04630912192849235032695994e43b23365db31b9fe0a273f"
+    },
+    "direct": {
+      "binary": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/direct",
+        "sha256": "9fb8b2e90511c55f8fc3f7126779c4946b87018d3c1d35d3c8a69598ef27e483"
+      },
+      "log": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate-direct.log",
+        "sha256": "7306b76de35c09a2a5b68f339b1692b32eb30e685496fad28ac0a232250de3f5"
+      }
+    },
+    "legacyConsumer": {
+      "binary": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate/legacy-consumer",
+        "sha256": "8a33a9d0ce38dd387bc7baa8ab3b8446dd6c28627974a05c99965167cf0094a0"
+      },
+      "log": {
+        "path": "/private/tmp/libdxfrw-cxx14-versions-834.bk7hd0/candidate-legacy-consumer.log",
+        "sha256": "d4697561c87cda8685e49a132939e1ef4ecac37b1a769b7f05691e046b4b3964"
+      }
+    }
+  },
+  "limits": "Strict C++14 applies to the extracted implementation with a minimal codec stand-in. The real library and consumers run with their current C++17 build. This patch changes only the two private version table scans."
+}

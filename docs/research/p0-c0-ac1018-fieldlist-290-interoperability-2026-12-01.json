@@ -1,0 +1,49 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-ac1018-fieldlist-290-interoperability-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "83497b4ef25049e86092fea006bb40a8433df87d",
+  "scope": "C0.1 selected AC1018 DXF FIELDLIST group-290 omission versus explicit Boolean zero, with explicit one as an additional comparator.",
+  "finding": "The two encodings are distinct on the wire and affect interchange. Native ODA File Converter 27.1.0.0 normalizes omission and explicit 0 to the same tested FIELDLIST graph and stored DWG bit. GNU LibreDWG 0.14 accepts omission and rejects explicit 0 on both tested AC1018 input encodings. Retain the standalone default omission and the raw distinction, with no codec or graph admission change.",
+  "authority": {
+    "oda": "Open Design Specification for .dwg files v5.4.1 §20.4.77, pp. 200–201. FIELDLIST is AcDbFieldList deriving from AcDbIdSet and is referenced by ACAD_FIELDLIST in the root dictionary. The DWG count is followed by an unknown B field. The specification supplies no DXF group code or semantics for this bit.",
+    "odaSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "odaReference": "https://static.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=200",
+    "autodesk": "The Autodesk DXF reference describes 290–299 as Boolean groups in general. Its FIELD reference covers FIELD payloads; it does not assign a FIELDLIST flag meaning or default.",
+    "autodeskGroupCodeReference": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-2553CF98-44F6-4828-82DD-FE3BC7448113.htm",
+    "autodeskFieldReference": "https://help.autodesk.com/cloudhelp/2021/ENU/AutoCAD-DXF/files/GUID-51B921F2-16CA-4948-AC75-196198DD1796.htm"
+  },
+  "source": {
+    "earlierInventorySha256": "26afa6111147c7081e801fafc02bfe6849e183fd3ce69ddf426cf16a9cc52991",
+    "existingComparison": "The pinned bundled 2043e525 writer emits explicit zero while the standalone generated AC1018 FIELDLIST omits it in ASCII and Binary.",
+    "standaloneLibdxfrwCppBlob": "61f9390e38582478550595812d3c80e6e5d931d4",
+    "standalonePolicy": "processFieldList accepts 290 values 0 and 1 after the count and before the members. The typed default is zero and the raw callback retains group presence. writeFieldList omits false and writes true as 290=1. The observations do not qualify true emission with unrelated readers or broaden the source profile.",
+    "physicalSource": "/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg",
+    "physicalSourceVersion": "AC1021",
+    "physicalSourceSha256": "7d5507da05fb70ba55875d99e676524ca2caa0ed7a5582ad130c3c06e8d925f1"
+  },
+  "validation": {
+    "nativeProducer": {
+      "application": "ODA File Converter 27.1.0.0",
+      "projection": "Direct source AC1021 DWG to AC1018 DXF and separate AC1018 DWG then DXF reopen both omit 290. The root C selects FIELDLIST DBD3, which preserves all 162 ordered members backed by the 162 FIELD records.",
+      "directDxfSha256": "56123f3f1b002ac761dc9ae6d22651e0fc32d9cb4b690bbac3d3e8197e989853",
+      "downsavedDwgSha256": "905896b0469478de3b43675b52eb76c8a4dd4bb4c3005ffae8c815e20f04ace9",
+      "downsavedDxfSha256": "07a763ea67d715f97ecc82fa062f87074d047c019de91ca840b99987e0e4f142",
+      "variantMethod": "Copy the direct native AC1018 DXF and vary only one ACAD_FIELDLIST-target record's optional group 290 after its count 162, with absent, zero and one inputs. Reopen and save each as AC1018 DWG, then reopen each DWG and output AC1018 DXF using the native application.",
+      "variantResult": "All three paths produce AC1018 DWG and DXF. Independent low-level tag readback finds identical FIELDLIST and FIELD projections, unchanged root/owner/member identities, all 162 ordered members and no emitted 290. GNU LibreDWG independently reads unknown=0 from each of the native DWGs and all member handles match the DXF. Even explicit one normalizes to zero in this ODA profile. Whole DXF bytes differ in update timestamps and ordering within an unrelated XRECORD. Whole-document equality or field evaluation is not claimed."
+    },
+    "peerDirectDxf": {
+      "application": "GNU LibreDWG 0.14 dxf2dwg and dwgread",
+      "command": "dxf2dwg --as r2004 -o <scratch-output.dwg> <scratch-input.dxf>",
+      "method": "Construct two small AC1018 scratch drawings using the existing standalone serializer output, valid NOD ACAD_FIELDLIST link and native CLASS spellings, with one linked FIELD or an empty list. For each ASCII or Binary omission baseline, vary only insertion of the Boolean group after the count. Check Binary group 290 with the independent ezdxf tag scanner.",
+      "observations": "All four omission inputs return success and write DWG. All eight explicit zero or one inputs fail at FIELDLIST with Invalid DXF code 290 for FIELDLIST and produce no DWG. The one-member omission conversion does not faithfully retain that relationship in GNU output, so this is an input-admission discriminator rather than full FIELD graph round-trip evidence. The full native-source omission also bumps into a separate proxy-record processing failure in direct GNU conversion."
+    },
+    "readbackArtifact": "readback-summary.json",
+    "readbackArtifactSha256": "b25f006121db6193dbb42e126c0dbb91f9156a967c7ec32376a75acd6c058f8c"
+  },
+  "limits": [
+    "ODA evidence concerns one physical source graph and release, plus local AC1018 conversions. It does not establish Autodesk application rendering, field evaluation, older versions or general producer behavior.",
+    "A default typed zero may share the same stored value as omission in one reader, while raw group presence remains distinguishable and affects another reader's admission. The observed explicit-one behavior does not determine the undocumented flag's intended meaning.",
+    "No production code, fixture, plan or graph gate changed. Artifacts and source copies are confined to scratch."
+  ]
+}

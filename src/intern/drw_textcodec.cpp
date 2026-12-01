@@ -172,11 +172,11 @@ void DRW_TextCodec::setVersion(const std::string &v, bool dxfFormat){
     sourceVersion = DRW::UNKNOWNV;
     m_sourceVersionSet = false;
     m_legacyDxfInputEligible = false;
-    for (const auto& [verName, verId] : DRW::dwgVersionStrings)
+    for (const auto& entry : DRW::dwgVersionStrings)
     {
-        if ( v == verName ) {
-            version = verId;
-            setVersion( verId, dxfFormat);
+        if ( v == entry.first ) {
+            version = entry.second;
+            setVersion( entry.second, dxfFormat);
             break;
         }
     }

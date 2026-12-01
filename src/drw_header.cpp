@@ -192,9 +192,9 @@ bool hasDedicatedDxfHeaderRepeatGrammar(const std::string& name) {
 /// directly comparable.  The table is keyed by const char*, so it is scanned
 /// rather than looked up -- setVersion() scans it the same way.
 DRW::Version dxfVersionFromName(const std::string& name) {
-    for (const auto& [spelling, identifier] : DRW::dwgVersionStrings) {
-        if (name == spelling)
-            return identifier;
+    for (const auto& entry : DRW::dwgVersionStrings) {
+        if (name == entry.first)
+            return entry.second;
     }
     return DRW::UNKNOWNV;
 }
