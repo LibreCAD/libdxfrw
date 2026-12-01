@@ -131,6 +131,8 @@ bool standardDwgCommonEqual(const DRW_TableEntry&, const DRW_TableEntry&,
                             DRW::Version, bool) noexcept;
 bool lineTypeSourceEqual(const DRW_LType&, const DRW_LType&,
                          DRW::Version);
+bool sameOpaqueDwgSourceFrame(const DRW_UnsupportedObject&,
+                             const DRW_UnsupportedObject&) noexcept;
 
 bool exactModernClassSourceMatches(const dx_data& data, const DRW_UnsupportedObject& raw,
                                    const char* recordName, const char* className,
@@ -47280,6 +47282,227 @@ bool rawCommonReference(const DRW_RawDxfObject& raw,std::uint32_t& target,int& s
 }
 }
 
+namespace {
+// ODA v5.4.1 §§20.1 and 20.4.79. Admit an exact body, absolute soft
+// owner and counted soft pointers. R2007+ places one absent-string bit
+// before the handles, with alignment only at the end of the frame.
+bool readSelectedDwgIdBuffer(const DRW_UnsupportedObject& raw,
+        std::uint32_t owner, std::vector<std::uint32_t>& members) {
+    using dx_raster_wire::detail::Bits;
+    const bool split = raw.m_version >= DRW::AC1021;
+    const bool detached = raw.m_version >= DRW::AC1024;
+    if (raw.m_rawBytes.empty() || raw.m_rawBytes.size() > 32768u
+        || (!detached && raw.m_bodyBitSize != 0u) || raw.m_isEntity || !raw.m_isCustomClass)
+        return false;
+    const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+    if (detached && (raw.m_bodyBitSize == 0u || raw.m_bodyBitSize >= total)) return false;
+    Bits body{raw.m_rawBytes.data(), 0u, total};
+    const auto absolute = [](Bits& bits, unsigned role, std::uint32_t& value) {
+        if (bits.take(4u) != role) return false;
+        const auto size = bits.take(4u);
+        if (size == 0u || size > 4u) return false;
+        value = static_cast<std::uint32_t>(bits.take(size * 8u));
+        return bits.good && value != 0u && value != DRW::NoHandle;
+    };
+    unsigned type = 0u;
+    if (detached) {
+        const auto tag = body.take(2u);
+        if (tag > 2u) return false;
+        type = tag == 2u ? body.little(2u) : body.take(8u) + (tag == 1u ? 0x1f0u : 0u);
+    } else {
+        type = body.shortValue();
+    }
+    if (type != static_cast<std::uint32_t>(raw.m_objectType)) return false;
+    const auto end = detached ? total - raw.m_bodyBitSize
+                              : static_cast<std::uint32_t>(body.little(4u));
+    if (!body.good || end > total || end <= body.pos) return false;
+    body.end = end;
+    std::uint32_t self = 0u;
+    if (!absolute(body, 0u, self) || self != raw.m_handle
+        || body.shortValue() != 0u || body.longValue() != 0u
+        || (raw.m_version >= DRW::AC1018 && body.take(1u) != (split ? 1u : 0u))
+        || (raw.m_version >= DRW::AC1027 && body.take(1u) != 0u)
+        || body.take(8u) != 0u)
+        return false;
+    const auto count = body.longValue();
+    if ((split && body.take(1u) != 0u) || !body.good || body.pos != end || count > 4096u
+        || count > (total - end) / 16u)
+        return false;
+    Bits handles{raw.m_rawBytes.data(), end, total};
+    std::uint32_t sourceOwner = 0u;
+    if (!absolute(handles, DRW::DwgSoftPointer, sourceOwner)
+        || sourceOwner != owner || (!split && handles.take(8u) != 0u))
+        return false;
+    members.reserve(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::uint32_t member = 0u;
+        if (!absolute(handles, DRW::DwgSoftPointer, member)) return false;
+        members.push_back(member);
+    }
+    const auto remaining = handles.end - handles.pos;
+    return handles.good && remaining < 8u && handles.take(remaining) == 0u && handles.good;
+}
+std::uint32_t selectedDwgIdBufferOwner(const dx_data& data) noexcept {
+    std::uint32_t owner = 0u;
+    for (const auto& block : data.blockRecords) {
+        if (!asciiIdentifierEquals(block.name, "*MODEL_SPACE")) continue;
+        if (owner || block.handle == 0u || block.handle == DRW::NoHandle) return 0u;
+        owner = block.handle;
+    }
+    return owner;
+}
+
+std::unordered_map<std::uint32_t, const DRW_Line*> selectedDwgIdBufferLines(
+    const dx_ifaceBlock& model) {
+    std::unordered_map<std::uint32_t, const DRW_Line*> lines;
+    for (const auto* entity : model.ent) {
+        if (!entity || !entity->handle || entity->handle == DRW::NoHandle) continue;
+        const auto* line = entity->eType == DRW::LINE && entity->space == DRW::ModelSpace
+                && typeid(*entity) == typeid(DRW_Line)
+            ? static_cast<const DRW_Line*>(entity) : nullptr;
+        const auto inserted = lines.emplace(entity->handle, line);
+        if (!inserted.second) inserted.first->second = nullptr;
+    }
+    return lines;
+}
+
+bool sameSelectedDwgIdBufferLine(const DRW_Line& a, const DRW_Line& b,
+                                 DRW::Version version) noexcept {
+    const auto real = [](const double& x, const double& y) {
+        return std::memcmp(&x, &y, sizeof(x)) == 0;
+    };
+    const auto point = [&](const DRW_Coord& x, const DRW_Coord& y) {
+        return real(x.x, y.x) && real(x.y, y.y) && real(x.z, y.z);
+    };
+    return dxfAttdef::Decoder::sameEntityModel(a, b,
+            [&](const DRW_Variant& x, const DRW_Variant& y) {
+                return standardDwgVariantEqual(x, y, version);
+            })
+        && point(a.basePoint, b.basePoint) && point(a.secPoint, b.secPoint)
+        && point(a.extPoint, b.extPoint) && real(a.thickness, b.thickness)
+        && real(a.xAxisAngle, b.xAxisAngle);
+}
+} // namespace
+
+bool dx_iface::prepareDwgIdBufferOutput(DRW::Version target) noexcept {
+    if (!m_requireCompleteDwgOutputQualification || !cData || !hasStrictDxfExportLease(cData)
+        || cData->sourceFormat != dx_source_format::DWG || cData->sourceVersion != target
+        || target < DRW::AC1015 || target == DRW::AC1027 || target > DRW::AC1032)
+        return true;
+    try {
+        std::vector<const DRW_UnsupportedObject*> sources;
+        for (const auto& captured : cData->m_opaqueDwgSourceFrames) {
+            if (captured.first.first != cData->importGeneration
+                || captured.second.m_className != "AcDbIdBuffer") continue;
+            if (sources.size() == 64u) return false;
+            sources.push_back(&captured.second);
+        }
+        if (sources.empty()) return true;
+        const auto owner = selectedDwgIdBufferOwner(*cData);
+        if (!owner || !cData->mBlock) return false;
+        const auto model = selectedDwgIdBufferLines(*cData->mBlock);
+        auto& state = m_dwgIdBufferState;
+        state.source = cData;
+        state.generation = cData->importGeneration;
+        state.modelSpace = cData->mBlock;
+        state.owner = owner;
+        if (!dxfRW::dxfClassForRecordName("IDBUFFER", state.outputClass)) return false;
+        state.outputClass.instanceCount = target == DRW::AC1015
+            ? 0 : static_cast<int>(sources.size());
+        std::size_t snapshotBytes = 0u;
+        for (const auto* source : sources) {
+            DwgIdBufferOutput output;
+            if (!exactModernClassSourceMatches(*cData, *source, "IDBUFFER", "AcDbIdBuffer",
+                                               state.outputClass.instanceCount, target)
+                || !readSelectedDwgIdBuffer(*source, owner, output.members))
+                return false;
+            output.sourceFrame = *source;
+            auto& object = output.object;
+            object.name = "IDBUFFER";
+            object.m_version = target;
+            object.handle = source->m_handle;
+            object.parentHandle = owner;
+            object.groups.emplace_back(5, DRW::toHexStr(object.handle));
+            object.groups.emplace_back(330, DRW::toHexStr(owner));
+            object.groups.emplace_back(100, UTF8STRING("AcDbIdBuffer"));
+            for (const auto member : output.members) {
+                const auto found = model.find(member);
+                if (found == model.end() || !found->second) return false;
+                if (state.lines.count(member) == 0u) {
+                    std::size_t bytes = 0u;
+                    if (!estimateTypedEntityRetainedBytes(*found->second, sizeof(DRW_Line), bytes)
+                        || bytes > TypedEntityCaptureMaxRetainedBytes - snapshotBytes)
+                        return false;
+                    snapshotBytes += bytes;
+                    state.lines.emplace(member, *found->second);
+                }
+                object.groups.emplace_back(330, DRW::toHexStr(member));
+            }
+            state.outputs.push_back(std::move(output));
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
+bool dx_iface::hasUnchangedDwgIdBufferOutputSources() const noexcept {
+    const auto& state = m_dwgIdBufferState;
+    if (state.outputs.empty()) return true;
+    if (cData != state.source || cData->importGeneration != state.generation
+        || cData->mBlock != state.modelSpace || selectedDwgIdBufferOwner(*cData) != state.owner
+        || !cData->hasUnchangedDwgClassEvidence() || !cData->hasCompleteOpaqueDwgSourceCapture())
+        return false;
+    try {
+        const auto lines = selectedDwgIdBufferLines(*state.modelSpace);
+        for (const auto& selected : state.lines) {
+            const auto found = lines.find(selected.first);
+            if (found == lines.end() || !found->second
+                || !sameSelectedDwgIdBufferLine(selected.second, *found->second, cData->sourceVersion))
+                return false;
+        }
+        for (const auto& output : state.outputs) {
+            const auto found = cData->m_opaqueDwgSourceFrames.find({state.generation, output.object.handle});
+            if (found == cData->m_opaqueDwgSourceFrames.end()
+                || !sameOpaqueDwgSourceFrame(output.sourceFrame, found->second))
+                return false;
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
+bool dx_iface::inspectDwgIdBufferOutput(const dxfRW::DxfObjectsWriteView& view) noexcept {
+    if (m_dwgIdBufferState.outputs.empty()) return true;
+    if (!dxfW || m_dwgIdBufferState.inspected) return false;
+    try {
+        std::vector<const DRW_RawDxfObject*> expected;
+        for (const auto& output : m_dwgIdBufferState.outputs) expected.push_back(&output.object);
+        m_dwgIdBufferState.inspected = dxfW->inspectDxfRawObjectRecords(view, expected);
+        return m_dwgIdBufferState.inspected;
+    } catch (...) { return false; }
+}
+
+bool dx_iface::finalizeDwgIdBufferOutput() noexcept {
+    if (m_dwgIdBufferState.outputs.empty()) return true;
+    if (!dxfW || !m_dwgIdBufferState.inspected || !hasUnchangedDwgIdBufferOutputSources()
+        || !dxfW->dxfWriteClassMatches(m_dwgIdBufferState.outputClass)) return false;
+    try {
+        for (const auto& output : m_dwgIdBufferState.outputs) {
+            const auto& object = output.object;
+            const auto owner = DRW::DxfModelSpaceBlockRecordHandle;
+            const auto emitted = dxfW->remapHandle(object.handle);
+            if (!dxfW->dxfWriteRecordHasIdentity(owner, "BLOCK_RECORD", "TABLES")
+                || !dxfW->dxfWriteRecordHasIdentity(emitted, "IDBUFFER", "OBJECTS")
+                || !dxfW->dxfWriteRecordHasOwner(emitted, owner)) return false;
+            for (const auto member : output.members) {
+                const auto target = dxfW->remapEntityHandle(member);
+                if (!dxfW->dxfWriteSourceEntityHasIdentity(member, target, "LINE", "ENTITIES", owner))
+                    return false;
+            }
+            if (!recordOpaqueDwgOutputQualification(object.handle)) return false;
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
 bool dx_iface::prepareDxfHeaderMaterial(DRW::Version targetVersion) noexcept {
     auto& state=m_dxfHeaderMaterialState;
     if(!cData||!cData->headerC.canWriteDxfMaterialReference(targetVersion)
@@ -56397,7 +56620,7 @@ bool makeDwgDynamicOutputGroups(
     return true;
 }
 
-bool sameDwgDynamicSourceFrame(const DRW_UnsupportedObject& a,
+bool sameOpaqueDwgSourceFrame(const DRW_UnsupportedObject& a,
                                const DRW_UnsupportedObject& b) noexcept {
     return a.m_objectType == b.m_objectType && a.m_handle == b.m_handle
         && a.m_parentHandle == b.m_parentHandle
@@ -57878,7 +58101,7 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputSources() const noexcept {
                 }
             }
             if (matches != 1u || current == nullptr
-                || !sameDwgDynamicSourceFrame(snapshot.second, *current))
+                || !sameOpaqueDwgSourceFrame(snapshot.second, *current))
                 return false;
         }
 
@@ -58128,7 +58351,7 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputGraphSet() const noexcept {
                 }
             }
             if (matches != 1u || current == nullptr
-                || !sameDwgDynamicSourceFrame(snapshot.second, *current))
+                || !sameOpaqueDwgSourceFrame(snapshot.second, *current))
                 return false;
         }
 
@@ -86445,6 +86668,7 @@ bool dx_iface::finalizeDxfWrite() {
         if (!finalizeDwgViewportOutputQualifications())
             return false;
     }
+    if (!finalizeDwgIdBufferOutput()) return false;
     finalizationPhase = "strict complete opaque-output qualification";
     if (m_requireCompleteDwgOutputQualification && cData != nullptr
         && cData->sourceFormat == dx_source_format::DWG
@@ -90637,6 +90861,11 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     } pendingOutputQualificationScope{
         m_pendingOpaqueDwgOutputQualificationFrameIdentities};
     m_dxfMLineDependencySourceLivePreflightPassed=false;
+    m_dwgIdBufferState = {};
+    struct DwgIdBufferOutputScope {
+        DwgIdBufferState& state;
+        ~DwgIdBufferOutputScope() { state = {}; }
+    } dwgIdBufferOutputScope{m_dwgIdBufferState};
     m_dxfHeaderMaterialState={};
     m_dxfLayerMaterialState.clear();
     m_dxfFullStyleState.clear();m_dxfMaterialReferenceState.clear();
@@ -93442,6 +93671,10 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                                    : "standalone PLOTSETTINGS graph closure");
         return false;
     }
+    if (!prepareDwgIdBufferOutput(v)) {
+        reportPreflightFailure("IDBUFFER physical source and member graph");
+        return false;
+    }
     if (!prepareDxfHeaderMaterial(v)) {
         reportPreflightFailure("HEADER material carrier capture incomplete, unsupported, or over budget");
         return false;
@@ -94915,6 +95148,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             return rejectClassRegistration("LAYOUT CLASS metadata");
         if (!appendLegacyEmptyClasses(classes))
             return rejectClassRegistration("legacy empty CLASS source metadata");
+        if (!m_dwgIdBufferState.outputs.empty()) classes.push_back(m_dwgIdBufferState.outputClass);
         dxfW->setDxfClasses(std::move(classes));
     }
     if (appendedAcdsDataSection)
@@ -94953,6 +95187,13 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
          cData->dictionaryWithDefaults) {
         if (dictionary.handle == 0 || dictionary.handle == DRW::NoHandle
             || !dxfW->reserveHandle(dictionary.handle)) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    for (const auto& output : m_dwgIdBufferState.outputs) {
+        if (!dxfW->reserveHandle(output.object.handle)) {
             delete dxfW;
             dxfW = nullptr;
             return false;
@@ -95666,7 +95907,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     }
     exportStage = "DXF output inspector setup";
     dxfW->setDxfWriteRecordInventoryEnabled(
-        !m_hatchTargets.empty() || rawXdataHandleInventory
+        !m_dwgIdBufferState.outputs.empty() || !m_hatchTargets.empty() || rawXdataHandleInventory
         || blockRecordInsertInventory || !m_acdsDxfHistoryObjects.empty()
         || !cData->m_standardDwgObjectFrames.empty()
         || !m_dwgLayoutOutputSources.empty()
@@ -95852,7 +96093,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             return false;
         }
     }
-    if ((!cData->m_standardDwgObjectFrames.empty() || needsRasterOutput || needsGeneratedRoots || needsRenderingOutput || needsShadeOutput || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty() || !m_acdsDxfHistoryObjects.empty()
+    if ((!m_dwgIdBufferState.outputs.empty() || !cData->m_standardDwgObjectFrames.empty() || needsRasterOutput || needsGeneratedRoots || needsRenderingOutput || needsShadeOutput || !m_extensionDictionaryHandles.empty() || !m_extensionSunStudyHandles.empty() || !m_acdsDxfHistoryObjects.empty()
             || needsUnderlayDefinitions
             || !m_dxfScales.empty() || !m_dxfDictionaryVars.empty()
             || needsDwgDictionaryVarOutput
@@ -95897,6 +96138,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                 return reject("shade consumer references");
             if (!inspectDxfRenderSettingsOutput(view))
                 return reject("render settings");
+            if (!inspectDwgIdBufferOutput(view))
+                return reject("IDBUFFER emitted owner and members");
             if (!inspectDxfMaterialOutput(view))
                 return reject("MATERIAL");
             if (!inspectLegacyPlotObjects(view) || !inspectDxfLayerPlotObjects(view))

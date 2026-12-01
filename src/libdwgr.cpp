@@ -3402,6 +3402,9 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
             || ent->parentHandle == DRW::DwgModelSpaceBlockRecordHandle);
     const auto activeBlock = objectWriter != nullptr
         ? objectWriter->m_activeUserBlockRecordHandle : 0u;
+    const bool modelScope = activeBlock == 0u && ent->space == DRW::ModelSpace
+        && (ent->parentHandle == DRW::NoHandle
+            || ent->parentHandle == DRW::DwgModelSpaceBlockRecordHandle);
     const bool paperScope = activeBlock == 0u && ent->space == DRW::PaperSpace
         && (ent->parentHandle == DRW::NoHandle
             || ent->parentHandle == DRW::DwgPaperSpaceBlockRecordHandle);
@@ -3415,12 +3418,20 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     const bool ac1021ChildProfile = ac1021ModelChildProfile
         || (version == DRW::AC1021 && objectWriter != nullptr && !legacyChain
             && (ent->flags & (16 | 64)) == 0 && (paperScope || namedScope));
+    // ODA §§20.2 and 20.4.52 give these children to their compound parent.
+    // Producer frames confirm this for MESH and PFACE in the built-in spaces
+    // and ordinary named blocks.
+    const bool ac1024SurfaceChildProfile = version == DRW::AC1024
+        && (modelScope || paperScope || namedScope)
+        && (ent->flags & (16 | 64)) != 0 && typeid(*ent) == typeid(DRW_Polyline)
+        && !ent->vertlist.empty()
+        && std::all_of(ent->vertlist.cbegin(), ent->vertlist.cend(), [](const auto& vertex) {
+            return vertex && typeid(*vertex) == typeid(DRW_Vertex);
+        });
     const bool modernChildProfile = (version == DRW::AC1018 || version == DRW::AC1024)
-        && objectWriter != nullptr && !legacyChain && (ent->flags & (16 | 64)) == 0
-        && (paperScope || namedScope
-            || (activeBlock == 0u && ent->space == DRW::ModelSpace
-                && (ent->parentHandle == DRW::NoHandle
-                    || ent->parentHandle == DRW::DwgModelSpaceBlockRecordHandle)));
+        && objectWriter != nullptr && !legacyChain
+        && (ac1024SurfaceChildProfile || ((ent->flags & (16 | 64)) == 0
+            && (modelScope || paperScope || namedScope)));
     const bool guardedChildProfile = ac1021ChildProfile || modernChildProfile;
     bool useEntityFrameBatchRollback = !legacyChain && objectWriter != nullptr
         && writer->supportsLastEntityWriteRollback() && !guardedChildProfile;
@@ -3585,7 +3596,11 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         return true;
     };
 
-    if (!writer->encodeEntity(ent))
+    auto* surfaceWriter = ac1024SurfaceChildProfile
+        ? dynamic_cast<dwgWriter24*>(writer.get()) : nullptr;
+    const bool parentEncoded = surfaceWriter != nullptr
+        ? surfaceWriter->encodeEntity(ent, true) : writer->encodeEntity(ent);
+    if (!parentEncoded)
         return fail();
     if (useEntityFrameBatchRollback)
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);

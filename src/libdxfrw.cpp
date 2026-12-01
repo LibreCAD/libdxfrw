@@ -6064,23 +6064,21 @@ bool dxfRW::inspectDxfRawObjectRecords(
         constexpr std::size_t maxGroups = 1024u * 1024u;
         for (const auto* raw : expected) {
             if (!raw || (raw->name != "MATERIAL" && raw->name != "DICTIONARY"
-                         && raw->name != "ACDBDICTIONARYWDFLT" && raw->name != "ACDBPLACEHOLDER")
+                         && raw->name != "ACDBDICTIONARYWDFLT" && raw->name != "ACDBPLACEHOLDER"
+                         && raw->name != "IDBUFFER")
                 || raw->m_version != view.version
                 || raw->handle == 0u || raw->handle == DRW::NoHandle
                 || raw->groups.empty() || raw->groups.size() > maxGroups - groups
                 || (raw->hasRawValues && raw->rawValues.size() != raw->groups.size()))
                 return false;
             groups += raw->groups.size();
-            const auto handle = remapHandle(raw->handle);
+            const auto handle = raw->name == "IDBUFFER" ? remapObjectHandle(raw->handle)
+                                                         : remapHandle(raw->handle);
             if (handle == 0u || handle == DRW::NoHandle || !selected.emplace(handle, raw).second)
                 return false;
         }
         std::set<std::uint32_t> seen;
         bool wrongName = false;
-        const auto map = [this](std::uint32_t source, std::uint32_t& target) {
-            target = source == 0u ? 0u : remapHandle(source);
-            return source == 0u || (target != 0u && target != DRW::NoHandle);
-        };
         const bool inspected = dx_standard_output::inspectSelected(view,
             [&](std::string_view name, std::uint32_t handle) {
                 const auto found = selected.find(handle);
@@ -6089,8 +6087,16 @@ bool dxfRW::inspectDxfRawObjectRecords(
                 return true;
             }, [&](const auto& shape, std::string_view body) {
                 const auto found = selected.find(shape.handle);
-                return !wrongName && found != selected.end() && seen.insert(shape.handle).second
-                    && dx_standard_output::rawScalarTransportEqual(found->second->groups, body, view, map,
+                if (wrongName || found == selected.end() || !seen.insert(shape.handle).second)
+                    return false;
+                const bool idBuffer = found->second->name == "IDBUFFER";
+                // IDBUFFER's common owner and member handles may resolve to
+                // emitted BLOCK_RECORD or entity identities, respectively.
+                const auto map = [this, idBuffer](std::uint32_t source, std::uint32_t& target) {
+                    target = source == 0u ? 0u : idBuffer ? remapObjectHandle(source) : remapHandle(source);
+                    return source == 0u || (target != 0u && target != DRW::NoHandle);
+                };
+                return dx_standard_output::rawScalarTransportEqual(found->second->groups, body, view, map,
                                                                     found->second->name == "MATERIAL");
             });
         return inspected && !wrongName && seen.size() == selected.size();

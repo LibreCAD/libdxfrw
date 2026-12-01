@@ -1948,6 +1948,10 @@ public:
     //write entities of model space and first paper_space
     virtual void writeEntities() override{
         if(!hasUnchangedDxfFullStyles()||!hasUnchangedDxfCommonReferences(347,m_dxfMaterialReferenceState)){dxfW->writeRawDxfEntity(nullptr);return;}
+        if (!hasUnchangedDwgIdBufferOutputSources()) {
+            (void)dxfW->writeRawDxfEntity(nullptr);
+            return;
+        }
         m_hatchOwnerContext.clear();
         if (!writeEntitySequence(cData->mBlock))
             return;
@@ -2153,6 +2157,10 @@ public:
                 }
             }
         } objectWriteDiagnostic{objectWritePhase, objectWriteCompleted, dxfW};
+
+        if (!hasUnchangedDwgIdBufferOutputSources()) return;
+        for (auto& selected : m_dwgIdBufferState.outputs)
+            if (!dxfW->writeRawDxfObject(&selected.object)) return;
 
         if (!hasUnchangedAcdsDxfHistorySources()) {
             objectWritePhase = "ACDS history source snapshot";
@@ -4842,6 +4850,25 @@ private:
     bool inspectAc1024AerialDwgByBlockMaterial(const dxfRW::DxfObjectsWriteView&) noexcept;
     bool inspectAc1024MechanicalMaterial(const dxfRW::DxfObjectsWriteView&) noexcept;
     bool finalizeAc1024AerialDwgByBlockMaterial() const noexcept;
+    struct DwgIdBufferOutput {
+        DRW_RawDxfObject object;
+        DRW_UnsupportedObject sourceFrame;
+        std::vector<std::uint32_t> members;
+    };
+    struct DwgIdBufferState {
+        const dx_data* source{nullptr};
+        const dx_ifaceBlock* modelSpace{nullptr};
+        std::uint64_t generation{0u};
+        std::uint32_t owner{0u};
+        DRW_Class outputClass;
+        std::unordered_map<std::uint32_t, DRW_Line> lines;
+        std::vector<DwgIdBufferOutput> outputs;
+        bool inspected{false};
+    } m_dwgIdBufferState;
+    bool hasUnchangedDwgIdBufferOutputSources() const noexcept;
+    bool prepareDwgIdBufferOutput(DRW::Version) noexcept;
+    bool inspectDwgIdBufferOutput(const dxfRW::DxfObjectsWriteView&) noexcept;
+    bool finalizeDwgIdBufferOutput() noexcept;
     struct DxfHeaderMaterialState {
         const dx_data* owner{nullptr};
         std::uint64_t generation{0};

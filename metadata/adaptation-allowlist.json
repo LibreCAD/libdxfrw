@@ -471,6 +471,78 @@
       "mode": "100644",
       "path": "src/intern/dwg_ac1024_space_block_wire.h",
       "sha256": "6729d4b3d52c211e0fbca0292ee0ce8167314d9e6ce3599ecdd81352f6ac207f"
+    },
+    {
+      "blob": "7ab347e88a595996544ebcee95eb7b81ea25550b",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dwg_default_material.h",
+      "sha256": "a47f926e5cf5bbc34f19de17af841c651031384c727d71adbcfb3dbf6ec18ab6"
+    },
+    {
+      "blob": "379a976664d3ee10462bb9a4f23b3f9342586f97",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dx_ac1027_material_wire.h",
+      "sha256": "f87c5f8ca36940891a725dc640be241c4d42d31259043ef8bb40da548b4ccd39"
+    },
+    {
+      "blob": "472daca0090738f65e748fec28b1c0469f617399",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dxf_ac1027_bound_layer.h",
+      "sha256": "616fb96beb2d3d8e76c7df19f4542a14296ebd78a99922b2a383f5d8558f9d1e"
+    },
+    {
+      "blob": "df02fda583f4d1b6b9ce8983353a8efd50d9596f",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dxfmaterial.h",
+      "sha256": "4d85d6df362de4e53ace7a9fdfd56116bc803b2ead3a9cb10924e3d4403e8a0c"
+    },
+    {
+      "blob": "24503e756ce6d5e2ebac5b3f18a76575fdeb8e0b",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablegeometry_ac1018_candidate.cpp",
+      "sha256": "911ecaded896f4695fb617965620b6d0e39d439810b0a7e01250301de10d8aba"
+    },
+    {
+      "blob": "7a627dfe1d749e07964dee616e1d530a04e1db64",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablegeometry_ac1018_candidate.h",
+      "sha256": "860290de4d7854b33668f3ef9e2d18715765c5a75287b1d6b3f9a2d0c0410a86"
+    },
+    {
+      "blob": "a90a7ae95bce82a5d0c886f3eb51ca691801056e",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_cache_membership_ac1018_candidate.h",
+      "sha256": "9d2c08769f7bbc55bf91d9230dc763d37275d8210eceb2aa3fb5607e585c7db8"
+    },
+    {
+      "blob": "3d0fd9742715c98449c38d2bc4f810ab97ee48ba",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_model_ac1018_candidate.h",
+      "sha256": "dbbf56adc5cb58bc5bde236b26bdb30c66eef3a1263f6ef73cc1067e6b9f3f4b"
+    },
+    {
+      "blob": "89c39b8ec7a4793cf5c2b3bb248b09ab2c1ea6db",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_projection_ac1018_candidate.h",
+      "sha256": "25409f05f4ea086a44c9189805ae4028e47fe30ef965f3ec70c0ed1012a8d8cc"
     }
   ]
 }

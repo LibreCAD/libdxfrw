@@ -21201,14 +21201,16 @@ public:
             layerZeroFlag = layer.extensionDictionaryFlag();
             layerZeroXrefCode = layer.xrefBlockHandle.code;
             layerZeroXrefRef = layer.xrefBlockHandle.ref;
-            layerZeroPlotRef = layer.plotStyleHandle.ref;
+            layerZeroPlotStyle = layer.plotStyleHandle;
+            layerZeroMaterial = layer.materialHandle;
         }
     }
     std::size_t layerZeroCount{0};
     std::uint8_t layerZeroFlag{0};
     std::uint8_t layerZeroXrefCode{0};
     std::uint32_t layerZeroXrefRef{0};
-    std::uint32_t layerZeroPlotRef{0};
+    dwgHandle layerZeroPlotStyle;
+    dwgHandle layerZeroMaterial;
     void addTextStyle(const DRW_Textstyle& style) override {
         if (style.name == "STANDARD") {
             ++standardStyles;
@@ -21796,12 +21798,20 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1018;
+        const auto layerNullRole = mode == 0 && version == DRW::AC1024
+            ? DRW::DwgHardPointer : DRW::DwgNullReference;
         t.expect(read && sink.layerZeroCount == 1u && sink.lines == 1u
                      && sink.layerZeroFlag == (synthesized ? 1u : 0u)
                      && sink.layerZeroXrefCode
                          == (((mode == 0) || (mode == 3 && version >= DRW::AC1018))
                                  ? DRW::DwgHardPointer : 0u)
-                     && sink.layerZeroXrefRef == 0u && sink.layerZeroPlotRef == 0u,
+                     && sink.layerZeroXrefRef == 0u
+                     && sink.layerZeroPlotStyle.ref64 == 0u
+                     && sink.layerZeroMaterial.ref64 == 0u
+                     && sink.layerZeroPlotStyle.size == 0u
+                     && sink.layerZeroMaterial.size == 0u
+                     && sink.layerZeroPlotStyle.rawCode == layerNullRole
+                     && sink.layerZeroMaterial.rawCode == layerNullRole,
                  "layer 0 source state and following LINE survive readback: " + label);
     }
 }
@@ -22224,12 +22234,13 @@ void testLegacySyntheticTableNullRoles(TestContext& t) {
             std::vector<std::uint8_t> layerExpected{0x41u,0x02u,
                 static_cast<std::uint8_t>(typed ? 0x30u : 0x00u),
                 static_cast<std::uint8_t>(typed ? 0x50u : 0x00u),0x51u,0x71u};
-            if (version > DRW::AC1018) layerExpected.push_back(0x00u);
+            if (version > DRW::AC1018)
+                layerExpected.push_back(version == DRW::AC1024 && synthetic ? 0x50u : 0x00u);
             layerExpected.push_back(0x51u); layerExpected.push_back(0x72u);
             if (version >= DRW::AC1027)
                 layerExpected.push_back(version == DRW::AC1027 && synthetic ? 0x50u : 0x00u);
             t.expect(layerEncoded && layerHandles.data() == layerExpected,
-                     "legacy synthetic/caller LAYER nulls and following refs");
+                     "synthetic/caller LAYER nulls and following refs");
             DRW_Textstyle style;
             style.name = "STANDARD";
             dwgBufferW styleBody, styleStrings, styleHandles;

@@ -214,8 +214,11 @@ public:
             return false;
         if (!facade.writePolyline(&poly)) return false;
         const auto& owned = blockEntities;
-        const std::size_t expected = (version == DRW::AC1018 || version == DRW::AC1024 || version == DRW::AC1021)
-            && otherPolylineFlags == 0 ? 2u : compoundFrames + 1u;
+        const bool scopedAc1024Surface = version == DRW::AC1024
+            && !paper && otherPolylineFlags != 0;
+        const std::size_t expected = scopedAc1024Surface
+            || ((version == DRW::AC1018 || version == DRW::AC1024 || version == DRW::AC1021)
+                && otherPolylineFlags == 0) ? 2u : compoundFrames + 1u;
         if (owned.size() != expected || owned[0] != line.handle
             || owned[1] != poly.handle || observed->m_objectMap.size() != beforeMap + compoundFrames
             || observed->m_ac1021PolylineChildPermit != nullptr)
@@ -230,6 +233,35 @@ public:
             if (receipt.frames[i + 1u].frame.objectHandle != poly.vertlist[i]->handle)
                 return false;
         }
+        if (scopedAc1024Surface) {
+            const auto& parentTokens = receipt.frames.front().frame.occurrences;
+            auto token = parentTokens.crbegin();
+            const auto nextParentLink = [&](std::uint8_t role, std::uint32_t target) {
+                while (token != parentTokens.crend()
+                       && token->stream != DRW::DwgObjectHandleStream::Handles)
+                    ++token;
+                if (token == parentTokens.crend() || token->token.code != role
+                    || token->token.reference != target)
+                    return false;
+                ++token;
+                return true;
+            };
+            if (!nextParentLink(DRW::DwgHardOwnership, poly.dwgSeqEndHandle()))
+                return false;
+            for (auto vertex = poly.vertlist.crbegin(); vertex != poly.vertlist.crend(); ++vertex) {
+                if (!nextParentLink(DRW::DwgSoftPointer, (*vertex)->handle))
+                    return false;
+            }
+            for (auto child = receipt.frames.begin() + 1; child != receipt.frames.end(); ++child) {
+                const auto& occurrences = child->frame.occurrences;
+                const auto owner = std::find_if(occurrences.begin(), occurrences.end(), [](const auto& item) {
+                    return item.stream == DRW::DwgObjectHandleStream::Handles;
+                });
+                if (owner == occurrences.end() || owner->token.code != DRW::DwgSoftPointer
+                    || owner->token.reference != poly.handle)
+                    return false;
+            }
+        }
         if (!facade.rollbackLastDwgObjectWrite()
             || observed->m_buf.size() != beforeBytes
             || observed->m_objectMap.size() != beforeMap
@@ -238,6 +270,14 @@ public:
             || poly.parentHandle != originalParent)
             return false;
         if (!facade.writePolyline(&poly)) return false;
+        if (scopedAc1024Surface) {
+            DRW_Line following;
+            following.basePoint = {9., 8., 7.};
+            following.secPoint = {6., 5., 4.};
+            return facade.writeLine(&following) && blockEntities.size() == expected + 1u
+                && blockEntities[0] == line.handle && blockEntities[1] == poly.handle
+                && blockEntities[2] == following.handle;
+        }
         return blockEntities.size() == expected;
     }
 };
@@ -355,9 +395,12 @@ int main() {
         }
     }
     for (const int flags : {16, 64}) {
-        if (!DwgBlockRecordXrefWireTestAccess::run(DRW::AC1024, false, false, false, flags)) {
-            std::cerr << "unchanged mesh/polyface ownership failed, flags=" << flags << '\n';
-            return 1;
+        for (const bool explicitModel : {false, true}) {
+            if (!DwgBlockRecordXrefWireTestAccess::run(DRW::AC1024, false, false, explicitModel, flags)) {
+                std::cerr << "AC1024 mesh/polyface ownership failed, flags=" << flags
+                          << ", explicit owner=" << explicitModel << '\n';
+                return 1;
+            }
         }
     }
     for (auto version : {DRW::AC1018,DRW::AC1024})

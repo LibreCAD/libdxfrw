@@ -3518,6 +3518,8 @@ public:
     std::shared_ptr<DRW_SeqEnd> seqEndEntity;
 
 private:
+    [[nodiscard]] bool encodeDwgWithVertexRoles(DRW::Version version,
+        dwgBufferW* buf, dwgBufferW* handleBuf, bool useSoftVertexPointers);
     std::list<std::uint32_t>hadlesList; //list of handles, only in 2004+
     std::uint32_t firstEH = 0;  //handle of first entity, only in pre-2004
     std::uint32_t lastEH = 0;   //handle of last entity, only in pre-2004

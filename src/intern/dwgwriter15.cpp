@@ -3993,9 +3993,9 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                             &layerCopy.extData, &appIdRefs, &layerRefs,
                             fileCodePageId()))
         return false;
-    const bool typedLegacyNulls = (handle == DRW::DwgLayer0Handle && !m_haveLayer0
-        && (m_version == DRW::AC1015 || (m_version == DRW::AC1027
-            && defaultDwgMaterialGraphActive())))
+    const bool typedWriterNulls = (handle == DRW::DwgLayer0Handle && !m_haveLayer0
+        && (m_version == DRW::AC1015 || m_version == DRW::AC1024
+            || (m_version == DRW::AC1027 && defaultDwgMaterialGraphActive())))
         || (m_version == DRW::AC1015 && m_defaultPlotStyleDictionaryHandle != 0u
             && layerCopy.plotStyleHandle.ref == m_defaultPlotStylePlaceholderHandle
             && !layerCopy.hasDwgCommonLinkTail() && layerCopy.xDictHandle == 0u
@@ -4005,7 +4005,7 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                 || layerCopy.xrefBlockHandle.code == DRW::DwgHardPointer)
             && (layerCopy.xrefBlockHandle.rawCode == 0u
                 || layerCopy.xrefBlockHandle.rawCode == DRW::DwgHardPointer));
-    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, typedLegacyNulls))
+    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, typedWriterNulls))
         return false;
 
     if (!finishTableRecord(handle)) return false;

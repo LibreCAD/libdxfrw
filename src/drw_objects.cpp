@@ -9392,7 +9392,7 @@ bool DRW_Layer::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
 bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                    dwgBufferW *strBuf, dwgBufferW *hdlBuf,
-                                   bool typedLegacyNulls) const {
+                                   bool typedWriterNulls) const {
     if (buf == nullptr || hasInvalidDxfLineweight || !validatePayloadFields())
         return false;
     if (version > DRW::AC1018 && (strBuf == nullptr || strBuf == buf))
@@ -9495,9 +9495,9 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         putCommonObjectHandlePrefix(
             hb, kLayerControl, static_cast<std::int32_t>(reactorHandles.size()),
             xDictFlag, &reactorHandles, xDictHandle, DRW::DwgSoftPointer, false,
-            version == DRW::AC1015 && typedLegacyNulls);
+            version == DRW::AC1015 && typedWriterNulls);
         dwgHandle xref = makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer);
-        if (version == DRW::AC1015 && typedLegacyNulls && xref.ref == 0u)
+        if (version == DRW::AC1015 && typedWriterNulls && xref.ref == 0u)
             xref.code = DRW::DwgHardPointer;
         // Preserve an explicitly typed null; legacy untyped nulls stay
         // unchanged.
@@ -9505,17 +9505,28 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        if (version > DRW::AC1014)
-            hb->putHandle(makeRefW(plotStyleHandle.ref, DRW::DwgHardPointer));
-        if (version > DRW::AC1018)
-            hb->putHandle(makeRefW(materialHandle.ref, DRW::DwgHardPointer));
+        // An AC1024 synthesized layer uses typed nulls in the fixed
+        // PLOTSTYLE and MATERIAL pointer slots when no defaults are staged.
+        const bool typedLayerPointers = version == DRW::AC1024 && typedWriterNulls;
+        if (version > DRW::AC1014) {
+            auto plotStyle = makeRefW(plotStyleHandle.ref, DRW::DwgHardPointer);
+            if (typedLayerPointers)
+                plotStyle.code = DRW::DwgHardPointer;
+            hb->putHandle(plotStyle);
+        }
+        if (version > DRW::AC1018) {
+            auto material = makeRefW(materialHandle.ref, DRW::DwgHardPointer);
+            if (typedLayerPointers)
+                material.code = DRW::DwgHardPointer;
+            hb->putHandle(material);
+        }
         hb->putHandle(makeRefW(lTypeH.ref, DRW::DwgHardPointer));
         if (version >= DRW::AC1027) {
             auto unknown = makeRefW(unknownHandle.ref, DRW::DwgHardPointer);
             // Preserve an explicitly typed null from a parsed or authored
             // trailing hard pointer, as for the xref field above.
             if (unknown.ref == 0u
-                && ((version == DRW::AC1027 && typedLegacyNulls)
+                && ((version == DRW::AC1027 && typedWriterNulls)
                     || (unknownHandle.ref64 == 0u
                         && unknownHandle.code == DRW::DwgHardPointer)))
                 unknown.code = DRW::DwgHardPointer;

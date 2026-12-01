@@ -12,11 +12,19 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
+
+class DxWholeSourceTestAccess {
+public:
+    static DRW_UnsupportedObject& opaqueFrame(dx_data& data, std::uint32_t handle) {
+        return data.m_opaqueDwgSourceFrames.at({data.importGeneration, handle});
+    }
+};
 
 namespace {
 class Author final : public LC3CompatCheck {
@@ -177,11 +185,12 @@ bool widthLineMatches(const DRW_Line& line, double x, double y) {
 
 class WidthAuthor final : public LC3CompatCheck {
 public:
-    WidthAuthor(dwgRW& writer, DRW_UnsupportedObject* referenceFrame)
-        : writer_(writer), referenceFrame_(referenceFrame) {
+    WidthAuthor(dwgRW& writer, DRW_UnsupportedObject* referenceFrame,
+                std::uint32_t secondMember, DRW_UnsupportedObject* followingFrame)
+        : writer_(writer), referenceFrame_(referenceFrame), followingFrame_(followingFrame) {
         probe_.handle = widthProbeId;
         probe_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
-        probe_.objIds = {firstWidthLineId, secondWidthLineId};
+        probe_.objIds = {firstWidthLineId, secondMember};
         following_.handle = followingBufferId;
         following_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         following_.objIds = {secondWidthLineId};
@@ -190,7 +199,8 @@ public:
     void writeDwgClasses() override {
         ok &= referenceFrame_ ? writer_.registerRawDwgObjectClass(referenceFrame_)
                               : writer_.registerIDBufferObjectClass(&probe_);
-        ok &= writer_.registerIDBufferObjectClass(&following_);
+        ok &= followingFrame_ ? writer_.registerRawDwgObjectClass(followingFrame_)
+                              : writer_.registerIDBufferObjectClass(&following_);
     }
 
     void writeEntities() override {
@@ -208,13 +218,15 @@ public:
     void writeObjects() override {
         ok &= referenceFrame_ ? writer_.writeRawDwgObject(referenceFrame_)
                               : writer_.writeIDBuffer(&probe_);
-        ok &= writer_.writeIDBuffer(&following_);
+        ok &= followingFrame_ ? writer_.writeRawDwgObject(followingFrame_)
+                              : writer_.writeIDBuffer(&following_);
     }
 
     bool ok = true;
 private:
     dwgRW& writer_;
     DRW_UnsupportedObject* referenceFrame_;
+    DRW_UnsupportedObject* followingFrame_;
     DRW_IDBuffer probe_, following_;
 };
 
@@ -234,6 +246,8 @@ public:
         if (value.m_handle == widthProbeId) {
             ++rawCount;
             raw = value;
+        } else if (value.m_handle == followingBufferId) {
+            followingRaw = value;
         }
     }
 
@@ -250,7 +264,7 @@ public:
         secondLines += value.handle == secondWidthLineId && widthLineMatches(value, 31., 32.);
     }
 
-    DRW_UnsupportedObject raw;
+    DRW_UnsupportedObject raw, followingRaw;
     std::vector<DRW_DwgFramePublication> publications;
     std::vector<std::uint32_t> probeIds, followingIds;
     std::uint64_t followingOrdinal = 0u;
@@ -259,9 +273,11 @@ public:
 };
 
 bool writeWidthDrawing(const std::filesystem::path& path, DRW::Version version,
-                       DRW_UnsupportedObject* frame = nullptr) {
+                       DRW_UnsupportedObject* frame = nullptr,
+                       std::uint32_t secondMember = secondWidthLineId,
+                       DRW_UnsupportedObject* followingFrame = nullptr) {
     dwgRW codec(path.string().c_str());
-    WidthAuthor writer(codec, frame);
+    WidthAuthor writer(codec, frame, secondMember, followingFrame);
     return codec.write(&writer, version, true) && writer.ok;
 }
 
@@ -328,6 +344,43 @@ bool widthVariant(const DRW_UnsupportedObject& original,
     return true;
 }
 
+// Author the ODA §§20.1 and 20.4.79 exact no-string body from primitive
+// fields, retaining only the seed's class registration and source identity.
+bool canonicalIdBufferFrame(DRW_UnsupportedObject& frame,
+                             const std::vector<std::uint32_t>& members) {
+    if (!frame.m_hasClassDefinition || frame.m_version < DRW::AC1021) return false;
+    dwgBufferW body;
+    body.putObjType(frame.m_version, static_cast<std::uint16_t>(frame.m_objectType));
+    const auto rl = body.bitCount();
+    if (frame.m_version == DRW::AC1021) body.putRawLong32(0u);
+    const auto handle = [&](unsigned role, unsigned size, std::uint32_t value) {
+        body.putRawChar8(static_cast<std::uint8_t>((role << 4u) | size));
+        if (size == 2u) body.putRawChar8(static_cast<std::uint8_t>(value >> 8u));
+        body.putRawChar8(static_cast<std::uint8_t>(value));
+    };
+    handle(0u, 2u, frame.m_handle);
+    body.putBitShort(0); // EED
+    body.putBitLong(0); // reactors
+    body.putBit(1u); // xdictionary absent
+    if (frame.m_version >= DRW::AC1027) body.putBit(0u); // no data storage
+    body.putRawChar8(0u); // IDBUFFER unknown RC
+    body.putBitLong(static_cast<std::int32_t>(members.size()));
+    body.putBit(0u); // absent string stream at the exact data boundary
+    const auto handleStart = body.bitCount();
+    if (frame.m_version == DRW::AC1021)
+        body.patchRawLong32AtBit(rl, static_cast<std::uint32_t>(handleStart));
+    handle(4u, 1u, DRW::DwgModelSpaceBlockRecordHandle);
+    for (const auto member : members) handle(4u, 2u, member);
+    body.alignToByte();
+    if (!body.isGood()) return false;
+    frame.m_rawBytes = body.data();
+    frame.m_objectSize = static_cast<std::uint32_t>(body.size());
+    frame.m_xDictFlag = 1u;
+    if (frame.m_version >= DRW::AC1024)
+        frame.m_bodyBitSize = static_cast<std::uint32_t>(body.bitCount() - handleStart);
+    return true;
+}
+
 bool verifyWidthDrawing(dwgR& reader, const std::filesystem::path& path,
                         const DRW_UnsupportedObject& source, bool wide, bool truncated) {
     WidthReadback sink;
@@ -369,27 +422,58 @@ bool verifyWidthDrawing(dwgR& reader, const std::filesystem::path& path,
 
 class WidthOutputReader final : public dx_iface {
 public:
-    void addIDBuffer(const DRW_IDBuffer&) override { ++idbuffers; }
+    void addIDBuffer(const DRW_IDBuffer& value) override { idbuffers.push_back(value); }
     void addLine(const DRW_Line& value) override {
         ++lines;
-        firstLines += widthLineMatches(value, 11., 12.);
-        secondLines += widthLineMatches(value, 31., 32.);
+        if (widthLineMatches(value, 11., 12.)) { ++firstLines; firstHandle = value.handle; }
+        if (widthLineMatches(value, 31., 32.)) { ++secondLines; secondHandle = value.handle; }
     }
-    unsigned idbuffers = 0u, lines = 0u, firstLines = 0u, secondLines = 0u;
+    void addDxfClass(const DRW_Class& value) override {
+        if (value.recName == "IDBUFFER") classes.push_back(value);
+    }
+    std::vector<DRW_IDBuffer> idbuffers;
+    std::vector<DRW_Class> classes;
+    std::uint32_t firstHandle = 0u, secondHandle = 0u;
+    unsigned lines = 0u, firstLines = 0u, secondLines = 0u;
+};
+
+class WidthMutationAdapter final : public dx_iface {
+public:
+    std::function<void(dx_data&)> mutation;
+    bool duringEntities = false;
+    unsigned applied = 0u;
+
+    void writeEntities() override {
+        if (!mutation || !duringEntities) { dx_iface::writeEntities(); return; }
+        applyMutation();
+        dx_iface::writeEntities();
+        applyMutation(); // Restore the model before finalization.
+    }
+    void writeObjects() override {
+        dx_iface::writeObjects();
+        if (mutation && !duringEntities) applyMutation();
+    }
+private:
+    void applyMutation() {
+        mutation(*cData);
+        ++applied;
+    }
 };
 
 bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem::path& valid,
+                       const std::filesystem::path& strictSource, const std::filesystem::path& wrongKind,
                        const std::filesystem::path& destination, DRW::Version version) {
     const std::vector<std::uint8_t> sentinel{'s','e','n','t','i','n','e','l'};
     // Match the CLI's same-session route for source-bound TABLES evidence.
     dx_iface adapter;
-    const auto emit = [&](dx_data& source, bool binary, dx_dwgReadCompletenessPolicy policy) {
-        return adapter.fileExport(destination.string(), version, binary, &source, false, true,
+    const auto emit = [&](dx_iface& writer, dx_data& source, bool binary,
+                          dx_dwgReadCompletenessPolicy policy) {
+        return writer.fileExport(destination.string(), version, binary, &source, false, true,
             dx_dxfSourceTextPolicy::RequireValidSource, DRW::DxfTextWritePolicy::RequireLossless,
             dx_dxfProxyGraphicsPolicy::FailIfNotPreserved, policy);
     };
     const auto partial = [&](dx_data& source, bool binary) {
-        const bool admitted = emit(source, binary, dx_dwgReadCompletenessPolicy::AllowPartial);
+        const bool admitted = emit(adapter, source, binary, dx_dwgReadCompletenessPolicy::AllowPartial);
         if (version == DRW::AC1027)
             return !admitted && read(destination) == sentinel;
         if (!admitted || read(destination) == sentinel)
@@ -397,7 +481,7 @@ bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem:
         WidthOutputReader verifier;
         dx_data reopened;
         return verifier.fileImport(destination.string(), &reopened, false)
-            && verifier.idbuffers == 0u && verifier.lines == 2u
+            && verifier.idbuffers.empty() && verifier.lines == 2u
             && verifier.firstLines == 1u && verifier.secondLines == 1u;
     };
 
@@ -407,7 +491,7 @@ bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem:
         return false;
     for (const bool binary : {false, true}) {
         if (!write(destination, sentinel)
-            || emit(source, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
+            || emit(adapter, source, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
             || read(destination) != sentinel || !partial(source, binary))
             return false;
     }
@@ -417,8 +501,93 @@ bool verifyWidthExport(const std::filesystem::path& wide, const std::filesystem:
         || corrected.dwgReadOutcome.observations.skippedUnsupportedObjects.instances != 0u)
         return false;
     for (const bool binary : {false, true}) {
-        if (!write(destination, sentinel) || !partial(corrected, binary))
-            return false;
+        if (!write(destination, sentinel) || !partial(corrected, binary)) return false;
+        if (version >= DRW::AC1021
+            && (!write(destination, sentinel)
+                || emit(adapter, corrected, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
+                || read(destination) != sentinel)) return false;
+    }
+    if (version == DRW::AC1027) {
+        dx_data canonical;
+        if (!adapter.fileImport(strictSource.string(), &canonical, false)) return false;
+        for (const bool binary : {false, true}) {
+            if (!write(destination, sentinel)
+                || emit(adapter, canonical, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
+                || read(destination) != sentinel) return false;
+        }
+        return true;
+    }
+    dx_data wrong;
+    if (!adapter.fileImport(wrongKind.string(), &wrong, false)
+        || wrong.dwgReadOutcome.observations.skippedUnsupportedObjects.instances != 0u)
+        return false;
+    for (const bool binary : {false, true}) {
+        if (!write(destination, sentinel)
+            || emit(adapter, wrong, binary, dx_dwgReadCompletenessPolicy::RequireComplete)
+            || read(destination) != sentinel) return false;
+    }
+    dx_data retry;
+    if (!adapter.fileImport(strictSource.string(), &retry, false)) return false;
+    const auto verifyStrict = [&]() {
+        WidthOutputReader verifier;
+        dx_data reopened;
+        if (!verifier.fileImport(destination.string(), &reopened, false)
+            || verifier.idbuffers.size() != 2u || verifier.lines != 2u
+            || verifier.firstLines != 1u || verifier.secondLines != 1u
+            || !verifier.firstHandle || !verifier.secondHandle
+            || verifier.firstHandle == verifier.secondHandle) return false;
+        const auto matches = [&](std::uint32_t handle, const std::vector<std::uint32_t>& members) {
+            return std::count_if(verifier.idbuffers.begin(), verifier.idbuffers.end(),
+                [&](const DRW_IDBuffer& item) {
+                    return item.handle == handle &&
+                        item.parentHandle == DRW::DxfModelSpaceBlockRecordHandle &&
+                        item.objIds == members;
+                }) == 1;
+        };
+        if (!matches(widthProbeId, {verifier.firstHandle, verifier.secondHandle})
+            || !matches(followingBufferId, {verifier.secondHandle})
+            || verifier.classes.size() != 1u) return false;
+        const auto& cls = verifier.classes.front();
+        return cls.className == "AcDbIdBuffer" && cls.appName == "ObjectDBX Classes"
+            && cls.proxyFlag == 0 && cls.wasaProxyFlag == 0 && cls.entityFlag == 0
+            && cls.instanceCount == (version == DRW::AC1015 ? 0 : 2);
+    };
+    const auto firstLine = std::find_if(retry.mBlock->ent.begin(), retry.mBlock->ent.end(),
+        [](const DRW_Entity* entity) { return entity && entity->handle == firstWidthLineId; });
+    const auto modelOwner = std::find_if(retry.blockRecords.begin(), retry.blockRecords.end(),
+        [](const DRW_Block_Record& record) { return record.handle == DRW::DwgModelSpaceBlockRecordHandle; });
+    if (firstLine == retry.mBlock->ent.end() || modelOwner == retry.blockRecords.end()) return false;
+    auto* line = dynamic_cast<DRW_Line*>(*firstLine);
+    if (!line) return false;
+    const auto changeGeometry = [line](dx_data&) { line->basePoint.x = 112. - line->basePoint.x; };
+    const std::vector<std::function<void(dx_data&)>> lateMutations{
+        changeGeometry,
+        [line](dx_data&) { line->handle ^= 0x100u; },
+        [modelOwner](dx_data&) { modelOwner->handle ^= 0x100u; },
+        [](dx_data& src) { DxWholeSourceTestAccess::opaqueFrame(src, widthProbeId).m_rawBytes.at(0) ^= 0x80u; },
+        [](dx_data& src) { DxWholeSourceTestAccess::opaqueFrame(src, widthProbeId).m_parentHandle ^= 0x100u; },
+    };
+    WidthMutationAdapter lateWriter;
+    const auto strict = dx_dwgReadCompletenessPolicy::RequireComplete;
+    for (const bool binary : {false, true}) {
+        if (!emit(adapter, retry, binary, strict) || !verifyStrict()) return false;
+        for (const auto& mutate : lateMutations) {
+            lateWriter.mutation = mutate;
+            lateWriter.applied = 0u;
+            if (!write(destination, sentinel) || emit(lateWriter, retry, binary, strict)
+                || lateWriter.applied != 1u || read(destination) != sentinel) return false;
+            mutate(retry);
+            lateWriter.mutation = {};
+            if (!emit(lateWriter, retry, binary, strict) || !verifyStrict()) return false;
+        }
+        lateWriter.mutation = changeGeometry;
+        lateWriter.applied = 0u;
+        lateWriter.duringEntities = true;
+        if (!write(destination, sentinel) || emit(lateWriter, retry, binary, strict)
+            || lateWriter.applied != 2u || read(destination) != sentinel) return false;
+        lateWriter.mutation = {};
+        lateWriter.duringEntities = false;
+        if (!emit(lateWriter, retry, binary, strict) || !verifyStrict()) return false;
     }
     return true;
 }
@@ -432,6 +601,8 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
         const auto padded = dir / (stem + "-padded.dwg");
         const auto wide = dir / (stem + "-wide.dwg");
         const auto truncated = dir / (stem + "-truncated.dwg");
+        const auto wrongKind = dir / (stem + "-wrong-kind.dwg");
+        const auto strictSource = version >= DRW::AC1021 ? dir / (stem + "-canonical.dwg") : valid;
         dwgR reader(valid.string().c_str());
         WidthReadback seed;
         if (!writeWidthDrawing(valid, version) || !readWidthDrawing(reader, valid, seed)
@@ -445,11 +616,24 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
             || !writeWidthDrawing(wide, version, &wideFrame)
             || !writeWidthDrawing(truncated, version, &truncatedFrame))
             return 23;
+        if (version >= DRW::AC1021) {
+            auto canonical = seed.raw;
+            auto following = seed.followingRaw;
+            auto wrong = seed.raw;
+            if (!canonicalIdBufferFrame(canonical, {firstWidthLineId, secondWidthLineId})
+                || !canonicalIdBufferFrame(following, {secondWidthLineId})
+                || !canonicalIdBufferFrame(wrong, {firstWidthLineId, DRW::DwgModelSpaceBlockRecordHandle})
+                || !writeWidthDrawing(strictSource, version, &canonical, secondWidthLineId, &following)
+                || !writeWidthDrawing(wrongKind, version, &wrong, secondWidthLineId, &following)
+                || !verifyWidthDrawing(reader, strictSource, canonical, false, false)) return 25;
+        } else if (!writeWidthDrawing(wrongKind, version, nullptr, DRW::DwgModelSpaceBlockRecordHandle)) {
+            return 25;
+        }
         if (!verifyWidthDrawing(reader, padded, paddedFrame, false, false)
             || !verifyWidthDrawing(reader, wide, wideFrame, true, false)
             || !verifyWidthDrawing(reader, truncated, truncatedFrame, false, true)
             || !verifyWidthDrawing(reader, valid, seed.raw, false, false)
-            || !verifyWidthExport(wide, valid, destination, version)) {
+            || !verifyWidthExport(wide, valid, strictSource, wrongKind, destination, version)) {
             std::cerr << "IDBUFFER whole-drawing width control failed at version enum " << stem << '\n';
             return 24;
         }

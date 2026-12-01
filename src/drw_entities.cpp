@@ -34876,6 +34876,11 @@ bool DRW_SeqEnd::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t 
 bool DRW_Polyline::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                                dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs; (void)strBuf;
+    return encodeDwgWithVertexRoles(version, buf, handleBuf, false);
+}
+
+bool DRW_Polyline::encodeDwgWithVertexRoles(DRW::Version version,
+        dwgBufferW* buf, dwgBufferW* handleBuf, bool useSoftVertexPointers) {
     if (!validatePayloadFields())
         return false;
     const unsigned topologyFlags = static_cast<unsigned>(flags & (8 | 16 | 64));
@@ -34936,7 +34941,7 @@ bool DRW_Polyline::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_
                                            legacyNext);
     return encodeEntityDwgTransaction(
         oType, buf, nullptr, handleBuf,
-        [this, version, plannedLegacy, legacyPrevious,
+        [this, version, useSoftVertexPointers, plannedLegacy, legacyPrevious,
          legacyNext](dwgBufferW *body, dwgBufferW *strings,
                      dwgBufferW *handles) {
             (void)strings;
@@ -35001,9 +35006,10 @@ bool DRW_Polyline::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_
                 putDwgReference(handleOutput, role,
                                 vertlist.empty() ? 0u : vertlist.back()->handle);
             } else {
-                // Preserve the existing mesh and polyface member profile
-                // pending resolution of the producer and specification roles.
-                const auto role = surface ? DRW::DwgHardPointer : DRW::DwgHardOwnership;
+                // ODA §§20.4.33–34 specify soft-pointer mesh/polyface members.
+                // The writer selects this role for qualified AC1024 compounds.
+                const auto role = !surface ? DRW::DwgHardOwnership
+                    : useSoftVertexPointers ? DRW::DwgSoftPointer : DRW::DwgHardPointer;
                 for (const auto &vertex : vertlist)
                     putDwgReference(handleOutput, role, vertex->handle);
             }

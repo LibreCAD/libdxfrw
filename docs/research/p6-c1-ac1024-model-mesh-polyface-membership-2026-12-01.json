@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 AC1024 model-space mesh and polyface direct BLOCK_RECORD membership",
+  "baseCommit": "93be646929b732e7f906425fa896f9e64686d492",
+  "layerPrerequisite": "Both baseline and candidate include the reviewed AC1024 synthetic-layer typed-null patch. The base also includes the reviewed MESH/PFACE SEQEND role-3 fix.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "\u00a720.2 entity owner mode and explicit VERTEX/SEQEND owner",
+      "\u00a720.4.52 BLOCK HEADER count and direct hard-owned entity handle list",
+      "\u00a7\u00a720.4.8 and 20.4.33\u201334 SEQEND and native compound records"
+    ],
+    "disputedRole": "The v5.4.1 modern vertex slot is described as a soft pointer while the ODA-produced witnesses carry hard ownership. This membership patch leaves that separate slot unchanged."
+  },
+  "inputs": {
+    "writerAuthor": {
+      "file": "author-matrix.cpp",
+      "sha256": "620e41b639c7e7ba8c291f59d65006c9dfbb0f2d149c63709ca5232740ff77a8"
+    },
+    "producer": "Installed ODA/Teigha 27.1.0.0 audited AC1024 save of authored mesh and polyface DXF",
+    "producerDrawing": {
+      "file": "mesh-polyface.dwg",
+      "sha256": "df6d3bef60a35ed6206351748c3489133c7211f3c805628907ac3813c7ae9097"
+    },
+    "independentInspector": "GNU LibreDWG 0.14 trace and MINJSON, plus standalone handle and CRC verification from decoded Objects bytes",
+    "sourceRoles": "Producer model BLOCK_RECORD owns MESH, PFACE and LINE directly at role 3. All eight VERTEX and two SEQEND records point to their respective compound with role 4."
+  },
+  "physicalComparison": {
+    "matrix": {
+      "file": "physical-ownership-matrix.json",
+      "sha256": "82c1911e563db873664eb5594ee10d7e3da62faeb318a6ac1dfc33522c2ca973"
+    },
+    "finding": "Baseline owns 14 model entries including ten nested compound children. Candidate keeps only preceding LINE, MESH, PFACE and following LINE under BLOCK_HEADER. All parent and child handles and roles match the baseline except the ten extraneous block membership edges, and every other CRC-checked object frame is byte-identical."
+  },
+  "repair": {
+    "patch": {
+      "file": "ac1024-model-mesh-polyface-direct-membership.patch",
+      "sha256": "cc2826ec0c667e303b2c0d29e7de68635883d886b53106b5c432f43c0536c8d5"
+    },
+    "files": [
+      "src/libdwgr.cpp",
+      "tests/dwg_polyline_1018_1024_membership_tests.cpp",
+      "tests/dwg_polyline_cross_scope_tests.cpp"
+    ],
+    "change": "Use the established per-child permit for populated concrete AC1024 MESH/PFACE in the built-in model space. Keep physical frames and roles, the group-profile predicates, paper/named scopes, class overrides, empty compounds and other versions under their existing behavior."
+  },
+  "nativeVerification": {
+    "command": "ODAFileConverter <generated-dir> <native-dir> ACAD2010 DXF 0 0 'compound-*.dwg'",
+    "matrix": {
+      "file": "native-membership-matrix.json",
+      "sha256": "58c2a20578a05f7bc220850f385dfa8350f9bea1b3a02b05756e39e4590249bc"
+    },
+    "result": "All four combinations of default plot-style and material options originally produce duplicate ownership warnings and truncate the DXF at AcDbSequenceEnd. All four candidate files reopen to complete same-version DXF without a .err. ezdxf 1.4.5 verifies both adjacent LINE coordinates, all mesh/polyface points and face indices, plus zero audit errors and fixes."
+  },
+  "regressions": {
+    "command": "ctest --test-dir build -j4 --output-on-failure -R polyline",
+    "passed": 25,
+    "log": {
+      "file": "polyline-ctest.log",
+      "sha256": "c37cc824ce25e956c56bf5b58a1f90e03c813500a7518a5209d14ac209cf0b76"
+    },
+    "baselineRejection": {
+      "file": "baseline-membership-reject.log",
+      "sha256": "07988c5353f836d347a0d06124d8d7255c12fb076904edbf7138b252ee639fab"
+    },
+    "focused": "Implicit and explicit built-in model membership, role-4 children/backlinks, adjacent LINE order, compound frame counts, injected SEQEND refusal, direct rollback and corrected retry. AC1018 and AC1024 paper membership controls continue to exercise their established output."
+  },
+  "limits": [
+    "The candidate is scoped to populated built-in AC1024 model-space compounds and the tested native geometry.",
+    "The modern vertex role merits a separate spec-aligned test and decision. Paper space, other block types, other versions and extended native support remain separate."
+  ]
+}

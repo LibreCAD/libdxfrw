@@ -418,6 +418,10 @@ bool dwgWriter24::writeDwgClasses() {
 // finishObject() assembles these into the AC1024 wire format.
 
 bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
+    return encodeEntity(ent, false);
+}
+
+bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointers) {
 
     const bool polylineChild = (m_version == DRW::AC1021 || m_version == DRW::AC1024) && ent != nullptr
         && m_ac1021PolylineChildPermit == ent
@@ -571,8 +575,13 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
     if (m_version > DRW::AC1018) {
         m_objectStrings.reset();
         m_objectHandles.reset();
-        ok = ent->encodeDwg(m_version, &m_objectBody, 0,
-                             &m_objectStrings, &m_objectHandles);
+        if (useSoftPolylineVertexPointers) {
+            ok = static_cast<DRW_Polyline*>(ent)->encodeDwgWithVertexRoles(
+                m_version, &m_objectBody, &m_objectHandles, true);
+        } else {
+            ok = ent->encodeDwg(m_version, &m_objectBody, 0,
+                                 &m_objectStrings, &m_objectHandles);
+        }
     } else {
         ok = ent->encodeDwg(m_version, &m_objectBody, 0);
     }

@@ -2704,7 +2704,7 @@ public:
 private:
   [[nodiscard]] bool encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
                                         dwgBufferW *strBuf, dwgBufferW *hdlBuf,
-                                        bool typedLegacyNulls) const;
+                                        bool typedWriterNulls) const;
   std::shared_ptr<const DRW_DwgTableNameSource> m_dwgNameSource;
   bool hasInvalidDxfLineweight {false};
   int rawInvalidDxfLineweight {0};

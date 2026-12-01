@@ -263,7 +263,7 @@ public:
         const DxfObjectsWriteView& view,
         const std::vector<const DRW_Material*>& expected) const noexcept;
     /** As above, but accepts a mixture of raw MATERIAL, DICTIONARY,
-     * ACDBDICTIONARYWDFLT and ACDBPLACEHOLDER records. It verifies only the
+     * ACDBDICTIONARYWDFLT, ACDBPLACEHOLDER and IDBUFFER records. It verifies only the
      * selected emitted records, not graph closure or additional records. */
     bool inspectDxfRawObjectRecords(
         const DxfObjectsWriteView& view,
