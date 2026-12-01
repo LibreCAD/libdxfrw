@@ -27,6 +27,7 @@ bool legacyTableTextHeightTests(const std::filesystem::path& dir) {
             dx_data data;dx_iface writer;tableExportReuseDrawing(writer,data,0u,false);
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";
             data.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(writer,data,"*T500");
             auto& cell=data.tables.front().m_content.m_rows[0].m_cells[0];
             cell.m_overrideFlags=observed.m_overrideFlags;cell.m_textHeight=observed.m_textHeight;
             const auto identities=tableExportIdentities(data);
@@ -217,6 +218,7 @@ bool legacyTableAlignmentTests(const std::filesystem::path& dir) {
             dx_data data;dx_iface writer;tableExportReuseDrawing(writer,data,0u,false);
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";
             data.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(writer,data,"*T500");
             auto& cell=data.tables.front().m_content.m_rows[0].m_cells[0];
             cell.m_overrideFlags=mask;cell.m_textAlignment=alignment;cell.m_textHeight=height;
             const auto identities=tableExportIdentities(data);
@@ -305,6 +307,7 @@ bool legacyTableBlockAlignmentTests(const std::filesystem::path& dir) {
             auto* block=new dx_ifaceBlock();block->name=record.name;block->parentHandle=record.handle;
             DRW_Line line;line.handle=0x602u;line.basePoint=DRW_Coord(1.,2.,0.);line.secPoint=DRW_Coord(3.,4.,0.);
             block->ent.push_back(new DRW_Line(line));data.blocks.push_back(block);
+            addLegacyMergeTableProvider(writer,data,"*T500");
             auto& table=data.tables.front();table.m_content.m_rows[0].m_cells[0]=sourceCell;
             auto& cell=table.m_content.m_rows[0].m_cells[0];cell.m_textAlignment=alignment;
             const DRW_Table baseline(table);const auto identities=tableExportIdentities(data);
@@ -761,6 +764,7 @@ bool legacyTableBlockCountPresenceTests(const std::filesystem::path& dir) {
         auto* block=new dx_ifaceBlock();block->name=record.name;block->parentHandle=record.handle;
         if(attribute){DRW_Attdef def;def.handle=0x603u;def.parentHandle=record.handle;def.tag="TAG";def.text="DEFAULT";block->ent.push_back(new DRW_Attdef(def));}
         data.blocks.push_back(block);
+        addLegacyMergeTableProvider(io,data,"*T1");
         auto& table=data.tables.front();const DRW_Table baseline(table);const auto identities=tableExportIdentities(data);
         const auto check=[&]() {
             dx_iface reader;dx_data after;
@@ -816,7 +820,7 @@ bool legacyTableBlockCountPresenceTests(const std::filesystem::path& dir) {
                 io.sourceFault=fault;dx_data forged;
                 if(!write(source,tags,inputBinary)||!io.fileImport(source.string(),&forged,false)||forged.tables.size()!=1u)return fail("forged import");
                 forged.blockRecords.push_back(model);forged.blockRecords.push_back(record);
-                auto* forgedBlock=new dx_ifaceBlock();forgedBlock->name=record.name;forgedBlock->parentHandle=record.handle;forged.blocks.push_back(forgedBlock);
+                auto* forgedBlock=new dx_ifaceBlock();forgedBlock->name=record.name;forgedBlock->parentHandle=record.handle;forged.blocks.push_back(forgedBlock);addLegacyMergeTableProvider(io,forged,"*T1");
                 const auto saved=tableExportIdentities(forged);const DRW_Table before(forged.tables.front());
                 if(!tableExportSentinel(output,true)||io.fileExport(output.string(),DRW::AC1018,outputBinary,&forged,false,strict)
                     ||!tableExportSentinel(output)||saved!=tableExportIdentities(forged)
@@ -824,20 +828,20 @@ bool legacyTableBlockCountPresenceTests(const std::filesystem::path& dir) {
                 io.sourceFault=0u;dx_data fresh;
                 if(!io.fileImport(source.string(),&fresh,false)||fresh.tables.size()!=1u)return fail("forged retry import");
                 fresh.blockRecords.push_back(model);fresh.blockRecords.push_back(record);
-                auto* freshBlock=new dx_ifaceBlock();freshBlock->name=record.name;freshBlock->parentHandle=record.handle;fresh.blocks.push_back(freshBlock);
+                auto* freshBlock=new dx_ifaceBlock();freshBlock->name=record.name;freshBlock->parentHandle=record.handle;fresh.blocks.push_back(freshBlock);addLegacyMergeTableProvider(io,fresh,"*T1");
                 if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&fresh,false,strict))return fail("forged retry export");
             }
             if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&data,false,strict)||!check())return fail("provenance final retry");
             io.suppressHeader=true;dx_data noHeader;
             if(!io.fileImport(source.string(),&noHeader,false)||noHeader.tables.size()!=1u)return fail("suppressed header import");
             noHeader.blockRecords.push_back(model);noHeader.blockRecords.push_back(record);
-            auto* noHeaderBlock=new dx_ifaceBlock();noHeaderBlock->name=record.name;noHeaderBlock->parentHandle=record.handle;noHeader.blocks.push_back(noHeaderBlock);
+            auto* noHeaderBlock=new dx_ifaceBlock();noHeaderBlock->name=record.name;noHeaderBlock->parentHandle=record.handle;noHeader.blocks.push_back(noHeaderBlock);addLegacyMergeTableProvider(io,noHeader,"*T1");
             if(!tableExportSentinel(output,true)||io.fileExport(output.string(),DRW::AC1018,outputBinary,&noHeader,false,strict)
                 ||!tableExportSentinel(output))return fail("suppressed header escaped");
             io.suppressHeader=false;dx_data fresh;
             if(!io.fileImport(source.string(),&fresh,false)||fresh.tables.size()!=1u)return fail("header retry import");
             fresh.blockRecords.push_back(model);fresh.blockRecords.push_back(record);
-            auto* freshBlock=new dx_ifaceBlock();freshBlock->name=record.name;freshBlock->parentHandle=record.handle;fresh.blocks.push_back(freshBlock);
+            auto* freshBlock=new dx_ifaceBlock();freshBlock->name=record.name;freshBlock->parentHandle=record.handle;fresh.blocks.push_back(freshBlock);addLegacyMergeTableProvider(io,fresh,"*T1");
             if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&fresh,false,strict))return fail("header retry export");
         }
         // A source that was already incomplete still takes the historical
@@ -863,6 +867,7 @@ bool legacyTableBlockCountPresenceTests(const std::filesystem::path& dir) {
             dx_data scoped;if(!write(source,nested,inputBinary)||!io.fileImport(source.string(),&scoped,false)||scoped.tables.size()!=1u)return fail("scoped import");
             scoped.blockRecords.push_back(model);scoped.blockRecords.push_back(record);
             auto* scopedBlock=new dx_ifaceBlock();scopedBlock->name=record.name;scopedBlock->parentHandle=record.handle;scoped.blocks.push_back(scopedBlock);
+            addLegacyMergeTableProvider(io,scoped,"*T1");
             if(form==0u) {
                 if(!tableExportSentinel(output,true)||io.fileExport(output.string(),DRW::AC1018,outputBinary,&scoped,false,strict)
                     ||!tableExportSentinel(output))return fail("hidden zero escaped");
@@ -875,7 +880,7 @@ bool legacyTableBlockCountPresenceTests(const std::filesystem::path& dir) {
             const auto count=slot(tags,179,"0");auto bad=tags;bad.insert(bad.begin()+static_cast<std::ptrdiff_t>(count+1u),{179,"0"});
             dx_data rejected;if(!write(source,bad,inputBinary)||!io.fileImport(source.string(),&rejected,false)||rejected.tables.size()!=1u)return fail("duplicate import");
             rejected.blockRecords.push_back(model);rejected.blockRecords.push_back(record);
-            auto* rejectedBlock=new dx_ifaceBlock();rejectedBlock->name=record.name;rejectedBlock->parentHandle=record.handle;rejected.blocks.push_back(rejectedBlock);
+            auto* rejectedBlock=new dx_ifaceBlock();rejectedBlock->name=record.name;rejectedBlock->parentHandle=record.handle;rejected.blocks.push_back(rejectedBlock);addLegacyMergeTableProvider(io,rejected,"*T1");
             if(!tableExportSentinel(output,true)||io.fileExport(output.string(),DRW::AC1018,outputBinary,&rejected,false,strict)||!tableExportSentinel(output))return fail("duplicate escaped");
             if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&data,false,strict)||!check())return fail("duplicate retry");
             ++invalids;

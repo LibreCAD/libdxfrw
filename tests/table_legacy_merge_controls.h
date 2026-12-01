@@ -3,6 +3,14 @@
 // is authored from scratch; the anchor/covered interpretation is inferred from
 // an original composite-mask sample and is not a native rendering certificate.
 // Include and register only alongside the implementation under test.
+void addLegacyMergeTableProvider(dx_iface& writer,dx_data& data,const std::string& name="*T500") {
+    writer.cData=&data;writer.currentBlock=data.mBlock;
+    DRW_Block_Record record;record.handle=0xB10u;record.name=name;
+    data.blockRecords.push_back(record);
+    DRW_Block definition;definition.handle=0xB11u;definition.parentHandle=record.handle;
+    definition.name=record.name;writer.addBlock(definition);writer.endBlock();
+}
+
 Tags legacyMergeDocument(const std::string& version,int rows,int columns) {
     Tags tags{{0,"SECTION"},{2,"HEADER"},{9,"$ACADVER"},{1,version},{0,"ENDSEC"},
         {0,"SECTION"},{2,"ENTITIES"},{0,"ACAD_TABLE"},{5,"4F2"},
@@ -222,12 +230,21 @@ bool legacyTableMergeWriteTests(const std::filesystem::path& dir) {
             data.blockRecords.push_back(modelSpace);
             DRW_Table selected(input.tables.front());selected.handle=0x500u;selected.parentHandle=0x1fu;selected.name="*T500";
             writer.addTable(selected);
+            if(strict&&(!tableExportSentinel(output,true)||writer.fileExport(output.string(),DRW::AC1018,binary,&data,false,true)
+                ||!tableExportSentinel(output)))return fail("missing TABLE block provider accepted");
+            addLegacyMergeTableProvider(writer,data);
             auto& table=data.tables.front();const DRW_Table baseline(table);const auto identities=tableExportIdentities(data);
             const auto check=[&]() {
                 dx_iface reader;dx_data readback;
                 if(!reader.fileImport(output.string(),&readback,false)||readback.tables.size()!=1u
                     ||!readback.tables.front().m_semanticContentComplete
                     ||!legacyMergeRanges(readback.tables.front(),ranges))return false;
+                const auto provider=std::find_if(readback.blockRecords.begin(),readback.blockRecords.end(),
+                    [](const DRW_Block_Record& r){return r.name=="*T500";});
+                if(provider==readback.blockRecords.end()||readback.tables.front().name!=provider->name
+                    ||std::none_of(readback.blocks.begin(),readback.blocks.end(),[&](const dx_ifaceBlock* block){
+                        return block&&block->name==provider->name&&block->parentHandle==provider->handle;
+                    }))return false;
                 const auto& actual=readback.tables.front();
                 if(actual.m_content.m_rows.size()!=3u)return false;
                 for(std::size_t row=0u;row<3u;++row) {
@@ -279,7 +296,13 @@ bool legacyTableMergeWriteTests(const std::filesystem::path& dir) {
                 const DRW_Table invalid(table);const auto invalidIdentities=tableExportIdentities(data);
                 const DRW::Version target=fault==11u?DRW::AC1021:DRW::AC1018;
                 if(!tableExportSentinel(output,true))return fail("sentinel creation");
+                const bool missingProvider=fault==8u&&strict;
+                DRW_Block_Record provider;
+                dx_ifaceBlock* providerBlock=nullptr;
+                if(missingProvider){provider=data.blockRecords.back();data.blockRecords.pop_back();
+                    providerBlock=data.blocks.back();data.blocks.pop_back();}
                 const bool exported=writer.fileExport(output.string(),target,binary,&data,false,strict);
+                if(missingProvider){data.blockRecords.push_back(provider);data.blocks.push_back(providerBlock);}
                 if(invalidIdentities!=tableExportIdentities(data)
                     ||!DxIfaceTableSourceTestAccess::sameTableBody(invalid,table))
                     return fail("invalid profile changed caller "+std::to_string(fault));
@@ -360,6 +383,7 @@ bool legacyTableMergeOverrideComposition(const std::filesystem::path& dir) {
             dx_data data;dx_iface writer;writer.cData=&data;writer.currentBlock=data.mBlock;
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";
             data.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(writer,data);
             DRW_Table selected(source.tables.front());selected.handle=0x500u;selected.parentHandle=0x1fu;selected.name="*T500";
             writer.addTable(selected);auto& table=data.tables.front();
             const DRW_Table baseline(table);const auto identities=tableExportIdentities(data);
@@ -436,6 +460,7 @@ bool legacyTableMergeUnoccupiedSpanTests(const std::filesystem::path& dir) {
             dx_data data;dx_iface writer;writer.cData=&data;writer.currentBlock=data.mBlock;
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";
             data.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(writer,data);
             DRW_Table selected(source.tables.front());selected.handle=0x500u;selected.parentHandle=0x1fu;selected.name="*T500";
             writer.addTable(selected);auto& table=data.tables.front();const DRW_Table baseline(table);
             const auto identities=tableExportIdentities(data);
@@ -485,6 +510,7 @@ bool explicitTableMergeRangeValidationTests(const std::filesystem::path& dir) {
         for(bool binary:{false,true})for(bool strict:{false,true}) {
             dx_data data;dx_iface writer;writer.cData=&data;writer.currentBlock=data.mBlock;
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";data.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(writer,data);
             DRW_Table selected(source.tables.front());selected.handle=0x500u;selected.parentHandle=0x1fu;selected.name="*T500";
             for(auto& row:selected.m_content.m_rows)for(auto& cell:row.m_cells) {
                 cell.m_isMerged=false;cell.m_mergedWidth=1;cell.m_mergedHeight=1;
@@ -576,6 +602,7 @@ bool tableLegacyPresenceControls(const std::filesystem::path& dir) {
             if(!io.fileImport(source.string(),&data,false)||data.tables.size()!=1u
                 ||!data.tables.front().m_semanticContentComplete)return fail("source import");
             DRW_Block_Record model;model.handle=0x1fu;model.name="*Model_Space";data.blockRecords.push_back(model);
+            addLegacyMergeTableProvider(io,data,"*T1");
             const auto identities=tableExportIdentities(data);auto& table=data.tables.front();const DRW_Table baseline(table);
             const auto check=[&]() {
                 const auto wire=attdefWireTags(out,outputBinary);
@@ -732,6 +759,7 @@ bool tableLegacyPresenceControls(const std::filesystem::path& dir) {
         for(bool binary:{false,true}) {
             TableLegacyDirectPresenceProbe direct;dx_data data;direct.cData=&data;direct.currentBlock=data.mBlock;
             DRW_Block_Record model;model.handle=0x1fu;model.name="*Model_Space";data.blockRecords.push_back(model);
+            addLegacyMergeTableProvider(direct,data);
             DRW_Table selected(input.tables.front());selected.handle=0x500u;selected.parentHandle=0x1fu;selected.name="*T500";
             direct.addTable(selected);const DRW_Table baseline(data.tables.front());
             for(unsigned fault=0u;fault<4u;++fault) {
@@ -774,6 +802,7 @@ bool legacyTableNestedPresenceTests(const std::filesystem::path& dir) {
         if(!write(source,good,inputBinary)||!io.fileImport(source.string(),&data,false)||data.tables.size()!=1u
             ||!data.tables.front().m_semanticContentComplete)return fail("nonzero host import");
         DRW_Block_Record record;record.handle=0x1fu;record.name="*Model_Space";data.blockRecords.push_back(record);
+        addLegacyMergeTableProvider(io,data,"*T1");
         if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&data,false,strict))return fail("nested zero treated as host");
         dx_iface check;dx_data result;
         if(!check.fileImport(output.string(),&result,false)||result.tables.size()!=1u
@@ -783,13 +812,15 @@ bool legacyTableNestedPresenceTests(const std::filesystem::path& dir) {
         dx_data invalid;
         if(!write(source,bad,inputBinary)||!io.fileImport(source.string(),&invalid,false)||invalid.tables.size()!=1u)
             return fail("nested subtype import");
-        invalid.blockRecords.push_back(record);const auto ids=tableExportIdentities(invalid);const DRW_Table baseline(invalid.tables.front());
+        invalid.blockRecords.push_back(record);addLegacyMergeTableProvider(io,invalid,"*T1");
+        const auto ids=tableExportIdentities(invalid);const DRW_Table baseline(invalid.tables.front());
         if(!tableExportSentinel(output,true)||io.fileExport(output.string(),DRW::AC1018,outputBinary,&invalid,false,strict)
             ||!tableExportSentinel(output)||ids!=tableExportIdentities(invalid)
             ||!DxIfaceTableSourceTestAccess::sameTableBody(baseline,invalid.tables.front()))return fail("hidden host zero escaped");
         ++refused;dx_data retry;
         if(!write(source,good,inputBinary)||!io.fileImport(source.string(),&retry,false)||retry.tables.size()!=1u)return fail("retry import");
         retry.blockRecords.push_back(record);
+        addLegacyMergeTableProvider(io,retry,"*T1");
         if(!io.fileExport(output.string(),DRW::AC1018,outputBinary,&retry,false,strict))return fail("retry export");
         ++retries;
     }

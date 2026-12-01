@@ -1339,6 +1339,8 @@ bool tableRowAlignmentOverrideParseTests(const std::filesystem::path& dir) {
     return true;
 }
 
+void addLegacyMergeTableProvider(dx_iface&,dx_data&,const std::string&);
+
 bool legacyTableOverride177Tests(const std::filesystem::path& dir) {
     const auto input=dir/"legacy-table.dxf", output=dir/"legacy-output.dxf";
     const auto fail=[](const std::string& why) {std::cerr<<"legacy 177: "<<why<<'\n';return false;};
@@ -1401,6 +1403,7 @@ bool legacyTableOverride177Tests(const std::filesystem::path& dir) {
             // source BLOCK_RECORD so strict ownership resolution can map it.
             DRW_Block_Record modelSpace;modelSpace.handle=0x1fu;modelSpace.name="*Model_Space";
             qualified.blockRecords.push_back(modelSpace);
+            addLegacyMergeTableProvider(qualifiedWriter,qualified,"*T500");
             auto& mask=qualified.tables.front().m_content.m_rows[0].m_cells[0].m_overrideFlags;
             if(mask!=0u || !qualifiedWriter.fileExport(output.string(),DRW::AC1018,outputBinary,&qualified,false,strict)
                 || !tableExportReadback(output,outputBinary,0u,false))

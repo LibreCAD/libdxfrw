@@ -14,7 +14,7 @@ Tags tableBodyRichDocument(const std::string& version,bool blocks) {
     tags[blockField(tags,"501",91)].value="2";tags[blockField(tags,"501",92)].value="2";
     const auto at=blockField(tags,"501",171);
     tags.insert(tags.begin()+static_cast<std::ptrdiff_t>(at),{{141,"8.5"},{142,"9.75"},{11,"0.5"},{21,"0.25"},{31,"0.125"},
-        {93,"3"},{94,"5"},{95,"9"},{96,"17"}});
+        {93,"3"},{94,"0"},{95,"0"},{96,"0"}});
     appendBlockFields(tags,"501",{{7,"Standard"},{140,"2.25"},{170,"3"},{177,"7"},{178,"2"},{145,"0.375"},
         {63,"12"},{64,"13"},{69,"14"},{65,"15"},{66,"16"},{68,"17"},{279,"25"},{275,"30"},{276,"35"},{278,"40"},
         {289,"0"},{285,"1"},{286,"0"},{288,"1"},{283,"1"},{173,"1"},{175,"1"},{176,"1"},{179,"1"},{331,"601"},{300,"cell-attribute-é"},
@@ -129,7 +129,7 @@ bool tableBodyComparatorControls(const DRW_Table& original,unsigned& count) {
 bool tableBodyTests(const std::filesystem::path& dir) {
     using A=DxIfaceTableSourceTestAccess;using S=dx_iface::TableBodyState;
     struct Stage{const char* name="profiles";bool done=false;~Stage(){if(!done)std::cerr<<"TABLE body stage="<<name<<'\n';}}stage;
-    const auto path=dir/"table-bodies.dxf";unsigned profiles=0u,rich=0u,mutated=0u,ownerForms=0u,quotas=0u,allocations=0u,contexts=0u,failures=0u,stubs=0u,comparators=0u,multiple=0u;
+    const auto path=dir/"table-bodies.dxf";unsigned profiles=0u,rich=0u,mutated=0u,ownerForms=0u,quotas=0u,allocations=0u,contexts=0u,failures=0u,stubs=0u,comparators=0u,multiple=0u,unsupportedMasks=0u;
     const auto matched=[](const dx_data& d){const auto r=dx_iface::tableBodyReport(d);return r.state==S::ModeledMatched&&r.selected==1u&&r.matched==1u
         &&r.modeledMatched&&!r.ownerTargetsResolved&&!r.outputEligible;};
     for(const std::string version:{"AC1021","AC1024","AC1027","AC1032"})for(unsigned encoding=0u;encoding<3u;++encoding)for(bool blocks:{false,true})for(unsigned form=0u;form<3u;++form) {
@@ -153,6 +153,15 @@ bool tableBodyTests(const std::filesystem::path& dir) {
         dx_iface reader;dx_data data;
         if(!reader.fileImport(path.string(),&data,false)||!matched(data)||dx_iface::tableBodyReport(data).semanticComplete!=1u)return false;
         ++rich;
+        // Masks without modeled override values cannot certify completeness.
+        for(const auto& mask:std::array<std::pair<int,const char*>,3>{{{94,"5"},{95,"9"},{96,"17"}}}) {
+            auto bad=tableBodyRichDocument(version,blocks);
+            bad[blockField(bad,"501",mask.first)].value=mask.second;
+            dx_data rejected;
+            if(!writeBlockBinding(path,bad,encoding)||!reader.fileImport(path.string(),&rejected,false)
+                ||dx_iface::tableBodyReport(rejected).semanticComplete!=0u)return false;
+            ++unsupportedMasks;
+        }
         for(unsigned form=1u;form<3u;++form) {dx_data next;if(!writeBlockBinding(path,tableBlockSourceDocument(version,blocks,form,true),encoding)
                 ||!reader.fileImport(path.string(),&next,false)||!matched(next))return false;
             ++ownerForms;}
@@ -236,5 +245,5 @@ bool tableBodyTests(const std::filesystem::path& dir) {
     stage.done=true;std::cout<<"TABLE modeled replay profiles="<<profiles<<"; rich grids="<<rich<<"; owner forms="<<ownerForms<<"; raw stubs="<<stubs
         <<"; mutation kinds="<<mutations.size()<<"; original/typed faults="<<mutated<<"; quotas="<<quotas<<"; reached allocation faults="<<allocations
         <<"; owner/context controls="<<contexts<<"; pending/state/exception/tail retries="<<failures<<"; isolated comparator controls="<<comparators<<"; multi-TABLE controls="<<multiple<<'\n';
-    return profiles==72u&&rich==24u&&ownerForms==48u&&stubs==24u&&mutated==mutations.size()*8u&&quotas==24u&&allocations==128u&&contexts==24u&&failures==76u&&comparators==28u&&multiple==8u;
+    return profiles==72u&&rich==24u&&unsupportedMasks==72u&&ownerForms==48u&&stubs==24u&&mutated==mutations.size()*8u&&quotas==24u&&allocations==128u&&contexts==24u&&failures==76u&&comparators==28u&&multiple==8u;
 }
