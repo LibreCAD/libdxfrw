@@ -3237,12 +3237,14 @@
         "readiness": "ready",
         "dependsOn": "dwg2dxf/dx_legacy_identity_join.h, src/intern/dxf_hex.h and the legacy entity/ATTDEF identity controls; preserve std::from_chars prefix, overflow and output side effects.",
         "acceptance": "Replace the named private hexadecimal parser with existing C++14-compatible mechanics, preserving complete and partial parse result, overflow, output mutation, leading-zero and invalid-character behavior. Run old/new differential boundary controls, focused legacy entity/ATTDEF tests and applicable instrumentation; record the exact evidence. Existing string_view interfaces and full-library C++14 remain open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-cxx14-legacy-identity-hex-prefix-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the named legacy identity parser; all other numeric call sites remain in the sibling residual.",
         "supersededBy": [],
-        "readinessReason": "The existing private hexadecimal helper and selected legacy identity controls are available for a bounded comparison."
+        "readinessReason": "Completed the named private conversion and differential/focused controls; the integration commit is identified by Git history."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining",

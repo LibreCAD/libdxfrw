@@ -2,11 +2,10 @@
 #ifndef DX_LEGACY_IDENTITY_JOIN_H
 #define DX_LEGACY_IDENTITY_JOIN_H
 #include "drw_interface.h"
-#include <charconv>
+#include "intern/dxf_hex.h"
 #include <cstdint>
 #include <map>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 // Original selected self identities only. This is not a namespace, target,
@@ -19,8 +18,8 @@ inline bool hex(std::string_view value,std::uint64_t& out) noexcept {
     if(value.empty())return false;
     // from_chars accepts arbitrarily many leading zeroes. The entire lexical
     // scan is precharged by the caller, even if the 64-bit value overflows.
-    const auto p=std::from_chars(value.data(),value.data()+value.size(),out,16);
-    return p.ec==std::errc{}&&p.ptr==value.data()+value.size();
+    const auto end=value.data()+value.size();
+    return DxfHex::parsePrefix(value.data(),end,out)==end;
 }
 inline bool sameName(std::string_view x,std::string_view y) noexcept {
     if(x.size()!=y.size())return false;
