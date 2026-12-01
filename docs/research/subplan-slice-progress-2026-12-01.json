@@ -3406,12 +3406,45 @@
         "readiness": "conditional",
         "dependsOn": "C3.1.remaining-after-mechanical-header.s03.source, selected source-to-output mappings and the existing staged ASCII/Binary LINE and LAYER inspectors.",
         "acceptance": "Bind staged LINE group 8 to the authenticated source LAYER and uniquely mapped provider for one selected source/profile in both supported encodings. Reject wrong-kind, duplicate, missing or renamed provider and late mutation; independently read the output and verify destination preservation with corrected same-writer retry. Keep unrelated graph, native rendering and output-admission gates open.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "This child covers staged output for the selected source edge; split any additional producer/version/profile and residual before work.",
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.generated-ac1024",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining"
+        ],
+        "readinessReason": "Split generated AC1024 staged binding from the existing ODA source and other profiles."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.generated-ac1024",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the generated AC1024 single model-space LINE and layer 0 to staged ASCII/Binary DXF output",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1024 one-LINE source with reader-owned same-read LINE, LAYER, LAYER_CONTROL, BLOCK_CONTROL and BLOCK_RECORD evidence; staged TABLES and ENTITIES inspectors.",
+        "acceptance": "For the locally generated AC1024 single-LINE model-space profile, bind source LINE group 8 to its authenticated layer and unique staged provider in ASCII and binary. Reject missing, wrong-kind, duplicate, renamed and wrong-handle provider; reject stale source and late mutation. Verify destination preservation and corrected same-writer retry, independent source graph and output readback, and unchanged multi-LINE behavior. Rebind the changed source header review to the integration commit. Preserve all parent source, graph, native and output gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only the locally generated one-LINE AC1024 profile; ODA and other profiles remain in the residual.",
         "supersededBy": [],
-        "readinessReason": "Requires the source-edge child and a selected staged ASCII/Binary transaction for the same import."
+        "readinessReason": "Generated drawing, independent source and output observers, and focused mutation controls are available; integration and source-review rebind remain."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the ODA selected LINE and other source profiles to staged DXF output",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
+        "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split distinct next producer/version profiles before completion; the generated AC1024 child does not close this residual.",
+        "supersededBy": [],
+        "readinessReason": "ODA HEADER and layer plot-style provider/output prerequisites remain unresolved."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s02.dwgwriter24",
@@ -5667,6 +5700,25 @@
       "newCompletedTotal": 26,
       "evidence": [
         "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the locally generated single-LINE AC1024 staged profile from the existing ODA selected source and other remaining profiles.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.generated-ac1024",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining"
+      ],
+      "oldActiveTotal": 218,
+      "newActiveTotal": 219,
+      "oldCompletedTotal": 27,
+      "newCompletedTotal": 27,
+      "evidence": [
+        "docs/research/p0-c1-ac1024-reader-block-ownership-2026-12-01.json"
       ]
     }
   ],
