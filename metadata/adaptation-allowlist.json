@@ -695,6 +695,14 @@
       "mode": "100644",
       "path": "src/dxf_line_output.cpp",
       "sha256": "a4ffec51e72cb201661679a7ab94b84b3ec20705e68b491060388623f14d0719"
+    },
+    {
+      "blob": "af43bad67ed7ce78f7a143437f5f6a2881cc5ab9",
+      "evidence": "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+      "family": "DXF TABLECONTENT reference role events",
+      "mode": "100644",
+      "path": "src/intern/dxftablereferences.h",
+      "sha256": "9e0ae7dd15b7288f5e4a4b385c0fc518ab4ad39dde067c85334cc2a9061aceca"
     }
   ]
 }
