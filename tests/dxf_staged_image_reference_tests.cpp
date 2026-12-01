@@ -1057,7 +1057,7 @@ bool runPlainLineWeight(const std::filesystem::path& path, bool binary,
 }
 
 bool runContinuousProvider(const std::filesystem::path& path, bool binary,
-                           dxfRW::DxfCompatibilityProfile profile) {
+                           dxfRW::DxfCompatibilityProfile profile, bool sourceBound = false) {
     struct Lines : LC3CompatCheck {
         dxfRW& writer; DRW_Line line; bool ok = false;
         explicit Lines(dxfRW& output) : writer(output) {
@@ -1068,27 +1068,52 @@ bool runContinuousProvider(const std::filesystem::path& path, bool binary,
         bool finalizeDxfWrite() override { return ok; }
     };
     struct Reader : LC3CompatCheck {
-        unsigned lines = 0, providers = 0;
+        bool sourceBound; unsigned lines = 0, providers = 0;
+        explicit Reader(bool source) : sourceBound(source) {}
         void addLine(const DRW_Line& line) override { if (line.lineType == "Continuous") ++lines; }
-        void addLType(const DRW_LType& line) override { if (line.name == "Continuous" && line.size == 0 && line.length == 0.0) ++providers; }
+        void addLType(const DRW_LType& line) override {
+            if (line.name == "Continuous" && line.size == 0 && line.length == 0.0
+                && (!sourceBound || (line.flags == 0x40 && line.desc.empty()))) ++providers;
+        }
     };
     dxfRW writer(path.string().c_str()); writer.setDxfCompatibilityProfile(profile);
+    if (sourceBound) {
+        DRW_LType source; source.name = "Continuous"; source.handle = 0x26u; source.flags = 0x40;
+        writer.setCanonicalLineTypeMetadata(std::vector<DRW_LType>{source});
+    }
     Lines adapter(writer); unsigned mode = 0u; bool tablesAccepted = false;
     const auto transport = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
         ? dx_raster_output::Profile::StandaloneSafe : dx_raster_output::Profile::LibreCadMasterLegacy;
     if (!writer.setDxfTablesWriteInspector([&](const auto& view) {
         const auto inspect = [&](const auto& active, std::uint32_t table, std::uint32_t provider) {
+            const dx_ltype_output::ContinuousSourceProjection projection{
+                mode == 33u ? 0 : 0x40, mode == 34u ? "wrong" : ""};
+            if (sourceBound) {
+                const auto* context = writer.getWritingContext();
+                if (!context) return false;
+                const auto binding = context->sourceHandleToMintedMap.find(mode == 35u ? 0x6ffffu : 0x26u);
+                if (binding == context->sourceHandleToMintedMap.end() || binding->second != provider) return false;
+            }
             return active.version == DRW::AC1024 && active.binary == binary && active.compatibilityProfile == profile
-                && dx_ltype_output::inspectContinuous(active.bytes, active.binary, transport, table, provider);
+                && dx_ltype_output::inspectContinuous(active.bytes, active.binary, transport, table, provider,
+                                                      sourceBound ? &projection : nullptr);
         };
         if (mode == 1u) return tablesAccepted = inspect(view, 5u, 0x17u);
         if (mode == 2u) return tablesAccepted = inspect(view, 6u, 0x16u);
+        if (mode >= 33u) return tablesAccepted = inspect(view, 5u, 0x16u);
         if (mode == 17u) { auto altered = view; altered.binary = !binary; return tablesAccepted = inspect(altered, 5u, 0x16u); }
         if (mode == 18u) { auto altered = view; altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
             ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
             return tablesAccepted = inspect(altered, 5u, 0x16u); }
         if (mode == 19u) { auto altered = view; altered.version = DRW::AC1027; return tablesAccepted = inspect(altered, 5u, 0x16u); }
-        if (!mode) return tablesAccepted = inspect(view, 5u, 0x16u);
+        if (!mode) {
+            if (!sourceBound) {
+                const dx_ltype_output::ContinuousSourceProjection source{0x40, ""};
+                if (dx_ltype_output::inspectContinuous(view.bytes, binary, transport, 5u, 0x16u, &source))
+                    return false;
+            }
+            return tablesAccepted = inspect(view, 5u, 0x16u);
+        }
         struct Field { int code; std::size_t start, end; std::string value; };
         struct Record { std::string name; std::size_t start, markerEnd, end; std::vector<Field> fields; };
         std::string bytes(view.bytes); std::vector<Record> records;
@@ -1178,6 +1203,8 @@ bool runContinuousProvider(const std::filesystem::path& path, bool binary,
             if (!end) return false;
             bytes.insert(end->end, bytes.substr(table->start, end->end - table->start)); break;
         }
+        case 31: if (!replace(*row, 3, str(3, "Solid line"))) return false; break;
+        case 32: if (!replace(*row, 70, integer(70, 0))) return false; break;
         case 30: {
             const auto* owner = field(*row, 330); const auto* name = field(*row, 2);
             if (!owner || !name || owner->start >= name->start) return false;
@@ -1200,10 +1227,10 @@ bool runContinuousProvider(const std::filesystem::path& path, bool binary,
             && writer.inspectDxfPlainLineOutput(view, it->second, DRW::DxfModelSpaceBlockRecordHandle, adapter.line);
     })) return false;
     const auto write = [&]() { tablesAccepted = false; return writer.write(&adapter, DRW::AC1024, binary); };
-    const auto verify = [&]() { Reader reader; dxfRW input(path.string().c_str()); input.setDxfCompatibilityProfile(profile);
+    const auto verify = [&]() { Reader reader(sourceBound); dxfRW input(path.string().c_str()); input.setDxfCompatibilityProfile(profile);
         return input.read(&reader, false) && reader.lines == 1u && reader.providers == 1u; };
     if (!write() || !verify()) return false;
-    for (mode = 1u; mode <= 30u; ++mode) {
+    for (mode = 1u; mode <= (sourceBound ? 35u : 30u); ++mode) {
         { std::ofstream output(path, std::ios::binary | std::ios::trunc); output << "sentinel"; }
         const bool accepted = write(); const bool legal = mode == 13u || mode == 15u || mode == 26u;
         if (accepted != legal || (!legal && read(path) != "sentinel")) {
@@ -1266,6 +1293,13 @@ int main() {
                                    dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
             if (!runContinuousProvider(directory / "continuous-provider.dxf", binary, profile)) {
                 std::cerr << "continuous provider failed binary=" << binary << " profile=" << static_cast<int>(profile) << '\n';
+                return 1;
+            }
+    for (const bool binary : {false, true})
+        for (const auto profile : {dxfRW::DxfCompatibilityProfile::StandaloneSafe,
+                                   dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy})
+            if (!runContinuousProvider(directory / "continuous-source-provider.dxf", binary, profile, true)) {
+                std::cerr << "source continuous provider failed binary=" << binary << " profile=" << static_cast<int>(profile) << '\n';
                 return 1;
             }
     for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})

@@ -292,6 +292,12 @@ template<class Visitor> bool inspect(std::string_view bytes, bool binary, Visito
 } // namespace dx_raster_output
 
 namespace dx_ltype_output {
+// Selected source profile: reference flag and descriptive text are checked
+// exactly; the caller separately binds this expectation to the active source.
+struct ContinuousSourceProjection {
+    int flags{0};
+    std::string_view description;
+};
 // Opt-in, private TABLES check for the selected, unextended solid CONTINUOUS
 // provider. LTYPE rows must have no application groups and their names must
 // be printable ASCII without DXF escapes; the selected record must have no
@@ -301,9 +307,11 @@ namespace dx_ltype_output {
 // This does not establish source provenance, publication or native rendering.
 inline bool inspectContinuous(std::string_view bytes, bool binary,
                               dx_raster_output::Profile profile,
-                              std::uint32_t table, std::uint32_t provider) noexcept {
+                              std::uint32_t table, std::uint32_t provider,
+                              const ContinuousSourceProjection* source = nullptr) noexcept {
     using namespace dx_raster_output;
-    if (!table || !provider || table == provider) return false;
+    if (!table || !provider || table == provider
+        || (source && (source->flags != 0x40 || !source->description.empty()))) return false;
     try {
         const auto nameEquals = [](std::string_view name, std::string_view wanted) {
             if (name.size() != wanted.size()) return false;
@@ -388,8 +396,14 @@ inline bool inspectContinuous(std::string_view bytes, bool binary,
                 } else if (subclass == 2u) {
                     switch (token.code) {
                     case 2: if (!mark(2) || token.type != Kind::Text || !nameEquals(token.text, "CONTINUOUS")) return false; break;
-                    case 70: if (!mark(3) || token.type != Kind::Integer || token.number != 0) return false; break;
-                    case 3: if (!mark(4) || token.type != Kind::Text) return false; break;
+                    case 70:
+                        if (!mark(3) || token.type != Kind::Integer
+                            || token.number != (source ? source->flags : 0)) return false;
+                        break;
+                    case 3:
+                        if (!mark(4) || token.type != Kind::Text
+                            || (source && token.text != source->description)) return false;
+                        break;
                     case 72: if (!mark(5) || token.type != Kind::Integer || token.number != 65) return false; break;
                     case 73: if (!mark(6) || token.type != Kind::Integer || token.number != 0) return false; break;
                     case 40: if (!mark(7) || token.type != Kind::Double || token.real != 0.0) return false; break;
