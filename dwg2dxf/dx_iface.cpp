@@ -77544,15 +77544,23 @@ bool dx_data::hasCompleteDwgDictionaryEntry(
 }
 
 namespace {
-// ODA v5.4.1 §§20.1 and 20.4.44, restricted to the complete minimal
-// AC1018 NOD/empty ACAD_GROUP pair. This observes the immutable body
-// independently of DRW_Dictionary's typed parser; CRC/frame capture is a
-// separate prerequisite. No generic common-link publication is upgraded.
+bool matchesAc1018InlineText(dx_raster_wire::detail::Bits& body,
+                             std::string_view text) noexcept {
+    if (body.shortValue() != text.size() + 1u) return false;
+    for (const char c : text)
+        if (body.take(8u) != static_cast<unsigned char>(c)) return false;
+    return body.take(8u) == 0u && body.good;
+}
+
+// ODA v5.4.1 §§20.1 and 20.4.44. Check the bounded AC1018 root/dictionary
+// wire profiles independently of the typed parser and frame CRC.
+
 bool matchesAc1018MinimalDictionaryWire(const DRW_UnsupportedObject& raw,
                                         std::uint32_t owner,
                                         std::uint32_t child,
                                         std::uint32_t wipeout = 0u,
-                                        bool raster = false) noexcept {
+                                        bool raster = false,
+                                        std::string_view childName = "ACAD_GROUP") noexcept {
     using namespace dx_raster_wire::detail;
     if (raw.m_version != DRW::AC1018 || raw.m_objectType != dwgObjType::DICTIONARY
         || raw.m_handle == 0u || raw.m_rawBytes.empty()
@@ -77570,19 +77578,10 @@ bool matchesAc1018MinimalDictionaryWire(const DRW_UnsupportedObject& raw,
         || body.longValue() != (child != 0u ? (wipeout != 0u ? 2u : 1u) : 0u)
         || body.shortValue() != 1u || body.take(8u) != 0u)
         return false;
-    if (child != 0u) {
-        constexpr char name[] = "ACAD_GROUP";
-        if (body.shortValue() != sizeof(name)) return false;
-        for (std::size_t i = 0; i < sizeof(name); ++i)
-            if (body.take(8u) != static_cast<unsigned char>(name[i])) return false;
-    }
-    if (wipeout != 0u) {
-        const std::string_view name = raster ? "ACAD_IMAGE_VARS" : "ACAD_WIPEOUT_VARS";
-        if (child == 0u || body.shortValue() != name.size() + 1u) return false;
-        for (const char c : name)
-            if (body.take(8u) != static_cast<unsigned char>(c)) return false;
-        if (body.take(8u) != 0u) return false;
-    }
+    if (child != 0u && !matchesAc1018InlineText(body, childName)) return false;
+    if (wipeout != 0u && (child == 0u || !matchesAc1018InlineText(
+            body, raster ? "ACAD_IMAGE_VARS" : "ACAD_WIPEOUT_VARS")))
+        return false;
     if (!body.good || body.pos != end) return false;
     Bits handles{raw.m_rawBytes.data(), end, total};
     const auto parent = handle(handles, 4u, raw.m_handle);
@@ -77595,6 +77594,44 @@ bool matchesAc1018MinimalDictionaryWire(const DRW_UnsupportedObject& raw,
         const auto item = handle(handles, 2u, raw.m_handle);
         if (!handles.good || item.role != 2u || item.value != wipeout) return false;
     }
+    const auto remaining = handles.end - handles.pos;
+    return remaining < 8u && handles.take(remaining) == 0u && handles.good;
+}
+
+// ODA v5.4.1 §20.4.72 and the populated AC1018 source: one absolute
+// hard-pointer member, no EED or reactors, a soft parent, and a physical
+// canonical null XDictionary in the inline handle tail.
+bool matchesAc1018SingleMemberGroupWire(const DRW_UnsupportedObject& raw,
+                                       const DRW_Group& group) noexcept {
+    using namespace dx_raster_wire::detail;
+    if (raw.m_version != DRW::AC1018 || raw.m_objectType != dwgObjType::GROUP
+        || raw.m_handle != group.handle || raw.m_handle == 0u
+        || raw.m_bodyBitSize != 0u || raw.m_rawBytes.empty()
+        || raw.m_rawBytes.size() > (std::numeric_limits<std::uint32_t>::max)() / 8u
+        || group.m_entityHandles.size() != 1u)
+        return false;
+    const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+    Bits body{raw.m_rawBytes.data(), 0u, total};
+    if (body.shortValue() != dwgObjType::GROUP) return false;
+    const auto end = static_cast<std::uint32_t>(body.little(4u));
+    if (!body.good || end > total || end <= body.pos) return false;
+    body.end = end;
+    const auto self = handle(body, 0u, 0u, true);
+    if (!body.good || self.value != group.handle || body.shortValue() != 0u
+        || body.longValue() != 0u || body.take(1u) != 0u
+        || !matchesAc1018InlineText(body, group.m_description)
+        || body.shortValue() != static_cast<std::uint32_t>(group.m_isUnnamed)
+        || body.shortValue() != static_cast<std::uint32_t>(group.m_selectable)
+        || body.longValue() != 1u || !body.good || body.pos != end)
+        return false;
+    Bits handles{raw.m_rawBytes.data(), end, total};
+    const auto parent = handle(handles, DRW::DwgSoftPointer, group.handle);
+    const auto xdict = handles.take(8u);
+    const auto member = handle(handles, DRW::DwgHardPointer, group.handle);
+    if (!handles.good || parent.role != DRW::DwgSoftPointer || parent.value != group.parentHandle
+        || xdict != 0u || member.role != DRW::DwgHardPointer
+        || member.value != group.m_entityHandles.front())
+        return false;
     const auto remaining = handles.end - handles.pos;
     return remaining < 8u && handles.take(remaining) == 0u && handles.good;
 }
@@ -77685,24 +77722,52 @@ bool dx_data::hasAc1018MinimalRootGroupSource(std::uint32_t requested) const noe
     if (!rootModel || rootModel->parentHandle != 0u || rootModel->m_entries.size() != 1u
         || rootModel->m_entries[0].m_name != "ACAD_GROUP") return false;
     const auto child = rootModel->m_entries[0].m_handle;
-    if (child == 0u || child == DRW::NoHandle || child == root
-        || (requested != root && requested != child)) return false;
+    if (child == 0u || child == DRW::NoHandle || child == root) return false;
     const auto childFrame = m_standardDwgObjectFrames.find({importGeneration, child});
     if (childFrame == m_standardDwgObjectFrames.end()) return false;
     const auto* childModel = dynamic_cast<const DRW_Dictionary*>(childFrame->second.typedBaseline.get());
+    if (!childModel || childModel->parentHandle != root || childModel->m_entries.size() > 1u)
+        return false;
+    const auto* entry = childModel->m_entries.empty() ? nullptr : &childModel->m_entries.front();
+    if (requested != root && requested != child && (!entry || requested != entry->m_handle))
+        return false;
     const auto valid = [this](const StandardDwgObjectFrame& frame, std::uint32_t handleValue) {
         return frame.generation == importGeneration && frame.raw.m_handle == handleValue
             && frame.publicationSeen && frame.membershipSeen && frame.sourceProfileBound
-            && frame.payloadMatched && !frame.opaquePayload && frame.hasNoObservedTextDecodeIssues()
-            && frame.dictionaryMembership.m_complete
-            && frame.dictionaryMembership.m_version == DRW::AC1018
-            && frame.dictionaryMembership.m_dictionaryHandle == handleValue
-            && frame.dictionaryMembership.m_hasSourceLocation;
+            && frame.payloadMatched && !frame.opaquePayload && frame.hasNoObservedTextDecodeIssues();
     };
-    return childModel && childModel->parentHandle == root && childModel->m_entries.empty()
-        && valid(rootFrame->second, root) && valid(childFrame->second, child)
-        && matchesAc1018MinimalDictionaryWire(rootFrame->second.raw, 0u, child)
-        && matchesAc1018MinimalDictionaryWire(childFrame->second.raw, root, 0u);
+    const auto validDictionary = [&valid](const StandardDwgObjectFrame& frame,
+                                         std::uint32_t handleValue) {
+        const auto& membership = frame.dictionaryMembership;
+        return valid(frame, handleValue) && membership.m_complete
+            && membership.m_version == DRW::AC1018
+            && membership.m_dictionaryHandle == handleValue && membership.m_hasSourceLocation;
+    };
+    if (!validDictionary(rootFrame->second, root) || !validDictionary(childFrame->second, child)
+        || !matchesAc1018MinimalDictionaryWire(rootFrame->second.raw, 0u, child))
+        return false;
+    if (!entry)
+        return matchesAc1018MinimalDictionaryWire(childFrame->second.raw, root, 0u);
+
+    const auto groupHandle = entry->m_handle;
+    if (entry->m_name.empty() || groupHandle == 0u || groupHandle == DRW::NoHandle
+        || groupHandle == root || groupHandle == child)
+        return false;
+    const auto found = m_standardDwgObjectFrames.find({importGeneration, groupHandle});
+    if (found == m_standardDwgObjectFrames.end()) return false;
+    const auto* group = dynamic_cast<const DRW_Group*>(found->second.typedBaseline.get());
+    if (!group || group->m_entityHandles.size() != 1u) return false;
+    const auto target = group->m_entityHandles.front();
+    if (target == 0u || target == DRW::NoHandle || target == root || target == child || target == groupHandle)
+        return false;
+    const auto& membership = found->second.groupMembership;
+    return group->parentHandle == child && group->name == entry->m_name
+        && valid(found->second, groupHandle) && membership.m_complete
+        && membership.m_version == DRW::AC1018 && membership.m_groupHandle == groupHandle
+        && membership.m_hasSourceLocation
+        && matchesAc1018MinimalDictionaryWire(childFrame->second.raw, root, groupHandle,
+                                              0u, false, entry->m_name)
+        && matchesAc1018SingleMemberGroupWire(found->second.raw, *group);
 }
 
 bool dx_data::hasAc1018WipeoutRootGroupSource(std::uint32_t requested) const noexcept {

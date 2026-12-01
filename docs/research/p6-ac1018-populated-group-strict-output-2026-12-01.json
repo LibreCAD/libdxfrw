@@ -1,0 +1,200 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C0.7 bounded strict AC1018 GROUP conversion through a populated minimal NOD and ACAD_GROUP dictionary.",
+  "baselineCommit": "19d2c1f2a9f8dcaf78dc5a6bf73ac13cb267157a",
+  "candidatePatchSha256": "946d6a40b3468e72396992545de31edbe9b10ed84011c57e76dac2351b0db726",
+  "candidateSourceSha256": {
+    "dwg2dxf/dx_iface.cpp": "cd17b4acba6097a15e585cf544e6fdbb711aa9884411adbf64fbb25c1a5be0ed",
+    "tests/dwg_group_member_role_adapter_tests.cpp": "17a674bc0178a6ea36752431d91c05bbb7097659dcce362735e4b5eb9fdab79f"
+  },
+  "authority": {
+    "source": "ODA Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "2.13",
+      "4.6",
+      "20.1",
+      "20.4.44",
+      "20.4.72"
+    ]
+  },
+  "finding": "All three opaque source callbacks remained unqualified when the exact empty-dictionary source profile contained a valid GROUP. The baseline staged its graph in explicit partial mode but refused valid strict ASCII and Binary export.",
+  "implementation": "Extend the existing AC1018 inline wire observer for one safe dictionary key and one absolute hard-pointer member. Correlate exact raw fields with immutable typed and ordered membership receipts, require distinct nonzero root, dictionary, GROUP and member IDs, and retain the existing staged owner and membership audit for final qualification.",
+  "generatedSource": {
+    "provenance": "Locally generated AC1018 drawing with HEADER NOD C, one ACAD_GROUP dictionary D, one ROLE_PROBE GROUP 0x700 and one LINE 0x701.",
+    "frameSpans": {
+      "0xC": {
+        "frameOffset": "0x78B",
+        "bodyBytes": 27,
+        "dataEndBits": 189,
+        "paddingBits": 3,
+        "parent": {
+          "bodyBit": 189,
+          "role": 4,
+          "width": 0,
+          "value": 0
+        },
+        "target": {
+          "bodyBit": 197,
+          "role": 2,
+          "width": 1,
+          "value": 13
+        },
+        "text": "ACAD_GROUP",
+        "crc16": "C966"
+      },
+      "0xD": {
+        "frameOffset": "0x7AA",
+        "bodyBytes": 29,
+        "dataEndBits": 189,
+        "paddingBits": 3,
+        "parent": {
+          "bodyBit": 189,
+          "role": 4,
+          "width": 1,
+          "value": 12
+        },
+        "target": {
+          "bodyBit": 205,
+          "role": 2,
+          "width": 2,
+          "value": 1792
+        },
+        "text": "ROLE_PROBE",
+        "crc16": "5DBF"
+      },
+      "0x700": {
+        "frameOffset": "0x7FF",
+        "bodyBytes": 29,
+        "dataEndBits": 183,
+        "paddingBits": 1,
+        "parent": {
+          "bodyBit": 183,
+          "role": 4,
+          "width": 1,
+          "value": 13
+        },
+        "target": {
+          "bodyBit": 207,
+          "role": 5,
+          "width": 2,
+          "value": 1793
+        },
+        "text": "role test",
+        "crc16": "9918"
+      }
+    },
+    "inputs": {
+      "valid": {
+        "drawingSha256": "6382cb7b92b384f474aad4b3ab1192d19a8fed0bc7797aed31e4e8a203952533",
+        "libreDwgJsonSha256": "fc3d22baaf75162518bc39638931c66696478fdb9008557a5a37a3fad7a6ded0"
+      },
+      "padding": {
+        "drawingSha256": "79ca5f0947a13c3d63c2f6b1c8af3a908dffa3588efb0bd9432b9fe791b2cf58",
+        "libreDwgJsonSha256": "fc3d22baaf75162518bc39638931c66696478fdb9008557a5a37a3fad7a6ded0"
+      },
+      "member": {
+        "drawingSha256": "52b80080e0222e24f2ef885c34f4db9e240e1c32705f1dd0c5b20f82db7565af",
+        "libreDwgJsonSha256": "2ca7e9dd82a7c4c09257d6300d3a1abff15c1beb6cac43512013a1c21b9d5912"
+      }
+    },
+    "negativeConstruction": "Verify and reseal the exact generated OBJECTS page data and header checksums as well as the object CRC when changing the GROUP member role or padding. The positive file remains byte-identical."
+  },
+  "readback": {
+    "target": "AC1021 ASCII and Binary DXF",
+    "comparison": "24 exact baseline and candidate CLI cases. All 14 refusals preserved the prior destination. The accepted strict outputs are byte-identical to the corresponding baseline explicit partial outputs.",
+    "independent": "LibreDWG 0.14 confirms the three input graphs and the member role values. ezdxf 1.4.5 verifies all ten admitted output graphs with distinct NOD, dictionary, GROUP and LINE handles, exact GROUP 330 and 340, description, flags and LINE endpoints (11,12,0) and (21,22,0).",
+    "acceptedStrictGraphs": {
+      "ascii": {
+        "root": "C",
+        "dictionary": "D",
+        "group": "31",
+        "line": "34",
+        "sha256": "ee1cbca2aad7d2563a099ce5312bbcad831e83d6182fc0b59991448004cf8b9c"
+      },
+      "binary": {
+        "root": "C",
+        "dictionary": "D",
+        "group": "31",
+        "line": "34",
+        "sha256": "848256526f6648e1708345479d8458e0ce297c9f97ba1d5b7961d643f8fa6164"
+      }
+    },
+    "padding": "A physically resealed nonzero alignment bit retains the valid typed GROUP and refuses strict output. Same-adapter correction succeeds in both encodings and qualifies three opaque callbacks.",
+    "wrongMember": "The wrong hard-pointer role remains refused under both strict and explicit partial modes.",
+    "aliasedMember": {
+      "inputSha256": "961072ad26d2426fc6947b7b5e833f3d8eae1c4adab04a0bcd1768e53affbfc7",
+      "aliasedMember": "0x700",
+      "refusals": [
+        [
+          "ascii",
+          "strict"
+        ],
+        [
+          "ascii",
+          "partial"
+        ],
+        [
+          "binary",
+          "strict"
+        ],
+        [
+          "binary",
+          "partial"
+        ]
+      ]
+    },
+    "emptyDictionary": "Both builds emitted byte-identical strict ASCII and Binary outputs from a separately generated AC1018 empty GROUP dictionary."
+  },
+  "externalCorpus": {
+    "ac1018Decoded": 32,
+    "withGroup": 3,
+    "roleEvidence": [
+      {
+        "fixture": "Leader.dwg",
+        "source": "LibreDWG fixtures",
+        "sha256": "ff0a14256eb22c0547495691903976387eaedbdf80c5c4a3ba62ce5ee5a23cc0",
+        "groupMemberCounts": [
+          5
+        ],
+        "rootEntries": 19,
+        "sourceRoles": "soft parent 4 and hard member 5"
+      },
+      {
+        "fixture": "example_2004.dwg",
+        "source": "LibreDWG fixtures",
+        "sha256": "e72d5e86d5d36d64b08822fb25a46079f592fd895a6157b1b8d9b07775e06108",
+        "groupMemberCounts": [
+          7
+        ],
+        "rootEntries": 21,
+        "sourceRoles": "soft parent 4 and hard member 5"
+      },
+      {
+        "fixture": "sample_AC1018.dwg",
+        "source": "ACadSharp samples",
+        "sha256": "7d26f908516ec5fb89cc8054af33aff233b68a7b63208bbc5b7f9f4d9bff9866",
+        "groupMemberCounts": [
+          6,
+          6
+        ],
+        "rootEntries": 25,
+        "sourceRoles": "soft parent 4 and hard member 5"
+      }
+    ],
+    "limits": "All four observed GROUPs have multiple members and additional NOD entries. These separately sourced fixtures corroborate the roles. Producer identity, exact one-member native acceptance and whole-drawing native output remain open."
+  },
+  "validation": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "configuration": "CMake Ninja shared Release, -O0 -DNDEBUG, repository -Wall -Wextra -pedantic -Werror",
+    "focusedCtests": "5/5 GROUP, IDBUFFER and LAYER_INDEX dispatch/adapter CTests passed",
+    "applyCheck": "git apply --check --index --whitespace=error passes at 19d2c1f2a on both clean source paths",
+    "ctsSha256": "742cbf5356769b22d9b9e623c692f4a5c7165fa583c986e55520010abc111e7d",
+    "matrixSha256": "8d86170f519d2cd08201a886579419e3f8bc7aaf1032238177473747748a3ee0",
+    "externalInventorySha256": "e12ebcf3e581469f67439a90fad80651ac08a1e08c822ef5d41c91c7d1c2a555",
+    "localScratchDirectory": "/private/tmp/libdxfrw-group-next.D90L2A"
+  },
+  "limits": "Qualification covers the exact bounded one-entry graph and registered transaction tests. Broader dictionaries, GROUP reactors or extension dictionaries, EED, relative member roles and native editing require separate evidence.",
+  "supportClaimEffect": "none"
+}

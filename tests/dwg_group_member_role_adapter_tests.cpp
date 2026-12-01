@@ -5,6 +5,7 @@
 #include "libdwgr.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgutil.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -456,6 +457,126 @@ int idbufferWidthControl(const std::filesystem::path& dir) {
     std::cout << "IDBUFFER complete drawing width, truncation and retry passed in six versions\n";
     return 0;
 }
+bool verifyNamedGroupOutput(const std::filesystem::path& path) {
+    dx_iface verifier;
+    dx_data reopened;
+    if (!verifier.fileImport(path.string(), &reopened, false)
+        || reopened.groups.size() != 1u || reopened.mBlock == nullptr
+        || !reopened.hasNamedObjectDictionary)
+        return false;
+    const auto& group = reopened.groups.front();
+    const auto& root = reopened.namedObjectDictionary;
+    const auto owner = std::find_if(reopened.dictionaries.begin(), reopened.dictionaries.end(),
+        [&group](const DRW_Dictionary& dictionary) { return dictionary.handle == group.parentHandle; });
+    if (group.name != "ROLE_PROBE" || group.m_description != "role test"
+        || group.m_isUnnamed || !group.m_selectable
+        || group.m_entityHandles.size() != 1u || owner == reopened.dictionaries.end()
+        || owner->parentHandle != root.handle
+        || std::count_if(root.m_entries.begin(), root.m_entries.end(), [&owner](const auto& entry) {
+            return entry.m_name == "ACAD_GROUP" && entry.m_handle == owner->handle;
+        }) != 1
+        || std::count_if(owner->m_entries.begin(), owner->m_entries.end(), [&group](const auto& entry) {
+            return entry.m_name == group.name && entry.m_handle == group.handle;
+        }) != 1)
+        return false;
+    std::size_t matchingLines = 0;
+    for (const auto* entity : reopened.mBlock->ent) {
+        const auto* line = dynamic_cast<const DRW_Line*>(entity);
+        if (line && line->handle == group.m_entityHandles.front() && widthLineMatches(*line, 11., 12.))
+            ++matchingLines;
+    }
+    return matchingLines == 1u;
+}
+
+bool flipAc1018GroupPadding(std::vector<std::uint8_t>& bytes) {
+    // Locally authored AC1018 GROUP, with 183 data bits, 48 handle bits
+    // and one zero alignment bit. Require the exact size, body and CRC.
+    constexpr std::array<std::uint8_t, 33> frame{{
+        0x1d, 0x00, 0x52, 0x2d, 0xc0, 0x00, 0x00, 0x00, 0x81, 0xc0, 0x28,
+        0x85, 0x39, 0x37, 0xb6, 0x32, 0x90, 0x3a, 0x32, 0xb9, 0xba, 0x00,
+        0x48, 0x0a, 0x02, 0x82, 0x1a, 0x00, 0xa4, 0x0e, 0x02, 0x18, 0x99
+    }};
+    const auto at = std::search(bytes.begin(), bytes.end(), frame.begin(), frame.end());
+    if (at == bytes.end() || std::search(at + 1, bytes.end(), frame.begin(), frame.end()) != bytes.end())
+        return false;
+    const auto offset = static_cast<std::size_t>(at - bytes.begin());
+    const std::size_t crcOffset = offset + frame.size() - 2u;
+    if (crc16(bytes.data() + offset, frame.size() - 2u) != 0x9918u)
+        return false;
+
+    // This exact generated fixture stores the frame in an uncompressed
+    // OBJECTS page. Check and rebuild its data and header checksums too.
+    constexpr std::size_t pageOffset = 0x1A0u;
+    std::array<std::uint8_t, 32> header{};
+    constexpr std::size_t payload = pageOffset + header.size();
+    if (bytes.size() < payload || offset < payload) return false;
+    std::copy_n(bytes.data() + pageOffset, header.size(), header.data());
+    dwgCompressor::decrypt18Hdr(header.data(), header.size(), pageOffset);
+    const auto getLong = [&header](std::size_t at) {
+        std::uint32_t number = 0u;
+        for (unsigned i = 0u; i < 4u; ++i)
+            number |= static_cast<std::uint32_t>(header[at + i]) << (8u * i);
+        return number;
+    };
+    const auto putLong = [&header](std::size_t at, std::uint32_t number) {
+        for (unsigned i = 0u; i < 4u; ++i)
+            header[at + i] = static_cast<std::uint8_t>(number >> (8u * i));
+    };
+    const auto size = getLong(8u);
+    const auto priorHeader = getLong(24u), priorData = getLong(28u);
+    putLong(24u, 0u);
+    if (getLong(0u) != 0x4163043bu || getLong(12u) != size
+        || size > bytes.size() - payload || crcOffset + 2u > payload + size
+        || dwgUtil::checksum18(0u, bytes.data() + payload, size) != priorData
+        || dwgUtil::checksum18(priorData, header.data(), header.size()) != priorHeader)
+        return false;
+
+    bytes[crcOffset - 1u] |= 1u;
+    const auto crc = crc16(bytes.data() + offset, frame.size() - 2u);
+    bytes[crcOffset] = static_cast<std::uint8_t>(crc);
+    bytes[crcOffset + 1u] = static_cast<std::uint8_t>(crc >> 8u);
+    const auto dataChecksum = dwgUtil::checksum18(0u, bytes.data() + payload, size);
+    putLong(28u, dataChecksum);
+    putLong(24u, dwgUtil::checksum18(dataChecksum, header.data(), header.size()));
+    dwgCompressor::decrypt18Hdr(header.data(), header.size(), pageOffset);
+    std::copy(header.begin(), header.end(), bytes.data() + pageOffset);
+    return true;
+}
+
+int ac1018GroupControl(const std::filesystem::path& dir) {
+    const auto source = dir / "group-ac1018.dwg", bad = dir / "group-ac1018-padding.dwg";
+    const auto out = dir / "group-ac1018.dxf";
+    dwgRW writer(source.string().c_str());
+    Author author(writer);
+    if (!writer.write(&author, DRW::AC1018, true) || !author.ok) return 25;
+    const auto original = read(source);
+    auto altered = original;
+    if (!flipAc1018GroupPadding(altered) || !write(bad, altered)) return 26;
+    for (const bool binary : {false, true}) {
+        dx_iface adapter;
+        dx_data rejected, corrected;
+        const auto strict = [&](dx_data& drawing) {
+            return adapter.fileExport(out.string(), DRW::AC1021, binary, &drawing, false, true,
+                dx_dxfSourceTextPolicy::RequireValidSource, DRW::DxfTextWritePolicy::RequireLossless,
+                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved, dx_dwgReadCompletenessPolicy::RequireComplete);
+        };
+        const std::vector<std::uint8_t> sentinel{'s','e','n','t','i','n','e','l'};
+        if (!adapter.fileImport(bad.string(), &rejected, false)
+            || rejected.groups.size() != 1u
+            || rejected.dwgReadOutcome.standardObjectCaptureFailed
+            || rejected.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u}
+            || !write(out, sentinel) || strict(rejected) || read(out) != sentinel)
+            return 27;
+        if (!adapter.fileImport(source.string(), &corrected, false)
+            || !strict(corrected)
+            || corrected.dwgReadOutcome.opaqueFramesOutputQualified != 3u
+            || !verifyNamedGroupOutput(out))
+            return 28;
+    }
+    if (read(source) != original || read(bad) != altered) return 29;
+    std::cout << "AC1018 populated GROUP source proof, padding refusal and corrected strict retry passed\n";
+    return 0;
+}
 }
 int main(int argc, char** argv) {
     const auto dir = std::filesystem::temp_directory_path() / ("group-role-adapter-" +
@@ -512,34 +633,11 @@ int main(int argc, char** argv) {
             if (!write(out, sentinel) || !exportMode(reader, corrected, out, binary, policy)
                 || read(out) == sentinel)
                 return 9;
-            dx_iface verifier;
-            dx_data reopened;
-            if (!verifier.fileImport(out.string(), &reopened, false)
-                || reopened.groups.size() != 1u || reopened.mBlock == nullptr
-                || !reopened.hasNamedObjectDictionary)
-                return 10;
-            const auto& group = reopened.groups.front();
-            const auto& root = reopened.namedObjectDictionary;
-            const auto owner = std::find_if(reopened.dictionaries.begin(), reopened.dictionaries.end(),
-                [&group](const DRW_Dictionary& dictionary) { return dictionary.handle == group.parentHandle; });
-            if (group.name != "ROLE_PROBE" || group.m_description != "role test"
-                || group.m_entityHandles.size() != 1u || owner == reopened.dictionaries.end()
-                || owner->parentHandle != root.handle
-                || std::count_if(root.m_entries.begin(), root.m_entries.end(), [&owner](const auto& entry) {
-                    return entry.m_name == "ACAD_GROUP" && entry.m_handle == owner->handle;
-                }) != 1
-                || std::count_if(owner->m_entries.begin(), owner->m_entries.end(), [&group](const auto& entry) {
-                    return entry.m_name == group.name && entry.m_handle == group.handle;
-                }) != 1)
-                return 11;
-            std::size_t matchingLines = 0;
-            for (const auto* entity : reopened.mBlock->ent)
-                if (entity && entity->eType == DRW::LINE && entity->handle == group.m_entityHandles.front())
-                    ++matchingLines;
-            if (matchingLines != 1u) return 12;
+            if (!verifyNamedGroupOutput(out)) return 10;
         }
     }
     if (read(valid) != original || read(bad) != mutation || read(badParent) != parentMutation)
         return 13;
     std::cout << "GROUP legacy common roles, atomic refusal and corrected strict/partial retry passed\n";
+    return ac1018GroupControl(dir);
 }

@@ -10103,6 +10103,7 @@ bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
         return first != second;
     };
     unsigned sources = 0u, exports = 0u, reexports = 0u, lateRetries = 0u, budgetRetries = 0u, isolation = 0u, strictRefusals = 0u, rootAliases = 0u, ownershipRetries = 0u;
+    unsigned unqualifiedAc1027Refusals = 0u;
     for (const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) for (unsigned format = 0u; format != 3u; ++format) {
         const bool native = format == 2u, sourceBinary = format == 1u;
         if (faultsOnly && (native ? version != DRW::AC1015 && version != DRW::AC1032 : version != DRW::AC1032)) continue;
@@ -10187,6 +10188,31 @@ bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
                 std::ifstream prior(target,std::ios::binary); const std::string bytes((std::istreambuf_iterator<char>(prior)),{});
                 if (accepted || bytes != sentinel) return fail("multiple native source bypassed strict admission");
                 ++strictRefusals;
+            }
+            if (native && version == DRW::AC1027) {
+                const std::string sentinel = "MULTIPLE_AC1027_PREFLIGHT_DESTINATION";
+                {
+                    std::ofstream prior(target,std::ios::binary | std::ios::trunc);
+                    if (!(prior << sentinel)) return fail("could not seed AC1027 XRECORD refusal destination");
+                }
+                std::ostringstream diagnostics;
+                bool accepted = false;
+                {
+                    struct Redirect {
+                        std::streambuf* old;
+                        ~Redirect() { std::cerr.rdbuf(old); }
+                    } redirect{std::cerr.rdbuf(diagnostics.rdbuf())};
+                    accepted = write(targetVersion,binary);
+                }
+                std::ifstream prior(target,std::ios::binary);
+                const std::string bytes((std::istreambuf_iterator<char>(prior)),{});
+                if (accepted || bytes != sentinel || captured || retained || !check(data,true)
+                    || !Access::unchanged(importer)
+                    || diagnostics.str().find("DXF export preflight failed: AC1027 DWG source references are not fully qualified")
+                        == std::string::npos)
+                    return fail("multiple AC1027 XRECORD source did not refuse at preflight with destination intact");
+                ++unqualifiedAc1027Refusals;
+                continue;
             }
             if (!write(targetVersion,binary) || !captured || !retained || !readback()) return fail("multiple selected facade export/readback refused or changed selected order/edges");
             if (native) for (const auto handle : {0xD010u,0xD020u,0xD030u,0xD040u,0xD050u}) {
@@ -10316,12 +10342,14 @@ bool multipleSelectedXrecords(bool faultsOnly = false, bool branches = false) {
         if (Access::xrecordWriteSourceBytes(exporter) || Access::xrecordWriteSourceCounts(exporter) != std::make_pair(std::size_t(0),std::size_t(0)))
             return fail("multiple per-write snapshots retained after facade attempt");
     }
-    if (sources != (faultsOnly ? 4u : 18u) || exports != (faultsOnly ? 0u : 216u) || reexports != (faultsOnly ? 0u : 216u)
+    if (sources != (faultsOnly ? 4u : 18u) || exports != (faultsOnly ? 0u : 204u) || reexports != (faultsOnly ? 0u : 204u)
+        || unqualifiedAc1027Refusals != (faultsOnly ? 0u : 12u)
         || lateRetries != (faultsOnly ? branches ? 512u : 384u : 0u) || budgetRetries != (faultsOnly ? 16u : 0u) || isolation != (faultsOnly ? 16u : 0u)
         || strictRefusals != (faultsOnly ? 0u : 12u) || rootAliases != (branches ? faultsOnly ? 2u : 12u : 0u)
         || ownershipRetries != (branches && faultsOnly ? 24u : 0u)) return fail("multiple XRECORD matrix skipped a cell");
     std::cout << "Multiple XRECORD sources=" << sources << " exports=" << exports << " reexports=" << reexports << " late closure retries=" << lateRetries
         << " cumulative snapshot retries=" << budgetRetries << " unselected isolation=" << isolation << " strict refusals=" << strictRefusals
+        << " AC1027 preflight refusals=" << unqualifiedAc1027Refusals
         << " actual source-root aliases=" << rootAliases << " ownership/alias admission retries=" << ownershipRetries << '\n';
     return true;
 }
