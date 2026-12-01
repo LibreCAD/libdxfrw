@@ -13,14 +13,17 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <set>
 #include <streambuf>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "libdxfrw.h"
 #include "intern/dxf_hex.h"
 #include "intern/dxfnumber.h"
 #include "intern/dxfreader.h"
+#include "intern/dxf_symbol_name_key.h"
 #include "intern/dxfblockrecord.h"
 
 namespace dx_standard_output {
@@ -668,6 +671,69 @@ template <class Selector, class Visitor> bool inspectSelected(
         } else if (name.empty()) return false;
     }
     return !name.empty() && deliver(view.bytes.substr(bodyStart));
+}
+
+struct DictionaryOutputView {
+    std::uint32_t handle, owner;
+    int hardOwner, cloning;
+    const std::vector<dxfRW::DxfDictionaryOutputExpectation>& entries;
+};
+
+// Expected entry lists are borrowed for this call. Scan the staged section
+// once, even when the proof selects multiple root/child dictionaries.
+inline bool inspectDictionaries(const dxfRW::DxfObjectsWriteView& view,
+                                const DictionaryOutputView* expected, std::size_t count) {
+    if (!expected || count == 0u || count > 4096u || view.version < DRW::AC1015)
+        return false;
+    struct Entry {
+        const DictionaryOutputView* expected;
+        bool seen;
+    };
+    std::unordered_map<std::uint32_t, Entry> selected;
+    selected.reserve(count);
+    for (std::size_t i = 0u; i < count; ++i) {
+        const auto& row = expected[i];
+        if (!row.handle || (row.hardOwner != 0 && row.hardOwner != 1)
+            || row.cloning < 0 || row.cloning > 32767 || row.entries.size() > 4096u
+            || !selected.emplace(row.handle, Entry{&row, false}).second) return false;
+        std::set<std::string> keys;
+        for (const auto& entry : row.entries) {
+            std::string key;
+            if (entry.name.empty() || entry.name.size() > 1024u || !entry.target
+                || (entry.role != 350 && entry.role != 360)
+                || !dx_symbol_output::nameKey(entry.name, key) || !keys.insert(std::move(key)).second)
+                return false;
+        }
+    }
+    Decoder decoder(view);
+    if (!decoder.good()) return false;
+    std::size_t seen = 0u;
+    const bool complete = inspectSelected(view,
+        [&](std::string_view, std::uint32_t handle) { return selected.count(handle) != 0u; },
+        [&](const Shape& shape, std::string_view body) {
+            const auto found = selected.find(shape.handle);
+            if (found == selected.end() || found->second.seen || shape.kind != Family::Dictionary
+                || !shape.valid || shape.self != 1u || shape.owner != 1u
+                || shape.subclass != 1u || shape.depth != 0u || shape.pointNext != 0
+                || shape.entryPending || shape.hardOwner > 1u || shape.cloning != 1u) return false;
+            const auto& row = *found->second.expected;
+            found->second.seen = true;
+            ++seen;
+            return decoder.decodeRecord<DRW_Dictionary>(body, [&](const auto& dictionary) {
+                if (dictionary.handle != row.handle || dictionary.parentHandle != row.owner
+                    || dictionary.hardOwner != row.hardOwner || dictionary.cloning != row.cloning
+                    || !dictionary.hasCompleteDxfEntries() || dictionary.m_entries.size() != row.entries.size())
+                    return false;
+                for (std::size_t i = 0u; i < row.entries.size(); ++i) {
+                    const auto& actual = dictionary.m_entries[i];
+                    const auto& entry = row.entries[i];
+                    if (actual.m_name != entry.name || actual.m_handle != entry.target
+                        || static_cast<int>(actual.m_dxfHandleCode) != entry.role) return false;
+                }
+                return true;
+            });
+        });
+    return complete && seen == count;
 }
 
 // Default inspection visits all shapes. No section-sized copy, record/model

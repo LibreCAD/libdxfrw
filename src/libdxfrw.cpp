@@ -5829,44 +5829,11 @@ bool dxfRW::inspectDxfDictionaryOutput(
         const std::vector<DxfDictionaryOutputExpectation>& entries) const noexcept {
     if (!m_dxfWriteAttemptActive || !m_dxfWriteInspecting || !writer
         || m_writeError || writer->hasWriteError() || view.version != version
-        || view.version < DRW::AC1015 || view.binary != binFile || !handle
-        || (hardOwner != 0 && hardOwner != 1) || cloning < 0 || cloning > 32767
-        || entries.size() > 4096u) return false;
+        || view.binary != binFile || view.compatibilityProfile != activeDxfSectionProfile(*writer))
+        return false;
     try {
-        std::set<std::string> keys;
-        for (const auto& entry : entries) {
-            std::string key;
-            if (entry.name.empty() || entry.name.size() > 1024u
-                || !entry.target || (entry.role != 350 && entry.role != 360)
-                || !dx_symbol_output::nameKey(entry.name, key) || !keys.insert(key).second)
-                return false;
-        }
-        dx_standard_output::Decoder decoder(view);
-        if (!decoder.good()) return false;
-        bool seen = false;
-        const bool inspected = dx_standard_output::inspectSelected(view,
-            [handle](std::string_view, std::uint32_t candidate) { return candidate == handle; },
-            [&](const auto& shape, std::string_view body) {
-                if (seen || shape.kind != dx_standard_output::Family::Dictionary
-                    || !shape.valid || shape.self != 1u || shape.owner != 1u
-                    || shape.subclass != 1u || shape.depth != 0u || shape.pointNext != 0
-                    || shape.entryPending || shape.hardOwner > 1u || shape.cloning != 1u
-                    || shape.handle != handle) return false;
-                seen = true;
-                return decoder.decodeRecord<DRW_Dictionary>(body, [&](const auto& dictionary) {
-                    if (dictionary.handle != handle || dictionary.parentHandle != owner
-                        || dictionary.hardOwner != hardOwner || dictionary.cloning != cloning
-                        || !dictionary.hasCompleteDxfEntries() || dictionary.m_entries.size() != entries.size())
-                        return false;
-                    for (std::size_t i = 0; i < entries.size(); ++i)
-                        if (dictionary.m_entries[i].m_name != entries[i].name
-                            || dictionary.m_entries[i].m_handle != entries[i].target
-                            || static_cast<int>(dictionary.m_entries[i].m_dxfHandleCode) != entries[i].role)
-                            return false;
-                    return true;
-                });
-            });
-        return inspected && seen;
+        const dx_standard_output::DictionaryOutputView expected{handle, owner, hardOwner, cloning, entries};
+        return dx_standard_output::inspectDictionaries(view, &expected, 1u);
     } catch (...) {
         return false;
     }
@@ -22046,18 +22013,13 @@ bool dxfRW::writeExtDataRange(const Range& ed, GetPointer getPointer) {
                         break;
                     }
                     const std::string& text = *it->content.s;
-                    std::uint64_t sourceHandle = 0;
-                    const char* begin = text.data();
-                    const char* end = begin + text.size();
-                    const auto parsed = std::from_chars(
-                        begin, end, sourceHandle, 16);
+                    std::uint32_t sourceHandle = 0;
+                    const bool validHandle = DxfHex::parse(
+                        text.data(), text.data() + text.size(), sourceHandle);
                     if (m_referenceResolver) {
-                        if (parsed.ec == std::errc{} && parsed.ptr == end
-                            && sourceHandle != 0
-                            && sourceHandle
-                                <= std::numeric_limits<std::uint32_t>::max()) {
-                            const std::uint32_t emitted = resolveReference(
-                                static_cast<std::uint32_t>(sourceHandle));
+                        if (validHandle && sourceHandle != 0u) {
+                            const std::uint32_t emitted =
+                                resolveReference(sourceHandle);
                             recordResult(writer->writeString(
                                 1005, toHexStr(emitted)));
                         } else {
@@ -22068,15 +22030,12 @@ bool dxfRW::writeExtDataRange(const Range& ed, GetPointer getPointer) {
                         }
                         break;
                     }
-                    if (parsed.ec != std::errc{} || parsed.ptr != end
-                        || sourceHandle
-                            > std::numeric_limits<std::uint32_t>::max()) {
+                    if (!validHandle) {
                         recordResult(false);
                         break;
                     }
                     const std::string outputHandle = toHexStr(
-                        remapObjectHandle(
-                            static_cast<std::uint32_t>(sourceHandle)));
+                        remapObjectHandle(sourceHandle));
                     recordResult(writer->writeString(1005, outputHandle));
                     break;
                 }

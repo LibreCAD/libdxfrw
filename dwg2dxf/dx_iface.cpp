@@ -65632,7 +65632,9 @@ bool dx_iface::inspectDxfMLineLinetypes(const dxfRW::DxfTablesWriteView& view) n
                 const auto canonical=layoutSymbolKey(expected.name);
                 if (canonical=="BYBLOCK") {expected.name="ByBlock";expected.flags=0;}
                 else if (canonical=="BYLAYER") {expected.name="ByLayer";expected.flags=0;}
-                else if (canonical=="CONTINUOUS") {expected.name="Continuous";expected.desc="Solid line";expected.flags=0;}
+                // The mandatory row uses the predeclared source description,
+                // including an explicitly empty group 3.
+                else if (canonical=="CONTINUOUS") {expected.name="Continuous";expected.flags=0;}
                 dx_standard_output::Decoder decoder(view);
                 return decoder.decodeRecord<DRW_LType>(body,[&](const auto& actual) {
                     if (!lineTypeSourceEqual(actual,expected,view.version)) return false;
@@ -99504,6 +99506,7 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
         if(!root||!dictionary||!target||root==dictionary||root==target||dictionary==target)return false;
         if (state.auditedDefaultPlotSource) {
             if (view.bytes.size()>8u*1024u*1024u
+                || view.compatibilityProfile != dxfW->dxfCompatibilityProfile()
                 || !hasUnchangedXrecordWriteSources()) return false;
             const auto& capture=cData->m_tableDxfSource;
             if (!capture.identityInput || !capture.identityInput->source
@@ -99538,7 +99541,13 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
             for (const auto& value:m_xrecordWriteSources)
                 if (wanted.count(value.handle)
                     && !frozenXrecords.emplace(value.handle,&value).second) return false;
-            entries.reserve(cData->namedObjectDictionary.m_entries.size());
+            const auto rootCount = cData->namedObjectDictionary.m_entries.size();
+            entries.reserve(rootCount);
+            std::vector<dx_standard_output::DictionaryOutputView> dictionaries;
+            std::vector<std::vector<dxfRW::DxfDictionaryOutputExpectation>> childEntries;
+            dictionaries.reserve(rootCount);
+            // The plan borrows these list objects, at most one per root entry.
+            childEntries.reserve(rootCount);
             for (const auto& entry:cData->namedObjectDictionary.m_entries) {
                 const auto emitted=dxfW->remapHandle(entry.m_handle);
                 const char* type=entry.m_handle==state.plotOwner
@@ -99556,7 +99565,8 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
                         source=&candidate;
                     }
                 if (!source) return false;
-                std::vector<dxfRW::DxfDictionaryOutputExpectation> children;
+                childEntries.emplace_back();
+                auto& children = childEntries.back();
                 children.reserve(source->m_entries.size());
                 for (const auto& child:source->m_entries) {
                     const auto identity=capture.identityAudit->identities.find(child.m_handle);
@@ -99588,9 +99598,10 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
                     }
                     children.push_back({child.m_name,childTarget,static_cast<int>(child.m_dxfHandleCode)});
                 }
-                if (!dxfW->inspectDxfDictionaryOutput(view,emitted,root,
-                        source->hardOwner,source->cloning,children)) return false;
+                dictionaries.push_back({emitted, root, source->hardOwner, source->cloning, children});
             }
+            dictionaries.push_back({root, 0u, cData->namedObjectDictionary.hardOwner,
+                                    cData->namedObjectDictionary.cloning, entries});
             const std::vector<const DRW_RawDxfObject*> raw{
                 &cData->rawDictionaryWithDefaults.front(),&cData->rawPlaceholders.front()};
             if (dxfW->dxfWriteRecordHandleCount(root)!=1u
@@ -99599,9 +99610,7 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
                 || !dxfW->dxfWriteRecordHasOwner(root,0u)
                 || !dxfW->dxfWriteRecordHasIdentity(target,"ACDBPLACEHOLDER","OBJECTS")
                 || !dxfW->dxfWriteRecordHasOwner(target,dictionary)
-                || !dxfW->inspectDxfDictionaryOutput(view,root,0u,
-                    cData->namedObjectDictionary.hardOwner,
-                    cData->namedObjectDictionary.cloning,entries)
+                || !dx_standard_output::inspectDictionaries(view, dictionaries.data(), dictionaries.size())
                 || !dxfW->inspectDxfRawObjectRecords(view,raw)) return false;
             dx_standard_output::Decoder decoder(view);
             std::size_t inspected=0u,inspectedLeaves=0u;

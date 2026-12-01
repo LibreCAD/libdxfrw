@@ -1,0 +1,103 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "24a67814ecb01cf3522d37c06d62787042229459",
+  "scope": "Restore exact staged Continuous LTYPE description comparison for the existing source-bound modern DXF MLINE provider profile.",
+  "baseline": {
+    "selectors": [
+      "libdxfrw_mline_ltype_appid_xdata",
+      "libdxfrw_mline_style_xdata"
+    ],
+    "bothFail": "MLINE LTYPE table-row identity; DXF output generation failed during BLOCK_RECORD table; DXF serialization and staged-output proof.",
+    "ctestLogSha256": "fde8d3bbdbc7a225f22abb028fed4c7afffb968998264bd00bbbca69099dda02",
+    "cause": "Both documented generated AC1027 DXF fixtures explicitly carry group 3 with an empty value on their Continuous LTYPE row. Since 507ae3683f4a1c2b73d3f130ea61f95a375edaaa the canonical writer preserves predeclared empty descriptions. The provisioned source row has been emitted exactly, but the downstream MLINE inspector overwrites its expected description with Solid line and fails strict body comparison. Runtime traces confirm correct unique emitted handles and owners before the mismatch.",
+    "styleTraceSha256": "0c8c5136348b694267c85d1751d221dc35cb62c37c05293a541408491d3eea01",
+    "ltypeTraceSha256": "a04870ba1f892fa7aec1485cc06d1c22de616c449948b023ffe179721c4f180e"
+  },
+  "fix": {
+    "paths": [
+      "dwg2dxf/dx_iface.cpp",
+      "tests/dxf_fixture_tests.cpp"
+    ],
+    "patchSha256": "72c41581c04d3b710941f839fbabe3612ecd0681fc45d9a3b9b0a4d179f1b96e",
+    "production": "Keep the exact source-bound Continuous description already present in the expected model. Retain exact handle, owner, names, physical shape, count, flags, body, XDATA, immutable-source, and emitted-row census checks. The existing input predicate still admits only empty or Solid line descriptions for canonical Continuous and requires a physical group 3 for selected source proof.",
+    "regression": "Replay the exact staged TABLES view with the physically present empty Continuous description. Independently replace the empty string with Solid line, then delete group 3 altogether. Refuse both modified views, then accept the restored original after each refusal. Both ASCII and Binary run inside the normal provider-profile transaction control."
+  },
+  "descriptionMatrix": {
+    "method": "The same locally generated AC1027 MLINESTYLE fixture is used for four explicit tag variants. Use the ezdxf 1.4.5 tag writer to construct Binary fixtures from the same tag groups. Check source presence, selected proof and fresh DXF description on four ASCII/Binary source-target pairs per variant, 16 cases total.",
+    "results": [
+      {
+        "source": "Explicit group 3 with empty value",
+        "export": true,
+        "selectedProof": true,
+        "emittedGroup3": ""
+      },
+      {
+        "source": "Explicit group 3 with Solid line",
+        "export": true,
+        "selectedProof": true,
+        "emittedGroup3": "Solid line"
+      },
+      {
+        "source": "Source row present with group 3 omitted",
+        "export": true,
+        "selectedProof": false,
+        "emittedGroup3": ""
+      },
+      {
+        "source": "No Continuous source row, synthesized output default",
+        "export": true,
+        "selectedProof": false,
+        "emittedGroup3": "Solid line"
+      }
+    ],
+    "recipeSha256": "4c43cd782d282048c2d1dba422cede14cdf7f7958082c8cb14049d7c0be75fb3",
+    "probeSha256": "522d0908099164e29c9bb7ea90ec3eae5e74951870c60b9f916e9652baa2cb4d",
+    "logSha256": "14484e2651d6941e72d9ba6752e1c887629e69f956b019296542663f51aad22f"
+  },
+  "verification": {
+    "build": "macOS ARM64 AppleClang. Compile the candidate adapter and test files with the same Ninja configuration as 24a67814e, then link unchanged codec binary and dependencies. Run the existing test selector flags directly, loading the original 24a67814e library.",
+    "passed": [
+      {
+        "selectorFlag": "--mline-style-xdata",
+        "exit": 0,
+        "logSha256": "3db25041daed050429e5a7aa4f7ef85960bd659c03003fb238e51922a6a122af"
+      },
+      {
+        "selectorFlag": "--mline-ltype-provider-profiles",
+        "exit": 0,
+        "logSha256": "4ce4cf2e93a0a4eb875268c69b1f832764b67dcb1f7ca0b3ce11d7b823253202"
+      },
+      {
+        "selectorFlag": "--mline-style-authority",
+        "exit": 0,
+        "logSha256": "9904144f93f031b94b7edc6e5cbc7ff27d231edfea0958d7c30a2ed970d81204"
+      },
+      {
+        "selectorFlag": "--mline-ltype-appid-flag64",
+        "exit": 0,
+        "logSha256": "4687c9d0a3a5880858769cba288092ebfe298e50c0c6cb10302c5a0ab88c82f1"
+      }
+    ],
+    "providerProfiles": "93 readbacks, 82 retries, and 42 staged corruptions. The increase is the four new canonical-description corruption/refusal/recovery cases.",
+    "styleXdata": "Four ASCII/Binary source-target combinations, eight readbacks, four designed refusals and four retries.",
+    "remaining": [
+      {
+        "selectorFlag": "--mline-ltype-appid-xdata",
+        "exit": 1,
+        "logSha256": "14dcb1b3a1dbb4e4248ffae6e6f697a9eed7080269cd2364f17bd52353216d7d",
+        "result": "The previous Continuous LTYPE preflight mismatch is repaired. The broader selector reaches the later ordinary model-space ASCII-to-ASCII MPOLYGON control and its corrected export returns true. singleGeometryEntityProviderProof still refuses its physical/typed readback before the MLINE LTYPE and entity-target join assertions. Exact diagnostics: MPOLYGON XDATA physical/typed proof failed; MPOLYGON XDATA output/readback failed: 0 0 0. This later behavior remains unresolved."
+      },
+      {
+        "selectorFlag": "--mline-style-body-transactions",
+        "exit": 1,
+        "logSha256": "aafaaa6dae9b621fe079855c9ff96fa5c61319d93949e25035a2184e7cbb94ca",
+        "result": "The broader neighboring selector advances beyond its original first staged Continuous mismatch and still reports an unused-offset transaction failure. This broader transaction is outside the bounded description repair."
+      }
+    ]
+  },
+  "limits": [
+    "Generated style/provider DXF controls only. No additional producer, geometry, native rendering, or support claim.",
+    "An omitted source field or row supplies no selected LTYPE origin proof. Their fallback output is verified here without broadening source admission."
+  ]
+}

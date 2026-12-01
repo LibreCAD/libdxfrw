@@ -38163,18 +38163,25 @@ struct Replay:dx_iface {
     std::filesystem::path previous;bool binary=false;std::size_t corruptions=0u;
     bool finalizeDxfWrite()override {
         const auto fields=wire(previous,binary);std::ifstream input(previous,std::ios::binary);
-        const std::string bytes((std::istreambuf_iterator<char>(input)),{});std::size_t begin=0u,end=0u,first=fields.size(),last=fields.size();
+        const std::string bytes((std::istreambuf_iterator<char>(input)),{});std::size_t begin=0u,end=0u,first=fields.size(),last=fields.size(),continuous=fields.size();
         for(std::size_t i=0u;i+1u<fields.size();++i)if(fields[i].code==0&&fields[i].text=="SECTION"&&fields[i+1u].text=="TABLES") {
             begin=fields[i+1u].end;for(auto j=i+2u;j<fields.size();++j)if(fields[j].code==0&&fields[j].text=="ENDSEC"){end=fields[j].begin;break;}break;
         }
         if(end<=begin)return false;const auto body=bytes.substr(begin,end-begin);
         for(std::size_t i=0u;i<fields.size();++i)if(fields[i].code==0&&fields[i].text=="LTYPE"&&fields[i].begin>=begin&&fields[i].begin<end) {
             auto stop=i+1u;while(stop<fields.size()&&fields[stop].code!=0)++stop;
-            for(auto j=i+1u;j<stop;++j)if(fields[j].code==2&&fields[j].text=="EditDash") {
-                if(first!=fields.size())return false;first=i;last=stop;
+            for(auto j=i+1u;j<stop;++j)if(fields[j].code==2) {
+                if(fields[j].text=="EditDash") {
+                    if(first!=fields.size())return false;first=i;last=stop;
+                } else if(fields[j].text=="Continuous") {
+                    for(auto k=i+1u;k<stop;++k)if(fields[k].code==3) {
+                        if(continuous!=fields.size())return false;
+                        continuous=k;
+                    }
+                }
             }
         }
-        if(first==fields.size())return false;
+        if(first==fields.size()||continuous==fields.size()||!fields[continuous].text.empty())return false;
         dxfRW::DxfTablesWriteView view{body,DRW::AC1027,binary,"UTF-8",dxfRW::DxfCompatibilityProfile::StandaloneSafe};
         const auto rejected=[&](const std::string& changed){auto bad=view;bad.bytes=changed;
             const bool accepted=A::mlineLinetypesReplay(*this,bad),recovered=A::mlineLinetypesReplay(*this,view);
@@ -38216,7 +38223,14 @@ struct Replay:dx_iface {
             }
             if(!rejected(changed))return false;++corruptions;
         }
-        return corruptions==19u&&dx_iface::finalizeDxfWrite();
+        const auto& description=fields[continuous];
+        auto changed=body;
+        changed.insert(description.value-begin,"Solid line");
+        if(!rejected(changed))return false;++corruptions;
+        changed=body;
+        changed.erase(description.begin-begin,description.end-description.begin);
+        if(!rejected(changed))return false;++corruptions;
+        return corruptions==21u&&dx_iface::finalizeDxfWrite();
     }
 };
 bool run(const std::filesystem::path& dir) {
@@ -38374,7 +38388,7 @@ bool run(const std::filesystem::path& dir) {
         <<"; plannerFaults="<<plannerFaults<<"; plannerUnreached="<<plannerUnreached<<"; normalizedAdvisory="<<normalizedAdvisory
         <<"; reorderedProfiles="<<reorderedProfiles<<"; reorderedReadbacks="<<reorderedReadbacks<<'\n';
     return profiles==4u&&readbacks==93u&&copyRefusals==16u&&preflightRefusals==16u&&lateRefusals==40u
-        &&retries==82u&&corruptions==38u&&compatibility==4u&&sourceIndexRefusals==2u
+        &&retries==82u&&corruptions==42u&&compatibility==4u&&sourceIndexRefusals==2u
         &&plannerFaults>0u&&plannerFaults+plannerUnreached==8u&&normalizedAdvisory==1u
         &&reorderedProfiles==2u&&reorderedReadbacks==2u;
 }
@@ -41488,6 +41502,15 @@ bool singleGeometryEntityProviderProof(const std::filesystem::path& path,
             if(field.first==code)actual.push_back(field.second);
         return actual==expected;
     };
+    const auto projectedMPolygonPath=[&](const auto& row) {
+        // MPOLYGON emits the closed flag before the bulge-present flag.
+        const std::array<int,13> codes{{92,73,72,93,10,20,10,20,10,20,10,20,76}};
+        const auto path=std::find_if(row.fields.begin(),row.fields.end(),
+            [](const auto& field){return field.first==92;});
+        return std::distance(path,row.fields.end())>=static_cast<std::ptrdiff_t>(codes.size())
+            &&std::equal(codes.begin(),codes.end(),path,
+                         [](int code,const auto& field){return code==field.first;});
+    };
     const mlineStyleAuthorityControls::Row* style=nullptr;
     const mlineStyleAuthorityControls::Row* app=nullptr;
     const mlineStyleAuthorityControls::Row* appTable=nullptr;
@@ -41558,15 +41581,25 @@ bool singleGeometryEntityProviderProof(const std::filesystem::path& path,
                 &&integerValuesMatch(row,70,{1})
                 &&integerValuesMatch(row,71,{1})
                 &&integerValuesMatch(row,91,{1})
-                &&integerValuesMatch(row,92,{0})
                 &&integerValuesMatch(row,93,{4})
-                &&integerValuesMatch(row,72,{1,1,1,1})
                 &&realValuesMatch(row,10,{0.0,1.0,4.0,4.0,1.0})
                 &&realValuesMatch(row,20,{0.0,2.0,2.0,5.0,5.0})
-                &&realValuesMatch(row,11,{4.0,4.0,1.0,1.0,0.0})
-                &&realValuesMatch(row,21,{2.0,5.0,5.0,2.0,0.0})
-                &&integerValuesMatch(row,97,{0})
-                &&integerValuesMatch(row,75,{0})
+                &&(requireRemap
+                    ?projectedMPolygonPath(row)
+                        &&integerValuesMatch(row,92,{2})
+                        &&integerValuesMatch(row,73,{1})
+                        &&integerValuesMatch(row,72,{0})
+                        &&realValuesMatch(row,11,{0.0})
+                        &&realValuesMatch(row,21,{0.0})
+                        &&realValuesMatch(row,42,{})
+                        &&integerValuesMatch(row,97,{})
+                        &&integerValuesMatch(row,75,{})
+                    :integerValuesMatch(row,92,{0})
+                        &&integerValuesMatch(row,72,{1,1,1,1})
+                        &&realValuesMatch(row,11,{4.0,4.0,1.0,1.0,0.0})
+                        &&realValuesMatch(row,21,{2.0,5.0,5.0,2.0,0.0})
+                        &&integerValuesMatch(row,97,{0})
+                        &&integerValuesMatch(row,75,{0}))
                 &&integerValuesMatch(row,76,{1})
                 &&integerValuesMatch(row,78,{0})
                 &&integerValuesMatch(row,98,{0})
@@ -42077,23 +42110,33 @@ bool singleGeometryEntityProviderProof(const std::filesystem::path& path,
             ||typedModel->fillColorAci!=0||typedModel->fillColorRgb!=-1
             ||!typedModel->fillColorName.empty()
             ||typedModel->xDirX!=0.0||typedModel->xDirY!=0.0
-            ||typedModel->degenerateLoops!=0)return false;
+            ||typedModel->hstyle!=0||typedModel->degenerateLoops!=0)return false;
         const auto& loop=typedModel->looplist.front();
-        if(loop==nullptr||loop->type!=0||loop->numedges!=4
-            ||loop->objlist.size()!=4u)return false;
+        if(!loop||!loop->m_boundaryHandles.empty())return false;
         const std::array<DRW_Coord,4> starts{{
             DRW_Coord(1.0,2.0,0.0),DRW_Coord(4.0,2.0,0.0),
             DRW_Coord(4.0,5.0,0.0),DRW_Coord(1.0,5.0,0.0)}};
-        const std::array<DRW_Coord,4> ends{{
-            DRW_Coord(4.0,2.0,0.0),DRW_Coord(4.0,5.0,0.0),
-            DRW_Coord(1.0,5.0,0.0),DRW_Coord(1.0,2.0,0.0)}};
-        for(std::size_t i=0u;i<loop->objlist.size();++i) {
-            const auto* edge=dynamic_cast<const DRW_Line*>(
-                loop->objlist[i].get());
-            if(edge==nullptr||edge->basePoint.x!=starts[i].x
-                ||edge->basePoint.y!=starts[i].y
-                ||edge->secPoint.x!=ends[i].x
-                ||edge->secPoint.y!=ends[i].y)return false;
+        if(requireRemap) {
+            if(loop->type!=2||loop->numedges!=0||loop->objlist.size()!=1u)
+                return false;
+            const auto* polyline=dynamic_cast<const DRW_LWPolyline*>(
+                loop->objlist.front().get());
+            if(!polyline||polyline->flags!=1||polyline->vertexnum!=4
+                ||polyline->vertlist.size()!=starts.size())return false;
+            for(std::size_t i=0u;i<starts.size();++i) {
+                const auto& vertex=polyline->vertlist[i];
+                if(!vertex||vertex->x!=starts[i].x||vertex->y!=starts[i].y
+                    ||vertex->bulge!=0.0)return false;
+            }
+        } else {
+            if(loop->type!=0||loop->numedges!=4||loop->objlist.size()!=starts.size())
+                return false;
+            for(std::size_t i=0u;i<starts.size();++i) {
+                const auto& end=starts[(i+1u)%starts.size()];
+                const auto* edge=dynamic_cast<const DRW_Line*>(loop->objlist[i].get());
+                if(!edge||edge->basePoint.x!=starts[i].x||edge->basePoint.y!=starts[i].y
+                    ||edge->secPoint.x!=end.x||edge->secPoint.y!=end.y)return false;
+            }
         }
     } else if(isHatch) {
         const auto* typedModel=dynamic_cast<const DRW_Hatch*>(*typedCurve);
@@ -48419,8 +48462,9 @@ bool proof(const std::filesystem::path& path,bool binary,unsigned mask,
             ||!fields(*provider,49).empty()||!fields(*provider,74).empty())return false;
         const auto number=[&](int code,double expected){const auto actual=fields(*provider,code);
             return actual.size()==1u&&std::stod(actual.front())==expected;};
+        // The retarget fixture supplies an explicit empty description for both providers.
         if(!number(70,0)||!number(72,65)||!number(73,0)||!number(40,0)
-            ||fields(*provider,3)!=std::vector<std::string>{name=="Continuous"?"Solid line":""})return false;
+            ||fields(*provider,3)!=std::vector<std::string>{""})return false;
         const auto table=ids.find(provider->owner);if(table==ids.end()||table->second->type!="TABLE"||fields(*table->second,2)!=std::vector<std::string>{"LTYPE"})return false;
     }
     unsigned model=0u,named=0u;for(const auto& row:rows)if(row.type=="MLINE") {

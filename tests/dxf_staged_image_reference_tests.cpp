@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "intern/dxf_raster_output.h"
+#include "intern/dxf_staged_output.h"
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -293,6 +295,15 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
             if (mode == 41) images.front().name.assign(1025u, 'x');
             if (mode == 42) images.back().name = "FIRST";
             const int cloning = mode == 39 ? 2 : 1;
+            if (mode == 56) {
+                auto altered = view;
+                altered.compatibilityProfile = profile == dxfRW::DxfCompatibilityProfile::StandaloneSafe
+                    ? dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
+                    : dxfRW::DxfCompatibilityProfile::StandaloneSafe;
+                return writer.inspectDxfDictionaryOutput(altered, dictionary, 0xCu, 0, cloning, images);
+            }
+            const std::array<dx_standard_output::DictionaryOutputView, 2> dictionaries{{
+                {0xCu, 0u, 0, 1, root}, {mode == 57 ? 0xCu : dictionary, 0xCu, 0, cloning, images}}};
             if (mode == 40) {
                 std::string changed(view.bytes);
                 const auto position = changed.find("first");
@@ -300,10 +311,11 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
                 changed[position] = 'x';
                 auto altered = view;
                 altered.bytes = changed;
-                return writer.inspectDxfDictionaryOutput(altered, dictionary, 0xCu, 0, cloning, images);
+                return dx_standard_output::inspectDictionaries(altered, dictionaries.data(), dictionaries.size());
             }
-            valid = writer.inspectDxfDictionaryOutput(view, 0xCu, 0u, 0, 1, root) &&
-                    writer.inspectDxfDictionaryOutput(view, dictionary, 0xCu, 0, cloning, images);
+            valid = dx_standard_output::inspectDictionaries(view, dictionaries.data(), dictionaries.size());
+            if (valid && mode == 0)
+                valid = writer.inspectDxfDictionaryOutput(view, dictionary, 0xCu, 0, cloning, images);
             if (valid && !adapter.rawPlot.empty()) {
                 auto changedPlot = adapter.rawPlot;
                 if (mode == 43) changedPlot.front().groups[3] = DRW_Variant(281, 2);
@@ -327,9 +339,9 @@ bool run(const std::filesystem::path& path, DRW::Version version, bool binary,
         std::cerr << "baseline write failed, ok=" << adapter.ok << " references=" << adapter.references.size() << '\n';
         return false;
     }
-    for (mode = 1; mode <= 55; ++mode) {
+    for (mode = 1; mode <= 57; ++mode) {
         if (mode == 33 && version < DRW::AC1024) continue;
-        if (mode >= 35 && mode <= 51 && version < DRW::AC1015) continue;
+        if (((mode >= 35 && mode <= 51) || mode >= 56) && version < DRW::AC1015) continue;
         { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << "sentinel"; }
         if (writer.write(&adapter, version, binary) || read(path) != "sentinel") {
             std::cerr << "refusal failed, mode=" << mode << '\n'; return false;

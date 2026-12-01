@@ -420,21 +420,84 @@ public:
     std::vector<DRW_DwgFramePublication> members;
 };
 
-enum class LayerReferenceCase { MembershipRole, OtherControl, EquivalentRelative };
+class AppIdControlAuthor final : public LC3CompatCheck {
+public:
+    explicit AppIdControlAuthor(dwgRW& output) : output(output) {}
+    void writeAppId() override {
+        DRW_AppId application;
+        application.name = "CONTROL_APP";
+        registered = output.addAppId(&application);
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.basePoint = {21., 22., 0.};
+        line.secPoint = {23., 24., 0.};
+        registered = output.writeLine(&line) && registered;
+    }
+    dwgRW& output;
+    bool registered{false};
+};
 
-bool editLayerReference(std::vector<std::uint8_t>& bytes,
-                        const LayerControlReader& positive, LayerReferenceCase mode) {
+class AppIdControlReader final : public LC3CompatCheck {
+public:
+    void addAppId(const DRW_AppId& application) override {
+        if (application.name == "ACAD") ++defaultApps;
+        if (application.name == "CONTROL_APP") {
+            ++namedApps;
+            namedHandle = application.handle;
+        }
+    }
+    void addLine(const DRW_Line& line) override {
+        if (line.basePoint.x == 21. && line.secPoint.y == 24.) ++lines;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& frame) override {
+        if (frame.m_resolvedType == DRW::DwgAppIdControlObjectType)
+            controls.push_back(frame);
+        if (frame.m_resolvedType == DRW::DwgAppIdObjectType)
+            members.push_back(frame);
+    }
+    bool complete() const {
+        return defaultApps == 1u && namedApps == 1u && lines == 1u
+            && controls.size() == 1u && members.size() == 2u;
+    }
+    unsigned defaultApps{0}, namedApps{0}, lines{0};
+    std::uint32_t namedHandle{0};
+    std::vector<DRW_DwgFramePublication> controls;
+    std::vector<DRW_DwgFramePublication> members;
+};
+
+struct TableReferenceDescriptor {
+    const char* controlName;
+    const char* recordName;
+    std::uint32_t control;
+    std::uint32_t defaultMember;
+    std::uint32_t otherControl;
+};
+
+constexpr TableReferenceDescriptor kLayerReferences{
+    "LAYER_CONTROL", "LAYER", DRW::DwgLayerControlHandle,
+    DRW::DwgLayer0Handle, DRW::DwgStyleControlHandle};
+constexpr TableReferenceDescriptor kAppIdReferences{
+    "APPID_CONTROL", "APPID", DRW::DwgAppIdControlHandle,
+    DRW::DwgAcadAppIdHandle, DRW::DwgLayerControlHandle};
+
+enum class TableReferenceCase { MembershipRole, OtherControl, EquivalentRelative };
+
+template <typename ReferenceReader>
+bool editAc1024TableReference(std::vector<std::uint8_t>& bytes,
+                        const ReferenceReader& positive, TableReferenceCase mode,
+                                const TableReferenceDescriptor& table) {
     const auto& control = positive.controls.front();
     const auto member = std::find_if(positive.members.begin(), positive.members.end(),
         [&positive](const auto& frame) { return frame.m_handle == positive.namedHandle; });
     if (member == positive.members.end() || member->m_handle <= control.m_handle
-        || member->m_handle > 0xFFu || control.m_handle != DRW::DwgLayerControlHandle)
+        || member->m_handle > 0xFFu || control.m_handle != table.control)
         return false;
-    if (mode == LayerReferenceCase::MembershipRole) {
+    if (mode == TableReferenceCase::MembershipRole) {
         return editAc1024HandleTail(bytes, control.m_sourceOffset,
             [&](std::uint8_t* tail, std::size_t size) {
                 if (size != 6u || tail[0] != 0x40u || tail[1] != 0x30u
-                    || tail[2] != 0x21u || tail[3] != DRW::DwgLayer0Handle
+                    || tail[2] != 0x21u || tail[3] != table.defaultMember
                     || tail[4] != 0x21u || tail[5] != member->m_handle)
                     return false;
                 tail[4] = 0x41u;
@@ -445,44 +508,46 @@ bool editLayerReference(std::vector<std::uint8_t>& bytes,
         [&](std::uint8_t* tail, std::size_t size) {
             if (size < 2u || tail[0] != 0x41u || tail[1] != control.m_handle)
                 return false;
-            if (mode == LayerReferenceCase::EquivalentRelative) {
+            if (mode == TableReferenceCase::EquivalentRelative) {
                 tail[0] = 0xC1u;
                 tail[1] = static_cast<std::uint8_t>(member->m_handle - control.m_handle);
             } else {
-                tail[1] = DRW::DwgStyleControlHandle;
+                tail[1] = table.otherControl;
             }
             return true;
         });
 }
 
-bool checkLayerControlReferences(const std::filesystem::path& path) {
+template <typename ReferenceAuthor, typename ReferenceReader>
+bool checkAc1024TableReferences(const std::filesystem::path& path,
+                                const TableReferenceDescriptor& table) {
     dwgRW writer(path.string().c_str());
-    LayerControlAuthor author(writer);
+    ReferenceAuthor author(writer);
     if (!writer.write(&author, DRW::AC1024, false) || !author.registered)
         return false;
     dwgRW reader(path.string().c_str());
-    LayerControlReader positive;
+    ReferenceReader positive;
     if (!reader.read(&positive, false) || !positive.complete()
         || !reader.getIntegrityDiagnostics().empty()) return false;
     const auto valid = readControlDrawing(path);
-    for (const auto mode : {LayerReferenceCase::MembershipRole,
-                            LayerReferenceCase::OtherControl,
-                            LayerReferenceCase::EquivalentRelative}) {
+    for (const auto mode : {TableReferenceCase::MembershipRole,
+                            TableReferenceCase::OtherControl,
+                            TableReferenceCase::EquivalentRelative}) {
         auto changed = valid;
-        if (!editLayerReference(changed, positive, mode) || !writeControlDrawing(path, changed))
+        if (!editAc1024TableReference(changed, positive, mode, table) || !writeControlDrawing(path, changed))
             return false;
-        LayerControlReader actual;
+        ReferenceReader actual;
         if (!reader.read(&actual, false) || !actual.complete()) return false;
         const auto rows = reader.getIntegrityDiagnostics();
-        if (mode == LayerReferenceCase::EquivalentRelative) {
+        if (mode == TableReferenceCase::EquivalentRelative) {
             if (!rows.empty()) return false;
         } else {
             if (rows.size() != 1u) return false;
-            const bool role = mode == LayerReferenceCase::MembershipRole;
+            const bool role = mode == TableReferenceCase::MembershipRole;
             const auto expected = role ? static_cast<std::uint32_t>(DRW::DwgSoftOwnership)
-                                       : DRW::DwgLayerControlHandle;
+                                       : table.control;
             const auto observed = role ? static_cast<std::uint32_t>(DRW::DwgSoftPointer)
-                                       : DRW::DwgStyleControlHandle;
+                                       : table.otherControl;
             const auto& frames = role ? actual.controls : actual.members;
             const auto& row = rows.front();
             const auto frame = std::find_if(frames.begin(), frames.end(), [&](const auto& receipt) {
@@ -494,12 +559,12 @@ bool checkLayerControlReferences(const std::filesystem::path& path) {
                                   : DwgIntegrityCheckKind::TableControlOwnerReference)
                 || row.severity != DwgIntegritySeverity::Error || row.version != DRW::AC1024
                 || row.offsetSpace != DwgIntegrityAddressSpace::DecodedBuffer
-                || row.sectionName != (role ? "LAYER_CONTROL" : "LAYER")
+                || row.sectionName != (role ? table.controlName : table.recordName)
                 || !row.hasFileOffset || !row.hasLogicalHandle || row.logicalHandle != actual.namedHandle
                 || !row.hasExpected || row.expected != expected || !row.hasObserved || row.observed != observed
                 || frame == frames.end()) return false;
         }
-        LayerControlReader corrected;
+        ReferenceReader corrected;
         if (!writeControlDrawing(path, valid) || !reader.read(&corrected, false)
             || !corrected.complete() || !reader.getIntegrityDiagnostics().empty()) return false;
     }
@@ -786,9 +851,13 @@ int main(){
     std::cerr << "AC1021 VIEW/UCS control references and retry failed\n";
     return 8;
  }
- if (!checkLayerControlReferences(dimensionFile)) {
+ if (!checkAc1024TableReferences<LayerControlAuthor, LayerControlReader>(dimensionFile, kLayerReferences)) {
     std::cerr << "AC1024 LAYER control references and retry failed\n";
     return 9;
+ }
+ if (!checkAc1024TableReferences<AppIdControlAuthor, AppIdControlReader>(dimensionFile, kAppIdReferences)) {
+    std::cerr << "AC1024 APPID control references and retry failed\n";
+    return 10;
  }
  Reader reader;Entity<DRW_Line> line;line.setup(0x7e,0,0);
  for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)reader.addRow(DwgIntegritySeverity::Warning);

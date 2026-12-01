@@ -1,0 +1,71 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "24a67814ecb01cf3522d37c06d62787042229459",
+  "scope": "C0.2 private C++14-compatible hexadecimal conversion for typed DXF XDATA group 1005.",
+  "production": {
+    "path": "src/libdxfrw.cpp",
+    "baselineSha256": "239f77cae2a7931bc1362ac1bec26abe8befd79a04cc42330dc9d69bbd23d502",
+    "candidateSha256": "d85ddcea0c49afd359cecbb514b822d0c80bc541a5f3c560f9092e849ca1bb6c",
+    "patchSha256": "6f5fe6690c985f1efed9a16dcef74be07d7b402cd15cb2dea2df7abb4c27204e",
+    "behavior": "Use the existing DxfHex::parse full-token uint32 helper. The previous uint64 temporary was externally observed only after full consumption and a uint32 limit check. Overflow, sign, whitespace, 0x prefix and trailing junk remain invalid for numeric mapping. The local old prefix side effect was discarded on every rejected numeric token; the new helper leaves its local output unchanged.",
+    "resolver": "An installed resolver receives exactly one call for each valid nonzero source token. Its return is final. Invalid and zero spellings continue to go straight to the string writer with the original bytes in resolver mode, subject to existing ASCII/Binary backend checks.",
+    "ordinaryRemap": "Without a resolver, valid full tokens including zero flow through remapObjectHandle then canonical hex output. Invalid tokens still mark write failure and the outer staged DXF write preserves the old destination.",
+    "api": "Only the private local case changed. No public declarations, ABI structures, accepted formats or support metadata changed."
+  },
+  "strictCxx14Projection": {
+    "method": "Extract the exact group-1005 case from each translation unit. Model the surrounding variant and backend interfaces. Compile the candidate case with the actual existing DxfHex header in strict C++14. The identical baseline projection fails on std::from_chars.",
+    "compileCommand": "c++ -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Irepo/src compare-1005.cpp -o cxx14-1005",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "caseCount": 80112,
+    "coverage": "6,674 tokens and two invalid carrier states, four resolver modes and three backend write outcomes. Tests include every byte in different token positions, up to 36-byte mixed deterministic strings, 32/64-bit maxima and overflow, long zero prefixes, signs, whitespace, trailing junk, embedded NUL, a resolver throw, backend refusal and backend throw.",
+    "result": "Both C++17 projections and the strict C++14 candidate emit byte-identical logs for operation results, resolver/remap calls and arguments, backend attempts and bytes, and exception paths.",
+    "extractorSha256": "9ae3a1048bd50a3ab763bf6bebadba7f32278842a45a86453420205b9bc9f7a7",
+    "harnessSha256": "c97689d86688eee9c20f4f2e5f7578df7dfa8b7845df09abe5e00d53a0e3b6f2",
+    "identicalLogSha256": "e0aee1acf8eee18905f91676c0153b883ac58b1c4b49d39d82e6630adba29eb6",
+    "oldCxx14RejectionSha256": "18a6d6f69e4de5bf04f4d38d9d715bbcf57b1b06e7cb5b91adb394fe96b1f8e2"
+  },
+  "productionCallers": {
+    "method": "Rebuild only the exact original libdxfrw.cpp object and link it with the same unchanged objects as candidate, then compile the same harness against both private DXF writer entry points. DYLD_PRINT_LIBRARIES confirms the two separate shared libraries. The internal direct probe uses the same private-header test access technique as tests/wave1_tests.cpp. The full-file controls use only public writer/reader calls.",
+    "directCount": 304,
+    "directChecks": "Both writeExtData overloads, ASCII and Binary, valid, invalid, overflowing and zero tokens, a wrong variant type, ordinary remap, resolver success/zero/throw. Compare captured resolver arguments, XDATA APPID registration, write error state, and exact emitted output bytes including following group.",
+    "stagedWriteCells": 4,
+    "stagedChecks": "With ASCII and Binary encodings, ordinary malformed token and throwing resolver each cause the full write to fail and preserve the seeded destination bytes. Corrected retry uses the same writer and fresh readback sees exactly the canonical 2A handle plus following XDATA string.",
+    "nativeHarnessSha256": "b85a76f69b6165f6eef46b45c7aaf33846fdb3c15aa02484b4dbfe218bd07273",
+    "identicalNativeLogSha256": "9760903f0ec40a44b4bf44e9ef61deb7eb79920932fdea588899a48ff5531000"
+  },
+  "focusedCtest": {
+    "configuration": "macOS ARM64 shared Ninja CMake Release at -O0 -DNDEBUG with repository warnings as errors and qualification disabled.",
+    "command": "ctest --test-dir build --output-on-failure -j 6 -R <selector>",
+    "selector": "^libdxfrw_(wave1|entity_reference_remapping|blockrecord_insert_reference_remapping|block_reference_remapping|xrecord_xdata_channels|legacy_mtext_xdata_identity|classic_vertex_xdata|mline_style_xdata|mline_ltype_appid_xdata|dxf_xdata_string_owner_budget|resolved_write_reference_setter_bounds|table_ac1018_whole_file_roundtrip|table_content_dwg_object_roundtrip|xdata_int16_exact_numeric|xdata_int16_compat_allocation)$",
+    "baseline": {
+      "pass": 13,
+      "fail": 2,
+      "logSha256": "fde8d3bbdbc7a225f22abb028fed4c7afffb968998264bd00bbbca69099dda02"
+    },
+    "candidate": {
+      "pass": 13,
+      "fail": 2,
+      "logSha256": "bf5f69fa3fff130f501695cd62953c3bcbf7bf11d79d3845e2cbe8cd6c20763d"
+    },
+    "preexistingFailures": [
+      "libdxfrw_mline_ltype_appid_xdata",
+      "libdxfrw_mline_style_xdata"
+    ],
+    "identicalFailureText": [
+      "DXF export preflight failed: MLINE LTYPE table-row identity",
+      "DXF export failed: emit-failure: DXF output generation failed during BLOCK_RECORD table",
+      "DXF export stopped during: DXF serialization and staged-output proof"
+    ],
+    "disposition": "These two failures already reproduce on exact unmodified 24a67814e. MLINE graph/fixture remediation is separate from the typed 1005 conversion."
+  },
+  "sameBuildSymbolEvidence": {
+    "method": "Compare sorted nm -gU defined global symbol names between the independently linked exact baseline and candidate shared libraries.",
+    "identicalSymbolCount": 10559,
+    "symbolListSha256": "82fd3cb88421a80e0180ab8814975eaea5fd0117e3f62c4649258d84c359b911"
+  },
+  "limits": [
+    "Full library and installed consumer C++14 compatibility remain open. Other std::from_chars/to_chars calls in libdxfrw.cpp remain.",
+    "This patch preserves field writing and rollback. It does not establish graph closure, rendering or native producer support."
+  ]
+}

@@ -8714,7 +8714,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   const auto recordSoftOwnedControlMemberRoles = [&](const objHandle &source,
                                                      const DwgTableDescriptor &descriptor,
                                                      const DRW_ObjControl &control) {
-    // ODA §§20.4.53, 20.4.59 and 20.4.61.
+    // ODA §§20.4.53, 20.4.59, 20.4.61 and 20.4.65.
     // Preserve the tolerant table callback and report the first unmatched
     // role so strict output cannot infer ownership from a decoded ID alone.
     for (std::size_t index = 0; index < control.orderedHandleSlots.size(); ++index) {
@@ -8981,32 +8981,57 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
-    const bool layer = version == DRW::AC1024
-        && descriptor.recordType == DRW::DwgLayerObjectType;
-    const bool view = descriptor.recordType == DRW::DwgViewObjectType;
-    const bool ucs = descriptor.recordType == DRW::DwgUcsObjectType;
-    if (layer || ((version == DRW::AC1021 || version == DRW::AC1024)
-                  && (view || ucs))) {
-      // ODA §§20.1, 20.4.54, 20.4.60 and 20.4.62 place the control
+    const char *backlinkSection = nullptr;
+    std::uint32_t expectedControl = DRW::NoHandle;
+    bool resolveRelativeBacklink = false;
+    if (version == DRW::AC1021 || version == DRW::AC1024) {
+      switch (descriptor.recordType) {
+      case DRW::DwgLayerObjectType:
+        if (version == DRW::AC1024) {
+          backlinkSection = "LAYER";
+          expectedControl = hdr.layerCtrl;
+          resolveRelativeBacklink = true;
+        }
+        break;
+      case DRW::DwgAppIdObjectType:
+        if (version == DRW::AC1024) {
+          backlinkSection = "APPID";
+          expectedControl = hdr.appidCtrl;
+          resolveRelativeBacklink = true;
+        }
+        break;
+      case DRW::DwgViewObjectType:
+        backlinkSection = "VIEW";
+        expectedControl = hdr.viewCtrl;
+        break;
+      case DRW::DwgUcsObjectType:
+        backlinkSection = "UCS";
+        expectedControl = hdr.ucsCtrl;
+        break;
+      default:
+        break;
+      }
+    }
+    if (backlinkSection != nullptr) {
+      // ODA §§20.1, 20.4.54, 20.4.60, 20.4.62 and 20.4.66 place the control
       // backlink first in the handle stream. The typed table record
       // retains only the low word, so check the full resolved identity.
-      const auto expectedControl = layer ? hdr.layerCtrl : view ? hdr.viewCtrl : hdr.ucsCtrl;
-      const auto *section = layer ? "LAYER" : view ? "VIEW" : "UCS";
       const auto handleStart = version == DRW::AC1021
           ? typeBuffer.getRawLong32() : frame.objectDataBitSize();
       if (!typeBuffer.isGood() || !typeBuffer.setPosition(handleStart >> 3u))
         return false;
       typeBuffer.setBitPos(static_cast<std::uint8_t>(handleStart & 7u));
       dwgHandle backlink;
-      // LAYER supports relative soft pointers, like its typed parser.
-      if (!readDwgHandleChecked(typeBuffer, object.handle, layer, backlink))
+      // Match the relative-handle policy of the typed record parser.
+      if (!readDwgHandleChecked(typeBuffer, object.handle,
+                                resolveRelativeBacklink, backlink))
         return false;
       if (backlink.ref64 != expectedControl) {
         recordIntegrityDiagnostic(
             DwgIntegritySeverity::Error, offsetSpace,
             DwgIntegrityPhase::SectionParser,
             DwgIntegrityCheckKind::TableControlOwnerReference, secEnum::OBJECTS,
-            -1, section, 0u, false, object.loc, true,
+            -1, backlinkSection, 0u, false, object.loc, true,
             object.handle, true, expectedControl, backlink.ref64, true);
       }
     }
@@ -9742,6 +9767,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     DRW_DBG("\n");
     DRW_ObjControl appIdControl;
     ret2 = parseControl(oc, kAppIdTable, appIdControl);
+    if (ret2 && version == DRW::AC1024)
+      recordSoftOwnedControlMemberRoles(oc, kAppIdTable, appIdControl);
     if (ret2 && appIdControl.historicalAppIdControlRead
         && appIdControl.unclaimedObjectDataBits != 0u) {
       recordIntegrityDiagnostic(
