@@ -615,6 +615,14 @@
       "mode": "100644",
       "path": "src/intern/dwghatchboundary.h",
       "sha256": "d7855c97177c1eec524779e052b5429a7a8f6ae6ddd88bdcea33f9b454585f86"
+    },
+    {
+      "blob": "356ca50774ed8a607f161248ca31dcd6933cf56e",
+      "evidence": "docs/research/p0-c0-iso8859-4-source-review-2026-12-01.json",
+      "family": "ISO-8859-4 exact-input conversion table",
+      "mode": "100644",
+      "path": "src/intern/drw_cptable_iso8859_4.h",
+      "sha256": "f766bf321345437b4a1cf0e673fe8c421585656392809bf230f2b424637629bc"
     }
   ]
 }
