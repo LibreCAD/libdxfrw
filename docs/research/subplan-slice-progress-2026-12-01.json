@@ -519,6 +519,21 @@
         "readinessReason": "Completed the selected conservative POINT explicit-alpha downsave refusal, including alpha endpoints and legacy sentinel, direct/derived and adapter ASCII/Binary destination preservation and immediate corrected retries, plus default/ByBlock and modern controls. Other types, ByBlock semantics and native gates remain open."
       },
       {
+        "id": "C0.4.pre2007-3dface-shadow-refusal",
+        "parent": "C0.4",
+        "deliverable": "Conservatively refuse nonzero 3DFACE shadow mode before AC1021",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "At exact source-equivalent head 53db48c06d41500e281435426a20fcf9b000c8e2 (no src/ or dwg2dxf/ changes through 88a27d703), generated AC1021 3DFACE source SHA-256 5b699ee67e82b89a9303b8431ad89b33a93953ed4e127ad7fc5b9cf638a47478 has group 284=3. Exact-source CLI -v2004 succeeds in ASCII/Binary but omits group 284; -v2007 retains it and four corners, independently inspected with ezdxf 1.4.5. The Autodesk AutoCAD 2007 DXF Reference documents group 284 shadow modes 0 through 3: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_dxf_2007.pdf. It states no default for that group; no claim about missing versus explicit zero is inferred. This generated-source carrier observation is not native rendering evidence or proof all earlier format uses are invalid.",
+        "acceptance": "Conservatively refuse nonzero shadow modes 1, 2 and 3 for 3DFACE-compatible tag/runtime type on pre-AC1021 DXF output. Cover each mode via direct/base/derived writer and live adapter, ASCII/Binary failure with sentinel preservation and immediate corrected same-writer/same-adapter retry; ensure modeled default zero retains existing behavior, and AC1021 output independently retains each nonzero mode and selected XYZ vertices. Record exact source, binary, tests and independent readback in a durable evidence receipt. Preserve existing behavior for other types and explicitly leave mode-zero presence, native rendering, producer qualification and general earlier-format semantics open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: conservative nonzero 3DFACE shadow-mode downsave refusal. Retire no unrelated child; other types, zero presence and all parent gates remain open.",
+        "supersededBy": [],
+        "readinessReason": "Generated exact-source 3DFACE shadow carrier loss and AC1021 preservation were independently observed in both encodings; 2007 primary reference and focused controls are identified."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6656,6 +6671,22 @@
       ],
       "oldSourceSha256": "457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d",
       "newSourceSha256": "0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224"
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered conservative 3DFACE shadow carrier-loss refusal without retiring other children or awarding implementation credit.",
+      "addedIds": [
+        "C0.4.pre2007-3dface-shadow-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 236,
+      "newActiveTotal": 237,
+      "oldCompletedTotal": 44,
+      "newCompletedTotal": 44,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_dxf_2007.pdf"
+      ]
     }
   ],
   "parentScopes": {
