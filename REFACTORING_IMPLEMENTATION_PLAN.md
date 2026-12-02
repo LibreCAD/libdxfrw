@@ -9,7 +9,7 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 **Readiness: conditional — 0 ready, 31 conditional.** The two selected source-bound inventories are rebound; residual extractions remain conditional. Pin the next source/profile and its controls before selecting a move; public API changes also need a shipped ABI baseline.
 
-The selected staged/raster cursor and AC1032 UNDERLAY/planned IMAGE inventories are rebound after the POLYLINE change; both named control sets passed. [Cursor rebind](docs/research/r24-staged-raster-polyline-rebind-2026-12-02.json) · [Lifecycle rebind](docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json). Independent IMAGE/native, 1005 identity, extraction and migration gates remain open. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `e82f13c7a` through `71175c986` contains 2 source-touching commits across 45 minutes 34 seconds; it is an integration observation, not a per-plan rate or forecast.
+The selected staged/raster cursor and AC1032 UNDERLAY/planned IMAGE inventories are rebound after the POLYLINE change; both named control sets passed. [Cursor rebind](docs/research/r24-staged-raster-polyline-rebind-2026-12-02.json) · [Lifecycle rebind](docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json). Independent IMAGE/native, 1005 identity, extraction and migration gates remain open. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `2cc0d3f82` through `af70f20cd` contains 2 source-touching commits across 45 minutes 6 seconds; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 
