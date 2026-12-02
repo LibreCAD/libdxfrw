@@ -1436,6 +1436,7 @@ tools/research/cxx14_abi_probe/run_macos.sh
 tools/research/cxx14_abi_probe/standard_view.cpp
 tools/research/cxx14_abi_probe/view_symbol.cpp
 tools/research/cxx14_current_provider_surface_inventory.py
+tools/research/cxx14_legacy_local_provider_inventory.py
 tools/research/decode_ac1024_appid_frames.py
 tools/research/decode_dxf_sat1.py
 tools/research/dwg_ac1024_object_section_probe.cpp
@@ -1507,6 +1508,7 @@ tools/research/legacy_text_appearance_sentinel_probe.cpp
 tools/research/legacy_text_appearance_subtype_probe.cpp
 tools/research/legacy_text_appearance_value_probe.cpp
 tools/research/librecad3-point-layer-merge-2026-11-27.patch
+tools/research/librecad_bundled_consumer_inventory.py
 tools/research/make_legacy_layout_projection_diagnostic.py
 tools/research/mutate_ac1024_header_suffix_traced.py
 tools/research/mutate_ac1024_ltype_control_slots.py

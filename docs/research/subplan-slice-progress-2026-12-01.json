@@ -202,17 +202,17 @@
         "dependsOn": "Select one LibreCAD candidate tree and record HEAD, index and worktree state (or a clean commit), the bundled libdxfrw tree/source manifest, and the exact build directory and CMake cache. Do not infer the provider from repository naming or a historical migration lock.",
         "acceptance": "Record the exact consumer and bundled-provider trees, build target, compiler/version, language mode, compile definitions, static/shared link mode and resolved source/library paths. Inventory every included installed/public header, DRW data type/member accessed, DRW_Interface callback implemented or called, virtual/subclass use, ownership/lifetime assumption and DXF/DWG operation touched by the selected LibreCAD filter. Include focused imports/exports only as workflow evidence; source mapping alone does not prove runtime compatibility. Preserve dirty-tree diffs by hashing index and worktree changes. Keep ABI, native rendering and broad operation coverage open.",
         "evidence": [
-          "metadata/libdxfrw-target-lock.json",
-          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+          "docs/research/p0-cxx14-librecad-bundled-consumer-contract-2026-12-02.json",
+          "tools/research/librecad_bundled_consumer_inventory.py",
           "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json",
           "docs/research/p8-consumer-hatch-deassociation-dual-provider-2026-12-02.json"
         ],
-        "scopePolicy": "One pinned LibreCAD tree linked to its exact bundled source/provider build. Another source revision, build mode or materially different provider configuration is separate or remains in the residual.",
-        "readinessReason": "The local LibreCAD source and its in-tree provider are inspectable; the source/API inventory can proceed without a shipped-ABI decision.",
+        "scopePolicy": "One pinned LibreCAD tree linked to its exact bundled source/provider build. This completion covers source and configuration mapping only; another source revision, build mode or materially different provider configuration is separate or remains in the residual.",
+        "readinessReason": "Closed for one pinned, dirty LibreCAD source tree and its configured in-tree provider. The source/API/build inventory is reproducible; runtime and ABI evidence remains explicitly outside this child.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
-        "status": "open",
+        "status": "complete",
         "completionCommit": null,
         "supersededBy": []
       },
