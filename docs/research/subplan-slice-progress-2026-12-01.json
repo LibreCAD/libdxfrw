@@ -2688,12 +2688,45 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-D source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory AC1024 TABLECONTENT reader and output owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "P5-D.1.s01.ac1024-inline-generated",
+          "P5-D.1.s01.remaining"
+        ],
+        "readinessReason": "Split generated AC1024 inline reader/output ownership from the remaining standalone and physical-producer profiles."
+      },
+      {
+        "id": "P5-D.1.s01.ac1024-inline-generated",
+        "parent": "P5-D.1",
+        "deliverable": "Inventory the generated AC1024 inline TABLECONTENT reader, publication and DXF output owners",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Pinned current AC1024 TABLE reader/dispatcher, adapter and DXF writer plus generated inline field-order and reference-role controls.",
+        "acceptance": "Pin exact source and generated test blobs; trace the generated AC1024 inline TABLECONTENT reader, publication and DXF output owners, compare the field/state boundaries and writer gates, and rerun the named generated field-order/reference-role control. Distinguish source inspection from actual whole-file, producer and consumer output, identify any incompatible writer preconditions, and retain the parent native [3,2] attribute, graph and output gates.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Current owners and a generated bounded AC1024 inline control are available; physical producer and native output remain separate."
+      },
+      {
+        "id": "P5-D.1.s01.remaining",
+        "parent": "P5-D.1",
+        "deliverable": "Inventory remaining standalone TABLECONTENT and physical producer/output owner profiles",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Pinned candidate and the named P5-D source and code owners; no implementation gate is implied.",
+        "acceptance": "Required outcome: Inventory AC1024 TABLECONTENT reader and output owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "Select source/producer profiles and their exact owners before closure; native [3,2] state is not established by generated inline controls."
       },
       {
         "id": "P5-D.1.s02",
@@ -8691,6 +8724,23 @@
       "newActiveTotal": 101,
       "oldCompletedTotal": 7,
       "newCompletedTotal": 7,
+      "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate generated AC1024 inline TABLECONTENT owner inventory from remaining standalone and producer/native profiles without changing parent acceptance or completion credit.",
+      "retiredIds": [
+        "P5-D.1.s01"
+      ],
+      "replacementIds": [
+        "P5-D.1.s01.ac1024-inline-generated",
+        "P5-D.1.s01.remaining"
+      ],
+      "oldActiveTotal": 257,
+      "newActiveTotal": 258,
+      "oldCompletedTotal": 63,
+      "newCompletedTotal": 63,
       "evidence": []
     }
   ],
