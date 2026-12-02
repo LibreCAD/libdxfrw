@@ -301,12 +301,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Build the complete production library, installed headers and a minimal adapter under the chosen C++14 contract. Use the pinned source, owner and controls in parentScopes[C0.2.remaining-after-dwg-value-callback]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Build the complete production library, installed headers and a minimal adapter under the chosen C++14 contract. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "scopePolicy": "Split the public nodiscard language-mode prerequisite from the remaining complete C++14 library and adapter work; preserve all original gates.",
+        "supersededBy": [
+          "C0.2.remaining-after-dwg-value-callback.s11.installed-nodiscard-cxx14",
+          "C0.2.remaining-after-dwg-value-callback.s11.remaining"
+        ],
         "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s11.installed-nodiscard-cxx14",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Make installed-header nodiscard annotations valid under strict C++14 while preserving C++17 diagnostics",
+        "stage": "implementation",
+        "status": "open",
+        "readiness": "ready",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "Candidate efa96282eb577e60c0cca69b534d77d1ad1e467d, the recorded strict C++14 installed adapter and C++14/ABI migration evidence; seven installed headers contain 373 nodiscard occurrences. Public optional, string_view, filesystem, inline variables and ABI strategy are separate unresolved blockers.",
+        "acceptance": "Replace only installed-header nodiscard spellings with one project-prefixed language-aware annotation that preserves nodiscard diagnostics in C++17 and later, including MSVC language-mode reporting, and expands to valid C++14 syntax without changing declarations, types, layouts or function signatures. Compile exact annotation controls under strict C++14 and C++17 with available Clang and GCC, checking warning presence in C++17 and absence of C++17-attribute diagnostics in C++14; compare the actual installed adapter diagnostic counts before and after. Run applicable installed-consumer, public-header and library tests; compare pre/post shared exported symbols and representative layouts, document toolchain/platform limits and audit exact-source-bound inventories. Update source qualification digest and record reproducible evidence. No claim that public headers, complete library, existing binary adapters, C++14 production or ABI compatibility are complete; preserve all parent requirements.",
+        "scopePolicy": "Only public-header nodiscard syntax; retain all public C++17 types, linkage decisions, remaining syntax, build requirements and C0.2 parent gates.",
+        "readinessReason": "Exact installed header sites, prior diagnostic baseline and local C++14/C++17 compilers are available; implement and test without changing public signatures."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s11.remaining",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Build the complete production library, installed headers and a minimal adapter under the chosen C++14 contract",
+        "stage": "implementation",
+        "status": "open",
+        "readiness": "conditional",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "For this exact outcome: Build the complete production library, installed headers and a minimal adapter under the chosen C++14 contract. Use the pinned source, owner and controls in parentScopes[C0.2.remaining-after-dwg-value-callback]; record a specific missing input or witness as a blocker.",
+        "acceptance": "Required outcome: Build the complete production library, installed headers and a minimal adapter under the chosen C++14 contract. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
+        "scopePolicy": "Preserve all complete-library, installed-header, real-adapter and ABI gates after separating annotation syntax.",
+        "readinessReason": "The full C++14/API and ABI strategy, remaining language dependencies and real adapter builds remain unresolved."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s12",
@@ -8272,6 +8305,25 @@
       "newCompletedTotal": 2,
       "evidence": [
         "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate language-compatible installed-header nodiscard annotations from the complete C++14 production and ABI work without completion credit.",
+      "retiredIds": [
+        "C0.2.remaining-after-dwg-value-callback.s11"
+      ],
+      "replacementIds": [
+        "C0.2.remaining-after-dwg-value-callback.s11.installed-nodiscard-cxx14",
+        "C0.2.remaining-after-dwg-value-callback.s11.remaining"
+      ],
+      "oldActiveTotal": 251,
+      "newActiveTotal": 252,
+      "oldCompletedTotal": 61,
+      "newCompletedTotal": 61,
+      "evidence": [
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
       ]
     }
   ],
