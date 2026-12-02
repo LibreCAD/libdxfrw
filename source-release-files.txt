@@ -1568,6 +1568,9 @@ tools/research/p6_ac1032_tablecontent_byte_span.py
 tools/research/p6_ac1032_tablecontent_graph_capture.cpp
 tools/research/p6a_imagedef_witness.cs
 tools/research/p6a_imagedef_witness.csproj
+tools/research/p6c_2025_identity/README.md
+tools/research/p6c_2025_identity/probe.cpp
+tools/research/p6c_2025_identity/verify.py
 tools/research/p8d_ac1024_ltype_control_wire_walk.py
 tools/research/p8d_xdata_scale_witness.cs
 tools/research/p8d_xdata_scale_witness.csproj
