@@ -502,6 +502,21 @@
         "readinessReason": "Completed selected pre-2004 CIRCLE truecolor loss refusal, including explicit black, direct/derived and adapter ASCII/Binary refusal, destination preservation and corrected retry, plus ACI-only and AC1018+ controls; other entities, format and native gates remain open."
       },
       {
+        "id": "C0.4.pre2004-point-explicit-alpha-refusal",
+        "parent": "C0.4",
+        "deliverable": "Conservatively refuse POINT explicit alpha on DXF output before AC1018",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "At exact head d974848f3ce4483ad4f3b804adef855952749839, a generated AC1024 POINT at (1,2,3), group 440=33554560 (0x02000080), SHA-256 2e64f12697f5fbbc747cf3ee2e8aebbce317c16da6ac83e40b96e594ced89bc4, succeeds through dwg2dxf -v2000 in ASCII and Binary but loses group 440. Independent ezdxf 1.4.5 reads 49.8% transparency in the input and 0% in the output; -v2010 preserves the explicit group and point. Generated explicit fully opaque and ByBlock carriers also disappear in older outputs, while default absent group stays absent; do not infer rendered ByBlock behavior. Autodesk defines group 440 transparency: https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm. The pre-AC1018 refusal is a conservative fidelity policy, not a claim that all earlier format uses are invalid. No native rendering or source-producer qualification is implied.",
+        "acceptance": "For POINT-compatible tag/runtime type, conservatively refuse explicit alpha targeting versions before AC1018, covering decoded explicit alpha bytes 0, 128, 255 and legacy -1 sentinel. Preserve existing default/ByLayer and ByBlock behavior and all other entity types. Verify direct and compatible base/derived dispatch plus live adapter, ASCII/Binary failure with destination sentinel and immediate corrected same-writer/same-adapter retry; verify modern AC1024 retains explicit alpha independently with point geometry, and default/ByBlock controls retain existing behavior. Record exact generated source, hashes, commands and controls in a durable evidence receipt. Keep other entity types, ByBlock semantics, native rendering, producer and wider format gates open; do not imply universal pre-2004 format invalidity.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: explicit-alpha POINT conservative refusal and specified controls. Preserve unrelated children, default/ByBlock paths and all parent exit gates.",
+        "supersededBy": [],
+        "readinessReason": "Exact-head generated POINT downsave loss and modern preservation reproduced in both encodings, with reference semantics and focused controls identified."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6601,6 +6616,22 @@
       ],
       "oldSourceSha256": "73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62",
       "newSourceSha256": "457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d"
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered POINT explicit-alpha downsave refusal without retiring other children or awarding implementation credit.",
+      "addedIds": [
+        "C0.4.pre2004-point-explicit-alpha-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 235,
+      "newActiveTotal": 236,
+      "oldCompletedTotal": 43,
+      "newCompletedTotal": 43,
+      "evidence": [
+        "https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm"
+      ]
     }
   ],
   "parentScopes": {
