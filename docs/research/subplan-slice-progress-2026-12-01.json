@@ -4947,13 +4947,15 @@
         "acceptance": "Run the generated-graphic closed bulge test on both pinned bundled and current installed shared codec providers: reverse and reflection, closure toggle, AC1021 save and same-filter reopen. Independently reopen both resulting DXF outputs with a pinned ezdxf peer and compare selected geometry, bulge and audit results. Pin codec/consumer source, binaries, provider, platform, output hashes and commands; preserve old callbacks, static, broader input, release integration and all native/profile parent gates. No general native file-input or cross-platform claim.",
         "status": "complete",
         "evidence": [
+          "docs/research/p8-consumer-closed-bulge-table-appdata-fresh-headers-2026-12-02.json",
+          "docs/research/p0-table-appdata-committed-source-bindings-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Rechecked the current shared provider against the pinned older-header consumer; no general ABI or fresh-header claim."
+        "readinessReason": "Fresh consumer built against the current shared provider and headers passed the selected workflow and peer readback; broader ABI and native gates remain open."
       },
       {
         "id": "C5.2.s02.remaining",
@@ -5853,6 +5855,8 @@
         "readiness": "ready",
         "status": "complete",
         "evidence": [
+          "docs/research/p8d5-freecad-architectural-line-table-appdata-rerun-2026-12-02.json",
+          "docs/research/p0-table-appdata-committed-source-bindings-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json"
@@ -5862,7 +5866,7 @@
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, producer provenance unknown; pinned FreeCAD 477a704 incremental patched Import module, exact installed current converter, ezdxf and LibreDWG source observations, isolated preferences and reconstructed PySide6/Draft resources. Exploratory current-source conversion and headless import have run; their assertions and source-bound evidence remain to be completed.",
         "acceptance": "Pin exact codec and FreeCAD sources, binaries, loaded module and converter identities, isolated material/model resources, compatibility alias, settings, source and output hashes, platform and commands. Verify a six-byte truncated AC1024 input refuses conversion without importer handoff, followed by the corrected real-source open in the same FreeCAD process. Independently decode source model-space LINE endpoints and verify all 22 imported line endpoint pairs after FreeCAD reports inches-to-mm scaling of 25.4; select one uniquely identified line, move it +25.4 mm in X, save FCStd and freshly reopen it, then verify its changed endpoints and the remaining 21 lines. Record all reported unsupported features and settings, including two VIEWPORTs and disabled text/dimension import. Distinguish source probe and peer results from application readback; no general native GUI/rendering, dimension or INSERT fidelity, DXF edit/export, insert mode, independent producer provenance or broader platform claim. Preserve all original parent and residual gates.",
         "scopePolicy": "One local AC1024 source, one headless Draft open and selected LINE edit/FCStd reopen on the pinned macOS incremental build; all other modes, entities, consumers and parent gates remain open.",
-        "readinessReason": "Workflow assertions and selected peer checks passed against the exact candidate manifest; the FreeCAD wrapper exit status was not captured."
+        "readinessReason": "Fresh same-manifest FreeCAD workflow and independent LINE comparison passed with process exit zero; native and broader gates remain open."
       },
       {
         "id": "P8-D5.fast.s01.remaining",
@@ -5952,6 +5956,7 @@
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-table-appdata-committed-source-bindings-2026-12-02.json",
           "docs/research/p8d6-helix-table-appdata-manifest-rebind-2026-12-02.json",
           "docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json",
           "docs/research/p8d6-helix-architectural-layer-rebind-2026-12-02.json",

@@ -1,0 +1,192 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "C5.2.s02.ac1021-closed-bulge-dual-provider",
+  "status": "CURRENT_SHARED_PROVIDER_FRESH_HEADER_CONSUMER_PASS",
+  "scope": "One generated in-memory three-vertex closed-bulge LibreCAD graphic: reverse, reflect, closure toggle, AC1021 ASCII save and same-filter reopen. The pinned bundled and current installed shared providers are checked independently by ezdxf.",
+  "priorBoundedRuntimeReceipt": "docs/research/p8-consumer-closed-bulge-table-appdata-rebind-2026-12-02.json",
+  "commit": "85e23d26321f1100e7fc8a062684842c1d6f036a",
+  "sourceBinding": "docs/research/p0-table-appdata-committed-source-bindings-2026-12-02.json",
+  "codecBuildInputManifestSha256": "51dd5a9290954c025098f9ef2100c2489a3f18ec4a32f993018a4fbf7f8553bb",
+  "codecBuildInputManifestFileCount": 270,
+  "consumerSource": {
+    "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "tree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "archiveVerification": {
+      "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+      "regularFiles": 6055,
+      "symlinks": 0,
+      "mismatches": [],
+      "extraFiles": []
+    },
+    "archiveVerificationSha256": "38386fc64767d07cac49576c35d0da6f8a17dfbcd7ed4b18c08511ee1de8b230"
+  },
+  "freshSystemBuild": {
+    "configure": "cmake -S /private/tmp/librecad-pr106-provider.8fVF3w/lc-src -B /private/tmp/libdxfrw-consumer-table-appdata/lc-system-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_PREFIX_PATH=\"/private/tmp/libdxfrw-consumer-table-appdata/install;/opt/homebrew/opt/qt\" -DLIBRECAD_USE_SYSTEM_LIBDXFRW=ON -DLIBRECAD_BUILD_SYSTEM_CODEC_TESTS=ON -DBUILD_TESTS=OFF -DLIBRECAD_REGISTER_FORMAT_TESTS=OFF -DLIBRECAD_REGISTER_FULL_TESTS=OFF -DLIBRECAD_REGISTER_INTEGRATION_TESTS=OFF -DLIBRECAD_REGISTER_SYSTEM_GUI_TESTS=OFF -DLIBRECAD_REGISTER_TEXT_FOUNDATION_TESTS=OFF",
+    "build": "cmake --build /private/tmp/libdxfrw-consumer-table-appdata/lc-system-build --target librecad_system_codec_tests -j 4",
+    "configureLogSha256": "cde94bb44b685e2302415882dc0917dd34188788cd4197bf40d18e6cc5190302",
+    "buildLogSha256": "152d93f06ddf46f5b7a114114cb0e7ef2239ad3e589fc839f0aeb9fd20f92218",
+    "binarySha256": "9cf4bec06b752d68e4bce87363cdd6dfae24629c7d17791f8b492c2d55688df9",
+    "installedProviderSha256": "9e3cfd8929e63264e809b64c91e68935fbd27d0d17bc34074b4032404d69a6c7",
+    "installedProvider": "/private/tmp/libdxfrw-consumer-table-appdata/install/lib/libdxfrw.3.0.0.dylib",
+    "environment": "macOS 27.2.1 (26B131), arm64, Apple Clang 21, Qt 6.12.0, QT_QPA_PLATFORM=offscreen",
+    "loader": "DYLD_LIBRARY_PATH and DYLD_PRINT_LIBRARIES select and show the candidate installed provider; path captured in test log.",
+    "test": "Closed polylines retain their closing segment across edits and reopening",
+    "result": "PASS 37 assertions in 1 test case",
+    "logSha256": "95e5bf110ceb4bc4cbf1df87d229d9ac33ba1e10ec8075927f37e893540f7122"
+  },
+  "bundledControl": {
+    "binary": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests",
+    "binarySha256": "078a7a620bc6b6904c59001853ada328d506fa97f00b8da8ccc728e1ecd012d0",
+    "result": "PASS 37 assertions in 1 test case",
+    "logSha256": "48d77fd013616c63ed03742304f3faf4bde791eac3d8a364a024d715acb5ce30"
+  },
+  "peer": {
+    "version": "ezdxf 1.4.5",
+    "verifier": "tools/research/check_librecad_closed_bulge_peer.py",
+    "verifierSha256": "5fd15dea8f80f05b93f8bc00d511b118369ba09a68200c5002444355f4ab4889",
+    "result": "PASS all four outputs, geometry/bulges/sidecars/audit, peer-saved changed-bulge negatives and unchanged original retry",
+    "reportSha256": "865c5321d2403b6d370acaf97d96907bd74d461e813df1ac00f0e4694fb98711",
+    "report": {
+      "peer": "ezdxf 1.4.5",
+      "files": [
+        {
+          "path": "/private/tmp/libdxfrw-consumer-table-appdata/bundled-output/polyline-0.dxf",
+          "sha256": "ac7625ca49319aa4c83f3f18e799de73b1f52fbc673b96e249422b0c9a9d3ddf",
+          "points": [
+            [
+              -3.533529031532244e-15,
+              -8.233463626301687e-16,
+              0.2500000000000001
+            ],
+            [
+              10.0,
+              5.0,
+              0.0
+            ],
+            [
+              5.0,
+              -7.216449660063519e-16,
+              -0.5000000000000001
+            ]
+          ],
+          "peerAuditErrors": 0,
+          "peerAuditFixes": 0,
+          "negative": {
+            "path": "/private/tmp/libdxfrw-consumer-table-appdata/negative-bundled-output-0.dxf",
+            "sha256": "08dcc9737156f866d6c4e2b37efa5153bae74e7ea455caa7e95bd5e219353388",
+            "changed": "decoded closing bulge, peer-saved physical file",
+            "rejectedFor": "vertex/bulge",
+            "freshOriginalRetry": "PASS"
+          }
+        },
+        {
+          "path": "/private/tmp/libdxfrw-consumer-table-appdata/bundled-output/polyline-1.dxf",
+          "sha256": "026e38ee1d1a10f17dc3cb47bf13858e18b5c57325fe8de7b8b89010a17f1e0f",
+          "points": [
+            [
+              4.440892098500626e-16,
+              8.881784197001252e-16,
+              -0.5000000000000001
+            ],
+            [
+              -5.0,
+              0.0,
+              0.0
+            ],
+            [
+              -10.00000000000001,
+              5.000000000000008,
+              0.2500000000000003
+            ]
+          ],
+          "peerAuditErrors": 0,
+          "peerAuditFixes": 0,
+          "negative": {
+            "path": "/private/tmp/libdxfrw-consumer-table-appdata/negative-bundled-output-1.dxf",
+            "sha256": "80ee3cf5d922e6148aee3d244cb18503c62cb4fcfcf449d60d7164dc23a4c62f",
+            "changed": "decoded closing bulge, peer-saved physical file",
+            "rejectedFor": "vertex/bulge",
+            "freshOriginalRetry": "PASS"
+          }
+        },
+        {
+          "path": "/private/tmp/libdxfrw-consumer-table-appdata/system-fresh-output/polyline-0.dxf",
+          "sha256": "de8425dc5ece7b8c43519d2494ec295480ad5e01bfda741f2ee5d1fa34bcc793",
+          "points": [
+            [
+              -3.5335290315322442e-15,
+              -8.233463626301687e-16,
+              0.2500000000000001
+            ],
+            [
+              10.0,
+              5.0,
+              0.0
+            ],
+            [
+              5.0,
+              -7.216449660063519e-16,
+              -0.5000000000000001
+            ]
+          ],
+          "peerAuditErrors": 0,
+          "peerAuditFixes": 0,
+          "negative": {
+            "path": "/private/tmp/libdxfrw-consumer-table-appdata/negative-system-fresh-output-0.dxf",
+            "sha256": "7ed13389f3aef6850b2cc9ea20d98fd04b98ba7cf9bdef542f6a2f781dd110b4",
+            "changed": "decoded closing bulge, peer-saved physical file",
+            "rejectedFor": "vertex/bulge",
+            "freshOriginalRetry": "PASS"
+          }
+        },
+        {
+          "path": "/private/tmp/libdxfrw-consumer-table-appdata/system-fresh-output/polyline-1.dxf",
+          "sha256": "5521c8b9403523ff8d6b77802db2c8df4451475c377977a3140612a9016ca8da",
+          "points": [
+            [
+              4.440892098500626e-16,
+              8.881784197001252e-16,
+              -0.5000000000000001
+            ],
+            [
+              -5.0,
+              0.0,
+              0.0
+            ],
+            [
+              -10.000000000000005,
+              5.000000000000008,
+              0.2500000000000003
+            ]
+          ],
+          "peerAuditErrors": 0,
+          "peerAuditFixes": 0,
+          "negative": {
+            "path": "/private/tmp/libdxfrw-consumer-table-appdata/negative-system-fresh-output-1.dxf",
+            "sha256": "8c6f7527ea43985a54b79f8bbf8a7fd0f204913170e19fa297ee4715cf45b151",
+            "changed": "decoded closing bulge, peer-saved physical file",
+            "rejectedFor": "vertex/bulge",
+            "freshOriginalRetry": "PASS"
+          }
+        }
+      ],
+      "limits": [
+        "consumer creates geometry in memory before editing; no input DXF import is asserted",
+        "negative is a peer-saved output after decoded edit, not a producer input or consumer refusal test",
+        "generated AC1021 ASCII DXF, headless; no native rendering or GUI claim"
+      ]
+    }
+  },
+  "commands": {
+    "system": "QT_QPA_PLATFORM=offscreen DYLD_LIBRARY_PATH=INSTALL/lib DYLD_PRINT_LIBRARIES=1 LIBRECAD_KEEP_CLOSED_BULGE_EDITS=OUT/polyline FRESH_BINARY \"Closed polylines retain their closing segment across edits and reopening\" --reporter compact",
+    "bundled": "QT_QPA_PLATFORM=offscreen LIBRECAD_KEEP_CLOSED_BULGE_EDITS=OUT/polyline BUNDLED_BINARY \"Closed polylines retain their closing segment across edits and reopening\" --reporter compact",
+    "peer": "PYTHON -B tools/research/check_librecad_closed_bulge_peer.py --bundled-0 BUNDLED/polyline-0.dxf --bundled-1 BUNDLED/polyline-1.dxf --system-0 SYSTEM/polyline-0.dxf --system-1 SYSTEM/polyline-1.dxf --output REPORT.json"
+  },
+  "limitations": [
+    "No external DXF source import; the graphic is generated in memory.",
+    "Negative mutations are peer-saved decoded edits, not a malformed producer file or consumer transaction test.",
+    "No general binary compatibility, producer, native GUI/rendering, other entities/versions or cross-platform qualification.",
+    "Later source changes require a fresh identity comparison and applicable revalidation."
+  ]
+}
