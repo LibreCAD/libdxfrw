@@ -10,7 +10,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Codec, source graphs and versions
 
-**26 / 218 (11.9%)** complete. The selected staged-output index and its new-blob source review are complete; remaining numeric calls remain separate work.
+**36 / 227 (15.9%)** complete. The selected AC1032 named-block HELIX callback witness is complete; remaining adapter, producer and output profiles stay open.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -77,7 +77,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `C0.6.remaining-after-mline-style-wire.s02` | Verify HELIX exactly-once delivery for old and new adapters | test | retired | — | Replaced by a selected AC1027 named-block callback witness and residual profiles. |
 | `C0.6.remaining-after-mline-style-wire.s02.ac1027-block` | Verify selected ODA AC1027 DWG named-block HELIX delivery for rebuilt typed and spline-only adapters | test | complete | — | ODA producer, independent block-membership inspection and focused adapter controls in both extrusion modes. |
 | `C0.6.remaining-after-mline-style-wire.s02.remaining` | Verify remaining HELIX delivery across old/new adapter, binary compatibility and version profiles | test | retired | — | Split into the selected AC1032 callback witness and residual profiles. |
-| `C0.6.remaining-after-mline-style-wire.s02.remaining.ac1032-block` | Verify selected ODA AC1032 named-block HELIX delivery for rebuilt typed and spline-only adapters | test | open | ready | ODA producer, independent membership inspection and both adapter modes with refusal and retry controls. |
+| `C0.6.remaining-after-mline-style-wire.s02.remaining.ac1032-block` | Verify selected ODA AC1032 named-block HELIX delivery for rebuilt typed and spline-only adapters | test | complete | — | ODA producer, independent membership inspection and typed/fallback refusal and retry controls. |
 | `C0.6.remaining-after-mline-style-wire.s02.remaining.remaining` | Verify remaining HELIX delivery across old/new adapter, binary compatibility and version profiles | test | open | conditional | Named producer witnesses, ABI baselines and callbacks beyond selected AC1027/AC1032 profiles. |
 | `C0.6.remaining-after-mline-style-wire.s03` | Verify HELIX type-preserving save and approximation diagnostics | test | open | conditional | For this exact outcome: Verify HELIX type-preserving save and approximation diagnostics. Use the pinned source, owner and controls in parentScopes[C0.6.remaining-after-mline-style-wire]; record a specific missing input or witness as a blocker. |
 | `C0.6.remaining-after-mline-style-wire.s04` | Qualify a selected SHAPE or SHX resource encoding and glyph route | implementation | open | conditional | For this exact outcome: Qualify a selected SHAPE or SHX resource encoding and glyph route. Use the pinned source, owner and controls in parentScopes[C0.6.remaining-after-mline-style-wire]; record a specific missing input or witness as a blocker. |

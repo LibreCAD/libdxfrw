@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Create an ODA AC1027 HELIX-in-block control and check it independently.
+"""Create ODA AC1027 and AC1032 HELIX-in-block controls and check it independently.
 
 The input is derived only from the repository's locally authored HELIX DXF.
 ODA and LibreDWG are optional external test tools; no output is installed.
@@ -67,10 +67,10 @@ def make_block_source(source, destination):
         output.write("".join(f"{code:3d}\n{value}\n" for code, value in pairs))
 
 
-def verify_dwgread(path):
+def verify_dwgread(path, version):
     drawing = json.loads(path.read_text(encoding="utf-8"))
-    if drawing["FILEHEADER"]["version"] != "AC1027":
-        raise ValueError("expected AC1027")
+    if drawing["FILEHEADER"]["version"] != version:
+        raise ValueError(f"expected {version}")
     rows = drawing["OBJECTS"]
 
     def one(key, value):
@@ -99,9 +99,11 @@ def verify_dwgread(path):
         raise ValueError("unexpected independent object identities")
     if (target(helix["ownerhandle"]) != ident(named) or len(named["entities"]) != 1
             or not once(named["entities"], ident(helix))
+            or len(model["entities"]) != 2
             or not once(model["entities"], ident(insert))
             or not once(model["entities"], ident(spline))
             or target(insert["block_header"]) != ident(named)
+            or len(named["inserts"]) != 1
             or not once(named["inserts"], ident(insert))):
         raise ValueError("independent block membership or INSERT relationship changed")
     if (helix["radius"], helix["turns"], helix["turn_height"], helix["handedness"],
@@ -120,23 +122,25 @@ def main():
     args.workdir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="helix-block-", dir=args.workdir) as temporary:
         root = Path(temporary)
-        source, output = root / "source", root / "output"
+        source = root / "source"
         source.mkdir()
-        output.mkdir()
         make_block_source(args.source, source / "named.dxf")
         # The original modelspace HELIX is a negative control for the block check.
         (source / "model.dxf").write_bytes(args.source.read_bytes())
-        checked([args.oda, str(source), str(output), "ACAD2013", "DWG", "0", "1", "*.dxf"])
-        drawing, negative = output / "named.dwg", output / "model.dwg"
-        observed = root / "dwgread.json"
-        checked([args.dwgread, "-O", "JSON", "-o", str(observed), str(drawing)])
-        verify_dwgread(observed)
-        for label, path in (("source-dxf", source / "named.dxf"), ("oda-dwg", drawing),
-                            ("libredwg-json", observed)):
-            print(f"{label} sha256={hashlib.sha256(path.read_bytes()).hexdigest()}")
-        print(checked([args.probe, str(drawing)]).strip())
-        print(checked([args.probe, str(negative), "--modelspace-control"]).strip())
-        print("LibreDWG verified named-block membership")
+        for version,target in (("AC1027","ACAD2013"),("AC1032","ACAD2018")):
+            output=root/version
+            output.mkdir()
+            checked([args.oda, str(source), str(output), target, "DWG", "0", "1", "*.dxf"])
+            drawing, negative = output / "named.dwg", output / "model.dwg"
+            observed = root / (version+"-dwgread.json")
+            checked([args.dwgread, "-O", "JSON", "-o", str(observed), str(drawing)])
+            verify_dwgread(observed,version)
+            for label, path in (("source-dxf", source / "named.dxf"), ("oda-dwg", drawing),
+                                ("modelspace-dwg", negative), ("libredwg-json", observed)):
+                print(f"{version} {label} sha256={hashlib.sha256(path.read_bytes()).hexdigest()}")
+            print(checked([args.probe, str(drawing)]).strip())
+            print(checked([args.probe, str(negative), "--modelspace-control"]).strip())
+            print(f"{version} LibreDWG verified named-block membership")
 
 
 if __name__ == "__main__":

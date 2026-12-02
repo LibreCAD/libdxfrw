@@ -1,0 +1,58 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1032-helix-named-block-callbacks-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_ODA_AC1032_DWG_NAMED_BLOCK_CALLBACKS_VERIFIED",
+  "supportClaimEffect": "none",
+  "baseCommit": "cc54d91cb2154ae4c81c350b8e2b0a1c54b845d7",
+  "scopeCommit": "4f87ca33ed7adb2a1d24501c46cf780ecf069b6d",
+  "scope": "One locally authored, ODA-produced AC1032 named-block HELIX and modelspace INSERT; rebuilt typed and spline-only adapters, both extrusion modes. Extends the existing AC1027 opt-in regression. No parser change or general binary ABI, source-graph closure, output, native editing, rendering or broader version qualification.",
+  "authority": {
+    "document": "ODA Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "20.4.40 SPLINE",
+      "20.4.52 BLOCK_HEADER"
+    ],
+    "limit": "The specification text has no HELIX entity section; the test does not claim independent HELIX byte-layout proof."
+  },
+  "producer": {
+    "seed": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "derivedDxfSha256": "e017392236036d4dc5d7b2d6d3e28dd836a0d385478a6b0aa844f230d3416f3e",
+    "oda": "ODA File Converter 27.1.0.0 macOS arm64",
+    "odaSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "commands": "ODAFileConverter INPUT OUTPUT ACAD2018 DWG 0 1 *.dxf; additionally ACAD2013 for the prior regression. The script generates named-block and original modelspace controls; generated drawings are not redistributed.",
+    "regeneratedNamedDwgSha256": "f885d3a2b85b54a59dc6a0488fa81d72268efcafea95b7f1f8efba0fd55f4a19",
+    "regeneratedModelDwgSha256": "51492a18a7e4a24015da07f6846d5b0f3ba82f5fa70e80ac3633e1ba8b4e960c",
+    "regeneratedLibreDwgJsonSha256": "97ba5bbc256c0d34f628e246b390f54a7016224d3cfed544ce13fe436c75dcf9",
+    "hashPolicy": "Generated producer files can vary; tests print hashes and assert semantic relations rather than requiring frozen DWG hashes."
+  },
+  "independentObservation": {
+    "tool": "GNU LibreDWG dwgread 0.14, SHA-256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "result": "One HELIX 0x22 has owner BLOCK_HEADER 0x24, whose only entity is that HELIX and whose only INSERT is 0x27. Modelspace 0x1 has exactly SPLINE 0x23 and INSERT 0x27, which targets block 0x24. HELIX radius, turns and turn height are 1, 1 and 4; handedness is 1, constraint type 2. This is independent semantic decode, not physical byte-role or independent container-decompression proof."
+  },
+  "callbackControls": [
+    "For both extrusion modes, one typed HELIX 0x22 is delivered inside HELIX_TEST with owner 0x24; the spline-only adapter instead receives exactly one HELIX fallback, plus one ordinary modelspace SPLINE and one INSERT.",
+    "A six-byte prefix fails without selected callbacks, followed by a successful same-reader typed and fallback read. A readable ODA modelspace-only HELIX fails the selected named-block profile in both modes.",
+    "A throwing typed HELIX callback fails the read; the same reader then succeeds with the original source. These negatives are whole-file prefix, wrong-profile, and callback failure controls, not malformed HELIX frame or writer rollback tests.",
+    "The prior AC1027 positive, modelspace negative and retry controls continue to run in the same optional test."
+  ],
+  "validation": {
+    "configure": "cmake -S . -B /private/tmp/libdxfrw-helix1032-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL=ON -DLIBDXFRW_HELIX_BLOCK_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_HELIX_BLOCK_DWGREAD=/opt/homebrew/bin/dwgread",
+    "buildTargets": "libdxfrw_dwg_helix_block_callback_tests libdxfrw_dxf_spline_helix_dispatch_tests",
+    "producer": "libdxfrw_dwg_helix_block_oda PASS 1/1, 1.54s",
+    "dxf": "libdxfrw_dxf_spline_helix_dispatch PASS 1/1, 0.48s",
+    "inventory": "With optional test OFF: native qualification inventory PASS 1434; source release inventory PASS 1580; no new default tests or files in release inventory.",
+    "platform": "AppleClang 21, Ninja, macOS arm64; no Windows or native CAD run.",
+    "asanUbsan": "libdxfrw_dwg_helix_block_oda PASS 1/1 2.46s and libdxfrw_dxf_spline_helix_dispatch PASS 1/1 1.20s in /private/tmp/libdxfrw-helix1032-asan; -O0 -g -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer with sanitizer link flags. ODA and LibreDWG executables themselves were not instrumented."
+  },
+  "sourceSha256": {
+    "tests/CMakeLists.txt": "6a82c8083bb14bc6813013062b2c8ccf0c25b5791c7a63954e767c32c5570b4c",
+    "tests/dwg_helix_block_callback_tests.cpp": "4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818",
+    "tests/run_dwg_helix_block_control.py": "38d5eac228d5257829458653181da5d5c1c1df7858473120e16b0e8c9a428160"
+  },
+  "limitations": [
+    "ODA test requires separately installed converter and LibreDWG; default CI does not run it.",
+    "No fixed-binary old adapter ABI, native editing, export, full graph, producer family or general AC1032 support claim."
+  ]
+}

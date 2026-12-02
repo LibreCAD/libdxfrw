@@ -7687,7 +7687,7 @@ set_tests_properties(libdxfrw_dxf_spline_helix_dispatch PROPERTIES LABELS "dxf;f
 # Independent ODA-produced named-block witness, with LibreDWG graph inspection.
 # External tools are deliberately optional and the drawing stays in the build tree.
 option(LIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL
-    "Enable the ODA and LibreDWG AC1027 HELIX block control" OFF)
+    "Enable the ODA and LibreDWG AC1027/AC1032 HELIX block control" OFF)
 if(LIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     find_program(LIBDXFRW_HELIX_BLOCK_ODA NAMES ODAFileConverter REQUIRED)
@@ -7706,7 +7706,7 @@ if(LIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL)
             --probe $<TARGET_FILE:libdxfrw_dwg_helix_block_callback_tests>
             --workdir ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(libdxfrw_dwg_helix_block_oda PROPERTIES
-        LABELS "dwg_read;AC1027;helix;generated;oda" TIMEOUT 300)
+        LABELS "dwg_read;AC1027;AC1032;helix;generated;oda" TIMEOUT 300)
 endif()
 
 add_executable(libdxfrw_spline_rational_weight_precision_tests ${CMAKE_CURRENT_SOURCE_DIR}/spline_rational_weight_precision_tests.cpp)

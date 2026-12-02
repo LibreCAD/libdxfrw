@@ -8,6 +8,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 namespace {
@@ -66,9 +67,10 @@ struct CallbackSink : LC3CompatCheck {
 };
 struct TypedSink final : CallbackSink {
     std::uint32_t helixHandle{0u}, helixOwner{0u};
-    bool helixInBlock{false};
+    bool helixInBlock{false}, throwInHelix{false};
     void addHelix(const DRW_Helix* value) override {
         ++helices;
+        if (throwInHelix) throw std::runtime_error("injected HELIX callback failure");
         valid = valid && value && block == "HELIX_TEST";
         if (!value) return;
         helixHandle = value->handle;
@@ -82,7 +84,8 @@ struct TypedSink final : CallbackSink {
     }
 };
 
-bool exercise(const char* path, const std::vector<std::uint8_t>& bytes, bool extrusion) {
+bool exercise(const char* path, const std::vector<std::uint8_t>& bytes,
+              DRW::Version expectedVersion, bool extrusion) {
     dwgR reader(path);
     CallbackSink rejected;
     if (reader.readBuffer(bytes.data(), 6u, &rejected, extrusion)
@@ -92,7 +95,7 @@ bool exercise(const char* path, const std::vector<std::uint8_t>& bytes, bool ext
     }
     TypedSink typed;
     if (!reader.read(&typed, extrusion) || reader.getError() != DRW::BAD_NONE
-        || reader.getVersion() != DRW::AC1027 || !typed.complete(true)) {
+        || reader.getVersion() != expectedVersion || !typed.complete(true)) {
         std::cerr << "Typed named-block HELIX callback mismatch, error=" << reader.getError() << '\n';
         return false;
     }
@@ -100,6 +103,18 @@ bool exercise(const char* path, const std::vector<std::uint8_t>& bytes, bool ext
     if (!reader.read(&fallback, extrusion) || reader.getError() != DRW::BAD_NONE
         || !fallback.complete(false)) {
         std::cerr << "Spline-only named-block HELIX callback mismatch, error=" << reader.getError() << '\n';
+        return false;
+    }
+    TypedSink throwing;
+    throwing.throwInHelix=true;
+    if (reader.read(&throwing,extrusion) || throwing.helices!=1u) {
+        std::cerr << "Throwing HELIX callback was not contained\n";
+        return false;
+    }
+    TypedSink retry;
+    if (!reader.read(&retry,extrusion) || reader.getError()!=DRW::BAD_NONE
+        || reader.getVersion()!=expectedVersion || !retry.complete(true)) {
+        std::cerr << "HELIX callback exception same-reader retry mismatch\n";
         return false;
     }
     return true;
@@ -110,12 +125,19 @@ int main(int argc, char** argv) {
     if (argc != 2 && argc != 3) return 2;
     const bool negative = argc == 3 && std::string(argv[2]) == "--modelspace-control";
     if (argc == 3 && !negative) return 2;
+    std::ifstream input(argv[1], std::ios::binary);
+    std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
+    if (bytes.size() < 6u) return 2;
+    const std::string magic(bytes.begin(),bytes.begin()+6);
+    const auto version=magic=="AC1027" ? DRW::AC1027
+        : magic=="AC1032" ? DRW::AC1032 : DRW::UNKNOWNV;
+    if (version==DRW::UNKNOWNV) return 2;
     if (negative) {
         for (bool extrusion : {false, true}) {
             dwgR reader(argv[1]);
             TypedSink sink;
             if (!reader.read(&sink, extrusion) || reader.getError() != DRW::BAD_NONE
-                || reader.getVersion() != DRW::AC1027 || sink.valid
+                || reader.getVersion() != version || sink.valid
                 || sink.helices != 1u || sink.helixHandle != 0x22u
                 || sink.helixOwner != 0u || sink.helixInBlock
                 || sink.ordinarySplines != 1u || sink.namedRecords != 0u
@@ -127,11 +149,8 @@ int main(int argc, char** argv) {
         std::cout << "Readable modelspace HELIX refused the named-block profile in both extrusion modes\n";
         return 0;
     }
-    std::ifstream input(argv[1], std::ios::binary);
-    std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
-    if (bytes.size() < 6u || std::string(bytes.begin(), bytes.begin() + 6) != "AC1027") return 2;
     for (bool extrusion : {false, true})
-        if (!exercise(argv[1], bytes, extrusion)) return 1;
-    std::cout << "AC1027 named-block HELIX: typed and spline-only once in both extrusion modes; truncated-input refusal and same-reader retry passed\n";
+        if (!exercise(argv[1], bytes, version, extrusion)) return 1;
+    std::cout << magic << " named-block HELIX: typed and spline-only once in both extrusion modes; truncated-input and callback-exception same-reader retries passed\n";
     return 0;
 }
