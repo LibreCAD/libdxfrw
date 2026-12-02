@@ -1218,15 +1218,48 @@
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
         "parent": "C0.6.remaining-after-mline-style-wire",
         "stage": "implementation",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-five-shared",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
         "deliverable": "Implement and qualify remaining MLINE allocation, geometry, output and native-edit profiles",
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected AC1032 previews.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1032 preview does not close this residual.",
-        "scopePolicy": "Preserve all remaining MLINE profiles and original parent exit gates.",
+        "scopePolicy": "Split the selected AC1032 five-element shared-LTYPE producer preview from residual MLINE profiles; all original parent gates remain open.",
+        "readinessReason": "Select distinct remaining source, output, geometry and native evidence."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-five-shared",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Preview selected AC1032 five-element MLINESTYLE with a fully verified shared LTYPE",
+        "stage": "implementation",
+        "status": "open",
+        "readiness": "ready",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "ODA File Converter 27.1 generated AC1032 /private/tmp/mline-five-ac1032-97b/out/five.dwg SHA-256 d6ffd60016dddf8f9cbd225c28988d273afbb94adfc9d0460309f1f495d1a662 from generated five.dxf SHA-256 e57768215aa4e4a2a80f2af7ed70347a33e9c134f3636c9d05cbb2737f7febd4; independent LibreDWG 0.14 JSON SHA-256 daaa07196ba5e35cd2660a72df38f281f42ceac6bceb65251897abc747f36705. Existing AC1032 style preview requires exactly two elements and performs full control membership and owner proof only for distinct targets; selected five shared-target profile is unavailable. Read ODA v5.4.1 MLINESTYLE, object frames, handles and relevant LTYPE_CONTROL/LTYPE sections before reader changes. Independent decoded-frame bit walk/CRC must establish five source references and target/control proof; decompression uses libdxfrw and is not independent evidence.",
+        "acceptance": "Extend only the selected AC1032 five-element profile: all five physical non-null hard-pointer references must be full-width, identical and bound to a same-read admitted LTYPE. Independently bit-walk producer frame roles, CRC and target references after libdxfrw decompression; require strict same-read LTYPE_CONTROL full-width membership/role, control and target frame CRC/identity/type, LTYPE owner and target byte binding even though references share one target. Assert non-null public preview immediately precedes typed MLINE in both extrusion modes, preserving old/opt-out callbacks, ordinary raw/typed coverage and exact producer limits. Add wrong role, null, wrong/missing/kind, wide alias, owner, membership, target/control/style CRC and changed-frame controls, cache-hit revalidation, target quota/exhaustion and corrected same-reader retry; distinguish decoded-buffer mutation from independently produced input. Preserve budgets, unavailable/error semantics and same-read source lifetime. Record reproducible producer generation, independent reader and physical walk, source hashes and focused normal/sanitizer results in durable evidence. Audit and rebind or reopen affected exact-source inventories before completion. Other cardinalities, other handle forms, output, native editing/rendering, R2018 graph and all parent gates remain open.",
+        "scopePolicy": "Selected five non-null role-5 pointers sharing one source-bound LTYPE only; preserve other counts, null semantics and all output/native gates.",
+        "readinessReason": "Pinned producer, independent decode and existing bounded frame, callback, cache and negative-control infrastructure are available; strict shared-target control and owner proof and its focused tests remain to implement."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify remaining MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "status": "open",
+        "readiness": "conditional",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected AC1032 previews.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1032 preview does not close this residual.",
+        "scopePolicy": "Split the selected AC1032 five-element shared-LTYPE producer preview from residual MLINE profiles; all original parent gates remain open.",
         "readinessReason": "Select distinct remaining source, output, geometry and native evidence."
       },
       {
@@ -7802,6 +7835,25 @@
       "evidence": [
         "docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json",
         "docs/research/r3-underlay-output-plan-2026-11-30.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the independently observed AC1032 five-element shared-LTYPE preview and strict source/control proof from the remaining MLINE work; preserve all parent output/native gates.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-five-shared",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 247,
+      "newActiveTotal": 248,
+      "oldCompletedTotal": 57,
+      "newCompletedTotal": 57,
+      "evidence": [
+        "docs/research/p0-c06-ac1032-two-ltype-preview-2026-12-02.json"
       ]
     }
   ],
