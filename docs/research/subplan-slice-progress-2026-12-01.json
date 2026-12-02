@@ -5556,12 +5556,45 @@
         "readiness": "ready",
         "dependsOn": "Existing bounded-field contract audit, ODA field references and exact caller implementations; preserve current parser behavior.",
         "acceptance": "Required outcome: Inventory bounded-reader origins, windows, selectors and publication policies. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R1.1.s01.ac1027-spline-bl-publication",
+          "R1.1.s01.remaining"
+        ],
+        "readinessReason": "Split selected AC1027 SPLINE/HELIX BL caller inventory from remaining bounded callers."
+      },
+      {
+        "id": "R1.1.s01.ac1027-spline-bl-publication",
+        "parent": "R1.1",
+        "stage": "inventory",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
         "supersededBy": [],
-        "readinessReason": "The existing caller inventory and local source are available for the next contract comparison."
+        "deliverable": "Inventory AC1027 SPLINE BL fields and SPLINE/HELIX publication contracts",
+        "readiness": "ready",
+        "dependsOn": "Committed candidate f0c859e22fa9acf1c0b719d58ad9ac9e3bcb7679, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
+        "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
+        "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision.",
+        "readinessReason": "Pinned source, ODA field reference and generated boundary test are available for focused investigation."
+      },
+      {
+        "id": "R1.1.s01.remaining",
+        "parent": "R1.1",
+        "stage": "inventory",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "deliverable": "Inventory remaining bounded-reader caller origins, windows, selectors and publication policies",
+        "readiness": "conditional",
+        "dependsOn": "Inventory every remaining bounded caller beyond the selected AC1027 SPLINE/HELIX BL context using exact source and relevant ODA evidence.",
+        "acceptance": "Required outcome: Inventory bounded-reader origins, windows, selectors and publication policies. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "scopePolicy": "All remaining bounded reader call sites and versions retain original R1.1.s01 and R1.1 exit conditions.",
+        "readinessReason": "Select and pin distinct remaining callers after the scoped AC1027 inventory."
       },
       {
         "id": "R1.1.s02",
@@ -6710,6 +6743,26 @@
       ],
       "oldSourceSha256": "0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224",
       "newSourceSha256": "504987361e154e080bac58af5531541ba661be1757eee2e30e86cd4beace3467"
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Bound the broad caller inventory to selected AC1027 SPLINE BL fields and SPLINE/HELIX publication contexts while retaining all other callers as a residual; no completion credit.",
+      "retiredIds": [
+        "R1.1.s01"
+      ],
+      "replacementIds": [
+        "R1.1.s01.ac1027-spline-bl-publication",
+        "R1.1.s01.remaining"
+      ],
+      "oldActiveTotal": 32,
+      "newActiveTotal": 33,
+      "oldCompletedTotal": 1,
+      "newCompletedTotal": 1,
+      "evidence": [
+        "docs/research/r1-bounded-field-contract-audit-2026-11-30.md",
+        "docs/research/r1-bounded-field-call-sites-2026-11-30.json"
+      ]
     }
   ],
   "parentScopes": {
