@@ -2287,7 +2287,99 @@ bool r12TextVisibilityControls(const std::filesystem::path& directory,bool keep)
 }
 }
 
+namespace {
+class CustomColorPoint final : public DRW_Point {};
+class ColorPointAuthor final : public LC3CompatCheck {
+public:
+ ColorPointAuthor(dxfRW& writer,unsigned mode):output(writer),route(mode) {
+  for(auto* p:{&point,static_cast<DRW_Point*>(&derived)}) {p->basePoint={1.,2.,3.};p->color=3;}
+ }
+ DRW_Point* selected() {return route==2u ? static_cast<DRW_Point*>(&derived) : &point;}
+ void writeEntities() override {
+  if(route==1u) {DRW_Entity* base=selected();written=output.writePoint(dynamic_cast<DRW_Point*>(base));}
+  else written=output.writePoint(selected());
+ }
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Point point;CustomColorPoint derived;bool written=false;
+};
+class ColorPointReader final : public LC3CompatCheck {
+public:
+ void addPoint(const DRW_Point& point) override {
+  ++count;color=point.color;rgb=point.color24;
+  geometry=point.basePoint.x==1. && point.basePoint.y==2. && point.basePoint.z==3.;
+ }
+ unsigned count=0;int color=0,rgb=-2;bool geometry=false;
+};
+class PointLineDispatchAuthor final : public LC3CompatCheck {
+public:
+ explicit PointLineDispatchAuthor(dxfRW& writer):output(writer) {line.basePoint={1.,2.,0.};line.secPoint={3.,4.,0.};}
+ void writeEntities() override {DRW_Point* base=&line;written=output.writePoint(base);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Line line;bool written=false;
+};
+bool oldPointTrueColorControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](int rgb) {dxfRW reader(output.string().c_str());ColorPointReader sink;return reader.read(&sink,false) && sink.count==1u && sink.color==3 && sink.rgb==rgb && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ for(int rgb:{0,0x336699}) {
+  const auto source=directory/(rgb==0?"black-source.dxf":"rgb-source.dxf");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n"
+   "0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n62\n3\n420\n"<<rgb<<"\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix=std::string(rgb==0?"black":"rgb")+(binary?"-binary-":"-ascii-");
+   for(unsigned route=0;route<3u;++route) {
+    dxfRW writer(output.string().c_str());ColorPointAuthor author(writer,route);
+    for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+     author.selected()->color24=rgb;author.written=false;
+     if(!seed() || writer.write(&author,version,binary) || author.written || !preserved())return false;
+     author.selected()->color24=-1;author.written=false;
+     if(!writer.write(&author,version,binary) || !author.written || !check(-1))return false;
+     const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+     if(!copy(prefix+"direct"+std::to_string(route)+"-"+rev+"-corrected.dxf"))return false;
+    }
+    author.selected()->color24=rgb;author.written=false;
+    if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(rgb))return false;
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r2004.dxf"))return false;
+    if(route==0u) {
+     // Preserve the existing public-tag mismatch refusal and corrected retry.
+     author.point.eType=DRW::ARC;author.point.color24=-1;author.written=false;
+     if(!seed() || writer.write(&author,DRW::AC1018,binary) || author.written || !preserved())return false;
+     author.point.eType=DRW::POINT;author.written=false;
+     if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(-1))return false;
+    }
+   }
+   for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+    dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* point=dynamic_cast<DRW_Point*>(data.mBlock->ent.front());
+    if(!point || point->eType!=DRW::POINT || point->color!=3 || point->color24!=rgb)return false;
+    if(!seed() || adapter.fileExport(output.string(),version,binary,&data,false) || !preserved())return false;
+    point->color24=-1;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(-1))return false;
+    const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+    if(!copy(prefix+"adapter-"+rev+"-corrected.dxf"))return false;
+   }
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1018,binary,&data,false) || !check(rgb))return false;
+   if(!copy(prefix+"adapter-r2004.dxf"))return false;
+   // A LINE sent through its POINT base retains its existing dispatch path.
+   dxfRW other(output.string().c_str());PointLineDispatchAuthor line(other);line.line.color24=rgb;
+   if(!other.write(&line,DRW::AC1014,binary) || !line.written)return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-old-point-truecolor") {
+  const bool passed=oldPointTrueColorControls(argv[2],true);
+  std::cout << "POINT truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-r12-text-visibility") {
   const bool passed=r12TextVisibilityControls(argv[2],true);
   std::cout << "R12 TEXT visibility refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2379,6 +2471,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
  if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }
  if (!oldArcTrueColorControls(dimensionFile.string()+"-arc-truecolor",false)) { std::cerr << "ARC truecolor controls failed\n"; return 23; }
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }

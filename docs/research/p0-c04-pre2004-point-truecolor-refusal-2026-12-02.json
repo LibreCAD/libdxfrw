@@ -1,0 +1,104 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c04-pre2004-point-truecolor-refusal-2026-12-02",
+  "date": "2026-12-02",
+  "status": "SELECTED_PRE2004_POINT_TRUECOLOR_REFUSAL",
+  "supportClaimEffect": "none",
+  "baseCommit": "d1e010f92",
+  "scopedPlanCommit": "1a3c5b233",
+  "integrationBase": "6d690d323",
+  "integrationBaseEquivalence": "git diff --name-only d1e010f92 6d690d323 -- src dwg2dxf tests CMakeLists.txt cmake was empty. Executables were built from d1 source plus this patch; no 6d-built executable is claimed.",
+  "sourceCommit": "commit containing this receipt; exact source identified by sourceHashes",
+  "planChild": "C0.4.pre2004-point-truecolor-refusal",
+  "scope": "Conservatively refuse POINT output with explicit truecolor to a DXF version before AC1018 when this writer would omit it. Preserve other entity paths, existing POINT transparency policy and native/output gates.",
+  "authority": [
+    {
+      "name": "Autodesk entity color precedence",
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+      "finding": "In AutoCAD 2004+, truecolor group 420 takes precedence over conflicting group 62 indexed color."
+    },
+    {
+      "name": "Autodesk AutoCAD 2004 launch",
+      "url": "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004",
+      "finding": "Lists True Color among AutoCAD 2004 features."
+    }
+  ],
+  "baseline": {
+    "candidate": "d1e010f92",
+    "sourceEquivalence": "The baseline CLI and adapter were built from source-equivalent 04b5e9230; git diff 04b5e9230 d1e010f92 -- src dwg2dxf was empty.",
+    "sourceProvenance": "Locally authored AC1018 POINT drawings, not independent native-producer witnesses.",
+    "sources": {
+      "black.dxf": {
+        "sha256": "257502329e3114848087cb15a489675ce56b75c4c5411d32e86940c04ffeceac",
+        "contents": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n62\n3\n420\n0\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n"
+      },
+      "rgb.dxf": {
+        "sha256": "8b085e0fded753ade0373648bd99bc0046ced73f271130da9348815453a893b6",
+        "contents": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n62\n3\n420\n3368601\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n"
+      }
+    },
+    "behavior": "POINT XYZ (1,2,3), ACI 3 and truecolor black 0 or RGB 0x336699: source-equivalent CLI successfully exports AC1009 and AC1015 ASCII/Binary while ezdxf 1.4.5 finds POINT geometry and ACI but no truecolor. The actual dx_iface AC1014 adapter also succeeds while omitting truecolor in both encodings. AC1018 outputs retain each truecolor, ACI and XYZ. AC1014 physical marker was checked separately because ezdxf upgrades it to AC1015 in memory.",
+    "cliBinarySha256": "1c0c8f8f8c3a708c9f217f9792ae0bacb398c51ee2bcfc4c673b7666a46a74a1",
+    "r14ProbeSource": "#include \"dx_iface.h\"\n#include \"dx_data.h\"\n#include <iostream>\nint main(int argc,char** argv) {\n if(argc!=4)return 2;\n dx_iface adapter; dx_data data;\n if(!adapter.fileImport(argv[1],&data,false)) return 3;\n bool ok=adapter.fileExport(argv[2],DRW::AC1014,argv[3][0]=='1',&data,false);\n std::cout << \"AC1014 export=\" << ok << '\\n'; return ok ? 0 : 4;\n}\n",
+    "r14ProbeSourceSha256": "0da35cb12a262aef67ab602b2f6bcab22cd7246ff8768aadad8dcbae06468900",
+    "r14ProbeBinarySha256": "0d1177b30fd374a28558f196322eed0d0cc06aa2d88a1012a243bd493c8035ad",
+    "commands": [
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -R12 [-b] OUTPUT",
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -v2000 [-b] OUTPUT",
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -v2004 [-b] OUTPUT",
+      "r14-probe SOURCE OUTPUT 0|1"
+    ],
+    "r14OutputSha256": {
+      "black-r14-0.dxf": "ba89cdb8fce27e34e6d5170cf11f45ca0ecd7af235d21e272fa46b224320693a",
+      "black-r14-1.dxf": "3d7a82a1e15fa7ef4b6df70b72dd2e690d2f735995c4b6c21b0257ddd93cd825",
+      "rgb-r14-0.dxf": "ba89cdb8fce27e34e6d5170cf11f45ca0ecd7af235d21e272fa46b224320693a",
+      "rgb-r14-1.dxf": "3d7a82a1e15fa7ef4b6df70b72dd2e690d2f735995c4b6c21b0257ddd93cd825"
+    }
+  },
+  "implementation": {
+    "policy": "Inside writePoint, after existing subtype routing, public-tag checks and entity preflight but before the POINT record, reject color24 >= 0 on target versions earlier than AC1018. This writer otherwise omits the truecolor carrier; the policy does not assert every older DXF representation is impossible.",
+    "routing": "Exact POINT, a caller-derived POINT and checked DRW_Entity-base-to-POINT dispatch share this guard. Existing POINT-base-to-LINE/CIRCLE and other subtype routing occurs before it and remains unchanged; tag mismatch remains rejected.",
+    "compatibility": "ACI-only POINT and AC1018+ behavior remain unchanged. The existing explicit POINT transparency guard and unrelated entity paths remain separate. No public API, vtable or layout changes."
+  },
+  "controls": {
+    "direct": "Explicit black 0 and RGB 0x336699: R12/R14/R2000 ASCII/Binary direct POINT, checked entity-base and caller-derived POINT refuse, preserve existing sentinel destination, then succeed immediately with ACI-only correction on the same writer. AC1018 retains truecolor, ACI and XYZ. Public tag mismatch plus corrected retry is tested.",
+    "adapter": "Actual dx_iface import/export with black and RGB, all three older targets and both encodings: refusal, destination preservation and corrected same-adapter retry. AC1018 retains RGB, ACI and XYZ. Existing POINT transparency controls and a POINT-base-to-LINE unrelated path remain covered.",
+    "readback": "ezdxf 1.4.5 independently inspected all 64 retained corrected legacy and AC1018 positive outputs: physical version marker, POINT XYZ, ACI and truecolor state. AC1014 upgrades in memory; no native rendering or producer claim."
+  },
+  "validation": {
+    "platform": "macOS arm64, AppleClang 21, Ninja",
+    "normal": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 7.29 s; retained selector PASS.",
+    "sanitizer": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 23.06 s under AddressSanitizer and UndefinedBehaviorSanitizer.",
+    "testTimeout": "120 s",
+    "independentReadback": "PASS 64/64 ezdxf 1.4.5 files.",
+    "inventories": "Frozen default CTest inventory PASS 1434; release build inventory PASS 1585 files.",
+    "review": "Independent source/test review found no concrete guard, routing or retry defect."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_entity_table_ref_diagnostic_tests -j 4",
+    "ctest": "ctest --test-dir BUILD --output-on-failure -R '^libdxfrw_dwg_entity_table_ref_diagnostic$'",
+    "retain": "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-old-point-truecolor OUTPUT_DIR",
+    "independentReadbackScript": "from pathlib import Path\nimport ezdxf\nroot=Path('/private/tmp/point-color-d1/retained')\ncount=0\nfor path in sorted(root.glob('*.dxf')):\n    if '-corrected' not in path.name and '-r2004' not in path.name:\n        continue\n    raw=path.read_bytes()\n    revision='AC1009' if '-r12-' in path.name else 'AC1014' if '-r14-' in path.name else 'AC1015' if '-r2000-' in path.name else 'AC1018'\n    assert revision.encode() in raw,(path.name,revision)\n    doc=ezdxf.readfile(path); entities=list(doc.modelspace())\n    assert len(entities)==1 and entities[0].dxftype()=='POINT',path.name\n    point=entities[0]\n    assert tuple(point.dxf.location)==(1.,2.,3.) and point.dxf.color==3,path.name\n    expected=(0 if path.name.startswith('black-') else 0x336699) if '-r2004' in path.name else None\n    assert point.dxf.get('true_color',None)==expected,(path.name,expected)\n    count+=1\nassert count==64,count\nprint('ezdxf',ezdxf.__version__,'PASS',count,'files; AC1014 upgraded in memory')\n",
+    "independentReadbackScriptSha256": "9cba32f0772eb5e204392f3bdb9c80a92016799275147db760d41e98e9e96646",
+    "sanitizer": "Separate Debug build with CMAKE_CXX_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"."
+  },
+  "sourceHashes": {
+    "src/libdxfrw.cpp": "f724d36730bd8fde83aa5d3cfcdafae241d08b2f40e0b44e4cda1a8b57f36e4b",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "1bdcda0bb3c3955524bb29129dc1fd5e4bfc1b35188964f4293626c91eb296d4"
+  },
+  "testedBinarySha256": "b78caba1a7f33bca9854314fd626105e9459e6e3ab523602ea94900b92098982",
+  "retainedArtifactsSha256": {
+    "black-ascii-adapter-r14-corrected.dxf": "ba89cdb8fce27e34e6d5170cf11f45ca0ecd7af235d21e272fa46b224320693a",
+    "black-binary-adapter-r14-corrected.dxf": "3d7a82a1e15fa7ef4b6df70b72dd2e690d2f735995c4b6c21b0257ddd93cd825",
+    "rgb-ascii-adapter-r2004.dxf": "cb812c9cdc0642e2a3f233516965207c9bbfc131736e84585df84085212b5216",
+    "rgb-binary-adapter-r2004.dxf": "653cc0125d917b189fd7161e9297fb0adf27acd7c172848dcf529304ee993527"
+  },
+  "limits": [
+    "Generated DXF only; no native producer, rendering, editing or ABI qualification.",
+    "The conservative pre-AC1018 POINT policy is supported by the observed writer and selected Autodesk guidance; no universal older-DXF impossibility claim.",
+    "The unrelated LINE path is preserved and may have its own unqualified behavior.",
+    "R14 peer upgrades AC1014 to AC1015 in memory; physical version markers were separately checked.",
+    "Reopen the source-bound HELIX owner inventory in the source integration commit and refresh the qualification digest afterward; preserve prior receipts."
+  ]
+}

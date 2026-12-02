@@ -594,12 +594,14 @@
         "readiness": "ready",
         "dependsOn": "Generated AC1018 POINT sources /private/tmp/point-color-d1/black.dxf and rgb.dxf SHA-256 257502329e3114848087cb15a489675ce56b75c4c5411d32e86940c04ffeceac and 8b085e0fded753ade0373648bd99bc0046ced73f271130da9348815453a893b6 carry explicit 420 values 0 and 0x336699 with ACI 3 and XYZ (1,2,3). With source-equivalent d1e010f92 implementation, AC1009, AC1014 and AC1015 ASCII/Binary export succeeds while omitting 420; AC1018 retains it. ezdxf 1.4.5 independently inspected output; its R14 readback upgrades the physical AC1014 in memory. Autodesk documents group 420 precedence and AutoCAD 2004 truecolor: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . These generated inputs do not qualify native producers or every older representation.",
         "acceptance": "Conservatively refuse pre-AC1018 output of POINT-compatible entities when explicit black or RGB truecolor would be dropped. Cover AC1009, AC1014 and AC1015 direct/base-pointer/derived POINT-compatible dispatch and public-tag mismatch controls, plus live adapter, in ASCII and Binary; verify destination sentinel and immediate corrected same-writer/same-adapter retry. Verify ACI-only default and unrelated entity/version behavior, plus independent AC1018 readback of truecolor and XYZ in both encodings. Record reproducible generated inputs, code/binary hashes and tests in durable evidence; document the physical AC1014 header and reader in-memory upgrade separately. Preserve existing subtype dispatch, all other entity and native/producer/output gates; any source-hash-bound completed inventories affected by implementation require revalidation.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-point-truecolor-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered POINT truecolor refusal only; retire no unrelated child. Other entities, native rendering and all parent gates stay open.",
         "supersededBy": [],
-        "readinessReason": "Generated black/RGB POINT sources and independent R12/R14/R2000 loss and AC1018 positive readback are available; focused refusal and retry controls are locally runnable."
+        "readinessReason": "Validated direct and adapter refusal, corrected retries and independent generated-output readback for the selected profile; other entities and native gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5404,7 +5406,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
@@ -5418,7 +5420,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound the HELIX source/consumer-owner inventory to 04b5e9230 and reran producer, independent-reader, exact-source comparison and callback controls. Consumer import/save, native and ABI gates remain open."
+        "readinessReason": "POINT serialization changes the exact src/libdxfrw.cpp pinned by the HELIX owner inventory; repeat exact-source review, producer and independent-reader controls before reclosure. Prior receipts remain historical."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -7273,6 +7275,29 @@
       "evidence": [
         "docs/research/r3-underlay-output-plan-2026-11-30.json",
         "docs/research/p6-dxf-image-writer-version-matrix-allocation-2026-11-13.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The POINT truecolor serializer change modifies src/libdxfrw.cpp pinned by the completed HELIX consumer-owner inventory. Preserve previous receipts as historical until exact-source review and producer/independent controls are rerun.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 96,
+      "newActiveTotal": 96,
+      "oldCompletedTotal": 3,
+      "newCompletedTotal": 2,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-pre2004-point-truecolor-refusal-2026-12-02.json"
       ]
     }
   ],

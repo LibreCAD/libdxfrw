@@ -11769,6 +11769,10 @@ bool dxfRW::writePoint(DRW_Point *ent) {
     }
     if (!preflightEntity(ent))
         return false;
+    // This writer omits explicit POINT truecolor before R2004. Refuse the
+    // selected carrier before emitting the record, including derived points.
+    if (version < DRW::AC1018 && ent->color24 >= 0)
+        return rejectDxfWriteWithReason("POINT", "truecolor is not preserved by this DXF writer");
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "POINT");
