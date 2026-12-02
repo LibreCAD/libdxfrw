@@ -6042,12 +6042,45 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Inventory and extract matching ASCII and Binary physical tag mechanics. Use the pinned source, owner and controls in parentScopes[R2.4]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Inventory and extract matching ASCII and Binary physical tag mechanics. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R2.4.s01.staged-raster-cursor-comparison",
+          "R2.4.s01.remaining"
+        ],
+        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+      },
+      {
+        "id": "R2.4.s01.staged-raster-cursor-comparison",
+        "parent": "R2.4",
+        "deliverable": "Compare staged and independent raster ASCII/Binary physical tag cursor contracts",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Pin exact fff504f52 or explicitly equivalent source/test blobs. Staged RecordCursor in src/intern/dxf_staged_output.h blob 4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089 and independent dx_raster_output::Cursor in src/intern/dxf_raster_output.h blob e32170aa6c06d2e7f335207d27d12635f4adc78a have different classifier ownership, typed validation, byte bounds and token ceilings. Raster is explicitly an independent physical oracle, not an extraction target merely because framing appears similar.",
+        "acceptance": "Compare source owners, borrowed-span lifetimes, ASCII and Binary framing and scalar classification for both existing standalone and LibreCAD-legacy transport profiles, with exact source/test blobs and selected generated text, numeric, binary and contextual 1005 vectors. Record malformed/truncated boundaries, byte/work ceilings, cursor/output disposition, and any differences without assuming their policies coincide. Rerun dwg2dxf_raster_observer_profiles, dwg2dxf_raster_observer_profile_faults, dwg2dxf_raster_xrecord_scope_framing, dwg2dxf_native_xrecord_application_scope, dwg2dxf_native_xrecord_scope_faults, libdxfrw_dxf_staged_image_reference and libdxfrw_staged_underlay_links, and add focused independent physical-byte or peer comparisons where existing controls do not establish the selected contract. Document whether common mechanics are justified, or preserve the distinct implementations; preserve independent raster oracle, ordering/application-scoped 1005 policy, rollback/retry, all remaining extraction, native and output qualification gates.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Both private cursor sources and registered generated controls exist locally; exact current source and coverage must be reviewed before the selected comparison is credited."
+      },
+      {
+        "id": "R2.4.s01.remaining",
+        "parent": "R2.4",
+        "deliverable": "Inventory and extract remaining physical DXF tag mechanics",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Remaining readers, auditors, formats and profiles are outside the selected staged/raster comparison.",
+        "acceptance": "Complete the remaining R2.4 inventory and justified extraction under its full original independent physical/peer, malformed, ordering, application-scoped 1005 and retry gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "Pin each remaining reader/auditor and applicable independent controls before extraction."
       },
       {
         "id": "R2.4.s02",
@@ -7413,6 +7446,25 @@
         "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
         "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
         "docs/research/p0-c04-r12-insert-linetype-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Bound one staged/raster cursor source comparison and preserve remaining tag-mechanic inventory and extraction; award no completion credit.",
+      "retiredIds": [
+        "R2.4.s01"
+      ],
+      "replacementIds": [
+        "R2.4.s01.staged-raster-cursor-comparison",
+        "R2.4.s01.remaining"
+      ],
+      "oldActiveTotal": 36,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json"
       ]
     }
   ],
