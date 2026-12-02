@@ -14254,6 +14254,11 @@ bool dxfRW::writeInsert(DRW_Insert *ent){
         m_writeError = true;
         return false;
     }
+    // This writer omits per-entity linetype scale and visibility in R12.
+    // Refuse before writing the INSERT or any of its attribute sequence.
+    if (version == DRW::AC1009 && dynamic_cast<const DRW_Table*>(ent) == nullptr
+        && (ent->ltypeScale != 1.0 || !ent->visible))
+        return rejectDxfWriteWithReason("INSERT", "linetype scale or visibility is not preserved by this DXF writer");
     std::string emittedBlockName;
     if (!resolveInsertBlockRecordName(*ent, emittedBlockName)) {
         if (m_requireResolvedBlockOwners && version > DRW::AC1009) {

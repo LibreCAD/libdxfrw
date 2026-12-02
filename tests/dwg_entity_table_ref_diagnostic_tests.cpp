@@ -2374,7 +2374,127 @@ bool oldPointTrueColorControls(const std::filesystem::path& directory,bool keep)
 }
 }
 
+namespace {
+class CustomLossInsert final : public DRW_Insert {};
+class InsertLossAuthor final : public LC3CompatCheck {
+public:
+ InsertLossAuthor(dxfRW& writer,unsigned selectedRoute):output(writer),route(selectedRoute) {
+  for(auto* value:{&plain,static_cast<DRW_Insert*>(&derived)}) {
+   value->name="INSERT_CONTROL";value->basePoint={10.,20.,30.};
+   value->handle=0x320;auto attribute=std::make_shared<DRW_Attrib>();
+   attribute->handle=0x321;attribute->tag="LABEL";attribute->text="VALUE";attribute->height=1.;
+   value->attlist.push_back(attribute);value->seqEndEntity=std::make_shared<DRW_SeqEnd>();value->seqEndEntity->handle=0x322;
+  }
+ }
+ DRW_Insert* selected() {return route>=2u?static_cast<DRW_Insert*>(&derived):&plain;}
+ void writeBlockRecords() override {blockRecordWritten=output.writeBlockRecord("INSERT_CONTROL");}
+ void writeBlocks() override {DRW_Block block;block.name="INSERT_CONTROL";blockWritten=output.writeBlock(&block) && output.writeBlockEnd();}
+ void writeEntities() override {written=(route==1u || route==3u)?output.writePoint(selected()):output.writeInsert(selected());}
+ bool finalizeDxfWrite() override {return written && blockWritten;}
+ dxfRW& output;unsigned route;DRW_Insert plain;CustomLossInsert derived;bool written=false,blockWritten=false,blockRecordWritten=false;
+};
+class InsertLossReader final : public LC3CompatCheck {
+public:
+ void addInsert(const DRW_Insert& value) override {++count;scale=value.ltypeScale;visible=value.visible;geometry=value.name=="INSERT_CONTROL" && value.basePoint.x==10. && value.basePoint.y==20. && value.basePoint.z==30.;children=value.attlist.size()==1u && value.attlist.front() && value.attlist.front()->tag=="LABEL" && value.attlist.front()->text=="VALUE" && value.seqEndEntity!=nullptr;}
+ unsigned count=0;double scale=0.;bool visible=false,geometry=false,children=false;
+};
+class TableAsInsertAuthor final : public LC3CompatCheck {
+public:
+ explicit TableAsInsertAuthor(dxfRW& writer):output(writer) {
+  table.name="CONTROL";table.ltypeScale=2.5;table.visible=false;
+ }
+ void writeEntities() override {written=output.writeInsert(&table);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Table table;bool written=false;
+};
+bool r12InsertLossControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf",source=directory/"source.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](double scale,bool visible) {dxfRW reader(output.string().c_str());InsertLossReader sink;return reader.read(&sink,false) && sink.count==1u && sink.scale==scale && sink.visible==visible && sink.geometry && sink.children;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ {const auto full=directory/"full-source.dxf";dxfRW writer(full.string().c_str());InsertLossAuthor author(writer,0u);
+  if(!writer.write(&author,DRW::AC1015,false) || !author.written || !author.blockWritten)return false;
+  std::ifstream input(full);std::ofstream stripped(source);std::string code,value;bool skip=false,section=false;stripped<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n";
+  while(std::getline(input,code) && std::getline(input,value)) {
+   const int group=std::stoi(code);
+   if(group==0 && value=="SECTION") {section=true;continue;}
+   if(section) {if(group!=2)return false;skip=value!="BLOCKS" && value!="ENTITIES";section=false;if(!skip)stripped<<"0\nSECTION\n2\n"<<value<<'\n';continue;}
+   if(group==0 && value=="ENDSEC" && skip) {skip=false;continue;}
+   if(!skip)stripped<<code<<'\n'<<value<<'\n';
+  }
+  if(!input.eof() || !stripped)return false;}
+
+ for(bool binary:{false,true}) {
+  const std::string prefix=binary?"binary-":"ascii-";
+  // DRW_Table inherits DRW_Insert. Preserve its existing direct writeInsert
+  // behavior; this is not a TABLE-fidelity qualification.
+  {dxfRW tableWriter(output.string().c_str());TableAsInsertAuthor table(tableWriter);
+   if(!tableWriter.write(&table,DRW::AC1009,binary) || !table.written)return false;}
+  for(unsigned route=0;route<3u;++route) {
+   dxfRW writer(output.string().c_str());InsertLossAuthor author(writer,route);auto* insert=author.selected();
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.,true))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   if(!copy(prefix+"direct"+std::to_string(route)+"-r12-default.dxf"))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   for(unsigned mode=1u;mode<=3u;++mode) {
+    insert->ltypeScale=(mode&1u)?2.5:1.;insert->visible=(mode&2u)==0u;author.written=false;
+    const auto ih=insert->handle,ah=insert->attlist.front()->handle,sh=insert->seqEndEntity->handle;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved()
+       || insert->handle!=ih || insert->attlist.front()->handle!=ah || insert->seqEndEntity->handle!=sh)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+    insert->ltypeScale=1.;insert->visible=true;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.,true))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r12-corrected-"+std::to_string(mode)+".dxf"))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   }
+   if(route==1u) {
+    insert->eType=DRW::POINT;insert->ltypeScale=1.;insert->visible=true;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1015,binary) || author.written || !preserved())return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+    insert->eType=DRW::INSERT;author.written=false;
+    if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(1.,true))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   }
+   if(route==2u) {
+    // Preserve POINT's existing refusal for further-derived INSERTs, then
+    // retry the same writer through the admitted direct INSERT entry.
+    author.route=3u;insert->ltypeScale=1.;insert->visible=true;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1015,binary) || author.written || !preserved())return false;
+    author.route=2u;author.written=false;
+    if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(1.,true))return false;
+   }
+   for(auto version:{DRW::AC1014,DRW::AC1015})for(unsigned mode=0u;mode<=3u;++mode) {
+    const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;
+    insert->ltypeScale=scale;insert->visible=visible;author.written=false;
+    if(!writer.write(&author,version,binary) || !author.written || !check(scale,visible))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+    if(!copy(prefix+"direct"+std::to_string(route)+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   }
+  }
+  dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+  DRW_Insert* insert=nullptr;for(auto* entity:data.mBlock->ent)if(auto* value=dynamic_cast<DRW_Insert*>(entity)){if(insert)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);insert=value;}if(!insert)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+  if(insert->attlist.size()!=1u || !insert->attlist.front() || !insert->seqEndEntity)return false;
+  if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !check(1.,true))return false;
+  if(!copy(prefix+"adapter-r12-default.dxf"))return false;
+  for(unsigned mode=1u;mode<=3u;++mode) {
+   insert->ltypeScale=(mode&1u)?2.5:1.;insert->visible=(mode&2u)==0u;
+   const auto ih=insert->handle,ah=insert->attlist.front()->handle,sh=insert->seqEndEntity->handle;
+   if(!seed() || adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !preserved()
+      || insert->handle!=ih || insert->attlist.front()->handle!=ah || insert->seqEndEntity->handle!=sh)return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   insert->ltypeScale=1.;insert->visible=true;
+   if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !check(1.,true))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   if(!copy(prefix+"adapter-r12-corrected-"+std::to_string(mode)+".dxf"))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+  }
+  for(auto version:{DRW::AC1014,DRW::AC1015})for(unsigned mode=0u;mode<=3u;++mode) {
+   const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;insert->ltypeScale=scale;insert->visible=visible;
+   if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(scale,visible))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+   if(!copy(prefix+"adapter"+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return (std::cerr << "INSERT control line " << __LINE__ << "\n",false);
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-insert-loss") {
+  return r12InsertLossControls(argv[2],true)?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-old-point-truecolor") {
   const bool passed=oldPointTrueColorControls(argv[2],true);
   std::cout << "POINT truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2471,6 +2591,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
  if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }
  if (!oldArcTrueColorControls(dimensionFile.string()+"-arc-truecolor",false)) { std::cerr << "ARC truecolor controls failed\n"; return 23; }
