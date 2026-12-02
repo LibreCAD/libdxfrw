@@ -4304,11 +4304,44 @@
         "readiness": "conditional",
         "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
         "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the selected local AC1024 ISO title-block plot-style, material and extension graph from all remaining staged source profiles; preserve every original parent gate.",
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Bind remaining source/HEADER/layer output prerequisites per profile."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "stage": "implementation",
+        "readiness": "conditional",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "Preserve the remaining ODA and other source profiles and all original parent gates.",
         "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension",
+        "deliverable": "Bind the selected AC1024 ISO title-block LAYER plot-style, material and extension graph to complete staged DXF output",
+        "dependsOn": "Local /Users/dli/doc/dwg/title_block-iso.dwg, SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, AC1024, producer provenance unknown; independent LibreDWG source graph and physical same-read capture. The source is local and is not a committed fixture. Review ODA v5.4.1 handle and common object rules and sections 20.4.44, 20.4.45, 20.4.53 and 20.4.54 before any DWG reader changes. Revalidate the available source evidence against the integrated candidate and independently characterize the AC1024 one-reactor material dictionary before admission.",
+        "acceptance": "For the pinned source, physically decode the complete CRC-checked dictionary and placeholder frames, field spans and role-6 parent tokens; bind them to their exact import generation, unique class, source and typed identities, NOD root, Normal entry, default, owners and reciprocal reactors. Do not admit a graph merely from its numeric handles or frame sizes. Independently characterize and source-bind the one-reactor ACAD_MATERIAL dictionary, all three named material providers and layer 0 material reference; preserve their values, identities and relationships after remapping. Bind and inspect layer 0 extension dictionary and its ADSK_XREC_LAYER_RECONCILED XRECORD, including owner, reactor and group 290 value. Independently check relevant LINE/LAYER source and output identities and group 8 under the original parent acceptance. Run the unmodified strict CLI conversion to completion in both ASCII and Binary, and independently reopen and compare the source and output graph, including unique LAYER group 347 Global and group 390 Normal targets, dictionary and placeholder default/owner/reactors, extension links and XRECORD value. Verify both opaque callbacks are qualified through the actual finalizer and account for any later failure without bypass. Add wrong-role, owner, target, duplicates, cross-import/stale, truncation, typed/physical and late-stage mutation, destination-preservation and corrected same-adapter retry controls as applicable; run existing mechanical and architectural controls. Record exact binaries, commands, hashes and the distinction between independently decoded DWG and staged/peer DXF observations. Full strict conversion success is required for this child; if another gate remains, keep it open. Preserve all original parent, other profile, native and release gates.",
+        "scopePolicy": "One pinned local AC1024 title-block graph and full strict output; no general AC1024, producer-authentication, native rendering or whole-library support claim. Preserve refusal for unsupported or incomplete graphs.",
+        "readinessReason": "Conditional: the local source and initial role-6 trace exist, but integrated physical evidence and one-reactor material dictionary proof must be established before safe admission."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.remaining",
+        "deliverable": "Bind the ODA selected LINE and other source profiles to staged DXF output",
+        "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
+        "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "scopePolicy": "Preserve the remaining ODA and other source profiles and every original parent exit gate; exclude only the selected ISO child.",
         "readinessReason": "Bind remaining source/HEADER/layer output prerequisites per profile."
       },
       {
@@ -8376,6 +8409,26 @@
       "newCompletedTotal": 6,
       "evidence": [
         "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Scope the local AC1024 ISO title-block plot-style, material and extension graph and full strict output separately from remaining source profiles; no completion credit. The historical ancestor name does not assert ODA producer provenance.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 252,
+      "newActiveTotal": 253,
+      "oldCompletedTotal": 61,
+      "newCompletedTotal": 61,
+      "evidence": [
+        "docs/research/p4-ac1024-layer-control-session-bound-source-proof-2026-11-16.json",
+        "docs/research/p8-librecad-ac1024-title-export-gates-2026-11-15.json"
       ]
     }
   ],
