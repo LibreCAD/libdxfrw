@@ -468,6 +468,21 @@
         "readinessReason": "Completed selected R12 LINE linetype-scale and visibility loss refusal with direct and adapter transaction, corrected retry, default R12 and modern output controls; other entity and native gates remain open."
       },
       {
+        "id": "C0.4.r12-text-invisibility-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R12 TEXT output that would silently lose invisibility",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "A locally generated AC1015 TEXT source /private/tmp/r12-text-visible-d0/source.dxf SHA-256 118eb5335415da805a5a0e284a2dec678faba4fd9e779c2be7d026c97edd4bfe contains group 60=1. The actual source-equivalent dx_iface exports AC1009 ASCII and Binary successfully while dropping invisibility; AC1014 retains it, independently inspected with ezdxf 1.4.5. AC1014 is physically retained but the peer upgrades R14 in memory. Autodesk R12 DXF tables 15 and A-2 and the TEXT listing omit the modern common visibility carrier: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf ; modern common entity visibility is described at https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm . The input is generated, not native-producer evidence.",
+        "acceptance": "For ordinary TEXT targeting AC1009, conservatively refuse nondefault invisibility that the writer would otherwise discard. Cover actual applicable direct, base and caller-derived TEXT routes without broadening ATTRIB, ATTDEF, MTEXT, RTEXT, arc-aligned text or other serializer policies; respect and exercise existing subtype and public-tag dispatch rules. For ASCII and Binary direct writer and adapter output, verify refusal, preserved existing destination and corrected retry on the same object/adapter. Verify default visible TEXT still succeeds and AC1014 or later preserves invisibility and text geometry in both encodings with independent readback, accurately recording the R14 physical-header / peer in-memory-upgrade caveat. Include unrelated-type/default controls, source/test/provider hashes and durable evidence. Preserve all other entity/property, graph, output, native editing/rendering and ABI gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: selected ordinary TEXT invisibility at R12. Retire no existing child and preserve all other entity, version, property and native/output gates.",
+        "supersededBy": [],
+        "readinessReason": "Generated AC1015 TEXT and source-equivalent AC1009/AC1014 adapter evidence expose the loss; implement the narrow refusal and focused controls before closure."
+      },
+      {
         "id": "C0.4.r12-ray-xline-refusal",
         "parent": "C0.4",
         "deliverable": "Refuse R12 output of RAY and XLINE without approximating their unbounded geometry",
@@ -7079,6 +7094,23 @@
         "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
         "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
         "docs/research/p0-c04-pre2004-arc-truecolor-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered R12 ordinary TEXT invisibility carrier-loss refusal without retiring other children or awarding completion credit.",
+      "addedIds": [
+        "C0.4.r12-text-invisibility-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 240,
+      "newActiveTotal": 241,
+      "oldCompletedTotal": 50,
+      "newCompletedTotal": 50,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm"
       ]
     }
   ],
