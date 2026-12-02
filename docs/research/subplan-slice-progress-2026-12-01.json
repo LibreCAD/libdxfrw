@@ -587,6 +587,21 @@
         "readinessReason": "Completed the selected R14 LWPOLYLINE explicit-lineweight refusal with direct/base-pointer/derived and adapter ASCII/Binary preservation and corrected retry, and independent AC1015 readback. Other lineweight forms, native plotting and parent gates remain open."
       },
       {
+        "id": "C0.4.pre2004-point-truecolor-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-2004 POINT output that would silently lose explicit truecolor",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1018 POINT sources /private/tmp/point-color-d1/black.dxf and rgb.dxf SHA-256 257502329e3114848087cb15a489675ce56b75c4c5411d32e86940c04ffeceac and 8b085e0fded753ade0373648bd99bc0046ced73f271130da9348815453a893b6 carry explicit 420 values 0 and 0x336699 with ACI 3 and XYZ (1,2,3). With source-equivalent d1e010f92 implementation, AC1009, AC1014 and AC1015 ASCII/Binary export succeeds while omitting 420; AC1018 retains it. ezdxf 1.4.5 independently inspected output; its R14 readback upgrades the physical AC1014 in memory. Autodesk documents group 420 precedence and AutoCAD 2004 truecolor: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . These generated inputs do not qualify native producers or every older representation.",
+        "acceptance": "Conservatively refuse pre-AC1018 output of POINT-compatible entities when explicit black or RGB truecolor would be dropped. Cover AC1009, AC1014 and AC1015 direct/base-pointer/derived POINT-compatible dispatch and public-tag mismatch controls, plus live adapter, in ASCII and Binary; verify destination sentinel and immediate corrected same-writer/same-adapter retry. Verify ACI-only default and unrelated entity/version behavior, plus independent AC1018 readback of truecolor and XYZ in both encodings. Record reproducible generated inputs, code/binary hashes and tests in durable evidence; document the physical AC1014 header and reader in-memory upgrade separately. Preserve existing subtype dispatch, all other entity and native/producer/output gates; any source-hash-bound completed inventories affected by implementation require revalidation.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered POINT truecolor refusal only; retire no unrelated child. Other entities, native rendering and all parent gates stay open.",
+        "supersededBy": [],
+        "readinessReason": "Generated black/RGB POINT sources and independent R12/R14/R2000 loss and AC1018 positive readback are available; focused refusal and retry controls are locally runnable."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -7188,6 +7203,23 @@
         "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
         "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
         "docs/research/p0-c04-r12-text-invisibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered pre-AC1018 POINT truecolor carrier-loss refusal without retiring other children or awarding completion.",
+      "addedIds": [
+        "C0.4.pre2004-point-truecolor-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 241,
+      "newActiveTotal": 242,
+      "oldCompletedTotal": 51,
+      "newCompletedTotal": 51,
+      "evidence": [
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+        "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
       ]
     }
   ],
