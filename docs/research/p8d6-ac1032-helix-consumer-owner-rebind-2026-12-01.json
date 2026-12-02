@@ -1,0 +1,78 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "slice": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+  "status": "REBOUND_SELECTED_PRODUCER_AND_CONSUMER_OWNER_INVENTORY",
+  "candidate": "e573b654e5d133552c5058bdc2d2a2becd5364bf",
+  "scope": "Revalidate the original selected AC1032 ODA HELIX source/consumer-owner inventory after the CIRCLE-only pre-2004 truecolor refusal. No consumer runtime, output, native or ABI claim.",
+  "historicalReceipt": {
+    "path": "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+    "sha256": "c30e1aefbfb05563e59407023c2cd9731c7eb6fefc38503772dc5d765a15d470",
+    "candidate": "5e9462022710eff40d2eedb3c7e1238897563c8e",
+    "policy": "Historical evidence is preserved unchanged."
+  },
+  "sourceReview": {
+    "command": "git diff 5e9462022 e573b654e -- src/libdxfrw.cpp",
+    "result": "The only serializer change is a five-line preflight condition requiring version < AC1018, eType CIRCLE, dynamic DRW_Circle and explicit color24 before refusing. DRW_Helix derives from DRW_Spline, which derives from DRW_Entity, not DRW_Circle; the selected HELIX does not enter this branch. DXF processHelix, writeSpline and writeHelix bodies are unchanged. The pinned consumer addHelix/addSpline, makeSplineFromDrw and save source remains identical. This is source-level evidence, not a LibreCAD runtime save.",
+    "oldBlob": "397ca11fa7efaab35d0f510ebb5dbb2ed5503dcd",
+    "oldSha256": "73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62",
+    "newBlob": "d2117a7912cac758e4c205e2d3e294172fe95cba",
+    "newSha256": "457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d",
+    "otherPinnedFiles": "All remaining codec and consumer files in the inventory tool match their historical hashes."
+  },
+  "reboundTool": {
+    "path": "tools/research/inventory_p8d6_helix_owners.py",
+    "sha256": "6d2603144540d594a848ffc7e2633231722b5591c1ada86093de3ec39691761c",
+    "change": "Only the committed codec candidate identifier and serializer source SHA-256 are rebound; comparison and negative behavior are unchanged.",
+    "candidateIdentityLimit": "The reported candidate is a pinned source commit identifier; the tool verifies individual source bytes, not Git commit or clean working-tree identity. The clean candidate was independently confirmed with git rev-parse and status before the tool and receipt edits."
+  },
+  "producer": {
+    "source": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "generator": "tests/run_dwg_helix_block_control.py make_block_source",
+    "generatedDxfSha256": "e017392236036d4dc5d7b2d6d3e28dd836a0d385478a6b0aa844f230d3416f3e",
+    "converter": "ODA File Converter 27.1.0.0 macOS ARM64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "producedDwgSha256": "6a8766c8e9266af35363700bd2fbeba9a1f99ce0aa4a7d91c3105a7b129a6ac7",
+    "decoder": "GNU LibreDWG dwgread 0.14",
+    "decoderSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "decodedJsonSha256": "056c8dedfd641d226e894fcea0a19287e4453a2dec9283e5424a36fe40cbd179",
+    "artifactPolicy": "Produced DWG and JSON remain in scratch; hashes record this run, and generated ODA bytes may differ between runs. The generator, producer and decoder checks bind semantic results."
+  },
+  "revalidation": {
+    "inventoryOutputSha256": "64bf76b2488b9c651b72295841f3dfcde77c1d2ff2d5a6d708d329216d481117",
+    "identity": "HELIX 0x22 belongs to HELIX_TEST BLOCK_HEADER 0x24; modelspace 0x1 has INSERT 0x27 targeting 0x24 and ordinary SPLINE 0x23. Independent LibreDWG decoder and selected regression verify membership.",
+    "shape": "The inventory verifies degree 3 and all 13 seed-versus-LibreDWG Z coordinates, tolerance 1e-10, with endpoints 0 and 4.",
+    "ownerComparison": {
+      "codec": "DWG typed dispatch calls addHelix; default adapter fallback calls addSpline. The C++ callback controls use a typed and a spline-only sink, not RS_FilterDXFRW.",
+      "consumerImportSource": "addHelix calls addSpline. For degree 3 with control points, makeSplineFromDrw transfers x and y into RS_Vector; the z constructor argument defaults to zero. The selected seed has nonzero control-point z values.",
+      "consumerModelAndSaveSource": "RS_SplineData records spline controls/knots/weights and has no HELIX trailer fields; the EntitySpline save route uses writeSpline, with an R12 polyline branch. These are source observations, not a tested consumer save.",
+      "tests": "helix_tests.cpp registers typed codec capture/direct-writer tests; its HelixCapture is not RS_FilterDXFRW. Existing tests do not establish that this ODA input was imported, saved, rendered, or edited by the pinned consumer."
+    },
+    "negative": "Decoded JSON modified only by adding 1 to second HELIX control Z is rejected with ODA/LibreDWG HELIX control-point Z differs from seed; this is a test-only decoded JSON mutation, not a malformed DWG.",
+    "negativeJsonSha256": "6c653f7e7a64b9112553fb71784afd3e65f5e0ac97c5dd9bdb14f706d387d284",
+    "retainedWitnessProbe": "The independently regenerated named.dwg also passed libdxfrw_dwg_helix_block_callback_tests: typed and spline-only once in both extrusion modes; truncated-input and callback-exception same-reader retries passed."
+  },
+  "tests": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL=ON -DLIBDXFRW_HELIX_BLOCK_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_HELIX_BLOCK_DWGREAD=/opt/homebrew/bin/dwgread",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_helix_block_callback_tests libdxfrw_dxf_spline_helix_dispatch_tests -j5",
+    "ctest": "ctest --test-dir BUILD -R \"^(libdxfrw_dwg_helix_block_oda|libdxfrw_dxf_spline_helix_dispatch)$\" -V --output-on-failure",
+    "result": "2/2 passed, 1.88s total; DXF spline/HELIX 0.40s, 30s timeout; ODA AC1027/AC1032 callback/independent membership 1.46s, 300s timeout. The ODA converter required access to macOS GUI services.",
+    "releaseInventory": "python3 -B tools/generate_build_inventory.py --check: PASS, 1583 released files.",
+    "ctestInventory": "With optional ODA control disabled: python3 -B tools/run_native_qualification.py check-inventory --build-dir DEFAULT_BUILD: PASS, 1434 tests."
+  },
+  "reproduction": {
+    "generate": "python3 -B -c \"from pathlib import Path; import sys; sys.path.insert(0,'tests'); from run_dwg_helix_block_control import make_block_source; make_block_source(Path('tests/fixtures/dxf/ac1015_helix_freecad_control.dxf'), Path('<in>/named.dxf'))\"",
+    "oda": "ODAFileConverter <in> <out> ACAD2018 DWG 0 1 \"*.dxf\"",
+    "decode": "dwgread -O JSON -o <named.json> <out>/named.dwg",
+    "inventory": "python3 -B tools/research/inventory_p8d6_helix_owners.py --codec-root . --consumer-root <pinned-librecad-root> --dwgread-json <named.json>",
+    "negative": "Copy decoded JSON, increment OBJECTS[HELIX].ctrl_pts[1].z by 1, then run the same inventory with that JSON; expect nonzero and source/witness mismatch.",
+    "callback": "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests <out>/named.dwg"
+  },
+  "limits": [
+    "No live LibreCAD import or save, native rendering, editing, exact 3D behavior, or binary ABI qualification.",
+    "Generated witness and LibreDWG comparison do not prove physical source-bit identity, full DWG graph, or other producers and versions.",
+    "Tool uses fixed individual source hashes and candidate label; it does not itself check repository commit identity.",
+    "Only the reopened input/source-owner inventory is closed; remaining consumer scopes and codec/native/output gates stay open."
+  ]
+}
