@@ -1,0 +1,96 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "READINESS_DETAIL_ONLY_NO_CLOSURE",
+  "baselineCommit": "e51d654c9ba82e09e690ddc8ea3250408993269c",
+  "scope": "Explain locally observable readiness and existing source/producer limitations for five open slices. These are inventory starting points, not completed outcomes or support claims.",
+  "readinessMeaning": "Ready means local inventory work can begin even when native/producer evidence remains pending. The five slices stay open and ready; no denominator, completion, or readiness count is changed.",
+  "findings": {
+    "C0.2.remaining-after-dwg-value-callback.s01": "Existing local old-provider and selected LINE sidecar evidence is bounded; source/shipping provenance of the old archive and an inventory of every exported ABI type and consumer remain unproven.",
+    "P4-B.1.s01": "AC1032 class-version-2 nested records in the existing example have unverified producer provenance. The separate forum receipt has bounded class/source spans and a contributor-reported native owner chain, not a class-specific versioned wire schema or the complete specified native nested producer state.",
+    "P4-C.1.s01": "The sweep capture packet is unexecuted. Host intake records a user-confirmed remote ObjectARX host; its exact AutoCAD release/build, Windows, SDK/toolchain and artifact-return route are not yet pinned. Availability does not prove that the specified default/nondefault AC1027 captures were made.",
+    "P6-E.1.s01": "Existing source, framing and mutation controls preserve the maintenance-55 739-byte HEADER suffix [887,1626); ODA v5.4.1 section 9 describes the envelope but does not assign semantics to that suffix. An independent discriminator accounting for the bytes and the corresponding native state remains needed.",
+    "P7-H.s01": "The earlier FreeCAD torus profile is documented; its recorded scratch Acis.py and recovered SAT paths were absent at this check. Recover exact hash-matched inputs or identify a distinct eligible source and native modeler profile; this observation does not prove that no alternative input exists."
+  },
+  "repositoryEvidence": [
+    {
+      "path": "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+      "sha256": "958d5d97309a6ba4f21d7819d46918daeeefe8276576486d3190478834541fa7"
+    },
+    {
+      "path": "docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json",
+      "sha256": "6040574523d411fcc629d751a37ad5404710e30f2350c3d9159531d2ba9fda48"
+    },
+    {
+      "path": "docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json",
+      "sha256": "ba9bef4bcde1a4fa53c948c77cd7b2f762a6658caae0d0ba693676e4b963aae8"
+    },
+    {
+      "path": "tools/research/P4C_SWEEP_WITNESS_README.md",
+      "sha256": "3a0ea18e8d4ea897c9c88b1a7d2532de1b54a0db6e67fa0689759261a2dab3bb"
+    },
+    {
+      "path": "tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md",
+      "sha256": "2a3f01e41746f1199cb65731a544dd66e8ae741e82ca79b9378ac2bdb6ca24d7"
+    },
+    {
+      "path": "docs/research/p6-ac1024-oda-macos-linux-header-2026-11-27.json",
+      "sha256": "2e4eaaa32f51256b4bed87215cfbca164f34c9811d9e3ddea6d9a1eeeff4e28d"
+    },
+    {
+      "path": "docs/research/p6-ac1024-suffix-cross-section-control-2026-11-28.json",
+      "sha256": "e4ff14546907afd4e948d3bf57967d3e1be4bd88b1ede3eb2b67fda96f8bfd24"
+    },
+    {
+      "path": "docs/research/p6-ac1024-header-stream-suffix-authority-2026-11-24.json",
+      "sha256": "41ef719712f4baa8a1f7c8c307335fefc415df9cb3aa9126f382b9e3bb64c2cc"
+    },
+    {
+      "path": "docs/research/p7-ac1021-freecad-native-torus-brep-2026-11-08.json",
+      "sha256": "ab90f73f62910ca0fa03065c41255d20c315f526880ec672ec1393c1d12db653"
+    },
+    {
+      "path": "docs/research/p7-imported-sat-torus-optimal-bounds-2026-11-10.json",
+      "sha256": "0452737baaaf0238d04d0017b8831dbb949d374f6d2d8beaa746b16438cbf9aa"
+    }
+  ],
+  "externalInputs": [
+    {
+      "path": "/Users/dli/dev/libredwg/test/test-data/example_2018.dwg",
+      "sha256": "7bc7721224003062b237845842b7a976e46771c37eba6833b9ed3712e7a5a65a"
+    },
+    {
+      "path": "/Users/dli/dev/dwg-writer/tests/fixtures/committed/libredwg/atmos_dc22s_2007.dwg",
+      "sha256": "0e3eccc70ea6b82120c77449bb1d1d27ee280a1ed1c0f2e88e31b1db503ca66f"
+    },
+    {
+      "path": "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
+      "sha256": "67a66f17b663637bcf022330b37559813e65417e2a96f9da1bb3ae34cad08b60"
+    },
+    {
+      "path": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+      "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7"
+    }
+  ],
+  "observedAbsentPaths": [
+    {
+      "path": "/private/tmp/p7-inventorloader/Acis.py",
+      "state": "not present at this check; scratch state can change"
+    },
+    {
+      "path": "/private/tmp/p7-recovered-source-torus.sat",
+      "state": "not present at this check; scratch state can change"
+    }
+  ],
+  "reproduction": [
+    "From baselineCommit run shasum -a 256 on each repositoryEvidence.path and compare its SHA-256.",
+    "When the named local prerequisites are available, run shasum -a 256 on externalInputs.path; these files are external to the repository.",
+    "Check the two observedAbsentPaths with test -e; their absence is time-dependent, not a permanent claim.",
+    "Review the cited prior receipts for exact field, producer and execution limits; run python3 -B tools/research/report_subplan_progress.py --revision <new-commit> after integration."
+  ],
+  "limits": [
+    "The documented ObjectARX host is user-confirmed available; no host-profile or native execution was performed for this update.",
+    "An author-reported owner chain and embedded application metadata are not a complete native graph witness.",
+    "No DWG/DXF fixture, producer data or codec implementation was changed; no source-family or native output support is promoted."
+  ]
+}

@@ -120,7 +120,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned local sources and an actual installed old-provider sample enable further local inventory; shipping and complete consumer requirements remain unproven."
+        "readinessReason": "Local installed-header and provider inventory can begin; the older archive has unknown shipping/source provenance, and the existing selected LINE sidecar does not inventory every exported type or consumer ABI. See docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json and docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02",
@@ -2363,14 +2363,14 @@
         "deliverable": "Inventory AC1032 associative class and dispatch owners",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "Pinned candidate and the named P4-B source and code owners; no implementation gate is implied.",
+        "dependsOn": "Use parentScopes[P4-B.1] and pinned AC1032 class/dispatch owners; versioned wire authority or the specified native nested producer state remains needed.",
         "acceptance": "Required outcome: Inventory AC1032 associative class and dispatch owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local AC1032 owner inventory can begin. Existing class-version-2 nested candidates have unverified producer provenance; the forum source provides bounded spans and a reported native owner chain, not the class-specific authority or complete specified nested producer state. See docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json and docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json."
       },
       {
         "id": "P4-B.1.s02",
@@ -2498,14 +2498,14 @@
         "deliverable": "Inventory sweep and embedded LWPOLYLINE owners",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "Pinned candidate and the named P4-C source and code owners; no implementation gate is implied.",
+        "dependsOn": "Use parentScopes[P4-C.1] and the native sweep packet; the confirmed remote host needs its release/build and SDK profile, and the specified producer outputs remain unverified.",
         "acceptance": "Required outcome: Inventory sweep and embedded LWPOLYLINE owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local sweep and embedded-LWPOLYLINE owner inventory can begin. The AutoCAD sweep packet is unexecuted; the confirmed remote host still needs its exact AutoCAD/OS/SDK profile and the specified AC1027 outputs. See tools/research/P4C_SWEEP_WITNESS_README.md and tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md."
       },
       {
         "id": "P4-C.1.s02",
@@ -4208,14 +4208,14 @@
         "deliverable": "Inventory the specifically unclassified AC1024 HEADER suffix discriminator and semantic fields beyond the existing framing receipt",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "Pinned candidate and the named P6-E source and code owners; no implementation gate is implied.",
+        "dependsOn": "Use parentScopes[P6-E.1] and the maintenance-55 HEADER framing receipt; the 739-byte suffix still needs the specified independent discriminator and semantic accounting.",
         "acceptance": "Required outcome: Inventory the specifically unclassified AC1024 HEADER suffix discriminator and semantic fields beyond the existing framing receipt. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local HEADER framing and owner inventory can begin. Existing source and mutation controls preserve bytes [887,1626); ODA v5.4.1 section 9 bounds the envelope but does not assign suffix semantics. The independent bytewise discriminator and native state remain unclassified. See docs/research/p6-ac1024-oda-macos-linux-header-2026-11-27.json and docs/research/p6-ac1024-suffix-cross-section-control-2026-11-28.json."
       },
       {
         "id": "P6-E.1.s02",
@@ -5627,14 +5627,14 @@
         "deliverable": "Pin the native CAD, modules, converter and selected source profile",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "For this exact outcome: Pin the native CAD, modules, converter and selected source profile. Use the pinned source, owner and controls in parentScopes[P7-H]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "Use parentScopes[P7-H] and pin an eligible modeler source, native modules and converter; recover missing exact inputs for the prior torus example or select a distinct qualified profile.",
         "acceptance": "Required outcome: Pin the native CAD, modules, converter and selected source profile. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local native-modeler inventory can begin. The prior FreeCAD torus profile is already documented; its recorded scratch Acis.py and SAT paths were absent at this check. Recover the hash-matched inputs or identify a distinct source/profile before claiming new evidence. See docs/research/p7-ac1021-freecad-native-torus-brep-2026-11-08.json and docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json."
       },
       {
         "id": "P7-H.s02",
