@@ -5271,8 +5271,10 @@
       {
         "parent": "P8-D1.input",
         "stage": "inventory",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d1-ellipse-elevation-xdata-input-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "id": "P8-D1.input.s01.ac1015-ellipse-elevation-xdata",
@@ -5281,7 +5283,7 @@
         "dependsOn": "Pinned LibreCAD 4544d679 test source and matching bundled/current installed shared providers; generated AC1015 ASCII source and independent ezdxf source readback.",
         "acceptance": "Pin the exact generated AC1015 source bytes, generator/test owner, source hash, modelspace entity and absence of source owner/handle fields; independently read back center Z=7, axial normal, geometry and application XDATA point Z=77. Pin codec and consumer source/build identities, provider binaries, actual shared-library loading, and the relevant import, plane, application-XDATA, clone, move/stretch and export owners. Reproduce under bundled and current installed shared providers the selected source separation and edit checks, including application data mutation to Z=99, distinct private elevation, refusal/destination preservation and corrected retry, and report actual results without inventing a provider discrepancy. Preserve native, other entities, normals, operations, producer provenance and all original parent exit gates.",
         "scopePolicy": "Only the generated axial AC1015 ELLIPSE source and selected existing LibreCAD edit/XDATA owner checks on the pinned providers; all other input and parent gates remain open.",
-        "readinessReason": "The pinned generated input, independent source decoder and both headless provider test binaries are locally available; bind exact identities before any credit."
+        "readinessReason": "Selected generated AC1015 input, owners and both provider controls were pinned and independently checked; parent/native and other-profile gates remain open."
       },
       {
         "parent": "P8-D1.input",
