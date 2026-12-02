@@ -245,15 +245,14 @@
         "dependsOn": "Pin the LibreCAD_3 source tree including staged and worktree changes, the persistence target configuration, CMake cache, and the exact find_package(libdxfrw) result. Record submodule gitlink separately; do not assume the checked-in submodule is linked when the target resolves an installed package.",
         "acceptance": "Record repository and submodule revisions/tree state, persistence target, compiler/version, declared C++ standard, compile definitions, imported target properties, include and library paths, artifact hash and architecture. Map DXFimpl and related adapters’ included headers, data types/member access, every DRW_Interface override/callback, object ownership/lifetime assumptions, and DXF read/write operations to source declarations and resolved provider definitions. Verify provider selection from generated build metadata or link command, not CMake source alone. Record the source tree dirty-state hashes; keep output fidelity, ABI and broad application workflow separate.",
         "evidence": [
-          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
-          "docs/research/p0-cxx14-legacy-local-provider-inventory-2026-12-02.json"
+          "docs/research/p0-cxx14-librecad3-system-consumer-contract-2026-12-02.json"
         ],
-        "scopePolicy": "One exact LibreCAD_3 persistence build using the resolved system package. Any later bundled-provider or second package configuration must be added as a separate scoped child.",
-        "readinessReason": "The persistence adapter and find_package configuration are available for direct inspection; staged/submodule differences can be hashed and the selected package can be verified from build outputs.",
+        "scopePolicy": "Closed only for LibreCAD_3 HEAD 132265a0573253980451facf9109678f8bffe743 with its recorded 207 dirty tracked/untracked files, the f7debf4c5f30734a70c5e828cf05247aabc2d04b libdxfrw gitlink, and the exact fresh Release AppleClang arm64 gnu++14 persistence configuration resolving the staged arm64 SDK. This does not close the bundled route, other package versions, ABI/layout, provider release acceptance, full application build, runtime, or DXF/DWG workflow.",
+        "readinessReason": "The read-only inventory pins the consumer HEAD and complete dirty-file/diff hashes, records its submodule gitlink separately, verifies all 81 base and patched provider source hashes, three patch hashes and 15 installed SDK outputs, and records CMakeCache plus the actual generated Ninja DXFimpl compile and persistence link commands. It maps every installed interface callback and required payload/member expression while keeping binary/runtime/output claims excluded.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
-        "status": "open",
+        "status": "complete",
         "completionCommit": null,
         "supersededBy": []
       },

@@ -1510,6 +1510,7 @@ EXTRA_DIST = \
     tools/research/legacy_text_appearance_subtype_probe.cpp \
     tools/research/legacy_text_appearance_value_probe.cpp \
     tools/research/librecad3-point-layer-merge-2026-11-27.patch \
+    tools/research/librecad3_system_consumer_inventory.py \
     tools/research/librecad_bundled_consumer_inventory.py \
     tools/research/librecad_system_consumer_inventory.py \
     tools/research/make_legacy_layout_projection_diagnostic.py \
