@@ -23195,6 +23195,16 @@ void testDictionaryItemWireRole(TestContext& t) {
         t.expect(!read && !input.isGood() && parsed.m_entries.empty()
                      && !parsed.hasCompleteDwgEntries(),
                  "DICTIONARY rejects a hard-owner item wire code and resets typed state");
+        if (validBuilt) {
+            dwgBuffer corrected(validFrame.bytes.data(),validFrame.bytes.size(),&codec);
+            const bool retried=parsed.parseDwg(DRW::AC1024,&corrected,validFrame.handleBits);
+            const dwgHandle sentinel=corrected.getHandle();
+            t.expect(retried && corrected.isGood() && parsed.hasCompleteDwgEntries()
+                         && parsed.m_entries.size()==1u
+                         && parsed.m_entries.front().m_handle==0x360u
+                         && sentinel.code==DRW::DwgSoftPointer && sentinel.ref==0xCAFEu,
+                     "DICTIONARY corrected same-instance item-role retry preserves boundary");
+        }
     }
 
     DictionaryItemWireFrame hardOwnerFrame;

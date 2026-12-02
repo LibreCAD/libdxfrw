@@ -5807,8 +5807,10 @@
         "id": "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
         "parent": "R2.1",
         "stage": "inventory",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "deliverable": "Inventory AC1032 MLINE LTYPE_CONTROL and AC1024 DICTIONARY item handle contracts",
@@ -5816,7 +5818,7 @@
         "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
         "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
         "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
-        "readinessReason": "Pinned source, ODA descriptions, producer-backed preview and generated dictionary role controls are locally available."
+        "readinessReason": "Inventoried the selected AC1032 MLINE LTYPE_CONTROL and AC1024 DICTIONARY item handle contracts, rerunning ODA/independent physical walk and generated wrong-role, corrected retry and following-boundary controls. Full workflows differ; remaining consumers, shared-walker decision, output/native and ABI gates remain open."
       },
       {
         "id": "R2.1.s01.remaining",
