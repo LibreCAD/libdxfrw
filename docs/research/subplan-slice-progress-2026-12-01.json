@@ -6016,12 +6016,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Compare a second graph family's lifecycle, ownership and quota contract. Use the pinned source, owner and controls in parentScopes[R3.3]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Compare a second graph family's lifecycle, ownership and quota contract. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+          "R3.3.s01.remaining"
+        ],
+        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+        "parent": "R3.3",
+        "deliverable": "Compare AC1032 generated UNDERLAY and planned IMAGE output lifecycle and ownership",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Pin current source and test blobs at 1a3c5b233 or an explicitly checked equivalent. Generated in-memory AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF controls cover ASCII and Binary. The earlier UNDERLAY independent readback is historical; IMAGE writer-version readback is same-library evidence.",
+        "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Tracked generated controls and the source owners are available; pin and compare the exact committed source before claiming this narrow inventory."
+      },
+      {
+        "id": "R3.3.s01.remaining",
+        "parent": "R3.3",
+        "deliverable": "Compare remaining graph families and lifecycle profiles",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Other graph families, versions, producers, consumers and operations remain outside the selected generated AC1032 comparison.",
+        "acceptance": "Complete the remaining named R3.3 lifecycle, ownership and quota comparisons under the original parent gates, with relevant failure, rollback, retry and independent or native evidence.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "Identify and pin each remaining source profile, owner and focused controls before implementation."
       },
       {
         "id": "R3.3.s02",
@@ -7220,6 +7253,26 @@
       "evidence": [
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
         "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Scope the generated AC1032 UNDERLAY versus planned IMAGE lifecycle comparison separately from all remaining graph families; award no completion credit.",
+      "retiredIds": [
+        "R3.3.s01"
+      ],
+      "replacementIds": [
+        "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+        "R3.3.s01.remaining"
+      ],
+      "oldActiveTotal": 35,
+      "newActiveTotal": 36,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/r3-underlay-output-plan-2026-11-30.json",
+        "docs/research/p6-dxf-image-writer-version-matrix-allocation-2026-11-13.json"
       ]
     }
   ],
