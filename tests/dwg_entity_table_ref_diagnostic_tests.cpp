@@ -2192,8 +2192,10 @@ bool oldArcTrueColorControls(const std::filesystem::path& directory,bool keep) {
    dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false))return false;
    if(!adapter.fileExport(output.string(),DRW::AC1018,binary,&data,false) || !check(rgb))return false;
    if(!copy(prefix+"adapter-r2004.dxf"))return false;
-   // Existing unrelated LINE path is intentionally unchanged by the ARC gate.
+   // LINE now has its own truecolor refusal; ARC coverage retains its retry.
    dxfRW other(output.string().c_str());R12LineAuthor line(other);line.line.color24=rgb;
+   if(!seed() || other.write(&line,DRW::AC1014,binary) || line.written || !preserved())return false;
+   line.line.color24=-1;line.written=false;
    if(!other.write(&line,DRW::AC1014,binary) || !line.written)return false;
   }
  }
@@ -2365,8 +2367,10 @@ bool oldPointTrueColorControls(const std::filesystem::path& directory,bool keep)
    dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false))return false;
    if(!adapter.fileExport(output.string(),DRW::AC1018,binary,&data,false) || !check(rgb))return false;
    if(!copy(prefix+"adapter-r2004.dxf"))return false;
-   // A LINE sent through its POINT base retains its existing dispatch path.
+   // A LINE sent through its POINT base reaches LINE's truecolor refusal.
    dxfRW other(output.string().c_str());PointLineDispatchAuthor line(other);line.line.color24=rgb;
+   if(!seed() || other.write(&line,DRW::AC1014,binary) || line.written || !preserved())return false;
+   line.line.color24=-1;line.written=false;
    if(!other.write(&line,DRW::AC1014,binary) || !line.written)return false;
   }
  }
@@ -2491,7 +2495,122 @@ bool r12InsertLossControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class CustomColorLine final : public DRW_Line {};
+class ColorLineAuthor final : public LC3CompatCheck {
+public:
+ ColorLineAuthor(dxfRW& writer,unsigned mode):output(writer),route(mode) {
+  for(auto* line:{&plain,static_cast<DRW_Line*>(&derived)}) {
+   line->basePoint={1.,2.,3.};line->secPoint={4.,5.,6.};line->color=3;
+  }
+ }
+ DRW_Line* selected() {return route>=2u?static_cast<DRW_Line*>(&derived):&plain;}
+ void writeEntities() override {
+  if(route==1u || route==3u) {DRW_Point* base=selected();written=output.writePoint(base);}
+  else written=output.writeLine(selected());
+ }
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Line plain;CustomColorLine derived;bool written=false;
+};
+class ColorLineReader final : public LC3CompatCheck {
+public:
+ void addLine(const DRW_Line& line) override {
+  ++count;color=line.color;rgb=line.color24;
+  geometry=line.basePoint.x==1. && line.basePoint.y==2. && line.basePoint.z==3.
+   && line.secPoint.x==4. && line.secPoint.y==5. && line.secPoint.z==6.;
+ }
+ unsigned count=0;int color=0,rgb=-2;bool geometry=false;
+};
+class RoutedColorLineSubtypeAuthor final : public LC3CompatCheck {
+public:
+ RoutedColorLineSubtypeAuthor(dxfRW& writer,bool threeD,int rgb):output(writer),isThreeD(threeD) {
+  ray.basePoint={1.,2.,0.};ray.secPoint={0.6,0.8,0.};ray.color24=rgb;
+  line3d.basePoint={1.,2.,3.};line3d.secPoint={4.,5.,6.};line3d.color24=rgb;
+ }
+ void writeEntities() override {DRW_Line* base=isThreeD?static_cast<DRW_Line*>(&line3d):static_cast<DRW_Line*>(&ray);written=output.writeLine(base);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;bool isThreeD;DRW_Ray ray;DRW_3DLine line3d;bool written=false;
+};
+class RoutedColorLineSubtypeReader final : public LC3CompatCheck {
+public:
+ void addRay(const DRW_Ray& ray) override {
+  ++rays;rayGeometry=ray.basePoint.x==1. && ray.basePoint.y==2.
+   && std::fabs(ray.secPoint.x-0.6)<1e-10 && std::fabs(ray.secPoint.y-0.8)<1e-10;
+ }
+ void add3DLine(const DRW_3DLine& line) override {
+  ++lines3d;lineGeometry=line.basePoint.x==1. && line.basePoint.y==2. && line.basePoint.z==3.
+   && line.secPoint.x==4. && line.secPoint.y==5. && line.secPoint.z==6.;
+ }
+ unsigned rays=0,lines3d=0;bool rayGeometry=false,lineGeometry=false;
+};
+bool oldLineTrueColorControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](int rgb) {dxfRW reader(output.string().c_str());ColorLineReader sink;return reader.read(&sink,false) && sink.count==1u && sink.color==3 && sink.rgb==rgb && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ for(int rgb:{0,0x336699}) {
+  const auto source=directory/(rgb==0?"black-source.dxf":"rgb-source.dxf");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n"
+   "0\nSECTION\n2\nENTITIES\n0\nLINE\n100\nAcDbEntity\n8\n0\n62\n3\n420\n"<<rgb<<"\n100\nAcDbLine\n10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix=std::string(rgb==0?"black":"rgb")+(binary?"-binary-":"-ascii-");
+   for(unsigned route=0;route<4u;++route) {
+    dxfRW writer(output.string().c_str());ColorLineAuthor author(writer,route);
+    for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+     author.selected()->color24=rgb;author.written=false;
+     if(!seed() || writer.write(&author,version,binary) || author.written || !preserved())return false;
+     author.selected()->color24=-1;author.written=false;
+     if(!writer.write(&author,version,binary) || !author.written || !check(-1))return false;
+     const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+     if(!copy(prefix+"direct"+std::to_string(route)+"-"+rev+"-corrected.dxf"))return false;
+    }
+    author.selected()->color24=rgb;author.written=false;
+    if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(rgb))return false;
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r2004.dxf"))return false;
+    if(route==0u) {
+     author.plain.eType=DRW::POINT;author.plain.color24=-1;author.written=false;
+     if(!seed() || writer.write(&author,DRW::AC1018,binary) || author.written || !preserved())return false;
+     author.plain.eType=DRW::LINE;author.written=false;
+     if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(-1))return false;
+    }
+   }
+   for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+    dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* line=dynamic_cast<DRW_Line*>(data.mBlock->ent.front());
+    if(!line || line->eType!=DRW::LINE || line->color!=3 || line->color24!=rgb)return false;
+    if(!seed() || adapter.fileExport(output.string(),version,binary,&data,false) || !preserved())return false;
+    line->color24=-1;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(-1))return false;
+    const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+    if(!copy(prefix+"adapter-"+rev+"-corrected.dxf"))return false;
+   }
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1018,binary,&data,false) || !check(rgb))return false;
+   if(!copy(prefix+"adapter-r2004.dxf"))return false;
+   // These exact derived entities keep their established, separate writers.
+   dxfRW rayWriter(output.string().c_str());RoutedColorLineSubtypeAuthor ray(rayWriter,false,rgb);
+   if(!rayWriter.write(&ray,DRW::AC1014,binary) || !ray.written)return false;
+   {dxfRW reader(output.string().c_str());RoutedColorLineSubtypeReader sink;
+    if(!reader.read(&sink,false) || sink.rays!=1u || sink.lines3d!=0u || !sink.rayGeometry)return false;}
+   dxfRW line3dWriter(output.string().c_str());RoutedColorLineSubtypeAuthor line3d(line3dWriter,true,rgb);
+   if(!line3dWriter.write(&line3d,DRW::AC1015,binary) || !line3d.written)return false;
+   {dxfRW reader(output.string().c_str());RoutedColorLineSubtypeReader sink;
+    if(!reader.read(&sink,false) || sink.rays!=0u || sink.lines3d!=1u || !sink.lineGeometry)return false;}
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-old-line-truecolor") {
+  const bool passed=oldLineTrueColorControls(argv[2],true);
+  std::cout << "LINE truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-r12-insert-loss") {
   return r12InsertLossControls(argv[2],true)?0:1;
  }
@@ -2591,6 +2710,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!oldLineTrueColorControls(dimensionFile.string()+"-line-truecolor",false)) { std::cerr << "LINE truecolor controls failed\n"; return 27; }
  if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
  if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }

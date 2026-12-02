@@ -11986,6 +11986,10 @@ bool dxfRW::writeLine(DRW_Line *ent) {
     }
     if (!preflightEntity(ent))
         return false;
+    // This writer omits explicit LINE truecolor before R2004. Refuse the
+    // selected carrier before emitting the record, including derived lines.
+    if (version < DRW::AC1018 && ent->color24 >= 0)
+        return rejectDxfWriteWithReason("LINE", "truecolor is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))

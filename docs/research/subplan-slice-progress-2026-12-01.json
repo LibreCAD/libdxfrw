@@ -611,12 +611,14 @@
         "readiness": "ready",
         "dependsOn": "Generated AC1018 LINE sources /private/tmp/line-color-bbb/black.dxf and rgb.dxf SHA-256 23a61e039436d33f25de0550f602f6bd8c7727406a553844b9b0faea43882fb0 and 9094cdc6af2342e103daaa2af3b256cf113c23c0a0b658c64b6708e7648431da carry explicit 420 values 0 and 0x336699 with ACI 3 and endpoints (1,2,3) to (4,5,6). With the implementation source equivalent to bbb89ab31, AC1009, AC1014 and AC1015 ASCII/Binary conversion succeeds while dropping group 420; AC1018 retains it. ezdxf 1.4.5 independently inspected output; it upgrades physical AC1014 to AC1015 in memory. Autodesk documents group 420 precedence and AutoCAD 2004 truecolor: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . Generated inputs do not qualify native producers or every older representation.",
         "acceptance": "Conservatively refuse pre-AC1018 ordinary LINE-compatible output when explicit black or nonzero RGB truecolor would be dropped. Cover AC1009, AC1014 and AC1015 direct/base-pointer/derived LINE dispatch and public-tag mismatch controls, plus actual adapter, in ASCII and Binary; verify destination sentinel and immediate corrected same-writer/same-adapter retry. Verify ACI-only default and existing unrelated subtype/version behavior; independently inspect AC1018 output for truecolor and both XYZ endpoints in each encoding. Record reproducible generated inputs, code/binary hashes and focused tests in durable evidence, with the physical AC1014 header and ezdxf in-memory upgrade distinguished. Preserve existing subtype dispatch and all other entity, producer/native and parent output gates; reopen affected source-hash-bound completed inventories before credit.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-line-truecolor-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered pre-AC1018 LINE truecolor loss refusal only; retire no unrelated child, preserve all other entity and native gates.",
         "supersededBy": [],
-        "readinessReason": "Generated black/RGB LINE sources and independent R12/R14/R2000 loss and AC1018 positive readback are locally reproducible; implement scoped refusal and focused retries."
+        "readinessReason": "Completed the selected pre-AC1018 LINE black/RGB refusal with direct/base/derived and adapter ASCII/Binary destination and corrected retry controls and independent modern readback. Other types, producer/native and parent gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5473,7 +5475,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
@@ -5489,7 +5491,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound selected ODA AC1032 HELIX and pinned LibreCAD owner inventory after the INSERT writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
+        "readinessReason": "The LINE truecolor writer change updates src/libdxfrw.cpp pinned by this inventory; revalidate the exact current source and required focused controls before restoring completion."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6138,14 +6140,14 @@
         "readiness": "ready",
         "dependsOn": "Pin current source and test blobs at 1a3c5b233 or an explicitly checked equivalent. Generated in-memory AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF controls cover ASCII and Binary. The earlier UNDERLAY independent readback is historical; IMAGE writer-version readback is same-library evidence.",
         "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Exact 5c3ffed67 source comparison and generated AC1032 ASCII/Binary lifecycle, staged-inspection and rollback/retry controls passed; independent IMAGE/native and migration gates remain open."
+        "readinessReason": "The LINE truecolor writer change updates src/libdxfrw.cpp pinned by this inventory; revalidate the exact current source and required focused controls before restoring completion."
       },
       {
         "id": "R3.3.s01.remaining",
@@ -7497,6 +7499,47 @@
       "evidence": [
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
         "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The LINE truecolor serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 97,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 3,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-pre2004-line-truecolor-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The LINE truecolor serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "R3.3.s01.ac1032-underlay-planned-image-lifecycle"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json",
+        "docs/research/p0-c04-pre2004-line-truecolor-refusal-2026-12-02.json"
       ]
     }
   ],
