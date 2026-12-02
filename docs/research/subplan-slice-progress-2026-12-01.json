@@ -5677,8 +5677,10 @@
         "id": "R1.1.s02.ac1027-spline-imagedef-bl",
         "parent": "R1.1",
         "stage": "source-evidence",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/r1-ac1027-spline-imagedef-bl-contract-comparison-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "deliverable": "Compare selected AC1027 SPLINE degree and IMAGEDEF class-version BL caller contracts",
@@ -5686,7 +5688,7 @@
         "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
-        "readinessReason": "Exact callers, ODA field descriptions and existing generated SPLINE boundary controls are locally available; IMAGEDEF-focused controls must be verified or added."
+        "readinessReason": "Compared the selected AC1027 SPLINE degree and IMAGEDEF class-version BL callers and enclosing failure policies, with generated positive, reserved-selector, declared-window and corrected retry controls. Whole wrappers are not interchangeable; physical producer, native, output, ABI and remaining caller gates remain open."
       },
       {
         "id": "R1.1.s02.remaining",

@@ -105,6 +105,78 @@ struct TestContext {
     }
 };
 
+class ImageDefBitLongProbe final : public DRW_ImageDef {
+public:
+    using DRW_ImageDef::parseDwg;
+    bool inspectClassField(const DRW_UnsupportedObject& source, DRW_TextCodec& codec,
+                           std::uint64_t& remaining, std::uint8_t& selector) {
+        dwgBuffer body(source.m_rawBytes.data(),source.m_rawBytes.size(),&codec);
+        dwgBuffer strings=body;
+        if (!DRW_TableEntry::parseDwg(DRW::AC1027,&body,&strings,source.m_bodyBitSize)) return false;
+        std::uint64_t stringStart=0,stringEnd=0;
+        if (!strings.getR2007StringStreamBounds(objSize,stringStart,stringEnd)) return false;
+        const auto field=body.getPosition()*8u+body.getBitPos();
+        if (field>stringStart || stringStart-field<2u) return false;
+        remaining=stringStart-field;
+        selector=body.get2Bits();
+        return body.isGood() && stringEnd>=stringStart;
+    }
+};
+
+void testImageDefBitLongSelectorContracts(TestContext& t) {
+    constexpr DRW::Version version=DRW::AC1027;
+    const auto makeBody=[](unsigned variant) {
+        return libdxfrw_test::makeRawCustomObject(
+            version, 102u, 0x940u, "IMAGEDEF", "AcDbRasterImageDef", "ACAD", 0u, {},
+            [variant](dwgBufferW& body, dwgBufferW& strings, DRW::Version v) {
+                if (variant==1u) body.put2Bits(3u); // reserved selector
+                else if (variant==2u) body.put2Bits(0u); // 32-bit payload absent
+                else if (variant==3u) body.putBitLong(0); // selector 10
+                else if (variant==4u) { body.put2Bits(0u);body.putRawLong32(2u); }
+                else body.putBitLong(2); // selector 01
+                strings.putVariableText(v,"images/probe.png");
+                if (variant!=2u) {
+                    body.putRawDouble(640.0);body.putRawDouble(480.0);
+                    body.putBit(1);body.putRawChar8(5u);
+                    body.putRawDouble(0.5);body.putRawDouble(0.25);
+                }
+            });
+    };
+    auto valid=makeBody(0u);
+    DRW_TextCodec codec;codec.setVersion(version,false);
+    for(unsigned variant:{0u,3u,4u}) {
+        auto source=makeBody(variant);ImageDefBitLongProbe object;
+        dwgBuffer input(source.m_rawBytes.data(),source.m_rawBytes.size(),&codec);
+        t.expect(object.parseDwg(version,&input,source.m_bodyBitSize) && input.isGood()
+                     && object.imgVersion==(variant==3u?0:2),
+                 "IMAGEDEF valid BL selector preserves class version");
+    }
+    for(unsigned variant:{1u,2u}) {
+        auto bad=makeBody(variant);
+        ImageDefBitLongProbe inspector;
+        std::uint64_t remaining=0;std::uint8_t selector=0;
+        const bool fieldLocated=inspector.inspectClassField(bad,codec,remaining,selector);
+        t.expect(fieldLocated && selector==(variant==1u?3u:0u)
+                     && (variant==1u || remaining<34u),
+                 "IMAGEDEF common prefix and selected BL window independently located");
+        ImageDefBitLongProbe object;
+        object.imgVersion=9;object.name="stale";object.u=123.0;
+        dwgBuffer input(bad.m_rawBytes.data(),bad.m_rawBytes.size(),&codec);
+        const bool rejected=!object.parseDwg(version,&input,bad.m_bodyBitSize);
+        t.expect(rejected && !input.isGood() && object.imgVersion==0
+                     && object.name.empty() && object.u==0.0,
+                 variant==1u ? "IMAGEDEF reserved BL rejects and resets" : "IMAGEDEF short BL window rejects and resets");
+        dwgBuffer retry(valid.m_rawBytes.data(),valid.m_rawBytes.size(),&codec);
+        const bool retryOk=object.parseDwg(version,&retry,valid.m_bodyBitSize);
+        t.expect(retryOk
+                     && retry.isGood() && object.imgVersion==2
+                     && object.u==640.0 && object.v==480.0
+                     && object.name=="images/probe.png" && object.loaded==1
+                     && object.resolution==5 && object.up==0.5 && object.vp==0.25,
+                 "IMAGEDEF corrected same-instance retry retains payload");
+    }
+}
+
 class ProxyObjectBitLongProbe final : public DRW_ProxyObject {
 public:
     using DRW_ProxyObject::parseDwg;
@@ -33645,6 +33717,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--proxy-object-bitlong-selectors") {
         TestContext context;
         testProxyObjectBitLongSelectors(context);
+        testImageDefBitLongSelectorContracts(context);
         testProxyObjectRelativeHandleTokens(context);
         std::cout << "Proxy object BITLONG selectors: "
                   << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
