@@ -930,12 +930,45 @@
         "readiness": "conditional",
         "dependsOn": "Named producer witnesses, adapter ABI baselines and profile-specific callbacks beyond the selected AC1027 named-block profile.",
         "acceptance": "Disposition remaining HELIX exactly-once delivery and required ABI/version profiles using appropriately pinned producers and consumers; keep native edits and output as separate parent gates. Do not back-credit prior baseline controls.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split any next distinct producer/version or adapter profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s02.remaining.ac1032-block",
+          "C0.6.remaining-after-mline-style-wire.s02.remaining.remaining"
+        ],
+        "readinessReason": "Replaced by the selected AC1032 named-block callback witness and remaining HELIX adapter/version profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s02.remaining.ac1032-block",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Verify selected ODA AC1032 DWG named-block HELIX delivery for rebuilt typed and spline-only adapters",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "A reproducible ODA AC1032 named-block HELIX producer, independent block-membership inspection and existing typed/spline-only controls.",
+        "acceptance": "Produce an AC1032 DWG containing a named-block HELIX and modelspace insertion; independently verify block-to-HELIX membership and record producer, witness hashes and provenance. Exercise rebuilt typed and spline-only adapters for exactly-once identity and enclosing block in both extrusion modes, with a readable wrong-profile control, truncated-input and callback-exception refusal, and corrected same-reader retries. Preserve the AC1027 control. Do not claim old-binary ABI, broader versions, native editing or output qualification.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only the selected ODA AC1032 named-block callback profile; all other HELIX delivery and binary adapter profiles remain in the sibling residual.",
+        "supersededBy": [],
+        "readinessReason": "Selected producer, independent DWG reader and HELIX callback controls are available."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s02.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Verify remaining HELIX delivery across old/new adapter, binary compatibility and version profiles",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Named producer witnesses, adapter ABI baselines and profile-specific callbacks beyond selected AC1027 and AC1032 named-block profiles.",
+        "acceptance": "Disposition remaining HELIX exactly-once delivery and required ABI/version profiles using pinned producers and consumers; keep native edits and output as separate parent gates. Do not back-credit prior controls.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split any next distinct producer/version or adapter profile plus residual before work; record denominator changes.",
         "supersededBy": [],
-        "readinessReason": "Select and verify the next specific version, producer and adapter or shipped binary baseline."
+        "readinessReason": "Select and verify another specific producer, version, adapter or shipped binary baseline."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s03",
@@ -6181,6 +6214,25 @@
       "newCompletedTotal": 34,
       "evidence": [
         "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Isolate the ODA AC1032 named-block HELIX callback witness from broader HELIX adapter and version qualification.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s02.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s02.remaining.ac1032-block",
+        "C0.6.remaining-after-mline-style-wire.s02.remaining.remaining"
+      ],
+      "oldActiveTotal": 226,
+      "newActiveTotal": 227,
+      "oldCompletedTotal": 35,
+      "newCompletedTotal": 35,
+      "evidence": [
+        "docs/research/p0-c06-ac1027-helix-named-block-callbacks-2026-12-01.json"
       ]
     }
   ],
