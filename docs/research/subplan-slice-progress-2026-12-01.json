@@ -174,12 +174,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Remove private text-codec view dependencies with encoding differential controls. Use the pinned source, owner and controls in parentScopes[C0.2.remaining-after-dwg-value-callback]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Remove private text-codec view dependencies with encoding differential controls. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split one explicit locally available profile from the broad residual; preserve all original parent exit conditions.",
+        "supersededBy": [
+          "C0.2.remaining-after-dwg-value-callback.s05.cxx14-utf8-scalar",
+          "C0.2.remaining-after-dwg-value-callback.s05.remaining"
+        ],
+        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s05.cxx14-utf8-scalar",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Extract the shared UTF-8 scalar decoder into a genuinely C++14-compatible private seam",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Committed 6d5289ac3; src/intern/drw_textcodec.cpp decodeUtf8Scalar is shared by scalar-text checking, decode observation and codepage conversion. The existing template can be extracted without changing installed C++17 signatures or layouts.",
+        "acceptance": "Move the exact shared UTF-8 scalar implementation into one private C++14-compatible header and route all three existing production callers through it without copied implementations. Compile and exercise that actual header with strict C++14; compare the exact pre-change implementation for all one-, two- and three-byte inputs, full valid four-byte scalars, representative invalid and truncated forms, null consumed pointer and output/consumption semantics. Run existing declared-UTF8 and applicable codepage tests, check release manifests, source digest and pre/post exported symbols; audit source-bound receipts before integration. Pin source, build and test identities and limits. No claim that remaining text-codec views, public C++14 headers, whole-library compilation or ABI qualification are complete.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Pinned source and focused local controls are available; perform and record the scoped work before claiming completion."
+      },
+      {
+        "id": "C0.2.remaining-after-dwg-value-callback.s05.remaining",
+        "parent": "C0.2.remaining-after-dwg-value-callback",
+        "deliverable": "Remove private text-codec view dependencies with encoding differential controls",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Other profiles, source families, consumers and original parent gates remain outside the selected child.",
+        "acceptance": "Required outcome: Remove private text-codec view dependencies with encoding differential controls. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Preserve all remaining profiles and original parent exit conditions.",
+        "supersededBy": [],
+        "readinessReason": "Select and pin a distinct remaining profile and its controls."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s06",
@@ -4163,12 +4196,45 @@
         "readiness": "conditional",
         "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
         "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Separate the observed architectural-example dependency prerequisite from all remaining ODA/profile staged work; preserve parent gates.",
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining"
+        ],
+        "readinessReason": "ODA HEADER and layer plot-style provider/output prerequisites remain unresolved."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind selected AC1024 architectural-example MATERIAL and APPID source graph to staged output",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Selected real AC1024 architectural-example source and its 25-member APPID control, ACAD 0x12 and Global MATERIAL 0x98 dependencies; exact source identity and relevant producer provenance must be recorded.",
+        "acceptance": "Verify real-source physical full-width role and unique membership for the selected MATERIAL/APPID source graph, including ACAD 0x12 and Global MATERIAL 0x98 target/owner/source binding. Add focused graph mutations, refusal, destination preservation and corrected retry, with staged ASCII and Binary checks. Record whether downstream gates prevent complete CLI conversion, and distinguish source mutations from independent producer evidence. No inventory alone earns completion; full LINE/LAYER, remaining versions, independent/native output and original parent gates remain open.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "Split distinct next producer/version profiles before completion; the generated AC1024 child does not close this residual.",
+        "scopePolicy": "Selected AC1024 real-source MATERIAL/APPID dependency prerequisite only; all other edges and parent output/native gates remain open.",
         "supersededBy": [],
-        "readinessReason": "ODA HEADER and layer plot-style provider/output prerequisites remain unresolved."
+        "readinessReason": "Observed source and focused graph/staged test infrastructure are available; implementation and acceptance controls remain required."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the ODA selected LINE and other source profiles to staged DXF output",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
+        "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Preserve the remaining ODA source profiles and all original parent exit gates.",
+        "supersededBy": [],
+        "readinessReason": "Bind remaining source/HEADER/layer output prerequisites per profile."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s02.dwgwriter24",
@@ -4646,12 +4712,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Verify old/default callbacks, static/shared consumers, exact heads and integration CI. Use the pinned source, owner and controls in parentScopes[C5.2]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Verify old/default callbacks, static/shared consumers, exact heads and integration CI. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split one explicit locally available profile from the broad residual; preserve all original parent exit conditions.",
+        "supersededBy": [
+          "C5.2.s02.ac1021-closed-bulge-dual-provider",
+          "C5.2.s02.remaining"
+        ],
+        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "C5.2.s02.ac1021-closed-bulge-dual-provider",
+        "parent": "C5.2",
+        "deliverable": "Verify selected AC1021 closed bulge editing with bundled and installed shared providers",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Pinned LibreCAD candidate 4544d679 and existing generated-graphic polyline tests; available bundled and current installed shared codec providers and independent ezdxf readback.",
+        "acceptance": "Run the generated-graphic closed bulge test on both pinned bundled and current installed shared codec providers: reverse and reflection, closure toggle, AC1021 save and same-filter reopen. Independently reopen both resulting DXF outputs with a pinned ezdxf peer and compare selected geometry, bulge and audit results. Pin codec/consumer source, binaries, provider, platform, output hashes and commands; preserve old callbacks, static, broader input, release integration and all native/profile parent gates. No general native file-input or cross-platform claim.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Pinned source and focused local controls are available; perform and record the scoped work before claiming completion."
+      },
+      {
+        "id": "C5.2.s02.remaining",
+        "parent": "C5.2",
+        "deliverable": "Verify old/default callbacks, static/shared consumers, exact heads and integration CI",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Other profiles, source families, consumers and original parent gates remain outside the selected child.",
+        "acceptance": "Required outcome: Verify old/default callbacks, static/shared consumers, exact heads and integration CI. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Preserve all remaining profiles and original parent exit conditions.",
+        "supersededBy": [],
+        "readinessReason": "Select and pin a distinct remaining profile and its controls."
       },
       {
         "id": "C5.3.s01",
@@ -7940,6 +8039,57 @@
         "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json",
         "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
       ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate a locally actionable bounded profile from remaining work without awarding completion credit.",
+      "retiredIds": [
+        "C0.2.remaining-after-dwg-value-callback.s05"
+      ],
+      "replacementIds": [
+        "C0.2.remaining-after-dwg-value-callback.s05.cxx14-utf8-scalar",
+        "C0.2.remaining-after-dwg-value-callback.s05.remaining"
+      ],
+      "oldActiveTotal": 248,
+      "newActiveTotal": 249,
+      "oldCompletedTotal": 58,
+      "newCompletedTotal": 58,
+      "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Separate a locally actionable bounded profile from remaining work without awarding completion credit.",
+      "retiredIds": [
+        "C5.2.s02"
+      ],
+      "replacementIds": [
+        "C5.2.s02.ac1021-closed-bulge-dual-provider",
+        "C5.2.s02.remaining"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 98,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 4,
+      "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the observed architectural-example dependency prerequisite from remaining staged source profiles without awarding completion.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining"
+      ],
+      "oldActiveTotal": 249,
+      "newActiveTotal": 250,
+      "oldCompletedTotal": 58,
+      "newCompletedTotal": 58,
+      "evidence": []
     }
   ],
   "parentScopes": {
