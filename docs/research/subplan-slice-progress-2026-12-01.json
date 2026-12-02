@@ -475,12 +475,14 @@
         "readiness": "ready",
         "dependsOn": "A locally generated AC1015 TEXT source /private/tmp/r12-text-visible-d0/source.dxf SHA-256 118eb5335415da805a5a0e284a2dec678faba4fd9e779c2be7d026c97edd4bfe contains group 60=1. The actual source-equivalent dx_iface exports AC1009 ASCII and Binary successfully while dropping invisibility; AC1014 retains it, independently inspected with ezdxf 1.4.5. AC1014 is physically retained but the peer upgrades R14 in memory. Autodesk R12 DXF tables 15 and A-2 and the TEXT listing omit the modern common visibility carrier: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf ; modern common entity visibility is described at https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm . The input is generated, not native-producer evidence.",
         "acceptance": "For ordinary TEXT targeting AC1009, conservatively refuse nondefault invisibility that the writer would otherwise discard. Cover actual applicable direct, base and caller-derived TEXT routes without broadening ATTRIB, ATTDEF, MTEXT, RTEXT, arc-aligned text or other serializer policies; respect and exercise existing subtype and public-tag dispatch rules. For ASCII and Binary direct writer and adapter output, verify refusal, preserved existing destination and corrected retry on the same object/adapter. Verify default visible TEXT still succeeds and AC1014 or later preserves invisibility and text geometry in both encodings with independent readback, accurately recording the R14 physical-header / peer in-memory-upgrade caveat. Include unrelated-type/default controls, source/test/provider hashes and durable evidence. Preserve all other entity/property, graph, output, native editing/rendering and ABI gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-r12-text-invisibility-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: selected ordinary TEXT invisibility at R12. Retire no existing child and preserve all other entity, version, property and native/output gates.",
         "supersededBy": [],
-        "readinessReason": "Generated AC1015 TEXT and source-equivalent AC1009/AC1014 adapter evidence expose the loss; implement the narrow refusal and focused controls before closure."
+        "readinessReason": "Completed selected R12 ordinary TEXT invisibility refusal with direct/derived and adapter ASCII/Binary destination preservation, corrected retry, default/modern controls and independent readback. Other entities and native/output gates remain open."
       },
       {
         "id": "C0.4.r12-ray-xline-refusal",
@@ -5385,7 +5387,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
@@ -5396,9 +5398,9 @@
           "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json"
         ],
         "completionCommit": null,
-        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
+        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation. Prior source-bound evidence is historical until the changed serializer is rebound and revalidated.",
         "supersededBy": [],
-        "readinessReason": "Rebound selected ODA AC1032 HELIX and pinned LibreCAD owner inventory to the ARC writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
+        "readinessReason": "The R12 TEXT serializer implementation changes the source pinned by this inventory. Rebind exact source and rerun producer, independent-reader and consumer-owner controls before closure."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -7162,6 +7164,28 @@
       "oldCompletedTotal": 2,
       "newCompletedTotal": 2,
       "evidence": []
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The R12 TEXT serializer change modifies src/libdxfrw.cpp pinned by the completed HELIX consumer-owner inventory. Retain prior evidence as historical and rerun the exact-source inventory before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 96,
+      "newActiveTotal": 96,
+      "oldCompletedTotal": 2,
+      "newCompletedTotal": 1,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-r12-text-invisibility-refusal-2026-12-02.json"
+      ]
     }
   ],
   "parentScopes": {

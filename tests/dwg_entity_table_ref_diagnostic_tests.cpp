@@ -2201,7 +2201,98 @@ bool oldArcTrueColorControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class CustomVisibilityText final : public DRW_Text {};
+class VisibilityTextAuthor final : public LC3CompatCheck {
+public:
+ VisibilityTextAuthor(dxfRW& writer,unsigned mode):output(writer),route(mode) {
+  for(auto* value:{&text,static_cast<DRW_Text*>(&derived)}) {
+   value->basePoint={1.,2.,0.};value->height=2.5;value->text="HIDDEN";
+  }
+ }
+ DRW_Text* selected() {return route>=3u ? static_cast<DRW_Text*>(&derived) : &text;}
+ void writeEntities() override {
+  if(route==1u || route==4u) {DRW_Line* base=selected();written=output.writeLine(base);}
+  else if(route==2u) {DRW_Point* base=selected();written=output.writePoint(base);}
+  else written=output.writeText(selected());
+ }
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Text text;CustomVisibilityText derived;bool written=false;
+};
+class VisibilityTextReader final : public LC3CompatCheck {
+public:
+ void addText(const DRW_Text& value) override {
+  ++count;visible=value.visible;
+  geometry=value.text=="HIDDEN" && value.basePoint.x==1. && value.basePoint.y==2.
+   && value.basePoint.z==0. && value.height==2.5;
+ }
+ unsigned count=0;bool visible=false,geometry=false;
+};
+bool r12TextVisibilityControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](bool visible) {dxfRW reader(output.string().c_str());VisibilityTextReader sink;return reader.read(&sink,false) && sink.count==1u && sink.visible==visible && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ const auto source=directory/"source.dxf";
+ {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+  "0\nSECTION\n2\nENTITIES\n0\nTEXT\n100\nAcDbEntity\n8\n0\n60\n1\n100\nAcDbText\n10\n1\n20\n2\n30\n0\n40\n2.5\n1\nHIDDEN\n50\n0\n7\nSTANDARD\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+ for(bool binary:{false,true}) {
+  const std::string prefix=binary?"binary-":"ascii-";
+  for(unsigned route=0;route<4u;++route) {
+   dxfRW writer(output.string().c_str());VisibilityTextAuthor author(writer,route);
+   author.selected()->visible=false;author.written=false;
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return false;
+   author.selected()->visible=true;author.written=false;
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(true))return false;
+   if(!copy(prefix+"direct"+std::to_string(route)+"-r12-corrected.dxf"))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015})for(bool visible:{false,true}) {
+    author.selected()->visible=visible;author.written=false;
+    if(!writer.write(&author,version,binary) || !author.written || !check(visible))return false;
+    if(!copy(prefix+"direct"+std::to_string(route)+(version==DRW::AC1014?"-r14-":"-r2000-")+(visible?"visible.dxf":"hidden.dxf")))return false;
+   }
+   if(route==0u) {
+    // Preserve writeText's existing public-tag mismatch refusal and retry.
+    author.text.eType=DRW::LINE;author.text.visible=true;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved())return false;
+    author.text.eType=DRW::TEXT;author.written=false;
+    if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(true))return false;
+   }
+   if(route==3u) {
+    // The existing inherited LINE dispatch rejects further-derived TEXT;
+    // preserve that behavior and retry the same writer via writeText.
+    author.route=4u;author.derived.visible=true;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved())return false;
+    author.route=3u;author.written=false;
+    if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(true))return false;
+   }
+  }
+  dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+  auto* text=dynamic_cast<DRW_Text*>(data.mBlock->ent.front());if(!text || text->eType!=DRW::TEXT || text->visible)return false;
+  if(!seed() || adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !preserved())return false;
+  text->visible=true;
+  if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !check(true))return false;
+  if(!copy(prefix+"adapter-r12-corrected.dxf"))return false;
+  for(auto version:{DRW::AC1014,DRW::AC1015})for(bool visible:{false,true}) {
+   text->visible=visible;if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(visible))return false;
+   if(!copy(prefix+"adapter"+(version==DRW::AC1014?"-r14-":"-r2000-")+(visible?"visible.dxf":"hidden.dxf")))return false;
+  }
+  // Existing unrelated CIRCLE handling is unchanged by the TEXT-only guard.
+  dxfRW other(output.string().c_str());R12CircleAuthor circle(other);circle.circle.visible=false;
+  if(!other.write(&circle,DRW::AC1009,binary) || !circle.written)return false;
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-text-visibility") {
+  const bool passed=r12TextVisibilityControls(argv[2],true);
+  std::cout << "R12 TEXT visibility refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-old-arc-truecolor") {
   const bool passed=oldArcTrueColorControls(argv[2],true);
   std::cout << "ARC truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2288,6 +2379,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }
  if (!oldArcTrueColorControls(dimensionFile.string()+"-arc-truecolor",false)) { std::cerr << "ARC truecolor controls failed\n"; return 23; }
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }

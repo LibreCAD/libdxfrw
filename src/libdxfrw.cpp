@@ -16837,6 +16837,10 @@ bool dxfRW::writeText(DRW_Text *ent) {
     }
     if (!preflightEntity(ent))
         return false;
+    // This writer omits per-entity visibility in R12. Do not silently turn
+    // a selected invisible TEXT record into a visible one.
+    if (version == DRW::AC1009 && !ent->visible)
+        return rejectDxfWriteWithReason("TEXT", "visibility is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))
