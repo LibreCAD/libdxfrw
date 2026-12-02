@@ -1,0 +1,267 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "EXACT_SOURCE_VERIFIED",
+  "candidateCommit": "5bdee299131e74fe12be45048f8710073ddf49b3",
+  "baseCommit": "7b202b980752cbcf3bcda550a2cc9c45f378d6f2",
+  "scope": "Nine selected source-bound inventories after installed-header nodiscard language-mode annotation; all listed source and test hashes verified against candidateCommit. Earlier receipts remain historical.",
+  "slices": [
+    "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+    "P8-D6.input.s01.ac1032-helix-consumer-owners",
+    "R1.1.s01.ac1027-spline-bl-publication",
+    "R1.1.s02.ac1027-spline-imagedef-bl",
+    "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+    "R2.4.s01.staged-raster-cursor-comparison",
+    "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+    "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+    "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material"
+  ],
+  "sourceFiles": [
+    {
+      "path": "dwg2dxf/dx_ac1024_aerial_appid_wire.h",
+      "gitBlob": "b08d0bbb8ed343b9ce7cf386ae3eaae38569f454",
+      "sha256": "97f9f518141ad58f27bb9c53f6d3d3e1349f3155fddb3a7e2760bec3be0c049a"
+    },
+    {
+      "path": "dwg2dxf/dx_ac1024_mechanical_tile_wire.h",
+      "gitBlob": "c79a0d609c590c41a5a538f13b81e5daca8ad7bc",
+      "sha256": "e75b204236dd9ebd6dd51a512b63f05736dd2800a1f5573321c88433a38be93b"
+    },
+    {
+      "path": "dwg2dxf/dx_iface.cpp",
+      "gitBlob": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+      "sha256": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a"
+    },
+    {
+      "path": "dwg2dxf/dx_iface.h",
+      "gitBlob": "f4773b5015fcb1ee1f24936aec73682082aa3629",
+      "sha256": "ede1593ccad29560d6b935846c4d8a2055fe29f226cfa1bf256f8c7fbcf82b6e"
+    },
+    {
+      "path": "src/drw_base.h",
+      "gitBlob": "fca7f000cac9479f2645f975e3576ddb390ae3a5",
+      "sha256": "191d44b6304d00d59e485f8d976132cb4209ea52fa691aeff2a6201d3551baae"
+    },
+    {
+      "path": "src/drw_classes.h",
+      "gitBlob": "29834e29ffea4538e31c92edad64f524d6dca8e9",
+      "sha256": "a967ed02b5b635bf825d59cab404e546526c37681959ab9fecd3ba9a71e0f226"
+    },
+    {
+      "path": "src/drw_dxf_extrusion.h",
+      "gitBlob": "55f80d499cb9cd63ae1950c7c1c6eab65f91983e",
+      "sha256": "a60b34dcded4847e766866bd47affccfeba2f29f2526d11734fbc2c5d6564a68"
+    },
+    {
+      "path": "src/drw_entities.h",
+      "gitBlob": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+      "sha256": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc"
+    },
+    {
+      "path": "src/drw_header.h",
+      "gitBlob": "f50f90058384d9bb9b882b380c7f6b4af82a9a91",
+      "sha256": "bc98ad9c53f5c9e07d22bec6bbb7c77ef931c2f568a08116f48bf306aac7dab1"
+    },
+    {
+      "path": "src/drw_objects.h",
+      "gitBlob": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+      "sha256": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41"
+    },
+    {
+      "path": "src/intern/dwgreader.cpp",
+      "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+      "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce"
+    },
+    {
+      "path": "src/intern/dwgreader.h",
+      "gitBlob": "c6612cae7e684f0a4a9236d8c5d5b16bedfef983",
+      "sha256": "d3b89c8b899f677cfe9d599cb8b807450c96d516a0e7a89e8fd92877a59e495f"
+    },
+    {
+      "path": "src/intern/dxf_raster_output.h",
+      "gitBlob": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+      "sha256": "ed090ee24dbb0b5f2fe273ea61dd60a7a6e367e29fdc5a1bac5df6bfa222d8ad"
+    },
+    {
+      "path": "src/intern/dxf_staged_output.h",
+      "gitBlob": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+      "sha256": "c353c2f263a92b5ea7a3a7c970bdb100f8c80435da5292b270d0af920bddfcbd"
+    },
+    {
+      "path": "src/libdwgr.cpp",
+      "gitBlob": "44db11adfcce59eb0d45f8c7253c8c30e7cff6e5",
+      "sha256": "221cb808fb75dc9bb6a2b1270b35ce8f8dd32156584dd0089b0b1d9512277f86"
+    },
+    {
+      "path": "src/libdwgr.h",
+      "gitBlob": "23ac8cf3f205b8cc655f96ff7ed7bcb50996ed52",
+      "sha256": "07261c424b7afecde57bf3ac4de552a3a41255b4990bf25d3f641ef08c11323b"
+    },
+    {
+      "path": "src/libdxfrw.cpp",
+      "gitBlob": "4e13a1a056453e87241b748ba90e9d26227f7727",
+      "sha256": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa"
+    },
+    {
+      "path": "src/libdxfrw.h",
+      "gitBlob": "6b599b079cdff2ee2a4fbdcaa0a89e917a9e2697",
+      "sha256": "e8e7bf2c0dbcf3c226fd0d9b7de5c46372877f6ffc4e741a2e0d8c78defadef0"
+    },
+    {
+      "path": "tests/CMakeLists.txt",
+      "gitBlob": "f7bcdd6cfcfec1d78c45211e94dc85141db402d9",
+      "sha256": "2d09d808f951f7c374cc1660344356ebdbb6a6fdd5dae6c250eec6ff87474bd4"
+    },
+    {
+      "path": "tests/dwg2dxf_adapter_tests.cpp",
+      "gitBlob": "9cc8f92e923e9c6d0a7874e379a583bcb8c8e296",
+      "sha256": "e727789d1fc15f283bde83a446e1b556e61f4b11194499add7dc22bc88889fe8"
+    },
+    {
+      "path": "tests/dwg_ac1024_layer_binding_tests.cpp",
+      "gitBlob": "5437294c35e8125168d3c111683967163d352755",
+      "sha256": "c51f94ca937abe74ca246c1787bccbe4073c69127f77bf7e14e38a7c2ba4d520"
+    },
+    {
+      "path": "tests/dwg_helix_block_callback_tests.cpp",
+      "gitBlob": "b9d71d1356ef8f455a1b2b224a684c811b7ca5a5",
+      "sha256": "4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818"
+    },
+    {
+      "path": "tests/dwg_local_roundtrip_tests.cpp",
+      "gitBlob": "9d16846dcca190d2c28ea29269f9e816000e44b7",
+      "sha256": "935a3a593f1b963ad09902c9d318cb70508e658a0155b27d13aa774563a54777"
+    },
+    {
+      "path": "tests/dwg_object_vectors_tests.cpp",
+      "gitBlob": "3b0fd46736547b60fd0fc4eb48f796bf65ddb614",
+      "sha256": "da85473f7f69188d86f03b56634a1008de470b94ea74aceb202fc538f5988164"
+    },
+    {
+      "path": "tests/dwg_tilted_mline_callback_tests.cpp",
+      "gitBlob": "77bb49a4ab32e6e4b662fbcf7726176b871be3d4",
+      "sha256": "d15bd63390e1d1c76888a8a76b788caf581c545cfc395ceab671731a061dd693"
+    },
+    {
+      "path": "tests/dxf_spline_helix_dispatch_tests.cpp",
+      "gitBlob": "827a6895cd9305b8633e66b8ec6f811e047de0b5",
+      "sha256": "748d089854b498870ae319b1c4832dca1a773a48911983672bc3d0b41b5c644c"
+    },
+    {
+      "path": "tests/dxf_staged_image_reference_tests.cpp",
+      "gitBlob": "ebc0cc48e3d94c36d49707debf5d838299fd1535",
+      "sha256": "fb1a970a07c773fc46c5789e5772199e7c6982b9d6e1a36f0f33bfdb5bf0ab3f"
+    },
+    {
+      "path": "tests/dxf_staged_underlay_link_tests.cpp",
+      "gitBlob": "1cf539a0ab5b91581de50ecdb8434b5559222c91",
+      "sha256": "13c0061cb53965fda7ea7a79658595d195e22f4bbe93ed0f2e9d46c495fffa02"
+    },
+    {
+      "path": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+      "gitBlob": "5a2056a02fe08b8e7f3c96acba0dfc92858c6f4c",
+      "sha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f"
+    },
+    {
+      "path": "tests/image_writer_version_allocation_tests.cpp",
+      "gitBlob": "35d8ff60b58a97064661e1f3fbedd10d20722af5",
+      "sha256": "4af60ecb1f65d6bcf19ef4c2074d41e029bb54ace66091b43819119fd1710cde"
+    },
+    {
+      "path": "tests/run_dwg_helix_block_control.py",
+      "gitBlob": "840875d5ea696446e536761a55a89130e5ae9e85",
+      "sha256": "38d5eac228d5257829458653181da5d5c1c1df7858473120e16b0e8c9a428160"
+    },
+    {
+      "path": "tools/research/pr106_architectural_peer_compare.py",
+      "gitBlob": "a175de4150ec76efc595ba7d3e389daca7ee1d6c",
+      "sha256": "f5be155104f03479056e65a8ec8d033842dd14aa26cd801ca230facd9980fd38"
+    }
+  ],
+  "priorReceipts": [
+    {
+      "path": "docs/research/p0-c12-clayer-architectural-layer-rebind-2026-12-02.json",
+      "sha256": "20de844a11c9eaae4783da51e7ad92fd2b80b320ce6eff38e581ddf94c29eff6"
+    },
+    {
+      "path": "docs/research/p8d6-helix-architectural-layer-rebind-2026-12-02.json",
+      "sha256": "410db947be8774538ba55bcdd0d6e767b7155c5fc2a9f5a1ff50f8e826512716"
+    },
+    {
+      "path": "docs/research/r1-spline-publication-architectural-rebind-2026-12-02.json",
+      "sha256": "587e7db79e6dff4cc87b8718f0f12f2c399d9e0684bfc4aa34d06f88b95d5770"
+    },
+    {
+      "path": "docs/research/r1-spline-imagedef-architectural-rebind-2026-12-02.json",
+      "sha256": "a7287af3f11d07ce0d8726b6b65d72c55851cc5b10b355698b179f5e555d290f"
+    },
+    {
+      "path": "docs/research/r21-architectural-layer-rebind-2026-12-02.json",
+      "sha256": "4d493869697e2185f5fd8682a9738a5d461e9d649d32dbbc5688f56fe241e0ca"
+    },
+    {
+      "path": "docs/research/r24-architectural-layer-rebind-2026-12-02.json",
+      "sha256": "45168487d949ffb82e6a76674947974e9395a7ce40f190f7e66915312a113f6f"
+    },
+    {
+      "path": "docs/research/r33-architectural-layer-rebind-2026-12-02.json",
+      "sha256": "8f373c3a62f9572d2529e188a588150a7aa4e594685a0654a3840f45f2478a2a"
+    },
+    {
+      "path": "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md",
+      "sha256": "a5ab774d1862094cd03b2987355a0c0ca9ab28fb98ee08d03ab3be38b9ee19d8"
+    }
+  ],
+  "build": {
+    "configuration": "macOS arm64, AppleClang 21, CMake Debug shared. Exact checkout 7b plus eight changed public headers; source and tests recorded in sourceFiles.",
+    "library": "/private/tmp/libdxfrw-nodiscard-shared/libdxfrw.3.0.0.dylib",
+    "librarySha256": "5bf8871a8e7b5a9757847fad6837816179768bd3f797561fb65e7cea8753f531",
+    "adapterTestSha256": "bc6613cd841d359b39688d9fcbd15469e2461369273d818b58a1b958f92a9b2b",
+    "helixTestSha256": "ddae7eb1720bc7ed7e5fd04e657d9cae644f3fc92f3bf9b073ba77a292dc4bce",
+    "mlineTestSha256": "268c540b328f28cfcf55f846a60a84822060ad29de9f9f490b335497eb2d2b64",
+    "layerTestSha256": "80c3a7c4c31acc772de7ebe1107c74048aeba0878f7108943754e00fcab53727",
+    "sourceEquivalence": "git diff --name-only 7b202b980 5bdee2991 -- src dwg2dxf tests CMakeLists.txt libdxfrw_sources.cmake lists only the eight public headers changed in the candidate; the listed 32 exact source/test inputs were additionally verified by Git blob and SHA-256 against 5bdee2991."
+  },
+  "controls": {
+    "named": "23/23 PASS in 44.86s: the 10 named CLAYER/LINE/MLINE, nine staged/raster/UNDERLAY/IMAGE, two SPLINE/IMAGEDEF and two dictionary/HELIX-dispatch CTests. External AC1024 producer and role/target/CRC mutants use the prior hash-pinned paths; ctest selector and CMake input values are specified below.",
+    "namedLogSha256": "a92803962f6d4d9fab3bd86ef7d199314313342f449532c21f68bfd7484edc0b",
+    "clayer": "Retained ODA source, independently resealed role/target/CRC mutants and named same-reader/adapter retry controls pass. The generated one- and 17-LINE source/readback control independently passes LibreDWG plus ezdxf 1.4.5 ASCII/Binary checks.",
+    "clayerPeerLogSha256": "ac4f03bd473bc060f5c14cf5374e9a4b9aa8aa7f9a8292d0b0307b6b7c3fbea5",
+    "clayerLibreDwgJsonSha256": "d87b627c6aebc64c1f7b3d575d7088a33a3c0064ae88116180ba678ff5525435",
+    "spline": "Generated reserved-selector, short-window and corrected-retry SPLINE/IMAGEDEF controls are among the 23 CTests; no selected physical malformed producer callback proof follows.",
+    "helix": "Retained ODA AC1032 HELIX callback/retry passes; commit-bound hash-updated source-owner checker passes and altered-Z JSON rejects for the expected reason.",
+    "helixLogSha256": "5095068999cb7efdd24cfe2b997d0b7473ea1c49ed9524d2de11deb5e3f81395",
+    "provisionalCheckerSha256": "ac728638a154a0810ffdb5ba59cd7968e610048fa0da0671f465afe1d0f1f53f",
+    "provisionalCheckerOutputSha256": "83284d19753f9d17e6665f45042bd3c88df229fcc324ce7c12db49e5ff23fb3f",
+    "helixNegativeLogSha256": "fd77cbd36f29867cfceeb243931a7d0b7c1559047f6fbf58f566ae0fc3c5b561",
+    "mlineDictionary": "Retained ODA two-LTYPE callback/retry and independent Python decoded-frame role/CRC/owner walk pass. The relevant dictionary and dispatch CTests are included above; decompression is libdxfrw.",
+    "mlineLogSha256": "88785bf618febb167d74df0100276d2c203f1fe1bdd8534c083cc335285b3f9e",
+    "mlineWalkLogSha256": "cca7c43ecaf9a03f0493e952d18161e9fec19771e415fb436f7ede7e59eff6d5",
+    "mlineDecodedObjectsSha256": "c652a512e352ac38ecd477783b0c0433dd675c1e8a2c7d32c1456e6b3bbb9d97",
+    "lifecycle": "All nine named selected cursor and UNDERLAY/IMAGE generated controls passed; previous independent UNDERLAY/IMAGE readback remains historical and is not new current-output proof.",
+    "architectural": "Both independent real CLI ASCII/Binary conversions and full-export retained-source mutation/sentinel/corrected-retry harness pass. LibreDWG and ezdxf match 22 LINE, 12 INSERT and 14 modeled DIMENSION tuples after the documented dynamic-constraint layer-reference mapping; audit has zero errors/fixes. Original+canonical layer rows, unexamined content and native equivalence retain the previous limits.",
+    "architecturalHarnessLogSha256": "65645fd12207ea1fa8972ba28d4d33721cbe45269e43d99d5a0e2b1fc8d9e546",
+    "architecturalPeerLogSha256": "ab230bdd565b12a5cf3c6f2f6b9892922ec4617efaac6b7c99e8663a6f7211f2",
+    "architecturalInputSha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+    "mechanicalInputSha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+    "architecturalAsciiSha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932",
+    "architecturalBinarySha256": "8054711f3bd8448cc1d3aeab10a7d246537df0b3dd6224b26d59948a32b13c3d",
+    "checkerSha256": "f43b9bfb3c5490604124d47dbc3ac3bb4566bdd5d6e0ac6ecc7704557b11181a",
+    "checkerOutputSha256": "5c4776704567ddaea1d55b7a49d0b465987f1ec83b6dbbe459e9d032da51256a",
+    "checkerNegativeLogSha256": "fd77cbd36f29867cfceeb243931a7d0b7c1559047f6fbf58f566ae0fc3c5b561"
+  },
+  "commands": {
+    "configure": "cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DCMAKE_BUILD_TYPE=Debug, plus external AC1024 CLAYER/source/mutant and optional HELIX/tilted MLINE settings in the prior receipts.",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_ac1024_layer_binding_tests libdxfrw_dwg_local_roundtrip libdxfrw_mline_preview_cache_allocation_tests dwg2dxf libdxfrw_image_writer_version_allocation_tests libdxfrw_staged_underlay_link_tests libdxfrw_dwg2dxf_adapter_tests libdxfrw_dxf_staged_image_reference_tests libdxfrw_dwg_helix_block_callback_tests libdxfrw_dwg_tilted_mline_callback_tests libdxfrw_dwg_object_vectors_tests libdxfrw_dxf_spline_helix_dispatch_tests -j 4",
+    "named": "ctest --test-dir BUILD -j 2 -R '^(libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_mline_style_preview|libdxfrw_dwg_mline_style_handle_wire|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_ac1024_clayer_source_binding|dwg2dxf_ac1024_clayer_destination|dwg2dxf_raster_observer_profiles|dwg2dxf_raster_observer_profile_faults|dwg2dxf_raster_xrecord_scope_framing|dwg2dxf_native_xrecord_application_scope|dwg2dxf_native_xrecord_scope_faults|libdxfrw_dxf_staged_image_reference|libdxfrw_staged_underlay_links|dwg2dxf_underlay_definition_graph|libdxfrw_image_writer_version_allocation|libdxfrw_dwg_proxy_object_bitlong_selectors|dwg_spline_bitlong_boundary|libdxfrw_dictionary_item_wire_role|libdxfrw_dxf_spline_helix_dispatch)$' --output-on-failure",
+    "retained": "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests HELIX_DWG; BUILD/tests/libdxfrw_dwg_tilted_mline_callback_tests TWO_LTYPE_DWG AC1032 distinct --objects OBJECTS.bin; invoke retained LibreDWG verifier per prior R2.1 receipt.",
+    "architectural": "BUILD/tests/libdxfrw_dwg2dxf_adapter_tests --ac1024-architectural-full-export-controls ARCHITECTURAL.dwg MECHANICAL.dwg NEW_DIR; BUILD/dwg2dxf/dwg2dxf ARCHITECTURAL.dwg -y [-b] -v2010 NEW_OUTPUT.dxf; python -B tools/research/pr106_architectural_peer_compare.py LIBREDWG.json ASCII.dxf BINARY.dxf",
+    "clayer": "BUILD/tests/libdxfrw_dwg_ac1024_layer_binding_tests --keep NEW_DIR 3; use the independent verifierSource in docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json with LibreDWG JSON.",
+    "checker": "python3 tools/research/inventory_p8d6_helix_owners.py --codec-root CHECKOUT --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --dwgread-json /private/tmp/libdxfrw-helix-9db-witness/named.json; repeat with /private/tmp/libdxfrw-p6e-helix-z-mutant.json and require failure."
+  },
+  "limits": [
+    "Only the named controls were re-exercised; no new independent native CAD, ABI or general output support is claimed.",
+    "Generated/deterministic negative controls and retained producer artifacts preserve the original receipts’ limits.",
+    "Completion covers only these nine named slices against the exact integrated source; later changes to bound files require a new rebind."
+  ]
+}
