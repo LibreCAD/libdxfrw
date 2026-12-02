@@ -9,7 +9,7 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 **Readiness: mixed — 6 ready, 87 conditional.** Continue the locally available source and provider inventories. C4 save/reopen depends on C1–C3 graph evidence, and native and release qualification remain open. A ready inventory does not mean its external witness or runtime acceptance is complete.
 
-The HELIX source-owner inventory is rebound to the POLYLINE serializer with exact-source, producer, independent-reader, callback/retry and decoded-Z negative controls. [Rebind evidence](docs/research/p8d6-ac1032-helix-owner-r12-polyline-rebind-2026-12-02.json). The selected LibreCAD_3 provider and 3D LINE inventories are source evidence only; the selected FreeCAD input inventory includes its recorded headless check. The shared 10-commit sample `794aa947c` through `549dce8b1` contains 1 source-touching commit across 37 minutes 43 seconds; it is an integration observation, not a per-plan rate or forecast.
+The HELIX source-owner inventory is rebound to the POLYLINE serializer with exact-source, producer, independent-reader, callback/retry and decoded-Z negative controls. [Rebind evidence](docs/research/p8d6-ac1032-helix-owner-r12-polyline-rebind-2026-12-02.json). The selected LibreCAD_3 provider and 3D LINE inventories are source evidence only; the selected FreeCAD input inventory includes its recorded headless check. The shared 10-commit sample `2797e4ba1` through `67a046ac4` contains 1 source-touching commit across 40 minutes 17 seconds; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 

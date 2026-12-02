@@ -6283,12 +6283,14 @@
         "readiness": "ready",
         "dependsOn": "Pin exact 94621e4cd or explicitly reviewed equivalent source and test blobs. Existing generated UNDERLAY graph controls can retain ASCII/Binary outputs via LIBDXFRW_UNDERLAY_GRAPH_OUTPUT_DIR; the planned IMAGE writer/version control currently deletes its scratch output, so durable or explicitly retained generated IMAGE output is still required. The completed R3.3.s01 comparison and historical independent UNDERLAY receipt are prerequisites, not proof of the new exact-source IMAGE readback.",
         "acceptance": "For explicitly selected generated AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF/REACTOR outputs, preserve exact source and output identities and independently reopen ASCII and Binary output with a pinned peer reader. Verify selected geometry, referenced definitions, unique identities, dictionary membership/owners and image reactor links, as applicable, and record reader/audit limitations. Include an independently detected changed/missing target or owner negative and corrected retry; rerun the selected staged UNDERLAY mutation/refusal/retry and planned IMAGE allocation rollback/retry controls against the same source. Make output generation and peer checks reproducible without adding an unconditional external dependency. Record source/test/output/peer hashes and commands; do not infer native, producer, rendering or broader output support. This is independent readback evidence only: migration or full distinct-responsibility disposition, all other families and every original R3.3 parent gate stay open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/r33-ac1032-underlay-image-independent-peer-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Tracked generated source/control and local independent DXF reader are available; retain or generate the exact IMAGE output and independently bind its graph before credit."
+        "readinessReason": "Generated AC1032 ASCII/Binary UNDERLAY and planned IMAGE output, independent peer graph readback, physical and decoded negatives, and the named staged/allocation retry controls passed; broader migration and native gates remain open."
       },
       {
         "id": "R3.3.s02.remaining",
