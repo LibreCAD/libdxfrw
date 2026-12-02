@@ -8039,6 +8039,12 @@ bool dxfRW::preflightEntity(const DRW_Entity *ent) {
         m_writeError = true;
         return false;
     }
+    // R12 LINE has no per-entity linetype scale or visibility field in the
+    // versioned DXF profile. Refuse to silently discard either property.
+    if (version == DRW::AC1009 && ent->eType == DRW::LINE
+        && dynamic_cast<const DRW_Line*>(ent) != nullptr
+        && (ent->ltypeScale != 1.0 || !ent->visible))
+        return rejectDxfWriteWithReason("LINE", "R12 cannot represent nondefault linetype scale or visibility");
     if (hasTypedProxyGraphics(*ent)
         && ent->proxyGraphicsProvenance().replayAuthorized
         && !canReplayTypedProxyGraphics(

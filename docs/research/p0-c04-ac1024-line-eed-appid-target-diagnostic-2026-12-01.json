@@ -166,5 +166,12 @@
     },
     "limitations": "Producer-generated positive, generated negative controls and test-injected omission remain distinct. Scratch paths are local and transient; code is embedded for durable verifier reproduction, but the saved fixture bytes and executable are not shipped. No ODA output qualification, native semantics or wider profiles are implied."
   },
-  "integratedValidation": "On plan candidate 88c9258ea with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.00s), ODA LINE EED selector passed, and optional ODA multi-version MLINE passed (6.63s). Independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes."
+  "integratedValidation": "On plan candidate 88c9258ea with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.00s), ODA LINE EED selector passed, and optional ODA multi-version MLINE passed (6.63s). Independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
+  ]
 }

@@ -1684,7 +1684,113 @@ bool producerTextPositive(const char* path) {
 }
 }
 
+namespace {
+class R12LineAuthor final : public LC3CompatCheck {
+public:
+ explicit R12LineAuthor(dxfRW& writer):output(writer) {line.basePoint={1.,2.,0.};line.secPoint={3.,4.,0.};line.lineType="BYBLOCK";}
+ void writeEntities() override {written=output.writeLine(&line);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Line line;bool written=false;
+};
+class R12CircleAuthor final : public LC3CompatCheck {
+public:
+ explicit R12CircleAuthor(dxfRW& writer):output(writer) {circle.radious=1.;circle.ltypeScale=2.5;circle.visible=false;}
+ void writeEntities() override {written=output.writeCircle(&circle);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Circle circle;bool written=false;
+};
+class R12CustomLine final : public DRW_Line {};
+class R12CustomLineAuthor final : public LC3CompatCheck {
+public:
+ explicit R12CustomLineAuthor(dxfRW& writer):output(writer) {line.basePoint={1.,2.,0.};line.secPoint={3.,4.,0.};line.lineType="BYBLOCK";line.ltypeScale=2.5;line.visible=false;}
+ void writeEntities() override {written=output.writeLine(&line);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;R12CustomLine line;bool written=false;
+};
+class R12TraceAuthor final : public LC3CompatCheck {
+public:
+ explicit R12TraceAuthor(dxfRW& writer):output(writer) {
+  trace.secPoint={1.,0.,0.};trace.thirdPoint={1.,1.,0.};trace.fourPoint={0.,1.,0.};
+  trace.ltypeScale=2.5;trace.visible=false;
+ }
+ void writeEntities() override {written=output.writeTrace(&trace);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Trace trace;bool written=false;
+};
+class R12LineReader final : public LC3CompatCheck {
+public:
+ void addLine(const DRW_Line& value) override {++count;scale=value.ltypeScale;visible=value.visible;lineType=value.lineType;start=value.basePoint;end=value.secPoint;}
+ unsigned count=0;double scale=0.;bool visible=false;std::string lineType;DRW_Coord start,end;
+};
+bool r12LineLossControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+ const auto path=directory/"line.dxf";const auto source=directory/"source.dxf";
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code ec;std::filesystem::remove_all(root,ec);}}} cleanup{directory,keep};
+ const auto seed=[&] {std::ofstream file(path,std::ios::binary|std::ios::trunc);file<<"SENTINEL";return static_cast<bool>(file);};
+ const auto preserved=[&] {std::ifstream file(path,std::ios::binary);return std::string(std::istreambuf_iterator<char>(file),{})=="SENTINEL";};
+ const auto check=[&](const std::filesystem::path& file,double scale,bool visible) {
+  dxfRW reader(file.string().c_str());R12LineReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.scale==scale && sink.visible==visible && sink.lineType=="BYBLOCK"
+      && sink.start.x==1. && sink.start.y==2. && sink.start.z==0.
+      && sink.end.x==3. && sink.end.y==4. && sink.end.z==0.;
+ };
+ const auto copy=[&](const std::filesystem::path& file,const std::string& name) {
+  if(!keep)return true;std::error_code ec;std::filesystem::copy_file(file,directory/name,std::filesystem::copy_options::overwrite_existing,ec);return !ec;
+ };
+ for(bool binary:{false,true}) {
+  dxfRW writer(path.string().c_str());R12LineAuthor author(writer);
+  for(unsigned mode=1u;mode<=3u;++mode) {
+   author.line.ltypeScale=(mode&1u)?2.5:1.;author.line.visible=(mode&2u)==0u;author.written=false;
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+   author.line.ltypeScale=1.;author.line.visible=true;author.written=false;
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(path,1.,true))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+   if(!copy(path,std::string(binary?"binary":"ascii")+"-direct-corrected-"+std::to_string(mode)+".dxf"))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  }
+  // Both fields remain representable and readable on R14 and R2000.
+  for(auto version:{DRW::AC1014,DRW::AC1015})for(unsigned mode=1u;mode<=3u;++mode) {
+   const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;
+   author.line.ltypeScale=scale;author.line.visible=visible;author.written=false;
+   if(!writer.write(&author,version,binary) || !author.written || !check(path,scale,visible))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+   if(!copy(path,std::string(binary?"binary":"ascii")+(version==DRW::AC1014?"-r14":"-r2000")+"-direct-"+std::to_string(mode)+".dxf"))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  }
+  // The selected LINE-only guard does not change the old CIRCLE path.
+  dxfRW circleWriter(path.string().c_str());R12CircleAuthor circle(circleWriter);
+  if(!circleWriter.write(&circle,DRW::AC1009,binary) || !circle.written)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  dxfRW customWriter(path.string().c_str());R12CustomLineAuthor custom(customWriter);
+  if(!seed() || customWriter.write(&custom,DRW::AC1009,binary) || custom.written || !preserved())return false;
+  custom.line.ltypeScale=1.;custom.line.visible=true;custom.written=false;
+  if(!customWriter.write(&custom,DRW::AC1009,binary) || !custom.written || !check(path,1.,true))return false;
+  dxfRW traceWriter(path.string().c_str());R12TraceAuthor trace(traceWriter);
+  if(!traceWriter.write(&trace,DRW::AC1009,binary) || !trace.written)return false;
+ }
+ {
+  // A minimal AC1015 source isolates LINE fields from unrelated OBJECTS gates.
+  std::ofstream file(source,std::ios::binary|std::ios::trunc);
+  file << "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+          "0\nSECTION\n2\nENTITIES\n0\nLINE\n100\nAcDbEntity\n8\n0\n6\nBYBLOCK\n"
+          "48\n2.5\n60\n1\n100\nAcDbLine\n10\n1.0\n20\n2.0\n30\n0.0\n"
+          "11\n3.0\n21\n4.0\n31\n0.0\n0\nENDSEC\n0\nEOF\n";
+  if(!file)return false;file.close();if(!check(source,2.5,false))return false;
+ }
+ for(bool binary:{false,true})for(unsigned mode=1u;mode<=3u;++mode) {
+  dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  DRW_Line* selected=nullptr;for(auto* ent:data.mBlock->ent)if(auto* line=dynamic_cast<DRW_Line*>(ent)) {if(selected)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);selected=line;}
+  if(!selected)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);selected->ltypeScale=(mode&1u)?2.5:1.;selected->visible=(mode&2u)==0u;
+  if(!seed() || adapter.fileExport(path.string(),DRW::AC1009,binary,&data,false) || !preserved())return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  selected->ltypeScale=1.;selected->visible=true;
+  if(!adapter.fileExport(path.string(),DRW::AC1009,binary,&data,false) || !check(path,1.,true))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+  if(!copy(path,std::string(binary?"binary":"ascii")+"-adapter-corrected-"+std::to_string(mode)+".dxf"))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-line-loss") {
+  const bool passed=r12LineLossControls(argv[2],true);
+  std::cout << "R12 LINE loss refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-line-eed-appid") {
   const std::filesystem::path directory(argv[2]);std::error_code error;
   std::filesystem::create_directories(directory,error);if(error)return 1;
@@ -1734,6 +1840,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }
  if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }
  if (!wideMInsertRoleControls(dimensionFile)) { std::cerr << "wide MINSERT role controls failed\n"; return 17; }
  if (!textStyleTargetControls(dimensionFile)) { std::cerr << "TEXT style target controls failed\n"; return 15; }
