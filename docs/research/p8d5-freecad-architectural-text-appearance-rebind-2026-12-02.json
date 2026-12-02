@@ -1,0 +1,112 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+  "status": "PASS_FROZEN_TEXT_APPEARANCE_CANDIDATE",
+  "sourceSnapshot": {
+    "baseCommit": "11b36df6a4dd6d202d3d8a419595811e0e377f39",
+    "construction": "Clean git archive plus frozen source/test patch; exact candidate path sets and bytes compared.",
+    "patch": {
+      "path": "/private/tmp/text-appearance-source-test-11b.patch",
+      "sha256": "e919102e14958146a7d2397692279d5d5fbb7e88d0d86bca5037e1c9d590242e"
+    },
+    "sourceBlob": "c459a20586c8d47a3c95c1ff2dee9d70ff2272a7",
+    "testBlob": "80a9cdba1e4711df0dc09d6a610a6233308b3f68",
+    "buildInputManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/270-manifest.txt",
+      "sha256": "8f3835718b60004000f72ca902f505866c8a29845ff28e7426b423a595cc1136"
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/791-manifest.txt",
+      "sha256": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d"
+    },
+    "sourceSnapshot": "/private/tmp/text-appearance-current-provider/source",
+    "manifestCounts": [
+      270,
+      791
+    ],
+    "library": {
+      "path": "/private/tmp/text-appearance-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "df96b6c953718f5e485ae86a3d7bc44293348c060ecd5a6792bbc29fa2a0247d"
+    },
+    "converter": {
+      "path": "/private/tmp/text-appearance-current-provider/install/bin/dwg2dxf",
+      "sha256": "360e64a5f5b7b8994e75268cdaf1baf2cbe26daf1d36edea15b7a8f009d25345"
+    },
+    "configureLog": {
+      "path": "/private/tmp/text-appearance-current-provider/configure.log",
+      "sha256": "6e7b46195515e8f057e7b0b4fbde3753ca57cb628661160d4ba3284703e0ab3b"
+    },
+    "buildLog": {
+      "path": "/private/tmp/text-appearance-current-provider/build.log",
+      "sha256": "01ae2770c6860111710a5132abb14076d3fccceed49638f0b7180cb7e2ecb439"
+    },
+    "installLog": {
+      "path": "/private/tmp/text-appearance-current-provider/install.log",
+      "sha256": "6b7c434614bf85added262d1c17268abe6e949873cf3ca5740ece4890b176671"
+    }
+  },
+  "buildCommands": {
+    "configure": "cmake -S /private/tmp/text-appearance-current-provider/source -B /private/tmp/text-appearance-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/text-appearance-current-provider/install",
+    "build": "cmake --build /private/tmp/text-appearance-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/text-appearance-current-provider/build"
+  },
+  "workflowResult": {
+    "path": "/private/tmp/text-appearance-current-provider/workflow-result.json",
+    "sha256": "dc25b10c80a23591204e8e4485aa950b8b67f2f6e0340ae2dff71b14d66a0794"
+  },
+  "savedFCStd": {
+    "path": "/private/tmp/text-appearance-current-provider/architectural-line-edited.FCStd",
+    "sha256": "4f0fdfc258c9d2b21bb1151a16c60ad74cfb48e0facd99742d5137ab259dd1b3"
+  },
+  "log": {
+    "path": "/private/tmp/text-appearance-current-provider/freecad.log",
+    "sha256": "8f668d81aae7c8dd36a6c28c8bb9ae209563a5e88f05d976512d9a956d65cf9c"
+  },
+  "wrapperExitCode": 0,
+  "successMarker": "FREECAD_ARCHITECTURAL_WORKFLOW_PASS",
+  "macro": {
+    "path": "/private/tmp/text-appearance-current-provider/workflow.FCMacro",
+    "sha256": "7ba731b4a5d85e2a0761449945a8d56d54de5c6391a2f0feed451b85e47d6b20"
+  },
+  "bootstrap": {
+    "path": "/private/tmp/text-appearance-current-provider/bootstrap.FCMacro",
+    "sha256": "923439c73bc95f6a70b7ebeb17a2793c132208242f8a2d4423ba7e1735413854"
+  },
+  "commandFile": {
+    "path": "/private/tmp/text-appearance-current-provider/run-workflow.sh",
+    "sha256": "dd49c296ad4986136f023501351f16b96148fa98da541a1117f705e993e16ac3"
+  },
+  "handoff": {
+    "path": "/private/tmp/text-appearance-current-provider/workflow/temp/tmp2zhz35b6/architectural_example-imperial.dxf",
+    "sha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932"
+  },
+  "peer": {
+    "report": {
+      "path": "/private/tmp/text-appearance-current-provider/freecad-peer.json",
+      "sha256": "9cdd3bd8948c4c85bb579d8829121ab78894f63c2f16a4b7019fb19e31b83cc9"
+    },
+    "sourceJson": {
+      "path": "/private/tmp/text-appearance-current-provider/source.json",
+      "sha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f"
+    },
+    "script": {
+      "path": "/private/tmp/text-appearance-current-provider/source/tools/research/compare_freecad_architectural_ezdxf.py",
+      "sha256": "abdb599b7e5f28583115734c2c5d843e7e1b0a6dd985afcf2ac9e73c414b3f61"
+    },
+    "command": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-appearance-current-provider/source/tools/research/compare_freecad_architectural_ezdxf.py /private/tmp/text-appearance-current-provider/source.json /private/tmp/text-appearance-current-provider/workflow/temp/tmp2zhz35b6/architectural_example-imperial.dxf"
+  },
+  "loader": {
+    "separateProbe": {
+      "path": "/private/tmp/text-appearance-current-provider/converter-loader.log",
+      "sha256": "f04c614e952fde2b55c62a25959c53d2b955c577b296a6b479951875ea0f042f"
+    },
+    "scope": "A separate --help probe confirmed the installed converter loads the current shared library; the workflow itself records the exact converter executable path and hash, not loader trace."
+  },
+  "limits": [
+    "Candidate remains staged; bind exact manifests to eventual source commit.",
+    "Local source has unknown producer; only selected 22 model-space LINEs were independently compared.",
+    "Headless incremental FreeCAD build with reconstructed PySide alias and source material resources; no clean FreeCAD build or native GUI qualification.",
+    "VIEWPORT unsupported; dimensions and text import disabled; other geometry remains unqualified."
+  ]
+}

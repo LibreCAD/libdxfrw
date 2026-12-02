@@ -1,0 +1,301 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "slice": "P6-A.1.s01",
+  "status": "SELECTED_R14_R2000_IMAGE_OWNER_INVENTORY_TEXT_APPEARANCE_REBIND",
+  "supportClaimEffect": "none",
+  "codecCommit": "11b36df6a4dd6d202d3d8a419595811e0e377f39",
+  "baseCommit": "11b36df6a4dd6d202d3d8a419595811e0e377f39",
+  "uncommittedPatchSourceSha256": "68c47ac0e265a40c509837ee0c1c3c4a1ed56d809e5793e8892c3c4e0448b4b2",
+  "uncommittedPatchTestSha256": "ea44a2daa29c2bbf722da6842a35cb4da46085aca6e365cada18f8045cd72c0e",
+  "sourceTestManifestSha256": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d",
+  "sourceTestManifestCount": 791,
+  "actualBuildSource": "/private/tmp/libdxfrw-text-appearance-implementation",
+  "actualBuildSourceManifestMatched": true,
+  "cmakeCache": "/private/tmp/text-appearance-sourcebound-build/CMakeCache.txt",
+  "cmakeCacheSha256": "036058dc4833f05628bced6a3817e80be5fc99455349db10c56315e0898d7185",
+  "buildNinjaSha256": "031a22dfbf48fc12913781a1a126ca19e91ce30a72fd4b3b0e4aa674b78934c5",
+  "cmakeSourceMatched": true,
+  "cacheAndLoaderMismatchControls": "Wrong expected source and runtime library rejected by their respective predicates.",
+  "codecLibrarySha256": "df96b6c953718f5e485ae86a3d7bc44293348c060ecd5a6792bbc29fa2a0247d",
+  "converterSha256": "18002375e4216be49d133f4113edeb9967ceeeefe8c5ab167f35d22d7debbfe6",
+  "libredwgSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+  "sourceRevision": "ACadSharp 3a52a52047e84670759c1f9ad3916ec3ce85ff56 samples; script records AutoCAD SAVEAS LT98/2000, original source and exact producer build unverified.",
+  "operations": "Source import, graph census and guarded conversion attempts only; no native create/erase/clone operation.",
+  "owners": {
+    "src/drw_entities.cpp": {
+      "sha256": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b",
+      "gitBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+      "symbols": {
+        "DRW_Entity::parseDwg(": 6764,
+        "DRW_Image::parseDwg(": 26957
+      }
+    },
+    "src/drw_objects.cpp": {
+      "sha256": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+      "gitBlob": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+      "symbols": {
+        "DRW_TableEntry::parseDwgImpl(": 3826,
+        "DRW_ImageDef::parseDwg(": 7366,
+        "DRW_ImageDefinitionReactor::parseDwg(": 28663,
+        "DRW_Dictionary::parseDwgImpl(": 11539
+      }
+    },
+    "src/intern/dwgreader.cpp": {
+      "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce",
+      "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+      "symbols": {
+        "readDwgEed(": 3982,
+        "dwgReader::parseAttribs(DRW_Entity": 7672,
+        "dwgReader::parseAttribs(DRW_TableEntry": 7758,
+        "dwgReader::readDwgTables(": 8656,
+        "dwgReader::readDwgEntityWithOutput(": 13056,
+        "dwgReader::readDwgObject(": 15677
+      }
+    },
+    "dwg2dxf/dx_iface.h": {
+      "sha256": "ede1593ccad29560d6b935846c4d8a2055fe29f226cfa1bf256f8c7fbcf82b6e",
+      "gitBlob": "f4773b5015fcb1ee1f24936aec73682082aa3629",
+      "symbols": {
+        "void addImage(": 1472
+      }
+    },
+    "dwg2dxf/dx_iface.cpp": {
+      "sha256": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a",
+      "gitBlob": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+      "symbols": {
+        "dx_iface::linkImage(": 27589,
+        "dx_iface::addImageDefinitionReactor(": 27565,
+        "dx_iface::retainRasterDwgSource(": 28151,
+        "dx_iface::retainRasterDwgPublication(": 28241,
+        "dx_iface::finishRasterDwgSources(": 28326,
+        "dx_iface::addUnsupportedObject(": 55249,
+        "dx_iface::hasUnchangedRasterDwgSources(": 28713,
+        "dx_iface::inspectRasterImageEdges(": 34179,
+        "dx_iface::inspectRasterDictionaryOutput(": 53659,
+        "dx_iface::inspectRasterOutput(": 53817,
+        "dx_iface::finalizeRasterOutputProofs(": 54028
+      }
+    },
+    "dwg2dxf/dx_raster_dwg_wire.h": {
+      "sha256": "2b5fce7ae8bc4cec43d445defd1ad13cfaf00d974d5d45b175481e70e614daa9",
+      "gitBlob": "34b83e4f9141ea76c251ef36a2de5fc3aaa9aafb",
+      "symbols": {
+        "../src/intern/dx_raster_dwg_wire.h": 2
+      }
+    },
+    "src/intern/dx_raster_dwg_wire.h": {
+      "sha256": "b3add05e8a9ae0d5b30e38704310559c68389c5d31eeccd1478d051e1e53e322",
+      "gitBlob": "a2834880c5ead9c61e8762a091eca432d40f0de4",
+      "symbols": {
+        "EedToken": 71,
+        "KnownSoftPointerOwnerBackReference": 24
+      }
+    },
+    "src/libdxfrw.cpp": {
+      "sha256": "68c47ac0e265a40c509837ee0c1c3c4a1ed56d809e5793e8892c3c4e0448b4b2",
+      "gitBlob": "c459a20586c8d47a3c95c1ff2dee9d70ff2272a7",
+      "symbols": {
+        "dxfRW::write(DRW_Interface": 7279,
+        "DwgDxfOutputTransaction output": 7412,
+        "dxfRW::writeImage(": 18121,
+        "dxfRW::writeDictionary(": 36357
+      }
+    },
+    "src/intern/dwg_dxf_output_transaction.h": {
+      "sha256": "037f3a2261e3bd442dfb6a7169cc78b31030ea35cc6bc15f3e5c59ae08adb3e6",
+      "gitBlob": "20047873ca57eaffb1fc38f194f54d0ed1ce0d72",
+      "symbols": {
+        "class DwgDxfOutputTransaction": 37,
+        "bool commit()": 49
+      }
+    },
+    "src/intern/dwg_dxf_output_transaction.cpp": {
+      "sha256": "245f8ccc964278acb448366187f3ba95cf44758339f0e37b962ec72d45cae69f",
+      "gitBlob": "b4400c07f766eade94599906323bcf2cc38b4906",
+      "symbols": {
+        "DwgDxfOutputTransaction::commit(": 616,
+        "DwgDxfOutputTransaction::abort(": 705
+      }
+    },
+    "tests/raster_legacy_owner_wire_tests.cpp": {
+      "sha256": "5948662d57542c4ca6dbfa27ad4aff8703e42237e1e016cced521a44fdaf905c",
+      "gitBlob": "2801d68a7c68c15780e5984f52294b572dc436dc",
+      "symbols": {
+        "int main()": 54,
+        "KnownSoftPointerOwnerBackReference": 88
+      }
+    },
+    "tests/raster_dwg_wire_tests.cpp": {
+      "sha256": "63b3ac0c22e162dfca0ae0adbf5b0661e5b1d526315f7fae226a322c956b91f5",
+      "gitBlob": "698ec820481a4e28cdc8edbceb7ce558c72e57ab",
+      "symbols": {
+        "int main()": 565,
+        "eedLayerEndianConflict": 347
+      }
+    }
+  },
+  "ownerRoles": {
+    "entity": "dwgReader entity dispatch calls DRW_Image::parseDwg; common entity parsing handles EED.",
+    "objects": "dwgReader object dispatch calls IMAGEDEF, IMAGEDEF_REACTOR and dictionary parsers with common table parsing.",
+    "eed": "readDwgEed reads chunks; dwgReader::parseAttribs resolves pending APPID and LAYER names. The raster wire observer separately retains token and byte-order evidence.",
+    "adapter": "linkImage, addImageDefinitionReactor and raw/publication capture retain source; unchanged-source and raster inspectors/finalizer guard the staged graph.",
+    "transaction": "dxfRW::write uses DwgDxfOutputTransaction; commit/abort govern atomic output, while writeImage and writeDictionary emit selected graph records."
+  },
+  "verifierSha256": "79558cb4485304af44e689226efb2605403e1c94cb18c32866fb9b4d276ea8ba",
+  "dwgPeerGraphs": [
+    {
+      "root": "0xC",
+      "dictionary": "0x8C2",
+      "dictionaryName": "IMAGE",
+      "definition": "0x8C4",
+      "definitionOwnerToken": [
+        12,
+        1,
+        2,
+        2242
+      ],
+      "definitionReactors": [
+        "0x8C2",
+        "0x8C5"
+      ],
+      "reactor": "0x8C5",
+      "reactorOwner": "0x8C6",
+      "image": "0x8C6",
+      "imageLayer": "0x10",
+      "selectedObjectsHaveEed": false,
+      "version": "AC1014",
+      "source": "/Users/dli/dev/ACadSharp/samples/sample_AC1014.dwg",
+      "sourceSha256": "d1ec4519be14ac49ecab5ec024ad951271e00261a1851f623a784a97ba6ede73",
+      "peerJsonSha256": "ac7d482ebc5007f6eadd4f4c1dacaed2273e39543b8fd88e49156af52a57c275"
+    },
+    {
+      "root": "0xC",
+      "dictionary": "0x8C2",
+      "dictionaryName": "image",
+      "definition": "0x8C4",
+      "definitionOwnerToken": [
+        12,
+        1,
+        2,
+        2242
+      ],
+      "definitionReactors": [
+        "0x8C2",
+        "0x8C5"
+      ],
+      "reactor": "0x8C5",
+      "reactorOwner": "0x8C6",
+      "image": "0x8C6",
+      "imageLayer": "0x10",
+      "selectedObjectsHaveEed": false,
+      "version": "AC1015",
+      "source": "/Users/dli/dev/ACadSharp/samples/sample_AC1015.dwg",
+      "sourceSha256": "8ffbdc713f5838cbbb1596a8422e2b607e5c9e79921e852cbb5abee4af76ea4e",
+      "peerJsonSha256": "2a20f3051f2f7a33945868c5621cef142518f82926f95547589d5ce7df750caf"
+    }
+  ],
+  "peerSemanticMutationControls": "Seven in-memory target/IMAGEDEF owner role/EED mutations and one duplicate-handle mutation per source reject; unchanged retry passes. Not mutated physical DWG.",
+  "dxfPeerGraphs": [
+    {
+      "encoding": "ascii",
+      "path": "/Users/dli/dev/ACadSharp/samples/sample_AC1015_ascii.dxf",
+      "sha256": "4f7d7f0d3957d4d32c6c43e4c600eea8e90fc0fcb1b36b11256095a9789a923f",
+      "peer": "ezdxf 1.4.5",
+      "matchedSelectedIdentities": true
+    },
+    {
+      "encoding": "binary",
+      "path": "/Users/dli/dev/ACadSharp/samples/sample_AC1015_binary.dxf",
+      "sha256": "a3b3d56311371355b0fc01c50c2fa8ac741ed87429114fe9fcdfb3d2ad15d535",
+      "peer": "ezdxf 1.4.5",
+      "matchedSelectedIdentities": true
+    }
+  ],
+  "strictRefusals": [
+    {
+      "sourceVersion": "AC1014",
+      "binary": false,
+      "exit": 1,
+      "sentinelPreserved": true,
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "diagnostic": "DWG IMAGEDEF owner back-reference output behavior is not qualified",
+      "stdoutSha256": "8b6eaab063bf69f0a25b2ff8fcd2f10964948b2fe44f82ca78a3520e99b663b9",
+      "stderrSha256": "7e88a7cc89df6dbcc3fbfdb01f0c3522cb9c78174322c9273f96e698ec2c7f29",
+      "stderrPidNormalizedSha256": "9f935ed5a17e1a80d747f1ae5d8b71288d523e583af46bc394249f1fcec89b9a",
+      "logHashScope": "Raw hashes are run-specific; normalized stderr replaces only dyld process IDs. Raw stdout/stderr are not retained after this run; checks assert exit, diagnostic, loaded library and sentinel semantically."
+    },
+    {
+      "sourceVersion": "AC1014",
+      "binary": true,
+      "exit": 1,
+      "sentinelPreserved": true,
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "diagnostic": "DWG IMAGEDEF owner back-reference output behavior is not qualified",
+      "stdoutSha256": "8b6eaab063bf69f0a25b2ff8fcd2f10964948b2fe44f82ca78a3520e99b663b9",
+      "stderrSha256": "536aa014075a8241d162ffbcbd7d5f2439fc1763a864c1417c5262c15dd03654",
+      "stderrPidNormalizedSha256": "9f935ed5a17e1a80d747f1ae5d8b71288d523e583af46bc394249f1fcec89b9a",
+      "logHashScope": "Raw hashes are run-specific; normalized stderr replaces only dyld process IDs. Raw stdout/stderr are not retained after this run; checks assert exit, diagnostic, loaded library and sentinel semantically."
+    },
+    {
+      "sourceVersion": "AC1015",
+      "binary": false,
+      "exit": 1,
+      "sentinelPreserved": true,
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "diagnostic": "DWG IMAGEDEF owner back-reference output behavior is not qualified",
+      "stdoutSha256": "8b6eaab063bf69f0a25b2ff8fcd2f10964948b2fe44f82ca78a3520e99b663b9",
+      "stderrSha256": "e7fc5b8f5f5e45b1c598ad25b060c8aca5bd7bf1bc2b5d9c780474192ee32dcd",
+      "stderrPidNormalizedSha256": "148fa883d75c9e6982a07148a46288d463b70dee3a3492fba32b04c01cb656c7",
+      "logHashScope": "Raw hashes are run-specific; normalized stderr replaces only dyld process IDs. Raw stdout/stderr are not retained after this run; checks assert exit, diagnostic, loaded library and sentinel semantically."
+    },
+    {
+      "sourceVersion": "AC1015",
+      "binary": true,
+      "exit": 1,
+      "sentinelPreserved": true,
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "diagnostic": "DWG IMAGEDEF owner back-reference output behavior is not qualified",
+      "stdoutSha256": "8b6eaab063bf69f0a25b2ff8fcd2f10964948b2fe44f82ca78a3520e99b663b9",
+      "stderrSha256": "91f6a98ad0b5d067c7c1970d7023f1038e78ef0bec4f3ce96fe55c9f05cdf753",
+      "stderrPidNormalizedSha256": "148fa883d75c9e6982a07148a46288d463b70dee3a3492fba32b04c01cb656c7",
+      "logHashScope": "Raw hashes are run-specific; normalized stderr replaces only dyld process IDs. Raw stdout/stderr are not retained after this run; checks assert exit, diagnostic, loaded library and sentinel semantically."
+    }
+  ],
+  "strictRefusalLogRetention": "Only raw and PID-normalized hashes are retained, not per-case stdout/stderr. Raw hashes are run-specific; normalized stderr changes only dyld[digits] to dyld[PID] and can still vary with other output. Each rerun verifies exit, diagnostic, runtime library and sentinel semantically.",
+  "wireControls": [
+    {
+      "source": "tests/raster_legacy_owner_wire_tests.cpp",
+      "sourceSha256": "5948662d57542c4ca6dbfa27ad4aff8703e42237e1e016cced521a44fdaf905c",
+      "binarySha256": "b463146aae46e0c43eceebec012622e8716de70ee10b9f639f59582102fc288f",
+      "exit": 0,
+      "stdout": "",
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "scope": "Locally authored vectors, not an independent native producer witness."
+    },
+    {
+      "source": "tests/raster_dwg_wire_tests.cpp",
+      "sourceSha256": "63b3ac0c22e162dfca0ae0adbf5b0661e5b1d526315f7fae226a322c956b91f5",
+      "binarySha256": "8e8d316b5415496668ed151d071129ddfad0b115a70248a0a8c8c7dc9f59a5f3",
+      "exit": 0,
+      "stdout": "Independent raster wire proof: 70 positive, 1508 malformed/truncation controls; EED 16 positive, 3873 negative; custom IMAGEDEF profiles=16; DataStorage/text/ambiguous layer byte order stay unqualified",
+      "loaderConfirmed": "/private/tmp/text-appearance-sourcebound-build/libdxfrw.3.0.0.dylib",
+      "scope": "Locally authored vectors, not an independent native producer witness."
+    }
+  ],
+  "priorEvidence": {
+    "docs/research/p6-r14-imagedef-relative-owner-wire-2026-11-21.json": "0b3600eea2b5e0d101d3142c37fbd38caa329ba1f24f1e0852d72354ab7dd827",
+    "docs/research/p6-r2000-imagedef-relative-owner-wire-2026-11-21.json": "726640bb142961e38ad875a31cdccfadf57ab239fab7d17908ca2aee41d56955",
+    "tools/research/P6A_IMAGEDEF_WITNESS_README.md": "d26798355badece3745e5e1da4ef485850cacc5956b8b892eacdcc1250cec717",
+    "tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md": "2a3f01e41746f1199cb65731a544dd66e8ae741e82ca79b9378ac2bdb6ca24d7"
+  },
+  "limits": [
+    "LibreDWG reports no EED on the six selected records; this is not physical proof for the drawing. APPID/LAYER EED behavior is represented by separate generated wire controls and code ownership only.",
+    "The paired DXF comparisons do not check dictionary or IMAGEDEF reactor lists; reactor-list observations here are from the DWG peer only.",
+    "Only the IMAGEDEF owner token role is checked; other DWG links are checked for resolved targets, not token roles. Generated wire and DXF controls do not establish the other DWG roles.",
+    "Independent peer decoders agree on selected record values; this is not an independent physical-bit decode, native producer operation or general graph closure.",
+    "Observed IMAGEDEF owner is relative soft role C despite the cited ODA hard-owner description; do not reclassify the token or infer native semantics.",
+    "Original AC1014/AC1015 samples have unrelated parse failures and remain refused in strict conversion.",
+    "The user-confirmed remote ObjectARX host has not been profiled, and the witness packet has not run against AutoCAD. Native create/setAt/reopen/remove/erase/clone/WBLOCK, unresolved byte-order, strict output and parent exits remain open.",
+    "No fixture or generated output is committed. Source-sensitive evidence must be rebound or reopened after source/build/test input changes."
+  ]
+}

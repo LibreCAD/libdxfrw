@@ -16902,6 +16902,16 @@ bool dxfRW::writeText(DRW_Text *ent) {
         return rejectDxfWriteWithReason("TEXT", "linetype scale is not preserved by this DXF writer");
     if (version < DRW::AC1018 && !ent->colorName.empty())
         return rejectDxfWriteWithReason("TEXT", "color name is not preserved by this DXF writer");
+    if (version < DRW::AC1018 && ent->color24 >= 0)
+        return rejectDxfWriteWithReason("TEXT", "truecolor is not preserved by this DXF writer");
+    std::uint32_t textTransparency = 0;
+    if (version < DRW::AC1018
+        && DRW_Transparency::toDxfGroup440(ent->transparency, textTransparency)
+        && (textTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason("TEXT", "explicit transparency is not retained for this DXF target");
+    if ((version == DRW::AC1009 || version == DRW::AC1014)
+        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
+        return rejectDxfWriteWithReason("TEXT", "lineweight is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))
