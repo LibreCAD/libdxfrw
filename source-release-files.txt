@@ -1474,6 +1474,7 @@ tools/research/inspect_mtext_field_freecad.FCMacro
 tools/research/inspect_pre2004_line_circle_arc_alpha_baseline.py
 tools/research/inspect_pre2004_line_color_name_baseline.py
 tools/research/inspect_pre2004_point_circle_arc_color_name_baseline.py
+tools/research/inspect_pre2004_text_color_name_baseline.py
 tools/research/inspect_r12_text_ltype_scale_baseline.py
 tools/research/inventory_cover_peer_body_handles.py
 tools/research/inventory_four_provider_inputs_aa509.py

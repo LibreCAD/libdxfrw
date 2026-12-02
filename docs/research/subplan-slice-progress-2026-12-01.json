@@ -1020,14 +1020,17 @@
         "readiness": "conditional",
         "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and CIRCLE work beyond selected lineweight.",
         "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual. The selected generated LINE/CIRCLE/ARC lineweight guard does not establish source-proven appearance, native output or complete this residual.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
           "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Split next bounded operation before implementation; original C0.4 parent exits stay mandatory.",
-        "supersededBy": [],
-        "readinessReason": "Distinct operation, physical source and native evidence remain to be selected."
+        "supersededBy": [
+          "C0.4.s05.pre2004-text-color-name",
+          "C0.4.s05.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split observed ordinary TEXT color-name loss and retain all other operation profiles."
       },
       {
         "id": "C0.5.s01",
@@ -5034,6 +5037,40 @@
         "scopePolicy": "Additional discovered R12 INSERT fidelity slice; retire no other work and retain all unrelated entity, graph, native and parent gates.",
         "supersededBy": [],
         "readinessReason": "Completed selected R12 INSERT linetype-scale/visibility refusal with direct/base/derived and adapter ASCII/Binary destination preservation, compound rollback and corrected retry, plus independent modern readback. TABLE-as-INSERT fallback is preserved but not qualified."
+      },
+      {
+        "id": "C0.4.s05.pre2004-text-color-name",
+        "parent": "C0.4",
+        "deliverable": "Refuse ordinary TEXT color-name loss for pre-AC1018 output",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1018 ordinary TEXT has physical group 430 ExampleBook$Amber without truecolor; source-equivalent cf09 CLI succeeds but omits the name in R12/R2000 ASCII and Binary while preserving it in R2004. Direct AC1014 is not exposed by the CLI and remains a required implementation control. Preserve prior R12 TEXT scale/visibility guard and subtype routing.",
+        "acceptance": "For ordinary TEXT and caller-derived ordinary TEXT targeting AC1009, AC1014 or AC1015, conservatively refuse any nonempty modeled color name after subtype dispatch, entity preflight and existing R12 visibility/scale guards, before emitting a record. Cover direct writeText, exact TEXT through LINE and POINT, matching-tag caller-derived TEXT through writeText, and existing mismatched-tag/further-derived base-route refusal; retain ATTRIB, ATTDEF, MTEXT, RTEXT, arc-aligned TEXT and other subtype policies. Verify both ASCII and Binary, compatible/strict output and text policies as applicable; preserve caller state and existing destination, then correct the name and retry on the same writer and adapter. Check combined R12 visibility/scale plus color-name diagnostic precedence. Verify empty-name legacy success and AC1018 name, physical group 430, text, insertion, height and style via independent readback; inspect actual HEADER group and note ezdxf AC1014 normalization. Register a meaningful routine regression. Revalidate or reopen all source-bound inventories and consumer receipts affected by changed source/tests; retain original parent gates. Generated inputs only; no native rendering or universal old-format representability claim.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-text-color-name-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary TEXT writer policy only; preserve other entities, producers, properties and native/output gates.",
+        "supersededBy": [],
+        "readinessReason": "Physical generated-source and independent reader reproduce the omission; bounded guard and named controls are available locally."
+      },
+      {
+        "id": "C0.4.s05.remaining.remaining.remaining.remaining",
+        "parent": "C0.4",
+        "deliverable": "Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and CIRCLE work beyond selected lineweight.",
+        "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual. The selected generated LINE/CIRCLE/ARC lineweight guard does not establish source-proven appearance, native output or complete this residual. Selected generated TEXT color-name refusal does not close this residual.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split next bounded operation before implementation; original C0.4 parent exits stay mandatory.",
+        "supersededBy": [],
+        "readinessReason": "Other operation, producer/source and native evidence remain conditional."
       }
     ],
     "consumer_3d_qualification": [
@@ -9383,6 +9420,25 @@
       "newCompletedTotal": 71,
       "evidence": [
         "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate selected ordinary TEXT color-name loss from the original operation residual before implementation; no completion credit.",
+      "addedIds": [
+        "C0.4.s05.pre2004-text-color-name",
+        "C0.4.s05.remaining.remaining.remaining.remaining"
+      ],
+      "retiredIds": [
+        "C0.4.s05.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 269,
+      "newActiveTotal": 270,
+      "oldCompletedTotal": 77,
+      "newCompletedTotal": 77,
+      "evidence": [
+        "docs/research/p0-c04-pre2004-text-color-name-baseline-2026-12-02.json"
       ]
     }
   ],
