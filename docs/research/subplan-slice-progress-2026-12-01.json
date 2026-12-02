@@ -468,6 +468,21 @@
         "readinessReason": "Completed selected R12 LINE linetype-scale and visibility loss refusal with direct and adapter transaction, corrected retry, default R12 and modern output controls; other entity and native gates remain open."
       },
       {
+        "id": "C0.4.r12-ray-xline-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R12 output of RAY and XLINE without approximating their unbounded geometry",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "At exact source head 8895f79f5874dd7e71e812b610fc70d42d53c43a, generated AC1015 RAY and XLINE inputs (SHA-256 2f38633679b1fa811e1b5bc44312149b3876d27d4d48ba8d3d25553d3901cc0b and 0469891cdb1dea279060c0005ea820b48aef33b2bd4abe52ad6b71fa7bf96cd0) with start (1,2,0) and unit direction (0.6,0.8,0) each succeed through dwg2dxf -R12 but emit AC1009 RAY/XLINE without subclass markers (output SHA-256 a13b7d7be824bca5da683232c370b42eec58dc328f262ab3fc47a6d88f9bef4d and 53afa51cda71c2dff7c7fbf4287b7b35e2bae8f0cc3d2c30d118caaf985e330e). ODA File Converter 27.1.0.0 normalizes these exact files to AC1032 with both geometries reset to start (0,0,0), direction (0,0,1); ezdxf 1.4.5 reads the values. Modern AC1015 output survives the same ODA conversion. This is an ODA observation, not a claim about all consumers. Autodesk R12 DXF entity tables and Field Survey guidance on R12 conversion identify the version boundary: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf ; https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124. A local RAY_3.dwg has independently decoded RAY geometry, but the current CLI refuses its R12 output earlier for an unrelated ModelDocViewStyle exact-version preflight; it is not an output-positive producer witness.",
+        "acceptance": "Refuse RAY and XLINE on R12 output without a finite approximation. Exercise each via direct writer and compatible base/derived dispatch, and live adapter, with ASCII and Binary destination sentinels preserved and corrected same-writer or same-adapter retries that successfully write an eligible LINE. Verify AC1014 and AC1015 RAY/XLINE output in both encodings, including independent geometry readback and physical AC1014 header if the comparator upgrades it in memory. Preserve existing output policies and other entity/version behavior. Record reproducible source and output hashes, exact commands and controls, ODA version and independent readback in a durable receipt; distinguish generated inputs from the real-source preflight limitation. No native rendering or general format qualification is implied.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: R12 RAY/XLINE loss refusal; do not retire unrelated C0.4 children or broaden native, approximation or consumer support claims.",
+        "supersededBy": [],
+        "readinessReason": "Exact-head generated RAY and XLINE output is accepted, and independently normalized ODA output loses geometry; version-specific Autodesk guidance and focused refusal/retry controls are identified."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6510,6 +6525,23 @@
       "evidence": [
         "docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json",
         "docs/research/p0-mline-helix-shape-parity-triage-2026-11-29.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add the discovered R12 RAY/XLINE loss-refusal work without retiring unrelated children or awarding implementation credit.",
+      "addedIds": [
+        "C0.4.r12-ray-xline-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 233,
+      "newActiveTotal": 234,
+      "oldCompletedTotal": 41,
+      "newCompletedTotal": 41,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
+        "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124"
       ]
     }
   ],
