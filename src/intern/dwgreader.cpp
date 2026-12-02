@@ -12787,8 +12787,9 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     const auto *backing = source->backingMemoryIdentity();
     const auto byteCodePage = decoder.byteCodePageSelection();
     const auto *byteName = byteCodePage.selectedName ? byteCodePage.selectedName : "";
-    // This is deliberately a selected AC1032 profile: two non-null hard
-    // pointers to table linetypes. Recheck each distinct target on every hit.
+    // Selected AC1032 profiles have either two non-null hard pointers or
+    // five non-null hard pointers sharing one linetype. Recheck each distinct
+    // target on every hit.
     // A null is unavailable here; its wire meaning is not decided by this
     // preview profile. No output or complete R2018 graph is implied.
     const auto validAc1032Ltype = [&](const DRW_MLineStyle& style) {
@@ -12797,11 +12798,12 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
       if (!backing || backing != m_mlinePreviewTablesBacking
           || source->size() != m_mlinePreviewTablesSize
           || m_mlinePreviewLtypeChecks >= kMaxLtypeChecks
-          || style.elements.size() != 2u
-          || style.getLinetypeHandleSpans().size() != 2u) return false;
+          || (style.elements.size() != 2u && style.elements.size() != 5u)
+          || style.getLinetypeHandleSpans().size() != style.elements.size()) return false;
       ++m_mlinePreviewLtypeChecks;
-      std::array<std::uint32_t, 2> targets{{0u, 0u}};
-      for (std::size_t i = 0; i < 2u; ++i) {
+      std::array<std::uint32_t, 5> targets{{0u, 0u, 0u, 0u, 0u}};
+      const auto targetCount = style.elements.size();
+      for (std::size_t i = 0; i < targetCount; ++i) {
         const auto& span = style.getLinetypeHandleSpans()[i];
         if (!span.m_parseComplete || span.m_version != version
             || span.m_rawHandleCode != DRW::DwgHardPointer
@@ -12820,8 +12822,13 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
         targets[i] = handle.ref;
       }
       const bool distinct = targets[0] != targets[1];
+      if (targetCount == 5u
+          && !std::all_of(targets.begin() + 1, targets.end(),
+                          [&](std::uint32_t value) { return value == targets[0]; }))
+        return false;
+      const bool requireControl = distinct || targetCount == 5u;
       const auto& control = m_mlinePreviewLtypeControl;
-      if (distinct) {
+      if (requireControl) {
         if (!control.handle || control.frame.empty() || control.slots.size() < 2u
             || control.slots.size() != control.roles.size()
             || control.offset > source->size()
@@ -12876,7 +12883,8 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
         const auto controlCursor = static_cast<std::uint64_t>(controlHandles.getPosition()) * 8u
             + controlHandles.getBitPos();
         if (controlCursor > controlEnd || controlEnd - controlCursor > 7u) return false;
-        for (const auto target : targets) {
+        for (std::size_t index = 0; index < targetCount; ++index) {
+          const auto target = targets[index];
           std::size_t occurrences = 0u;
           for (std::size_t i = 0u; i < control.slots.size(); ++i) {
             if (control.slots[i] != target) continue;
@@ -12886,7 +12894,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
           if (occurrences != 1u) return false;
         }
       }
-      for (std::size_t i = 0u; i < targets.size(); ++i) {
+      for (std::size_t i = 0u; i < targetCount; ++i) {
         if (i != 0u && targets[i] == targets[0]) continue;
         if (i != 0u) {
           if (m_mlinePreviewLtypeChecks >= kMaxLtypeChecks) return false;
@@ -12926,7 +12934,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
         if (!observed.parseDwg(version, &targetBody, targetFrame.bodyBitSize())
             || !targetBody.isGood() || observed.handle != target
             || observed.name != table->second->name) return false;
-        if (distinct) {
+        if (requireControl) {
           const auto ownerBit = static_cast<std::uint64_t>(targetFrame.objectDataBitSize());
           if (ownerBit > targetFrame.body().size() * 8u) return false;
           dwgBuffer owner(targetFrame.body().data(), targetFrame.body().size(), &decoder);

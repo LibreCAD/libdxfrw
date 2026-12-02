@@ -378,6 +378,113 @@ def author_five(source, destination):
     destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
 
 
+def verify_five_ac1032(observed, objects):
+    """Validate one ODA AC1032 profile; decompression uses libdxfrw.
+
+    Frame decoding, handle walks and CRCs are independent. Mutations affect
+    the extracted decoded buffer only, never an independently produced DWG.
+    """
+    doc = json.loads(observed.read_text(encoding='utf-8'))
+    if doc['FILEHEADER']['version'] != 'AC1032':
+        raise ValueError('wrong five-element producer version')
+    rows = doc['OBJECTS']
+    def row(handle, kind, name):
+        found = [item for item in rows if item.get(kind) == name
+                 and item.get('handle', [])[-1:] == [handle]]
+        if len(found) != 1:
+            raise ValueError(f'missing/duplicate {name} {handle:x}')
+        return found[0]
+    line = row(0x42, 'entity', 'MLINE')
+    style = row(0x41, 'object', 'MLINESTYLE')
+    target = row(0x20, 'object', 'LTYPE')
+    control = row(0x46, 'object', 'LTYPE_CONTROL')
+    dictionary = row(0x44, 'object', 'DICTIONARY')
+    model = row(1, 'object', 'BLOCK_HEADER')
+    if (line.get('entmode') != 2 or model.get('name') != '*Model_Space'
+            or sum(ref[-1] == 0x42 for ref in model.get('entities', [])) != 1
+            or style.get('ownerhandle', [None])[-1] != 0x44
+            or dictionary.get('items', {}).get('Standard', [None])[-1] != 0x41
+            or style.get('name') != 'Standard'
+            or [item.get('offset') for item in style['lines']] != [2.5, 2., 1.5, .5, -.5]
+            or any(item.get('lt_ltype', [None])[0] != 5
+                   or item.get('lt_ltype', [None])[-1] != 0x20 for item in style['lines'])
+            or target.get('name') != 'CONTINUOUS'
+            or target.get('ownerhandle', [None])[-1] != 0x46
+            or len([item for item in control.get('entries', [])
+                    if item[0] == 2 and item[-1] == 0x20]) != 1):
+        raise ValueError('five-element independent semantic/ownership mismatch')
+    data = objects.read_bytes()
+    def triple(token):
+        return token['role'], token['width'], token['value']
+    def take_handles(selected, count, padding=True):
+        bits = Bits(selected['body']); bits.pos = selected['handleStart']
+        handles = [bits.handle() for _ in range(count)]
+        if padding and (not 0 <= len(bits.bits)-bits.pos < 8
+                        or set(bits.bits[bits.pos:]) - {'0'}):
+            raise ValueError('unexpected trailing handle bits')
+        return handles
+    def check(raw):
+        frames = [frame(raw,line,47), frame(raw,style,73),
+                  frame(raw,target,57), frame(raw,control,56)]
+        lf,sf,tf,cf = frames
+        line_h = take_handles(lf,2)
+        style_h = take_handles(sf,6)
+        target_h = take_handles(tf,1,False)
+        control_h = take_handles(cf,4)
+        if ([triple(h) for h in line_h] != [(5,1,0x21),(5,1,0x41)]
+                or [triple(h) for h in style_h] != [(4,1,0x44)] + [(5,1,0x20)]*5
+                or [triple(h) for h in target_h] != [(4,1,0x46)]
+                or [triple(h) for h in control_h] != [(4,0,0),(2,1,0x20),(3,1,0x49),(3,1,0x4a)]):
+            raise ValueError('five-element physical role/target/owner mismatch')
+        text = Bits(tf['body']); end = tf['handleStart']
+        if end != target['bitsize'] or end < 17 or text.bits[end-1] != '1':
+            raise ValueError('five-element LTYPE string boundary')
+        text.pos = end-17; string_bits = text.little(2)
+        if not 0 < string_bits < 0x8000 or end-17 < string_bits:
+            raise ValueError('five-element LTYPE string length')
+        text.pos = end-17-string_bits; count = text.compact(2)
+        if count > 1024 or text.pos + count*16 > end-17:
+            raise ValueError('five-element LTYPE name length')
+        name = ''.join(chr(text.little(2)) for _ in range(count)).rstrip('\0')
+        if name != 'CONTINUOUS' or name != target.get('name'):
+            raise ValueError('five-element physical LTYPE name')
+        bits = Bits(cf['body']); bits.pos = cf['afterSelf']
+        if (bits.compact(2) != 0 or bits.compact(4) != 0
+                or bits.take(1) != 1 or bits.take(1) != 0
+                or bits.compact(4) != 1 or bits.pos + 1 != cf['handleStart']
+                or bits.take(1) != 0):
+            raise ValueError('five-element LTYPE_CONTROL physical header/count')
+        return frames, line_h, style_h, target_h, control_h
+    frames, lh, sh, th, ch = check(data)
+    mutations = [(frames[0],x) for x in lh] + [(frames[1],x) for x in sh]
+    mutations += [(frames[2],x) for x in th] + [(frames[3],x) for x in ch[1:]]
+    for selected, token in mutations:
+        for bit in (token['start']+3,token['end']-1):
+            bad = bytearray(data); absolute = selected['bodyStart']*8+bit
+            bad[absolute//8] ^= 1 << (7-absolute%8)
+            bad[selected['crcOffset']:selected['crcOffset']+2] = crc16(
+                bad[selected['offset']:selected['crcOffset']]).to_bytes(2,'little')
+            try: check(bad)
+            except ValueError: pass
+            else: raise ValueError('five-element resealed role/target mutation accepted')
+            check(data)
+    root_bad = bytearray(data); root_bit = frames[3]['bodyStart']*8+ch[0]['start']+3
+    root_bad[root_bit//8] ^= 1 << (7-root_bit%8)
+    root_bad[frames[3]['crcOffset']:frames[3]['crcOffset']+2] = crc16(
+        root_bad[frames[3]['offset']:frames[3]['crcOffset']]).to_bytes(2,'little')
+    try: check(root_bad)
+    except ValueError: pass
+    else: raise ValueError('five-element wrong root role accepted')
+    check(data)
+    for selected in frames:
+        bad = bytearray(data); bad[selected['crcOffset']] ^= 1
+        try: check(bad)
+        except ValueError: pass
+        else: raise ValueError('five-element corrupt frame CRC accepted')
+        check(data)
+    print('AC1032 five-element: independent frame CRC and handle roles, shared target, control membership and owner verified; libdxfrw decompression')
+
+
 def author_max(source, destination):
     author_five(source,destination)
     lines=destination.read_text(encoding='utf-8').splitlines()
@@ -572,6 +679,14 @@ def main():
         print(checked([args.probe,str(five_dwg),'AC1024','five']).strip())
         for name,artifact in (('source-dxf',five_dxf),('oda-dwg',five_dwg),('libredwg-json',five_json),('objects',five_objects)):
             print(f'AC1024 five-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
+        five32_output=root/'five32-output';five32_output.mkdir()
+        checked([args.oda,str(five_source),str(five32_output),'ACAD2018','DWG','0','1','*.dxf'])
+        five32_dwg=five32_output/'five.dwg';five32_json=five32_output/'five.json';five32_objects=five32_output/'objects.bin'
+        checked([args.dwgread,'-O','JSON','-o',str(five32_json),str(five32_dwg)])
+        print(checked([args.probe,str(five32_dwg),'AC1032','five','--objects',str(five32_objects)]).strip())
+        verify_five_ac1032(five32_json,five32_objects)
+        for name,artifact in (('source-dxf',five_dxf),('oda-dwg',five32_dwg),('libredwg-json',five32_json),('objects',five32_objects)):
+            print(f'AC1032 five-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
         max_source=root/'max-source';max_source.mkdir()
         max_dxf=max_source/'max.dxf';author_max(args.source,max_dxf)
         max_output=root/'max-output';max_output.mkdir()

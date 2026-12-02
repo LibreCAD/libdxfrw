@@ -28,13 +28,13 @@ public:
             return parseDwg(DRW::AC1032,bytes,bits);
         }
     };
-    static std::shared_ptr<const DRW_MLineStyle> preview(dwgRW& facade) {
+    static std::shared_ptr<const DRW_MLineStyle> preview(dwgRW& facade, std::uint8_t count=2u) {
         auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
         if (!r || !r->objData) return {};
         const auto section=r->sections.find(secEnum::OBJECTS);
         if (section==r->sections.end() || section->second.size>r->uncompSize) return {};
         dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);
-        return r->probeMLineStylePreview(&bytes,0x42u,0x41u,2u);
+        return r->probeMLineStylePreview(&bytes,0x42u,0x41u,count);
     }
     static bool setLtypeChecks(dwgRW& facade, std::size_t value) {
         auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
@@ -156,6 +156,81 @@ public:
             && parsed.elements[0].linetypeHandle==expected
             && parsed.elements[1].linetypeHandle==expected;
     }
+    // Inject only the selected decoded MLINESTYLE frame. Each role/target
+    // mutation is CRC-resealed; the producer file remains untouched.
+    static bool alterFiveStyle(dwgRW& facade,unsigned slot,unsigned variant,FrameCopy& saved) {
+        auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
+        if (!r || !r->objData || slot>=5u || variant>=6u) return false;
+        const auto first=r->ObjectMap.find(0x41u),deferred=r->objObjectMap.find(0x41u);
+        if ((first==r->ObjectMap.end())==(deferred==r->objObjectMap.end())) return false;
+        const auto& object=first!=r->ObjectMap.end()?first->second:deferred->second;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize) return false;
+        dwgBuffer bytes(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame frame;
+        if (!frame.readAt(bytes,DRW::AC1032,object.loc) || bytes.getPosition()<2u) return false;
+        const auto end=static_cast<std::size_t>(bytes.getPosition()),start=static_cast<std::size_t>(object.loc);
+        if (end<=start+2u || end>section->second.size || frame.body().size()>end-start-2u) return false;
+        saved.offset=start;saved.bytes.assign(r->objData.get()+start,r->objData.get()+end);
+        const auto bodyStart=end-2u-frame.body().size();std::vector<unsigned> bits;
+        for(std::size_t i=0;i<frame.body().size()*8u;++i)bits.push_back((frame.body()[i/8u]>>(7u-i%8u))&1u);
+        const auto firstType=static_cast<std::size_t>(frame.objectDataBitSize())+16u;
+        const auto getByte=[&](std::size_t at){unsigned x=0;for(unsigned j=0;j<8u;++j)x=(x<<1u)|bits[at+j];return x;};
+        if (firstType+80u>bits.size()) return false;
+        for(unsigned i=0;i<5u;++i)if(getByte(firstType+i*16u)!=0x51u || getByte(firstType+i*16u+8u)!=0x20u)return false;
+        const auto at=firstType+slot*16u;
+        if (variant==5u) { // full-width hard pointer 0x100000020, truncated alias 0x20
+            bits[at+5u]=1u;std::vector<unsigned> high(32u,0u);high[7]=1u;
+            bits.insert(bits.begin()+static_cast<std::ptrdiff_t>(at+8u),high.begin(),high.end());
+            std::vector<std::uint8_t> body(bits.size()/8u);
+            for(std::size_t i=0;i<body.size();++i){unsigned x=0;for(unsigned j=0;j<8u;++j)x=(x<<1u)|bits[i*8u+j];body[i]=static_cast<std::uint8_t>(x);}
+            dwgBufferW out;out.putModularShort(static_cast<std::int32_t>(body.size()));
+            if(!out.putUModularChar(frame.bodyBitSize()+32u))return false;out.putBytes(body.data(),body.size());
+            std::uint16_t crc=0xc0c1u;for(const auto b:out.data()){crc^=b;for(unsigned j=0;j<8u;++j)crc=static_cast<std::uint16_t>((crc>>1u)^((crc&1u)?0xa001u:0u));}out.putRawShort16(crc);
+            if(!out.isGood() || out.size()>section->second.size-start)return false;
+            saved.bytes.assign(r->objData.get()+start,r->objData.get()+start+out.size());
+            std::copy(out.data().begin(),out.data().end(),r->objData.get()+start);
+            dwgBuffer check(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame expanded;
+            if(!expanded.readAt(check,DRW::AC1032,start))return false;
+            dwgBuffer handles(expanded.body().data(),expanded.body().size(),&r->decoder);
+            if(!handles.setPosition(at/8u))return false;handles.setBitPos(static_cast<std::uint8_t>(at%8u));
+            const auto token=handles.getHandle();
+            if(!handles.isGood() || token.rawCode!=5u || token.ref!=0x20u || token.ref64!=0x100000020ULL)return false;
+            dwgBuffer parsedBody(expanded.body().data(),expanded.body().size(),&r->decoder);StyleProbe parsed;
+            if(!parsed.parse(&parsedBody,expanded.bodyBitSize()) || !parsedBody.isGood() || parsed.elements.size()!=5u
+               || parsed.elements[slot].linetypeHandle!=0x20u || parsed.getLinetypeHandleSpans().size()!=5u
+               || parsed.getLinetypeHandleSpans()[slot].m_bitSize!=48u)return false;
+            const auto targetIndex=r->m_dwgSourceFrameIndexes.find(0x20u);
+            const auto targetBytes=r->m_mlinePreviewLtypeSources.find(0x20u);
+            if(targetIndex==r->m_dwgSourceFrameIndexes.end() || targetIndex->second>=r->m_dwgSourceFrameLedger.size()
+               || targetBytes==r->m_mlinePreviewLtypeSources.end())return false;
+            const auto offset=r->m_dwgSourceFrameLedger[targetIndex->second].m_sourceOffset;
+            const auto& control=r->m_mlinePreviewLtypeControl;
+            return offset<=section->second.size && targetBytes->second.size()<=section->second.size-offset
+                && control.offset<=section->second.size && control.frame.size()<=section->second.size-control.offset
+                && std::equal(targetBytes->second.begin(),targetBytes->second.end(),r->objData.get()+offset)
+                && std::equal(control.frame.begin(),control.frame.end(),r->objData.get()+control.offset);
+        }
+        if (variant==0u) bits[at+3u]^=1u; // wrong role
+        else if (variant==3u) { // canonical H(0,0); shift following handles
+            bits.erase(bits.begin()+static_cast<std::ptrdiff_t>(at),bits.begin()+static_cast<std::ptrdiff_t>(at+16u));
+            bits.insert(bits.begin()+static_cast<std::ptrdiff_t>(at),8u,0u);bits.insert(bits.end(),8u,0u);
+        } else {
+            const unsigned target=variant==1u?0x21u:variant==2u?0xeeu:0x49u; // wrong kind, missing or nonshared
+            for(unsigned j=0;j<8u;++j)bits[at+8u+j]=(target>>(7u-j))&1u;
+        }
+        for(std::size_t i=0;i<frame.body().size();++i){unsigned x=0;for(unsigned j=0;j<8u;++j)x=(x<<1u)|bits[i*8u+j];r->objData[bodyStart+i]=static_cast<std::uint8_t>(x);}
+        std::uint16_t crc=0xc0c1u;for(std::size_t i=start;i<end-2u;++i){crc^=r->objData[i];for(unsigned j=0;j<8u;++j)crc=static_cast<std::uint16_t>((crc>>1u)^((crc&1u)?0xa001u:0u));}
+        r->objData[end-2u]=static_cast<std::uint8_t>(crc);r->objData[end-1u]=static_cast<std::uint8_t>(crc>>8u);
+        dwgBuffer check(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame changed;
+        if (!changed.readAt(check,DRW::AC1032,start))return false;
+        dwgBuffer body(changed.body().data(),changed.body().size(),&r->decoder);StyleProbe parsed;
+        const bool ok=parsed.parse(&body,changed.bodyBitSize()) && body.isGood();
+        if (variant==0u)return !ok;
+        if (!ok || parsed.elements.size()!=5u)return false;
+        const auto expected=variant==1u?0x21u:variant==2u?0xeeu:variant==3u?0u:0x49u;
+        for(unsigned i=0;i<5u;++i)if(parsed.elements[i].linetypeHandle!=(i==slot?expected:0x20u))return false;
+        return true;
+    }
     static bool alterDistinctStyle(dwgRW& facade,unsigned variant,FrameCopy& saved) {
         auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
         if (!r || !r->objData || variant>7u) return false;
@@ -225,7 +300,8 @@ public:
         std::uint32_t target=0, previousOwner=0;
         bool control=false;
     };
-    static bool alterAdmittedOwner(dwgRW& facade, std::uint32_t target, AdmissionCopy& saved) {
+    static bool alterAdmittedOwner(dwgRW& facade, std::uint32_t target, AdmissionCopy& saved,
+                                   std::uint32_t owner=0x51u) {
         auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
         if (!r) return false;
         const auto capture=r->m_mlinePreviewLtypeSources.find(target);
@@ -233,10 +309,10 @@ public:
         if (capture==r->m_mlinePreviewLtypeSources.end() || typed==r->ltypemap.end() || !typed->second) return false;
         saved.target=target; saved.previousOwner=typed->second->parentHandle;
         saved.frame=capture->second;
-        if (!alterLtype(facade,true,saved.bytes,target,0x51u)) return false;
+        if (!alterLtype(facade,true,saved.bytes,target,owner)) return false;
         capture->second.assign(r->objData.get()+saved.bytes.offset,
                                r->objData.get()+saved.bytes.offset+saved.bytes.bytes.size());
-        typed->second->parentHandle=0x50u;
+        typed->second->parentHandle=owner^1u;
         return true;
     }
     static bool alterAdmittedControl(dwgRW& facade, unsigned variant, AdmissionCopy& saved) {
@@ -325,6 +401,61 @@ public:
                 || !std::equal(admitted->second.begin(),admitted->second.end(),r->objData.get()+offset)) return false;
         }
         return variant==0u ? control.roles==saved.roles : control.roles!=saved.roles;
+    }
+    // Simulated same-read admission: change and CRC-reseal the decoded control,
+    // then synchronize its capture to prove semantic membership validation.
+    static bool alterFiveControl(dwgRW& facade,unsigned variant,AdmissionCopy& saved) {
+        auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
+        if (!r || !r->objData || variant>2u) return false;
+        auto& control=r->m_mlinePreviewLtypeControl;
+        const auto section=r->sections.find(secEnum::OBJECTS);
+        if (section==r->sections.end() || section->second.size>r->uncompSize || control.frame.empty()) return false;
+        const auto start=static_cast<std::size_t>(control.offset);
+        dwgBuffer source(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame frame;
+        if (!frame.readAt(source,DRW::AC1032,start))return false;
+        std::vector<unsigned> bits;for(std::size_t i=0;i<frame.body().size()*8u;++i)bits.push_back((frame.body()[i/8u]>>(7u-i%8u))&1u);
+        dwgBuffer handles(frame.body().data(),frame.body().size(),&r->decoder);const auto begin=frame.objectDataBitSize();
+        if (!handles.setPosition(begin/8u))return false;handles.setBitPos(static_cast<std::uint8_t>(begin%8u));
+        (void)handles.getHandle();const auto at=static_cast<std::size_t>(handles.getPosition()*8u+handles.getBitPos());
+        const auto member=handles.getHandle();if (!handles.isGood() || member.rawCode!=2u || member.ref64!=0x20u || member.size!=1u)return false;
+        if (variant==0u) { // wider alias 0x100000020
+            bits[at+5u]=1u;std::vector<unsigned> high(32u,0u);high[7]=1u;
+            bits.insert(bits.begin()+static_cast<std::ptrdiff_t>(at+8u),high.begin(),high.end());
+        } else if (variant==1u) bits[at+3u]^=1u; // wrong owner role
+        else bits[at+15u]^=1u; // wrong ordinary target
+        std::vector<std::uint8_t> body(bits.size()/8u);for(std::size_t i=0;i<body.size();++i){unsigned x=0;for(unsigned j=0;j<8u;++j)x=(x<<1u)|bits[i*8u+j];body[i]=static_cast<std::uint8_t>(x);}
+        dwgBufferW output;output.putModularShort(static_cast<std::int32_t>(body.size()));
+        if(!output.putUModularChar(frame.bodyBitSize()+(variant==0u?32u:0u)))return false;output.putBytes(body.data(),body.size());
+        std::uint16_t crc=0xc0c1u;for(const auto b:output.data()){crc^=b;for(unsigned j=0;j<8u;++j)crc=static_cast<std::uint16_t>((crc>>1u)^((crc&1u)?0xa001u:0u));}
+        output.putRawShort16(crc);if(!output.isGood() || start>section->second.size || output.size()>section->second.size-start)return false;
+        saved.control=true;saved.frame=control.frame;saved.slots=control.slots;saved.roles=control.roles;saved.bytes.offset=start;
+        saved.bytes.bytes.assign(r->objData.get()+start,r->objData.get()+start+output.size());
+        std::copy(output.data().begin(),output.data().end(),r->objData.get()+start);control.frame=output.data();
+        dwgBuffer verify(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame checked;
+        if(!checked.readAt(verify,DRW::AC1032,start))return false;
+        dwgBuffer physical(checked.body().data(),checked.body().size(),&r->decoder);
+        if(!physical.setPosition(at/8u))return false;physical.setBitPos(static_cast<std::uint8_t>(at%8u));const auto changed=physical.getHandle();
+        if(!physical.isGood() || (variant==0u && changed.ref64!=0x100000020ULL)
+           || (variant==1u && changed.rawCode!=3u) || (variant==2u && changed.ref64!=0x21u))return false;
+        dwgBuffer parsedBytes(checked.body().data(),checked.body().size(),&r->decoder);DRW_ObjControl parsed;
+        if(!parsed.parseDwg(DRW::AC1032,&parsedBytes,checked.bodyBitSize()) || !parsedBytes.isGood())return false;
+        control.slots=parsed.orderedHandleSlots;control.roles=parsed.orderedHandleRoles;
+        const auto index=r->m_dwgSourceFrameIndexes.find(0x20u);
+        const auto captured=r->m_mlinePreviewLtypeSources.find(0x20u);
+        if(index==r->m_dwgSourceFrameIndexes.end() || index->second>=r->m_dwgSourceFrameLedger.size() || captured==r->m_mlinePreviewLtypeSources.end())return false;
+        const auto offset=r->m_dwgSourceFrameLedger[index->second].m_sourceOffset;
+        return offset<=section->second.size && captured->second.size()<=section->second.size-offset
+            && std::equal(captured->second.begin(),captured->second.end(),r->objData.get()+offset);
+    }
+    static bool corruptFiveControl(dwgRW& facade,FrameCopy& saved) {
+        auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
+        if(!r || !r->objData || r->m_mlinePreviewLtypeControl.frame.size()<2u)return false;
+        const auto& control=r->m_mlinePreviewLtypeControl;const auto section=r->sections.find(secEnum::OBJECTS);
+        if(section==r->sections.end() || section->second.size>r->uncompSize
+           || control.offset>section->second.size || control.frame.size()>section->second.size-control.offset)return false;
+        saved.offset=static_cast<std::size_t>(control.offset);
+        saved.bytes.assign(r->objData.get()+saved.offset,r->objData.get()+saved.offset+control.frame.size());
+        r->objData[saved.offset+control.frame.size()-2u]^=1u;return true;
     }
     static bool restoreAdmission(dwgRW& facade,const AdmissionCopy& saved) {
         auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
@@ -640,8 +771,8 @@ public:
 // each preview/MLINE below is delivered by the normal production read path.
 class LtypeBoundarySink final : public Sink {
 public:
-    LtypeBoundarySink(dwgRW& reader,std::size_t seed,bool expectAvailable)
-        : Sink(2u,false,true), reader(reader), seed(seed), expectAvailable(expectAvailable) {}
+    LtypeBoundarySink(dwgRW& reader,std::size_t seed,bool expectAvailable,std::size_t count=2u)
+        : Sink(count,false,true), reader(reader), seed(seed), expectAvailable(expectAvailable) {}
     bool wantsDwgMLineStylePreview() const noexcept override {
         ++wantsQueries;
         if (!seeded) {
@@ -664,7 +795,7 @@ public:
         if (expectAvailable) {
             // Same-read follow-up at 1024 must return unavailable. The next
             // public null event is checked with a separate seeded read below.
-            const auto blocked=DwgReadObservationTestAccess::preview(reader);
+            const auto blocked=DwgReadObservationTestAccess::preview(reader,static_cast<std::uint8_t>(lineCount));
             valid=valid && !blocked && DwgReadObservationTestAccess::ltypeChecks(reader)==1024u;
         }
     }
@@ -807,9 +938,80 @@ public:
     dwgRW& reader;std::size_t seed;bool available;
     mutable bool seeded{false},seedOk{false};
 };
+// Five-element mutations operate on decoded bytes, not the producer file.
+class FiveStyleFailureSink final : public Sink {
+public:
+ FiveStyleFailureSink(dwgRW& r,unsigned s,unsigned v):Sink(5u,false,true),reader(r),slot(s),variant(v) {}
+ bool wantsDwgMLineStylePreview() const noexcept override {
+  ++wantsQueries;if(!attempted){attempted=true;try{injected=DwgReadObservationTestAccess::alterFiveStyle(reader,slot,variant,saved);}catch(...){injected=false;}}
+  return true;
+ }
+ void previewDwgMLineStyle(std::uint32_t entity,std::uint32_t handle,const DRW_MLineStyle* value) override {
+  ++previews;valid=valid && !awaitingMline;awaitingMline=true;unavailable=entity==0x42u && handle==0x41u && !value;
+  restored=DwgReadObservationTestAccess::restoreLtype(reader,saved);
+ }
+ void addMLine(const DRW_MLine* value) override {ordered=previews==1u && unavailable && restored;Sink::addMLine(value);}
+ dwgRW& reader;unsigned slot,variant;mutable bool attempted=false,injected=false;
+ mutable DwgReadObservationTestAccess::FrameCopy saved;bool unavailable=false,restored=false,ordered=false;
+};
+class FiveAdmissionSink final : public Sink {
+public:
+ FiveAdmissionSink(dwgRW& r,unsigned v):Sink(5u,false,true),reader(r),variant(v) {}
+ bool wantsDwgMLineStylePreview() const noexcept override {
+  ++wantsQueries;if(!attempted){attempted=true;try{injected=variant<3u?DwgReadObservationTestAccess::alterFiveControl(reader,variant,saved):DwgReadObservationTestAccess::alterAdmittedOwner(reader,0x20u,saved,0x46u);}catch(...){injected=false;}}
+  return true;
+ }
+ void previewDwgMLineStyle(std::uint32_t entity,std::uint32_t handle,const DRW_MLineStyle* value) override {
+  ++previews;valid=valid && !awaitingMline;awaitingMline=true;unavailable=entity==0x42u && handle==0x41u && !value;
+  restored=DwgReadObservationTestAccess::restoreAdmission(reader,saved);
+ }
+ void addMLine(const DRW_MLine* value) override {ordered=previews==1u && unavailable && restored;Sink::addMLine(value);}
+ dwgRW& reader;unsigned variant;mutable bool attempted=false,injected=false;
+ mutable DwgReadObservationTestAccess::AdmissionCopy saved;bool unavailable=false,restored=false,ordered=false;
+};
+class FiveTargetSink final : public Sink {
+public:
+ FiveTargetSink(dwgRW& r,bool mutateBefore,bool reseal):Sink(5u,false,true),reader(r),before(mutateBefore),reseal(reseal) {}
+ bool wantsDwgMLineStylePreview() const noexcept override {
+  ++wantsQueries;if(before && !attempted){attempted=true;try{injected=DwgReadObservationTestAccess::alterLtype(reader,reseal,saved);}catch(...){injected=false;}}
+  return true;
+ }
+ void previewDwgMLineStyle(std::uint32_t entity,std::uint32_t handle,const DRW_MLineStyle* value) override {
+  if(before){++previews;valid=valid && !awaitingMline;awaitingMline=true;unavailable=entity==0x42u && handle==0x41u && !value;restored=DwgReadObservationTestAccess::restoreLtype(reader,saved);return;}
+  Sink::previewDwgMLineStyle(entity,handle,value);
+  const auto original=DwgReadObservationTestAccess::preview(reader,5u);
+  const bool changed=DwgReadObservationTestAccess::alterLtype(reader,reseal,saved);
+  const auto rejected=changed?DwgReadObservationTestAccess::preview(reader,5u):nullptr;
+  restored=DwgReadObservationTestAccess::restoreLtype(reader,saved);
+  const auto hit=restored?DwgReadObservationTestAccess::preview(reader,5u):nullptr;
+  valid=valid && value && original && original.get()==value && changed && !rejected && restored && hit==original;
+ }
+ void addMLine(const DRW_MLine* value) override {if(before)ordered=previews==1u && unavailable && restored;Sink::addMLine(value);}
+ dwgRW& reader;bool before,reseal;mutable bool attempted=false,injected=false;
+ mutable DwgReadObservationTestAccess::FrameCopy saved;bool unavailable=false,restored=false,ordered=false;
+};
+class FiveControlCrcSink final : public Sink {
+public:
+ FiveControlCrcSink(dwgRW& r,bool before):Sink(5u,false,true),reader(r),before(before) {}
+ bool wantsDwgMLineStylePreview() const noexcept override {
+  ++wantsQueries;if(before && !attempted){attempted=true;try{injected=DwgReadObservationTestAccess::corruptFiveControl(reader,saved);}catch(...){injected=false;}}return true;
+ }
+ void previewDwgMLineStyle(std::uint32_t entity,std::uint32_t handle,const DRW_MLineStyle* value) override {
+  if(before){++previews;valid=valid && !awaitingMline;awaitingMline=true;unavailable=entity==0x42u && handle==0x41u && !value;restored=DwgReadObservationTestAccess::restoreLtype(reader,saved);return;}
+  Sink::previewDwgMLineStyle(entity,handle,value);const auto original=DwgReadObservationTestAccess::preview(reader,5u);
+  const bool changed=DwgReadObservationTestAccess::corruptFiveControl(reader,saved);
+  const auto rejected=changed?DwgReadObservationTestAccess::preview(reader,5u):nullptr;
+  restored=DwgReadObservationTestAccess::restoreLtype(reader,saved);const auto hit=restored?DwgReadObservationTestAccess::preview(reader,5u):nullptr;
+  valid=valid && value && original && original.get()==value && changed && !rejected && restored && hit==original;
+ }
+ void addMLine(const DRW_MLine* value) override {if(before)ordered=previews==1u && unavailable && restored;Sink::addMLine(value);}
+ dwgRW& reader;bool before;mutable bool attempted=false,injected=false;
+ mutable DwgReadObservationTestAccess::FrameCopy saved;bool unavailable=false,restored=false,ordered=false;
+};
 class CorruptedSink final : public Sink {
 public:
-    CorruptedSink(dwgRW& reader, DRW::Version version) : reader(reader), version(version) {}
+    CorruptedSink(dwgRW& reader, DRW::Version version,std::size_t count=2u)
+        : Sink(count,false,version==DRW::AC1032), reader(reader), version(version) {}
     bool wantsDwgMLineStylePreview() const noexcept override {
         ++wantsQueries;
         if (!attempted) {
@@ -834,15 +1036,16 @@ public:
 }
 int main(int argc, char** argv) {
     if (argc != 3 && argc != 4 && argc != 5 && argc != 6) return 2;
-    const bool five=argc==4 && std::string(argv[3])=="five";
+    const bool five=(argc==4 || argc==6) && std::string(argv[3])=="five";
     const bool named=argc==4 && std::string(argv[3])=="named";
     const bool maximum=argc==4 && (std::string(argv[3])=="max" || named);
     const bool distinct=(argc==4 || argc==6) && std::string(argv[3])=="distinct";
     const bool dumpObjects=(argc==5 && std::string(argv[3])=="--objects")
-        || (argc==6 && distinct && std::string(argv[4])=="--objects");
+        || (argc==6 && (distinct || five) && std::string(argv[4])=="--objects");
     if ((argc==4 && !five && !maximum && !distinct) || ((argc==5 || argc==6) && !dumpObjects)) return 2;
     const std::string expected = argv[2];
-    if (((five || maximum) && expected!="AC1024") || (distinct && expected!="AC1032")) return 2;
+    if ((five && expected!="AC1024" && expected!="AC1032")
+        || (maximum && expected!="AC1024") || (distinct && expected!="AC1032")) return 2;
     const std::size_t lineCount=maximum ? 255u : five ? 5u : 2u;
     const DRW::Version version = expected == "AC1018" ? DRW::AC1018
         : expected == "AC1021" ? DRW::AC1021
@@ -884,7 +1087,7 @@ int main(int argc, char** argv) {
         }
         if (styleOffset && styleOffset!=accepted.styleOffset) return 1;
         styleOffset=accepted.styleOffset;
-        if (version==DRW::AC1032 && !distinct) {
+        if (version==DRW::AC1032 && !distinct && !five) {
             dwgRW targetReader(argv[1]); LiveTargetSink target(targetReader);
             if (!targetReader.read(&target,extrusion) || !target.complete()) {
                 std::cerr << "Producer LTYPE live revalidation mismatch\n"; return 1;
@@ -918,6 +1121,44 @@ int main(int argc, char** argv) {
             Sink changedRetry(2u,false,true);
             if (!changedReader.read(&changedRetry,extrusion) || !changedRetry.complete()) {
                 std::cerr << "Producer changed LTYPE corrected retry mismatch\n"; return 1;
+            }
+        }
+        if (version==DRW::AC1032 && five) {
+            for(bool reseal:{false,true})for(bool before:{false,true}) {
+                dwgRW targetReader(argv[1]);FiveTargetSink target(targetReader,before,reseal);
+                if (!targetReader.read(&target,extrusion) || !target.complete() || !target.restored
+                    || (before && (!target.injected || !target.unavailable || !target.ordered))) {
+                    std::cerr << "Five target failure before=" << before << " reseal=" << reseal << '\n';return 1;
+                }
+                Sink retry(5u,false,true);if(!targetReader.read(&retry,extrusion) || !retry.complete())return 1;
+            }
+            for(bool before:{false,true}) {
+                dwgRW crcReader(argv[1]);FiveControlCrcSink crc(crcReader,before);
+                if(!crcReader.read(&crc,extrusion) || !crc.complete() || !crc.restored
+                   || (before && (!crc.injected || !crc.unavailable || !crc.ordered))) return 1;
+                Sink retry(5u,false,true);if(!crcReader.read(&retry,extrusion) || !retry.complete())return 1;
+            }
+            for(unsigned slot=0u;slot<5u;++slot)for(unsigned variant=0u;variant<6u;++variant) {
+                dwgRW styleReader(argv[1]);FiveStyleFailureSink damaged(styleReader,slot,variant);
+                if(!styleReader.read(&damaged,extrusion) || !damaged.injected || !damaged.restored
+                    || !damaged.unavailable || !damaged.ordered || !damaged.complete()) {
+                    std::cerr << "Five style failure slot=" << slot << " variant=" << variant << '\n';return 1;
+                }
+                Sink retry(5u,false,true);if(!styleReader.read(&retry,extrusion) || !retry.complete())return 1;
+            }
+            for(unsigned variant=0u;variant<4u;++variant) {
+                dwgRW admissionReader(argv[1]);FiveAdmissionSink changed(admissionReader,variant);
+                if(!admissionReader.read(&changed,extrusion) || !changed.injected || !changed.restored
+                    || !changed.unavailable || !changed.ordered || !changed.complete()) {
+                    std::cerr << "Five admission failure variant=" << variant << '\n';return 1;
+                }
+                Sink retry(5u,false,true);if(!admissionReader.read(&retry,extrusion) || !retry.complete())return 1;
+            }
+            dwgRW boundaryReader(argv[1]);
+            for(const auto seed:{1023u,1024u}) {
+                LtypeBoundarySink boundary(boundaryReader,seed,seed==1023u,5u);
+                if(!boundaryReader.read(&boundary,extrusion) || !boundary.complete())return 1;
+                Sink reset(5u,false,true);if(!boundaryReader.read(&reset,extrusion) || !reset.complete())return 1;
             }
         }
         if (version==DRW::AC1032 && distinct) {
@@ -961,13 +1202,13 @@ int main(int argc, char** argv) {
             }
         }
         if (version==DRW::AC1027 || version==DRW::AC1032) {
-            dwgRW sameReader(argv[1]); CorruptedSink damaged(sameReader,version);
+            dwgRW sameReader(argv[1]); CorruptedSink damaged(sameReader,version,lineCount);
             const bool read=sameReader.read(&damaged,extrusion);
             if (read || !damaged.injected || damaged.wantsQueries!=1u || damaged.previews!=1u || !damaged.unavailable
                 || damaged.mlines!=1u) {
                 std::cerr << "Producer decoded-style CRC refusal mismatch\n"; return 1;
             }
-            Sink corrected(2u,false,version2018,distinct);
+            Sink corrected(lineCount,false,version2018,distinct);
             if (!sameReader.read(&corrected,extrusion) || !corrected.complete()) {
                 std::cerr << "Producer same-reader CRC retry mismatch\n"; return 1;
             }
@@ -983,7 +1224,7 @@ int main(int argc, char** argv) {
             R2018Objects decoder(copy,&owner);
             if (!decoder.decode(objects)) return 1;
         }
-        std::ofstream out(argv[distinct ? 5 : 4],std::ios::binary | std::ios::out);
+        std::ofstream out(argv[(distinct || five) ? 5 : 4],std::ios::binary | std::ios::out);
         out.write(reinterpret_cast<const char*>(objects.data()),static_cast<std::streamsize>(objects.size()));
         if (!out) return 1;
     }

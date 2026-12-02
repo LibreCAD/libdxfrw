@@ -1237,15 +1237,17 @@
         "parent": "C0.6.remaining-after-mline-style-wire",
         "deliverable": "Preview selected AC1032 five-element MLINESTYLE with a fully verified shared LTYPE",
         "stage": "implementation",
-        "status": "open",
+        "status": "complete",
         "readiness": "ready",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "dependsOn": "ODA File Converter 27.1 generated AC1032 /private/tmp/mline-five-ac1032-97b/out/five.dwg SHA-256 d6ffd60016dddf8f9cbd225c28988d273afbb94adfc9d0460309f1f495d1a662 from generated five.dxf SHA-256 e57768215aa4e4a2a80f2af7ed70347a33e9c134f3636c9d05cbb2737f7febd4; independent LibreDWG 0.14 JSON SHA-256 daaa07196ba5e35cd2660a72df38f281f42ceac6bceb65251897abc747f36705. Existing AC1032 style preview requires exactly two elements and performs full control membership and owner proof only for distinct targets; selected five shared-target profile is unavailable. Read ODA v5.4.1 MLINESTYLE, object frames, handles and relevant LTYPE_CONTROL/LTYPE sections before reader changes. Independent decoded-frame bit walk/CRC must establish five source references and target/control proof; decompression uses libdxfrw and is not independent evidence.",
         "acceptance": "Extend only the selected AC1032 five-element profile: all five physical non-null hard-pointer references must be full-width, identical and bound to a same-read admitted LTYPE. Independently bit-walk producer frame roles, CRC and target references after libdxfrw decompression; require strict same-read LTYPE_CONTROL full-width membership/role, control and target frame CRC/identity/type, LTYPE owner and target byte binding even though references share one target. Assert non-null public preview immediately precedes typed MLINE in both extrusion modes, preserving old/opt-out callbacks, ordinary raw/typed coverage and exact producer limits. Add wrong role, null, wrong/missing/kind, wide alias, owner, membership, target/control/style CRC and changed-frame controls, cache-hit revalidation, target quota/exhaustion and corrected same-reader retry; distinguish decoded-buffer mutation from independently produced input. Preserve budgets, unavailable/error semantics and same-read source lifetime. Record reproducible producer generation, independent reader and physical walk, source hashes and focused normal/sanitizer results in durable evidence. Audit and rebind or reopen affected exact-source inventories before completion. Other cardinalities, other handle forms, output, native editing/rendering, R2018 graph and all parent gates remain open.",
         "scopePolicy": "Selected five non-null role-5 pointers sharing one source-bound LTYPE only; preserve other counts, null semantics and all output/native gates.",
-        "readinessReason": "Pinned producer, independent decode and existing bounded frame, callback, cache and negative-control infrastructure are available; strict shared-target control and owner proof and its focused tests remain to implement."
+        "readinessReason": "Completed the selected producer-backed five-element shared-LTYPE preview with strict control membership, owner and frame proof, callback, mutation, quota and retry controls. Other counts, output, graph and native gates remain open."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
@@ -5559,7 +5561,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-r12-polyline-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-r12-circle-rebind-2026-12-02.json",
@@ -5578,7 +5580,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound the selected ODA AC1032 HELIX and pinned LibreCAD owner inventory after the POLYLINE writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
+        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -5874,7 +5876,7 @@
         "id": "R1.1.s01.ac1027-spline-bl-publication",
         "parent": "R1.1",
         "stage": "inventory",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md"
@@ -5886,7 +5888,7 @@
         "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
         "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
-        "readinessReason": "Rebound the selected source inventory to e6b3d65f7, reviewed changed reader hunks and reran generated selector/window/retry controls. Independent producer, selected-field malformed full-record callback, native, output and ABI gates remain open."
+        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
       },
       {
         "id": "R1.1.s01.remaining",
@@ -5925,7 +5927,7 @@
         "id": "R1.1.s02.ac1027-spline-imagedef-bl",
         "parent": "R1.1",
         "stage": "source-evidence",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r1-ac1027-spline-imagedef-bl-contract-comparison-2026-12-02.json"
         ],
@@ -5936,7 +5938,7 @@
         "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
-        "readinessReason": "Compared the selected AC1027 SPLINE degree and IMAGEDEF class-version BL callers and enclosing failure policies, with generated positive, reserved-selector, declared-window and corrected retry controls. Whole wrappers are not interchangeable; physical producer, native, output, ABI and remaining caller gates remain open."
+        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
       },
       {
         "id": "R1.1.s02.remaining",
@@ -6035,7 +6037,7 @@
         "id": "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
         "parent": "R2.1",
         "stage": "inventory",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json"
         ],
@@ -6046,7 +6048,7 @@
         "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
         "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
         "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
-        "readinessReason": "Inventoried the selected AC1032 MLINE LTYPE_CONTROL and AC1024 DICTIONARY item handle contracts, rerunning ODA/independent physical walk and generated wrong-role, corrected retry and following-boundary controls. Full workflows differ; remaining consumers, shared-walker decision, output/native and ABI gates remain open."
+        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
       },
       {
         "id": "R2.1.s01.remaining",
@@ -7856,6 +7858,83 @@
       "newCompletedTotal": 57,
       "evidence": [
         "docs/research/p0-c06-ac1032-two-ltype-preview-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The selected MLINE preview changes source bound by this exact-source inventory; preserve historical evidence and require current-source review and named controls before reclosure.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 97,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 3,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-r12-polyline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-circle-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The selected MLINE preview changes source bound by this exact-source inventory; preserve historical evidence and require current-source review and named controls before reclosure.",
+      "reopenedIds": [
+        "R1.1.s01.ac1027-spline-bl-publication"
+      ],
+      "oldActiveTotal": 38,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 7,
+      "newCompletedTotal": 6,
+      "evidence": [
+        "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json",
+        "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md",
+        "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The selected MLINE preview changes source bound by this exact-source inventory; preserve historical evidence and require current-source review and named controls before reclosure.",
+      "reopenedIds": [
+        "R1.1.s02.ac1027-spline-imagedef-bl"
+      ],
+      "oldActiveTotal": 38,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/r1-ac1027-spline-imagedef-bl-contract-comparison-2026-12-02.json",
+        "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The selected MLINE preview changes source bound by this exact-source inventory; preserve historical evidence and require current-source review and named controls before reclosure.",
+      "reopenedIds": [
+        "R2.1.s01.ac1032-ltype-control-ac1024-dictionary"
+      ],
+      "oldActiveTotal": 38,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json",
+        "docs/research/p0-c06-ac1032-five-shared-preview-2026-12-02.json"
       ]
     }
   ],
