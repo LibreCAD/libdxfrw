@@ -4798,14 +4798,16 @@
         "deliverable": "Verify selected HATCH deassociation, move and save with bundled and installed shared providers",
         "stage": "test",
         "readiness": "ready",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8-consumer-hatch-deassociation-dual-provider-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "dependsOn": "Pin LibreCAD 4544d679e6e027da37da05aabf9e1a34fed95e53; tracked librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp SHA-256 fb1683b9754c4a9ea55c813b98528c247c8b731cf412a0e63a1a838271142d98 and reconstructed headerless literal SHA-256 87d89ee89a6b86f193f22c2008544ae42fde5290d70b0d808b076825ae8b16a7. Bundled codec tree 65953d8616e7b08efb7b90c8f608590b2cf9742f; installed shared system codec 1596d1386e67e437e415fe01d640e3afa26e02c2, source-equivalent 2d14932b0. Verify binary/header equivalence for the actually used providers and physical HATCH 71=1 and 97/330 boundaries/reactors; no native version is inferred for headerless input.",
         "acceptance": "Reconstruct the exact tracked headerless input and independently verify physical HATCH associativity group 71=1, 97/330 boundaries and reactor records. Import, clone, move by +20 X and save using the pinned LibreCAD consumer under both bundled and installed shared providers. Require explicit deassociation reports. Independently reopen the four AC1021 outputs: verify two/three non-associative HATCHes, no source references, moved geometry, loop closure and unrelated LINE reactor preservation as applicable. Distinguish peer normalization of the headerless input from physical input inspection. Record system-provider-only failure, preserved destination and corrected retry; record precise source, provider and output identities. Preserve native, broader associativity, other versions and every original parent gate.",
         "scopePolicy": "Selected generated AC1021 dual-provider deassociation and move/save/readback only; no native or broad associativity claim.",
-        "readinessReason": "Pinned consumer/provider test infrastructure and physical input are available; exact source reconstruction and paired operation/readback controls remain."
+        "readinessReason": "Both pinned provider tests, physical source reconstruction and independent generated-output checks passed for this headless profile; original associativity is intentionally dropped and disclosed. Native and broader gates remain open."
       },
       {
         "id": "C5.2.s02.remaining-hatch",
