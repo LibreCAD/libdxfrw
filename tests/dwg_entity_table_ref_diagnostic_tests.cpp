@@ -1899,7 +1899,72 @@ bool circleColorControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class PointTransparencyReader final : public LC3CompatCheck {
+public:
+ void addPoint(const DRW_Point& point) override {
+  ++count; alpha=point.transparency;
+  geometry=point.basePoint.x==1. && point.basePoint.y==2. && point.basePoint.z==3.;
+ }
+ unsigned count=0;int alpha=-2;bool geometry=false;
+};
+bool pointTransparencyControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code ec;std::filesystem::create_directories(directory,ec);if(ec)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto check=[&](int alpha) {
+  dxfRW reader(output.string().c_str());PointTransparencyReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.alpha==alpha && sink.geometry;
+ };
+ const auto copy=[&](const std::string& name) {
+  if(!keep)return true;std::error_code e;
+  std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;
+ };
+ for(const int mode:{0,1,2,3,4}) {
+  const std::string label=mode==0?"alpha0":mode==1?"alpha128":mode==2?"alpha255":mode==3?"byblock":"bylayer";
+  const int dxfAlpha=mode==0?0x02000000:mode==1?0x02000080:mode==2?0x020000ff:mode==3?0x01000000:0;
+  const int internal=mode<3?(0x03000000 | (dxfAlpha & 0xff)):dxfAlpha;
+  const auto source=directory/(label+"-source.dxf");
+  {std::ofstream file(source,std::ios::binary|std::ios::trunc);
+   file << "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n"
+           "0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n";
+   if(mode!=4)file << "440\n" << dxfAlpha << "\n";
+   file << "100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n";
+   if(!file)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix=label+(binary?"-binary-":"-ascii-");
+   for(const auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+    dx_iface adapter;dx_data data;
+    if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* point=dynamic_cast<DRW_Point*>(data.mBlock->ent.front());
+    if(!point || point->eType!=DRW::POINT || point->transparency!=internal)return false;
+    if(mode<3) {
+     {std::ofstream file(output,std::ios::binary|std::ios::trunc);file<<"SENTINEL";if(!file)return false;}
+     if(adapter.fileExport(output.string(),version,binary,&data,false))return false;
+     {std::ifstream file(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(file),{})!="SENTINEL")return false;}
+     point->transparency=0;
+    }
+    // For ByBlock the historical old-version output omits the carrier; this
+    // test preserves existing behavior without claiming its semantics.
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(0))return false;
+    if(!copy(prefix+(version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000")+(mode<3?"-corrected.dxf":"-existing.dxf")))return false;
+   }
+   dx_iface adapter;dx_data data;
+   if(!adapter.fileImport(source.string(),&data,false))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1024,binary,&data,false) || !check(internal))return false;
+   if(!copy(prefix+"r2010.dxf"))return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-point-transparency") {
+  const bool passed=pointTransparencyControls(argv[2],true);
+  std::cout << "POINT transparency refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-circle-color") {
   const bool passed=circleColorControls(argv[2],true);
   std::cout << "CIRCLE truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -1964,6 +2029,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }

@@ -96,6 +96,64 @@ struct CustomMPolygon : DRW_MPolygon {};
 struct CustomDimension : DRW_Dimension {};
 struct CustomLinearDimension : DRW_DimLinear {};
 struct CustomAttdef : DRW_Attdef {};
+class PointAlphaReader : public LC3CompatCheck {
+public:
+    void addPoint(const DRW_Point& value) override {
+        ++count; alpha = value.transparency;
+        valid = value.basePoint.x == 1. && value.basePoint.y == 2. && value.basePoint.z == 3.;
+    }
+    unsigned count = 0;
+    int alpha = -2;
+    bool valid = false;
+};
+bool exercisePointAlpha(const std::filesystem::path& path, bool binary) {
+    dxfRW output(path.string().c_str()); Writer writer(output);
+    DRW_Point point; point.basePoint = {1., 2., 3.};
+    CustomPoint custom; custom.basePoint = point.basePoint;
+    const auto check = [&](int expected) {
+        dxfRW input(path.string().c_str()); PointAlphaReader reader;
+        return input.read(&reader, false) && reader.count == 1u
+            && reader.valid && reader.alpha == expected;
+    };
+    for (DRW_Point* candidate : {&point, static_cast<DRW_Point*>(&custom)}) {
+        for (const auto version : {DRW::AC1009, DRW::AC1014, DRW::AC1015}) {
+            // Both direct DXF and normalized DWG type bytes, plus the legacy
+            // transparent sentinel, are explicit alpha rather than ByLayer.
+            for (const int alpha : {0x02000000, 0x02000080, 0x020000ff,
+                                    0x03000000, 0x03000080, 0x030000ff, -1}) {
+                { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
+                candidate->transparency = alpha; writer.entity = candidate;
+                writer.entry = Entry::Point; writer.ok = false;
+                if (output.write(&writer, version, binary) || writer.ok || contents(path) != "sentinel") return false;
+                candidate->transparency = 0; writer.ok = false;
+                if (!output.write(&writer, version, binary) || !writer.ok || !check(0)) return false;
+            }
+            // The previous default and ByBlock paths remain unchanged; the
+            // latter still omits 440 and is not semantically qualified here.
+            for (const int inherited : {0, 0x01000000}) {
+                candidate->transparency = inherited; writer.entity = candidate;
+                writer.entry = Entry::Point; writer.ok = false;
+                if (!output.write(&writer, version, binary) || !writer.ok || !check(0)) return false;
+            }
+        }
+        for (const int alpha : {0x02000000, 0x02000080, 0x020000ff,
+                                0x03000000, 0x03000080, 0x030000ff, -1}) {
+            candidate->transparency = alpha; writer.entity = candidate;
+            writer.entry = Entry::Point; writer.ok = false;
+            const int expected = alpha == -1 ? 0x03000000 : 0x03000000 | (alpha & 0xff);
+            if (!output.write(&writer, DRW::AC1024, binary) || !writer.ok || !check(expected)) return false;
+        }
+        for (const int inherited : {0, 0x01000000}) {
+            candidate->transparency = inherited; writer.entity = candidate;
+            writer.entry = Entry::Point; writer.ok = false;
+            if (!output.write(&writer, DRW::AC1024, binary) || !writer.ok || !check(inherited)) return false;
+        }
+    }
+    // An unrelated LINE is not subjected to the POINT-only guard.
+    DRW_Line line; line.secPoint = {3., 0., 0.}; line.transparency = 0x03000080;
+    writer.entity = &line; writer.entry = Entry::Line; writer.ok = false;
+    return output.write(&writer, DRW::AC1015, binary) && writer.ok;
+}
 class CircleColorReader : public LC3CompatCheck {
 public:
     void addCircle(const DRW_Circle& value) override {
@@ -357,6 +415,7 @@ int main() {
     struct Cleanup { std::filesystem::path path; ~Cleanup() {
         std::error_code ignored; std::filesystem::remove(path, ignored); } } cleanup{path};
     for (bool binary : {false, true})
-        if (!exercise(path, binary) || !exerciseCircleColor(path, binary)) return 1;
+        if (!exercise(path, binary) || !exerciseCircleColor(path, binary)
+            || !exercisePointAlpha(path, binary)) return 1;
     return 0;
 }

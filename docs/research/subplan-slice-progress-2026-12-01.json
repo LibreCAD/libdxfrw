@@ -509,12 +509,14 @@
         "readiness": "ready",
         "dependsOn": "At exact head d974848f3ce4483ad4f3b804adef855952749839, a generated AC1024 POINT at (1,2,3), group 440=33554560 (0x02000080), SHA-256 2e64f12697f5fbbc747cf3ee2e8aebbce317c16da6ac83e40b96e594ced89bc4, succeeds through dwg2dxf -v2000 in ASCII and Binary but loses group 440. Independent ezdxf 1.4.5 reads 49.8% transparency in the input and 0% in the output; -v2010 preserves the explicit group and point. Generated explicit fully opaque and ByBlock carriers also disappear in older outputs, while default absent group stays absent; do not infer rendered ByBlock behavior. Autodesk defines group 440 transparency: https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm. The pre-AC1018 refusal is a conservative fidelity policy, not a claim that all earlier format uses are invalid. No native rendering or source-producer qualification is implied.",
         "acceptance": "For POINT-compatible tag/runtime type, conservatively refuse explicit alpha targeting versions before AC1018, covering decoded explicit alpha bytes 0, 128, 255 and legacy -1 sentinel. Preserve existing default/ByLayer and ByBlock behavior and all other entity types. Verify direct and compatible base/derived dispatch plus live adapter, ASCII/Binary failure with destination sentinel and immediate corrected same-writer/same-adapter retry; verify modern AC1024 retains explicit alpha independently with point geometry, and default/ByBlock controls retain existing behavior. Record exact generated source, hashes, commands and controls in a durable evidence receipt. Keep other entity types, ByBlock semantics, native rendering, producer and wider format gates open; do not imply universal pre-2004 format invalidity.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: explicit-alpha POINT conservative refusal and specified controls. Preserve unrelated children, default/ByBlock paths and all parent exit gates.",
         "supersededBy": [],
-        "readinessReason": "Exact-head generated POINT downsave loss and modern preservation reproduced in both encodings, with reference semantics and focused controls identified."
+        "readinessReason": "Completed the selected conservative POINT explicit-alpha downsave refusal, including alpha endpoints and legacy sentinel, direct/derived and adapter ASCII/Binary destination preservation and immediate corrected retries, plus default/ByBlock and modern controls. Other types, ByBlock semantics and native gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5243,15 +5245,15 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate e573b654e5d133552c5058bdc2d2a2becd5364bf and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
           "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json"
         ],
         "completionCommit": null,
-        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. The prior receipt is historical; the current rebind receipt records exact-source revalidation.",
+        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. All prior receipts remain historical until the changed source-bound tool is rebound and revalidated.",
         "supersededBy": [],
-        "readinessReason": "Rebound the source-hash-bound HELIX owner inventory to candidate e573b654e and reran the ODA, independent-reader, exact-source owner and callback controls. No downstream consumer import/save, native or ABI qualification is implied."
+        "readinessReason": "Prior source-bound rebind is historical: its tool expects src/libdxfrw.cpp SHA-256 457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d, but the integrated POINT serializer has SHA-256 0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224. Rebind exact source and rerun producer, independent-reader and consumer-owner controls before closure."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6632,6 +6634,25 @@
       "evidence": [
         "https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm"
       ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "POINT serializer change modifies src/libdxfrw.cpp, invalidating the completed HELIX inventory tool full-file SHA-256. Retain prior evidence as historical and rerun exact-source inventory before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 95,
+      "oldCompletedTotal": 1,
+      "newCompletedTotal": 0,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json"
+      ],
+      "oldSourceSha256": "457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d",
+      "newSourceSha256": "0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224"
     }
   ],
   "parentScopes": {

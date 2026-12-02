@@ -80,5 +80,12 @@
     "Hash-bound source-family reviews for src/libdxfrw.cpp need integration-time revalidation and rebind."
   ],
   "integratedValidation": "On plan candidate 270310292 with reviewed patch: 14/14 combined normal reader/CLI/diagnostic and subtype controls passed (26.85s), exact 20 corrected/modern CIRCLE outputs passed independent ezdxf readback, optional ODA MLINE and HELIX producer plus DXF HELIX dispatch passed 3/3 (9.04s), and independent staged one- and 17-LINE ASCII/Binary readback passed without audit errors/fixes. R14 files physically have AC1014; ezdxf upgrades them in memory.",
-  "integrationSourceReview": "The HELIX consumer-owner inventory pins src/libdxfrw.cpp at SHA 73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62 and its reproducibility tool refuses this changed source. Its consumer slice is reopened until exact-source rebind and evidence revalidation. The shared-source adaptation allowlist entry was already stale before this change and remains an open reconciliation item."
+  "integrationSourceReview": "The HELIX consumer-owner inventory pins src/libdxfrw.cpp at SHA 73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62 and its reproducibility tool refuses this changed source. Its consumer slice is reopened until exact-source rebind and evidence revalidation. The shared-source adaptation allowlist entry was already stale before this change and remains an open reconciliation item.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
 }

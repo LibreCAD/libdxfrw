@@ -8050,6 +8050,15 @@ bool dxfRW::preflightEntity(const DRW_Entity *ent) {
         && dynamic_cast<const DRW_Circle*>(ent) != nullptr
         && ent->color24 >= 0)
         return rejectDxfWriteWithReason("CIRCLE", "DXF before R2004 cannot represent truecolor");
+    // Preserve explicit POINT alpha instead of dropping group 440 in the
+    // older output profile. ByLayer and ByBlock keep their existing paths.
+    std::uint32_t pointTransparency = 0;
+    if (version < DRW::AC1018 && ent->eType == DRW::POINT
+        && dynamic_cast<const DRW_Point*>(ent) != nullptr
+        && DRW_Transparency::toDxfGroup440(ent->transparency, pointTransparency)
+        && (pointTransparency & DRW_Transparency::kTypeMask)
+               == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason("POINT", "explicit transparency is not retained for this DXF target");
     if (hasTypedProxyGraphics(*ent)
         && ent->proxyGraphicsProvenance().replayAuthorized
         && !canReplayTypedProxyGraphics(
