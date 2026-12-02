@@ -5876,8 +5876,9 @@
         "id": "R1.1.s01.ac1027-spline-bl-publication",
         "parent": "R1.1",
         "stage": "inventory",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/r1-ac1027-spline-publication-five-mline-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md"
         ],
@@ -5888,7 +5889,7 @@
         "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
         "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
-        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
+        "readinessReason": "Rebound to committed 28c1b1b35 by exact-source review and generated selector/window/retry controls; previous evidence and all residual producer/native/output gates remain unchanged."
       },
       {
         "id": "R1.1.s01.remaining",
@@ -5927,8 +5928,9 @@
         "id": "R1.1.s02.ac1027-spline-imagedef-bl",
         "parent": "R1.1",
         "stage": "source-evidence",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/r1-ac1027-spline-imagedef-five-mline-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-imagedef-bl-contract-comparison-2026-12-02.json"
         ],
         "completionCommit": null,
@@ -5938,7 +5940,7 @@
         "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
-        "readinessReason": "Reopened because the five-element preview changes pinned reader source. Prior evidence remains historical; review current source and rerun the named controls before restoring completion."
+        "readinessReason": "Rebound to committed 28c1b1b35 by exact-source review and generated selector/window/retry controls; previous evidence and all residual producer/native/output gates remain unchanged."
       },
       {
         "id": "R1.1.s02.remaining",
