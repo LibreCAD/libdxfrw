@@ -638,6 +638,21 @@
         "readinessReason": "Completed R12 CIRCLE scale/visibility refusal with direct/base/derived and adapter ASCII/Binary destination and corrected retry controls plus independent modern readback; exact ARC routing, other entities and native gates remain open."
       },
       {
+        "id": "C0.4.r12-flags-zero-polyline-scale-visibility-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R12 flags-zero POLYLINE output that would lose nondefault linetype scale or visibility",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1015 classic flags=0 POLYLINE sources in /private/tmp/polyline-r12-loss-2797: default SHA-256 4a91db13bf789143f561acc2d2afa6d716a3a83f27caef4d017c5862f660ec26, scale ce4e2c6203cdcdf15159fc142f0c388727630b1876b7950d088d463ec9aefd11, invisible 09f85eed11b31a3e67b3f7cd9b61824bb767323a6a544e43677ffb63898068b8 and both a06405890b18a6d1481bee84c6c771631b06487d491a0ef15e889c7a9432a1fc. A source-equivalent production CLI, SHA-256 a79099cbf3b5183604b20e70db82e812b92246d5a7c5fecc41bb279fd8ef9fd3, succeeds for R12 ASCII/Binary but loses group 48 and 60 separately and together; AC1015 retains them. ezdxf 1.4.5 independently reads flags and two vertices. Autodesk R12 DXF common entity table does not list 48/60: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf . This is generated evidence, not native rendering or proof about all older representations.",
+        "acceptance": "Conservatively refuse R12 serialization of selected classic POLYLINE flags=0 with nondefault linetype scale or invisibility, separately and combined. Cover actual tag-agnostic direct writePolyline, changed public eType, valid POINT-base dispatch, caller-derived direct writer and adapter paths, ASCII/Binary destination sentinel and unchanged input state on failure, and immediate corrected same-writer/same-adapter retry. Preserve default R12 POLYLINE, default ELLIPSE approximation and unrelated dispatch; independently inspect R14 and R2000 scale-only, visibility-only and combined outputs plus default geometry and two vertices in both encodings, recording physical version and any reader upgrade. Record reproducible input generation, source/binary identities and focused controls in durable evidence. Other POLYLINE flags, vertex and SEQEND field fidelity, nondefault ELLIPSE approximation, other entities, native output/rendering and parent gates remain open. Revalidate affected exact-source inventories before completion.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered R12 flags=0 classic POLYLINE carrier-loss refusal only; retire no unrelated slice. Other flags, vertex fidelity, nondefault ELLIPSE and native gates remain open.",
+        "supersededBy": [],
+        "readinessReason": "Generated positive and loss cases, source-equivalent baseline, version reference and local direct/adapter focused controls are available; implementation and independent verification remain to be completed."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -7621,6 +7636,21 @@
       "evidence": [
         "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json",
         "docs/research/p0-c04-r12-circle-linetype-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "An independently read generated classic flags=0 POLYLINE demonstrates R12 linetype-scale and visibility loss. Scope the selected serializer refusal and controls without retiring other outcomes.",
+      "addedIds": [
+        "C0.4.r12-flags-zero-polyline-scale-visibility-refusal"
+      ],
+      "oldActiveTotal": 245,
+      "newActiveTotal": 246,
+      "oldCompletedTotal": 55,
+      "newCompletedTotal": 55,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf"
       ]
     }
   ],

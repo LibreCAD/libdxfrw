@@ -9,7 +9,7 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 **Readiness: mixed — 6 ready, 87 conditional.** Continue the locally available source and provider inventories. C4 save/reopen depends on C1–C3 graph evidence, and native and release qualification remain open. A ready inventory does not mean its external witness or runtime acceptance is complete.
 
-At snapshot `2797e4ba1`, no consumer slice closed. The selected LibreCAD_3 provider and 3D LINE inventories are source evidence only; the selected FreeCAD input inventory includes its recorded headless check. The shared 10-commit sample `fff504f52` through `2797e4ba1` contains 2 source-touching commits across 1 hour 10 minutes 36 seconds; it is an integration observation, not a per-plan rate or forecast.
+At snapshot `2797e4ba1`, no consumer slice closed. The selected LibreCAD_3 provider and 3D LINE inventories are source evidence only; the selected FreeCAD input inventory includes its recorded headless check. The shared 10-commit sample `bbb89ab31` through `b1f8a5883` contains 2 source-touching commits across 1 hour 6 minutes 1 second; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 

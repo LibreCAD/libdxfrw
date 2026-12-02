@@ -9,7 +9,7 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 **Readiness: conditional — 0 ready, 31 conditional.** The completed comparisons do not make their residual extractions ready. Pin the next source/profile and its controls before selecting a move; public API changes also need a shipped ABI baseline.
 
-At snapshot `2797e4ba1`, the reported commit closed `R2.4.s01.staged-raster-cursor-comparison` and `R3.3.s01.ac1032-underlay-planned-image-lifecycle` after exact-source revalidation. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `fff504f52` through `2797e4ba1` contains 2 source-touching commits across 1 hour 10 minutes 36 seconds; it is an integration observation, not a per-plan rate or forecast.
+At snapshot `2797e4ba1`, the reported commit closed `R2.4.s01.staged-raster-cursor-comparison` and `R3.3.s01.ac1032-underlay-planned-image-lifecycle` after exact-source revalidation. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `bbb89ab31` through `b1f8a5883` contains 2 source-touching commits across 1 hour 6 minutes 1 second; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 
