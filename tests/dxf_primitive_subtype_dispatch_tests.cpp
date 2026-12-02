@@ -11,7 +11,7 @@
 #include <string>
 
 namespace {
-enum class Entry { Point, Line, Circle, Ray, Trace, Text, Attrib, Hatch, Dimension };
+enum class Entry { Point, Line, Circle, Ray, Xline, Trace, Text, Attrib, Hatch, Dimension };
 class Writer : public LC3CompatCheck {
 public:
     explicit Writer(dxfRW& writer) : out(writer) {}
@@ -21,6 +21,7 @@ public:
         case Entry::Line: ok = out.writeLine(dynamic_cast<DRW_Line*>(entity)); break;
         case Entry::Circle: ok = out.writeCircle(dynamic_cast<DRW_Circle*>(entity)); break;
         case Entry::Ray: ok = out.writeRay(dynamic_cast<DRW_Ray*>(entity)); break;
+        case Entry::Xline: ok = out.writeXline(dynamic_cast<DRW_Xline*>(entity)); break;
         case Entry::Trace: ok = out.writeTrace(dynamic_cast<DRW_Trace*>(entity)); break;
         case Entry::Text: ok = out.writeText(dynamic_cast<DRW_Text*>(entity)); break;
         case Entry::Attrib: ok = out.writeAttrib(dynamic_cast<DRW_Attrib*>(entity)); break;
@@ -56,8 +57,8 @@ public:
     void addMPolygon(const DRW_MPolygon* value) override { name = "MPOLYGON"; valid = value && value->looplist.size() == 1; }
     void addLine(const DRW_Line& value) override { name = "LINE"; valid = value.secPoint.x == 3.; }
     void add3DLine(const DRW_3DLine& value) override { name = "3DLINE"; valid = value.secPoint.z == 4.; }
-    void addRay(const DRW_Ray&) override { name = "RAY"; valid = true; }
-    void addXline(const DRW_Xline&) override { name = "XLINE"; valid = true; }
+    void addRay(const DRW_Ray& value) override { name = "RAY"; valid = std::fabs(value.secPoint.x - 0.6) < 1e-12 && std::fabs(value.secPoint.y - 0.8) < 1e-12 && value.basePoint.x == 1. && value.basePoint.y == 2. && value.basePoint.z == 0. && value.secPoint.z == 0.; }
+    void addXline(const DRW_Xline& value) override { name = "XLINE"; valid = std::fabs(value.secPoint.x - 0.6) < 1e-12 && std::fabs(value.secPoint.y - 0.8) < 1e-12 && value.basePoint.x == 1. && value.basePoint.y == 2. && value.basePoint.z == 0. && value.secPoint.z == 0.; }
     void addCircle(const DRW_Circle&) override { name = "CIRCLE"; valid = true; }
     void addArc(const DRW_Arc& value) override {
         name = "ARC"; valid = value.radious == 5. && std::fabs(value.endangle - 1.5707963267948966) < 1e-10;
@@ -84,6 +85,8 @@ std::string contents(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 struct CustomLine : DRW_Line {};
+struct CustomRay : DRW_Ray {};
+struct CustomXline : DRW_Xline {};
 struct CustomText : DRW_Text {};
 struct CustomPoint : DRW_Point {};
 struct CustomRText : DRW_RText {};
@@ -115,10 +118,45 @@ bool exercise(const std::filesystem::path& path, bool binary) {
         || !check(customLine, Entry::Line, "LINE")) return false;
     DRW_3DLine line3d; line3d.secPoint = {3., 0., 4.};
     if (!check(line3d, Entry::Line, "3DLINE")) return false;
-    DRW_Ray ray; ray.secPoint = {1., 0., 0.};
-    DRW_Xline xline; xline.secPoint = ray.secPoint;
+    DRW_Ray ray; ray.basePoint = {1., 2., 0.}; ray.secPoint = {0.6, 0.8, 0.};
+    DRW_Xline xline; xline.basePoint = ray.basePoint; xline.secPoint = ray.secPoint;
     if (!check(ray, Entry::Line, "RAY") || !check(xline, Entry::Line, "XLINE")
         || !check(xline, Entry::Ray, "XLINE")) return false;
+    // R12 cannot faithfully represent either infinite geometry.  Exercise
+    // direct and base entry points, preserve the existing destination, and
+    // retry through the same writer with an ordinary representable LINE.
+    CustomRay customRay; customRay.basePoint = ray.basePoint; customRay.secPoint = ray.secPoint;
+    CustomXline customXline; customXline.basePoint = ray.basePoint; customXline.secPoint = ray.secPoint;
+    for (const auto& candidate : {std::make_pair(static_cast<DRW_Entity*>(&ray), Entry::Ray),
+                                  std::make_pair(static_cast<DRW_Entity*>(&ray), Entry::Line),
+                                  std::make_pair(static_cast<DRW_Entity*>(&ray), Entry::Point),
+                                  std::make_pair(static_cast<DRW_Entity*>(&xline), Entry::Xline),
+                                  std::make_pair(static_cast<DRW_Entity*>(&xline), Entry::Ray),
+                                  std::make_pair(static_cast<DRW_Entity*>(&xline), Entry::Line),
+                                  std::make_pair(static_cast<DRW_Entity*>(&xline), Entry::Point),
+                                  std::make_pair(static_cast<DRW_Entity*>(&customRay), Entry::Ray),
+                                  std::make_pair(static_cast<DRW_Entity*>(&customXline), Entry::Xline)}) {
+        { std::ofstream existing(path, std::ios::binary | std::ios::trunc); existing << "sentinel"; }
+        writer.entity = candidate.first; writer.entry = candidate.second; writer.ok = false;
+        if (output.write(&writer, DRW::AC1009, binary) || writer.ok || contents(path) != "sentinel") return false;
+        writer.entity = &line; writer.entry = Entry::Line; writer.ok = false;
+        if (!output.write(&writer, DRW::AC1009, binary) || !writer.ok) return false;
+        dxfRW corrected(path.string().c_str()); Reader sink;
+        if (!corrected.read(&sink, false) || sink.name != "LINE" || !sink.valid) return false;
+    }
+    // Supported R14 and R2000 infinite geometry must remain unchanged.
+    for (const auto version : {DRW::AC1014, DRW::AC1015}) {
+        for (const auto& candidate : {std::make_pair(static_cast<DRW_Entity*>(&ray), Entry::Ray),
+                                      std::make_pair(static_cast<DRW_Entity*>(&xline), Entry::Xline),
+                                      std::make_pair(static_cast<DRW_Entity*>(&customRay), Entry::Ray),
+                                      std::make_pair(static_cast<DRW_Entity*>(&customXline), Entry::Xline)}) {
+            writer.entity = candidate.first; writer.entry = candidate.second; writer.ok = false;
+            if (!output.write(&writer, version, binary) || !writer.ok) return false;
+            dxfRW corrected(path.string().c_str()); Reader sink;
+            if (!corrected.read(&sink, false) || !sink.valid ||
+                sink.name != (candidate.second == Entry::Ray ? "RAY" : "XLINE")) return false;
+        }
+    }
     DRW_Arc arc; arc.radious = 5.; arc.endangle = 1.5707963267948966;
     if (!check(arc, Entry::Circle, "ARC") || !check(arc, Entry::Point, "ARC")) return false;
     DRW_Ellipse ellipse; ellipse.secPoint = {2., 0., 0.}; ellipse.ratio = 0.5;

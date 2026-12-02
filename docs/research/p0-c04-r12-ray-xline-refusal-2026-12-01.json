@@ -1,0 +1,83 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-12-01",
+  "slice": "C0.4.r12-ray-xline-refusal",
+  "scope": "Refuse literal RAY and XLINE in AC1009 output through the direct serializers and their base-dispatch paths; preserve original destination, allow corrected retry and preserve R14/R2000 output.",
+  "baseCommit": "8895f79f5874dd7e71e812b610fc70d42d53c43a",
+  "authority": [
+    {
+      "title": "Autodesk Field Survey user guide, R12 SAVEAS limitations, page 110",
+      "url": "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124",
+      "finding": "R12 saving converts rays and xlines to other entity types."
+    },
+    {
+      "title": "Autodesk AutoCAD R12 DXF reference, entity tables",
+      "url": "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
+      "finding": "The version-specific R12 entity tables do not define RAY or XLINE."
+    },
+    {
+      "title": "Autodesk modern RAY DXF fields",
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-638B9F01-5D86-408E-A2DE-FA5D6ADBD415.htm",
+      "finding": "Start point and unit direction are WCS geometry."
+    }
+  ],
+  "baseline": {
+    "inputs": "Locally generated, not native producer files. Exact ASCII input text and historical artifact hashes follow; write each sourceText byte-for-byte as UTF-8.",
+    "artifacts": {
+      "ray": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nRAY\n100\nAcDbEntity\n8\n0\n6\nBYBLOCK\n100\nAcDbRay\n10\n1.0\n20\n2.0\n30\n0.0\n11\n0.6\n21\n0.8\n31\n0.0\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "2f38633679b1fa811e1b5bc44312149b3876d27d4d48ba8d3d25553d3901cc0b",
+        "baselineR12Sha256": "a13b7d7be824bca5da683232c370b42eec58dc328f262ab3fc47a6d88f9bef4d",
+        "odaReopened2018Sha256": "896f2078292a295c72640def157a65face49471c4165b2e25d075dc190bab2ca"
+      },
+      "xline": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nXLINE\n100\nAcDbEntity\n8\n0\n6\nBYBLOCK\n100\nAcDbXline\n10\n1.0\n20\n2.0\n30\n0.0\n11\n0.6\n21\n0.8\n31\n0.0\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "0469891cdb1dea279060c0005ea820b48aef33b2bd4abe52ad6b71fa7bf96cd0",
+        "baselineR12Sha256": "53afa51cda71c2dff7c7fbf4287b7b35e2bae8f0cc3d2c30d118caaf985e330e",
+        "odaReopened2018Sha256": "bb3833bd97033c92c4ae7d6317f6acb954f2e3ded7c3b823dbbdfaba29e0c83a"
+      }
+    },
+    "command": "<base-build>/dwg2dxf/dwg2dxf <input.dxf> -R12 -o <output.dxf> -y",
+    "baseBuild": "cmake -S <base-source> -B <base-build> -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' -DLIBDXFRW_BUILD_TESTS=OFF; cmake --build <base-build> --target dwg2dxf -j6",
+    "binarySha256": "b3d17dae0718634133f6c6d2ca17fbf1abcf7e7c8dacadc3fbf58bd23dd5bedc",
+    "result": "Both baseline conversions succeed with an AC1009 header and literal RAY/XLINE record; start=(1,2,0) and direction=(0.6,0.8,0). ODA 27.1.0.0 reopens each R12 output to AC1032 DXF with start=(0,0,0) and direction=(0,0,1), verified by ezdxf 1.4.5. The observed change is specific to this converter and profile.",
+    "odaExecutableSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "odaCommand": "ODAFileConverter <directory-containing-two-R12-output-dxfs> <empty-output-directory> ACAD2018 DXF 0 1",
+    "modernComparison": "ODA reopen of generated AC1015 outputs retains both types and their geometry.",
+    "realSourceLimit": "GNU LibreDWG 0.14 independently observes a RAY in local AC1024 RAY_3.dwg, but its attempted conversion is blocked by unrelated ModelDocViewStyle version preflight. No real-DWG end-to-end success is claimed.",
+    "artifactHashLimit": "These artifact hashes record the observed run. ODA regenerated outputs may differ in bytes due to metadata; compare their geometry, not their hashes."
+  },
+  "implementation": {
+    "files": {
+      "src/libdxfrw.cpp": "73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62",
+      "tests/dxf_primitive_subtype_dispatch_tests.cpp": "508e5dbdd8761d66714cf4c618414b083595997f64b847f2f1bca7f40455fa15",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "86b707a37767a2656715c21a11d702e9869943d90842bb05c67fe4bf5c9c08d4"
+    },
+    "behavior": "The AC1009 serializer refuses before record emission; no finite approximation is supplied. Existing R14+ serialization and unrelated entities retain their existing path.",
+    "sourceCommit": "4f09cb974"
+  },
+  "validation": {
+    "normal": {
+      "command": "ctest --test-dir <normal-build> -R '^libdxfrw_(dxf_primitive_subtype_dispatch|dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+      "result": "2/2 passed, 10.67 seconds; diagnostic 9.28s (120s timeout), primitive 1.35s (30s timeout)."
+    },
+    "adapterSelector": "<normal-build>/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r12-infinite-loss <empty-scratch-directory>",
+    "testCoverage": "For each type and ASCII/Binary: destination sentinel survives failure; corrected finite LINE succeeds immediately on the same adapter. Separate adapter reads original generated source and outputs R14 and R2000 with correct XYZ start and direction. Direct serializers and Point/Line/Ray base dispatch and direct custom derived types reject AC1009; same writer corrected LINE retry succeeds. R14/R2000 serializer controls verify XYZ geometry.",
+    "independentReadback": "ezdxf 1.4.5 verified each of 12 kept adapter outputs: R12 corrected LINE and R14/R2000 RAY/XLINE, both encodings, start and endpoint/direction. Physical R14 output contains AC1014; ezdxf upgrades it to AC1015 in memory. No native rendering assertion.",
+    "sanitizer": {
+      "build": "AppleClang Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer; matching executable linker flags",
+      "command": "ctest --test-dir <sanitizer-build> -R '^libdxfrw_(dxf_primitive_subtype_dispatch|dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+      "result": "2/2 passed, 22.25 seconds; diagnostic 18.76s (120s timeout), primitive 3.46s (30s timeout)."
+    },
+    "independentReadbackScript": "# Run with ezdxf 1.4.5, after the adapterSelector, in its output directory.\nfrom pathlib import Path\nimport ezdxf\nfor kind in ('RAY','XLINE'):\n    for encoding in ('ascii','binary'):\n        for version in ('r14','r2000','corrected'):\n            path = Path(f'{kind}-{encoding}-{version}.dxf')\n            signature = b'AC1014' if version == 'r14' else b'AC1009' if version == 'corrected' else b'AC1015'\n            assert signature in path.read_bytes()\n            doc = ezdxf.readfile(path)\n            records = list(doc.modelspace())\n            assert len(records) == 1\n            record = records[0]\n            assert record.dxftype() == ('LINE' if version == 'corrected' else kind)\n            assert all(abs(a-b) < 1e-12 for a,b in zip(record.dxf.start, (1,2,0)))\n            vector = record.dxf.end if version == 'corrected' else record.dxf.unit_vector\n            expected = (4,6,0) if version == 'corrected' else (.6,.8,0)\n            assert all(abs(a-b) < 1e-12 for a,b in zip(vector, expected))\n            print(path.name, 'PASS', doc.dxfversion)\n"
+  },
+  "limitations": [
+    "No finite approximation or native CAD editing/rendering qualification.",
+    "No claim that every downstream consumer fails on literal AC1009 RAY/XLINE; ezdxf itself is permissive.",
+    "Independent readback uses generated DXF inputs, not an output-eligible native DWG.",
+    "No other entity or unsupported feature profile is promoted.",
+    "Source-family hash-bound reviews involving src/libdxfrw.cpp require integration-time revalidation/rebind."
+  ],
+  "integratedValidation": "On plan candidate faa3196d7 with reviewed patch: 14/14 combined normal reader/CLI/diagnostic and subtype controls passed (28.74s), exact 12 R12/R14/R2000 output readbacks passed, optional ODA multi-version MLINE passed (7.01s), HELIX producer and DXF dispatch passed 2/2 (1.93s), and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback passed with zero audit errors/fixes. R14 is upgraded in memory by ezdxf.",
+  "integrationSourceReview": "The allowlist entry for src/libdxfrw.cpp already mismatched the 8895f79f5 baseline (allowlisted SHA 85084d6e22aa8d86a9fa0174ba04755839902a1b5c215425c645192ab49bdbee versus baseline SHA 1af2a13565aab456afc7ed810794e8f4f78ebfb7354ff29055a4f856ada2d3dd); it remains a stale shared-source reconciliation item and is not reclassified as reviewed."
+}

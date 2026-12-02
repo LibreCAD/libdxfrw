@@ -54,5 +54,12 @@
   "limitations": [
     "ODA test requires separately installed converter and LibreDWG; default CI does not run it.",
     "No fixed-binary old adapter ABI, native editing, export, full graph, producer family or general AC1032 support claim."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
   ]
 }

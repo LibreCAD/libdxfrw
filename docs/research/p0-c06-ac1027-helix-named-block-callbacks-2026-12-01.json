@@ -47,5 +47,12 @@
     "Only this AC1027 producer, selected model and named-block instance are covered. Other DWG versions, different producers, broader ownership graphs, native display/edit/save, approximation warnings and historical binary adapters remain open.",
     "The bounded callback result does not establish graph closure, saved output support, general ABI compatibility, full HELIX preservation or consumer rendering."
   ],
-  "integration": "The tested isolated source/test commit is recorded above; the identical test and registration changes are integrated in the same Git commit as this receipt and progress update. Git history identifies the integration commit."
+  "integration": "The tested isolated source/test commit is recorded above; the identical test and registration changes are integrated in the same Git commit as this receipt and progress update. Git history identifies the integration commit.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
+  ]
 }

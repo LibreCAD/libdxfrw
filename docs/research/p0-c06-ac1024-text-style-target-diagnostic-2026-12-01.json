@@ -98,6 +98,11 @@
       "baseCommit": "40f6301c2",
       "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
       "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
     }
   ]
 }

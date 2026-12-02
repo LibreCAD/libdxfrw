@@ -12038,6 +12038,8 @@ bool dxfRW::writeRay(DRW_Ray *ent) {
         return rejectDxfWriteWithReason("RAY", "runtime type and entity tag disagree or subtype is not supported");
     if (!preflightEntity(ent))
         return false;
+    if (version == DRW::AC1009)
+        return rejectUnsupportedDxfWrite("RAY");
     DRW_Coord crd;
     if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
         return failDxfWrite();
@@ -12067,6 +12069,8 @@ bool dxfRW::writeRay(DRW_Ray *ent) {
 bool dxfRW::writeXline(DRW_Xline *ent) {
     if (!preflightEntity(ent))
         return false;
+    if (version == DRW::AC1009)
+        return rejectUnsupportedDxfWrite("XLINE");
     DRW_Coord crd;
     if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
         return failDxfWrite();

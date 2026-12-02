@@ -1785,7 +1785,67 @@ bool r12LineLossControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class InfiniteGeometryReader final : public LC3CompatCheck {
+public:
+ void addRay(const DRW_Ray& value) override { verify(value,"RAY"); }
+ void addXline(const DRW_Xline& value) override { verify(value,"XLINE"); }
+ void addLine(const DRW_Line& value) override {
+  ++count; kind="LINE"; valid=value.basePoint.x==1. && value.basePoint.y==2.
+   && value.secPoint.x==4. && value.secPoint.y==6. && value.basePoint.z==0. && value.secPoint.z==0.;
+ }
+ void verify(const DRW_Line& value,const char* type) {
+  ++count; kind=type; valid=value.basePoint.x==1. && value.basePoint.y==2.
+   && value.basePoint.z==0. && value.secPoint.z==0.
+   && std::fabs(value.secPoint.x-0.6)<1e-12 && std::fabs(value.secPoint.y-0.8)<1e-12;
+ }
+ unsigned count=0;std::string kind;bool valid=false;
+};
+bool r12InfiniteLossControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code ec;std::filesystem::remove_all(root,ec);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto check=[&](const char* kind) {
+  dxfRW reader(output.string().c_str());InfiniteGeometryReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.kind==kind && sink.valid;
+ };
+ for(const std::string kind:{"RAY","XLINE"}) {
+  const auto source=directory/(kind+"-source.dxf");
+  {std::ofstream file(source,std::ios::binary|std::ios::trunc);
+   file << "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+           "0\nSECTION\n2\nENTITIES\n0\n" << kind << "\n100\nAcDbEntity\n8\n0\n100\nAcDb"
+        << (kind=="RAY"?"Ray":"Xline") << "\n10\n1\n20\n2\n30\n0\n11\n0.6\n21\n0.8\n31\n0\n0\nENDSEC\n0\nEOF\n";
+   if(!file)return false;}
+  for(bool binary:{false,true}) {
+   dx_iface adapter;dx_data data;
+   if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   {std::ofstream file(output,std::ios::binary|std::ios::trunc);file<<"SENTINEL";if(!file)return false;}
+   if(adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false))return false;
+   {std::ifstream file(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(file),{})!="SENTINEL")return false;}
+   // The same adapter now retries with the unsupported source removed and an
+   // explicitly authored finite LINE, rather than approximating it silently.
+   auto it=data.mBlock->ent.begin();delete *it;
+   auto* line=new DRW_Line();line->basePoint={1.,2.,0.};line->secPoint={4.,6.,0.};*it=line;
+   if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !check("LINE"))return false;
+   if(keep) {std::error_code ec;std::filesystem::copy_file(output,directory/(kind+(binary?"-binary":"-ascii")+"-corrected.dxf"),std::filesystem::copy_options::overwrite_existing,ec);if(ec)return false;}
+   dx_iface modernAdapter;dx_data modernData;
+   if(!modernAdapter.fileImport(source.string(),&modernData,false))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015}) {
+    if(!modernAdapter.fileExport(output.string(),version,binary,&modernData,false) || !check(kind.c_str()))return false;
+    if(keep) {std::error_code ec;std::filesystem::copy_file(output,directory/(kind+(binary?"-binary-":"-ascii-")+(version==DRW::AC1014?"r14":"r2000")+".dxf"),std::filesystem::copy_options::overwrite_existing,ec);if(ec)return false;}
+   }
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-infinite-loss") {
+  const bool passed=r12InfiniteLossControls(argv[2],true);
+  std::cout << "R12 infinite-line loss refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-r12-line-loss") {
   const bool passed=r12LineLossControls(argv[2],true);
   std::cout << "R12 LINE loss refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -1840,6 +1900,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }
  if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }
  if (!wideMInsertRoleControls(dimensionFile)) { std::cerr << "wide MINSERT role controls failed\n"; return 17; }

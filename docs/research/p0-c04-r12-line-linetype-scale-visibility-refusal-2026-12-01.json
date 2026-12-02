@@ -84,5 +84,12 @@
     "R14 value check uses ezdxf after its documented in-memory upgrade to AC1015.",
     "The checked-in adaptation-allowlist src/libdxfrw.cpp hash was already stale against baseline 02fe37f26; broader source-family reconciliation remains open."
   ],
-  "integratedValidation": "On plan candidate 40f6301c2 with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.28s), optional ODA multi-version MLINE passed (6.76s), and independently read 24 exact R12/R14/R2000 controls passed. R14 physical headers are AC1014; ezdxf upgrades them in memory. Independent LibreDWG and ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes."
+  "integratedValidation": "On plan candidate 40f6301c2 with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.28s), optional ODA multi-version MLINE passed (6.76s), and independently read 24 exact R12/R14/R2000 controls passed. R14 physical headers are AC1014; ezdxf upgrades them in memory. Independent LibreDWG and ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
+  ]
 }
