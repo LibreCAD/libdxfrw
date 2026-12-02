@@ -7574,6 +7574,25 @@ void dwgReader::diagnoseMInsertBlockReference(
   }
 }
 
+void dwgReader::diagnoseTextStyleReference(
+    const dwgHandle& reference, const objHandle& object,
+    DwgIntegrityAddressSpace space) noexcept {
+  // AC1024 TEXT, one-byte absolute hard pointer, ODA 5.4.1 section 20.4.3.
+  // Other roles, null, wider and relative tokens remain outside this profile.
+  if (version != DRW::AC1024 || reference.size != 1u || reference.ref == 0u
+      || reference.ref64 != reference.ref
+      || reference.rawCode != DRW::DwgHardPointer) return;
+  const auto style = stylemap.find(reference.ref);
+  if (style == stylemap.end() || !style->second
+      || style->second->handle != reference.ref) {
+    recordIntegrityDiagnostic(DwgIntegritySeverity::Error, space,
+        DwgIntegrityPhase::SectionParser,
+        DwgIntegrityCheckKind::TextStyleReference,
+        secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
+        object.handle, true, reference.ref64, 0u, true);
+  }
+}
+
 void dwgReader::diagnoseLinearDimensionBlockRole(
     const dwgHandle& reference, const objHandle& object,
     DwgIntegrityAddressSpace space) noexcept {
@@ -13335,6 +13354,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::TEXT: {
         DRW_Text e;
         if (entryParse(e, buff, bs, ret)) {
+          diagnoseTextStyleReference(e.styleH, obj, offsetSpace);
           e.style = findTableName(DRW::STYLE, e.styleH.ref);
           output.appendValue(e, &DRW_Interface::addText);
         }

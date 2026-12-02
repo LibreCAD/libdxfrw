@@ -1701,6 +1701,8 @@ protected:
   void diagnoseMInsertBlockReference(const dwgHandle& reference,
                                       const objHandle& object,
                                       DwgIntegrityAddressSpace space) noexcept;
+  void diagnoseTextStyleReference(const dwgHandle& reference, const objHandle& object,
+                                  DwgIntegrityAddressSpace space) noexcept;
   void diagnoseLinearDimensionBlockRole(const dwgHandle& reference,
                                         const objHandle& object,
                                         DwgIntegrityAddressSpace space) noexcept;

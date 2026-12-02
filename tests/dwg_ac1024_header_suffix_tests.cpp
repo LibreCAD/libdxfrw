@@ -80,7 +80,8 @@ int main(int argc, char** argv) {
         || !partialDwgIntegrityRowAllowed(integrity, true)) return 1;
     for (auto kind : {DwgIntegrityCheckKind::MInsertBlockRecordReference,
                       DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,
-                      DwgIntegrityCheckKind::DimensionBlockRecordHandleRole}) {
+                      DwgIntegrityCheckKind::DimensionBlockRecordHandleRole,
+                      DwgIntegrityCheckKind::TextStyleReference}) {
         integrity.kind = kind;
         if (partialDwgIntegrityRowAllowed(integrity, false)
             || partialDwgIntegrityRowAllowed(integrity, true)) return 1;

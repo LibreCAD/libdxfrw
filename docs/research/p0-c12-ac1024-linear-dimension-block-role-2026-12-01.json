@@ -73,5 +73,12 @@
     "No complete physical source ownership, graph, producer breadth, cross-platform ABI, rendering or output support is established.",
     "Existing unclassified HEADER suffix and output gates stay in force.",
     "The archived producer and optional verifier are local external inputs."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "96c6c26ae",
+      "evidence": "docs/research/p0-c06-ac1024-text-style-target-diagnostic-2026-12-01.json",
+      "result": "After the selected TEXT diagnostic, 13 combined normal reader, CLI and diagnostic controls passed, the optional ODA multi-version MLINE and local TEXT selectors passed, and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback had no audit errors or fixes. Original source hashes remain historical. The selected dimension corrected conversion remains open."
+    }
   ]
 }

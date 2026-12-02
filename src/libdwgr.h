@@ -269,7 +269,9 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     /// A selected MINSERT's block reference is not a hard pointer.
     MInsertBlockRecordHandleRole,
     /// A selected LINEAR DIMENSION's picture-block reference is not a hard pointer.
-    DimensionBlockRecordHandleRole
+    DimensionBlockRecordHandleRole,
+    /// A selected AC1024 TEXT STYLE hard pointer has no matching STYLE record.
+    TextStyleReference
 };
 
 /// Version of the field and enum contract carried by DwgIntegrityDiagnostic.

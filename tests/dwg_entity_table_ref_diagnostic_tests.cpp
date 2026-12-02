@@ -7,6 +7,7 @@
 #include "intern/dwg_fixed_handles.h"
 #include "libdwgr.h"
 #include "lc3_compat_check.cpp"
+#include "dx_iface.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -71,6 +72,7 @@ struct Reader final : dwgReader27 {
  explicit Reader(DRW::Version v=DRW::AC1027) : dwgReader27(std::unique_ptr<dwgBuffer>{},nullptr) {version=v;}
  using dwgReader::parseAttribs;
  using dwgReader::diagnoseMInsertBlockReference;
+ using dwgReader::diagnoseTextStyleReference;
  using dwgReader::diagnoseLinearDimensionBlockRole;
  using dwgReader::resolveLayerLineTypeReference;
  void addRow(DwgIntegritySeverity severity,const char* section=nullptr) {
@@ -117,6 +119,31 @@ static bool minsertBlockDiagnostics() {
  Reader legacy(DRW::AC1021);h.rawCode=4u;
  legacy.diagnoseMInsertBlockReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
  return legacy.m_integrityDiagnostics.empty();
+}
+
+static bool textStyleReferenceDiagnostics() {
+ Reader reader(DRW::AC1024); const objHandle object(1u,0x44u,0x123u);
+ auto* style=new DRW_Textstyle;style->handle=0x13u;style->name="STANDARD";
+ reader.stylemap.emplace(0x13u,style);
+ dwgHandle h;h.size=1u;h.ref=h.ref64=0x13u;h.rawCode=DRW::DwgHardPointer;
+ const auto inspect=[&]{reader.diagnoseTextStyleReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);};
+ inspect();if(!reader.m_integrityDiagnostics.empty())return false;
+ h.ref=h.ref64=0x12u;inspect();
+ if(!checkRow(reader,DwgIntegrityCheckKind::TextStyleReference,0x12u,DRW::AC1024))return false;
+ const auto& row=reader.m_integrityDiagnostics.front();
+ if(!row.hasFileOffset || row.fileOffset!=0x123u || row.offsetSpace!=DwgIntegrityAddressSpace::DecodedBuffer)return false;
+ reader.m_integrityDiagnostics.clear();
+ h.ref=h.ref64=0u;inspect();h.ref=h.ref64=0x12u;h.size=2u;inspect();h.size=1u;
+ h.ref64=0x100000012ull;inspect();h.ref64=h.ref;
+ for(auto code:{0u,2u,3u,4u,6u,8u,10u,12u}) {h.rawCode=static_cast<std::uint8_t>(code);inspect();}
+ if(!reader.m_integrityDiagnostics.empty())return false;
+ Reader other(DRW::AC1021);h.rawCode=DRW::DwgHardPointer;
+ other.diagnoseTextStyleReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
+ if(!other.m_integrityDiagnostics.empty())return false;
+ Reader full(DRW::AC1024);
+ for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)full.addRow(DwgIntegritySeverity::Warning);
+ full.diagnoseTextStyleReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
+ return full.m_integrityDiagnostics.size()==dwgSafety::MaxIntegrityDiagnostics && full.m_integrityDiagnosticsDropped==1u;
 }
 
 static bool linearDimensionBlockRoleDiagnostics() {
@@ -1057,7 +1084,132 @@ static bool producerDimensionControls(const char* path) {
  return true;
 }
 
+namespace {
+class TargetText final : public DRW_Text {
+public:
+ void target(std::uint32_t value) { styleH.ref=value; styleH.ref64=value;
+  styleH.code=DRW::DwgHardPointer; styleH.rawCode=DRW::DwgHardPointer; styleH.size=1u; }
+};
+class TextTargetAuthor final : public LC3CompatCheck {
+public:
+ TextTargetAuthor(dwgRW& writer, std::uint32_t target) : output(writer), reference(target) {}
+ void writeEntities() override {
+  TargetText text; text.target(reference); text.text="STYLE TARGET";
+  text.basePoint={1.,2.,0.}; text.height=1.; written=output.writeText(&text);
+  DRW_Line line; line.basePoint={0.,0.,0.}; line.secPoint={1.,1.,0.};
+  written=output.writeLine(&line) && written;
+ }
+ bool finalizeDwgWrite() override { return written; }
+ dwgRW& output; std::uint32_t reference; bool written=false;
+};
+class TextTargetSink final : public LC3CompatCheck {
+public:
+ void addText(const DRW_Text& text) override {
+  if (text.text=="STYLE TARGET") { ++count; style=text.style; handle=text.handle; }
+ }
+ void addLine(const DRW_Line&) override { ++lines; }
+ unsigned count=0, lines=0; std::uint32_t handle=0; std::string style;
+};
+bool textStyleTargetControls(const std::filesystem::path& file) {
+ std::vector<std::vector<std::uint8_t>> sources;
+ for (std::uint32_t target : {0x13u,0x12u,0x7eu}) {
+  dwgRW writer(file.string().c_str()); TextTargetAuthor author(writer,target);
+  if (!writer.write(&author,DRW::AC1024,true) || !author.written) return false;
+  std::ifstream input(file,std::ios::binary);
+  std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)),{});
+  if (bytes.empty()) return false; sources.push_back(std::move(bytes));
+ }
+ for (bool ext : {false,true}) {
+  dwgRW reader("unused.dwg");
+  for (std::size_t index : {std::size_t(1),std::size_t(0),std::size_t(2),std::size_t(0)}) {
+   TextTargetSink sink;
+   if (!reader.readBuffer(sources[index].data(),sources[index].size(),&sink,ext)
+       || sink.count!=1 || sink.lines!=1 || !sink.handle) return false;
+   if ((index==0u && sink.style!="STANDARD") || (index!=0u && !sink.style.empty())) return false;
+   unsigned matches=0;
+   for (const auto& row : reader.getIntegrityDiagnostics())
+    if (row.kind==DwgIntegrityCheckKind::TextStyleReference) {
+     if (row.severity!=DwgIntegritySeverity::Error || !row.hasLogicalHandle
+         || row.logicalHandle!=sink.handle || !row.hasExpected
+         || row.expected!=(index==1u ? 0x12u : 0x7eu)) return false;
+     ++matches;
+    }
+   if (matches!=(index==0u ? 0u : 1u)) return false;
+  }
+ }
+ const auto output=file.string()+".dxf";
+ struct OutputCleanup { std::string file; ~OutputCleanup() { std::error_code ec; std::filesystem::remove(file,ec); } } outputCleanup{output};
+ const auto putSource=[&](std::size_t i) {
+  std::ofstream stream(file,std::ios::binary|std::ios::trunc);
+  stream.write(reinterpret_cast<const char*>(sources[i].data()),static_cast<std::streamsize>(sources[i].size()));
+  return static_cast<bool>(stream);
+ };
+ for (auto policy : {dx_dwgReadCompletenessPolicy::RequireComplete,dx_dwgReadCompletenessPolicy::AllowPartial})
+  for (bool binary : {false,true}) for (std::size_t index : {std::size_t(1),std::size_t(2)}) {
+   dx_iface adapter; dx_data bad;
+   { std::ofstream prior(output,std::ios::binary|std::ios::trunc); prior << "SENTINEL"; }
+   if (!putSource(index) || !adapter.fileImport(file.string(),&bad,false)) return false;
+   const auto& rows=bad.dwgReadOutcome.observations.integrity; bool seen=false;
+   for (std::size_t i=0;i<rows.retained;++i)
+    if (rows.rows[i].kind==DwgIntegrityCheckKind::TextStyleReference) seen=true;
+   if (!seen || adapter.fileExport(output,DRW::AC1024,binary,&bad,false,true,
+       dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,
+       dx_dxfProxyGraphicsPolicy::Compatible,policy)) return false;
+   { std::ifstream prior(output,std::ios::binary); std::string bytes((std::istreambuf_iterator<char>(prior)),{});
+     if (bytes!="SENTINEL") return false; }
+   dx_data good;
+   if (!putSource(0u) || !adapter.fileImport(file.string(),&good,false)) return false;
+   const auto& goodRows=good.dwgReadOutcome.observations.integrity;
+   for (std::size_t i=0;i<goodRows.retained;++i)
+    if (goodRows.rows[i].kind==DwgIntegrityCheckKind::TextStyleReference) return false;
+   if (!adapter.fileExport(output,DRW::AC1024,binary,&good,false,true,
+       dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,
+       dx_dxfProxyGraphicsPolicy::Compatible,policy)) return false;
+   dx_iface verifier; dx_data decoded;
+   if (!verifier.fileImport(output,&decoded,false) || !decoded.mBlock) return false;
+   unsigned verified=0;
+   for (auto* entity : decoded.mBlock->ent) {
+    const auto* text=dynamic_cast<const DRW_Text*>(entity);
+    if (text && text->text=="STYLE TARGET" && text->style=="STANDARD") ++verified;
+   }
+   if (verified!=1u) return false;
+  }
+ return true;
+}
+}
+
+namespace {
+class ProducerTextSink final : public LC3CompatCheck {
+public:
+ void addText(const DRW_Text& text) override {
+  if (text.handle==0x20b5u) { ++selected; valid=text.text=="Scale" && text.style=="Roman"; }
+ }
+ void addUnsupportedObject(const DRW_UnsupportedObject& object) override {
+  if (object.m_handle==0x20b5u) ++raw;
+ }
+ void addDwgFramePublication(const DRW_DwgFramePublication& publication) override {
+  if (publication.m_handle==0x20b5u) ++frames;
+ }
+ unsigned selected=0,raw=0,frames=0; bool valid=false;
+};
+bool producerTextPositive(const char* path) {
+ for (bool ext : {false,true}) {
+  dwgRW reader(path); ProducerTextSink sink;
+  if (!reader.read(&sink,ext) || sink.selected!=1u || !sink.valid || sink.raw!=0u || sink.frames!=1u) return false;
+  for (const auto& row : reader.getIntegrityDiagnostics())
+   if (row.kind==DwgIntegrityCheckKind::TextStyleReference && row.hasLogicalHandle && row.logicalHandle==0x20b5u) return false;
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--producer-text-style") {
+  const bool passed=producerTextPositive(argv[2]);
+  std::cout << "AC1024 producer TEXT style positive: " << (passed ? "PASS" : "FAIL") << '\n';
+  return passed ? 0 : 1;
+ }
+
  if(argc==3 && std::string(argv[1])=="--oda-linear-dim-block") {
   const bool passed=producerDimensionControls(argv[2]);
   std::cout << "ODA AC1024 LINEAR DIMENSION block role and retry: "
@@ -1065,6 +1217,7 @@ int main(int argc,char** argv){
   return passed ? 0 : 1;
  }
  if(argc!=1)return 2;
+ if(!textStyleReferenceDiagnostics()) {std::cerr << "TEXT style reference diagnostics failed\n";return 16;}
  if(!linearDimensionBlockRoleDiagnostics()) {std::cerr << "DIMENSION block role diagnostics failed\n";return 14;}
  if(!minsertBlockDiagnostics()) {std::cerr << "MINSERT block diagnostics failed\n";return 13;}
  const auto dimensionFile = std::filesystem::temp_directory_path() / ("libdxfrw-dimension-style-"
@@ -1073,6 +1226,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!textStyleTargetControls(dimensionFile)) { std::cerr << "TEXT style target controls failed\n"; return 15; }
  for(const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
  if(!controls<DRW_Point>(version) || !controls<DRW_Line>(version) || !controls<DRW_Arc>(version) || !controls<DRW_Circle>(version)
     || !controls<DRW_Ellipse>(version) || !controls<DRW_Solid>(version) || !controls<DRW_Trace>(version) || !controls<DRW_3Dface>(version)
