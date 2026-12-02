@@ -1648,6 +1648,8 @@ EXTRA_DIST = \
     tools/research/text_appearance_identity_revalidation/verify-manifest-270.py \
     tools/research/text_appearance_rebind/bind_p6f_retention.py \
     tools/research/text_appearance_rebind/c01.py \
+    tools/research/text_appearance_rebind/commit-additional-evidence-manifest.txt \
+    tools/research/text_appearance_rebind/commit-evidence-manifest.txt \
     tools/research/text_appearance_rebind/helix.py \
     tools/research/text_appearance_rebind/p5d.py \
     tools/research/text_appearance_rebind/p6a-fixed.py \
@@ -1730,6 +1732,7 @@ EXTRA_DIST = \
     tools/research/verify_r33_ac1032_peer_outputs.py \
     tools/research/verify_table_appdata_hex.py \
     tools/research/verify_tablecontent_standalone_tags.py \
+    tools/research/verify_text_appearance_commit_binding.py \
     tools/research/verify_text_color_e1_binding.py \
     tools/research/verify_utf8_scalar_cxx14.py \
     tools/run_external_advisory.py \
