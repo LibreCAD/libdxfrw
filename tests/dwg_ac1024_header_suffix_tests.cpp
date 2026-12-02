@@ -78,6 +78,12 @@ int main(int argc, char** argv) {
     integrity.severity = DwgIntegritySeverity::Error;
     if (partialDwgIntegrityRowAllowed(integrity, false)
         || !partialDwgIntegrityRowAllowed(integrity, true)) return 1;
+    for (auto kind : {DwgIntegrityCheckKind::MInsertBlockRecordReference,
+                      DwgIntegrityCheckKind::MInsertBlockRecordHandleRole}) {
+        integrity.kind = kind;
+        if (partialDwgIntegrityRowAllowed(integrity, false)
+            || partialDwgIntegrityRowAllowed(integrity, true)) return 1;
+    }
     auto good = makeSection(739);
     if (!accepted(good, 55, 739)) return 1;
     if (inspect(good, 54).error == DwgHeaderEnvelopeError::None

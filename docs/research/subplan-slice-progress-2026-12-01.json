@@ -362,12 +362,14 @@
         "readiness": "ready",
         "dependsOn": "Selected ODA AC1024 4-by-3 named-block MINSERT producer, independent membership and frame/handle observation, and the existing diagnostic and CLI refusal paths.",
         "acceptance": "For the selected AC1024 MINSERT with a one-byte absolute BLOCK_RECORD target, preserve typed callbacks and report invalid role-4 or wrong-kind target references as diagnostics. Verify the role-5 valid target and independent producer membership and physical source reference; exercise CRC-valid role-4 and wrong-kind controls without losing the typed MINSERT or following callbacks. Strict and explicit partial CLI conversions must refuse the diagnosed inputs without overwriting a sentinel destination, then accept a corrected source with the same reader or adapter as applicable. Include independent producer provenance and same-reader corrected retry. Do not alter ordinary source callbacks or infer full ownership, dependency closure, or native/output qualification.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only selected AC1024 MINSERT one-byte absolute reference diagnostics. Null, relative and wide handles remain out of scope; other graph, output and native-edit gates remain in the residual and parent.",
         "supersededBy": [],
-        "readinessReason": "Selected ODA source, independent source inspection and runnable callback, diagnostic and refusal controls are available."
+        "readinessReason": "Completed selected AC1024 one-byte BLOCK_RECORD reference diagnostics with callback preservation, independent producer and refusal/retry controls."
       },
       {
         "id": "C0.3.s02.remaining",

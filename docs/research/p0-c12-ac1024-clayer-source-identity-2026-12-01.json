@@ -140,6 +140,11 @@
       "baseCommit": "9dc029ff3",
       "evidence": "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
       "result": "Combined 12 normal and 10 sanitized controls, optional multi-version ODA producer normally and under sanitizers, and independent generated ASCII/Binary readback pass after selected AC1032 preview integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "fb551ee4a",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json",
+      "result": "After integrating the MINSERT diagnostics, 11 combined normal MLINE, LINE, CLAYER and MINSERT controls passed; the optional multi-version ODA MLINE producer passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical. Sanitizer evidence for the MINSERT-focused controls is recorded separately."
     }
   ]
 }

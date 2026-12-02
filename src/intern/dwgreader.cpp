@@ -7545,6 +7545,35 @@ void resolveBigEndianEedLayers(Values& values, const Layers& layers) {
 }
 } // namespace
 
+void dwgReader::diagnoseMInsertBlockReference(
+    const dwgHandle& reference, const objHandle& object,
+    DwgIntegrityAddressSpace space) noexcept {
+  // AC1024 producer MINSERT one-byte absolute reference, ODA 5.4.1
+  // sections 2.13 and 20.4.10. Relative, null, wider and other-version
+  // profiles remain unchanged. This does not suppress the parsed record or
+  // infer a complete source graph.
+  if (version != DRW::AC1024) return;
+  if (reference.size != 1u || reference.ref == 0u
+      || reference.ref64 != reference.ref) return;
+  if (reference.rawCode == DRW::DwgHardPointer) {
+    const auto block = blockRecordmap.find(reference.ref);
+    if (block == blockRecordmap.end() || !block->second ||
+        block->second->handle != reference.ref) {
+      recordIntegrityDiagnostic(DwgIntegritySeverity::Error, space,
+          DwgIntegrityPhase::SectionParser,
+          DwgIntegrityCheckKind::MInsertBlockRecordReference,
+          secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
+          object.handle, true, reference.ref64, 0u, true);
+    }
+  } else if (reference.rawCode == DRW::DwgSoftPointer) {
+    recordIntegrityDiagnostic(DwgIntegritySeverity::Error, space,
+        DwgIntegrityPhase::SectionParser,
+        DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,
+        secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
+        object.handle, true, DRW::DwgHardPointer, reference.rawCode, true);
+  }
+}
+
 void dwgReader::parseAttribs(DRW_Entity *e) {
   if (nullptr == e) {
     return;
@@ -13413,6 +13442,10 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             ret = false;
             break;
           }
+          // Preserve tolerant delivery; diagnostic rows record the selected
+          // source defect independently of the existing typed callback.
+          if (oType == dwgType::MINSERT)
+            diagnoseMInsertBlockReference(e.blockRecH, obj, offsetSpace);
           e.name = findTableName(DRW::BLOCK_RECORD, e.blockRecH.ref);
           DRW_DwgFramePublication insertPublication;
           if (!materializeCurrentFramePublication(insertPublication)) {

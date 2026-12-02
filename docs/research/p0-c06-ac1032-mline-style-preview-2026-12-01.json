@@ -80,5 +80,12 @@
     "readback": "Fresh generated one- and 17-LINE ASCII/Binary source/owner/geometry checks pass LibreDWG and ezdxf with zero audit errors/fixes.",
     "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
     "sourceHashesNote": "The isolated source hashes match the integrated implementation; Git history identifies the integration commit."
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "fb551ee4a",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json",
+      "result": "After integrating the MINSERT diagnostics, 11 combined normal MLINE, LINE, CLAYER and MINSERT controls passed; the optional multi-version ODA MLINE producer passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical. Sanitizer evidence for the MINSERT-focused controls is recorded separately."
+    }
+  ]
 }

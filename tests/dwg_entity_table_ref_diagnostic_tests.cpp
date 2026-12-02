@@ -29,6 +29,7 @@ void operator delete(void* p,std::size_t) noexcept {std::free(p);}
 struct Reader final : dwgReader27 {
  explicit Reader(DRW::Version v=DRW::AC1027) : dwgReader27(std::unique_ptr<dwgBuffer>{},nullptr) {version=v;}
  using dwgReader::parseAttribs;
+ using dwgReader::diagnoseMInsertBlockReference;
  using dwgReader::resolveLayerLineTypeReference;
  void addRow(DwgIntegritySeverity severity,const char* section=nullptr) {
   recordIntegrityDiagnostic(severity,DwgIntegrityAddressSpace::None,DwgIntegrityPhase::SectionParser,
@@ -53,6 +54,29 @@ static bool checkRole(const Reader& r,DwgIntegrityCheckKind kind,std::uint8_t ob
      && d.version==version && d.hasLogicalHandle && d.logicalHandle==0x44
      && d.hasExpected && d.expected==DRW::DwgHardPointer && d.hasObserved && d.observed==observed;
 }
+static bool minsertBlockDiagnostics() {
+ Reader r(DRW::AC1024);
+ auto* block=new DRW_Block_Record;block->handle=0x22u;block->name="Named";
+ r.blockRecordmap.emplace(0x22u,block);
+ const objHandle object(8u,0x44u,0x123u);
+ dwgHandle h;h.size=1u;h.ref=h.ref64=0x22u;h.rawCode=DRW::DwgHardPointer;
+ const auto inspect=[&] {r.diagnoseMInsertBlockReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);};
+ inspect();if(!r.m_integrityDiagnostics.empty())return false;
+ h.rawCode=DRW::DwgSoftPointer;inspect();
+ if(!checkRole(r,DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,4u,DRW::AC1024))return false;
+ r.m_integrityDiagnostics.clear();h.rawCode=DRW::DwgHardPointer;h.ref=h.ref64=0x7eu;inspect();
+ if(!checkRow(r,DwgIntegrityCheckKind::MInsertBlockRecordReference,0x7eu,DRW::AC1024))return false;
+ r.m_integrityDiagnostics.clear();
+ // Deliberately unqualified tokens do not gain new reporting in this slice.
+ h.ref=h.ref64=0u;inspect();h.ref=h.ref64=0x7eu;h.size=2u;inspect();
+ h.size=1u;h.ref64=0x10000007eull;inspect();h.ref64=h.ref;
+ for(auto code:{0u,2u,3u,6u,8u,10u,12u}) {h.rawCode=static_cast<std::uint8_t>(code);inspect();}
+ if(!r.m_integrityDiagnostics.empty())return false;
+ Reader legacy(DRW::AC1021);h.rawCode=4u;
+ legacy.diagnoseMInsertBlockReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
+ return legacy.m_integrityDiagnostics.empty();
+}
+
 static bool layerControls(DRW::Version version) {
  Reader r(version);
  auto* ltype=new DRW_LType;ltype->name="Continuous";r.ltypemap.emplace(0x22,ltype);
@@ -918,6 +942,7 @@ bool checkR2007ViewUcsControl(const std::filesystem::path& path) {
 }
 
 int main(){
+ if(!minsertBlockDiagnostics()) {std::cerr << "MINSERT block diagnostics failed\n";return 13;}
  const auto dimensionFile = std::filesystem::temp_directory_path() / ("libdxfrw-dimension-style-"
      + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
  struct Cleanup {

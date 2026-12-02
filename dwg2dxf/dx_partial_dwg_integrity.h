@@ -9,6 +9,8 @@
 inline bool partialDwgIntegrityRowAllowed(const DwgReadIntegrityObservation& row,
                                           bool boundedLinetypeSubset) noexcept {
     return row.kind != DwgIntegrityCheckKind::HeaderSectionUnclaimedData
+        && row.kind != DwgIntegrityCheckKind::MInsertBlockRecordReference
+        && row.kind != DwgIntegrityCheckKind::MInsertBlockRecordHandleRole
         && (row.severity != DwgIntegritySeverity::Error || boundedLinetypeSubset);
 }
 

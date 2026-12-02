@@ -263,7 +263,11 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     /// HEADER CMLSTYLE has an invalid or ambiguous MLINESTYLE reference.
     HeaderCurrentMLineStyleReference,
     /// A table record's parent does not match the control listing that record.
-    TableControlOwnerReference
+    TableControlOwnerReference,
+    /// A selected MINSERT's block target does not resolve to a BLOCK_RECORD.
+    MInsertBlockRecordReference,
+    /// A selected MINSERT's block reference is not a hard pointer.
+    MInsertBlockRecordHandleRole
 };
 
 /// Version of the field and enum contract carried by DwgIntegrityDiagnostic.
