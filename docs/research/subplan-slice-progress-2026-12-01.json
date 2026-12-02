@@ -4482,8 +4482,10 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source",
@@ -4493,7 +4495,7 @@
         "dependsOn": "Pinned /Users/dli/doc/dwg/title_block-iso.dwg AC1024 source SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, unknown producer; local LibreDWG peer and ODA v5.4.1 §§20.1–2, 20.4.21, 20.4.51–54, 20.4.65–66 and 28. Existing source graph evidence and named-line feasibility receipt.",
         "acceptance": "Using diagnostic-only capture, retain complete CRC-checked frame bodies and exact source locations, map ordinals, widths, versions and types from one read for LINE 0x2159, BLOCK_HEADER 0x127, BLOCK_CONTROL 0x01, APPID 0x1FB, APPID_CONTROL 0x1B, LAYER 0x04 and LAYER_CONTROL 0x10, including required extension state. Independently walk the physical source spans, ownership roles, exact EED APPID and 1070/1071/1005 values, layer link, names and complete ordered control and 117-member block relationships; prove unique selected occurrence and target membership without coordinate matching. Compare an independent peer, preserve source hash, producer uncertainty, CRC and logical-offset provenance, and distinguish library decompression from independent decoding. Exercise feasible wrong role/target, duplicate/missing member, truncation, stale or foreign session and restored or reimport retry controls, stating whether mutations affect actual DWG or only captured diagnostics. This is source evidence only, not admission or output qualification.",
         "scopePolicy": "One pinned local source and the selected LINE and its exact owner, APPID and LAYER edges; no general block, EED, wider-handle or native claim.",
-        "readinessReason": "Pinned source, peer and feasibility receipt exist; physical frame capture and independent complete-byte walk remain to be done."
+        "readinessReason": "Selected seven-frame physical walk, peer and test-only session controls passed; immutable production witness, staged identity and combined output remain open."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
@@ -8922,21 +8924,36 @@
       ]
     },
     {
-      "kind": "add_active_slices",
+      "kind": "add_active_slice",
       "plan": "codec",
-      "reason": "Scope the independently observed pre-AC1018 LINE color-name loss and explicitly retain remaining entity/color-name profiles; no completion credit.",
-      "addedIds": [
-        "C0.4.pre2004-line-color-name-refusal",
-        "C0.4.remaining-color-name-profiles"
-      ],
       "retiredIds": [],
-      "oldActiveTotal": 262,
-      "newActiveTotal": 264,
       "oldCompletedTotal": 66,
       "newCompletedTotal": 66,
       "evidence": [
         "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
-      ]
+      ],
+      "reason": "Scope the generated pre-AC1018 LINE color-name loss; no completion credit.",
+      "addedIds": [
+        "C0.4.pre2004-line-color-name-refusal"
+      ],
+      "oldActiveTotal": 262,
+      "newActiveTotal": 263
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "retiredIds": [],
+      "oldCompletedTotal": 66,
+      "newCompletedTotal": 66,
+      "evidence": [
+        "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
+      ],
+      "reason": "Retain remaining entity/color-name profiles as an explicit conditional residual; no completion credit.",
+      "addedIds": [
+        "C0.4.remaining-color-name-profiles"
+      ],
+      "oldActiveTotal": 263,
+      "newActiveTotal": 264
     }
   ],
   "parentScopes": {
