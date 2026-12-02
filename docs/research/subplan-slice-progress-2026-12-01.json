@@ -5092,12 +5092,45 @@
         "readiness": "ready",
         "dependsOn": "Available local downstream checkout or installed consumer and its exact provider/converter configuration.",
         "acceptance": "Required outcome: Pin clean LibreCAD_3 source, dependency stack and both provider configurations. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "P8-D4.input.s01.two-revision-source-config",
+          "P8-D4.input.s01.remaining"
+        ],
+        "readinessReason": "Split the exact two-revision source/configuration inventory from dependency, same-revision provider, runtime and native work; no completed-slice credit."
+      },
+      {
+        "id": "P8-D4.input.s01.two-revision-source-config",
+        "parent": "P8-D4.input",
+        "deliverable": "Inventory bundled and installed provider source/configuration across two pinned LibreCAD_3 revisions",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Clean LibreCAD_3 upstream 9162c85325fe548df8ceec0b32b1a202c5a78ce5 pins bundled libdxfrw gitlink d68fb1ed937ad2a74a54f6208277ec10a1b031b0 and uses add_subdirectory; clean LibreCAD_3 revision 132265a0573253980451facf9109678f8bffe743 has no libdxfrw gitlink and uses installed find_package. Both commits and the bundled codec object are locally available. The locally installed library/header may be hashed as artifacts but their source/build provenance is unproven.",
+        "acceptance": "Using clean detached checkouts, record exact commits, gitlink and source SHA-256s for CMake, provider discovery, callback and persistence owners; compare the two revision-specific bundled and installed provider configurations and declared dependency versions. Reproduce source/config checks, identify local compiler/CMake and installed-artifact hashes without attributing an unproven source version or runtime use, and record a durable receipt and limitations. Do not conflate these different consumer revisions with a same-revision provider comparison, do not use upstream warning bypasses, and claim no provider build, runtime or native qualification.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only the two pinned revision source/configuration inventory; no build, same-revision differential, dependency stack or native support claim.",
         "supersededBy": [],
-        "readinessReason": "Start with the available consumer checkout or installed converter; record any missing input rather than assuming it."
+        "readinessReason": "Both clean commits and the bundled codec commit are locally available for source inspection; the installed artifact can be independently hashed without asserting its provenance."
+      },
+      {
+        "id": "P8-D4.input.s01.remaining",
+        "parent": "P8-D4.input",
+        "deliverable": "Qualify remaining LibreCAD_3 dependency builds and same-revision provider configurations",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Selected clean source/configuration evidence and the exact dependency stack plus an eligible same-revision bundled and installed-provider setup.",
+        "acceptance": "Pin and reproduce the missing dependency/compiler builds and both provider configurations at a suitable same consumer revision; preserve all runtime, native 3D, GUI, ABI and platform parent gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Residual of P8-D4.input.s01: all dependency builds, same-revision dual-provider comparison and remaining input work.",
+        "supersededBy": [],
+        "readinessReason": "A same-revision eligible dual-provider configuration and fully pinned dependency build remain to be obtained."
       },
       {
         "id": "P8-D4.input.s02",
@@ -7112,6 +7145,23 @@
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm"
       ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Select the two-revision source/configuration inventory while retaining dependency builds and same-revision provider work in a residual; no completion credit.",
+      "retiredIds": [
+        "P8-D4.input.s01"
+      ],
+      "replacementIds": [
+        "P8-D4.input.s01.two-revision-source-config",
+        "P8-D4.input.s01.remaining"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 96,
+      "oldCompletedTotal": 2,
+      "newCompletedTotal": 2,
+      "evidence": []
     }
   ],
   "parentScopes": {
