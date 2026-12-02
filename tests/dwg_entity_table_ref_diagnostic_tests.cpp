@@ -2692,7 +2692,113 @@ bool r12CircleLossControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class R12DerivedPolyline final : public DRW_Polyline {};
+class R12PolylineLossAuthor final : public LC3CompatCheck {
+public:
+ R12PolylineLossAuthor(dxfRW& out,unsigned mode):output(out),route(mode) {
+  for(auto* p:{&poly,static_cast<DRW_Polyline*>(&derived)}) {
+   p->handle=0xb100u;p->addVertex(DRW_Vertex(1.,2.,0.,0.));p->addVertex(DRW_Vertex(4.,5.,0.,0.));
+   p->vertlist[0]->handle=0xb101u;p->vertlist[1]->handle=0xb102u;
+   p->seqEndEntity=std::make_shared<DRW_SeqEnd>();p->seqEndEntity->handle=0xb103u;
+  }
+ }
+ DRW_Polyline* selected(){return route>=2u?static_cast<DRW_Polyline*>(&derived):&poly;}
+ bool unchanged() {auto* p=selected();return p->handle==0xb100u && p->vertlist.size()==2u && p->vertlist[0]->handle==0xb101u && p->vertlist[1]->handle==0xb102u && p->seqEndEntity && p->seqEndEntity->handle==0xb103u;}
+ void writeEntities() override {if(route%2u){DRW_Point* point=selected();written=output.writePoint(point);}else written=output.writePolyline(selected());}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Polyline poly;R12DerivedPolyline derived;bool written=false;
+};
+class R12PolylineLossReader final : public LC3CompatCheck {
+public:
+ void addPolyline(const DRW_Polyline& p) override {++count;scale=p.ltypeScale;visible=p.visible;flags=p.flags;vertices=p.vertlist.size();footer=static_cast<bool>(p.seqEndEntity);geometry=p.flags==0 && p.vertlist.size()==2u && p.vertlist[0] && p.vertlist[1] && p.vertlist[0]->basePoint.x==1. && p.vertlist[0]->basePoint.y==2. && p.vertlist[1]->basePoint.x==4. && p.vertlist[1]->basePoint.y==5.;}
+ unsigned count=0;std::size_t vertices=0;int flags=0;double scale=0.;bool visible=false,geometry=false,footer=false;
+};
+class R12PolylineEllipseAuthor final : public LC3CompatCheck {
+public:
+ R12PolylineEllipseAuthor(dxfRW& out,bool tilted,bool nondefault):output(out) {
+  ellipse.basePoint={1.,2.,tilted?3.:0.};ellipse.secPoint={4.,0.,0.};ellipse.ratio=.5;ellipse.staparam=0.;ellipse.endparam=1.;
+  if(nondefault){ellipse.ltypeScale=2.5;ellipse.visible=false;}
+ }
+ void writeEntities() override {written=output.writeEllipse(&ellipse);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;DRW_Ellipse ellipse;bool written=false;
+};
+bool r12PolylineLossControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf",source=directory/"source.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](double scale,bool visible) {dxfRW reader(output.string().c_str());R12PolylineLossReader sink;return reader.read(&sink,false) && sink.count==1u && sink.geometry && sink.footer && sink.scale==scale && sink.visible==visible;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+ "0\nSECTION\n2\nENTITIES\n0\nPOLYLINE\n5\nB100\n100\nAcDbEntity\n8\n0\n48\n2.5\n60\n1\n100\nAcDb2dPolyline\n66\n1\n10\n0\n20\n0\n30\n0\n70\n0\n"
+ "0\nVERTEX\n5\nB101\n100\nAcDbEntity\n8\n0\n100\nAcDbVertex\n100\nAcDb2dVertex\n10\n1\n20\n2\n30\n0\n70\n0\n"
+ "0\nVERTEX\n5\nB102\n100\nAcDbEntity\n8\n0\n100\nAcDbVertex\n100\nAcDb2dVertex\n10\n4\n20\n5\n30\n0\n70\n0\n0\nSEQEND\n5\nB103\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+ for(bool binary:{false,true}) {
+  const std::string prefix=binary?"binary-":"ascii-";
+  for(unsigned route=0;route<3u;++route) {
+   dxfRW writer(output.string().c_str());R12PolylineLossAuthor author(writer,route);
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !author.unchanged() || !check(1.,true))return (std::cerr<<"POLYLINE default "<<__LINE__<<'\n',false);
+   for(unsigned mode=1;mode<=3u;++mode) {
+    author.selected()->ltypeScale=(mode&1u)?2.5:1.;author.selected()->visible=(mode&2u)==0u;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved() || !author.unchanged())return (std::cerr<<"POLYLINE refuse "<<__LINE__<<'\n',false);
+    author.selected()->ltypeScale=1.;author.selected()->visible=true;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !author.unchanged() || !check(1.,true))return (std::cerr<<"POLYLINE retry "<<__LINE__<<'\n',false);
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r12-"+std::to_string(mode)+".dxf"))return false;
+    for(auto version:{DRW::AC1014,DRW::AC1015}) {
+     const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;
+     author.selected()->ltypeScale=scale;author.selected()->visible=visible;author.written=false;
+     if(!writer.write(&author,version,binary) || !author.written || !author.unchanged() || !check(scale,visible))return (std::cerr<<"POLYLINE modern "<<__LINE__<<'\n',false);
+     if(!copy(prefix+"direct"+std::to_string(route)+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return false;
+    }
+   }
+   if(route==0u) {
+    author.poly.eType=DRW::LINE;author.poly.ltypeScale=2.5;author.poly.visible=true;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved() || !author.unchanged())return false;
+    author.poly.ltypeScale=1.;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !author.unchanged() || !check(1.,true))return false;
+   }
+  }
+  // Caller-derived polyline through POINT remains unsupported by pre-existing dispatch.
+  {dxfRW writer(output.string().c_str());R12PolylineLossAuthor author(writer,3u);
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved() || !author.unchanged())return false;
+   author.route=2u;author.written=false;if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !author.unchanged() || !check(1.,true))return false;}
+  for(unsigned mode=1;mode<=3u;++mode) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* p=dynamic_cast<DRW_Polyline*>(data.mBlock->ent.front());if(!p || p->eType!=DRW::POLYLINE || p->vertlist.size()!=2u || !p->seqEndEntity
+      || p->handle!=0xb100u || p->vertlist[0]->handle!=0xb101u || p->vertlist[1]->handle!=0xb102u
+      || p->seqEndEntity->handle!=0xb103u)return (std::cerr<<"POLYLINE adapter handles "<<__LINE__<<'\n',false);
+   const auto parent=p->handle,v0=p->vertlist[0]->handle,v1=p->vertlist[1]->handle,seq=p->seqEndEntity?p->seqEndEntity->handle:0u;
+   const auto unchanged=[&]{return p->handle==parent && p->vertlist[0]->handle==v0 && p->vertlist[1]->handle==v1 && (p->seqEndEntity?p->seqEndEntity->handle:0u)==seq;};
+   p->ltypeScale=(mode&1u)?2.5:1.;p->visible=(mode&2u)==0u;
+   if(!seed() || adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !preserved() || !unchanged())return false;
+   p->ltypeScale=1.;p->visible=true;if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !unchanged() || !check(1.,true))return false;
+   if(!copy(prefix+"adapter-r12-"+std::to_string(mode)+".dxf"))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015}) {
+    const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;p->ltypeScale=scale;p->visible=visible;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !unchanged() || !check(scale,visible))return false;
+    if(!copy(prefix+"adapter"+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return false;
+   }
+  }
+  // Default closed and 3D classic POLYLINE topology still writes on R12.
+  for(int flags:{1,8}) {dxfRW writer(output.string().c_str());R12PolylineLossAuthor author(writer,0u);
+   author.poly.flags=flags;if(flags==8)for(auto& v:author.poly.vertlist)v->flags=32;
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !author.unchanged())return false;
+   dxfRW reader(output.string().c_str());R12PolylineLossReader sink;
+   if(!reader.read(&sink,false) || sink.count!=1u || sink.flags!=flags || sink.vertices!=2u || !sink.footer)return false;
+  }
+  // Existing ellipse fallback behavior is unchanged; its property fidelity is unqualified.
+  for(bool tilted:{false,true})for(bool nondefault:{false,true}) {dxfRW writer(output.string().c_str());R12PolylineEllipseAuthor ellipse(writer,tilted,nondefault);
+   if(!writer.write(&ellipse,DRW::AC1009,binary) || !ellipse.written)return false;}
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-polyline-loss") return r12PolylineLossControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-r12-circle-loss") return r12CircleLossControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-old-line-truecolor") {
   const bool passed=oldLineTrueColorControls(argv[2],true);
@@ -2806,6 +2912,7 @@ int main(int argc,char** argv){
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
+ if (!r12PolylineLossControls(dimensionFile.string()+"-r12-polyline",false)) { std::cerr << "R12 POLYLINE loss controls failed\n"; return 28; }
  if (!r12CircleLossControls(dimensionFile.string()+"-r12-circle",false)) { std::cerr << "R12 CIRCLE loss controls failed\n"; return 26; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }
  if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }

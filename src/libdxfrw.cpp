@@ -12493,6 +12493,12 @@ bool dxfRW::writePolyline(DRW_Polyline *ent) {
         m_writeError = true;
         return false;
     }
+    // This writer omits these common fields on an R12 classic 2D POLYLINE.
+    // Scope the refusal to the selected flags-zero form and actual serializer;
+    // callers can mutate eType and this entry point still emits POLYLINE.
+    if (version == DRW::AC1009 && ent->flags == 0
+        && (ent->ltypeScale != 1.0 || !ent->visible))
+        return rejectDxfWriteWithReason("POLYLINE", "linetype scale or visibility is not preserved by this DXF writer");
     // Nonzero classic VERTEX identifiers are implemented for AC1024+ output.
     // Older primary tables omit this field; do not silently lose it or infer
     // an earlier legal version from peers that emit it without a version gate.

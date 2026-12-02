@@ -645,12 +645,14 @@
         "readiness": "ready",
         "dependsOn": "Generated AC1015 classic flags=0 POLYLINE sources in /private/tmp/polyline-r12-loss-2797: default SHA-256 4a91db13bf789143f561acc2d2afa6d716a3a83f27caef4d017c5862f660ec26, scale ce4e2c6203cdcdf15159fc142f0c388727630b1876b7950d088d463ec9aefd11, invisible 09f85eed11b31a3e67b3f7cd9b61824bb767323a6a544e43677ffb63898068b8 and both a06405890b18a6d1481bee84c6c771631b06487d491a0ef15e889c7a9432a1fc. A source-equivalent production CLI, SHA-256 a79099cbf3b5183604b20e70db82e812b92246d5a7c5fecc41bb279fd8ef9fd3, succeeds for R12 ASCII/Binary but loses group 48 and 60 separately and together; AC1015 retains them. ezdxf 1.4.5 independently reads flags and two vertices. Autodesk R12 DXF common entity table does not list 48/60: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf . This is generated evidence, not native rendering or proof about all older representations.",
         "acceptance": "Conservatively refuse R12 serialization of selected classic POLYLINE flags=0 with nondefault linetype scale or invisibility, separately and combined. Cover actual tag-agnostic direct writePolyline, changed public eType, valid POINT-base dispatch, caller-derived direct writer and adapter paths, ASCII/Binary destination sentinel and unchanged input state on failure, and immediate corrected same-writer/same-adapter retry. Preserve default R12 POLYLINE, default ELLIPSE approximation and unrelated dispatch; independently inspect R14 and R2000 scale-only, visibility-only and combined outputs plus default geometry and two vertices in both encodings, recording physical version and any reader upgrade. Record reproducible input generation, source/binary identities and focused controls in durable evidence. Other POLYLINE flags, vertex and SEQEND field fidelity, nondefault ELLIPSE approximation, other entities, native output/rendering and parent gates remain open. Revalidate affected exact-source inventories before completion.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered R12 flags=0 classic POLYLINE carrier-loss refusal only; retire no unrelated slice. Other flags, vertex fidelity, nondefault ELLIPSE and native gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Generated positive and loss cases, source-equivalent baseline, version reference and local direct/adapter focused controls are available; implementation and independent verification remain to be completed."
+        "readinessReason": "Completed the selected R12 flags=0 POLYLINE carrier-loss refusal with direct/adapter destination and corrected retry controls and independent readback; nondefault ELLIPSE, other flags, vertex and native gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5507,7 +5509,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-r12-circle-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
@@ -5525,7 +5527,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound selected ODA AC1032 HELIX and pinned LibreCAD owner inventory after the CIRCLE writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
+        "readinessReason": "Reopened because the POLYLINE serializer changed the pinned src/libdxfrw.cpp; prior receipts remain historical. Review exact current source and rerun all named focused controls before restoring completion."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6111,7 +6113,7 @@
         "readiness": "ready",
         "dependsOn": "Pin exact fff504f52 or explicitly equivalent source/test blobs. Staged RecordCursor in src/intern/dxf_staged_output.h blob 4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089 and independent dx_raster_output::Cursor in src/intern/dxf_raster_output.h blob e32170aa6c06d2e7f335207d27d12635f4adc78a have different classifier ownership, typed validation, byte bounds and token ceilings. Raster is explicitly an independent physical oracle, not an extraction target merely because framing appears similar.",
         "acceptance": "Compare source owners, borrowed-span lifetimes, ASCII and Binary framing and scalar classification for both existing standalone and LibreCAD-legacy transport profiles, with exact source/test blobs and selected generated text, numeric, binary and contextual 1005 vectors. Record malformed/truncated boundaries, byte/work ceilings, cursor/output disposition, and any differences without assuming their policies coincide. Rerun dwg2dxf_raster_observer_profiles, dwg2dxf_raster_observer_profile_faults, dwg2dxf_raster_xrecord_scope_framing, dwg2dxf_native_xrecord_application_scope, dwg2dxf_native_xrecord_scope_faults, libdxfrw_dxf_staged_image_reference and libdxfrw_staged_underlay_links, and add focused independent physical-byte or peer comparisons where existing controls do not establish the selected contract. Document whether common mechanics are justified, or preserve the distinct implementations; preserve independent raster oracle, ordering/application-scoped 1005 policy, rollback/retry, all remaining extraction, native and output qualification gates.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r24-staged-raster-circle-rebind-2026-12-02.json",
           "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json"
@@ -6119,7 +6121,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Rebound to exact b281 source and test blobs after CIRCLE change; source review and all named focused controls passed. Historical evidence and independent/native/output gates remain unchanged."
+        "readinessReason": "Reopened because the POLYLINE serializer changed the pinned src/libdxfrw.cpp; prior receipts remain historical. Review exact current source and rerun all named focused controls before restoring completion."
       },
       {
         "id": "R2.4.s01.remaining",
@@ -6177,7 +6179,7 @@
         "readiness": "ready",
         "dependsOn": "Pin current source and test blobs at 1a3c5b233 or an explicitly checked equivalent. Generated in-memory AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF controls cover ASCII and Binary. The earlier UNDERLAY independent readback is historical; IMAGE writer-version readback is same-library evidence.",
         "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r33-underlay-image-circle-cursor-rebind-2026-12-02.json",
           "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json"
@@ -6185,7 +6187,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Rebound to exact b281 source and test blobs after CIRCLE change; source review and all named focused controls passed. Historical evidence and independent/native/output gates remain unchanged."
+        "readinessReason": "Reopened because the POLYLINE serializer changed the pinned src/libdxfrw.cpp; prior receipts remain historical. Review exact current source and rerun all named focused controls before restoring completion."
       },
       {
         "id": "R3.3.s01.remaining",
@@ -7651,6 +7653,67 @@
       "newCompletedTotal": 55,
       "evidence": [
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The POLYLINE serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 97,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 3,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-r12-circle-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The POLYLINE serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "R2.4.s01.staged-raster-cursor-comparison"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/r24-staged-raster-circle-rebind-2026-12-02.json",
+        "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json",
+        "docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The POLYLINE serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "R3.3.s01.ac1032-underlay-planned-image-lifecycle"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/r33-underlay-image-circle-cursor-rebind-2026-12-02.json",
+        "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json",
+        "docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json"
       ]
     }
   ],
