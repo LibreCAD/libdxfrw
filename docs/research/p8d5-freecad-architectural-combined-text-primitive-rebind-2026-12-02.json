@@ -1,0 +1,175 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+  "status": "UNCOMMITTED_COMBINED_CANDIDATE_REVALIDATION_PASS",
+  "priorReceipt": "docs/research/p8d5-freecad-architectural-line-color-name-rebind-2026-12-02.json",
+  "sourceSnapshot": {
+    "baseCommit": "a899b44291b98e560f71e979089c2da58887d6d2",
+    "construction": "Clean git archive of a899, apply contextual combined source/test patch; no shared edits.",
+    "patchSha256": "c33e480570957865995640db921db8f6876c0cea9c7af871368c5ad51be7a7c2",
+    "sourceGitBlob": "499e209f9c97f91dd6870c6719f614a7fecaf1da",
+    "sourceSha256": "25c9b79e63e995bd833782655fc5fd5623824a4dd15f2780907a9aa65e4a679d",
+    "testGitBlob": "5d219d2f9521af3e446f1beb289bd98d9b7153c7",
+    "testSha256": "2ce56336cdfa50a3de2c3765da75ce28cf50c2f3ac9547281898e25430740ba5",
+    "buildInputManifestFileCount": 270,
+    "buildInputManifestSha256": "0cde27aa1635da524e589c545233e5335014ee0b6834cbe30c3fda0bcc37ad1a",
+    "manifestPath": "/private/tmp/freecad-combined-text-primitive/build-input-manifest.txt",
+    "manifestMethod": "All regular files recursively under src, dwg2dxf and cmake plus CMakeLists.txt and libdxfrw_sources.cmake, sorted by path; concatenate relative POSIX path, space, SHA-256 hex and newline. Full manifest matched frozen source before and after execution.",
+    "build": "Fresh CMake/Ninja Release shared build and install; BUILD_SHARED_LIBS=ON, LIBDXFRW_BUILD_TESTS=OFF, LIBDXFRW_BUILD_DOC=OFF, CMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "installedConverterSha256": "ea4639afaba9f4aa755ccc28b56b5146012ce9508164fa7ce497faf173a950fb",
+    "installedLibrarySha256": "5d51dc03d364871f29fa44c0e851fc0ada0d03629d1c9562f0035c939b2a96f7",
+    "loaderProbe": "DYLD_PRINT_LIBRARIES on truncated source showed installed candidate dylib; expected refusal exit 1.",
+    "loaderLogSha256": "ace13c2537344d8a6028fa38c5c9bb7b6448e67191acf662e10d099114d01c11"
+  },
+  "workflow": {
+    "source": "/Users/dli/doc/dwg/architectural_example-imperial.dwg",
+    "sourceSha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+    "libredwgJsonSha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f",
+    "converter": "/private/tmp/freecad-combined-text-primitive/install/bin/dwg2dxf",
+    "converterSha256": "ea4639afaba9f4aa755ccc28b56b5146012ce9508164fa7ce497faf173a950fb",
+    "processes": [
+      {
+        "args": [
+          "/private/tmp/freecad-combined-text-primitive/install/bin/dwg2dxf",
+          "/private/tmp/freecad-combined-text-primitive/truncated.dwg",
+          "-o",
+          "/private/tmp/freecad-combined-text-primitive/workflow/temp/tmp24rw2nqm/truncated.dxf"
+        ],
+        "returncode": 1
+      },
+      {
+        "args": [
+          "/private/tmp/freecad-combined-text-primitive/install/bin/dwg2dxf",
+          "/Users/dli/doc/dwg/architectural_example-imperial.dwg",
+          "-o",
+          "/private/tmp/freecad-combined-text-primitive/workflow/temp/tmp3ae4l6v3/architectural_example-imperial.dxf"
+        ],
+        "returncode": 0
+      }
+    ],
+    "handoffs": [
+      {
+        "path": "/private/tmp/freecad-combined-text-primitive/workflow/temp/tmp3ae4l6v3/architectural_example-imperial.dxf",
+        "sha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932"
+      }
+    ],
+    "expectedModelspaceLines": 22,
+    "scaling": 25.4,
+    "selectedSourceHandle": 7989,
+    "selectedFeatureName": "Shape018",
+    "selectedBefore": [
+      [
+        7496.65247,
+        5397.81446,
+        0.0
+      ],
+      [
+        7496.65247,
+        20637.81446,
+        0.0
+      ]
+    ],
+    "selectedAfter": [
+      [
+        7522.05247,
+        5397.81446,
+        0.0
+      ],
+      [
+        7522.05247,
+        20637.81446,
+        0.0
+      ]
+    ],
+    "remainingLinesVerified": 21,
+    "savedFCStd": "/private/tmp/freecad-combined-text-primitive/architectural-line-edited.FCStd",
+    "savedSha256": "b7134b566b91e6ac586fb90c4d29e60806d328b4dcbd27c57dd58d9ac8dcfb82",
+    "freecadVersion": [
+      "27",
+      "1",
+      "0",
+      "Dev Build",
+      "Dev Build",
+      "Dev Build"
+    ],
+    "reporterStats": [
+      {
+        "dxfVersion": "AC1024",
+        "dxfEncoding": "utf_8",
+        "scalingSource": "$INSUNITS",
+        "fileUnits": "Inches",
+        "finalScalingFactor": 25.4,
+        "importTimeSeconds": 184.435199375,
+        "totalEntitiesCreated": 44,
+        "entityCounts": {
+          "ARC": 4,
+          "BLOCK": 4,
+          "DIMENSION": 14,
+          "ENTITIES_IN_PAPERSPACE": 2,
+          "INSERT": 12,
+          "LINE": 30,
+          "LWPOLYLINE": 6,
+          "VIEWPORT": 2
+        },
+        "importSettings": {
+          "Import hidden blocks": "No",
+          "Import layout objects": "No",
+          "Import points": "Yes",
+          "Import texts and dimensions": "No",
+          "Join geometry": "No",
+          "Manual scaling factor": "1.000000",
+          "Use colors from the DXF file": "Yes",
+          "Use layers": "Yes"
+        },
+        "unsupportedFeatures": {
+          "Entity type 'VIEWPORT'": [
+            [
+              5748,
+              "22E2"
+            ],
+            [
+              5880,
+              "22E3"
+            ]
+          ]
+        },
+        "systemBlockCounts": {
+          "Other System Blocks": 6
+        }
+      }
+    ],
+    "limitations": [
+      "local source of unknown producer",
+      "headless incremental FreeCAD build with reconstructed PySide compatibility alias and source material resources",
+      "VIEWPORT unsupported; dimensions and text import disabled",
+      "other geometry and native GUI not verified"
+    ]
+  },
+  "independentPeer": {
+    "ezdxfVersion": "1.4.5",
+    "sourceJsonSha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f",
+    "handoffDxfSha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932",
+    "modelspaceLinesMatched": 22,
+    "insunits": 1,
+    "status": "PASS"
+  },
+  "execution": {
+    "method": "Reuse prior pinned FreeCAD bootstrap and macro with isolated work directory changed, same PySide shim and pinned source module paths; independent exact shared build/install.",
+    "commandFile": "/private/tmp/freecad-combined-text-primitive/run-workflow.sh",
+    "commandFileSha256": "3cf75e9d8e2564018bca4d087280bf71ccca676b8f238b1b2697886176bcce10",
+    "macroSha256": "85fc65f1282d3abf19f956b96b66598c52a3b89a770b0eaf2fe9272ff185d8e3",
+    "bootstrapSha256": "923439c73bc95f6a70b7ebeb17a2793c132208242f8a2d4423ba7e1735413854",
+    "logSha256": "d7f0504d9195ba5c7e68c6f87ec817cc7c24a4d93fb6d8977a95efb202901cef",
+    "resultSha256": "73e4472970eaabf56e3e796ae24c36e60d26f1efb2126bef7711c6d940288a3e",
+    "wrapperExitCode": 0,
+    "successMarker": "FREECAD_ARCHITECTURAL_WORKFLOW_PASS",
+    "independentPeerProcessExitCode": 0
+  },
+  "limits": [
+    "Local source producer unknown; selected 22 model-space LINEs only.",
+    "Headless incremental FreeCAD build with reconstructed PySide compatibility alias and source material resources; no clean FreeCAD application build or native GUI qualification.",
+    "Two VIEWPORTs unsupported; text and dimension import disabled; other geometry, appearance, inserts and platforms not qualified.",
+    "FCStd reopen occurs after closing the document in the same FreeCAD process, not a fresh process."
+  ]
+}

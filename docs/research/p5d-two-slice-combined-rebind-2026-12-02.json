@@ -1,0 +1,66 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_COMBINED_SNAPSHOT_PENDING_COMMIT_BINDING",
+  "baseCommit": "a899b4429",
+  "sourceSha256": "25c9b79e63e995bd833782655fc5fd5623824a4dd15f2780907a9aa65e4a679d",
+  "testSha256": "2ce56336cdfa50a3de2c3765da75ce28cf50c2f3ac9547281898e25430740ba5",
+  "productionManifest": {
+    "fileCount": 270,
+    "sha256": "0cde27aa1635da524e589c545233e5335014ee0b6834cbe30c3fda0bcc37ad1a",
+    "path": "/private/tmp/combined-270-manifest.txt",
+    "method": "regular files under src, dwg2dxf, cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "sourceTestManifest": {
+    "fileCount": 791,
+    "sha256": "7503d7dc5a3abf8c2148fcf42fca029f22dbb05df3f93bf800532dadb8d7a94a",
+    "path": "/private/tmp/combined-791-manifest.txt",
+    "method": "tracked files under src, dwg2dxf, tests, cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "sourceSnapshotComparison": "Both full manifest path/hash lists independently match /private/tmp/libdxfrw-r12-text-primitive-combined; compare final clean commit archive before binding.",
+  "toolSha256": {
+    "tools/research/pre2004_primitive_color_name_refusal_probe.cpp": "99eeaa8a1434df206baf3dabd602f95240e03decccaa364b5c733c9ada2e279d",
+    "tools/research/pre2004_primitive_color_name_subtype_probe.cpp": "b7202a3e26f90ab0d6d377b379277f3c353279fb6283da13f78b952c7d35d8dd",
+    "tools/research/verify_pre2004_primitive_color_name_refusal.py": "4576dd55c8af4ef27971952888c8807b7ca89b43d55445f673340be130899622",
+    "tools/research/pre2004_line_color_name_refusal_probe.cpp": "3ace21ba6209f907366d121c09e9dcb3036149d5bff2ca1679abf7b9d3383bb1",
+    "tools/research/pre2004_line_color_name_subtype_probe.cpp": "4d5e3c22cfe963f88dc9c62cb5d2a70f055e056db4a6e5632d3b42d6f0f06255",
+    "tools/research/verify_pre2004_line_color_name_refusal.py": "dc44c04be642cf5202c239babd1ddf0317f8ac16b9acaaec80373c9d664d498a",
+    "tools/research/inventory_p5d_ac1024_inline_tablecontent_combined_rebind.py": "7e42829a073d4481eeceb7d73e66d237e1d4f0eb5625974734375698b16d633b",
+    "tools/research/inventory_p8d6_helix_combined_rebind.py": "d4a94112207f06ea1fa556974db3a9426bfd108c48acbf215f2a81b5070bd94e",
+    "tools/research/pr106_architectural_peer_compare.py": "f5be155104f03479056e65a8ec8d033842dd14aa26cd801ca230facd9980fd38",
+    "tools/research/run_tablecontent_standalone_tags.sh": "c370d1620c3bbd7938d0692ff3456b67eb4724ecc8a15316f29eb9f810c5a699",
+    "tools/research/tablecontent_standalone_tags_probe.cpp": "505212ebf820540cce9c29d8da609baffe72de11e612b5ceaad4dab28cdf62d8",
+    "tools/research/verify_tablecontent_standalone_tags.py": "190b8de081602b5910f6a1c3e4753b74a59ea0c422f4f04c67c0fa1c24078088"
+  },
+  "slices": [
+    "P5-D.1.s01.ac1024-inline-generated",
+    "P5-D.1.s01.remaining.generated-object-tags"
+  ],
+  "priorReceipts": [
+    "docs/research/p5d-ac1024-inline-tablecontent-owner-inventory-2026-12-02.json",
+    "docs/research/p5d-ac1024-standalone-tablecontent-name-tags-2026-12-02.json"
+  ],
+  "controls": [
+    "Updated separate 14-source hash-pinned inventory passes; extra-newline source mutant rejected.",
+    "AC1024 generated TABLECONTENT spec vector CTest passes; allocation retry CTest passes.",
+    "Generated standalone TABLECONTENT probe, Compatible and RequireLossless malformed/refusal/retry controls, independent ASCII/Binary group 1/300 Unicode tag order, owner observation and peer negative controls all pass."
+  ],
+  "commands": [
+    "python3 tools/research/inventory_p5d_ac1024_inline_tablecontent_combined_rebind.py --root .",
+    "ctest --test-dir BUILD -R ^libdxfrw_ac1024_table_content_spec_vectors$ --output-on-failure",
+    "tools/research/run_tablecontent_standalone_tags.sh BUILD SCRATCH EZDXF_PYTHON"
+  ],
+  "evidenceSha256": {
+    "/private/tmp/combined-p5d-inventory-final.json": "63c5c83ce24cd5406f5e0a8c53518a6f0c890be23245c706c2f4d235ee01d67f",
+    "/private/tmp/combined-p5d-source-mutant.log": "9ee8ae4a30835e9dd66a6459b472c47e75c67f48e8dce13d18f6fd4ee115dcb2",
+    "/private/tmp/combined-static-final-ctest.log": "951bb34f48f5c11cb9e48b6de4d541b25c4fba62df6a170e49413afb6b9e1a85",
+    "/private/tmp/combined-tablecontent-tags.log": "38a786d0bec073765e928564ee7c5db5f269a6f7fe18bbafac6582879e4a12bd",
+    "/private/tmp/combined-tablecontent-tags/tablecontent-name-ascii.dxf": "b51b5eb6a1370530ae6b40850852111ab9a036a42bcdec3f7b28cd3198357439",
+    "/private/tmp/combined-tablecontent-tags/tablecontent-name-binary.dxf": "780259c060a66f21ada54afed3394d0c2ba5ea5cdc07165271d6bf0bade8efff"
+  },
+  "limits": [
+    "Generated standalone/unlinked object only; no linked TABLE graph, physical producer provenance, native rendering or whole-version support.",
+    "Source-gate inventory comparison is not a full TABLE export.",
+    "Final commit must match both manifests and independently hashed research tools."
+  ]
+}

@@ -11773,6 +11773,8 @@ bool dxfRW::writePoint(DRW_Point *ent) {
     // selected carrier before emitting the record, including derived points.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("POINT", "truecolor is not preserved by this DXF writer");
+    if (version < DRW::AC1018 && !ent->colorName.empty())
+        return rejectDxfWriteWithReason("POINT", "color name is not preserved by this DXF writer");
     RecordStateScope state(*this, ent);
     DxfWriterRecordScope record(*writer);
     writer->writeString(0, "POINT");
@@ -12135,6 +12137,8 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
     // This writer omits per-entity linetype scale and visibility in R12.
     if (version == DRW::AC1009 && (ent->ltypeScale != 1.0 || !ent->visible))
         return rejectDxfWriteWithReason("CIRCLE", "linetype scale or visibility is not preserved by this DXF writer");
+    if (version < DRW::AC1018 && !ent->colorName.empty())
+        return rejectDxfWriteWithReason("CIRCLE", "color name is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))
@@ -12172,6 +12176,8 @@ bool dxfRW::writeArc(DRW_Arc *ent) {
     // selected carrier before emitting the record, including derived arcs.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("ARC", "truecolor is not preserved by this DXF writer");
+    if (version < DRW::AC1018 && !ent->colorName.empty())
+        return rejectDxfWriteWithReason("ARC", "color name is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))
@@ -16867,6 +16873,9 @@ bool dxfRW::writeText(DRW_Text *ent) {
     // a selected invisible TEXT record into a visible one.
     if (version == DRW::AC1009 && !ent->visible)
         return rejectDxfWriteWithReason("TEXT", "visibility is not preserved by this DXF writer");
+    // The R12 output profile also omits the common entity linetype scale.
+    if (version == DRW::AC1009 && ent->ltypeScale != 1.0)
+        return rejectDxfWriteWithReason("TEXT", "linetype scale is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))

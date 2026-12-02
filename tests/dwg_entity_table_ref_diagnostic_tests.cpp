@@ -2291,6 +2291,121 @@ bool r12TextVisibilityControls(const std::filesystem::path& directory,bool keep)
 }
 
 namespace {
+// Compare every public scalar/string and coordinate modeled by these TEXT
+// samples; sidecar containers must be empty both before and after refusal.
+bool sameScaleTextCallerState(const DRW_Text& a,const DRW_Text& b) {
+ const auto coord=[](const DRW_Coord& x,const DRW_Coord& y) {return x.x==y.x && x.y==y.y && x.z==y.z;};
+ const auto handle=[](const dwgHandle& x,const dwgHandle& y) {return x.code==y.code && x.size==y.size && x.rawCode==y.rawCode && x.ref==y.ref && x.ref64==y.ref64;};
+ return a.eType==b.eType && a.handle==b.handle && a.parentHandle==b.parentHandle
+  && a.space==b.space && a.layer==b.layer && a.lineType==b.lineType && a.material==b.material
+  && a.color==b.color && a.lWeight==b.lWeight && a.ltypeScale==b.ltypeScale && a.visible==b.visible
+  && a.numProxyGraph==b.numProxyGraph && a.proxyGraphics==b.proxyGraphics
+  && a.color24==b.color24 && a.colorName==b.colorName && a.transparency==b.transparency
+  && a.plotStyle==b.plotStyle && a.shadow==b.shadow && a.shadowHandle==b.shadowHandle
+  && a.fullVisualStyleHandle==b.fullVisualStyleHandle && a.faceVisualStyleHandle==b.faceVisualStyleHandle
+  && a.edgeVisualStyleHandle==b.edgeVisualStyleHandle && a.xDictHandle==b.xDictHandle
+  && a.hasDataStorageRecord==b.hasDataStorageRecord && a.dataStorageHandle==b.dataStorageHandle
+  && a.dataStorageHandleKey==b.dataStorageHandleKey && a.dataStorageData==b.dataStorageData
+  && a.dataStorageSegmentIndex==b.dataStorageSegmentIndex && a.dataStorageSchemaIndex==b.dataStorageSchemaIndex
+  && a.hasDataStoragePayloadMarker==b.hasDataStoragePayloadMarker
+  && a.dataStoragePayloadMarkerOffset==b.dataStoragePayloadMarkerOffset
+  && a.dataStoragePayloadMarkerLength==b.dataStoragePayloadMarkerLength
+  && a.dataStoragePayloadMarkerSection==b.dataStoragePayloadMarkerSection
+  && a.hasDataStorageBinaryData()==b.hasDataStorageBinaryData() && a.haveExtrusion==b.haveExtrusion
+  && a.dwgReactorCount()==b.dwgReactorCount() && a.dwgXDictionaryFlag()==b.dwgXDictionaryFlag()
+  && a.hasDwgCommonLinkTail()==b.hasDwgCommonLinkTail() && a.dwgLayerHandle()==b.dwgLayerHandle()
+  && a.dwgLayerHandle64()==b.dwgLayerHandle64() && a.dwgLayerHandleRole()==b.dwgLayerHandleRole()
+  && a.dwgLinetypeHandle()==b.dwgLinetypeHandle() && a.hasDwgAcDbColorHandle()==b.hasDwgAcDbColorHandle()
+  && a.dwgAcDbColorHandle()==b.dwgAcDbColorHandle() && coord(a.basePoint,b.basePoint)
+  && coord(a.secPoint,b.secPoint) && coord(a.extPoint,b.extPoint)
+  && a.thickness==b.thickness && a.xAxisAngle==b.xAxisAngle && a.height==b.height
+  && a.text==b.text && a.angle==b.angle && a.widthscale==b.widthscale && a.oblique==b.oblique
+  && a.style==b.style && a.textgen==b.textgen && a.alignH==b.alignH && a.alignV==b.alignV
+  && handle(a.styleH,b.styleH) && a.appData.empty() && b.appData.empty()
+  && a.extData.empty() && b.extData.empty() && a.reactorHandles.empty() && b.reactorHandles.empty()
+  && a.pendingAppIdResolutions.empty() && b.pendingAppIdResolutions.empty()
+  && a.pendingLayerRefResolutions.empty() && b.pendingLayerRefResolutions.empty();
+}
+class ScaleTextReader final : public LC3CompatCheck {
+public:
+ void addText(const DRW_Text& value) override {
+  ++count;scale=value.ltypeScale;visible=value.visible;
+  geometry=value.text=="HIDDEN" && value.basePoint.x==1. && value.basePoint.y==2.
+   && value.basePoint.z==0. && value.height==2.5;
+ }
+ unsigned count=0;double scale=0.;bool visible=false,geometry=false;
+};
+bool r12TextLinetypeScaleControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf",source=directory/"source.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return f && std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](double scale) {dxfRW reader(output.string().c_str());ScaleTextReader sink;return reader.read(&sink,false) && sink.count==1u && sink.visible && sink.geometry && sink.scale==scale;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+  "0\nSECTION\n2\nENTITIES\n0\nTEXT\n100\nAcDbEntity\n8\n0\n48\n2.5\n100\nAcDbText\n10\n1\n20\n2\n30\n0\n40\n2.5\n1\nHIDDEN\n50\n0\n7\nSTANDARD\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+ for(bool binary:{false,true}) for(bool lossless:{false,true}) {
+  const std::string prefix=std::string(binary?"binary-":"ascii-")+(lossless?"lossless-":"compatible-");
+  for(unsigned route=0;route<4u;++route) {
+   dxfRW writer(output.string().c_str());
+   if(lossless)writer.setDxfTextWritePolicy(DRW::DxfTextWritePolicy::RequireLossless);
+   VisibilityTextAuthor author(writer,route);auto* text=author.selected();
+   text->ltypeScale=2.5;author.written=false;const DRW_Text original=*text;
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved()
+      || !sameScaleTextCallerState(*text,original)) return false;
+   text->ltypeScale=1.;author.written=false;
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.))return false;
+   if(!copy(prefix+"direct"+std::to_string(route)+"-r12-corrected.dxf"))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015}) {
+    text->ltypeScale=2.5;author.written=false;
+    if(!writer.write(&author,version,binary) || !author.written || !check(2.5))return false;
+    if(!copy(prefix+"direct"+std::to_string(route)+(version==DRW::AC1014?"-r14.dxf":"-r2000.dxf")))return false;
+   }
+   if(route==0u) {
+    text->eType=DRW::LINE;text->ltypeScale=1.;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return false;
+    text->eType=DRW::TEXT;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.))return false;
+    // Preserve the separate pre-existing invisibility refusal and retry.
+    text->visible=false;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return false;
+    text->visible=true;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.))return false;
+   }
+   if(route==3u) {
+    // Further-derived TEXT is rejected through LINE/POINT, even at scale 1.
+    text->ltypeScale=1.;author.route=4u;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved())return false;
+    author.route=3u;author.written=false;
+    if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(1.))return false;
+   }
+  }
+  for(bool strict:{false,true}) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* text=dynamic_cast<DRW_Text*>(data.mBlock->ent.front());
+   if(!text || text->eType!=DRW::TEXT || !text->visible || text->ltypeScale!=2.5)return false;
+   const auto textPolicy=lossless?DRW::DxfTextWritePolicy::RequireLossless:DRW::DxfTextWritePolicy::Compatible;
+   const auto sourcePolicy=strict?dx_dxfSourceTextPolicy::RequireValidSource:dx_dxfSourceTextPolicy::Compatible;
+   const auto proxyPolicy=strict?dx_dxfProxyGraphicsPolicy::FailIfNotPreserved:dx_dxfProxyGraphicsPolicy::Compatible;
+   const auto completeness=strict?dx_dwgReadCompletenessPolicy::RequireComplete:dx_dwgReadCompletenessPolicy::Legacy;
+   const auto write=[&](DRW::Version version) {return adapter.fileExport(output.string(),version,binary,&data,false,strict,sourcePolicy,textPolicy,proxyPolicy,completeness);};
+   const DRW_Text original=*text;
+   if(!seed() || write(DRW::AC1009) || !preserved() || !sameScaleTextCallerState(*text,original))return false;
+   text->ltypeScale=1.;if(!write(DRW::AC1009) || !check(1.))return false;
+   const std::string adapterPrefix=prefix+(strict?"adapter-strict-":"adapter-compatible-");
+   if(!copy(adapterPrefix+"r12-corrected.dxf"))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015}) {
+    text->ltypeScale=2.5;if(!write(version) || !check(2.5))return false;
+    if(!copy(adapterPrefix+(version==DRW::AC1014?"r14.dxf":"r2000.dxf")))return false;
+   }
+  }
+ }
+ return true;
+}
+}
+
+namespace {
 class CustomColorPoint final : public DRW_Point {};
 class ColorPointAuthor final : public LC3CompatCheck {
 public:
@@ -2854,6 +2969,70 @@ bool r12PolylineLossControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class PrimitiveNameAuthor final : public LC3CompatCheck {
+public:
+ PrimitiveNameAuthor(dxfRW& w,unsigned k):writer(w),kind(k) {
+  for(DRW_Point* p:{&point,static_cast<DRW_Point*>(&circle),static_cast<DRW_Point*>(&arc)})
+   {p->basePoint={1.,2.,3.};p->color=3;p->color24=-1;}
+  circle.radious=4.;arc.radious=4.;arc.staangle=0.25;arc.endangle=1.25;
+ }
+ DRW_Point& selected(){return kind==0u?point:kind==1u?static_cast<DRW_Point&>(circle):static_cast<DRW_Point&>(arc);}
+ void writeEntities() override {written=kind==0u?writer.writePoint(&point):kind==1u?writer.writeCircle(&circle):writer.writeArc(&arc);}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& writer;unsigned kind;bool written=false;DRW_Point point;DRW_Circle circle;DRW_Arc arc;
+};
+class PrimitiveNameReader final : public LC3CompatCheck {
+public:
+ void addPoint(const DRW_Point& p) override {capture(p,0u);}
+ void addCircle(const DRW_Circle& p) override {capture(p,1u);geometry=geometry && p.radious==4.;}
+ void addArc(const DRW_Arc& p) override {capture(p,2u);geometry=geometry && p.radious==4.
+  && std::fabs(p.staangle-0.25)<1e-10 && std::fabs(p.endangle-1.25)<1e-10;}
+ void capture(const DRW_Point& p,unsigned k){++count;kind=k;name=p.colorName;
+  geometry=p.color==3 && p.color24==-1 && p.basePoint.x==1. && p.basePoint.y==2. && p.basePoint.z==3.;}
+ unsigned count=0,kind=3;bool geometry=false;std::string name;
+};
+bool oldPrimitiveColorNameControls(const std::filesystem::path& directory) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;~Cleanup(){std::error_code e;std::filesystem::remove_all(root,e);}} cleanup{directory};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](unsigned kind,const std::string& name) {dxfRW reader(output.string().c_str());PrimitiveNameReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.kind==kind && sink.geometry && sink.name==name;};
+ for(bool binary:{false,true}) for(unsigned kind=0;kind<3u;++kind) {
+  dxfRW writer(output.string().c_str());PrimitiveNameAuthor author(writer,kind);
+  for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+   auto& p=author.selected();p.colorName="Palette$Blue";author.written=false;
+   const auto oldType=p.eType;const auto oldHandle=p.handle;const auto oldLayer=p.layer;const auto oldLineType=p.lineType;
+   if(!seed() || writer.write(&author,version,binary) || author.written || !preserved()
+      || p.eType!=oldType || p.handle!=oldHandle || p.layer!=oldLayer || p.lineType!=oldLineType
+      || p.colorName!="Palette$Blue" || p.color!=3 || p.color24!=-1
+      || p.basePoint.x!=1. || p.basePoint.y!=2. || p.basePoint.z!=3.
+      || author.circle.radious!=4. || author.arc.radious!=4.
+      || author.arc.staangle!=0.25 || author.arc.endangle!=1.25)return false;
+   p.colorName.clear();author.written=false;
+   if(!writer.write(&author,version,binary) || !author.written || !check(kind,""))return false;
+  }
+  author.selected().colorName="Palette$Blue";author.written=false;
+  if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(kind,"Palette$Blue"))return false;
+  if(kind==1u) {
+   // Preserve R12 diagnostic precedence when both scale and color name would be lost.
+   author.circle.ltypeScale=2.5;author.circle.colorName="Palette$Blue";author.written=false;
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved()
+      || writer.leftOut().count("CIRCLE (linetype scale or visibility is not preserved by this DXF writer)")!=1u
+      || writer.leftOut().count("CIRCLE (color name is not preserved by this DXF writer)")!=0u)return false;
+   author.circle.ltypeScale=1.;author.written=false;
+   if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved()
+      || writer.leftOut().count("CIRCLE (color name is not preserved by this DXF writer)")!=1u)return false;
+   author.circle.colorName.clear();author.written=false;
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(kind,""))return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
  if(argc==3 && std::string(argv[1])=="--keep-r12-polyline-loss") return r12PolylineLossControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-r12-circle-loss") return r12CircleLossControls(argv[2],true)?0:1;
@@ -2868,6 +3047,11 @@ int main(int argc,char** argv){
  if(argc==3 && std::string(argv[1])=="--keep-old-point-truecolor") {
   const bool passed=oldPointTrueColorControls(argv[2],true);
   std::cout << "POINT truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
+ if(argc==3 && std::string(argv[1])=="--keep-r12-text-scale") {
+  const bool passed=r12TextLinetypeScaleControls(argv[2],true);
+  std::cout << "R12 TEXT linetype-scale refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
   return passed?0:1;
  }
  if(argc==3 && std::string(argv[1])=="--keep-r12-text-visibility") {
@@ -2963,8 +3147,10 @@ int main(int argc,char** argv){
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
  if (!oldLineTrueColorControls(dimensionFile.string()+"-line-truecolor",false)) { std::cerr << "LINE truecolor controls failed\n"; return 27; }
  if (!oldLineColorNameControls(dimensionFile.string()+"-line-color-name")) { std::cerr << "LINE color-name controls failed\n"; return 29; }
+ if (!oldPrimitiveColorNameControls(dimensionFile.string()+"-primitive-color-name")) { std::cerr << "POINT/CIRCLE/ARC color-name controls failed\n"; return 30; }
  if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
+ if (!r12TextLinetypeScaleControls(dimensionFile.string()+"-r12-text-scale",false)) { std::cerr << "R12 TEXT linetype-scale controls failed\n"; return 29; }
  if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }
  if (!oldArcTrueColorControls(dimensionFile.string()+"-arc-truecolor",false)) { std::cerr << "ARC truecolor controls failed\n"; return 23; }
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
