@@ -16900,6 +16900,8 @@ bool dxfRW::writeText(DRW_Text *ent) {
     // The R12 output profile also omits the common entity linetype scale.
     if (version == DRW::AC1009 && ent->ltypeScale != 1.0)
         return rejectDxfWriteWithReason("TEXT", "linetype scale is not preserved by this DXF writer");
+    if (version < DRW::AC1018 && !ent->colorName.empty())
+        return rejectDxfWriteWithReason("TEXT", "color name is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))

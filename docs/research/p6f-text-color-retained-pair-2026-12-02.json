@@ -1,0 +1,104 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "status": "RETAINED_GENERATED_PAIR_BOUND_TO_CURRENT_SNAPSHOT_REVALIDATION",
+  "verifierSha256": "4bc9385411c22f2e2ff6cfa6beb71f250a4b4fbdc577a4b3a3dd0d833ea15b67",
+  "rebindReceipt": "/private/tmp/text-color-p6f-fixed-rebind.json",
+  "rebindReceiptSha256": "29868e6a8552788f2a896d55eb6ea39d83672a4994311b9cdba4acca05925055",
+  "pairReceipt": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/receipt.json",
+  "pairReceiptSha256": "9c73ab37c5fd5e50056453ad495ee40eee4b32a68b785bc6441f51e05dfe603e",
+  "pairDirectory": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8",
+  "fileCount": 23,
+  "fileManifestSha256": "d17686d6b02491375d7d851f6195fce6bde278b5b37fa5b7629522f5f882824d",
+  "files": {
+    "destination-ac1012.dwg": "12369f2e781f3162b9b4caaf6f78834592bb20085824aa4a4e64094f1809d3d3",
+    "destination-ac1012.json": "bea5ffc0f110d198cea656acab2b5d9bb8e30c9c206871778963a3481c3f7a1d",
+    "destination-candidate-explicit-partial-ascii.dxf": "4e04feab27712d256a8a681a565549da7f95f7ae9838abcd643a484bd68ccf30",
+    "destination-candidate-explicit-partial-binary.dxf": "53b0b8feaa02e55fb5e70a2c74b880370d40e58711c633c540ddc93b44b1ab6b",
+    "destination-candidate-strict-ascii.dxf": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+    "destination-candidate-strict-binary.dxf": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+    "destination-dwgadd-ac1012.dwg": "cda5c5f40bfc4a1db6867a9a9e9d56827556b715d4764f116196b506a9e5a9de",
+    "destination-header-bound.json": "c763d7365f8cd6d8bff90b5c73c82a305f0a889273da2d2a57e95b2c83da7da2",
+    "destination-header-readback.json": "bea5ffc0f110d198cea656acab2b5d9bb8e30c9c206871778963a3481c3f7a1d",
+    "destination-preheader.json": "c3772e0039d643ab329e7dc43b814c0a1d06fccd67f5e4a1fd1938263e4d332b",
+    "destination.dwgadd": "a9dda52deb3cd1727889a79868be40c9df565d058e4697ee4761ced43a669edf",
+    "receipt.json": "9c73ab37c5fd5e50056453ad495ee40eee4b32a68b785bc6441f51e05dfe603e",
+    "source-ac1012.dwg": "32c82c8bbfb350e88e9557abd8b44f107295f47d14edafa02ac5c7be1fbe0b12",
+    "source-ac1012.json": "9e93ed6dc1455aef43c07bcfa61f3d29246d3c8ec07f9ef20e85eafcf6f0e7fc",
+    "source-candidate-explicit-partial-ascii.dxf": "ffb579b1abb4a9f207a3838cc94a06025246f3f63514617c948e1beb7aaad635",
+    "source-candidate-explicit-partial-binary.dxf": "b4f49e64cdbbfb26c0f61bc5d3fc276468e81e003b1d0065d3026b9994c0b4bd",
+    "source-candidate-strict-ascii.dxf": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+    "source-candidate-strict-binary.dxf": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+    "source-dwgadd-ac1012.dwg": "bdd08b02ad4f6e23348af64732dfc10075d94c959e48b09c1160fe32836bf25f",
+    "source-header-bound.json": "9713fd3acc15d625067a855acbcd33f2d868dfeed70de536294aedb8ea8cf7c7",
+    "source-header-readback.json": "9e93ed6dc1455aef43c07bcfa61f3d29246d3c8ec07f9ef20e85eafcf6f0e7fc",
+    "source-preheader.json": "c12e8b1f4d39748fd4cda35b73dd427ce31a235d2c80c66aa012be0000042fd6",
+    "source.dwgadd": "c1a2af3f67ad2d65451c9cb7d88cf9f2eeed6b253538fe95971d0d926d29633c"
+  },
+  "selected": {
+    "source": {
+      "source": {
+        "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/source-ac1012.dwg",
+        "sha256": "32c82c8bbfb350e88e9557abd8b44f107295f47d14edafa02ac5c7be1fbe0b12"
+      },
+      "strict": {
+        "ascii": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/source-candidate-strict-ascii.dxf",
+          "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+          "sentinelPreserved": true
+        },
+        "binary": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/source-candidate-strict-binary.dxf",
+          "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+          "sentinelPreserved": true
+        }
+      },
+      "partial": {
+        "ascii": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/source-candidate-explicit-partial-ascii.dxf",
+          "sha256": "ffb579b1abb4a9f207a3838cc94a06025246f3f63514617c948e1beb7aaad635",
+          "independentDxfAuditRecorded": true
+        },
+        "binary": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/source-candidate-explicit-partial-binary.dxf",
+          "sha256": "b4f49e64cdbbfb26c0f61bc5d3fc276468e81e003b1d0065d3026b9994c0b4bd",
+          "independentDxfAuditRecorded": true
+        }
+      }
+    },
+    "destination": {
+      "source": {
+        "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/destination-ac1012.dwg",
+        "sha256": "12369f2e781f3162b9b4caaf6f78834592bb20085824aa4a4e64094f1809d3d3"
+      },
+      "strict": {
+        "ascii": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/destination-candidate-strict-ascii.dxf",
+          "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+          "sentinelPreserved": true
+        },
+        "binary": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/destination-candidate-strict-binary.dxf",
+          "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+          "sentinelPreserved": true
+        }
+      },
+      "partial": {
+        "ascii": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/destination-candidate-explicit-partial-ascii.dxf",
+          "sha256": "4e04feab27712d256a8a681a565549da7f95f7ae9838abcd643a484bd68ccf30",
+          "independentDxfAuditRecorded": true
+        },
+        "binary": {
+          "path": "/private/tmp/text-color-p6f-retained-b08n9d1f/pair/ac1012-dictionary-merge-qzgsrbw8/destination-candidate-explicit-partial-binary.dxf",
+          "sha256": "53b0b8feaa02e55fb5e70a2c74b880370d40e58711c633c540ddc93b44b1ab6b",
+          "independentDxfAuditRecorded": true
+        }
+      }
+    }
+  },
+  "limits": [
+    "The pair is generated, not native clone or organic producer evidence.",
+    "The 172-case partial selector reopens admitted output with the same codec; AC1027 partial refusal and parent native gates remain open.",
+    "Pair files remain local scratch artifacts; no DWG/DXF fixture is added to the repository."
+  ]
+}

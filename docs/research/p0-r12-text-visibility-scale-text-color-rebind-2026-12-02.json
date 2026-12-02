@@ -1,0 +1,46 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "status": "R12_TEXT_VISIBILITY_AND_SCALE_FROZEN_SNAPSHOT_REVALIDATION_PENDING_COMMIT_BINDING",
+  "slices": [
+    "C0.4.r12-text-invisibility-refusal",
+    "C0.4.s05.r12-text-linetype-scale"
+  ],
+  "baseCommit": "cd35c5f26",
+  "priorVisibilityReceipt": "docs/research/p0-c04-r12-text-invisibility-refusal-2026-12-02.json",
+  "sourceSha256": "821f98e004cd1ceb0ee58a83e060e3b5b75ff8fe7678a1dc59f1dbf7eac46f01",
+  "testSha256": "edd67b9d2b2470f2a4577dd466ee70e7baddca1c99a267020d3caccc97894c9a",
+  "productionManifestSha256": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+  "sourceTestManifestSha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+  "visibility": "Retained direct exact TEXT, base LINE/POINT, direct caller-derived and adapter controls refuse invisible AC1009 in ASCII/Binary with existing destination preserved and corrected same-writer/adapter retry; positive modern hidden/visible outputs retained. The focused retained selector and registered routine CTest passed.",
+  "independentVisibility": "50/50 selected corrected AC1009 and AC1014/AC1015 hidden/visible outputs pass physical HEADER and TEXT group-60 checks plus ezdxf 1.4.5 string, insertion, height and visibility readback. The peer normalizes AC1014 to AC1015 in memory.",
+  "visibilityReadbackReceipt": "docs/research/p0-r12-text-visibility-peer-text-color-2026-12-02.json",
+  "visibilityReadbackReceiptSha256": "d436901ca8b04a044a7b0c79de56c78df80a0a876c7a3a7bb2434841733baed0",
+  "scale": "The previously completed direct/adapter R12 scale selector and independent peer reran successfully; peer verified 72 outputs including physical group 48, R12 corrected scale and modern 2.5 scale, both encodings and policies.",
+  "combinedLossPriority": "The registered new color-name controls exercise AC1009 TEXT with nonempty name, visible=false and scale=2.5: writer reports visibility first; after setting visible=true reports scale; after restoring scale=1 reports color name; clearing color name then succeeds on the same writer. Selected paths use both encodings and both text policies.",
+  "commands": [
+    "ctest --test-dir /private/tmp/text-color-impl-build -R ^libdxfrw_dwg_entity_table_ref_diagnostic$ --output-on-failure",
+    "/private/tmp/text-color-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r12-text-visibility /private/tmp/text-color-r12-visibility",
+    "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/text_color_rebind/verify_r12_text_visibility.py /private/tmp/text-color-r12-visibility --output /private/tmp/text-color-r12-visibility-peer.json",
+    "/private/tmp/text-color-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r12-text-scale /private/tmp/text-rebind-r12-text",
+    "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/verify_r12_text_ltype_scale_controls.py /private/tmp/text-rebind-r12-text"
+  ],
+  "evidenceSha256": {
+    "/private/tmp/text-color-r12-visibility.log": "10c91fbc9d987cea1638b6936034b8d7a4ffc18d0eb7d8c0973efc9bd779bc08",
+    "/private/tmp/text-color-r12-visibility-peer.log": "a8f6673526ade378cde0756b189a1c13cbfdd6e5e45f96a4228efef0da948d92",
+    "/private/tmp/text-color-r12-visibility-peer.json": "d436901ca8b04a044a7b0c79de56c78df80a0a876c7a3a7bb2434841733baed0",
+    "/private/tmp/text-rebind-r12-text.log": "4fafd4e1ed689a90b20bdd04ea7782b2bf97e6d4e457adce3f3042e6f2757aa8",
+    "/private/tmp/text-rebind-r12-text-peer.log": "a763d3b08817d248f006180916379d627e59f55e64f4a14cca49ca242d8ca5e8",
+    "/private/tmp/text-color-impl-ctest.log": "533c0d7fc48bcbcabc6f06fa2aa51e6db3c8d39f0d1b1eee066eb2fb61006ec0",
+    "/private/tmp/text-color-impl-focused.log": "a3b8224a0122e877bdcf31f14acb6961f98b06ab86d9def872f750000e0c4df8",
+    "/private/tmp/text-color-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests": "6a8c76c8a41aeaba2e07491f9a576da56bbf2793e9221c35669a4a26e006c9a5",
+    "/private/tmp/text-color-impl-build/libdxfrw.3.0.0.dylib": "2f2b530eb820749a3850e300901b6d8fcf00af96dc0574581da59f49e20f1c6d",
+    "/private/tmp/text-color-270-manifest.txt": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+    "/private/tmp/text-color-791-manifest.txt": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+    "/private/tmp/text-color-evidence-package/tools/research/text_color_rebind/verify_r12_text_visibility.py": "795acf0a878cdbe35974bd445be0aafdad5a1573bda54a6d4bfbac94cddee356"
+  },
+  "limits": [
+    "Selected locally generated ordinary TEXT only; no native producer, rendering, ABI or universal R12 representability claim.",
+    "Shared build cache was later changed; executable/library hashes bind the executed controls, but no historical compiler flags are inferred.",
+    "Clean final commit archive must match both frozen source/test manifests before source-bound reuse."
+  ]
+}

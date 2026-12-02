@@ -1,0 +1,583 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "slice": "P5-B.1.s01",
+  "status": "SELECTED_AC1021_FIELD_IDENTITY_OWNER_INVENTORY",
+  "supportClaimEffect": "none",
+  "codecCommit": "cd35c5f265c14e30a6e9a811ae997b277171affb",
+  "buildSourceCommit": "cd35c5f265c14e30a6e9a811ae997b277171affb + pinned uncommitted source/test changes",
+  "sourceTestInputManifestSha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+  "buildProvenance": "Source-bound shared Release build /private/tmp/text-color-identity-fixed-build configured from the pinned candidate checkout; full 791-input manifest, exact two dirty paths, source/test SHA-256 and artifact identities verified.",
+  "sourceSha256": "7d5507da05fb70ba55875d99e676524ca2caa0ed7a5582ad130c3c06e8d925f1",
+  "sourceProfile": "AutoCAD 2007 AppInfo 17.0.48.0; AC1021 metric blocks and tables, source attribution from prior receipt",
+  "peer": "LibreDWG dwgread 0.14 minJSON; evaluator labels are peer observations, not independently established semantic values",
+  "owners": {
+    "src/intern/dwgreader.cpp": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce",
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_objects.h": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41",
+    "src/intern/dwgbuffer.cpp": "ab0a63478d8b67c9f84e3f8125b65091d2203b779f93106550145d51ce6ad41a",
+    "src/libdxfrw.cpp": "821f98e004cd1ceb0ee58a83e060e3b5b75ff8fe7678a1dc59f1dbf7eac46f01",
+    "dwg2dxf/dx_iface.cpp": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a",
+    "dwg2dxf/dx_iface.h": "ede1593ccad29560d6b935846c4d8a2055fe29f226cfa1bf256f8c7fbcf82b6e"
+  },
+  "ownerRoles": {
+    "src/intern/dwgreader.cpp": "custom-class FIELD/FIELDLIST dispatch, publication and typed/raw fallback",
+    "src/drw_objects.cpp": "DRW_Field and DRW_FieldList DWG parsing, bounded body/string streams and handle tails",
+    "src/intern/dwgbuffer.cpp": "DWG bit/string-buffer framing",
+    "src/libdxfrw.cpp": "DXF processField/processFieldList and writeField/writeFieldList",
+    "dwg2dxf/dx_iface.cpp": "adapter field retention and strict output preflight",
+    "dwg2dxf/dx_iface.h": "output phase and table-content profile gate"
+  },
+  "result": {
+    "fieldCount": 162,
+    "fieldListHandle": "0xDBD3",
+    "fieldListOwner": "0xC",
+    "orderedUniqueMembers": 162,
+    "orderedFieldList": [
+      "0x151CF",
+      "0x151D0",
+      "0x151D4",
+      "0x151D5",
+      "0x151D9",
+      "0x151DA",
+      "0x15BFA",
+      "0x15BFB",
+      "0x15BFF",
+      "0x15C00",
+      "0x15C04",
+      "0x15C05",
+      "0x15C14",
+      "0x15C15",
+      "0x15C19",
+      "0x15C1A",
+      "0x15C1E",
+      "0x15C1F",
+      "0x1791D",
+      "0x1791E",
+      "0x17B01",
+      "0x17B02",
+      "0x17B05",
+      "0x17B06",
+      "0x17CBD",
+      "0x17CBE",
+      "0x17CC0",
+      "0x17CC1",
+      "0x17D1D",
+      "0x17D1E",
+      "0x17D2C",
+      "0x17D2D",
+      "0x17D56",
+      "0x17D57",
+      "0x17D6B",
+      "0x17D6C",
+      "0x17D89",
+      "0x17D8A",
+      "0x17D98",
+      "0x17D99",
+      "0x17DAD",
+      "0x17DAE",
+      "0x18253",
+      "0x18254",
+      "0x182E6",
+      "0x182E7",
+      "0x182E9",
+      "0x182EA",
+      "0x18303",
+      "0x18304",
+      "0x1830A",
+      "0x1830B",
+      "0x18324",
+      "0x18325",
+      "0x1938E",
+      "0x1938F",
+      "0x36768",
+      "0x36769",
+      "0x36C17",
+      "0x36C18",
+      "0x36C19",
+      "0x36C1A",
+      "0x36C1B",
+      "0x36C1C",
+      "0x36C1D",
+      "0x36C1E",
+      "0x36C1F",
+      "0x36C20",
+      "0x36F10",
+      "0x36F11",
+      "0x39AF9",
+      "0x39AFA",
+      "0x39F13",
+      "0x39F14",
+      "0x39F2C",
+      "0x39F2D",
+      "0x39F45",
+      "0x39F46",
+      "0x39F5E",
+      "0x39F5F",
+      "0x39FB8",
+      "0x39FB9",
+      "0x39FCB",
+      "0x39FCC",
+      "0x39FE4",
+      "0x39FE5",
+      "0x39FFD",
+      "0x39FFE",
+      "0x3A039",
+      "0x3A03A",
+      "0x3A055",
+      "0x3A056",
+      "0x3A368",
+      "0x3A369",
+      "0x3A381",
+      "0x3A382",
+      "0x3A39A",
+      "0x3A39B",
+      "0x3A3B3",
+      "0x3A3B4",
+      "0x3A3CC",
+      "0x3A3CD",
+      "0x3A3E5",
+      "0x3A3E6",
+      "0x3A3FE",
+      "0x3A3FF",
+      "0x3A417",
+      "0x3A418",
+      "0x3A430",
+      "0x3A431",
+      "0x3A449",
+      "0x3A44A",
+      "0x3A462",
+      "0x3A463",
+      "0x3A5BD",
+      "0x3A5BE",
+      "0x3AABC",
+      "0x3AABD",
+      "0x3AAEF",
+      "0x3AAF0",
+      "0x3AB14",
+      "0x3AB15",
+      "0x3AB30",
+      "0x3AB31",
+      "0x3AB4C",
+      "0x3AB4D",
+      "0x3AB71",
+      "0x3AB72",
+      "0x3AB8D",
+      "0x3AB8E",
+      "0x3ABDF",
+      "0x3ABE0",
+      "0x3AC16",
+      "0x3AC17",
+      "0x3AC32",
+      "0x3AC33",
+      "0x3AC9F",
+      "0x3ACA0",
+      "0x3ACBB",
+      "0x3ACBC",
+      "0x3AD16",
+      "0x3AD17",
+      "0x3AD3B",
+      "0x3AD3C",
+      "0x3AD57",
+      "0x3AD58",
+      "0x3BBBD",
+      "0x3BBBE",
+      "0x3C0D0",
+      "0x3C0D1",
+      "0x3C0D2",
+      "0x3C0D3",
+      "0x3C0D4",
+      "0x3C0D5",
+      "0x3C0D6",
+      "0x3C0D7",
+      "0x3C0D8",
+      "0x3C0D9",
+      "0x3C0DA",
+      "0x3C0DB",
+      "0x3C73F",
+      "0x3C740"
+    ],
+    "typedAndRaw": 96,
+    "rawOnly": 66,
+    "rawEvaluatorCounts": {
+      "AcSm": 9,
+      "AcObjProp": 19,
+      "AcObjProp.16.2": 38
+    },
+    "fieldOwnerAgreementCount": 162,
+    "fieldOwnerEvidence": "Every local publication has validated common-link evidence and the same parent handle as the separate LibreDWG decoder; this is not an independent physical-token proof.",
+    "rawOnlyIdentities": [
+      {
+        "handle": "0x151D0",
+        "ownerHandle": "0x151CF",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x151D5",
+        "ownerHandle": "0x151D4",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x151DA",
+        "ownerHandle": "0x151D9",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15BFB",
+        "ownerHandle": "0x15BFA",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15C00",
+        "ownerHandle": "0x15BFF",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15C05",
+        "ownerHandle": "0x15C04",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15C15",
+        "ownerHandle": "0x15C14",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15C1A",
+        "ownerHandle": "0x15C19",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x15C1F",
+        "ownerHandle": "0x15C1E",
+        "peerEvaluator": "AcSm"
+      },
+      {
+        "handle": "0x1791E",
+        "ownerHandle": "0x1791D",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17B02",
+        "ownerHandle": "0x17B01",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17B06",
+        "ownerHandle": "0x17B05",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17CBE",
+        "ownerHandle": "0x17CBD",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17CC1",
+        "ownerHandle": "0x17CC0",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D1E",
+        "ownerHandle": "0x17D1D",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D2D",
+        "ownerHandle": "0x17D2C",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D57",
+        "ownerHandle": "0x17D56",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D6C",
+        "ownerHandle": "0x17D6B",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D8A",
+        "ownerHandle": "0x17D89",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17D99",
+        "ownerHandle": "0x17D98",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x17DAE",
+        "ownerHandle": "0x17DAD",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x18254",
+        "ownerHandle": "0x18253",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x182E7",
+        "ownerHandle": "0x182E6",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x182EA",
+        "ownerHandle": "0x182E9",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x18304",
+        "ownerHandle": "0x18303",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x1830B",
+        "ownerHandle": "0x1830A",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x18325",
+        "ownerHandle": "0x18324",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x1938F",
+        "ownerHandle": "0x1938E",
+        "peerEvaluator": "AcObjProp"
+      },
+      {
+        "handle": "0x39AFA",
+        "ownerHandle": "0x39AF9",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39F14",
+        "ownerHandle": "0x39F13",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39F2D",
+        "ownerHandle": "0x39F2C",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39F46",
+        "ownerHandle": "0x39F45",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39F5F",
+        "ownerHandle": "0x39F5E",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39FB9",
+        "ownerHandle": "0x39FB8",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39FCC",
+        "ownerHandle": "0x39FCB",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39FE5",
+        "ownerHandle": "0x39FE4",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x39FFE",
+        "ownerHandle": "0x39FFD",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A03A",
+        "ownerHandle": "0x3A039",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A056",
+        "ownerHandle": "0x3A055",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A369",
+        "ownerHandle": "0x3A368",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A382",
+        "ownerHandle": "0x3A381",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A39B",
+        "ownerHandle": "0x3A39A",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A3B4",
+        "ownerHandle": "0x3A3B3",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A3CD",
+        "ownerHandle": "0x3A3CC",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A3E6",
+        "ownerHandle": "0x3A3E5",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A3FF",
+        "ownerHandle": "0x3A3FE",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A418",
+        "ownerHandle": "0x3A417",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A431",
+        "ownerHandle": "0x3A430",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A44A",
+        "ownerHandle": "0x3A449",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A463",
+        "ownerHandle": "0x3A462",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3A5BE",
+        "ownerHandle": "0x3A5BD",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AABD",
+        "ownerHandle": "0x3AABC",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AAF0",
+        "ownerHandle": "0x3AAEF",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AB15",
+        "ownerHandle": "0x3AB14",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AB31",
+        "ownerHandle": "0x3AB30",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AB4D",
+        "ownerHandle": "0x3AB4C",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AB72",
+        "ownerHandle": "0x3AB71",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AB8E",
+        "ownerHandle": "0x3AB8D",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3ABE0",
+        "ownerHandle": "0x3ABDF",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AC17",
+        "ownerHandle": "0x3AC16",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AC33",
+        "ownerHandle": "0x3AC32",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3ACA0",
+        "ownerHandle": "0x3AC9F",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3ACBC",
+        "ownerHandle": "0x3ACBB",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AD17",
+        "ownerHandle": "0x3AD16",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AD3C",
+        "ownerHandle": "0x3AD3B",
+        "peerEvaluator": "AcObjProp.16.2"
+      },
+      {
+        "handle": "0x3AD58",
+        "ownerHandle": "0x3AD57",
+        "peerEvaluator": "AcObjProp.16.2"
+      }
+    ],
+    "strictCliExit": 1,
+    "strictCliDiagnostic": "FIELD/FIELDLIST carriers have no qualified DXF serializer",
+    "existingDestinationPreserved": true
+  },
+  "artifacts": {
+    "/private/tmp/text-color-identity-fixed-build/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_iface.cpp.o": "ae425092ceb9bce7e2dfc98d1d25e1d48fba7b17059fdbe27b5f34b489eca7eb",
+    "/private/tmp/text-color-identity-fixed-build/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_batch_output_names.cpp.o": "071aa5b2bc37c740f31ae1c58b3d3054148c998510a414e330c57572ba2a0869",
+    "/private/tmp/text-color-identity-fixed-build/libdxfrw.3.0.0.dylib": "2f2b530eb820749a3850e300901b6d8fcf00af96dc0574581da59f49e20f1c6d",
+    "/private/tmp/text-color-identity-fixed-build/dwg2dxf/dwg2dxf": "3760a3a4af856d11f907049d4fc48e7cd7d188735307c54f0288777a253090fa",
+    "/opt/homebrew/bin/dwgread": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff"
+  },
+  "priorReceipts": [
+    "docs/research/p5-ac1021-field-cross-source-carrier-inventory-2026-11-17.json",
+    "docs/research/p5-ac1021-field-oda-edited-dxf-producer-2026-11-28.json",
+    "docs/research/p5-ac1021-metric-field-physical-peer-spans-2026-11-27.json"
+  ],
+  "priorReceiptSha256": {
+    "docs/research/p5-ac1021-field-cross-source-carrier-inventory-2026-11-17.json": "c0080b413adc92b4a00d688881195009cf2b8d20b922b3211172cb9e28b67e8b",
+    "docs/research/p5-ac1021-field-oda-edited-dxf-producer-2026-11-28.json": "c564c9cf8e24c702f4f628d25479026ba2343473e13c41b7403f14ceaea5eb41",
+    "docs/research/p5-ac1021-metric-field-physical-peer-spans-2026-11-27.json": "b231aafe44ca7d7fa2475427f4cec244575300685389ffd7e6e04122d10aef93"
+  },
+  "priorReceiptsNote": "These historical receipts supply source attribution, edited-source observations and selected frame spans; this verifier does not rerun those producer and physical-span analyses.",
+  "probeSha256": "fe73892cd2b10e4907cfff6cc6dfdb701c4302d7a0ca99db97ad48ce6e9042b8",
+  "verifierSha256": "658efaa1ff6e22c425e14ab928d62e4fc8ef1f198153b3ebf78db466e6e483df",
+  "limits": [
+    "The forwarding dx_iface subclass observes FIELD publication and calls the base handler; its dynamic type is not the ordinary CLI type, so this census is not a same-instance output proof.",
+    "LibreDWG independently supplies FIELD identities, ordered FIELDLIST membership and evaluator labels; unsupported values and body/string distinctions remain unresolved.",
+    "Original producer file stays external; no sample or derived drawing is committed. Existing source attribution and historical ODA edited-source receipts are retained.",
+    "The source-sensitive inventory must be rerun or reopened after any relevant production, test or build input changes; this selected profile does not close the producer discriminator, string spans, graph/output or native gates."
+  ],
+  "peerNegativeControls": "Copied peer FIELD owner, FIELDLIST order and FIELDLIST duplicate mutations each rejected by the comparison; unchanged decoded inputs passed again. No physical DWG was modified or reimported.",
+  "fixedBuild": {
+    "configuration": "shared ON, Release, -O3 -DNDEBUG",
+    "cacheSha256": "9ae4f4ea4f46e9f262eeb94682f9a0a38e80366fa29b0a7df8abe70a2886c806",
+    "configureLogSha256": "f9199b5015bd552013c4886a6fdabbf9351813c34ebaaca463df81ad7199c8a8",
+    "buildLogSha256": "54f7aea6a968558de7976a9428cba2028b4e084284530ebc768123caec827dd0"
+  },
+  "runtimeLoaderConfirmed": "Probe and ordinary CLI each loaded the exact pinned candidate shared library; dynamic-loader path checked.",
+  "sourceAndTestSha256": {
+    "src/libdxfrw.cpp": "821f98e004cd1ceb0ee58a83e060e3b5b75ff8fe7678a1dc59f1dbf7eac46f01",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "edd67b9d2b2470f2a4577dd466ee70e7baddca1c99a267020d3caccc97894c9a"
+  },
+  "limitationsForRevalidation": "Historical census observations revalidated only against this exact frozen uncommitted candidate; peer/raw/physical/native and output limits in the original receipt continue to apply."
+}
