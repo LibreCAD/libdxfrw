@@ -1,0 +1,121 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+  "status": "PASS_FROZEN_TEXT_SHADOW_CANDIDATE",
+  "sourceSnapshot": {
+    "baseCommit": "00c61b000",
+    "construction": "Clean git archive plus frozen source/test patch; exact candidate path sets and bytes compared.",
+    "patch": {
+      "path": "/private/tmp/text-shadow-source-test-00c.patch",
+      "sha256": "8131244ad6e2df83912bb33317e8fbdcef389322219b317a0f78c15d16fda587"
+    },
+    "sourceBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+    "testBlob": "f2caa78e8676a2c915c3f7f17113887ccef8c814",
+    "buildInputManifest": {
+      "path": "/private/tmp/text-shadow-current-provider/270-manifest.txt",
+      "sha256": "83d4e0d6c44484826848c51da80e341221f14935a139bbdbbc116fddf9937bef"
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-shadow-current-provider/791-manifest.txt",
+      "sha256": "179d683e33266f7bb1bf97612a6c71ed9b59853411ba7003553a185a3e26a7fb"
+    },
+    "sourceSnapshot": "/private/tmp/text-shadow-current-provider/source",
+    "manifestCounts": [
+      270,
+      791
+    ],
+    "library": {
+      "path": "/private/tmp/text-shadow-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "6a448231948917c4cc3f4a6f47625dc1ed6ab0f11e5bbe1b1a9c599eef0c8351"
+    },
+    "converter": {
+      "path": "/private/tmp/text-shadow-current-provider/install/bin/dwg2dxf",
+      "sha256": "aafbf04ef93a6f53a15eed10642ec5f308737f54b43daa490bb9a85a5184fa20"
+    },
+    "configureLog": {
+      "path": "/private/tmp/text-shadow-current-provider/configure.log",
+      "sha256": "054def3de9ab743e16e8f6971942e44f952b464cb2a76a7902a6267f23057015"
+    },
+    "buildLog": {
+      "path": "/private/tmp/text-shadow-current-provider/build.log",
+      "sha256": "002ab787b2fe0cedcf4b0af60346d9303faf187c0a38be8b5c8dd4e884f56e59"
+    },
+    "installLog": {
+      "path": "/private/tmp/text-shadow-current-provider/install.log",
+      "sha256": "8902ff2a924ae86d31e21921c3f77ca081bc5cd86f7460b4c4cea1c5326d103d"
+    },
+    "buildCache": {
+      "path": "/private/tmp/text-shadow-current-provider/build/CMakeCache.txt",
+      "sha256": "8acb78afc88e54cff7e48bc7cf4dd9f32d673182b2d9b2f2e2a4d77b2a1a9ea6"
+    },
+    "buildNinja": {
+      "path": "/private/tmp/text-shadow-current-provider/build/build.ninja",
+      "sha256": "58214359b29cab301f7661c908c5812baf501110885a9d0677ff6c3f3e87d15c"
+    }
+  },
+  "buildCommands": {
+    "configure": "cmake -S /private/tmp/text-shadow-current-provider/source -B /private/tmp/text-shadow-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/text-shadow-current-provider/install",
+    "build": "cmake --build /private/tmp/text-shadow-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/text-shadow-current-provider/build"
+  },
+  "workflowResult": {
+    "path": "/private/tmp/text-shadow-current-provider/workflow-result.json",
+    "sha256": "db2e1369c24973a178550ed1b8a79bb5daed67477437dc3ede1bc5628a0754d6"
+  },
+  "savedFCStd": {
+    "path": "/private/tmp/text-shadow-current-provider/architectural-line-edited.FCStd",
+    "sha256": "68b99be37d9b986e88f22c3944a43a91f75e2dc33d4690375f5286979cd51b6f"
+  },
+  "log": {
+    "path": "/private/tmp/text-shadow-current-provider/freecad.log",
+    "sha256": "7fe418e8b04b9b75acf4166c597078728373916086bb46f7c657a6801f7f1078"
+  },
+  "wrapperExitCode": 0,
+  "successMarker": "FREECAD_ARCHITECTURAL_WORKFLOW_PASS",
+  "macro": {
+    "path": "/private/tmp/text-shadow-current-provider/workflow.FCMacro",
+    "sha256": "76977d5d513ef01b14969dca7bfa169eac6aa533699804c6524dab4b75a04eb6"
+  },
+  "bootstrap": {
+    "path": "/private/tmp/text-shadow-current-provider/bootstrap.FCMacro",
+    "sha256": "923439c73bc95f6a70b7ebeb17a2793c132208242f8a2d4423ba7e1735413854"
+  },
+  "commandFile": {
+    "path": "/private/tmp/text-shadow-current-provider/run-workflow.sh",
+    "sha256": "5b1e9353ceda66362f4a7f2d16ff72e2221dea753f1161c3c2038d7504fd6b80"
+  },
+  "handoff": {
+    "path": "/private/tmp/text-shadow-current-provider/workflow/temp/tmpdp_h4shc/architectural_example-imperial.dxf",
+    "sha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932"
+  },
+  "peer": {
+    "report": {
+      "path": "/private/tmp/text-shadow-current-provider/freecad-peer.json",
+      "sha256": "9cdd3bd8948c4c85bb579d8829121ab78894f63c2f16a4b7019fb19e31b83cc9"
+    },
+    "sourceJson": {
+      "path": "/private/tmp/text-shadow-current-provider/source.json",
+      "sha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f"
+    },
+    "script": {
+      "path": "/private/tmp/text-shadow-current-provider/source/tools/research/compare_freecad_architectural_ezdxf.py",
+      "sha256": "abdb599b7e5f28583115734c2c5d843e7e1b0a6dd985afcf2ac9e73c414b3f61"
+    },
+    "command": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-shadow-current-provider/source/tools/research/compare_freecad_architectural_ezdxf.py /private/tmp/text-shadow-current-provider/source.json /private/tmp/text-shadow-current-provider/workflow/temp/tmpdp_h4shc/architectural_example-imperial.dxf"
+  },
+  "loader": {
+    "separateProbe": {
+      "path": "/private/tmp/text-shadow-current-provider/converter-loader.log",
+      "sha256": "832dd176981001bfc1989d8451dddcd77f707f08592ebff23bb7158112f44d45"
+    },
+    "scope": "A separate --help probe confirmed the installed converter loads the current shared library; the workflow itself records the exact converter executable path and hash, not loader trace."
+  },
+  "limits": [
+    "Candidate remains staged; bind exact manifests to eventual source commit.",
+    "Local source has unknown producer; only selected 22 model-space LINEs were independently compared.",
+    "Headless incremental FreeCAD build with reconstructed PySide alias and source material resources; no clean FreeCAD build or native GUI qualification.",
+    "VIEWPORT unsupported; dimensions and text import disabled; other geometry remains unqualified."
+  ],
+  "executionCommand": "bash /private/tmp/text-shadow-current-provider/run-workflow.sh > /private/tmp/text-shadow-current-provider/freecad.log 2>&1"
+}

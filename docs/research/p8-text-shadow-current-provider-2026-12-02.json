@@ -1,0 +1,131 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "PASS_FROZEN_TEXT_SHADOW_CANDIDATE",
+  "slices": [
+    "C5.2.s02.ac1021-closed-bulge-dual-provider",
+    "P8-D1.input.s01.ac1015-ellipse-elevation-xdata"
+  ],
+  "source": {
+    "baseCommit": "00c61b000",
+    "construction": "Clean git archive plus frozen source/test patch; exact candidate path sets and bytes compared.",
+    "patch": {
+      "path": "/private/tmp/text-shadow-source-test-00c.patch",
+      "sha256": "8131244ad6e2df83912bb33317e8fbdcef389322219b317a0f78c15d16fda587"
+    },
+    "sourceBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+    "testBlob": "f2caa78e8676a2c915c3f7f17113887ccef8c814",
+    "buildInputManifest": {
+      "path": "/private/tmp/text-shadow-current-provider/270-manifest.txt",
+      "sha256": "83d4e0d6c44484826848c51da80e341221f14935a139bbdbbc116fddf9937bef"
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-shadow-current-provider/791-manifest.txt",
+      "sha256": "179d683e33266f7bb1bf97612a6c71ed9b59853411ba7003553a185a3e26a7fb"
+    },
+    "sourceSnapshot": "/private/tmp/text-shadow-current-provider/source",
+    "manifestCounts": [
+      270,
+      791
+    ],
+    "library": {
+      "path": "/private/tmp/text-shadow-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "6a448231948917c4cc3f4a6f47625dc1ed6ab0f11e5bbe1b1a9c599eef0c8351"
+    },
+    "converter": {
+      "path": "/private/tmp/text-shadow-current-provider/install/bin/dwg2dxf",
+      "sha256": "aafbf04ef93a6f53a15eed10642ec5f308737f54b43daa490bb9a85a5184fa20"
+    },
+    "configureLog": {
+      "path": "/private/tmp/text-shadow-current-provider/configure.log",
+      "sha256": "054def3de9ab743e16e8f6971942e44f952b464cb2a76a7902a6267f23057015"
+    },
+    "buildLog": {
+      "path": "/private/tmp/text-shadow-current-provider/build.log",
+      "sha256": "002ab787b2fe0cedcf4b0af60346d9303faf187c0a38be8b5c8dd4e884f56e59"
+    },
+    "installLog": {
+      "path": "/private/tmp/text-shadow-current-provider/install.log",
+      "sha256": "8902ff2a924ae86d31e21921c3f77ca081bc5cd86f7460b4c4cea1c5326d103d"
+    },
+    "buildCache": {
+      "path": "/private/tmp/text-shadow-current-provider/build/CMakeCache.txt",
+      "sha256": "8acb78afc88e54cff7e48bc7cf4dd9f32d673182b2d9b2f2e2a4d77b2a1a9ea6"
+    },
+    "buildNinja": {
+      "path": "/private/tmp/text-shadow-current-provider/build/build.ninja",
+      "sha256": "58214359b29cab301f7661c908c5812baf501110885a9d0677ff6c3f3e87d15c"
+    }
+  },
+  "consumer": {
+    "historicalCommit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "historicalTree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "identityBasis": "Previously built consumer per p8-lineweight-current-provider-2026-12-02.json; owner source hashes rechecked by ELLIPSE verifier.",
+    "bundledBinary": {
+      "path": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests",
+      "sha256": "078a7a620bc6b6904c59001853ada328d506fa97f00b8da8ccc728e1ecd012d0"
+    },
+    "systemBinary": {
+      "path": "/private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests",
+      "sha256": "76d9dd1cc0e9539719d0ef4e4896e38cc8a88f97d9801789b6eb497df2a27f92"
+    },
+    "installedHeadersManifest": {
+      "path": "/private/tmp/text-shadow-current-provider/headers-manifest.txt",
+      "sha256": "5a8342cc2aa92155be411e9794544a5d6aff232637195b42567c2084f4cfc8a0"
+    },
+    "installedHeaders": "All 17 current headers byte-identical to previously recorded consumer-build headers.",
+    "loader": "Actual system logs confirm current installed dylib; the two binaries were reused, not rebuilt."
+  },
+  "closedBulge": {
+    "bundledLog": {
+      "path": "/private/tmp/text-shadow-current-provider/bundled.log",
+      "sha256": "12226f8ca5fef69d1b2c74587f6d6bfbd8f27854f6fdb2f59339e88bd3784e43"
+    },
+    "systemLog": {
+      "path": "/private/tmp/text-shadow-current-provider/system.log",
+      "sha256": "a07c262005cb5b1f52684476afdd5656a907f12f3539bdcbb6962ad90a843bf0"
+    },
+    "peerReport": {
+      "path": "/private/tmp/text-shadow-current-provider/bulge-peer.json",
+      "sha256": "a9a34b52b22528d2e4e9b3626e8509a60b5934350b8d3a27599001bb5ef0fd54"
+    },
+    "peerScript": {
+      "path": "/private/tmp/text-shadow-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py",
+      "sha256": "5fd15dea8f80f05b93f8bc00d511b118369ba09a68200c5002444355f4ab4889"
+    },
+    "result": "Both providers passed; four output DXFs independently checked by ezdxf 1.4.5, including decoded-bulge peer mutations and unchanged retry."
+  },
+  "ellipse": {
+    "verifier": {
+      "path": "/private/tmp/text-shadow-current-provider/verify_ellipse.py",
+      "sha256": "1899d91293f3973898e6b467f3fccd8796cb1c41369fdb118ff3040d4185fadd"
+    },
+    "report": {
+      "path": "/private/tmp/text-shadow-current-provider/ellipse/result.json",
+      "sha256": "06a4eb1f235cde88b315813006867a5d89520cbed0fa9bb5d2b9b4524730a766"
+    },
+    "log": {
+      "path": "/private/tmp/text-shadow-current-provider/ellipse.log",
+      "sha256": "e465a635f89e392bc75225c6d80f21a465635c064bebaf9d2d6bc590cc5cea2c"
+    },
+    "result": "Both providers passed 110 assertions; independent generated input and geometry/XDATA mutant controls passed.",
+    "initialRebind": "Initial script correctly refused the previous candidate manifest before execution; refreshed only the exact 270-file manifest and installed dylib SHA pins, then passed."
+  },
+  "buildCommands": {
+    "configure": "cmake -S /private/tmp/text-shadow-current-provider/source -B /private/tmp/text-shadow-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/text-shadow-current-provider/install",
+    "build": "cmake --build /private/tmp/text-shadow-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/text-shadow-current-provider/build"
+  },
+  "commands": {
+    "bundled": "QT_QPA_PLATFORM=offscreen LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-shadow-current-provider/bundled-output/polyline /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "system": "QT_QPA_PLATFORM=offscreen DYLD_LIBRARY_PATH=/private/tmp/text-shadow-current-provider/install/lib DYLD_PRINT_LIBRARIES=1 LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-shadow-current-provider/system-output/polyline /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "ellipse": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-shadow-current-provider/verify_ellipse.py --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --codec-root /private/tmp/text-shadow-current-provider/source --bundled-binary /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests --system-binary /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests --codec-lib /private/tmp/text-shadow-current-provider/install/lib/libdxfrw.3.0.0.dylib --output-dir /private/tmp/text-shadow-current-provider/ellipse",
+    "bulgePeer": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-shadow-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py --bundled-0 /private/tmp/text-shadow-current-provider/bundled-output/polyline-0.dxf --bundled-1 /private/tmp/text-shadow-current-provider/bundled-output/polyline-1.dxf --system-0 /private/tmp/text-shadow-current-provider/system-output/polyline-0.dxf --system-1 /private/tmp/text-shadow-current-provider/system-output/polyline-1.dxf --output /private/tmp/text-shadow-current-provider/bulge-peer.json"
+  },
+  "limits": [
+    "Candidate remains staged; bind exact manifests to eventual source commit.",
+    "Closed-bulge geometry is generated in memory; peer-saved mutants do not prove consumer input refusal or native rendering.",
+    "ELLIPSE input is generated AC1015 ASCII; peer checks input, while the consumer checks and deletes temporary output. Native and Binary qualification remain open.",
+    "Reused consumer binary, not a clean new build or general ABI qualification."
+  ]
+}

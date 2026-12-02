@@ -2593,6 +2593,96 @@ bool legacyTextAppearanceControls(const std::filesystem::path& directory,bool ke
  return true;
 }
 
+class ShadowTextReader final : public LC3CompatCheck {
+public:
+ void addText(const DRW_Text& value) override {
+  ++count;shadow=value.shadow;
+  geometry=value.text=="HIDDEN" && value.basePoint.x==1. && value.basePoint.y==2.
+   && value.basePoint.z==0. && value.height==2.5 && value.style=="STANDARD";
+ }
+ unsigned count=0;DRW::ShadowMode shadow=DRW::CastAndReceieveShadows;bool geometry=false;
+};
+bool oldTextShadowControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf",source=directory/"source.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return f && std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ const auto check=[&](DRW::ShadowMode expected) {dxfRW reader(output.string().c_str());ShadowTextReader sink;return reader.read(&sink,false) && sink.count==1u && sink.geometry && sink.shadow==expected;};
+ for(auto mode:{DRW::CastShadows,DRW::ReceiveShadows,DRW::IgnoreShadows})for(bool binary:{false,true})for(bool lossless:{false,true}) {
+  const std::string prefix=std::to_string(static_cast<int>(mode))+"-"+(binary?"binary-":"ascii-")+(lossless?"lossless-":"compatible-");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1021\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nTEXT\n100\nAcDbEntity\n8\n0\n284\n"<<static_cast<int>(mode)<<"\n100\nAcDbText\n10\n1\n20\n2\n30\n0\n40\n2.5\n1\nHIDDEN\n50\n0\n7\nSTANDARD\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(unsigned route=0;route<4u;++route) {
+   dxfRW writer(output.string().c_str());if(lossless)writer.setDxfTextWritePolicy(DRW::DxfTextWritePolicy::RequireLossless);
+   VisibilityTextAuthor author(writer,route);auto* text=author.selected();
+   for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015,DRW::AC1018}) {
+    text->shadow=mode;author.written=false;const DRW_Text before=*text;
+    if(!seed() || writer.write(&author,version,binary) || author.written || !preserved() || !sameScaleTextCallerState(*text,before)
+       || writer.leftOut().count("TEXT (shadow mode is not retained for this DXF target)")!=1u)return false;
+    text->shadow=DRW::CastAndReceieveShadows;author.written=false;
+    if(!writer.write(&author,version,binary) || !author.written || !check(DRW::CastAndReceieveShadows))return false;
+    const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":version==DRW::AC1015?"r2000":"r2004";
+    if(!copy(prefix+"direct"+std::to_string(route)+"-"+rev+".dxf"))return false;
+   }
+   text->shadow=mode;author.written=false;if(!writer.write(&author,DRW::AC1021,binary) || !author.written || !check(mode))return false;
+   if(!copy(prefix+"direct"+std::to_string(route)+"-r2007.dxf"))return false;
+   if(route==0u) {
+    text->eType=DRW::LINE;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+       || writer.leftOut().count("TEXT (runtime type and entity tag disagree or subtype is not supported)")!=1u)return false;
+    text->eType=DRW::TEXT;text->shadow=DRW::CastAndReceieveShadows;author.written=false;
+    if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(DRW::CastAndReceieveShadows))return false;
+   }
+   if(route==3u)for(unsigned baseRoute:{4u,5u}) {
+    text->shadow=mode;author.route=baseRoute;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+       || writer.leftOut().count("LINE (runtime type and entity tag disagree or subtype is not supported)")!=1u)return false;
+    author.route=3u;text->shadow=DRW::CastAndReceieveShadows;author.written=false;
+    if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(DRW::CastAndReceieveShadows))return false;
+   }
+   if(route==0u && mode==DRW::CastShadows) {
+    text->visible=false;text->ltypeScale=2.5;text->colorName="ExampleBook$Amber";text->color24=0x1276ab;text->transparency=0x03000080;text->lWeight=DRW_LW_Conv::width07;text->shadow=mode;
+    const auto fails=[&](const char* reason) {author.written=false;const DRW_Text before=*text;return seed() && !writer.write(&author,DRW::AC1009,binary) && !author.written && preserved() && sameScaleTextCallerState(*text,before) && writer.leftOut().count(reason)==1u;};
+    if(!fails("TEXT (visibility is not preserved by this DXF writer)"))return false;
+    text->visible=true;
+    if(!fails("TEXT (linetype scale is not preserved by this DXF writer)"))return false;
+    text->ltypeScale=1.;
+    if(!fails("TEXT (color name is not preserved by this DXF writer)"))return false;
+    text->colorName.clear();
+    if(!fails("TEXT (truecolor is not preserved by this DXF writer)"))return false;
+    text->color24=-1;
+    if(!fails("TEXT (explicit transparency is not retained for this DXF target)"))return false;
+    text->transparency=DRW::Opaque;
+    if(!fails("TEXT (lineweight is not preserved by this DXF writer)"))return false;
+    text->lWeight=DRW_LW_Conv::widthByLayer;
+    if(!fails("TEXT (shadow mode is not retained for this DXF target)"))return false;
+    text->shadow=DRW::CastAndReceieveShadows;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(DRW::CastAndReceieveShadows))return false;
+   }
+  }
+  for(bool strict:{false,true}) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* text=dynamic_cast<DRW_Text*>(data.mBlock->ent.front());if(!text || text->eType!=DRW::TEXT || text->shadow!=mode || text->shadowHandle!=0)return false;
+   const auto textPolicy=lossless?DRW::DxfTextWritePolicy::RequireLossless:DRW::DxfTextWritePolicy::Compatible;
+   const auto sourcePolicy=strict?dx_dxfSourceTextPolicy::RequireValidSource:dx_dxfSourceTextPolicy::Compatible;
+   const auto proxyPolicy=strict?dx_dxfProxyGraphicsPolicy::FailIfNotPreserved:dx_dxfProxyGraphicsPolicy::Compatible;
+   const auto completeness=strict?dx_dwgReadCompletenessPolicy::RequireComplete:dx_dwgReadCompletenessPolicy::Legacy;
+   const auto write=[&](DRW::Version version) {return adapter.fileExport(output.string(),version,binary,&data,false,strict,sourcePolicy,textPolicy,proxyPolicy,completeness);};
+   const std::string adapterPrefix=prefix+(strict?"adapter-strict-":"adapter-compatible-");
+   for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015,DRW::AC1018}) {
+    text->shadow=mode;const DRW_Text before=*text;
+    if(!seed() || write(version) || !preserved() || !sameScaleTextCallerState(*text,before))return false;
+    text->shadow=DRW::CastAndReceieveShadows;if(!write(version) || !check(DRW::CastAndReceieveShadows))return false;
+    const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":version==DRW::AC1015?"r2000":"r2004";
+    if(!copy(adapterPrefix+rev+".dxf"))return false;
+   }
+   text->shadow=mode;if(!write(DRW::AC1021) || !check(mode) || !copy(adapterPrefix+"r2007.dxf"))return false;
+  }
+ }
+ return true;
+}
+
 }
 
 namespace {
@@ -3371,6 +3461,7 @@ int main(int argc,char** argv){
   std::cout << "POINT truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
   return passed?0:1;
  }
+ if(argc==3 && std::string(argv[1])=="--keep-old-text-shadow") return oldTextShadowControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-legacy-text-appearance") return legacyTextAppearanceControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-old-text-color-name") return oldTextColorNameControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-r12-text-scale") {
@@ -3476,6 +3567,7 @@ int main(int argc,char** argv){
  if (!oldPrimitiveLineweightControls(dimensionFile.string()+"-primitive-lineweight")) { std::cerr << "LINE/CIRCLE/ARC lineweight controls failed\n"; return 32; }
  if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
+ if (!oldTextShadowControls(dimensionFile.string()+"-old-text-shadow",false)) { std::cerr << "TEXT shadow-mode controls failed\n"; return 35; }
  if (!legacyTextAppearanceControls(dimensionFile.string()+"-legacy-text-appearance",false)) { std::cerr << "TEXT legacy appearance controls failed\n"; return 34; }
  if (!oldTextColorNameControls(dimensionFile.string()+"-old-text-color-name",false)) { std::cerr << "TEXT color-name controls failed\n"; return 33; }
  if (!r12TextLinetypeScaleControls(dimensionFile.string()+"-r12-text-scale",false)) { std::cerr << "R12 TEXT linetype-scale controls failed\n"; return 29; }

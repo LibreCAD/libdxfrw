@@ -16912,6 +16912,11 @@ bool dxfRW::writeText(DRW_Text *ent) {
     if ((version == DRW::AC1009 || version == DRW::AC1014)
         && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
         return rejectDxfWriteWithReason("TEXT", "lineweight is not preserved by this DXF writer");
+    if (version < DRW::AC1021 && ent->shadowHandle == 0
+        && (ent->shadow == DRW::CastShadows
+            || ent->shadow == DRW::ReceiveShadows
+            || ent->shadow == DRW::IgnoreShadows))
+        return rejectDxfWriteWithReason("TEXT", "shadow mode is not retained for this DXF target");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "TEXT");
     if (!writeEntity(ent))
