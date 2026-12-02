@@ -1,0 +1,45 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p4d-ac1024-aerial-layout-source-owner-inventory-2026-12-02",
+  "candidateCommit": "e7b09ea0afdec80f9512629512b5d5ce1790e087",
+  "scope": "Selected AC1024 aerial source, decoded layout and VIEW/SUN/XRECORD/BACKGROUND identities, and source reader/writer/association owner inventory; no graph, output or native qualification.",
+  "source": {
+    "path": "/Users/dli/doc/dwg/visualization_-_aerial.dwg",
+    "sha256": "edf22e187337e37d2083b26d6d00ce30ed78d2fd31d6bf0e9869902325ad3ab1",
+    "authoringProducer": "unknown; local investigation input, not redistributed"
+  },
+  "sourceAndToolSha256": {
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/intern/dwgreader.cpp": "52141b3463c1a2e9f95a8d9a9ad12a8fe1c4bf958867677636db1ce37d7e4703",
+    "src/libdxfrw.cpp": "05aba00b97d0f5dda0f3e8dd0d297cff355763ca9665ee02ce538381a78b8cff",
+    "dwg2dxf/dx_iface.cpp": "91787308dff390a28dbc2059fec960a8dd23ffa42687af6d7a20a06259720f43",
+    "dwg2dxf/dx_layout_associations.h": "d1c6820d276512af34b002c6c3f52126de9b5a06900a14452c022bc7e1b1384e",
+    "tests/layout_associations_tests.cpp": "960a7ba5b3ae28022c7f6e3f6a1f1d388faedb1dcde5b499dc567bd29fb65276",
+    "tools/research/inventory_p4d_aerial_layout_owners.py": "53da3604426e5ae530b88c3aac6a49ece2b8a08818603ebc3667ed4fe91b692d",
+    "tools/research/P4D_AERIAL_SUN_OBSERVER.md": "a3c37abcb29d2799cc2152582319d78d8af147e21113a09d9424f615c65f5bec",
+    "docs/research/p5-ac1024-aerial-sun-oda-linux-screen-2026-11-18.json": "8496ae4bf9ca12cabbf9a45c108893e556b40083289f84e5c55619e185ca45f2"
+  },
+  "independentDecoder": {
+    "tool": "GNU LibreDWG dwgread 0.14",
+    "path": "/opt/homebrew/bin/dwgread",
+    "sha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "command": "python3 -B tools/research/inventory_p4d_aerial_layout_owners.py '/Users/dli/doc/dwg/visualization_-_aerial.dwg' --dwgread /opt/homebrew/bin/dwgread",
+    "result": "PASS: root 0xC ACAD_LAYOUT\u21920x1A; layouts Model 0x22, Layout1 0x59, Layout2 0x5E have dictionary owner and reciprocal BLOCK_HEADER links; VIEW 0x242 references SUN 0x24C and BACKGROUND 0x261; SUN common owner decodes to XRECORD 0x246, whose owner is VIEW extension dictionary 0x245 and whose payload references LAYOUT 0x22; BACKGROUND refers to SUN 0x24C. Three decoded JSON negative controls reject changed SUN owner, VIEW sun, and LAYOUT block references. These mutations are not physical DWG changes."
+  },
+  "ownerPaths": {
+    "dwgObjectDispatch": "src/intern/dwgreader.cpp:15661 and :16087-16091",
+    "layoutDwgDecoder": "src/drw_objects.cpp:22391",
+    "layoutDxfDecoder": "src/drw_objects.cpp:22267 and src/libdxfrw.cpp:32408",
+    "layoutWriter": "src/libdxfrw.cpp:36026",
+    "adapterPublication": "dwg2dxf/dx_iface.cpp:72915",
+    "associationAndRefusal": "dwg2dxf/dx_layout_associations.h and dwg2dxf/dx_iface.cpp:84520-84647",
+    "focusedTests": "tests/layout_associations_tests.cpp"
+  },
+  "controls": {
+    "configuration": "CMake 3.5 compatibility policy, LIBDXFRW_BUILD_TESTS=ON, LIBDXFRW_BUILD_QUALIFICATION=OFF, BUILD_SHARED_LIBS=OFF, Ninja; AppleClang 21",
+    "command": "cmake --build /private/tmp/libdxfrw-p4d-owner-e7-build --target libdxfrw_layout_associations_tests && ctest --test-dir /private/tmp/libdxfrw-p4d-owner-e7-build -R ^libdxfrw_layout_associations$ --output-on-failure",
+    "result": "PASS 1/1, 0.06 s; generated association controls, not whole-source rendering or graph qualification"
+  },
+  "crossCheckHistory": "The earlier ODA Linux and LibreDWG converter screen and unrun AutoCAD observer are retained in docs/research/p5-ac1024-aerial-sun-oda-linux-screen-2026-11-18.json and tools/research/P4D_AERIAL_SUN_OBSERVER.md. Historical ODA DXF is unavailable locally; macOS ODAFileConverter aborted in headless invocation; no new ODA result claimed.",
+  "disposition": "Source-owner inventory only; keep strict current refusal and all physical role, SUN owner semantics, complete graph, output, native reopen and plot gates open. The decoder is independent of libdxfrw but is not an independent physical bit walk. No support status promoted."
+}

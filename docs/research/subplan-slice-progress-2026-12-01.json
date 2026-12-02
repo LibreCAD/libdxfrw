@@ -2203,12 +2203,14 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P4-D source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory LAYOUT reader, writer and association owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p4d-ac1024-aerial-layout-source-owner-inventory-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Inventoried selected AC1024 aerial decoded LAYOUT, VIEW/SUN/XRECORD/BACKGROUND identities and exact reader, writer and association owners. Physical-role, SUN ownership, graph/output and native gates remain open."
       },
       {
         "id": "P4-D.1.s02",

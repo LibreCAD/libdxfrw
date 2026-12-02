@@ -1456,6 +1456,7 @@ EXTRA_DIST = \
     tools/research/inspect_mtext_field_freecad.FCMacro \
     tools/research/inventory_cover_peer_body_handles.py \
     tools/research/inventory_librecad_filter_r61.py \
+    tools/research/inventory_p4d_aerial_layout_owners.py \
     tools/research/inventory_p8d6_helix_owners.py \
     tools/research/lc3_spline_builder_removal_asan.cpp \
     tools/research/legacy_dwg_dictionary_wire.py \
