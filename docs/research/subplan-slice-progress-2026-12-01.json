@@ -1119,12 +1119,45 @@
         "readiness": "conditional",
         "dependsOn": "Selected physical HEADER fields and layer/linetype source identities; the separate suffix remains refused.",
         "acceptance": "Required outcome: Bind selected HEADER layer and linetype references while preserving refusal for the unclassified suffix. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+          "C1.2.remaining-after-ucs-control.s05.remaining"
+        ],
+        "readinessReason": "Split selected AC1024 CLAYER source evidence from CELTYPE and remaining HEADER references."
+      },
+      {
+        "id": "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+        "parent": "C1.2.remaining-after-ucs-control",
+        "deliverable": "Bind selected ODA AC1024 HEADER CLAYER to its same-read LAYER and control evidence",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "dependsOn": "ODA AC1024 LINE source with in-envelope CLAYER physical bit span, independently checked CRC/handle walk and reader-issued selected LAYER/control identity.",
+        "acceptance": "For the selected ODA AC1024 LINE source, bind physical in-envelope HEADER CLAYER role/target and valid CRC to the reader-issued same-read LAYER publication and LAYER_CONTROL membership. Verify an independently decompressed and decoded producer source, checksum-resealed wrong-role and target and bad-CRC negatives, no forged or stale ticket, state preservation and corrected same-reader retry. Rerun affected generated LINE staged and MLINE controls and rebind each changed exact-source review. Keep the unclassified post-sentinel suffix and all strict/partial output gates unchanged; a second MINSERT source is a physical control only.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The selected CLAYER bytes, CRC envelope and checksum-resealed role/target controls are independently located; optional same-read proof and integration remain."
+      },
+      {
+        "id": "C1.2.remaining-after-ucs-control.s05.remaining",
+        "parent": "C1.2.remaining-after-ucs-control",
+        "deliverable": "Bind remaining HEADER CELTYPE and other source references while retaining suffix refusal",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "Selected physical HEADER CELTYPE and remaining field sources, linetype identities and separate suffix disposition.",
+        "acceptance": "Bind remaining HEADER linetype and other references for scoped producer profiles with physical source, same-read dependencies and retry controls. Preserve refusal of the unclassified suffix and all parent output gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct field or producer profile; selected CLAYER proof does not close this residual.",
+        "supersededBy": [],
+        "readinessReason": "CELTYPE source roles and broader HEADER/suffix dependencies remain unresolved."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s01",
@@ -5900,6 +5933,25 @@
       "newCompletedTotal": 30,
       "evidence": [
         "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate selected ODA AC1024 physical CLAYER source proof from CELTYPE and remaining HEADER references.",
+      "retiredIds": [
+        "C1.2.remaining-after-ucs-control.s05"
+      ],
+      "replacementIds": [
+        "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+        "C1.2.remaining-after-ucs-control.s05.remaining"
+      ],
+      "oldActiveTotal": 222,
+      "newActiveTotal": 223,
+      "oldCompletedTotal": 30,
+      "newCompletedTotal": 30,
+      "evidence": [
+        "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json"
       ]
     }
   ],
