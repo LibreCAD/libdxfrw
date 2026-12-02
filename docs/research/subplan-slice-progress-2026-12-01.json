@@ -6090,12 +6090,14 @@
         "readiness": "ready",
         "dependsOn": "Pin current source and test blobs at 1a3c5b233 or an explicitly checked equivalent. Generated in-memory AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF controls cover ASCII and Binary. The earlier UNDERLAY independent readback is historical; IMAGE writer-version readback is same-library evidence.",
         "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Tracked generated controls and the source owners are available; pin and compare the exact committed source before claiming this narrow inventory."
+        "readinessReason": "Exact 5c3ffed67 source comparison and generated AC1032 ASCII/Binary lifecycle, staged-inspection and rollback/retry controls passed; independent IMAGE/native and migration gates remain open."
       },
       {
         "id": "R3.3.s01.remaining",
