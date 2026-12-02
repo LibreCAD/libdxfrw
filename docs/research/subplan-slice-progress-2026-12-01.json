@@ -4214,8 +4214,8 @@
         "deliverable": "Bind selected AC1024 architectural-example MATERIAL and APPID source graph to staged output",
         "stage": "implementation",
         "readiness": "ready",
-        "dependsOn": "Selected real AC1024 architectural-example source and its 25-member APPID control, ACAD 0x12 and Global MATERIAL 0x98 dependencies; exact source identity and relevant producer provenance must be recorded.",
-        "acceptance": "Verify real-source physical full-width role and unique membership for the selected MATERIAL/APPID source graph, including ACAD 0x12 and Global MATERIAL 0x98 target/owner/source binding. Add focused graph mutations, refusal, destination preservation and corrected retry, with staged ASCII and Binary checks. Record whether downstream gates prevent complete CLI conversion, and distinguish source mutations from independent producer evidence. No inventory alone earns completion; full LINE/LAYER, remaining versions, independent/native output and original parent gates remain open.",
+        "dependsOn": "Selected real AC1024 architectural-example source and its 25-member APPID control, ACAD 0x12 and Global MATERIAL 0x98 dependencies; exact source identity and relevant producer provenance must be recorded. Compare local mechanical source SHA-256 854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858 and architectural source SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7; producer provenance remains unknown.",
+        "acceptance": "Verify real-source physical full-width role and unique membership for the selected MATERIAL/APPID source graph, including ACAD 0x12 and Global MATERIAL 0x98 target/owner/source binding. Add focused graph mutations, refusal, destination preservation and corrected retry, with staged ASCII and Binary checks. Record whether downstream gates prevent complete CLI conversion, and distinguish source mutations from independent producer evidence. No inventory alone earns completion; full LINE/LAYER, remaining versions, independent/native output and original parent gates remain open. Prefer bounded dynamic same-import physical APPID_CONTROL and NOD membership proof over sample-specific list admission: require non-null unique full-width role-checked references, immutable typed and source-name bindings, and same-import ownership with independently documented limits. Test both source graphs and mixed-source/profile controls; do not infer other targets or whole-drawing closure.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -4231,10 +4231,43 @@
         "readiness": "conditional",
         "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
         "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the selected architectural LAYER/material source and staged-provider proof from all remaining profiles; preserve every original parent gate.",
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining"
+        ],
+        "readinessReason": "Bind remaining source/HEADER/layer output prerequisites per profile."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the selected AC1024 architectural LAYER_CONTROL and LAYER/material sources to staged output",
+        "stage": "implementation",
+        "status": "open",
+        "readiness": "ready",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, unknown producer provenance; seven LAYER_CONTROL members and seven LAYER-to-Global MATERIAL edges independently observed with LibreDWG 0.14. Compare prior mechanical_example-imperial.dwg SHA-256 854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858, six layers. Read ODA v5.4.1 LAYER_CONTROL, LAYER, handles and section framing before any DWG reader change.",
+        "acceptance": "For the selected real AC1024 source, independently bit-walk the LAYER_CONTROL and all seven LAYER source frames after explicitly identified decompression, verifying full-width roles, owners, member uniqueness, pointer spans and MATERIAL target 0x98; compare independent peer identities and preserve unknown producer provenance. Generalize the existing six-layer source check only to a bounded nonempty count with exact same-import frame/publication and immutable typed/name evidence, unique names and one-to-one source-control membership. Verify each selected 16-bit one-byte hard-pointer material span and unchanged typed value, with owner, wrong-role, target, missing, duplicate, wide-alias and retry controls. Exercise staged ASCII/Binary output, unique emitted LAYER and MATERIAL providers and source-to-output reference remapping, destination preservation and corrected same-adapter retry; rerun existing six-layer controls. Run real CLI conversion to determine and record any later refusal, without bypassing it. Preserve independent/native output, other widths, semantic fields, versions, graph and all original parent gates. Do not credit a source inventory alone.",
+        "scopePolicy": "Selected AC1024 real-source LAYER_CONTROL/LAYER-to-MATERIAL and staged provider prerequisite; retain all other profiles and original parent gates.",
+        "readinessReason": "Pinned local source, independent peer and existing captured frame/publication and staged audit controls are available; physical field walk, bounded implementation and output controls remain."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Bind the ODA selected LINE and other source profiles to staged DXF output",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Revalidated same-read ODA source edge, selected source-to-output mappings and applicable staged ASCII/Binary inspectors.",
+        "acceptance": "Complete staged LINE group 8 to authenticated source LAYER and unique output provider for the ODA selected source and remaining producer/version profiles, with negative, destination-preservation, corrected retry and independent output controls. Preserve original parent exit gates.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "Preserve the remaining ODA source profiles and all original parent exit gates.",
+        "scopePolicy": "Preserve the remaining ODA and other source profiles and all original parent gates.",
         "supersededBy": [],
         "readinessReason": "Bind remaining source/HEADER/layer output prerequisites per profile."
       },
@@ -4749,12 +4782,45 @@
         "readiness": "conditional",
         "dependsOn": "Other profiles, source families, consumers and original parent gates remain outside the selected child.",
         "acceptance": "Required outcome: Verify old/default callbacks, static/shared consumers, exact heads and integration CI. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split selected generated HATCH deassociation dual-provider workflow from all other profiles; retain original parent gates.",
+        "supersededBy": [
+          "C5.2.s02.hatch-deassociation-dual-provider",
+          "C5.2.s02.remaining-hatch"
+        ],
+        "readinessReason": "Select and pin a distinct remaining profile and its controls."
+      },
+      {
+        "id": "C5.2.s02.hatch-deassociation-dual-provider",
+        "parent": "C5.2",
+        "deliverable": "Verify selected HATCH deassociation, move and save with bundled and installed shared providers",
+        "stage": "test",
+        "readiness": "ready",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "Preserve all remaining profiles and original parent exit conditions.",
         "supersededBy": [],
-        "readinessReason": "Select and pin a distinct remaining profile and its controls."
+        "dependsOn": "Pin LibreCAD 4544d679e6e027da37da05aabf9e1a34fed95e53; tracked librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp SHA-256 fb1683b9754c4a9ea55c813b98528c247c8b731cf412a0e63a1a838271142d98 and reconstructed headerless literal SHA-256 87d89ee89a6b86f193f22c2008544ae42fde5290d70b0d808b076825ae8b16a7. Bundled codec tree 65953d8616e7b08efb7b90c8f608590b2cf9742f; installed shared system codec 1596d1386e67e437e415fe01d640e3afa26e02c2, source-equivalent 2d14932b0. Verify binary/header equivalence for the actually used providers and physical HATCH 71=1 and 97/330 boundaries/reactors; no native version is inferred for headerless input.",
+        "acceptance": "Reconstruct the exact tracked headerless input and independently verify physical HATCH associativity group 71=1, 97/330 boundaries and reactor records. Import, clone, move by +20 X and save using the pinned LibreCAD consumer under both bundled and installed shared providers. Require explicit deassociation reports. Independently reopen the four AC1021 outputs: verify two/three non-associative HATCHes, no source references, moved geometry, loop closure and unrelated LINE reactor preservation as applicable. Distinguish peer normalization of the headerless input from physical input inspection. Record system-provider-only failure, preserved destination and corrected retry; record precise source, provider and output identities. Preserve native, broader associativity, other versions and every original parent gate.",
+        "scopePolicy": "Selected generated AC1021 dual-provider deassociation and move/save/readback only; no native or broad associativity claim.",
+        "readinessReason": "Pinned consumer/provider test infrastructure and physical input are available; exact source reconstruction and paired operation/readback controls remain."
+      },
+      {
+        "id": "C5.2.s02.remaining-hatch",
+        "parent": "C5.2",
+        "deliverable": "Verify old/default callbacks, static/shared consumers, exact heads and integration CI",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Other profiles, source families, consumers and original parent gates remain outside the selected child.",
+        "acceptance": "Required outcome: Verify old/default callbacks, static/shared consumers, exact heads and integration CI. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Preserve all other HATCH, callback, consumer, provider and original parent gates.",
+        "supersededBy": [],
+        "readinessReason": "Select a distinct remaining input, provider and control set."
       },
       {
         "id": "C5.3.s01",
@@ -8094,6 +8160,44 @@
       "oldCompletedTotal": 58,
       "newCompletedTotal": 58,
       "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the architectural AC1024 LAYER_CONTROL/LAYER-to-MATERIAL source and staged-provider prerequisite from remaining LINE source/output profiles; retain original parent gates.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 250,
+      "newActiveTotal": 251,
+      "oldCompletedTotal": 59,
+      "newCompletedTotal": 59,
+      "evidence": [
+        "docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Separate the selected dual-provider HATCH deassociation workflow from remaining callback and provider profiles with no completion credit.",
+      "retiredIds": [
+        "C5.2.s02.remaining"
+      ],
+      "replacementIds": [
+        "C5.2.s02.hatch-deassociation-dual-provider",
+        "C5.2.s02.remaining-hatch"
+      ],
+      "oldActiveTotal": 98,
+      "newActiveTotal": 99,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json"
+      ]
     }
   ],
   "parentScopes": {
