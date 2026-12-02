@@ -368,7 +368,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Refactoring and API
 
-**0 / 32 (0.0%)** at the detailed baseline.
+**1 / 32 (3.1%)** complete at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -398,7 +398,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `R5.3.s02` | Verify old/new adapter callbacks, defaults, opt-in behavior and ownership | test | open | conditional | For this exact outcome: Verify old/new adapter callbacks, defaults, opt-in behavior and ownership. Use the pinned source, owner and controls in parentScopes[R5.3]; record a specific missing input or witness as a blocker. |
 | `R5.4.s01` | Compare frozen shared/static layouts, vtables and platform exports to the release baseline | test | open | conditional | R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy. |
 | `R5.4.s02` | Run old binaries and new installed adapters through required consumer integrations | test | open | conditional | R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy. |
-| `R6.1.s01` | Inventory adapter predicates, plan lifetime and bundled/system build definitions | inventory | open | ready | For this exact outcome: Inventory adapter predicates, plan lifetime and bundled/system build definitions. Use the pinned source, owner and controls in parentScopes[R6.1]; record a specific missing input or witness as a blocker. |
+| `R6.1.s01` | Inventory adapter predicates, plan lifetime and bundled/system build definitions | inventory | complete | — | Pinned consumer and provider commands, predicate/lifetime map, measured fanout and selected future extraction. |
 | `R6.1.s02` | Measure build fanout and select a cohesive extraction with explicit naming boundaries | source-evidence | open | conditional | For this exact outcome: Measure build fanout and select a cohesive extraction with explicit naming boundaries. Use the pinned source, owner and controls in parentScopes[R6.1]; record a specific missing input or witness as a blocker. |
 | `R6.2.s01` | Extract one unchanged private adapter responsibility into all applicable build manifests | implementation | open | conditional | For this exact outcome: Extract one unchanged private adapter responsibility into all applicable build manifests. Use the pinned source, owner and controls in parentScopes[R6.2]; record a specific missing input or witness as a blocker. |
 | `R6.2.s02` | Build both providers and verify callback lifetime, ordering and focused regressions | implementation | open | conditional | For this exact outcome: Build both providers and verify callback lifetime, ordering and focused regressions. Use the pinned source, owner and controls in parentScopes[R6.2]; record a specific missing input or witness as a blocker. |

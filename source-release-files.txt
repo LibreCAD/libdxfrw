@@ -1452,6 +1452,7 @@ tools/research/generate_r13_table_attrib_witness.py
 tools/research/generate_wide_dictionary_xrecord_control.py
 tools/research/inspect_mtext_field_freecad.FCMacro
 tools/research/inventory_cover_peer_body_handles.py
+tools/research/inventory_librecad_filter_r61.py
 tools/research/lc3_spline_builder_removal_asan.cpp
 tools/research/legacy_dwg_dictionary_wire.py
 tools/research/legacy_layout_projection_probe.cpp
