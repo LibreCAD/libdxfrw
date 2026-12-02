@@ -271,7 +271,9 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     /// A selected LINEAR DIMENSION's picture-block reference is not a hard pointer.
     DimensionBlockRecordHandleRole,
     /// A selected AC1024 TEXT STYLE hard pointer has no matching STYLE record.
-    TextStyleReference
+    TextStyleReference,
+    /// A selected AC1024 LINE EED APPID reference has no matching APPID.
+    LineEedAppIdReference
 };
 
 /// Version of the field and enum contract carried by DwgIntegrityDiagnostic.

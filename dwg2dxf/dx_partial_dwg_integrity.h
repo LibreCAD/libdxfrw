@@ -13,6 +13,7 @@ inline bool partialDwgIntegrityRowAllowed(const DwgReadIntegrityObservation& row
         && row.kind != DwgIntegrityCheckKind::MInsertBlockRecordHandleRole
         && row.kind != DwgIntegrityCheckKind::DimensionBlockRecordHandleRole
         && row.kind != DwgIntegrityCheckKind::TextStyleReference
+        && row.kind != DwgIntegrityCheckKind::LineEedAppIdReference
         && (row.severity != DwgIntegritySeverity::Error || boundedLinetypeSubset);
 }
 

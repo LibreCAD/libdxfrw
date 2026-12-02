@@ -73,5 +73,12 @@
     "No two-byte role-5 wrong-kind/missing-target diagnosis, relative/wide other forms, complete graph, native edit or rendering claim."
   ],
   "planChild": "C0.3.ac1024-two-byte-block-role-diagnostic",
-  "integratedValidation": "On candidate 9163bbe70 with reviewed source: 13/13 combined normal reader and diagnostic controls passed (15.38 s), corrected final producer and diagnostic tests passed 3/3 (2.83 s), ODA valid/mutant/valid selector passed, optional ODA MLINE passed (6.69 s). LibreDWG independently decoded the integrated exact generated pair as block references [5,2,256,256] and [4,2,256,256]; independent staged LINE ASCII/Binary readback passed for one and 17 LINEs with no audit errors or fixes."
+  "integratedValidation": "On candidate 9163bbe70 with reviewed source: 13/13 combined normal reader and diagnostic controls passed (15.38 s), corrected final producer and diagnostic tests passed 3/3 (2.83 s), ODA valid/mutant/valid selector passed, optional ODA MLINE passed (6.69 s). LibreDWG independently decoded the integrated exact generated pair as block references [5,2,256,256] and [4,2,256,256]; independent staged LINE ASCII/Binary readback passed for one and 17 LINEs with no audit errors or fixes.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
+  ]
 }

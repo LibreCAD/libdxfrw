@@ -7658,7 +7658,7 @@ target_compile_options(libdxfrw_dwg_entity_table_ref_diagnostic_tests PRIVATE ${
 target_include_directories(libdxfrw_dwg_entity_table_ref_diagnostic_tests PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/dwg2dxf)
 target_link_libraries(libdxfrw_dwg_entity_table_ref_diagnostic_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_entity_table_ref_diagnostic COMMAND libdxfrw_dwg_entity_table_ref_diagnostic_tests)
-set_tests_properties(libdxfrw_dwg_entity_table_ref_diagnostic PROPERTIES LABELS "dwg;fast;diagnostics" TIMEOUT 30)
+set_tests_properties(libdxfrw_dwg_entity_table_ref_diagnostic PROPERTIES LABELS "dwg;fast;diagnostics" TIMEOUT 120)
 
 add_executable(libdxfrw_dwg_pointcloudex_cropped_fields_tests ${CMAKE_CURRENT_SOURCE_DIR}/dwg_pointcloudex_cropped_fields_tests.cpp)
 target_compile_features(libdxfrw_dwg_pointcloudex_cropped_fields_tests PRIVATE cxx_std_17)

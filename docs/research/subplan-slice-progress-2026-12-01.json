@@ -441,12 +441,14 @@
         "readiness": "ready",
         "dependsOn": "ODA DWG v5.4.1 section 28 specifies the EED application as a hard-pointer table handle. Exact-head generated AC1024 LINE source SHA-256 4f10b6c855e1208fe77383bc16fdd41ab4fff5507adb4590224e9881ab0e2ecb has one physical EED application chunk and a one-byte role-5 APPID reference; independently inspected generated wrong-kind and missing target controls reproduce incorrect fallback-name aliasing in strict and partial output. Existing APPID_CONTROL checks and diagnostics are described in docs/research/p6-c1-ac1024-appid-control-references-2026-12-01.json; those checks do not establish this EED application identity. Retain private source role, width and exact single-chunk shape without changing installed ABI.",
         "acceptance": "For a selected AC1024 LINE with exactly one physical EED application chunk and a nonzero one-byte absolute role-5 APPID reference, diagnose missing or wrong-kind same-read APPID targets while preserving typed callbacks and source data. Independently inspect a positive source and generated CRC-resealed missing/wrong-kind negatives, including the selected physical chunk, role, width and target, and preserve the observed application payload and following callbacks. Exercise aliases where the synthesized fallback name collides with an unrelated real APPID. Verify diagnostic visibility and truncation handling, unchanged behavior for legacy/non-observing adapters, and corrected same-reader retry in both extrusion modes. With the same adapter, strict and explicit partial ASCII/Binary conversion must refuse both negatives without changing an existing destination; the corrected source must succeed under the same policy, with independent output readback of the correct application identity and payload. Keep existing error-softening, raw/publication and output gates; do not infer broader graph or native-XDATA support.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: selected AC1024 LINE exactly one physical EED application chunk with a nonzero one-byte absolute role-5 APPID target. Multiple chunks, null, relative, wider and other-role references, other entity types and DWG versions, full application graphs, native XDATA edits and rendering remain open; do not retire unrelated slices.",
         "supersededBy": [],
-        "readinessReason": "Exact 35039f5fd clean build reproduces successful strict and partial conversion with wrong application identity for independently checkable generated controls. Source-shape retention, selected diagnostics and reproducible failure/retry controls remain to be implemented."
+        "readinessReason": "Completed selected AC1024 LINE one-physical-chunk EED APPID target diagnostic with preserved callbacks, independently inspected source, generated alias controls and strict/partial refusal and corrected retry."
       },
       {
         "id": "C0.4.s01",

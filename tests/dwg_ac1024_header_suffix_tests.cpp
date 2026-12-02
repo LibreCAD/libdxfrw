@@ -81,7 +81,8 @@ int main(int argc, char** argv) {
     for (auto kind : {DwgIntegrityCheckKind::MInsertBlockRecordReference,
                       DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,
                       DwgIntegrityCheckKind::DimensionBlockRecordHandleRole,
-                      DwgIntegrityCheckKind::TextStyleReference}) {
+                      DwgIntegrityCheckKind::TextStyleReference,
+                      DwgIntegrityCheckKind::LineEedAppIdReference}) {
         integrity.kind = kind;
         if (partialDwgIntegrityRowAllowed(integrity, false)
             || partialDwgIntegrityRowAllowed(integrity, true)) return 1;

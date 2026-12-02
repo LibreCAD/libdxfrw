@@ -3918,6 +3918,37 @@ bool readEedHandle(dwgBuffer &buffer, std::uint64_t endBit, dwgHandle &value) {
   return true;
 }
 
+// Inspect only the selected single physical EED chunk, independently of the
+// live parser cursor. The caller supplies the same CRC-checked LINE frame.
+// No item payload is allocated or interpreted and no source cursor is moved.
+bool singleLineEedAppId(dwgBuffer &source, std::uint64_t endBit,
+                        std::uint32_t expectedHandle,
+                        std::uint32_t &appId) {
+  dwgBuffer probe = source.forkIndependent();
+  if (probe.getObjType(DRW::AC1024) != dwgType::LINE || !probe.isGood())
+    return false;
+  dwgHandle entity;
+  if (!readEedHandle(probe, endBit, entity) || entity.ref64 != expectedHandle)
+    return false;
+  std::uint16_t bytes = 0;
+  if (!readEedBitShort(probe, endBit, bytes) || bytes == 0u)
+    return false;
+  dwgHandle reference;
+  if (!readEedHandle(probe, endBit, reference) || reference.rawCode != DRW::DwgHardPointer
+      || reference.size != 1u || reference.ref == 0u
+      || reference.ref64 != reference.ref)
+    return false;
+  const std::uint64_t bits = static_cast<std::uint64_t>(bytes) * 8u;
+  if (!eedHasBits(probe, endBit, bits)
+      || !probe.moveBitPos(static_cast<std::int32_t>(bits)))
+    return false;
+  std::uint16_t terminator = 0;
+  if (!readEedBitShort(probe, endBit, terminator) || terminator != 0u)
+    return false;
+  appId = reference.ref;
+  return true;
+}
+
 bool readEedBytes(dwgBuffer &buffer, std::uint64_t endBit, std::uint8_t *data,
                   std::size_t size) {
   std::uint64_t bits = 0;
@@ -7573,6 +7604,33 @@ void dwgReader::diagnoseMInsertBlockReference(
         DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,
         secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
         object.handle, true, DRW::DwgHardPointer, reference.rawCode, true);
+  }
+}
+
+void dwgReader::diagnoseSingleLineEedAppId(
+    const DwgObjectFrame& frame, const objHandle& object,
+    DwgIntegrityAddressSpace space) noexcept {
+  try {
+    // readAt already checked this exact frame's bounds and CRC; replay the
+    // body independently and preserve the successful entity's callback.
+    const auto& body = frame.body();
+    dwgBuffer source(body.data(), body.size(), &decoder);
+    std::uint32_t appId = 0u;
+    if (!singleLineEedAppId(source, frame.objectDataBitSize(), object.handle, appId))
+      return;
+    const auto app = appIdmap.find(appId);
+    if (app == appIdmap.end() || app->second == nullptr
+        || app->second->handle != appId) {
+      recordIntegrityDiagnostic(DwgIntegritySeverity::Error, space,
+          DwgIntegrityPhase::SectionParser, DwgIntegrityCheckKind::LineEedAppIdReference,
+          secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
+          object.handle, true, appId, 0u, true);
+    }
+  } catch (...) {
+    // A missed optional observation must not suppress the typed callback, but
+    // strict output must see that diagnostic evidence is incomplete.
+    if (m_integrityDiagnosticsDropped != std::numeric_limits<std::size_t>::max())
+      ++m_integrityDiagnosticsDropped;
   }
 }
 
@@ -13616,6 +13674,10 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::LINE: {
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
+          // Revisit only the CRC-checked frame already parsed into this LINE;
+          // a fresh cursor preserves parser/callback and tolerant EED behavior.
+          if (version == DRW::AC1024 && !e.extData.empty())
+            diagnoseSingleLineEedAppId(frame, obj, offsetSpace);
           stagePlanarSource(obj, frame, e);
           // Optional source evidence must never alter entity admission.
           if (!m_planarSourceFailed && !m_planarSources.empty()

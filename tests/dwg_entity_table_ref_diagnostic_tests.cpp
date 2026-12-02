@@ -31,6 +31,27 @@ void operator delete(void* p,std::size_t) noexcept {std::free(p);}
 // OBJECTS allocation and do not alter the supplied DWG on disk.
 class DwgReadObservationTestAccess {
 public:
+ static bool prepareProducerEed(dwgRW& facade, unsigned mutation) {
+  auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());if(!r || !r->objData)return false;
+  const auto item=r->ObjectMap.find(0x30u);const auto section=r->sections.find(secEnum::OBJECTS);
+  if(item==r->ObjectMap.end() || section==r->sections.end() || section->second.size>r->uncompSize)return false;
+  dwgBuffer input(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame frame;
+  if(!frame.readAt(input,DRW::AC1024,item->second.loc) || frame.body().size()!=60u || frame.objectDataBitSize()!=459u)return false;
+  const auto crcAt=input.getPosition()-2u,bodyAt=crcAt-frame.body().size();
+  dwgBuffer body(frame.body().data(),frame.body().size(),&r->decoder);
+  if(body.getObjType(DRW::AC1024)!=19u || body.getHandle().ref64!=0x30u || body.getBitShort()!=13u)return false;
+  const auto start=body.getPosition()*8u+body.getBitPos();const auto app=body.getHandle();
+  if(!body.isGood() || app.rawCode!=5u || app.size!=1u || app.ref64!=0x2fu)return false;
+  if(mutation){
+   const auto target=static_cast<std::uint8_t>(mutation==1u?0x27u:0x7eu);
+   const auto bit=bodyAt*8u+start+8u;
+   for(unsigned i=0;i<8u;++i){const auto mask=static_cast<std::uint8_t>(0x80u>>((bit+i)%8u));auto& b=r->objData[(bit+i)/8u];b=(target&(0x80u>>i))?static_cast<std::uint8_t>(b|mask):static_cast<std::uint8_t>(b&~mask);}
+   const auto crc=input.crc8(0xc0c1u,static_cast<std::int32_t>(item->second.loc),static_cast<std::int32_t>(crcAt));
+   r->objData[crcAt]=static_cast<std::uint8_t>(crc);r->objData[crcAt+1u]=static_cast<std::uint8_t>(crc>>8u);
+   DwgObjectFrame checked;if(!checked.readAt(input,DRW::AC1024,item->second.loc))return false;
+  }
+  return true;
+ }
  static bool prepareWideMInsert(dwgRW& facade,bool mutate) {
   auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());if(!r || !r->objData)return false;
   const auto source=r->ObjectMap.find(0x15fu);const auto section=r->sections.find(secEnum::OBJECTS);
@@ -94,6 +115,7 @@ struct Reader final : dwgReader27 {
  using dwgReader::parseAttribs;
  using dwgReader::diagnoseMInsertBlockReference;
  using dwgReader::diagnoseTextStyleReference;
+ using dwgReader::diagnoseSingleLineEedAppId;
  using dwgReader::diagnoseLinearDimensionBlockRole;
  using dwgReader::resolveLayerLineTypeReference;
  void addRow(DwgIntegritySeverity severity,const char* section=nullptr) {
@@ -1356,6 +1378,288 @@ bool wideProducerControls(const char* path) {
 }
 
 namespace {
+class EedAliasAuthor final : public LC3CompatCheck {
+public:
+ EedAliasAuthor(dwgRW& writer,bool multi=false,unsigned repeat=1u) : output(writer),multiChunk(multi),repetitions(repeat) {}
+ void writeAppId() override {
+  DRW_AppId first;first.name="ACAD_12";if(!output.addAppId(&first))return;
+  DRW_AppId second;second.name="ACAD_7E";apps=output.addAppId(&second);
+ }
+ void writeEntities() override {
+  written=true;
+  for(unsigned i=0;i<repetitions;++i){
+   DRW_Line line;line.basePoint={1.,2.,0.};line.secPoint={3.,4.,0.};
+   line.extData.push_back(std::make_shared<DRW_Variant>(1001,std::string("ACAD")));
+   line.extData.push_back(std::make_shared<DRW_Variant>(1000,std::string("PROBE")));
+   if(multiChunk) {
+    line.extData.push_back(std::make_shared<DRW_Variant>(1001,std::string("ACAD_12")));
+    line.extData.push_back(std::make_shared<DRW_Variant>(1000,std::string("SECOND")));
+   }
+   written=output.writeLine(&line) && written;
+  }
+  DRW_Line following;following.basePoint={5.,6.,0.};following.secPoint={7.,8.,0.};
+  written=output.writeLine(&following) && written;
+ }
+ bool finalizeDwgWrite() override {return apps && written;}
+ dwgRW& output;bool multiChunk=false,apps=false,written=false;unsigned repetitions=1u;
+};
+class EedAliasSink final : public LC3CompatCheck {
+public:
+ void addLine(const DRW_Line& line) override {
+  if(line.handle==0x32u){++selected; if(!line.extData.empty() && line.extData[0] && line.extData[0]->c_str())app=line.extData[0]->c_str(); if(line.extData.size()>1u && line.extData[1] && line.extData[1]->c_str())payload=line.extData[1]->c_str();}
+  if(line.handle==0x33u)++following;
+ }
+ void addUnsupportedObject(const DRW_UnsupportedObject& raw) override {if(raw.m_handle==0x32u)++rawCount;}
+ void addDwgFramePublication(const DRW_DwgFramePublication& p) override {if(p.m_handle==0x32u)++frames;}
+ unsigned selected=0,following=0,rawCount=0,frames=0;std::string app,payload;
+};
+class EedAllocationAdapter final : public dx_iface {
+public:
+ explicit EedAllocationAdapter(int index):allocationIndex(index){}
+ void addLayer(const DRW_Layer& layer) override {
+  dx_iface::addLayer(layer);
+  if(!armed){armed=true;failAfter=allocationIndex;}
+ }
+ void addLine(const DRW_Line& line) override {
+  dx_iface::addLine(line);
+  if(line.handle==0x32u)++selected;
+  if(line.handle==0x33u)++following;
+ }
+ int allocationIndex;bool armed=false;unsigned selected=0,following=0;
+};
+bool eedAliasControls(const std::filesystem::path& path,
+                      const std::filesystem::path* keep=nullptr) {
+ dwgRW writer(path.string().c_str()); EedAliasAuthor author(writer);
+ if(!writer.write(&author,DRW::AC1024,true) || !author.apps || !author.written)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ std::vector<std::uint8_t> good;
+ {std::ifstream input(path,std::ios::binary);good.assign(std::istreambuf_iterator<char>(input),{});}
+ constexpr std::size_t page=576u,payload=page+32u,payloadSize=29696u,frame=949u,crcAt=1016u;
+ if(good.size()<payload+payloadSize)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ std::array<std::uint8_t,32> header{};const auto mask=0x4164536bu^static_cast<std::uint32_t>(page);
+ for(unsigned i=0;i<32u;i+=4u)widePut32(header.data()+i,wideRead32(good.data()+page+i)^mask);
+ if(wideRead32(header.data())!=0x4163043bu || wideRead32(header.data()+8u)!=payloadSize || wideRead32(header.data()+12u)!=payloadSize)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ const auto originalHeader=wideRead32(header.data()+24u),originalPayload=wideRead32(header.data()+28u);
+ if(dwgUtil::checksum18(0,good.data()+payload,payloadSize)!=originalPayload)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ widePut32(header.data()+24u,0u);if(dwgUtil::checksum18(originalPayload,header.data(),header.size())!=originalHeader)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ dwgBuffer source(good.data()+payload,payloadSize);DwgObjectFrame frameData;
+ if(!frameData.readAt(source,DRW::AC1024,frame) || frameData.body().size()!=64u || frameData.objectDataBitSize()!=488u)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ const auto change=[&](std::uint8_t target,bool role4){
+  auto result=good;const std::size_t bit=(payload+frame+3u+5u)*8u+4u;
+  unsigned old=0;for(unsigned i=0;i<8u;++i)old=(old<<1u)|((result[(bit+i)/8u]>>(7u-(bit+i)%8u))&1u);
+  if(old!=0x14u)return std::vector<std::uint8_t>{};
+  for(unsigned i=0;i<8u;++i){const auto m=static_cast<std::uint8_t>(0x80u>>((bit+i)%8u));auto& b=result[(bit+i)/8u];b=(target&(0x80u>>i))?static_cast<std::uint8_t>(b|m):static_cast<std::uint8_t>(b&~m);}
+  if(role4)result[payload+frame+3u+4u]^=1u;
+  dwgBuffer crc(result.data()+payload,payloadSize);const auto updated=crc.crc8(0xc0c1u,frame,crcAt);
+  result[payload+crcAt]=static_cast<std::uint8_t>(updated);result[payload+crcAt+1u]=static_cast<std::uint8_t>(updated>>8u);
+  auto h=header;const auto dataCrc=dwgUtil::checksum18(0,result.data()+payload,payloadSize);
+  widePut32(h.data()+28u,dataCrc);widePut32(h.data()+24u,0u);widePut32(h.data()+24u,dwgUtil::checksum18(dataCrc,h.data(),h.size()));
+  for(unsigned i=0;i<32u;i+=4u)widePut32(result.data()+page+i,wideRead32(h.data()+i)^mask);
+  return result;
+ };
+ const auto wrongKind=change(0x12u,false), missing=change(0x7eu,false),otherRole=change(0x14u,true);
+ if(wrongKind.empty() || missing.empty() || otherRole.empty())return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ if(keep) {
+  std::error_code error;std::filesystem::create_directories(*keep,error);if(error)return false;
+  for(const auto& item:{std::make_pair("original.dwg",static_cast<const std::vector<std::uint8_t>*>(&good)),std::make_pair("wrong-kind.dwg",&wrongKind),
+                       std::make_pair("missing.dwg",&missing),std::make_pair("other-role.dwg",&otherRole)}) {
+   std::ofstream file(*keep/item.first,std::ios::binary|std::ios::trunc);
+   file.write(reinterpret_cast<const char*>(item.second->data()),static_cast<std::streamsize>(item.second->size()));
+   if(!file)return false;
+  }
+ }
+ for(bool ext:{false,true}) {
+  dwgRW reader("unused.dwg");
+  for(unsigned n:{1u,0u,2u,0u,3u}) {
+   const auto& bytes=n==0u?good:n==1u?wrongKind:n==2u?missing:otherRole;
+   EedAliasSink sink;if(!reader.readBuffer(bytes.data(),bytes.size(),&sink,ext)
+     || sink.selected!=1u || sink.following!=1u || sink.rawCount || sink.frames!=1u || sink.payload!="PROBE")return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   if(sink.app!=(n==1u?"ACAD_12":n==2u?"ACAD_7E":"ACAD"))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   unsigned found=0;for(const auto& row:reader.getIntegrityDiagnostics())if(row.kind==DwgIntegrityCheckKind::LineEedAppIdReference){
+    if(row.severity!=DwgIntegritySeverity::Error || !row.hasLogicalHandle || row.logicalHandle!=0x32u
+       || !row.hasExpected || row.expected!=(n==1u?0x12u:0x7eu))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+    ++found;}
+   if(found!=((n==1u || n==2u)?1u:0u))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+  }
+  // A corrupted frame must not publish the selected LINE; corrected same-reader retry succeeds.
+  auto badCrc=good;badCrc[payload+frame+3u+5u]^=1u;EedAliasSink corrupt;
+  (void)reader.readBuffer(badCrc.data(),badCrc.size(),&corrupt,ext);if(corrupt.selected)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+  EedAliasSink retry;if(!reader.readBuffer(good.data(),good.size(),&retry,ext) || retry.selected!=1u || retry.app!="ACAD")return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ }
+ // Allocation failures in the optional replay must be accounted for, then
+ // the same observer can issue the missing-reference diagnostic on retry.
+ {dwgBuffer sourceBad(wrongKind.data()+payload,payloadSize);DwgObjectFrame badFrame;
+  if(!badFrame.readAt(sourceBad,DRW::AC1024,frame))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+  Reader observer(DRW::AC1024);const objHandle object(19u,0x32u,frame);
+  failAfter=0;observer.diagnoseSingleLineEedAppId(badFrame,object,DwgIntegrityAddressSpace::DecodedBuffer);failAfter=-1;
+  if(observer.m_integrityDiagnosticsDropped!=1u || !observer.m_integrityDiagnostics.empty())return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+  observer.diagnoseSingleLineEedAppId(badFrame,object,DwgIntegrityAddressSpace::DecodedBuffer);
+  if(observer.m_integrityDiagnostics.size()!=1u || observer.m_integrityDiagnostics.front().kind!=DwgIntegrityCheckKind::LineEedAppIdReference || observer.m_integrityDiagnostics.front().logicalHandle!=0x32u || observer.m_integrityDiagnostics.front().expected!=0x12u)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+ }
+ const auto output=path.string()+".dxf";struct Cleanup {std::string path;~Cleanup(){std::error_code ec;std::filesystem::remove(path,ec);}} cleanup{output};
+ const auto put=[&](const auto& bytes){std::ofstream out(path,std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));return static_cast<bool>(out);};
+ for(auto policy:{dx_dwgReadCompletenessPolicy::RequireComplete,dx_dwgReadCompletenessPolicy::AllowPartial})
+  for(bool binary:{false,true})for(const auto* bytes:{&wrongKind,&missing}) {
+   dx_iface adapter;dx_data bad;{std::ofstream prior(output,std::ios::binary|std::ios::trunc);prior<<"SENTINEL";}
+   if(!put(*bytes) || !adapter.fileImport(path.string(),&bad,false))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   const auto& rows=bad.dwgReadOutcome.observations.integrity;bool found=false;
+   for(std::size_t i=0;i<rows.retained;++i)if(rows.rows[i].kind==DwgIntegrityCheckKind::LineEedAppIdReference)found=true;
+   if(!found || adapter.fileExport(output,DRW::AC1024,binary,&bad,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   {std::ifstream prior(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(prior),{})!="SENTINEL")return (std::cerr << "EED failed line " << __LINE__ << "\n",false);}
+   dx_data corrected;if(!put(good) || !adapter.fileImport(path.string(),&corrected,false))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   const auto& validRows=corrected.dwgReadOutcome.observations.integrity;
+   for(std::size_t i=0;i<validRows.retained;++i)if(validRows.rows[i].kind==DwgIntegrityCheckKind::LineEedAppIdReference)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   if(!adapter.fileExport(output,DRW::AC1024,binary,&corrected,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   dx_iface verifier;dx_data decoded;if(!verifier.fileImport(output,&decoded,false) || !decoded.mBlock)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   unsigned matches=0;for(auto* entity:decoded.mBlock->ent){const auto* line=dynamic_cast<const DRW_Line*>(entity);
+    if(line && !line->extData.empty() && line->extData[0] && line->extData[0]->c_str() && std::string(line->extData[0]->c_str())=="ACAD" && line->extData.size()>1u && line->extData[1] && line->extData[1]->c_str() && std::string(line->extData[1]->c_str())=="PROBE")++matches;}
+   if(matches!=1u)return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+   if(keep) {
+    const std::string name=std::string(policy==dx_dwgReadCompletenessPolicy::RequireComplete?"strict-":"partial-")
+      +(binary?"binary-":"ascii-")+(bytes==&wrongKind?"wrong-kind":"missing")+"-corrected.dxf";
+    std::error_code error;std::filesystem::copy_file(output,*keep/name,std::filesystem::copy_options::overwrite_existing,error);
+    if(error)return false;
+   }
+  }
+ const auto hasSelectedPayload=[](const dx_data& data,const char* expectedApp) {
+  if(!data.mBlock)return false;
+  for(const auto* entity:data.mBlock->ent) {
+   const auto* line=dynamic_cast<const DRW_Line*>(entity);
+   if(line && line->handle==0x32u && line->extData.size()>1u && line->extData[0] && line->extData[1]
+      && line->extData[0]->c_str() && line->extData[1]->c_str()
+      && std::string(line->extData[0]->c_str())==expectedApp && std::string(line->extData[1]->c_str())=="PROBE")return true;
+  }
+  return false;
+ };
+ // Locate an actual allocation failure in the replay during a public read.
+ // Earlier unrelated failures do not qualify: both callbacks must survive,
+ // the expected APPID row must be absent, and dropped evidence must be set.
+ int replayFailure=-1;
+ for(int index=0;index<768 && replayFailure<0;++index) {
+  if(!put(wrongKind))return false;
+  EedAllocationAdapter adapter(index);dx_data data;bool imported=false;
+  try {imported=adapter.fileImport(path.string(),&data,false);} catch(...) {failAfter=-1;continue;}
+  failAfter=-1;
+  if(!imported || adapter.selected!=1u || adapter.following!=1u || !hasSelectedPayload(data,"ACAD_12"))continue;
+  const auto& rows=data.dwgReadOutcome.observations.integrity;bool found=false;
+  for(std::size_t i=0;i<rows.retained;++i)if(rows.rows[i].kind==DwgIntegrityCheckKind::LineEedAppIdReference)found=true;
+  if(!found && rows.reportedUpstreamDropped>0u)replayFailure=index;
+ }
+ if(replayFailure<0)return false;
+ for(auto policy:{dx_dwgReadCompletenessPolicy::RequireComplete,dx_dwgReadCompletenessPolicy::AllowPartial})
+  for(bool binary:{false,true}) {
+   if(!put(wrongKind))return false;
+   EedAllocationAdapter adapter(replayFailure);dx_data data;bool imported=false;
+   try {imported=adapter.fileImport(path.string(),&data,false);} catch(...) {failAfter=-1;return false;}
+   failAfter=-1;
+   if(!imported || adapter.selected!=1u || adapter.following!=1u || !hasSelectedPayload(data,"ACAD_12") || !data.dwgReadOutcome.observations.integrity.reportedUpstreamDropped)return false;
+   const auto& rows=data.dwgReadOutcome.observations.integrity;
+   for(std::size_t i=0;i<rows.retained;++i)if(rows.rows[i].kind==DwgIntegrityCheckKind::LineEedAppIdReference)return false;
+   {std::ofstream prior(output,std::ios::binary|std::ios::trunc);prior<<"SENTINEL";}
+   if(adapter.fileExport(output,DRW::AC1024,binary,&data,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   {std::ifstream prior(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(prior),{})!="SENTINEL")return false;}
+   dx_data corrected;if(!put(good) || !adapter.fileImport(path.string(),&corrected,false))return false;
+   if(!adapter.fileExport(output,DRW::AC1024,binary,&corrected,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+  }
+ // Produce 17 real malformed LINE rows so the bounded 16-row public
+ // observation omits the selected seventeenth diagnostic.
+ {dwgRW manyWriter(path.string().c_str());EedAliasAuthor many(manyWriter,false,17u);
+  if(!manyWriter.write(&many,DRW::AC1024,true))return false;
+  std::vector<std::uint8_t> bytes;{std::ifstream in(path,std::ios::binary);bytes.assign(std::istreambuf_iterator<char>(in),{});}
+  if(bytes.size()<payload+payloadSize)return false;std::size_t next=frame;
+  for(unsigned n=0;n<17u;++n) {
+   dwgBuffer cursor(bytes.data()+payload,payloadSize);DwgObjectFrame current;
+   if(!current.readAt(cursor,DRW::AC1024,next))return false;
+   const auto end=cursor.getPosition()-2u,body=end-current.body().size();dwgBuffer bodyCursor(current.body().data(),current.body().size());
+   if(bodyCursor.getObjType(DRW::AC1024)!=19u || bodyCursor.getHandle().ref64!=0x32u+n || bodyCursor.getBitShort()!=13u)return false;
+   const auto bit=(payload+body)*8u+bodyCursor.getPosition()*8u+bodyCursor.getBitPos()+8u;
+   if(bodyCursor.getHandle().ref64!=0x14u)return false;
+   for(unsigned i=0;i<8u;++i){const auto m=static_cast<std::uint8_t>(0x80u>>((bit+i)%8u));auto& b=bytes[(bit+i)/8u];b=(0x12u&(0x80u>>i))?static_cast<std::uint8_t>(b|m):static_cast<std::uint8_t>(b&~m);}
+   dwgBuffer changed(bytes.data()+payload,payloadSize);const auto crc=changed.crc8(0xc0c1u,next,end);
+   bytes[payload+end]=static_cast<std::uint8_t>(crc);bytes[payload+end+1u]=static_cast<std::uint8_t>(crc>>8u);next=end+2u;
+  }
+  auto h=header;const auto dataCrc=dwgUtil::checksum18(0,bytes.data()+payload,payloadSize);widePut32(h.data()+28u,dataCrc);widePut32(h.data()+24u,0u);widePut32(h.data()+24u,dwgUtil::checksum18(dataCrc,h.data(),h.size()));
+  for(unsigned i=0;i<32u;i+=4u)widePut32(bytes.data()+page+i,wideRead32(h.data()+i)^mask);
+  {dwgRW witness("");EedAliasSink sink;if(!witness.readBuffer(bytes.data(),bytes.size(),&sink,false))return false;
+   unsigned count=0;bool target=false;for(const auto& row:witness.getIntegrityDiagnostics())
+    if(row.kind==DwgIntegrityCheckKind::LineEedAppIdReference){++count;if(row.logicalHandle==0x42u)target=true;}
+   if(count!=17u || !target || witness.getIntegrityDiagnosticsDropped()!=0u)return false;}
+  for(auto policy:{dx_dwgReadCompletenessPolicy::RequireComplete,dx_dwgReadCompletenessPolicy::AllowPartial})for(bool binary:{false,true}) {
+   if(!put(bytes))return false;dx_iface adapter;dx_data data;if(!adapter.fileImport(path.string(),&data,false))return false;
+   const auto& rows=data.dwgReadOutcome.observations.integrity;
+   if(rows.retained!=DwgReadObservationMaxRows || rows.extractionOmitted==0u)return false;
+   for(std::size_t i=0;i<rows.retained;++i)if(rows.rows[i].kind==DwgIntegrityCheckKind::LineEedAppIdReference && rows.rows[i].logicalHandle==0x42u)return false;
+   if(!data.mBlock)return false;unsigned lines=0;for(auto* entity:data.mBlock->ent)if(dynamic_cast<DRW_Line*>(entity))++lines;if(lines!=18u)return false;
+   {std::ofstream prior(output,std::ios::binary|std::ios::trunc);prior<<"SENTINEL";}
+   if(adapter.fileExport(output,DRW::AC1024,binary,&data,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   {std::ifstream prior(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(prior),{})!="SENTINEL")return false;}
+   // Injected policy control derived from the real projection: make retained
+   // rows benign and balance its counts, leaving omission as the sole reason.
+   auto& projected=data.dwgReadOutcome.observations.integrity;
+   for(std::size_t i=0;i<projected.retained;++i){projected.rows[i].kind=DwgIntegrityCheckKind::PageRange;projected.rows[i].severity=DwgIntegritySeverity::Warning;}
+   projected.sourceRecorded=projected.retained;
+   if(!projected.extractionOmitted || projected.reportedUpstreamDropped || projected.aggregateSaturated)return false;
+   if(adapter.fileExport(output,DRW::AC1024,binary,&data,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   {std::ifstream prior(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(prior),{})!="SENTINEL")return false;}
+   projected.extractionOmitted=0u;
+   if(!adapter.fileExport(output,DRW::AC1024,binary,&data,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   dx_data corrected;if(!put(good) || !adapter.fileImport(path.string(),&corrected,false))return false;
+   if(!adapter.fileExport(output,DRW::AC1024,binary,&corrected,false,true,dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+  }
+ }
+ // Multiple physical EED chunks are explicitly outside this observer.
+ {dwgRW multiWriter(path.string().c_str());EedAliasAuthor multi(multiWriter,true);
+  if(!multiWriter.write(&multi,DRW::AC1024,true))return (std::cerr << "EED failed line " << __LINE__ << "\n",false);
+  std::vector<std::uint8_t> multiGood;{std::ifstream in(path,std::ios::binary);multiGood.assign(std::istreambuf_iterator<char>(in),{});}
+  if(multiGood.size()<payload+payloadSize)return false;
+  dwgBuffer multiInput(multiGood.data()+payload,payloadSize);DwgObjectFrame multiFrame;
+  if(!multiFrame.readAt(multiInput,DRW::AC1024,frame))return false;
+  const auto multiCrc=multiInput.getPosition()-2u,multiBody=multiCrc-multiFrame.body().size();
+  auto multiBad=multiGood;const auto bit=(payload+multiBody+5u)*8u+4u;
+  unsigned previous=0;for(unsigned i=0;i<8u;++i)previous=(previous<<1u)|((multiBad[(bit+i)/8u]>>(7u-(bit+i)%8u))&1u);
+  if(previous!=0x14u)return false;
+  for(unsigned i=0;i<8u;++i){const auto m=static_cast<std::uint8_t>(0x80u>>((bit+i)%8u));auto& b=multiBad[(bit+i)/8u];b=(0x12u&(0x80u>>i))?static_cast<std::uint8_t>(b|m):static_cast<std::uint8_t>(b&~m);}
+  dwgBuffer crc(multiBad.data()+payload,payloadSize);const auto updated=crc.crc8(0xc0c1u,frame,multiCrc);
+  multiBad[payload+multiCrc]=static_cast<std::uint8_t>(updated);multiBad[payload+multiCrc+1u]=static_cast<std::uint8_t>(updated>>8u);
+  auto h=header;const auto dataCrc=dwgUtil::checksum18(0,multiBad.data()+payload,payloadSize);widePut32(h.data()+28u,dataCrc);widePut32(h.data()+24u,0u);widePut32(h.data()+24u,dwgUtil::checksum18(dataCrc,h.data(),h.size()));
+  for(unsigned i=0;i<32u;i+=4u)widePut32(multiBad.data()+page+i,wideRead32(h.data()+i)^mask);
+  for(bool ext:{false,true}){dwgRW reader("unused.dwg");for(bool bad:{false,true}){EedAliasSink sink;const auto& bytes=bad?multiBad:multiGood;
+   if(!reader.readBuffer(bytes.data(),bytes.size(),&sink,ext) || sink.selected!=1u || sink.app!=(bad?"ACAD_12":"ACAD") || sink.payload!="PROBE")return false;
+   for(const auto& row:reader.getIntegrityDiagnostics())if(row.kind==DwgIntegrityCheckKind::LineEedAppIdReference)return false;}}}
+ return true;
+}
+}
+
+namespace {
+class ProducerEedSink final : public LC3CompatCheck {
+public:
+ ProducerEedSink(dwgRW& value,unsigned selected):reader(value),mutation(selected){}
+ void addLayer(const DRW_Layer&) override {if(!attempted){attempted=true;prepared=DwgReadObservationTestAccess::prepareProducerEed(reader,mutation);}}
+ void addLine(const DRW_Line& line) override {
+  if(line.handle==0x30u){++selected;if(!line.extData.empty() && line.extData[0] && line.extData[0]->c_str())app=line.extData[0]->c_str();if(line.extData.size()>1u && line.extData[1] && line.extData[1]->c_str())payload=line.extData[1]->c_str();}
+  if(line.handle==0x31u)++following;
+ }
+ void addUnsupportedObject(const DRW_UnsupportedObject& raw) override {if(raw.m_handle==0x30u)++rawCount;}
+ void addDwgFramePublication(const DRW_DwgFramePublication& p) override {if(p.m_handle==0x30u)++frames;}
+ dwgRW& reader;unsigned mutation;bool attempted=false,prepared=false;unsigned selected=0,following=0,rawCount=0,frames=0;std::string app,payload;
+};
+bool producerEedControls(const char* path) {
+ std::ifstream file(path,std::ios::binary);std::vector<std::uint8_t> data((std::istreambuf_iterator<char>(file)),{});
+ if(!file || data.empty())return false;dwgRW reader("");
+ for(bool ext:{false,true})for(unsigned mode:{0u,1u,0u,2u,0u}) {
+  ProducerEedSink sink(reader,mode);
+  if(!reader.readBuffer(data.data(),data.size(),&sink,ext) || !sink.prepared
+     || sink.selected!=1u || sink.following!=1u || sink.rawCount || sink.frames!=1u || sink.payload!="PROBE")return false;
+  if(sink.app!=(mode==1u?"ACAD_27":mode==2u?"ACAD_7E":"CUSTOMAPP"))return false;
+  unsigned count=0;for(const auto& row:reader.getIntegrityDiagnostics())if(row.kind==DwgIntegrityCheckKind::LineEedAppIdReference){
+   if(!row.hasLogicalHandle || row.logicalHandle!=0x30u || !row.hasExpected || row.expected!=(mode==1u?0x27u:0x7eu))return false;
+   ++count;}
+  if(count!=(mode?1u:0u))return false;
+ }
+ return true;
+}
+}
+
+namespace {
 class ProducerTextSink final : public LC3CompatCheck {
 public:
  void addText(const DRW_Text& text) override {
@@ -1381,6 +1685,19 @@ bool producerTextPositive(const char* path) {
 }
 
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-line-eed-appid") {
+  const std::filesystem::path directory(argv[2]);std::error_code error;
+  std::filesystem::create_directories(directory,error);if(error)return 1;
+  const auto working=directory/"working.dwg";
+  const bool passed=eedAliasControls(working,&directory);
+  std::filesystem::remove(working,error);
+  std::cout << "Generated AC1024 LINE EED APPID: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
+ if(argc==3 && std::string(argv[1])=="--oda-line-eed-appid") {
+  const bool passed=producerEedControls(argv[2]);std::cout << "ODA AC1024 LINE EED APPID: " << (passed?"PASS":"FAIL") << '\n';return passed?0:1;
+ }
+
  if(argc==3 && std::string(argv[1])=="--keep-wide-minsert") {
   const std::filesystem::path directory(argv[2]);
   std::filesystem::create_directories(directory);
@@ -1417,6 +1734,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }
  if (!wideMInsertRoleControls(dimensionFile)) { std::cerr << "wide MINSERT role controls failed\n"; return 17; }
  if (!textStyleTargetControls(dimensionFile)) { std::cerr << "TEXT style target controls failed\n"; return 15; }
  for(const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
