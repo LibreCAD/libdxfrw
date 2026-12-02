@@ -12153,6 +12153,10 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
 bool dxfRW::writeArc(DRW_Arc *ent) {
     if (!preflightEntity(ent))
         return false;
+    // This writer omits explicit ARC truecolor before R2004. Refuse the
+    // selected carrier before emitting the record, including derived arcs.
+    if (version < DRW::AC1018 && ent->color24 >= 0)
+        return rejectDxfWriteWithReason("ARC", "truecolor is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))

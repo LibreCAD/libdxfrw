@@ -2107,7 +2107,106 @@ bool r14PolylineWeightControls(const std::filesystem::path& directory,bool keep)
 }
 }
 
+namespace {
+class CustomColorArc final : public DRW_Arc {};
+class ColorArcAuthor final : public LC3CompatCheck {
+public:
+ ColorArcAuthor(dxfRW& writer,unsigned mode):output(writer),route(mode) {
+  for(auto* a:{&arc,static_cast<DRW_Arc*>(&derived)}) {
+   a->basePoint={1.,2.,3.};a->radious=4.;a->staangle=std::acos(-1.)/4.;
+   a->endangle=5.*std::acos(-1.)/6.;a->color=3;
+  }
+ }
+ DRW_Arc* selected() { return route>=2u ? static_cast<DRW_Arc*>(&derived) : &arc; }
+ void writeEntities() override {
+  if(route==1u || route==3u) {DRW_Circle* base=selected();written=output.writeCircle(base);}
+  else written=output.writeArc(selected());
+ }
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Arc arc;CustomColorArc derived;bool written=false;
+};
+class ColorArcReader final : public LC3CompatCheck {
+public:
+ void addArc(const DRW_Arc& arc) override {
+  ++count;color=arc.color;rgb=arc.color24;
+  geometry=arc.basePoint.x==1. && arc.basePoint.y==2. && arc.basePoint.z==3.
+   && arc.radious==4. && std::fabs(arc.staangle-std::acos(-1.)/4.)<1e-10
+   && std::fabs(arc.endangle-5.*std::acos(-1.)/6.)<1e-10;
+ }
+ unsigned count=0;int color=0,rgb=-2;bool geometry=false;
+};
+bool oldArcTrueColorControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](int rgb) {dxfRW reader(output.string().c_str());ColorArcReader sink;return reader.read(&sink,false) && sink.count==1u && sink.color==3 && sink.rgb==rgb && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ for(int rgb:{0,0x336699}) {
+  const auto source=directory/(rgb==0?"black-source.dxf":"rgb-source.dxf");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n"
+   "0\nSECTION\n2\nENTITIES\n0\nARC\n100\nAcDbEntity\n8\n0\n62\n3\n420\n"<<rgb<<"\n100\nAcDbCircle\n10\n1\n20\n2\n30\n3\n40\n4\n100\nAcDbArc\n50\n45\n51\n150\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix=std::string(rgb==0?"black":"rgb")+(binary?"-binary-":"-ascii-");
+   for(unsigned route=0;route<3u;++route) {
+    dxfRW writer(output.string().c_str());ColorArcAuthor author(writer,route);
+    for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+     author.selected()->color24=rgb;author.written=false;
+     if(!seed() || writer.write(&author,version,binary) || author.written || !preserved())return false;
+     author.selected()->color24=-1;author.written=false;
+     if(!writer.write(&author,version,binary) || !author.written || !check(-1))return false;
+     const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+     if(!copy(prefix+"direct"+std::to_string(route)+"-"+rev+"-corrected.dxf"))return false;
+    }
+    author.selected()->color24=rgb;author.written=false;
+    if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(rgb))return false;
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r2004.dxf"))return false;
+    if(route==0u) {
+     // The ARC writer still emits ARC if its public tag was changed; ensure
+     // that tag mutation cannot bypass the selected truecolor refusal.
+     author.arc.eType=DRW::LINE;author.arc.color24=rgb;author.written=false;
+     if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved())return false;
+     author.arc.eType=DRW::ARC;author.arc.color24=-1;author.written=false;
+     if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(-1))return false;
+    }
+    if(route==2u) {
+     // Preserve writeCircle's existing derived-subtype refusal, then retry
+     // the same writer via its actual ARC entry point.
+     author.route=3u;author.derived.color24=-1;author.written=false;
+     if(!seed() || writer.write(&author,DRW::AC1018,binary) || author.written || !preserved())return false;
+     author.route=2u;author.written=false;
+     if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check(-1))return false;
+    }
+   }
+   for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+    dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* arc=dynamic_cast<DRW_Arc*>(data.mBlock->ent.front());
+    if(!arc || arc->eType!=DRW::ARC || arc->color!=3 || arc->color24!=rgb)return false;
+    if(!seed() || adapter.fileExport(output.string(),version,binary,&data,false) || !preserved())return false;
+    arc->color24=-1;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(-1))return false;
+    const char* rev=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000";
+    if(!copy(prefix+"adapter-"+rev+"-corrected.dxf"))return false;
+   }
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1018,binary,&data,false) || !check(rgb))return false;
+   if(!copy(prefix+"adapter-r2004.dxf"))return false;
+   // Existing unrelated LINE path is intentionally unchanged by the ARC gate.
+   dxfRW other(output.string().c_str());R12LineAuthor line(other);line.line.color24=rgb;
+   if(!other.write(&line,DRW::AC1014,binary) || !line.written)return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-old-arc-truecolor") {
+  const bool passed=oldArcTrueColorControls(argv[2],true);
+  std::cout << "ARC truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-r14-polyline-weight") {
   const bool passed=r14PolylineWeightControls(argv[2],true);
   std::cout << "R14 LWPOLYLINE lineweight refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2189,6 +2288,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!oldArcTrueColorControls(dimensionFile.string()+"-arc-truecolor",false)) { std::cerr << "ARC truecolor controls failed\n"; return 23; }
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
