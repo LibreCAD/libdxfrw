@@ -1,0 +1,54 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "candidateCommit": "28c1b1b359d4972b7dbdbdcf2d5efe0e9d8882be",
+  "testedWorktreeBase": "549dce8b1ed0ed814f4d8a63cfd38383fccb6ffc",
+  "scope": "Source-rebind evidence only; previous pinned receipt remains historical.",
+  "sourceSha256": {
+    "src/intern/dwgreader.cpp": "961b81132815221038761a716af048346a27e52607910d84b8475ca83654a231",
+    "src/intern/dwgreader.h": "63215ae33e12222f831f4766472c130324b93766c7b0fd6dad7e8c2f7c00bf53",
+    "src/drw_interface.h": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec",
+    "src/libdxfrw.cpp": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa",
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_entities.cpp": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b",
+    "src/intern/dwgbuffer.cpp": "ab0a63478d8b67c9f84e3f8125b65091d2203b779f93106550145d51ce6ad41a",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "d15bd63390e1d1c76888a8a76b788caf581c545cfc395ceab671731a061dd693",
+    "tests/run_dwg_tilted_mline_control.py": "4fc3b350574858d2c39d04fab9287cbaba133c8681e883037b55c10eac286d35",
+    "tests/dwg_object_vectors_tests.cpp": "da85473f7f69188d86f03b56634a1008de470b94ea74aceb202fc538f5988164",
+    "tools/research/inventory_p8d6_helix_owners.py": "017828419f455b9a455c5333d4dde2b6916926e574b2cd8264be00f6b4ff83d2"
+  },
+  "testConfiguration": "Isolated Release AppleClang 21 build of a source-equivalent snapshot; all src, tests, dwg2dxf and top-level build source files match the committed candidate. Selected producer and registered controls were rerun.",
+  "buildDirectory": "/private/tmp/libdxfrw-five-inventory-rebind-build",
+  "candidateLimit": "Compiled from isolated 549-based working tree; git diff against 28c1b1b35 is empty for src, tests, dwg2dxf, CMakeLists.txt and libdxfrw_sources.cmake. Rebind checker is intentionally edited separately.",
+  "nativeLimit": "No native rendering, GUI editing, ABI or broad producer qualification.",
+  "slice": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+  "previousReceipt": "docs/research/p8d6-ac1032-helix-owner-r12-polyline-rebind-2026-12-02.json",
+  "sourceReview": "Compared reader and public header diff to prior head: preview AC1032 five-element path and documentation only; HELIX dispatch/callback paths unchanged. Checker updated exactly two SHA constants for dwgreader.cpp and drw_interface.h; all other pins remain unchanged.",
+  "producerWitness": "Retained ODA 27.1 AC1032 9db named-block HELIX; no fresh ODA invocation this run. The previously observed fixture and LibreDWG 0.14 JSON are independently hash-pinned.",
+  "dwg": {
+    "path": "/private/tmp/libdxfrw-helix-9db-witness/out/named.dwg",
+    "sha256": "d1407a894dae3d8e89eacd85a51f338b12eedb6329ee750e7024d95d5d054216"
+  },
+  "json": {
+    "path": "/private/tmp/libdxfrw-helix-9db-witness/named.json",
+    "sha256": "87e7a42a805ac9704575b906b902bcfe1095457d7c6e12f2a9aec1b4d807b76c"
+  },
+  "checks": [
+    "Rebound exact-source checker passes with retained independent JSON; decoded-Z changed JSON fails with source/witness mismatch.",
+    "Retained AC1032 ODA DWG callback test passes typed and spline-only delivery in both extrusion modes and truncated and thrown-callback same-reader retry (0.01 s).",
+    "Registered libdxfrw_dxf_spline_helix_dispatch passes (0.05 s)."
+  ],
+  "commands": [
+    "python3 -B tools/research/inventory_p8d6_helix_owners.py --codec-root . --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --dwgread-json /private/tmp/libdxfrw-helix-9db-witness/named.json",
+    "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests /private/tmp/libdxfrw-helix-9db-witness/out/named.dwg",
+    "ctest --test-dir BUILD -R ^libdxfrw_dxf_spline_helix_dispatch$ --output-on-failure"
+  ],
+  "checkerOutputSha256": "28e1c8597d2d760e5d979c275e53105a9f55eee45de7a3206864af54a69d8f8b",
+  "negativeLogSha256": "fd77cbd36f29867cfceeb243931a7d0b7c1559047f6fbf58f566ae0fc3c5b561",
+  "limitations": [
+    "Retained producer input, not a fresh ODA run; ODA macOS GUI services failed inside sandbox.",
+    "No live consumer, output/native editing or full graph claim."
+  ],
+  "integrationParent": "1c4ac2adf42ecd76bdd2dde9b856b820bbf9c006",
+  "integrationParentEquivalence": "git diff 28c1b1b35 1c4ac2adf -- src tests dwg2dxf CMakeLists.txt libdxfrw_sources.cmake is empty."
+}
