@@ -6,7 +6,7 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
-Snapshot at parent `04b5e9230`: codec 51/241 (21.2%), consumer 2/96 (2.1%), refactoring 4/35 (11.4%). The HELIX source/consumer-owner inventory rebind closes one consumer slice; codec and refactoring deltas remain zero. The LibreCAD_3 provider source/configuration inventory remains open. The selected ARC truecolor refusal previously closed one codec slice. The preceding AC1024 aerial LAYOUT source-owner inventory closed one codec slice; physical-role, SUN ownership, graph/output and native gates remain open. The preceding R14 LWPOLYLINE refusal closed one codec slice. The preceding SPLINE/IMAGEDEF caller comparison split from its residual. The preceding VIEWPORT source/owner inventory closed one codec slice. The preceding SPLINE/HELIX BL inventory closed one refactoring slice. The shared 10-commit integration sample `e7b09ea0a` through `04b5e9230` contains 2 source-touching commits across 37 minutes 21 seconds; it is not a per-sub-plan rate.
+Snapshot at parent `3123aec2a`: codec 51/241 (21.2%), consumer 3/96 (3.1%), refactoring 4/35 (11.4%). The two-revision LibreCAD_3 provider source/configuration inventory closes one consumer slice; codec and refactoring deltas remain zero. The preceding HELIX source/consumer-owner inventory rebind closed one consumer slice. The selected ARC truecolor refusal previously closed one codec slice. The preceding AC1024 aerial LAYOUT source-owner inventory closed one codec slice; physical-role, SUN ownership, graph/output and native gates remain open. The preceding R14 LWPOLYLINE refusal closed one codec slice. The preceding SPLINE/IMAGEDEF caller comparison split from its residual. The preceding VIEWPORT source/owner inventory closed one codec slice. The preceding SPLINE/HELIX BL inventory closed one refactoring slice. The shared 10-commit integration sample `952409eb3` through `3123aec2a` contains 2 source-touching commits across 38 minutes 33 seconds; it is not a per-sub-plan rate.
 
 [Machine-readable slice ledger](subplan-slice-progress-2026-12-01.json) · [Previous zero-baseline ledger](subplan-progress-baseline-2026-12-01.json) · [Parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
@@ -282,7 +282,7 @@ Snapshot at parent `04b5e9230`: codec 51/241 (21.2%), consumer 2/96 (2.1%), refa
 
 ## Consumers, 3D and qualification
 
-**2 / 96 (2.1%)** at the detailed baseline.
+**3 / 96 (3.1%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -347,7 +347,7 @@ Snapshot at parent `04b5e9230`: codec 51/241 (21.2%), consumer 2/96 (2.1%), refa
 | `P8-D3.exit.s01` | Independently verify native direct XDataTransformBy values | native | open | conditional | P8-D3.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D3.exit.s02` | Verify native built-in operations for each admitted entity profile | native | open | conditional | P8-D3.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D4.input.s01` | Pin clean LibreCAD_3 source, dependency stack and both provider configurations | inventory | retired | — | Split selected two-revision source/configuration inventory from remaining dependency and same-revision provider work. |
-| `P8-D4.input.s01.two-revision-source-config` | Inventory bundled and installed provider source/configuration across two pinned LibreCAD_3 revisions | inventory | open | ready | Clean revision-specific source, provider gitlink/discovery and dependency declarations; no build, same-revision differential or runtime claim. |
+| `P8-D4.input.s01.two-revision-source-config` | Inventory bundled and installed provider source/configuration across two pinned LibreCAD_3 revisions | inventory | complete | — | Clean revision-specific source, provider gitlink/discovery and dependency declarations; no build, same-revision differential or runtime claim. |
 | `P8-D4.input.s01.remaining` | Qualify remaining LibreCAD_3 dependency builds and same-revision provider configurations | inventory | open | conditional | Obtain pinned dependency builds and a suitable same-revision dual-provider setup; native/runtime gates remain open. |
 | `P8-D4.input.s02` | Map selected typed/legacy callbacks, resources and persistence tests | inventory | open | conditional | For this exact outcome: Map selected typed/legacy callbacks, resources and persistence tests. Use the pinned source, owner and controls in parentScopes[P8-D4.input]; record a specific missing input or witness as a blocker. |
 | `P8-D4.implement.s01` | Bind one 3D layer, style, block, geometry and resource route through edit/save | implementation | open | conditional | P8-D4.input source, owner and provider evidence for the same profile. |

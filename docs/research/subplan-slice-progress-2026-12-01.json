@@ -5112,12 +5112,14 @@
         "readiness": "ready",
         "dependsOn": "Clean LibreCAD_3 upstream 9162c85325fe548df8ceec0b32b1a202c5a78ce5 pins bundled libdxfrw gitlink d68fb1ed937ad2a74a54f6208277ec10a1b031b0 and uses add_subdirectory; clean LibreCAD_3 revision 132265a0573253980451facf9109678f8bffe743 has no libdxfrw gitlink and uses installed find_package. Both commits and the bundled codec object are locally available. The locally installed library/header may be hashed as artifacts but their source/build provenance is unproven.",
         "acceptance": "Using clean detached checkouts, record exact commits, gitlink and source SHA-256s for CMake, provider discovery, callback and persistence owners; compare the two revision-specific bundled and installed provider configurations and declared dependency versions. Reproduce source/config checks, identify local compiler/CMake and installed-artifact hashes without attributing an unproven source version or runtime use, and record a durable receipt and limitations. Do not conflate these different consumer revisions with a same-revision provider comparison, do not use upstream warning bypasses, and claim no provider build, runtime or native qualification.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d4-lc3-two-revision-provider-source-config-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only the two pinned revision source/configuration inventory; no build, same-revision differential, dependency stack or native support claim.",
         "supersededBy": [],
-        "readinessReason": "Both clean commits and the bundled codec commit are locally available for source inspection; the installed artifact can be independently hashed without asserting its provenance."
+        "readinessReason": "Pinned and independently checked two distinct clean LibreCAD_3 source revisions, provider configurations, callback owners, declared requirements and local artifact hashes; no build, same-revision differential or runtime/native claim."
       },
       {
         "id": "P8-D4.input.s01.remaining",
