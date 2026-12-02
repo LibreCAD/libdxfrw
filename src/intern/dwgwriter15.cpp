@@ -13,10 +13,10 @@
 
 #include "dwgwriter15.h"
 #include "dwgtemplate.h"
+#include "dxf_hex.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -3261,9 +3261,8 @@ bool readDwgRepresentableTableAppDataHandle(const DRW_Variant& value,
         || value.content.s == nullptr || value.content.s->empty())
         return false;
     const std::string& text = *value.content.s;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(),
-                                        handle, 16);
-    return parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size();
+    const char* const end = text.data() + text.size();
+    return DxfHex::parsePrefix(text.data(), end, handle) == end;
 }
 
 bool hasOnlyRepresentedTableAppData(const DRW_TableEntry& entry) {

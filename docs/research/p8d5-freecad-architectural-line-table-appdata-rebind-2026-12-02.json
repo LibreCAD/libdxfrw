@@ -1,0 +1,186 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+  "status": "SELECTED_WORKFLOW_ASSERTIONS_PASS_EXIT_STATUS_NOT_CAPTURED",
+  "priorReceipt": "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json",
+  "sourceSnapshot": {
+    "baseCommit": "0c45849f77c095d1716d5e28c3b3080110948d8a",
+    "change": "Pending src/intern/dwgwriter15.cpp TABLE appdata hex parser change; no other source changes in the captured 270-file manifest.",
+    "capturedDiffSha256": "fda3e8508fb32a9afa09475556d232c3ab59b4f73100222389ef959998435975",
+    "changedFileSha256": "5ee655b6f9508d68ee5622eac0529fe7adcd449be4518839e7f5d04257908df2",
+    "construction": "git archive base to an isolated source tree and apply the exact pre-capture git diff --binary for src/intern/dwgwriter15.cpp.",
+    "buildInputManifestFileCount": 270,
+    "buildInputManifestSha256": "51dd5a9290954c025098f9ef2100c2489a3f18ec4a32f993018a4fbf7f8553bb",
+    "manifestMethod": "Regular files recursively under src, dwg2dxf and cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sort paths, concatenate relative POSIX path, one space, SHA-256 and newline; SHA-256 the UTF-8 manifest. The snapshot and candidate matched before and after the run.",
+    "build": "Fresh CMake Ninja Release shared; BUILD_SHARED_LIBS=ON, LIBDXFRW_BUILD_TESTS=OFF, LIBDXFRW_BUILD_DOC=OFF, CMAKE_POLICY_VERSION_MINIMUM=3.5; build target dwg2dxf and install to an isolated prefix.",
+    "installedConverterSha256": "10c4b3d69551c86097cae5cceed192be6b115acb5819dfb9ab36537a44753798",
+    "installedLibrarySha256": "9e3cfd8929e63264e809b64c91e68935fbd27d0d17bc34074b4032404d69a6c7",
+    "loaderLogSha256": "b3cb9a46de5d8f5f2c06b6227220cf72153e8622c28c1ef000b7ca35682c7ef5",
+    "loaderObservation": "DYLD_PRINT_LIBRARIES on truncated input identified this isolated installed libdxfrw.3.0.0.dylib; converter exited 1 without creating output.",
+    "buildLogSha256": "43d9466f47b4ddcc954667f35979437ff5d967681752c461581fe8817f8c559e",
+    "configureLogSha256": "0bf392e1b4dd3500a12fa57fdfd5bfacb3ddf0ef847d7ffede7a594751f2eaa2",
+    "installLogSha256": "aac7acddfb8e7f476e645de74530bbf8162d9a85c5268f1189070759b0e04ad5"
+  },
+  "workflow": {
+    "source": "/Users/dli/doc/dwg/architectural_example-imperial.dwg",
+    "sourceSha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+    "libredwgJsonSha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f",
+    "converter": "/private/tmp/libdxfrw-freecad-dwgwriter/install/bin/dwg2dxf",
+    "converterSha256": "10c4b3d69551c86097cae5cceed192be6b115acb5819dfb9ab36537a44753798",
+    "processes": [
+      {
+        "args": [
+          "/private/tmp/libdxfrw-freecad-dwgwriter/install/bin/dwg2dxf",
+          "/private/tmp/libdxfrw-freecad-dwgwriter/truncated.dwg",
+          "-o",
+          "/private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp/tmpf9ua7fz8/truncated.dxf"
+        ],
+        "returncode": 1
+      },
+      {
+        "args": [
+          "/private/tmp/libdxfrw-freecad-dwgwriter/install/bin/dwg2dxf",
+          "/Users/dli/doc/dwg/architectural_example-imperial.dwg",
+          "-o",
+          "/private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp/tmple8ln11r/architectural_example-imperial.dxf"
+        ],
+        "returncode": 0
+      }
+    ],
+    "handoffs": [
+      {
+        "path": "/private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp/tmple8ln11r/architectural_example-imperial.dxf",
+        "sha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932"
+      }
+    ],
+    "expectedModelspaceLines": 22,
+    "scaling": 25.4,
+    "selectedSourceHandle": 7989,
+    "selectedFeatureName": "Shape018",
+    "selectedBefore": [
+      [
+        7496.65247,
+        5397.81446,
+        0.0
+      ],
+      [
+        7496.65247,
+        20637.81446,
+        0.0
+      ]
+    ],
+    "selectedAfter": [
+      [
+        7522.05247,
+        5397.81446,
+        0.0
+      ],
+      [
+        7522.05247,
+        20637.81446,
+        0.0
+      ]
+    ],
+    "remainingLinesVerified": 21,
+    "savedFCStd": "/private/tmp/libdxfrw-freecad-dwgwriter/architectural-line-edited.FCStd",
+    "savedSha256": "b2194abd70afd8db128239e8c0c02dae1ad6f6ab2ec62cca8991bd673a400591",
+    "freecadVersion": [
+      "27",
+      "1",
+      "0",
+      "Dev Build",
+      "Dev Build",
+      "Dev Build"
+    ],
+    "reporterStats": [
+      {
+        "dxfVersion": "AC1024",
+        "dxfEncoding": "utf_8",
+        "scalingSource": "$INSUNITS",
+        "fileUnits": "Inches",
+        "finalScalingFactor": 25.4,
+        "importTimeSeconds": 263.149547125,
+        "totalEntitiesCreated": 44,
+        "entityCounts": {
+          "ARC": 4,
+          "BLOCK": 4,
+          "DIMENSION": 14,
+          "ENTITIES_IN_PAPERSPACE": 2,
+          "INSERT": 12,
+          "LINE": 30,
+          "LWPOLYLINE": 6,
+          "VIEWPORT": 2
+        },
+        "importSettings": {
+          "Import hidden blocks": "No",
+          "Import layout objects": "No",
+          "Import points": "Yes",
+          "Import texts and dimensions": "No",
+          "Join geometry": "No",
+          "Manual scaling factor": "1.000000",
+          "Use colors from the DXF file": "Yes",
+          "Use layers": "Yes"
+        },
+        "unsupportedFeatures": {
+          "Entity type 'VIEWPORT'": [
+            [
+              5748,
+              "22E2"
+            ],
+            [
+              5880,
+              "22E3"
+            ]
+          ]
+        },
+        "systemBlockCounts": {
+          "Other System Blocks": 6
+        }
+      }
+    ],
+    "limitations": [
+      "local source of unknown producer",
+      "headless incremental FreeCAD build with reconstructed PySide compatibility alias and source material resources",
+      "VIEWPORT unsupported; dimensions and text import disabled",
+      "other geometry and native GUI not verified"
+    ]
+  },
+  "independentPeer": {
+    "ezdxfVersion": "1.4.5",
+    "sourceJsonSha256": "da7a939d6542a9e7ef638d331c1dd7cdc90970858493124edbff7bac9f31d39f",
+    "handoffDxfSha256": "9a7145b54ad3b9d026588ae06384d4b0d0ec5ceb6b7b4cdc91a2c0251ab61932",
+    "modelspaceLinesMatched": 22,
+    "insunits": 1,
+    "status": "PASS"
+  },
+  "execution": {
+    "method": "Repeat prior recorded macro and bootstrap with a new base directory, fresh isolated FreeCAD preferences and temporary directories, and the newly installed converter. The only workflow macro edit replaces the old base path.",
+    "workflowMacroSha256": "4c1b9fa22b3c85b60d041247c82225336fe29cbb3907a6eb8be25c1e399c5df8",
+    "bootstrapSha256": "923439c73bc95f6a70b7ebeb17a2793c132208242f8a2d4423ba7e1735413854",
+    "workflowLogSha256": "484765923e8bb1311af9835982006c11d2935bdb87706435f3da7d7e578d80a6",
+    "workflowResultSha256": "4ee19592f4bd9fa9500bea6879cf1b38d4d4e260a544f6513473667b76e4f4f0",
+    "explicitSuccessMarker": "FREECAD_ARCHITECTURAL_WORKFLOW_PASS",
+    "freecadProcessExitCode": null,
+    "exitStatusLimit": "The tool polling wrapper did not record the FreeCAD process exit status. The macro printed its explicit PASS marker and wrote the result after all assertions; no exit-code claim is made.",
+    "freecadBinarySha256": "a03b6f9fec9123e47895687462c81808f99b52bf84bdaefa3e82672be5f85e2d",
+    "importModuleSha256": "f4b1c712a36fffa5f42a74d6f0452397071ad2bc2cf28fbc125ec1793461133f",
+    "importDWGSha256": "8311a76f3544cf691273da1dbe3891e4abfad939ecc9d9f62d394f260c040f87",
+    "importDXFSha256": "122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5",
+    "draftResourceSha256": "53bb92a83d88396f5b313c443ccbb7dba8921e3fb8df7b43061328e0d9dfd2fa",
+    "materialResourcesManifestSha256": "ac4eee68f68ee0e87cec40aa4988850da3d0c6b2b56c7ef44c77b43a9ffc8b85",
+    "materialResourcesCount": 208,
+    "modelResourcesManifestSha256": "dc1420e12c9d5dd50c6bda5b815fe86cadc7428b6fa64bf515d01469608a4728",
+    "modelResourcesCount": 55,
+    "command": "env TEST_CFG=/private/tmp/libdxfrw-freecad-dwgwriter/workflow/user.cfg \"PATH=/private/tmp/libdxfrw-freecad-dwgwriter/install/bin:$PATH\" FREECAD_PYSIDE_DIR=/private/tmp/libdxfrw-freecad-architectural-efa/pyside FREECAD_3RDPARTY_DIR=/private/tmp/freecad-angle-apply-20261129/src/3rdParty FREECAD_DRAFT_MODULE_DIR=/private/tmp/freecad-angle-apply-20261129/src/Mod/Draft LIBDXFRW_FREECAD_HANDOFF_MACRO=/private/tmp/libdxfrw-freecad-dwgwriter/workflow.FCMacro P8_FREECAD_IMPORT_MODE=2 DYLD_FRAMEWORK_PATH=/opt/homebrew/opt/qt/lib FREECAD_USER_HOME=/private/tmp/libdxfrw-freecad-dwgwriter/workflow/home FREECAD_USER_DATA=/private/tmp/libdxfrw-freecad-dwgwriter/workflow/data FREECAD_USER_TEMP=/private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp TMPDIR=/private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 /private/tmp/freecad-477a704-headless-build-20261127/bin/FreeCADCmd --user-cfg /private/tmp/libdxfrw-freecad-dwgwriter/workflow/user.cfg /private/tmp/libdxfrw-freecad-dwgwriter/bootstrap.FCMacro",
+    "independentPeerCommand": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/libdxfrw-freecad-dwgwriter/src/tools/research/compare_freecad_architectural_ezdxf.py /private/tmp/libdxfrw-freecad-dwgwriter/source.json /private/tmp/libdxfrw-freecad-dwgwriter/workflow/temp/tmple8ln11r/architectural_example-imperial.dxf",
+    "independentPeerSha256": "9cdd3bd8948c4c85bb579d8829121ab78894f63c2f16a4b7019fb19e31b83cc9"
+  },
+  "limits": [
+    "One local source with unknown producer, one incremental patched headless FreeCAD build and one platform.",
+    "Two VIEWPORTs unsupported; text and dimensions disabled; no claim for other geometry, insertion mode, GUI, rendering, native CAD, or complete graph.",
+    "Fresh FCStd reopen occurs in the same FreeCAD process.",
+    "FreeCAD wrapper exit code was not captured; explicit success marker and workflow result were recorded.",
+    "Snapshot was compared against the uncommitted candidate; revalidate exact manifest against the final integrated source before crediting it."
+  ]
+}

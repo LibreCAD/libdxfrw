@@ -4561,12 +4561,14 @@
         "readiness": "ready",
         "dependsOn": "Exact dwgwriter15.cpp table appData group-330/group-360 caller, shared DxfHex::parsePrefix behavior, and existing table writer controls.",
         "acceptance": "Preserve C++17 from_chars acceptance and output mutation for empty, prefixes, trailing characters, overflow, signed/whitespace and embedded-NUL inputs. Compile the helper under strict C++14, run old/new return-and-output differential controls and the existing DWG table appData writer guards and roundtrip controls. Record exact source/test hashes and audit current source-bound ledger evidence. This does not establish full C++14 library or installed ABI support.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-cxx14-table-appdata-hex-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Split each next exact caller or cohesive family plus residual before work; record denominator changes.",
         "supersededBy": [],
-        "readinessReason": "Existing shared C++14 parser and named writer controls are available; isolate before implementation."
+        "readinessReason": "Selected C++14 helper, exact differential, existing writer controls and source-impact audit passed."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02.remaining.remaining.remaining.remaining",
@@ -4945,12 +4947,13 @@
         "acceptance": "Run the generated-graphic closed bulge test on both pinned bundled and current installed shared codec providers: reverse and reflection, closure toggle, AC1021 save and same-filter reopen. Independently reopen both resulting DXF outputs with a pinned ezdxf peer and compare selected geometry, bulge and audit results. Pin codec/consumer source, binaries, provider, platform, output hashes and commands; preserve old callbacks, static, broader input, release integration and all native/profile parent gates. No general native file-input or cross-platform claim.",
         "status": "complete",
         "evidence": [
+          "docs/research/p8-consumer-closed-bulge-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Both pinned provider workflows and independent generated-output checks passed for the selected headless AC1021 profile; other source, native and release gates remain open."
+        "readinessReason": "Rechecked the current shared provider against the pinned older-header consumer; no general ABI or fresh-header claim."
       },
       {
         "id": "C5.2.s02.remaining",
@@ -5850,6 +5853,7 @@
         "readiness": "ready",
         "status": "complete",
         "evidence": [
+          "docs/research/p8d5-freecad-architectural-line-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json"
         ],
@@ -5858,7 +5862,7 @@
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, producer provenance unknown; pinned FreeCAD 477a704 incremental patched Import module, exact installed current converter, ezdxf and LibreDWG source observations, isolated preferences and reconstructed PySide6/Draft resources. Exploratory current-source conversion and headless import have run; their assertions and source-bound evidence remain to be completed.",
         "acceptance": "Pin exact codec and FreeCAD sources, binaries, loaded module and converter identities, isolated material/model resources, compatibility alias, settings, source and output hashes, platform and commands. Verify a six-byte truncated AC1024 input refuses conversion without importer handoff, followed by the corrected real-source open in the same FreeCAD process. Independently decode source model-space LINE endpoints and verify all 22 imported line endpoint pairs after FreeCAD reports inches-to-mm scaling of 25.4; select one uniquely identified line, move it +25.4 mm in X, save FCStd and freshly reopen it, then verify its changed endpoints and the remaining 21 lines. Record all reported unsupported features and settings, including two VIEWPORTs and disabled text/dimension import. Distinguish source probe and peer results from application readback; no general native GUI/rendering, dimension or INSERT fidelity, DXF edit/export, insert mode, independent producer provenance or broader platform claim. Preserve all original parent and residual gates.",
         "scopePolicy": "One local AC1024 source, one headless Draft open and selected LINE edit/FCStd reopen on the pinned macOS incremental build; all other modes, entities, consumers and parent gates remain open.",
-        "readinessReason": "Rebound to exact integrated source 5bdee2991 with the named behavioral controls; earlier receipts remain historical."
+        "readinessReason": "Workflow assertions and selected peer checks passed against the exact candidate manifest; the FreeCAD wrapper exit status was not captured."
       },
       {
         "id": "P8-D5.fast.s01.remaining",
@@ -5948,6 +5952,7 @@
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
         "status": "complete",
         "evidence": [
+          "docs/research/p8d6-helix-table-appdata-manifest-rebind-2026-12-02.json",
           "docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json",
           "docs/research/p8d6-helix-architectural-layer-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-five-mline-rebind-2026-12-02.json",
@@ -5968,7 +5973,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound to exact integrated source 5bdee2991 with the named behavioral controls; earlier receipts remain historical."
+        "readinessReason": "Producer, peer and callback controls rebound to the exact 270-file candidate build-input manifest."
       },
       {
         "id": "P8-D6.input.s01.remaining",

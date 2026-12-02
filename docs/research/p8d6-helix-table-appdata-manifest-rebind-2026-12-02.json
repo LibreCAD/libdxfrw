@@ -1,0 +1,112 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+  "status": "REBOUND_FROZEN_BUILD_INPUTS",
+  "scope": "Selected ODA AC1032 named-block HELIX callback and pinned LibreCAD source-owner inventory. This is a frozen-source rebind, not a live LibreCAD or native rendering qualification.",
+  "priorReceipt": "docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json",
+  "candidate": {
+    "baseCommit": "22171ce24ee641d5cfabdacdf061f8c23aa9ae45",
+    "gitCommit": "not required: source/build-input manifest and named files bind candidate bytes",
+    "manifestSha256": "51dd5a9290954c025098f9ef2100c2489a3f18ec4a32f993018a4fbf7f8553bb",
+    "manifestFileCount": 270,
+    "manifestMethod": "Sorted relative POSIX path + space + file SHA-256 + newline for regular files recursively under src, dwg2dxf and cmake, plus CMakeLists.txt and libdxfrw_sources.cmake. Recompute on the integrated source before closure.",
+    "namedSourceTests": [
+      {
+        "path": "src/intern/dwgwriter15.cpp",
+        "gitBlob": "d1481361706f19b0c9458ab7d13527acd3c515b2",
+        "sha256": "5ee655b6f9508d68ee5622eac0529fe7adcd449be4518839e7f5d04257908df2"
+      },
+      {
+        "path": "src/drw_base.h",
+        "gitBlob": "fca7f000cac9479f2645f975e3576ddb390ae3a5",
+        "sha256": "191d44b6304d00d59e485f8d976132cb4209ea52fa691aeff2a6201d3551baae"
+      },
+      {
+        "path": "src/drw_interface.h",
+        "gitBlob": "9b7753c95693c6dc94781126fb7053edef7d2ce5",
+        "sha256": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec"
+      },
+      {
+        "path": "src/libdxfrw.cpp",
+        "gitBlob": "4e13a1a056453e87241b748ba90e9d26227f7727",
+        "sha256": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa"
+      },
+      {
+        "path": "src/intern/dwgreader.cpp",
+        "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+        "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce"
+      },
+      {
+        "path": "src/intern/dwgreader.h",
+        "gitBlob": "c6612cae7e684f0a4a9236d8c5d5b16bedfef983",
+        "sha256": "d3b89c8b899f677cfe9d599cb8b807450c96d516a0e7a89e8fd92877a59e495f"
+      },
+      {
+        "path": "src/drw_objects.h",
+        "gitBlob": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+        "sha256": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41"
+      },
+      {
+        "path": "src/libdwgr.cpp",
+        "gitBlob": "44db11adfcce59eb0d45f8c7253c8c30e7cff6e5",
+        "sha256": "221cb808fb75dc9bb6a2b1270b35ce8f8dd32156584dd0089b0b1d9512277f86"
+      },
+      {
+        "path": "src/drw_entities.h",
+        "gitBlob": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+        "sha256": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc"
+      },
+      {
+        "path": "tests/dwg_helix_block_callback_tests.cpp",
+        "gitBlob": "b9d71d1356ef8f455a1b2b224a684c811b7ca5a5",
+        "sha256": "4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818"
+      },
+      {
+        "path": "tests/dxf_spline_helix_dispatch_tests.cpp",
+        "gitBlob": "827a6895cd9305b8633e66b8ec6f811e047de0b5",
+        "sha256": "748d089854b498870ae319b1c4832dca1a773a48911983672bc3d0b41b5c644c"
+      },
+      {
+        "path": "tests/run_dwg_helix_block_control.py",
+        "gitBlob": "840875d5ea696446e536761a55a89130e5ae9e85",
+        "sha256": "38d5eac228d5257829458653181da5d5c1c1df7858473120e16b0e8c9a428160"
+      },
+      {
+        "path": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+        "gitBlob": "5a2056a02fe08b8e7f3c96acba0dfc92858c6f4c",
+        "sha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f"
+      }
+    ]
+  },
+  "producer": {
+    "dwgPath": "/private/tmp/libdxfrw-helix-9db-witness/out/named.dwg",
+    "dwgSha256": "d1407a894dae3d8e89eacd85a51f338b12eedb6329ee750e7024d95d5d054216",
+    "source": "retained ODA 27.1 AC1032 fixture; no new producer invocation",
+    "independentReader": "LibreDWG dwgread 0.14",
+    "independentReaderCommand": "/opt/homebrew/bin/dwgread -O JSON -o JSON retained-named.dwg",
+    "independentJsonSha256": "87e7a42a805ac9704575b906b902bcfe1095457d7c6e12f2a9aec1b4d807b76c"
+  },
+  "controls": {
+    "callbackCommand": "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests /private/tmp/libdxfrw-helix-9db-witness/out/named.dwg",
+    "callback": "PASS typed and spline-only once in both extrusion modes; truncated-input and callback-exception same-reader retries",
+    "callbackLogSha256": "5095068999cb7efdd24cfe2b997d0b7473ea1c49ed9524d2de11deb5e3f81395",
+    "dispatchCommand": "ctest --test-dir BUILD -R '^libdxfrw_dxf_spline_helix_dispatch$' --output-on-failure",
+    "dispatch": "PASS 1/1",
+    "dispatchLogSha256": "7394caba513f2b19a5c09a8f3d57bf86152319783e4242ea87fb3b769bdde570",
+    "verifier": "tools/research/inventory_p8d6_helix_table_appdata_rebind.py",
+    "verifierSha256": "8128a6562c71784f94e7acb952c07336a14509e263d21159eaf5ffeb02549513",
+    "verifierCommand": "python3 -B tools/research/inventory_p8d6_helix_table_appdata_rebind.py --codec-root . --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --dwgread-json /private/tmp/table-appdata-helix-independent.json",
+    "positive": "PASS; full build-input manifest and named codec/consumer source hashes match; independent decoded object and 13 Z coordinates match selected seed",
+    "positiveLogSha256": "224322672b233031f7590cfabe50c011e07d4c1f156d3bc9350d1f0538bad085",
+    "zMutant": "PASS (expected rejection of changed source HELIX Z)",
+    "zMutantLogSha256": "fd77cbd36f29867cfceeb243931a7d0b7c1559047f6fbf58f566ae0fc3c5b561",
+    "sourceMutant": "PASS (expected rejection of changed writer source manifest)",
+    "sourceMutantLogSha256": "2915a98b96c714cb4a34ecd3284b944497f5c3453487f4728c002779aeeff8f6"
+  },
+  "limits": [
+    "The historical checker remains unchanged.",
+    "Successful runtime and owner checks apply only to the pinned source/build-input manifest and the selected fixture.",
+    "No live LibreCAD execution, native CAD rendering, output graph, ABI or broad version support claim."
+  ]
+}

@@ -1478,6 +1478,7 @@ EXTRA_DIST = \
     tools/research/inventory_librecad_filter_r61.py \
     tools/research/inventory_p4d_aerial_layout_owners.py \
     tools/research/inventory_p8d6_helix_owners.py \
+    tools/research/inventory_p8d6_helix_table_appdata_rebind.py \
     tools/research/lc3_spline_builder_removal_asan.cpp \
     tools/research/legacy_dwg_dictionary_wire.py \
     tools/research/legacy_layout_projection_probe.cpp \
@@ -1595,6 +1596,7 @@ EXTRA_DIST = \
     tools/research/verify_oda_legacy_xrecord_lengths.py \
     tools/research/verify_r14_render_frames_source.py \
     tools/research/verify_r33_ac1032_peer_outputs.py \
+    tools/research/verify_table_appdata_hex.py \
     tools/research/verify_utf8_scalar_cxx14.py \
     tools/run_external_advisory.py \
     tools/run_fast_baseline.py \
