@@ -2,7 +2,7 @@
 
 Baseline: `6180c81798f91bea696a896dff8ca315ef9ebb14`. All listed slices start open; historical implementation and the previous zero-baseline queue remain in the linked ledger. These are unequal task counts, not effort or support percentages.
 
-Working ledger based on parent `b8a689adf`: codec **61/253 (24.1%)** with 15 ready and 177 conditional; consumer **6/100 (6.0%)** with 7 ready and 87 conditional; refactoring **7/38 (18.4%)** with 0 ready and 31 conditional. The seven exact-source reviews reopened for the architectural implementation are rebound using the named controls. The independent AC1032 UNDERLAY/IMAGE readback remains a historical experiment, not current-output evidence. The shared 10-commit sample `1596d1386` through parent `b8a689adf` contains 2 source-touching commits across 92 minutes 30 seconds; it is not a forecast. [Architectural evidence](p0-c3-architectural-dependencies-layer-2026-12-02.md).
+Working ledger based on parent `ffa8d3fd1`: codec **61/253 (24.1%)** with 15 ready and 177 conditional; consumer **7/100 (7.0%)** with 6 ready and 87 conditional; refactoring **7/38 (18.4%)** with 0 ready and 31 conditional. The seven exact-source reviews reopened for the architectural implementation are rebound using the named controls. The independent AC1032 UNDERLAY/IMAGE readback remains a historical experiment, not current-output evidence. The shared 10-commit sample `fca66d915` through `ffa8d3fd1` contains 1 source-touching commit across 91 minutes 24 seconds; it is not a forecast. [Architectural evidence](p0-c3-architectural-dependencies-layer-2026-12-02.md).
 
 Select an exact producer/version/operation/consumer profile before implementation. For a slice that still spans multiple profiles or file families, split that active slice into scoped children plus a residual before work, record the denominator change; do not recursively split an atomic child, and keep the original parent gate open. Complete the named outcome with its targeted controls and durable evidence; independent/native leaves require their own witnesses. Do not count an administrative commit as implementation. After each commit report all three percentages, readiness, closed IDs and shared speed, including zero changes.
 
@@ -309,7 +309,7 @@ Historical and selected evidence:
 
 ## Consumers, 3D and qualification
 
-**6 / 100 (6.0%)** at the detailed baseline.
+**7 / 100 (7.0%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -394,7 +394,7 @@ Historical and selected evidence:
 | `P8-D5.implement.remaining-after-solid.s01` | Rebase one remaining transform, resource or diagnostic patch as an independently reviewable slice | implementation | open | conditional | P8-D5.input source, owner and provider evidence for the same profile. |
 | `P8-D5.implement.remaining-after-solid.s02` | Build the integrated importer against the exact converter and preserve unsupported diagnostics | implementation | open | conditional | P8-D5.input source, owner and provider evidence for the same profile. |
 | `P8-D5.fast.s01` | Run actual FreeCAD open and insert controls for selected geometry | test | retired | — | Split selected local architectural open/edit/FCStd and remaining profiles. |
-| `P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd` | Verify selected AC1024 architectural LINE import, edit and FCStd reopen in headless FreeCAD | test | open | ready | Pinned source, converter, FreeCAD modules, source LINE geometry, units and truncated/retry controls; all broader gates remain open. |
+| `P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd` | Verify selected AC1024 architectural LINE import, edit and FCStd reopen in headless FreeCAD | test | complete | — | [Scoped workflow evidence](p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json); broader gates remain open. |
 | `P8-D5.fast.s01.remaining` | Run remaining FreeCAD open and insert controls for selected geometry | test | open | conditional | Select and pin distinct remaining profiles and controls. |
 | `P8-D5.fast.s02` | Test invalid resource or transform behavior and corrected retry | test | open | conditional | P8-D5 implementation for the same selected profile and provider. |
 | `P8-D5.exit.s01` | Independently compare selected FreeCAD geometry, units, layers and annotation | test | open | conditional | P8-D5.fast controls for the same profile plus the named independent or native witness. |

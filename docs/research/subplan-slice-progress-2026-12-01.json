@@ -5743,14 +5743,16 @@
         "deliverable": "Verify selected AC1024 architectural LINE import, edit and FCStd reopen in headless FreeCAD",
         "stage": "test",
         "readiness": "ready",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, producer provenance unknown; pinned FreeCAD 477a704 incremental patched Import module, exact installed current converter, ezdxf and LibreDWG source observations, isolated preferences and reconstructed PySide6/Draft resources. Exploratory current-source conversion and headless import have run; their assertions and source-bound evidence remain to be completed.",
         "acceptance": "Pin exact codec and FreeCAD sources, binaries, loaded module and converter identities, isolated material/model resources, compatibility alias, settings, source and output hashes, platform and commands. Verify a six-byte truncated AC1024 input refuses conversion without importer handoff, followed by the corrected real-source open in the same FreeCAD process. Independently decode source model-space LINE endpoints and verify all 22 imported line endpoint pairs after FreeCAD reports inches-to-mm scaling of 25.4; select one uniquely identified line, move it +25.4 mm in X, save FCStd and freshly reopen it, then verify its changed endpoints and the remaining 21 lines. Record all reported unsupported features and settings, including two VIEWPORTs and disabled text/dimension import. Distinguish source probe and peer results from application readback; no general native GUI/rendering, dimension or INSERT fidelity, DXF edit/export, insert mode, independent producer provenance or broader platform claim. Preserve all original parent and residual gates.",
         "scopePolicy": "One local AC1024 source, one headless Draft open and selected LINE edit/FCStd reopen on the pinned macOS incremental build; all other modes, entities, consumers and parent gates remain open.",
-        "readinessReason": "Pinned source and available headless FreeCAD/converter infrastructure permit the selected workflow; record the exact source and controls before closure."
+        "readinessReason": "The scoped local AC1024 FreeCAD open, 22-LINE source comparison, edit, FCStd save/reopen and truncated-input retry passed with the pinned converter; unsupported content and broader consumer gates remain open."
       },
       {
         "id": "P8-D5.fast.s01.remaining",

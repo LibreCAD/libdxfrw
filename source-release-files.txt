@@ -1418,6 +1418,7 @@ tools/research/compare_ac1012_pair_dimstyle.py
 tools/research/compare_ac1014_profile_ezdxf.py
 tools/research/compare_ac1021_field_handle_resolution.py
 tools/research/compare_field_peer_graph.py
+tools/research/compare_freecad_architectural_ezdxf.py
 tools/research/compare_layerstates_selected_ezdxf.py
 tools/research/compare_mechanical_material_ezdxf.py
 tools/research/create_ac1021_field_derivative.py
@@ -1443,6 +1444,8 @@ tools/research/dwg_rs_object_frame_probe.rs
 tools/research/dwg_rs_tablevalue_probe.rs
 tools/research/dwg_rs_tablevalue_trace.patch
 tools/research/freecad_acis700_sat_probe.py
+tools/research/freecad_architectural_line_bootstrap.FCMacro
+tools/research/freecad_architectural_line_workflow.FCMacro
 tools/research/freecad_candidate_headless_probe.py
 tools/research/freecad_dimension_translation_peer.py
 tools/research/freecad_dwg_handoff_bootstrap.FCMacro

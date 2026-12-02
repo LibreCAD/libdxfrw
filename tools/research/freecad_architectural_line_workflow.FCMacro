@@ -1,0 +1,98 @@
+import collections,hashlib,json,os,subprocess,traceback
+from pathlib import Path
+import FreeCAD as App
+import importDWG, importDXF
+
+base=Path('/private/tmp/libdxfrw-freecad-architectural-efa')
+source=Path('/Users/dli/doc/dwg/architectural_example-imperial.dwg')
+truncated=base/'truncated.dwg'
+source_json=base/'source.json'
+expected_hash='52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7'
+converter=base/'install/bin/dwg2dxf'
+output=base/'architectural-line-edited.FCStd'
+
+def sha(path):
+ return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def key(points):
+ return tuple(sorted(tuple(round(float(v),5) for v in p) for p in points))
+def geometry(obj):
+ shape=getattr(obj,'Shape',None)
+ if shape is None or shape.isNull() or not shape.isValid() or len(shape.Edges)!=1: return None
+ edge=shape.Edges[0]
+ if len(edge.Vertexes)!=2: return None
+ return key([[v.Point.x,v.Point.y,v.Point.z] for v in edge.Vertexes])
+def collect(doc,expected):
+ found=collections.defaultdict(list)
+ for obj in doc.Objects:
+  if obj.TypeId!='Part::Feature': continue
+  k=geometry(obj)
+  if k in expected: found[k].append(obj.Name)
+ for k in expected:
+  assert len(found[k])==1,('line occurrence',k,found[k])
+ return found
+
+assert Path(App.ConfigGet('UserParameter')).resolve()==Path(os.environ['TEST_CFG']).resolve()
+assert sha(source)==expected_hash
+assert truncated.read_bytes()==source.read_bytes()[:6]
+assert not output.exists()
+importDWG.params.set_param('DWGConversion',1)
+importDWG.params.set_param('TeighaFileConverter','')
+assert importDWG.params.get_param('DWGConversion')==1
+source_data=json.loads(source_json.read_text())
+lines=[x for x in source_data['OBJECTS'] if x.get('entity')=='LINE' and x.get('entmode')==2]
+assert len(lines)==22
+expected={key([[float(t)*25.4 for t in x['start']],[float(t)*25.4 for t in x['end']]]) for x in lines}
+assert len(expected)==22
+selected=[x for x in lines if x['handle'][-1]==7989]
+assert len(selected)==1
+selected_key=key([[float(t)*25.4 for t in selected[0]['start']],[float(t)*25.4 for t in selected[0]['end']]])
+assert selected_key in expected
+processes=[];handoffs=[];stats=[]
+orig_popen=subprocess.Popen;orig_open=importDXF.open;orig_reporter=importDXF.DxfImportReporter
+def popen(*args,**kwargs):
+ p=orig_popen(*args,**kwargs);processes.append(p);return p
+def dxf_open(filename,*args,**kwargs):
+ handoffs.append({'path':filename,'sha256':sha(filename)})
+ return orig_open(filename,*args,**kwargs)
+class Reporter(orig_reporter):
+ def __init__(self,filename,stats_dict,total_time=0.0):
+  stats.append(stats_dict)
+  super().__init__(filename,stats_dict,total_time)
+subprocess.Popen=popen;importDXF.open=dxf_open;importDXF.DxfImportReporter=Reporter
+try:
+ before_docs=set(App.listDocuments())
+ failed=importDWG.open(str(truncated))
+ assert failed is None and set(App.listDocuments())==before_docs
+ assert len(processes)==1 and processes[0].returncode!=0 and len(handoffs)==0
+ doc=importDWG.open(str(source));assert doc is not None
+ assert len(processes)==2 and processes[1].returncode==0 and len(handoffs)==1
+ for proc,expected_input in zip(processes,(truncated,source)):
+  assert Path(proc.args[0]).resolve()==converter.resolve()
+  assert Path(proc.args[1]).resolve()==expected_input.resolve()
+  assert proc.args[2]=='-o'
+ assert not Path(processes[0].args[3]).exists()
+ doc.recompute(); before=collect(doc,expected)
+ name=before[selected_key][0];obj=doc.getObject(name)
+ original=obj.Placement
+ obj.Placement=App.Placement(original.Base+App.Vector(25.4,0,0),original.Rotation)
+ doc.recompute()
+ moved=key([[p[0]+25.4,p[1],p[2]] for p in selected_key]);assert geometry(doc.getObject(name))==moved
+ unchanged=expected-{selected_key};collect(doc,unchanged)
+ doc.saveAs(str(output));assert output.is_file() and output.stat().st_size>0
+ saved_name=doc.Name;App.closeDocument(saved_name)
+ reopened=App.openDocument(str(output));assert reopened is not None;reopened.recompute()
+ assert geometry(reopened.getObject(name))==moved
+ collect(reopened,unchanged)
+ result={'source':str(source),'sourceSha256':sha(source),'libredwgJsonSha256':sha(source_json),
+ 'converter':str(converter),'converterSha256':sha(converter),'processes':[{'args':p.args,'returncode':p.returncode} for p in processes],
+ 'handoffs':handoffs,'expectedModelspaceLines':len(expected),'scaling':25.4,'selectedSourceHandle':7989,
+ 'selectedFeatureName':name,'selectedBefore':selected_key,'selectedAfter':moved,
+ 'remainingLinesVerified':len(unchanged),'savedFCStd':str(output),'savedSha256':sha(output),'freecadVersion':list(App.Version()),
+ 'reporterStats':stats,'limitations':['local source of unknown producer','headless incremental FreeCAD build with reconstructed PySide compatibility alias and source material resources','VIEWPORT unsupported; dimensions and text import disabled','other geometry and native GUI not verified']}
+ (base/'workflow-result.json').write_text(json.dumps(result,indent=2,default=str)+'\n')
+ print('FREECAD_ARCHITECTURAL_WORKFLOW_PASS='+json.dumps({'selectedFeature':name,'remainingLines':len(unchanged),'savedSha256':sha(output),'childExitCodes':[p.returncode for p in processes]}),flush=True)
+ App.closeDocument(reopened.Name)
+except Exception:
+ traceback.print_exc();print('FREECAD_ARCHITECTURAL_WORKFLOW_FAILED',flush=True)
+finally:
+ subprocess.Popen=orig_popen;importDXF.open=orig_open;importDXF.DxfImportReporter=orig_reporter
