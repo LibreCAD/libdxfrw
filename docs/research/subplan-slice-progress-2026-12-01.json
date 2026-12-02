@@ -4323,16 +4323,81 @@
         "parent": "C3.1.remaining-after-mechanical-header",
         "stage": "implementation",
         "readiness": "conditional",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.combined-strict-output"
+        ],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension",
         "deliverable": "Bind the selected AC1024 ISO title-block LAYER plot-style, material and extension graph to complete staged DXF output",
         "dependsOn": "Local /Users/dli/doc/dwg/title_block-iso.dwg, SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, AC1024, producer provenance unknown; independent LibreDWG source graph and physical same-read capture. The source is local and is not a committed fixture. Review ODA v5.4.1 handle and common object rules and sections 20.4.44, 20.4.45, 20.4.53 and 20.4.54 before any DWG reader changes. Revalidate the available source evidence against the integrated candidate and independently characterize the AC1024 one-reactor material dictionary before admission.",
         "acceptance": "For the pinned source, physically decode the complete CRC-checked dictionary and placeholder frames, field spans and role-6 parent tokens; bind them to their exact import generation, unique class, source and typed identities, NOD root, Normal entry, default, owners and reciprocal reactors. Do not admit a graph merely from its numeric handles or frame sizes. Independently characterize and source-bind the one-reactor ACAD_MATERIAL dictionary, all three named material providers and layer 0 material reference; preserve their values, identities and relationships after remapping. Bind and inspect layer 0 extension dictionary and its ADSK_XREC_LAYER_RECONCILED XRECORD, including owner, reactor and group 290 value. Independently check relevant LINE/LAYER source and output identities and group 8 under the original parent acceptance. Run the unmodified strict CLI conversion to completion in both ASCII and Binary, and independently reopen and compare the source and output graph, including unique LAYER group 347 Global and group 390 Normal targets, dictionary and placeholder default/owner/reactors, extension links and XRECORD value. Verify both opaque callbacks are qualified through the actual finalizer and account for any later failure without bypass. Add wrong-role, owner, target, duplicates, cross-import/stale, truncation, typed/physical and late-stage mutation, destination-preservation and corrected same-adapter retry controls as applicable; run existing mechanical and architectural controls. Record exact binaries, commands, hashes and the distinction between independently decoded DWG and staged/peer DXF observations. Full strict conversion success is required for this child; if another gate remains, keep it open. Preserve all original parent, other profile, native and release gates.",
-        "scopePolicy": "One pinned local AC1024 title-block graph and full strict output; no general AC1024, producer-authentication, native rendering or whole-library support claim. Preserve refusal for unsupported or incomplete graphs.",
+        "scopePolicy": "Split the ISO source graph and named-block LINE/EED prerequisites from their mandatory combined strict-output gate. Preserve the original ISO acceptance in full; graph-only evidence must not admit the complete drawing.",
         "readinessReason": "Conditional: the local source and initial role-6 trace exist, but integrated physical evidence and one-reactor material dictionary proof must be established before safe admission."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "deliverable": "Bind the selected ISO plot-style, material and extension graph to physical same-read source evidence without admitting output",
+        "dependsOn": "Local /Users/dli/doc/dwg/title_block-iso.dwg, SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, AC1024, producer provenance unknown; independent LibreDWG source graph and physical same-read capture. The source is local and is not a committed fixture. Review ODA v5.4.1 handle and common object rules and sections 20.4.44, 20.4.45, 20.4.53 and 20.4.54 before any DWG reader changes. Revalidate the available source evidence against the integrated candidate and independently characterize the AC1024 one-reactor material dictionary before admission.",
+        "acceptance": "Independently decode the selected source plot-style dictionary and placeholder role-6 owner tokens, owner/reactor/Normal/default graph, ACAD_MATERIAL one-reactor dictionary and all three material provider bodies and layer links, plus LAYER extension dictionary and XRECORD owner/reactor/value. Verify physical source spans, class and source identities, full-width roles, complete same-read membership and typed model binding with wrong-role, wrong-target, duplicate, stale, foreign-import, truncation and corrected-retry controls. Cross-check peer source observations and record source hash and unknown producer provenance. Any exploratory projection is separate from production admission. Keep the source refusal for the full strict drawing until the combined gate passes. This source evidence does not satisfy output, LINE/EED, native or broader parent gates.",
+        "scopePolicy": "Selected local AC1024 source graph evidence only; strict whole-drawing output remains refused until both prerequisites and combined acceptance are met.",
+        "readinessReason": "The local source and independent reader are available for focused source-graph proof; downstream output and producer authentication remain open."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Bind a selected ISO named-block LINE, EED, LAYER and block-owner source to staged group 8 and writer identity",
+        "dependsOn": "Pinned ISO source and same-read frame census; ODA v5.4.1 common entity, LINE, EED, block control and block record layouts; unique named-block owner and physical member/sidecar spans; existing BLOCKS staged view and writer source-to-output identity receipt. Existing single-model-space and no-extension profiles must retain their semantics.",
+        "acceptance": "Capture a bounded selected real ISO LINE and its EED/APPID references, exact source bytes and physical layer handle; bind the same-read source publication, owner BLOCK_HEADER, BLOCK_CONTROL membership, unique block identity, and extension-bearing LAYER_CONTROL and LAYER membership without inferring identity from matching coordinates. Validate immutable full-width roles, offsets, generation, uniqueness and owner/member closure. At the staged BLOCKS section bind the selected original source and block identities to the emitted LINE and owner using actual writer remap/identity receipts, and verify the exact group 8 provider, geometry and represented EED; independently read output and compare it to the same selected source. Exercise wrong owner, target, handle width, role, membership, duplicated or missing provider, EED mutation, cross-import/stale and late staged mutation, atomic destination preservation and corrected same-adapter retry. Preserve existing model-space and no-extension behavior and test their regressions. If physical owner or EED spans, authenticated identity or staged inspection cannot be proved, keep this child and combined gate open.",
+        "scopePolicy": "Only the selected local named-block source and its exact LAYER/EED edge; no general block, EED, geometry or native rendering claim.",
+        "readinessReason": "Conditional: ISO LINEs carry EED and are in multi-entity named blocks; current private source witness and plain-LINE staged inspector support a narrower model-space/no-EED profile."
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Characterize the selected ISO XDATA 1005 target against its physical EED and source object map",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "dependsOn": "Pinned local AC1024 ISO source of unknown producer, exact physical source frame, ODA v5.4.1 EED/handle and object-map rules, independent LibreDWG inventory and target-version DXF XDATA semantics.",
+        "acceptance": "Physically decode the selected LWPOLYLINE 0x2103 EED application/chunk and 1005 handle token independently of typed callback; verify its exact code, full-width bytes, application scope and source framing. Establish whether 0x54B exists in the complete source object map and whether the applicable specification and producer evidence treat the value as an ordinary remapped reference, external identity or other documented role. Compare independent reader source observations and both output encodings, including deletion, wrong-target, duplicate and unresolved controls where feasible. Preserve strict refusal for the complete ISO drawing while this target or its semantics remain unresolved; do not silently drop, invent, normalize or relabel it. Source-token evidence alone does not close the combined graph/output or other source-target cases.",
+        "scopePolicy": "One observed source token and object-map relationship; no claim that all drawing XDATA targets or external identities are qualified.",
+        "readinessReason": "The local source, ODA reference and independent source decoder are available for the bounded physical and object-map investigation."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.combined-strict-output",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Qualify the combined ISO graph and named-block LINE/EED through full strict ASCII/Binary conversion",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source for the same pinned import and unchanged selected data; integrated source/profile revalidation and the original parent gates.",
+        "acceptance": "Source-graph, named-block LINE/EED and XDATA target prerequisites must be complete and composed for the same import before changing strict output admission. For the pinned source, physically decode the complete CRC-checked dictionary and placeholder frames, field spans and role-6 parent tokens; bind them to their exact import generation, unique class, source and typed identities, NOD root, Normal entry, default, owners and reciprocal reactors. Do not admit a graph merely from its numeric handles or frame sizes. Independently characterize and source-bind the one-reactor ACAD_MATERIAL dictionary, all three named material providers and layer 0 material reference; preserve their values, identities and relationships after remapping. Bind and inspect layer 0 extension dictionary and its ADSK_XREC_LAYER_RECONCILED XRECORD, including owner, reactor and group 290 value. Independently check relevant LINE/LAYER source and output identities and group 8 under the original parent acceptance. Run the unmodified strict CLI conversion to completion in both ASCII and Binary, and independently reopen and compare the source and output graph, including unique LAYER group 347 Global and group 390 Normal targets, dictionary and placeholder default/owner/reactors, extension links and XRECORD value. Verify both opaque callbacks are qualified through the actual finalizer and account for any later failure without bypass. Add wrong-role, owner, target, duplicates, cross-import/stale, truncation, typed/physical and late-stage mutation, destination-preservation and corrected same-adapter retry controls as applicable; run existing mechanical and architectural controls. Record exact binaries, commands, hashes and the distinction between independently decoded DWG and staged/peer DXF observations. Full strict conversion success is required for this child; if another gate remains, keep it open. Preserve all original parent, other profile, native and release gates. The three prerequisites, their staged identities and all original combined exit conditions are mandatory: a graph-only or geometry-multiset success earns no completion and does not authorize strict conversion. Distinguish selected peer comparisons from other drawing content. The independently observed LWPOLYLINE XDATA 1005 target 0x54B must have proven source identity and semantics before strict ISO output is admitted.",
+        "scopePolicy": "Keep the full ISO strict-output refusal until all three prerequisite proofs and complete combined acceptance hold; retain other profiles and native/release gates.",
+        "readinessReason": "Conditional: source-bound named-block LINE/EED and composed staged identity proofs remain open."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
@@ -8496,6 +8561,25 @@
       "evidence": [
         "docs/research/p0-cxx14-installed-nodiscard-syntax-2026-12-02.json"
       ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate non-admitting ISO source-graph, named-block LINE/EED and XDATA-target prerequisites from the mandatory combined strict-output gate; retain original full acceptance without completion credit.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.combined-strict-output"
+      ],
+      "oldActiveTotal": 253,
+      "newActiveTotal": 256,
+      "oldCompletedTotal": 62,
+      "newCompletedTotal": 62,
+      "evidence": []
     }
   ],
   "parentScopes": {
