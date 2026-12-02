@@ -754,10 +754,43 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond bounded RC preview.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded RC preview does not close this residual.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.large-frame-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split the selected larger named-color style preview from remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.large-frame-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Preview selected large named-color MLINESTYLE frames within a 16 KiB cap",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "ODA AC1024 255-element named-color source with physical frame/CRC and independent producer readback, plus bounded RC preview and cumulative accounting.",
+        "acceptance": "Raise the selected preview frame ceiling to 16 KiB with a conservative retained-frame charge under the existing 32 MiB cumulative accounted-storage budget. Preserve source identity/CRC, attempt/miss quotas, callback order, cached hits after exhaustion and ordinary publication. Verify ODA AC1024 named-color source and independent selected-frame/producer readback, generated 4137-byte and selected producer positive, true over-cap refusal with corrected retry, count mismatch, cache replacement, CRC, allocation and budget controls. State peer decoder, transient allocation, producer and native/output limitations; do not claim arbitrary frame sizes.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only selected bounded named-color preview frames through 16 KiB; larger or other MLINE output/native profiles remain in the residual.",
+        "supersededBy": [],
+        "readinessReason": "ODA AC1024 named-color frame and independent producer readback expose the current 4096-byte preview refusal; integrated controls remain."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected large-frame preview.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded large-frame preview does not close this residual.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work.",
         "supersededBy": [],
         "readinessReason": "Choose the next MLINE behavior and establish source, output and native controls."
       },
@@ -5986,6 +6019,25 @@
       "evidence": [
         "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json",
         "docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the observed 13,989-byte named-color preview limit from remaining MLINE profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.large-frame-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 223,
+      "newActiveTotal": 224,
+      "oldCompletedTotal": 32,
+      "newCompletedTotal": 32,
+      "evidence": [
+        "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
       ]
     }
   ],
