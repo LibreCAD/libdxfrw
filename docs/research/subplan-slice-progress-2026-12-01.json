@@ -109,14 +109,16 @@
         "deliverable": "Inventory installed C++17 signatures and freeze the ABI and consumer requirements",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "For this exact outcome: Inventory installed C++17 signatures and freeze the ABI and consumer requirements. Use the pinned source, owner and controls in parentScopes[C0.2.remaining-after-dwg-value-callback]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "The local older installed headers match d2fd96b9, but archive source/shipping provenance is unknown. The selected current shared-library and separate C++14 sidecar comparison is evidence only; inventory every exported type and actual consumer and freeze the full contract before closure.",
         "acceptance": "Required outcome: Inventory installed C++17 signatures and freeze the ABI and consumer requirements. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Pinned local sources and an actual installed old-provider sample enable further local inventory; shipping and complete consumer requirements remain unproven."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02",
@@ -6520,14 +6522,16 @@
         "deliverable": "Identify actual shipped ABI artifacts, layouts, symbols, vtables and runnable old adapter",
         "stage": "inventory",
         "readiness": "conditional",
-        "dependsOn": "An actually shipped ABI artifact and reproducible old-adapter baseline; prerelease snapshots do not establish a release baseline.",
+        "dependsOn": "An actually shipped ABI artifact and reproducible old-adapter baseline remain required. A local x86_64 static archive and d2fd96b9-matching headers were exercised, but their archive source and shipping provenance are unproved.",
         "acceptance": "Required outcome: Identify actual shipped ABI artifacts, layouts, symbols, vtables and runnable old adapter. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Determine whether the shipped baseline can be located; if unavailable this release gate remains blocked."
+        "readinessReason": "Local old-provider evidence is available, but a supported shipped ABI artifact, layouts, symbols, vtable and old binary baseline remain missing."
       },
       {
         "id": "R5.1.s02",
@@ -6535,14 +6539,16 @@
         "deliverable": "Choose a compatible strategy or obtain an authorized ABI-major decision based on that baseline",
         "stage": "source-evidence",
         "readiness": "conditional",
-        "dependsOn": "An actually shipped ABI artifact and reproducible old-adapter baseline; prerelease snapshots do not establish a release baseline.",
+        "dependsOn": "Determine the supported shipped ABI baseline and choose how to preserve it before any ABI-major decision. The partial experiment compares a separate C++17 sidecar with a possible versioned C++14 core; neither qualifies the required full C++14 library.",
         "acceptance": "Required outcome: Choose a compatible strategy or obtain an authorized ABI-major decision based on that baseline. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Determine whether the shipped baseline can be located; if unavailable this release gate remains blocked."
+        "readinessReason": "The installed-provider experiment makes tradeoffs concrete, but no release/compatibility strategy or ABI-major decision has been made."
       },
       {
         "id": "R5.2.s01",
@@ -6550,14 +6556,16 @@
         "deliverable": "Classify installed headers, exported types and production C++14 dependencies",
         "stage": "inventory",
         "readiness": "conditional",
-        "dependsOn": "R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy.",
+        "dependsOn": "R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy remain release prerequisites. Current public std::optional, std::string_view and std::filesystem surfaces and private node-handle rollback are partial findings; complete the whole installed surface and actual consumer inventory.",
         "acceptance": "Required outcome: Classify installed headers, exported types and production C++14 dependencies. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Only a selected local provider and API subset have been measured; classify every installed header, exported type and production dependency before completion."
       },
       {
         "id": "R5.2.s02",
@@ -6565,14 +6573,16 @@
         "deliverable": "Prove the complete installed library and real adapters under the chosen contract",
         "stage": "source-evidence",
         "readiness": "conditional",
-        "dependsOn": "R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy.",
+        "dependsOn": "R5.1.s01 actual shipped ABI evidence and R5.1.s02 compatible or explicitly authorized release strategy; a C++17 sidecar serving one C++14 LINE consumer does not establish a complete C++14 production library.",
         "acceptance": "Required outcome: Prove the complete installed library and real adapters under the chosen contract. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The selected C++14 sidecar experiment is partial evidence only; complete production builds, old/new adapters and release integration remain open."
       },
       {
         "id": "R5.3.s01",

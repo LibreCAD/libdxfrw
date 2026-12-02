@@ -1424,6 +1424,18 @@ EXTRA_DIST = \
     tools/research/compare_mechanical_material_ezdxf.py \
     tools/research/create_ac1021_field_derivative.py \
     tools/research/create_ac1021_field_one_edit.py \
+    tools/research/cxx14_abi_probe/README.md \
+    tools/research/cxx14_abi_probe/bridge.cpp \
+    tools/research/cxx14_abi_probe/bridge.h \
+    tools/research/cxx14_abi_probe/consumer.cpp \
+    tools/research/cxx14_abi_probe/header_sizes.cpp \
+    tools/research/cxx14_abi_probe/legacy_adapter.cpp \
+    tools/research/cxx14_abi_probe/optional_layout.cpp \
+    tools/research/cxx14_abi_probe/peer_readback.py \
+    tools/research/cxx14_abi_probe/run_gcc_type_probe.sh \
+    tools/research/cxx14_abi_probe/run_macos.sh \
+    tools/research/cxx14_abi_probe/standard_view.cpp \
+    tools/research/cxx14_abi_probe/view_symbol.cpp \
     tools/research/decode_ac1024_appid_frames.py \
     tools/research/decode_dxf_sat1.py \
     tools/research/dwg_ac1024_object_section_probe.cpp \
