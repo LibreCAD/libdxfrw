@@ -1554,6 +1554,9 @@ tools/research/p5_compare_table_cache_libredwg_dxf_json.py
 tools/research/p5_table_root_xrecord_candidate_probe.cpp
 tools/research/p5_xrecord_codepage45_verify.py
 tools/research/p5_xrecord_codepage_capture.cpp
+tools/research/p5b_field_census/README.md
+tools/research/p5b_field_census/probe.cpp
+tools/research/p5b_field_census/verify.py
 tools/research/p5d_ac1024_table_witness.cs
 tools/research/p5d_ac1024_table_witness.csproj
 tools/research/p6_ac1024_autodesk_ltype_slot_audit.py
