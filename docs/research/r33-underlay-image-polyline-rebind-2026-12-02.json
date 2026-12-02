@@ -1,0 +1,45 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "testedCommit": "9db03f1bb6aa8b23fc049368addcccc064d79c1a",
+  "sourceReview": {
+    "command": "git diff b28125992 9db03f1bb -- src dwg2dxf tests",
+    "result": "The production delta is the R12 flags-zero classic POLYLINE linetype-scale/visibility guard before compound-record emission; the remaining delta is its diagnostic test. The selected staged and raster cursor sources, adapter, and named test sources are unchanged. R12 ellipse downgrade may call writePolyline, but its source-scale/visibility handling is a separate unqualified behavior; neither this rebind nor the generated AC1032 UNDERLAY/IMAGE lifecycle profile qualifies it. Cursor/XRECORD controls cover the transports and profiles described in their own receipt; no broad native or output claim follows."
+  },
+  "gitBlobs": {
+    "src/libdxfrw.cpp": "4e13a1a056453e87241b748ba90e9d26227f7727",
+    "src/intern/dxf_staged_output.h": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+    "src/intern/dxf_raster_output.h": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+    "dwg2dxf/dx_iface.cpp": "e901c8775ffa360321adecb7242da727901fa189",
+    "tests/dwg2dxf_adapter_tests.cpp": "cf14abf1193a8ca6c73b94376007dadd44ec8c82",
+    "tests/dxf_staged_underlay_link_tests.cpp": "1cf539a0ab5b91581de50ecdb8434b5559222c91",
+    "tests/image_writer_version_allocation_tests.cpp": "35d8ff60b58a97064661e1f3fbedd10d20722af5",
+    "tests/dxf_staged_image_reference_tests.cpp": "ebc0cc48e3d94c36d49707debf5d838299fd1535",
+    "tests/CMakeLists.txt": "f7bcdd6cfcfec1d78c45211e94dc85141db402d9"
+  },
+  "build": {
+    "configure": "cmake -S /private/tmp/libdxfrw-r24-r33-rebind-9db -B /private/tmp/libdxfrw-r24-r33-rebind-9db-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF",
+    "build": "cmake --build /private/tmp/libdxfrw-r24-r33-rebind-9db-build --target libdxfrw_image_writer_version_allocation_tests libdxfrw_staged_underlay_link_tests libdxfrw_dwg2dxf_adapter_tests libdxfrw_dxf_staged_image_reference_tests -j 4",
+    "ctest": "ctest --test-dir /private/tmp/libdxfrw-r24-r33-rebind-9db-build -R '^(dwg2dxf_raster_observer_profiles|dwg2dxf_raster_observer_profile_faults|dwg2dxf_raster_xrecord_scope_framing|dwg2dxf_native_xrecord_application_scope|dwg2dxf_native_xrecord_scope_faults|libdxfrw_dxf_staged_image_reference|libdxfrw_staged_underlay_links|dwg2dxf_underlay_definition_graph|libdxfrw_image_writer_version_allocation)$' --output-on-failure",
+    "result": "Fresh exact-9db build; 9/9 combined unique controls passed in 57.50s. The seven-test and four-test sets overlap on staged UNDERLAY and staged IMAGE."
+  },
+  "slice": "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+  "rebindOf": {
+    "path": "docs/research/r33-underlay-image-circle-cursor-rebind-2026-12-02.json",
+    "sha256": "20a472526312c144dc4d1936df0c227edb50eace50f9a8cf93b57419c13d507f"
+  },
+  "scope": "Selected generated AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF/REACTOR, ASCII/Binary; lifecycle, ownership and quota comparison from earlier receipts remains scoped.",
+  "namedControls": [
+    "dwg2dxf_underlay_definition_graph",
+    "libdxfrw_staged_underlay_links",
+    "libdxfrw_image_writer_version_allocation",
+    "libdxfrw_dxf_staged_image_reference"
+  ],
+  "limits": [
+    "IMAGE output readback is same-library; historical UNDERLAY independent readback is not a fresh 9db rerun.",
+    "No independent native producer, consumer edit/save/render, ABI, other graph families, R12 ellipse fidelity or broad output claim.",
+    "Earlier receipts remain unchanged; no sanitizer run at 9db is claimed."
+  ],
+  "laterCandidate": "71175c986",
+  "laterCandidateEquivalence": "git diff --stat 9db03f1bb 71175c986 -- src dwg2dxf tests is empty. The controls ran at 9db; no 711 rebuild is claimed."
+}
