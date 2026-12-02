@@ -5645,12 +5645,45 @@
         "readiness": "ready",
         "dependsOn": "Existing bounded-field contract audit, ODA field references and exact caller implementations; preserve current parser behavior.",
         "acceptance": "Required outcome: Decide matching caller pairs against ODA while documenting cursor and rollback differences. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R1.1.s02.ac1027-spline-imagedef-bl",
+          "R1.1.s02.remaining"
+        ],
+        "readinessReason": "Split the selected AC1027 SPLINE/IMAGEDEF caller comparison and all remaining candidate pairs."
+      },
+      {
+        "id": "R1.1.s02.ac1027-spline-imagedef-bl",
+        "parent": "R1.1",
+        "stage": "source-evidence",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
         "supersededBy": [],
-        "readinessReason": "The existing caller inventory and local source are available for the next contract comparison."
+        "deliverable": "Compare selected AC1027 SPLINE degree and IMAGEDEF class-version BL caller contracts",
+        "readiness": "ready",
+        "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
+        "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
+        "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
+        "readinessReason": "Exact callers, ODA field descriptions and existing generated SPLINE boundary controls are locally available; IMAGEDEF-focused controls must be verified or added."
+      },
+      {
+        "id": "R1.1.s02.remaining",
+        "parent": "R1.1",
+        "stage": "source-evidence",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "deliverable": "Compare remaining bounded-reader caller pairs against ODA and document cursor and rollback differences",
+        "readiness": "conditional",
+        "dependsOn": "Pin each remaining caller pair and applicable ODA fields and controls beyond the selected AC1027 SPLINE/IMAGEDEF pair.",
+        "acceptance": "Required outcome: Decide matching caller pairs against ODA while documenting cursor and rollback differences. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
+        "scopePolicy": "All other caller pairs and original R1.1.s02 and R1.1 exit conditions remain open.",
+        "readinessReason": "Select and pin distinct remaining caller pairs after the scoped comparison."
       },
       {
         "id": "R1.2.remaining.s01",
@@ -6857,6 +6890,26 @@
       "evidence": [
         "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md",
         "docs/research/p0-c06-ac1032-two-ltype-preview-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Bound the broad caller-pair comparison to AC1027 SPLINE degree and IMAGEDEF class-version BL fields while preserving all remaining pairs and awarding no completion credit.",
+      "retiredIds": [
+        "R1.1.s02"
+      ],
+      "replacementIds": [
+        "R1.1.s02.ac1027-spline-imagedef-bl",
+        "R1.1.s02.remaining"
+      ],
+      "oldActiveTotal": 33,
+      "newActiveTotal": 34,
+      "oldCompletedTotal": 2,
+      "newCompletedTotal": 2,
+      "evidence": [
+        "docs/research/r1-bounded-field-contract-audit-2026-11-30.md",
+        "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json"
       ]
     }
   ],
