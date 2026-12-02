@@ -1,0 +1,245 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "slice": "P6-F.1.s01",
+  "status": "SELECTED_LEGACY_AND_PARTIAL_OWNER_INVENTORY",
+  "supportClaimEffect": "none",
+  "codecCommit": "ec0fff7c492b3e495a2f842fd8e40d9eb0706348",
+  "sourceTestManifestSha256": "cc5860956912f58e2824fabb11a9bd60644511a73faf6842f309748f15e8a8cb",
+  "inputCount": 791,
+  "actualBuildSources": [
+    "/private/tmp/lineweight-current-provider/source",
+    "/private/tmp/libdxfrw-lineweight-implementation"
+  ],
+  "buildSourceManifestMatched": true,
+  "debugBuildLimit": "Retained Debug CMake build, not freshly compiled for this inventory. Its test translation-unit flags are -g -std=c++17; no Werror pass is claimed. The ignored tests/__pycache__ file, if present in that build source, is not an input to the selected C++ driver or current-repo Python selector.",
+  "runtime": {
+    "python": "3.15.2",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "compilerPath": "/usr/bin/c++",
+    "compilerSha256": "ed6f5284033aa2aae6a58427c25ba3ab119947b40365627b24e5d51a4b70a1cd"
+  },
+  "strictWerrorBaseline": {
+    "command": "c++ -std=c++17 -Wall -Wextra -pedantic -Werror -I src -I . -fsyntax-only tests/dwg_local_roundtrip_tests.cpp",
+    "testSourceSha256": "935a3a593f1b963ad09902c9d318cb70508e658a0155b27d13aa774563a54777",
+    "stderrSha256": "3c8fc46cab51afd7f739591ea150faeb0c0f2c025a2a7d1c4147bbc2f8af6780",
+    "result": "FAIL identically on current and retained build source: five pre-existing Apple Clang 21 diagnostics, two misleading-indentation and three unused-lambda-capture. No warning was disabled or source changed.",
+    "diagnostics": [
+      "tests/dwg_local_roundtrip_tests.cpp:5577:13: misleading indentation",
+      "tests/dwg_local_roundtrip_tests.cpp:5594:13: misleading indentation",
+      "tests/dwg_local_roundtrip_tests.cpp:41505:10: unused lambda capture layoutDictionaryHandle",
+      "tests/dwg_local_roundtrip_tests.cpp:41555:32: unused lambda capture layoutDictionaryHandle",
+      "tests/dwg_local_roundtrip_tests.cpp:41565:28: unused lambda capture layoutDictionaryHandle"
+    ],
+    "currentLog": "/private/tmp/p6f-current-werror-syntax.log",
+    "baselineLog": "/private/tmp/p6f-baseline-werror-syntax.log"
+  },
+  "artifacts": {
+    "/private/tmp/lineweight-current-provider/install/bin/dwg2dxf": "4ffec7fe2460eca5405642dc85ee55054d1610c7105d3edc0f9e11f5491f1d66",
+    "/private/tmp/lineweight-current-provider/install/lib/libdxfrw.3.0.0.dylib": "c2cf22588055049cda939919454b7405a12552eff5f838e7e969335c0dd9ba50",
+    "/private/tmp/libdxfrw-lineweight-shared-build/dwg2dxf/dwg2dxf": "0263e83b4dc67365ec60a6daadac5d8f8d46d4e9df021f17e5e09f6724d0a55b",
+    "/private/tmp/libdxfrw-lineweight-shared-build/libdxfrw.3.0.0.dylib": "0ed1b440f8f3edebed4c32ae256456499f11878f29087ec0d2e8c47b8c18e42d",
+    "/private/tmp/libdxfrw-lineweight-shared-build/libdxfrw_dwg_local_roundtrip": "ec2e5f43b0ba64f34d911338c6f8f4aa6be10481b5021e2434e9e67abe73085b"
+  },
+  "owners": {
+    "src/drw_objects.cpp": {
+      "sha256": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+      "gitBlob": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+      "symbols": {
+        "DRW_Block_Record::parseDwg(": 5982,
+        "DRW_Dictionary::parseDwgImpl(": 11539
+      }
+    },
+    "src/intern/dwgreader.cpp": {
+      "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce",
+      "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+      "symbols": {
+        "dwgReader::readDwgBlocks(": 10432,
+        "dwgReader::readDwgEntityWithOutput(": 13056,
+        "dwgReader::readDwgObject(": 15677
+      }
+    },
+    "dwg2dxf/dx_iface.cpp": {
+      "sha256": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a",
+      "gitBlob": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+      "symbols": {
+        "strictDwgReadOutcomeIsComplete(": 5046,
+        "dwgReadOutcomeAllowsBoundedPartialExport(": 5097,
+        "dx_iface::legacyBlockRecordSource(": 30798,
+        "dx_iface::hasLegacyDictionaryWireSource(": 32805,
+        "dx_iface::inspectLegacyLayoutBlockRecords(": 43702,
+        "dx_iface::inspectDwgDictionaryDefaultOutput(": 61121
+      }
+    },
+    "dwg2dxf/dx_partial_dwg_integrity.h": {
+      "sha256": "1d82abb4fe4810c5ffc5f78fed9ccaa41e29ff67ce1fca47e590930a9776c764",
+      "gitBlob": "8eaceca9b0e2b6089e87119275944ee7cd686b4d",
+      "symbols": {
+        "partialDwgIntegrityRowAllowed(": 9
+      }
+    },
+    "dwg2dxf/main.cpp": {
+      "sha256": "0be5eacd0decac37db75ea3974825f1805d624292652f3588b9e42c1935d0058",
+      "gitBlob": "4d0302ddc8f5afda28a4ea4e44f4704fffbb27fd",
+      "symbols": {
+        "--allow-partial-dwg-read": 70
+      }
+    },
+    "src/libdxfrw.cpp": {
+      "sha256": "d12b33e2294a91c40c2c3d967b4acf9ec7f73453cdbcccbc3c67b87648286ceb",
+      "gitBlob": "825c7bf01b479207c678dad468d215e8d5d0cde4",
+      "symbols": {
+        "dxfRW::write(DRW_Interface": 7279,
+        "dxfRW::writeBlockRecord(": 19834,
+        "dxfRW::writeDictionary(": 36345,
+        "DwgDxfOutputTransaction output": 7412
+      }
+    },
+    "src/intern/dwg_dxf_output_transaction.cpp": {
+      "sha256": "245f8ccc964278acb448366187f3ba95cf44758339f0e37b962ec72d45cae69f",
+      "gitBlob": "b4400c07f766eade94599906323bcf2cc38b4906",
+      "symbols": {
+        "DwgDxfOutputTransaction::commit(": 616,
+        "DwgDxfOutputTransaction::abort(": 705
+      }
+    },
+    "tests/dwg2dxf_cli_contract_tests.py": {
+      "sha256": "15f308473587fa16d236993686d3de0e9ca187710b91344f9f7e4884a629bec7",
+      "gitBlob": "038997c1d951bb3fa4cd52fe7857a9406f0a4759",
+      "symbols": {
+        "def check_partial_dwg_read_cli(": 1036
+      }
+    },
+    "tests/dwg_local_roundtrip_tests.cpp": {
+      "sha256": "935a3a593f1b963ad09902c9d318cb70508e658a0155b27d13aa774563a54777",
+      "gitBlob": "9d16846dcca190d2c28ea29269f9e816000e44b7",
+      "symbols": {
+        "--generate-cli-partial-read-source": 46679
+      }
+    }
+  },
+  "ownerRoles": {
+    "reader": "Dictionary and block-record body parsing, per-object/frame dispatch and publication under src/drw_objects.cpp and src/intern/dwgreader.cpp.",
+    "adapter": "Legacy block source ownership and strict/partial disposition and integrity gates under dx_iface; CLI selects partial policy.",
+    "writer": "Dictionary/BLOCK_RECORD serialization and DwgDxfOutputTransaction commit/abort remain responsible for staged output."
+  },
+  "pairGenerator": "tools/research/generate_ac1012_dictionary_merge_samples.py --unique-entry-control; GNU LibreDWG 0.14 generated controls, not native producer clone evidence.",
+  "producerExecutables": {
+    "/opt/homebrew/bin/dwgadd": "66c435deb0f081ab72be21bb9ba36e5d149f9352d71ddf1e83ac95b3fc07f282",
+    "/opt/homebrew/bin/dwgread": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "/opt/homebrew/bin/dwgwrite": "8c5dfd7f733e924723155e5040dd33f3fefdf4682071867a4c1d3499adf73e74"
+  },
+  "loaderPolicy": "All DYLD_* variables are removed for actual generator and test processes; separate loader probes add DYLD_PRINT_LIBRARIES and assert the named library.",
+  "pairGeneratorSha256": "3182cf0faf183f828090a834caa3dc821fbfacd0ea92ec6a7df9f0a6d0919288",
+  "pair": [
+    {
+      "sample": "destination",
+      "sourceSha256": "a44323e9f4cd1a0d55ac2d3872b282026c6b9a3a29af9eb138f5a5b86b564b6b",
+      "rootHandle": 12,
+      "dictionaryHandle": 23,
+      "dictionaryEntries": {
+        "Standard": 24,
+        "SAME_KEY": 46,
+        "DEST_ONLY": 47
+      },
+      "sameKeyStartRadians": 0.26179938779915,
+      "modelBlockHandle": 31,
+      "lineHandle": 44,
+      "strictAsciiBinaryRefusedAndPreserved": true,
+      "explicitPartialAsciiBinary": true
+    },
+    {
+      "sample": "source",
+      "sourceSha256": "c5d0f80615f2fb307cf0cf333aad0e808afaff91b8606909a29d46a25258c20b",
+      "rootHandle": 12,
+      "dictionaryHandle": 23,
+      "dictionaryEntries": {
+        "Standard": 24,
+        "SAME_KEY": 46,
+        "SOURCE_ONLY": 47
+      },
+      "sameKeyStartRadians": 0.6457718232379,
+      "modelBlockHandle": 31,
+      "lineHandle": 44,
+      "strictAsciiBinaryRefusedAndPreserved": true,
+      "explicitPartialAsciiBinary": true
+    }
+  ],
+  "pairGeneratorStdoutSha256": "f24c5313542d1dbb6e983aed5bfa485e40ca9f31e1c2feeba3e34864e249c69f",
+  "partialControls": "Official retained Debug CMake test driver: six generated source versions with a failed entity followed by a LINE; strict refusal and bounded partial controls plus enumerated generated object controls. AC1027 explicitly refuses even partial ASCII/Binary due to its source-reference gate. Reopen of admitted output uses the same codec test driver, not an independent reader; no universal partial-success claim.",
+  "partialTestStdoutSha256": "c25fa79e3b607141e6338578000c0a4880d52f51b5e53d513698777461114b39",
+  "verifierSha256": "e942570228e05f4192d93d7050abf73b7cc2ef4837479fb8e5b75411c3eeb08e",
+  "limits": [
+    "Generated AC1012 two-element pair is not a native clone or WBLOCK witness; the selected loss controls are generated, not a producer-valid organic unsupported entity.",
+    "The pair generator and selected object graph controls repeat historical observations at current source; new work is the full source-bound owner crosswalk and current revalidation, not new producer semantics or duplicated prior completion.",
+    "R13/R14/R2000 native clone, valid producer partial-loss witness, complete source/output roles and parent exit remain open.",
+    "Build/test source changes require revalidation or reopening. No drawing fixture is committed."
+  ],
+  "retainedPairBinding": {
+    "schema": "libdxfrw-p6f-retained-pair-binding-v1",
+    "verifierResult": "/private/tmp/p6f-owner-receipt-final4.json",
+    "verifierResultSha256": "5165fee3b94d03e0c05fc02252a45a335d747c3f5bf211bf126dd125bb699043",
+    "generatorReceipt": "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/receipt.json",
+    "generatorReceiptSha256": "192810acab535549403d505703fe7df4247c2aafde8aff76f80c35cd47b2d3ab",
+    "retainedDirectory": "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci",
+    "sourceHashesMatchVerifierResult": true,
+    "partialOutputHashesMatchGeneratorReceipt": true,
+    "strictSentinelsMatchGeneratorContract": true,
+    "files": {
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/destination-ac1012.dwg": {
+        "sha256": "a44323e9f4cd1a0d55ac2d3872b282026c6b9a3a29af9eb138f5a5b86b564b6b",
+        "kind": "generated source DWG"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/destination-candidate-explicit-partial-ascii.dxf": {
+        "sha256": "85dd62cdd0404a9ec3588bddf6b2a146506c28f5bfe1adfa6eabe81d6fd13a79",
+        "kind": "explicit-partial ascii DXF"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/destination-candidate-strict-ascii.dxf": {
+        "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+        "kind": "unchanged strict sentinel"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/destination-candidate-explicit-partial-binary.dxf": {
+        "sha256": "d7654b596ece42518d1f875051d1ce7877d598f4ec069ac8d6bea98816a2bf7a",
+        "kind": "explicit-partial binary DXF"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/destination-candidate-strict-binary.dxf": {
+        "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+        "kind": "unchanged strict sentinel"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/source-ac1012.dwg": {
+        "sha256": "c5d0f80615f2fb307cf0cf333aad0e808afaff91b8606909a29d46a25258c20b",
+        "kind": "generated source DWG"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/source-candidate-explicit-partial-ascii.dxf": {
+        "sha256": "94c5cf57fd5094c507cd3de186dc554913461271a7dd73892d642e104b5777af",
+        "kind": "explicit-partial ascii DXF"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/source-candidate-strict-ascii.dxf": {
+        "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+        "kind": "unchanged strict sentinel"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/source-candidate-explicit-partial-binary.dxf": {
+        "sha256": "84b7d01aeffbc4842c17c77d5869b1deb478e4a240adb0765942a62489ff9a82",
+        "kind": "explicit-partial binary DXF"
+      },
+      "/private/tmp/p6f-retained-p6f-owners-6ep_cvzu/pair/ac1012-dictionary-merge-g87u1cci/source-candidate-strict-binary.dxf": {
+        "sha256": "54fad543375bd53a4dfd242cc0769e5f597fc2edbcd815fc9054bd49984b7e70",
+        "kind": "unchanged strict sentinel"
+      }
+    },
+    "scope": "Generated controls only; not producer-authored organic loss or native clone evidence."
+  },
+  "retainedPairBinder": "tools/research/p6f_owner_inventory/bind_retention.py",
+  "retainedPairBinderSha256": "29da1dec44fd5f90b829d68fb6facc0a5d83c30107c55cd3e4588e742d648cba",
+  "validation": {
+    "verifierOutputPath": "/private/tmp/p6f-owner-receipt-final4.json",
+    "verifierOutputSha256": "5165fee3b94d03e0c05fc02252a45a335d747c3f5bf211bf126dd125bb699043",
+    "verifierLogSha256": "3019fed204ef8c59ddc1d12a18e5c6091f94805ef353fbc1f7a145fc3bc1a4a6",
+    "independentReplayOutputPath": "/private/tmp/p6f-independent-review-e942.json",
+    "independentReplayOutputSha256": "9931bc75d8a35d386147fa288cef35ecb5a7e6a8fa29d4697cec9ea7597fbf58",
+    "scope": "Independent replay generated fresh controls. Generated input/output hashes can differ across runs; no organic producer or native clone evidence follows.",
+    "retentionBinderRecheckSha256": "cab02b97ecdd767ab68f549cdb1e19b9b6a5dc7979ab7225e486d1cc7d57ec99",
+    "retentionBinderOptimizedPython": "Refuses Python -O before processing inputs.",
+    "retentionBinderOptimizedLogSha256": "e01d0f97a7ccb6dc92f44aa969b022b28406f4b02969bb1d9da4c6a54f978ea3"
+  },
+  "command": "python3 -B tools/research/p6f_owner_inventory/verify.py --repo CODEC_REPO --output OUTPUT_JSON"
+}

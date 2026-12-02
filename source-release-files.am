@@ -1575,6 +1575,9 @@ EXTRA_DIST = \
     tools/research/p6c_2025_identity/README.md \
     tools/research/p6c_2025_identity/probe.cpp \
     tools/research/p6c_2025_identity/verify.py \
+    tools/research/p6f_owner_inventory/README.md \
+    tools/research/p6f_owner_inventory/bind_retention.py \
+    tools/research/p6f_owner_inventory/verify.py \
     tools/research/p8d_ac1024_ltype_control_wire_walk.py \
     tools/research/p8d_xdata_scale_witness.cs \
     tools/research/p8d_xdata_scale_witness.csproj \
