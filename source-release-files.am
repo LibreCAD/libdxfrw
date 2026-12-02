@@ -1634,6 +1634,7 @@ EXTRA_DIST = \
     tools/research/verify_librecad_ellipse_input_fresh.py \
     tools/research/verify_libredwg_tablestyle_peer_tail.py \
     tools/research/verify_line_color_name_7aa_binding.py \
+    tools/research/verify_lineweight_0d_binding.py \
     tools/research/verify_mline_projection_copy.py \
     tools/research/verify_nodiscard_headers.py \
     tools/research/verify_oda_legacy_dictionary_ownership.py \
