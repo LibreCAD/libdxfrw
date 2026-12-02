@@ -1566,6 +1566,8 @@ tools/research/p6_ac1032_table_local_graph_probe.cpp
 tools/research/p6_ac1032_table_roundtrip_owner_probe.py
 tools/research/p6_ac1032_tablecontent_byte_span.py
 tools/research/p6_ac1032_tablecontent_graph_capture.cpp
+tools/research/p6a_image_owner_census/README.md
+tools/research/p6a_image_owner_census/verify.py
 tools/research/p6a_imagedef_witness.cs
 tools/research/p6a_imagedef_witness.csproj
 tools/research/p6c_2025_identity/README.md
