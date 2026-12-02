@@ -1601,6 +1601,7 @@ tools/research/pre2004_primitive_color_name_refusal_probe.cpp
 tools/research/pre2004_primitive_color_name_subtype_probe.cpp
 tools/research/pre2004_text_color_name_subtype_probe.cpp
 tools/research/pre2004_text_common_loss_baseline.cpp
+tools/research/pre2007_text_shadow_baseline.cpp
 tools/research/probe_ac1024_layerstates_eed.cpp
 tools/research/probe_ac1024_layerstates_eed.py
 tools/research/probe_ac1027_layer_typed_null.cpp
@@ -1724,6 +1725,7 @@ tools/research/verify_pre2004_line_color_name_refusal.py
 tools/research/verify_pre2004_primitive_alpha_refusal.py
 tools/research/verify_pre2004_primitive_color_name_refusal.py
 tools/research/verify_pre2004_text_color_name_refusal.py
+tools/research/verify_pre2007_text_shadow_baseline.py
 tools/research/verify_r12_text_ltype_scale_controls.py
 tools/research/verify_r14_lwpolyline_lineweight_rebind.py
 tools/research/verify_r14_render_frames_source.py
