@@ -1,0 +1,99 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1027-mline-style-preview-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_AC1027_MLINE_STYLE_PREVIEW",
+  "supportClaimEffect": "none",
+  "baseCommit": "5370ad247af56dbcdd764fbeefb9a90df284027b",
+  "sourceCommit": "f7fefa6d152e59a46869db10a749298f87e435cd",
+  "scope": "Add AC1027 to the existing bounded opt-in non-consuming MLINE style preview. Other version, frame, memory, cache, CRC, unsupported/raw, output and graph boundaries remain unchanged.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "7": "R2013 uses R2010-family bit coding/compression and separated data streams.",
+      "20.4.50": "MLINE carries its style as a hard-pointer H after the entity body and common handle data.",
+      "20.4.73": "MLINESTYLE stores element count as RC and uses inline BS linetype indices before R2018; common object owner is a soft pointer.",
+      "2.13": "Handle role and length encoding."
+    }
+  },
+  "baseline": {
+    "commit": "5370ad247af56dbcdd764fbeefb9a90df284027b",
+    "tool": "/private/tmp/libdxfrw-line-staged-integration-build/dwg2dxf/dwg2dxf",
+    "toolSha256": "6d844bee5fda4da7fb141219f077846820db5613b206a53b64880ba66531af5d",
+    "librarySha256": "0699a5137a2cb9c6c5c7399349bef029fc4c3ab790a58b36f5dfb3b94a9d3cf4",
+    "input": "/private/tmp/mline-ac1027-two-20261201/tilted.dwg",
+    "inputSha256": "b7ce1437b23a1393d20f0667f25b2caa6f92d81619ad25d5f7007a9a202e5799",
+    "command": "dwg2dxf INPUT -y -v2010 --allow-partial-dwg-read --require-dwg-mline-style OUTPUT",
+    "result": "Read succeeds, then explicitly refuses with MLINE style unavailable for entity 47 and style 34. Existing sentinel destination is unchanged."
+  },
+  "producer": {
+    "sourceRecipe": "tests/run_dwg_tilted_mline_control.py author() derives a locally authored tilted 2-element MLINE and MLINESTYLE graph from tests/fixtures/dxf/ac1015_helix_freecad_control.dxf.",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "authoredDxfSha256": "70df3e164b518165eec1f65a191093d945f1d02270fb0503bae599160b6e0130",
+    "converter": "ODA File Converter 27.1.0.0 macOS arm64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "command": "ODAFileConverter INPUT_DIR OUTPUT_DIR ACAD2013 DWG 0 1 *.dxf",
+    "preservedSource": "/private/tmp/mline-ac1027-repro-20261201/out/tilted.dwg",
+    "preservedSourceSha256": "3f975595c3f0b03609e43eaf33c391b17ab641d467117aacf7df08c9ad4517ce",
+    "hashPolicy": "Generated DWG bytes may vary with producer metadata. Tests generate fresh scratch inputs and assert semantic/physical profile rather than a frozen drawing hash; no producer DWG is redistributed."
+  },
+  "independentProducerEvidence": {
+    "decoder": "GNU LibreDWG 0.14 dwgread",
+    "decoderSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "values": "The selected ODA AC1027 source has modelspace MLINE 0x42 referencing MLINESTYLE 0x41 with hard-pointer role 5, style parent 0x44 and two offsets +0.5/-0.5, three tilted vertices and their direction, miter, segment/fill parameters; following LINE 0x43 and dictionary/model membership are independently decoded.",
+    "physical": "A separate bit/CRC walk checks selected MLINE and MLINESTYLE frames, CRC16, role-5 layer/style references and role-4 style owner. It rejects independently CRC-resealed wrong-role, wrong-target and wrong-owner mutations and an unrepaired style CRC in extracted decoded bytes. The selected OBJECTS section is decompressed by libdxfrw; these are not independently decompressed source bytes or whole-DWG producer mutants.",
+    "secondWitness": "Separately authored ezdxf tilted AC1027 DWG b7ce1437... is independently decompressed by pinned dwg-verifier; separate CRC walk finds MLINESTYLE frame at logical 4033, body 84 bytes, CRC 0x3b70; MLINE frame at 2867, body 190 bytes, CRC 0x1671. LibreDWG decodes style H role 5 target 0x22 and complete three-vertex geometry. It is baseline corroboration, not the regression fixture."
+  },
+  "validation": {
+    "platform": "AppleClang 21 macOS arm64, Ninja",
+    "generated": "PASS 3/3 normal, 4.89 s: libdxfrw_dwg_mline_style_handle_wire, libdxfrw_dwg_mline_style_preview, dwg2dxf_mline_style_preview_cli. AC1027 valid/null/mismatched/wrong-kind/raw-only, typed and raw publication, named block scope, count 5/6/17/255, 513 cached references, unsupported AC1032, callback exception and corrected retry.",
+    "crc": "Generated whole-file AC1027 style-frame CRC mutation preserves enclosing page checksums; no preview, followed by corrected same-reader success. The independent producer test injects a separate CRC mutation into decoded OBJECTS, not the compressed producer file.",
+    "sanitizer": "PASS 3/3, 17.38 s, -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer and matching linker flags. ASan-built optional callback test also passed on the retained AC1027 ODA witness in both extrusion modes.",
+    "producerControl": "PASS 1/1 optional libdxfrw_dwg_tilted_mline_oda, 4.56 s; exercises AC1018/21/24/27 2-element witnesses and existing AC1024 five/255 controls; producer converter required outside-sandbox macOS GUI service access.",
+    "cli": "On valid AC1027 generated and independent producer sources, --require-dwg-mline-style proceeds past the preview refusal but conversion remains refused by existing AC1027 source-reference/HEADER gates; sentinel destinations are unchanged. Missing, raw-only and bad-CRC cases also refuse and preserve the destination. No ODA output qualification.",
+    "inventory": "Default CTest inventory 1434 and source-release inventory 1580 unchanged."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_local_roundtrip libdxfrw_mline_preview_cache_allocation_tests dwg2dxf -j 4",
+    "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_mline_style_handle_wire)$' --output-on-failure",
+    "odaConfigure": "Add -DLIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL=ON -DLIBDXFRW_TILTED_MLINE_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_TILTED_MLINE_DWGREAD=/opt/homebrew/bin/dwgread; build libdxfrw_dwg_tilted_mline_callback_tests and libdxfrw_dwg_tilted_mline_objects_probe.",
+    "odaTest": "ctest --test-dir BUILD -R '^libdxfrw_dwg_tilted_mline_oda$' --output-on-failure -V",
+    "sanitizer": "For a separate build use Debug, CMAKE_CXX_FLAGS_DEBUG=\"-O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"."
+  },
+  "sourceHashes": {
+    "src/drw_interface.h": "f238b8f806f7492f31eae5bb7389381be9565cba4264522376fb19ed96dd32be",
+    "src/intern/dwgreader.cpp": "1abaee21a900546dec3a436d7a9587984256965a6d89db4cd37e08829743e22e",
+    "tests/CMakeLists.txt": "a1ba33db7d4a69acd26039c25097ca4d43c2ba60966a2f2a62bd3857d8adc9e7",
+    "tests/dwg_local_roundtrip_tests.cpp": "aaecdbcc2f5d04f085bd15db85eac755a0608ffc511fefed3d55205e0f721c8a",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "08cad33c2f06a2c59cb5ae669b4cbe4d540c4ad59b166f0af727715825c857e8",
+    "tests/run_dwg_tilted_mline_control.py": "18e3598f8c777f968e0f0727b10dda87cce53d0c6956ff1cc50b97a3b83756cd",
+    "tests/run_mline_style_preview_cli.cmake": "f2dcf844900fd93003967032a59d8fdd8c3043a66f3b869b9300d99f5c409bd7"
+  },
+  "limits": [
+    "The independent AC1027 producer witness is one authored tilted 2-element profile. Larger generated count checks do not prove all AC1027 producers, styles, native rendering or editing.",
+    "No output or HEADER suffix gate is weakened; 739-byte ODA post-sentinel data remains unclassified.",
+    "Prior 4 KiB style-frame and 32 MiB accounted-snapshot limits remain at this source commit. A separately scoped larger-frame change must be merged and verified independently.",
+    "Changed src/intern/dwgreader.cpp and src/drw_interface.h require merged-candidate LINE/CLAYER/MLINE revalidation and qualified implementation digest refresh; historical source receipts remain historical."
+  ],
+  "integration": {
+    "baseCommit": "c12f27d1f",
+    "testedIsolatedMergeCommit": "faa5b345a39639a024facb96df8f44871a557acb",
+    "normal": "PASS 12/12 combined LINE, CLAYER, MLINE and MINSERT controls on integrated candidate.",
+    "sanitizer": "PASS 10/10 combined LINE, CLAYER and MLINE controls on integrated candidate.",
+    "producer": "PASS 1/1 regenerated ODA producer driver including AC1027 tilted source, AC1024 255-element and named-color 13,989-byte profiles.",
+    "readback": "Fresh generated one- and 17-LINE ASCII/Binary source/owner/geometry checks pass LibreDWG and ezdxf with zero audit errors/fixes.",
+    "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
+    "sourceHashesNote": "The original sourceHashes identify the isolated 4 KiB source; integratedSourceHashes record the merged 16 KiB candidate. Git history identifies the integration commit."
+  },
+  "integratedSourceHashes": {
+    "src/drw_interface.h": "27819049b1c9f582d005be583cd56aef701b973a32043f817cab70a1d1f2b86a",
+    "src/intern/dwgreader.cpp": "7fc3e7646fb822012dd24fa514fe8db88fd5c1c9eefa6fd6eaab0717a3be18fc",
+    "tests/CMakeLists.txt": "a1ba33db7d4a69acd26039c25097ca4d43c2ba60966a2f2a62bd3857d8adc9e7",
+    "tests/dwg_local_roundtrip_tests.cpp": "f9b70fbe3122edeb9bcb768cc4a95d0d2840810f4401dd5877d4a32a0feb2614",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "692b0b79ed6f5e5ec46c29d46ba9e4c72f01ea9afb5e67b900f9479561dfab49",
+    "tests/run_dwg_tilted_mline_control.py": "648c420c61f768aa09bba02d340d5fc563a13d93a537520b6b72e3e472094b16",
+    "tests/run_mline_style_preview_cli.cmake": "5278b0992920c39869cb383d26334aa744396852292210ba117b38c396dfee83"
+  }
+}

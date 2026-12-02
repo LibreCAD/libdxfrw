@@ -58,5 +58,12 @@
     "readback": "Fresh generated one- and 17-LINE ASCII/Binary source/owner/geometry checks pass LibreDWG and ezdxf with zero audit errors/fixes.",
     "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
     "sourceHashesNote": "The isolated source hashes match the integrated implementation; Git history identifies the integration commit."
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "c12f27d1f",
+      "evidence": "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional AC1027/AC1024 producer checks and independent generated ASCII/Binary readback pass after AC1027 integration. Original source hashes remain historical."
+    }
+  ]
 }

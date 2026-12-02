@@ -147,4 +147,32 @@ foreach(_wire 1 4)
         message(FATAL_ERROR "Invalid AC1021 style did not refuse atomically: ${_stdout}\n${_stderr}")
     endif()
 endforeach()
+# AC1027 preview retains explicit fail-closed conversion behavior.
+file(WRITE "${_output}" "PRESERVE_DESTINATION")
+execute_process(COMMAND "${CLI}" "${WORK}/27-0.dwg" -y -v2013
+    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+    RESULT_VARIABLE _good27 OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+file(READ "${_output}" _data)
+if("${_good27}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
+   OR NOT "${_stderr}" MATCHES "AC1027 DWG source references are not fully qualified"
+   OR "${_stderr}" MATCHES "DWG MLINE style unavailable")
+    message(FATAL_ERROR "AC1027 source gate or preview outcome changed: ${_stdout}\n${_stderr}")
+endif()
+foreach(_wire 1 4 bad-crc)
+    file(WRITE "${_output}" "PRESERVE_DESTINATION")
+    execute_process(COMMAND "${CLI}" "${WORK}/27-${_wire}.dwg" -y -v2013
+        --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+        RESULT_VARIABLE _bad27 OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+    file(READ "${_output}" _data)
+    if("${_bad27}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION")
+        message(FATAL_ERROR "Invalid AC1027 style did not refuse atomically: ${_stdout}\n${_stderr}")
+    endif()
+    if(_wire STREQUAL "4" AND NOT "${_stderr}" MATCHES "DWG MLINE style unavailable")
+        message(FATAL_ERROR "Missing AC1027 style did not report unavailable: ${_stderr}")
+    elseif(_wire STREQUAL "1" AND NOT "${_stderr}" MATCHES "MLINE styles cannot be guaranteed")
+        message(FATAL_ERROR "Raw-only AC1027 MLINE did not refuse: ${_stderr}")
+    elseif(_wire STREQUAL "bad-crc" AND NOT "${_stdout}" MATCHES "Error reading file")
+        message(FATAL_ERROR "Damaged AC1027 style did not fail the read: ${_stdout}")
+    endif()
+endforeach()
 file(REMOVE_RECURSE "${WORK}")

@@ -12537,7 +12537,8 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     (void)miss();
     return {};
   };
-  if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024)
+  if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024
+          && version != DRW::AC1027)
       || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
       || expectedElements == 0u)
     return unavailable();

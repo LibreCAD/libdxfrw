@@ -12,7 +12,7 @@ import struct
 import sys
 
 sys.dont_write_bytecode = True
-from run_dwg_large_ltype_control import Bits, frame
+from run_dwg_large_ltype_control import Bits, crc16, frame
 
 
 def author(source, destination):
@@ -133,6 +133,55 @@ def verify(path, expected_version):
             raise ValueError('MLINE vertex, direction, miter or parameters mismatch')
     print(f'{expected_version}: role-5 MLINESTYLE edge, source graph, tilted vertices and all parameters verified')
 
+
+
+def verify_ac1027_frames(observed, objects):
+    # Frame CRC and handle walk are independent; OBJECTS decompression comes
+    # from libdxfrw. Handles apply only to this locally authored ODA profile.
+    rows=json.loads(observed.read_text(encoding='utf-8'))['OBJECTS']
+    def row(handle, kind, expected):
+        found=[x for x in rows if x.get(kind)==expected
+               and isinstance(x.get('handle'),list) and x['handle'][-1]==handle]
+        if len(found)!=1: raise ValueError('missing or duplicate selected AC1027 frame')
+        return found[0]
+    data=objects.read_bytes()
+    line_row=row(0x42,'entity','MLINE')
+    style_row=row(0x41,'object','MLINESTYLE')
+    def check(raw):
+        line=frame(raw,line_row,47)
+        style=frame(raw,style_row,73)
+        line_bits=Bits(line['body']); line_bits.pos=line['handleStart']
+        layer,style_ref=line_bits.handle(),line_bits.handle()
+        if ((layer['role'],layer['width'],layer['value'])!=(5,1,0x21)
+                or (style_ref['role'],style_ref['width'],style_ref['value'])!=(5,1,0x41)
+                or set(line_bits.bits[line_bits.pos:])-{'0'}):
+            raise ValueError('AC1027 physical MLINE layer/style references differ')
+        style_bits=Bits(style['body']); style_bits.pos=style['handleStart']
+        owner=style_bits.handle()
+        if ((owner['role'],owner['width'],owner['value'])!=(4,1,0x44)
+                or set(style_bits.bits[style_bits.pos:])-{'0'}):
+            raise ValueError('AC1027 physical MLINESTYLE owner differs')
+        return line,style,style_ref,owner
+    line,style,style_ref,owner=check(data)
+    # Mutate only the extracted test buffer. Reseal the independently computed
+    # frame CRC for role/target mutations so the role checks, not just CRC,
+    # must reject them; an unrepaired stored CRC is tested separately.
+    for selected, bit in ((line,style_ref['start']+3),
+                          (line,style_ref['end']-1),
+                          (style,owner['start']+3)):
+        bad=bytearray(data)
+        absolute=selected['bodyStart']*8+bit
+        bad[absolute//8]^=1 << (7-absolute%8)
+        crc=crc16(bad[selected['offset']:selected['crcOffset']])
+        bad[selected['crcOffset']:selected['crcOffset']+2]=crc.to_bytes(2,'little')
+        try: check(bad)
+        except ValueError: pass
+        else: raise ValueError('AC1027 resealed wrong role/target was accepted')
+    bad=bytearray(data);bad[style['crcOffset']]^=1
+    try: check(bad)
+    except ValueError: pass
+    else: raise ValueError('AC1027 corrupted style CRC was accepted')
+    print('AC1027: independent MLINE/MLINESTYLE frame CRC and physical H roles verified; libdxfrw decompression')
 
 
 def author_five(source, destination):
@@ -316,14 +365,18 @@ def main():
         source.mkdir()
         dxf = source / 'tilted.dxf'
         author(args.source, dxf)
-        for version, target in (('AC1018','ACAD2004'), ('AC1021','ACAD2007'), ('AC1024','ACAD2010')):
+        for version, target in (('AC1018','ACAD2004'), ('AC1021','ACAD2007'), ('AC1024','ACAD2010'), ('AC1027','ACAD2013')):
             output = root / version
             output.mkdir()
             checked([args.oda, str(source), str(output), target, 'DWG', '0', '1', '*.dxf'])
             dwg, observed = output / 'tilted.dwg', output / 'tilted.json'
             checked([args.dwgread, '-O', 'JSON', '-o', str(observed), str(dwg)])
             verify(observed, version)
-            print(checked([args.probe, str(dwg), version]).strip())
+            probe=[args.probe,str(dwg),version]
+            objects=output/'objects.bin'
+            if version=='AC1027': probe.extend(['--objects',str(objects)])
+            print(checked(probe).strip())
+            if version=='AC1027': verify_ac1027_frames(observed,objects)
             for name, artifact in (('source-dxf', dxf), ('oda-dwg', dwg), ('libredwg-json', observed)):
                 print(f'{version} {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
         five_source=root/'five-source';five_source.mkdir()

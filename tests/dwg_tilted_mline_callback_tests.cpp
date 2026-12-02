@@ -2,6 +2,8 @@
 // Optional ODA-produced tilted-plane MLINE callback control.
 #include "libdwgr.h"
 #include "intern/dwgreader21.h"
+#include "intern/dwgreader27.h"
+#include "intern/dwgobjectframe.h"
 #include "lc3_compat_check.cpp"
 #include <cmath>
 #include <cstdint>
@@ -12,7 +14,45 @@
 #include <string>
 #include <vector>
 
+// Fault injection modifies only the reader's decompressed test buffer. The
+// original ODA source remains untouched and is reopened for corrected retry.
+class DwgReadObservationTestAccess {
+public:
+    static bool flipStyleCrc(dwgRW& facade) {
+        auto* reader=dynamic_cast<dwgReader18*>(facade.reader.get());
+        if (!reader || !reader->objData) return false;
+        const auto first=reader->ObjectMap.find(0x41u);
+        const auto deferred=reader->objObjectMap.find(0x41u);
+        if ((first==reader->ObjectMap.end())==(deferred==reader->objObjectMap.end())) return false;
+        const auto& object=first!=reader->ObjectMap.end() ? first->second : deferred->second;
+        const auto section=reader->sections.find(secEnum::OBJECTS);
+        if (section==reader->sections.end() || section->second.size>reader->uncompSize) return false;
+        dwgBuffer bytes(reader->objData.get(),section->second.size,&reader->decoder);
+        DwgObjectFrame frame;
+        if (!frame.readAt(bytes,DRW::AC1027,object.loc) || bytes.getPosition()<2u) return false;
+        reader->objData[bytes.getPosition()-2u]^=1u;
+        return true;
+    }
+};
+
 namespace {
+class R2013Objects final : public dwgReader27 {
+public:
+    R2013Objects(std::vector<std::uint8_t>& bytes, dwgRW* owner)
+        : dwgReader27(std::make_unique<dwgBuffer>(bytes.data(),bytes.size()),owner) {
+        version=DRW::AC1027; decoder.setVersion(version,false);
+    }
+    bool decode(std::vector<std::uint8_t>& out) {
+        if (!readMetaData() || !readFileHeader()) return false;
+        const auto section=sections.find(secEnum::OBJECTS);
+        if (section==sections.end() || section->second.size==0u
+            || section->second.size>64u*1024u*1024u) return false;
+        std::unique_ptr<std::uint8_t[]> data; std::uint64_t size=0;
+        if (!parseDataPage(section->second,data,size) || !data || size<section->second.size) return false;
+        out.assign(data.get(),data.get()+section->second.size);
+        return true;
+    }
+};
 bool near(double a, double b) { return std::fabs(a - b) <= 1e-10; }
 bool same(const DRW_Coord& actual, double x, double y, double z) {
     return near(actual.x, x) && near(actual.y, y) && near(actual.z, z);
@@ -58,7 +98,7 @@ public:
     void addDwgFramePublication(const DRW_DwgFramePublication& value) override { if (value.m_handle==0x41u) ++styleFrames; }
     bool complete() const { return mlines==1u && styles==1u && rawStyles==1u && styleFrames==1u; }
 };
-class Sink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
+class Sink : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
 public:
     explicit Sink(std::size_t lineCount=2u, bool namedColors=false)
         : lineCount(lineCount), namedColors(namedColors) {}
@@ -150,20 +190,38 @@ public:
             && previews == (previewEnabled ? 1u : 0u) && rawStyles == 1u && styleFrames == 1u; }
     bool empty() const { return mlines == 0u && styles == 0u && lines == 0u; }
 };
+class CorruptedSink final : public Sink {
+public:
+    explicit CorruptedSink(dwgRW& reader) : reader(reader) {}
+    bool wantsDwgMLineStylePreview() const noexcept override {
+        if (!attempted) { attempted=true; injected=DwgReadObservationTestAccess::flipStyleCrc(reader); }
+        return true;
+    }
+    void previewDwgMLineStyle(std::uint32_t entity, std::uint32_t style,
+                              const DRW_MLineStyle* value) override {
+        ++previews;
+        unavailable=entity==0x42u && style==0x41u && value==nullptr;
+    }
+    dwgRW& reader;
+    mutable bool attempted{false},injected{false};
+    bool unavailable{false};
+};
 }
 int main(int argc, char** argv) {
-    if (argc != 3 && argc != 4) return 2;
+    if (argc != 3 && argc != 4 && argc != 5) return 2;
     const bool five=argc==4 && std::string(argv[3])=="five";
     const bool named=argc==4 && std::string(argv[3])=="named";
     const bool maximum=argc==4 && (std::string(argv[3])=="max" || named);
-    if (argc==4 && !five && !maximum) return 2;
+    const bool dumpObjects=argc==5 && std::string(argv[3])=="--objects";
+    if ((argc==4 && !five && !maximum) || (argc==5 && !dumpObjects)) return 2;
     const std::string expected = argv[2];
     if ((five || maximum) && expected!="AC1024") return 2;
     const std::size_t lineCount=maximum ? 255u : five ? 5u : 2u;
     const DRW::Version version = expected == "AC1018" ? DRW::AC1018
         : expected == "AC1021" ? DRW::AC1021
-        : expected == "AC1024" ? DRW::AC1024 : DRW::UNKNOWNV;
-    if (version == DRW::UNKNOWNV) return 2;
+        : expected == "AC1024" ? DRW::AC1024
+        : expected == "AC1027" ? DRW::AC1027 : DRW::UNKNOWNV;
+    if (version == DRW::UNKNOWNV || (dumpObjects && version!=DRW::AC1027)) return 2;
     std::ifstream input(argv[1],std::ios::binary);
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
     if (bytes.size() < 6u || std::string(bytes.begin(), bytes.begin()+6) != expected) return 2;
@@ -197,6 +255,27 @@ int main(int argc, char** argv) {
         }
         if (styleOffset && styleOffset!=accepted.styleOffset) return 1;
         styleOffset=accepted.styleOffset;
+        if (version==DRW::AC1027) {
+            dwgRW sameReader(argv[1]); CorruptedSink damaged(sameReader);
+            const bool read=sameReader.read(&damaged,extrusion);
+            if (read || !damaged.injected || damaged.previews!=1u || !damaged.unavailable
+                || damaged.mlines!=1u) {
+                std::cerr << "Producer decoded-style CRC refusal mismatch\n"; return 1;
+            }
+            Sink corrected;
+            if (!sameReader.read(&corrected,extrusion) || !corrected.complete()) {
+                std::cerr << "Producer same-reader CRC retry mismatch\n"; return 1;
+            }
+        }
+    }
+    if (dumpObjects) {
+        std::vector<std::uint8_t> copy=bytes, objects;
+        dwgRW owner(argv[1]); (void)owner.getPreview();
+        R2013Objects decoder(copy,&owner);
+        if (!decoder.decode(objects)) return 1;
+        std::ofstream out(argv[4],std::ios::binary | std::ios::out);
+        out.write(reinterpret_cast<const char*>(objects.data()),static_cast<std::streamsize>(objects.size()));
+        if (!out) return 1;
     }
     if (version==DRW::AC1021) {
         std::vector<std::uint8_t> fileBytes=bytes, objects;

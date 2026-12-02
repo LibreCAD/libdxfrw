@@ -1237,7 +1237,7 @@ public:
  * snapshots; exceeding it yields an unavailable preview. Existing cached
  * hits remain available. Accounting is conservative and is not an absolute
  * limit on heap or process memory.
- * The supported source versions are AC1018, AC1021 and AC1024. */
+ * The supported source versions are AC1018, AC1021, AC1024 and AC1027. */
 class DRW_DwgMLineStylePreviewHandler {
 public:
   virtual ~DRW_DwgMLineStylePreviewHandler() = default;
