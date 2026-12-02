@@ -11996,6 +11996,11 @@ bool dxfRW::writeLine(DRW_Line *ent) {
     // LINE color name, including one without an explicit truecolor value.
     if (version < DRW::AC1018 && !ent->colorName.empty())
         return rejectDxfWriteWithReason("LINE", "color name is not preserved by this DXF writer");
+    std::uint32_t lineTransparency = 0;
+    if (version < DRW::AC1018
+        && DRW_Transparency::toDxfGroup440(ent->transparency, lineTransparency)
+        && (lineTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason("LINE", "explicit transparency is not retained for this DXF target");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))
@@ -12139,6 +12144,11 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
         return rejectDxfWriteWithReason("CIRCLE", "linetype scale or visibility is not preserved by this DXF writer");
     if (version < DRW::AC1018 && !ent->colorName.empty())
         return rejectDxfWriteWithReason("CIRCLE", "color name is not preserved by this DXF writer");
+    std::uint32_t circleTransparency = 0;
+    if (version < DRW::AC1018
+        && DRW_Transparency::toDxfGroup440(ent->transparency, circleTransparency)
+        && (circleTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason("CIRCLE", "explicit transparency is not retained for this DXF target");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))
@@ -12178,6 +12188,11 @@ bool dxfRW::writeArc(DRW_Arc *ent) {
         return rejectDxfWriteWithReason("ARC", "truecolor is not preserved by this DXF writer");
     if (version < DRW::AC1018 && !ent->colorName.empty())
         return rejectDxfWriteWithReason("ARC", "color name is not preserved by this DXF writer");
+    std::uint32_t arcTransparency = 0;
+    if (version < DRW::AC1018
+        && DRW_Transparency::toDxfGroup440(ent->transparency, arcTransparency)
+        && (arcTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason("ARC", "explicit transparency is not retained for this DXF target");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))

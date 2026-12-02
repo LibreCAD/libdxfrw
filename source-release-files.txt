@@ -1480,8 +1480,10 @@ tools/research/inventory_lc3_two_revision_provider.py
 tools/research/inventory_librecad_filter_r61.py
 tools/research/inventory_p4d_aerial_layout_owners.py
 tools/research/inventory_p5d_ac1024_inline_tablecontent.py
+tools/research/inventory_p5d_ac1024_inline_tablecontent_alpha_rebind.py
 tools/research/inventory_p5d_ac1024_inline_tablecontent_combined_rebind.py
 tools/research/inventory_p5d_ac1024_inline_tablecontent_line_color_rebind.py
+tools/research/inventory_p8d6_helix_alpha_rebind.py
 tools/research/inventory_p8d6_helix_combined_rebind.py
 tools/research/inventory_p8d6_helix_line_color_rebind.py
 tools/research/inventory_p8d6_helix_owners.py
@@ -1566,6 +1568,9 @@ tools/research/pr106_architectural_peer_compare.py
 tools/research/pr106_make_layer_capture_inputs.py
 tools/research/pre2004_line_color_name_refusal_probe.cpp
 tools/research/pre2004_line_color_name_subtype_probe.cpp
+tools/research/pre2004_primitive_alpha_policy_differential.cpp
+tools/research/pre2004_primitive_alpha_refusal_probe.cpp
+tools/research/pre2004_primitive_alpha_subtype_differential.cpp
 tools/research/pre2004_primitive_color_name_refusal_probe.cpp
 tools/research/pre2004_primitive_color_name_subtype_probe.cpp
 tools/research/probe_ac1024_layerstates_eed.cpp
@@ -1603,6 +1608,7 @@ tools/research/verify_combined_guards_cad093_binding.py
 tools/research/verify_cover_dictionary_edges.py
 tools/research/verify_cover_tablestyle_raw_spans.py
 tools/research/verify_dwg_eed_layer_writer.py
+tools/research/verify_ellipse_alpha.py
 tools/research/verify_ellipse_combined.py
 tools/research/verify_freecad_nested_3dface_oracle.py
 tools/research/verify_iso_graph_source.py
@@ -1622,6 +1628,7 @@ tools/research/verify_oda_legacy_dictionary_ownership.py
 tools/research/verify_oda_legacy_layer_graph.py
 tools/research/verify_oda_legacy_xrecord_lengths.py
 tools/research/verify_pre2004_line_color_name_refusal.py
+tools/research/verify_pre2004_primitive_alpha_refusal.py
 tools/research/verify_pre2004_primitive_color_name_refusal.py
 tools/research/verify_r12_text_ltype_scale_controls.py
 tools/research/verify_r14_render_frames_source.py

@@ -702,6 +702,7 @@
         "acceptance": "Conservatively refuse nonempty LINE color names for target versions before AC1018 before emitting a record. Cover actual LINE, POINT-base routing and caller-derived LINE plus public-tag mismatch; ensure unrelated RAY/XLINE/3DLINE/ELLIPSE/TRACE/TEXT/WIPEOUT subtype routes are not reclassified. Exercise both Compatible and strict adapter output and Compatible/RequireLossless text policy where applicable for AC1009/AC1014/AC1015 ASCII/Binary; preserve caller state and prior destination on refusal, and prove immediate corrected same-writer and same-adapter retry. Verify empty-name default remains writable and AC1018 independently retains exact group-430 value, ACI and XYZ endpoints in both encodings. Bind current source/test hashes, source-bound inventories and historical baselines; do not claim native rendering or general older-DXF impossibility.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-prior-primitives-text-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-primitive-line-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -743,6 +744,7 @@
         "acceptance": "Before emitting the final selected ordinary POINT, CIRCLE or ARC, conservatively refuse a nonempty colorName for AC1009/AC1014/AC1015. Respect each existing specialized subtype route, public tag and already-established truecolor/visibility guards; do not classify unrelated POINT/CIRCLE/ARC descendants as these carriers. Cover direct, base-pointer and permitted caller-derived routes and applicable tag mismatches, plus generated input adapters under compatible/strict adapter options and both Compatible/RequireLossless text policies, ASCII and Binary. For each selected carrier/version prove refusal preserves the previous destination and the exercised caller state with unchanged color/geometry and immediate corrected same-writer and same-adapter retry. Verify default empty name is accepted and AC1018 exact group 430, ACI and geometry survive independent peer readback; verify physical HEADER version separately from any reader normalization. Include a registered routine regression and differential subtype controls. Bind changed source/tests and revalidate or reopen current-source receipts; retain prior evidence and all native, source-provenance and other-entity gates.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-prior-primitives-text-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-primitive-line-combined-rebind-2026-12-02.json",
           "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json"
@@ -909,6 +911,7 @@
         "acceptance": "After existing specialized TEXT subtype routing and entity preflight, conservatively refuse ordinary AC1009 TEXT when the modeled linetype scale is nondefault, before record emission. Preserve the existing invisible-TEXT refusal and do not reclassify ATTRIB, ATTDEF, MTEXT, RTEXT, arc-aligned TEXT or unrelated entities. Cover ordinary TEXT via direct and existing LINE/POINT base routes and caller-derived ordinary TEXT through writeText; preserve existing rejection of further-derived TEXT via LINE/POINT, mismatched public tags, and exact ATTRIB/ATTDEF/MTEXT/RTEXT/arc-aligned routing or rejection before the ordinary guard. Exercise AC1009 ASCII and Binary direct writer and dx_iface compatible/strict output and text policies as applicable; verify exact caller state, prior destination preservation and immediate corrected same-writer and same-adapter retries. Independently inspect physical HEADER and TEXT tags and peer readback for R12 default-scale success and AC1014/AC1015 nondefault-scale preservation, preserving text, insertion and height. Register a meaningful focused regression in the normal CTest target. Revalidate every source-bound inventory and consumer receipt affected by the implementation or reopen it explicitly; preserve existing acceptance and qualifier digests. This is a bounded writer policy for the observed omission, not a claim that all R12 encodings lack a representation or a native-rendering qualification.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-prior-primitives-text-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-r12-text-linetype-scale-refusal-2026-12-02.json",
           "docs/research/p0-c04-r12-text-linetype-scale-baseline-2026-12-02.json"
@@ -944,14 +947,15 @@
         "readiness": "ready",
         "dependsOn": "Generated direct-writer baseline covers LINE/CIRCLE/ARC, explicit alpha 0/128/255 and legacy -1, ByLayer/ByBlock, AC1009/AC1014/AC1015/AC1018, both encodings and text policies. Physical HEADER and group 440 and independent typed geometry are checked. Baseline supplies generated evidence, not a producer witness.",
         "acceptance": "For the existing final ordinary LINE, CIRCLE and ARC writer routes, conservatively refuse explicit alpha, as recognized by the existing DRW_Transparency conversion helper, on AC1009/AC1014/AC1015 before record emission. Preserve established routing, truecolor/color-name/visibility and other diagnostic priorities, including combined-loss cases. Keep ByLayer, ByBlock, malformed values and all other entity policies unchanged. Exercise both helper-recognized DWG-style and DXF-style explicit alpha 0/128/255 and legacy -1, reserved-bit and unknown-type values, normal and caller-derived routes including existing POINT/CIRCLE subtype forwarding and mismatches, both ASCII/Binary and Compatible/RequireLossless text policies; exercise generated compatible/strict adapter output. Prove failed output preserves the prior destination and exercised input state, immediate same-writer/same-adapter corrected retry, legacy default and ByBlock behavior, AC1018 physical group 440 and independent typed geometry/angle readback. Add a focused routine CTest regression and differential unaffected subtype controls. Bind the final source/test manifests and rerun or reopen all current-source-bound evidence. Keep native, source-proven appearance (C3.1.s05), other carriers, rendering and C0.4 parent exits open.",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/p0-c04-three-primitive-alpha-refusal-controls-2026-12-02.json",
           "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary LINE/CIRCLE/ARC carriers and explicit alpha only; no all-entity or inherited-rendering claim. CIRCLE is part of the split operation; LINE/ARC are sibling carriers within C0.4, not evidence that the original operation parent is complete.",
         "supersededBy": [],
-        "readinessReason": "Selected generated direct loss and modern group 440 retention are independently observed; focused implementation can begin."
+        "readinessReason": "Selected explicit-alpha refusals, permanent diagnostic, unchanged-policy/subtype differentials and independent readbacks passed; other profiles/native remain open."
       },
       {
         "id": "C0.4.s05.remaining.remaining",
@@ -1927,6 +1931,7 @@
         "acceptance": "For the selected ODA AC1024 LINE source, bind physical in-envelope HEADER CLAYER role/target and valid CRC to the reader-issued same-read LAYER publication and LAYER_CONTROL membership. Verify an independently decompressed and decoded producer source, checksum-resealed wrong-role and target and bad-CRC negatives, no forged or stale ticket, state preservation and corrected same-reader retry. Rerun affected generated LINE staged and MLINE controls and rebind each changed exact-source review. Keep the unclassified post-sentinel suffix and all strict/partial output gates unchanged; a second MINSERT source is a physical control only.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -1944,7 +1949,7 @@
         "completionCommit": null,
         "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s05.remaining",
@@ -2864,6 +2869,7 @@
         "acceptance": "Pin exact source and generated test blobs; trace the generated AC1024 inline TABLECONTENT reader, publication and DXF output owners, compare the field/state boundaries and writer gates, and rerun the named generated field-order/reference-role control. Distinguish source inspection from actual whole-file, producer and consumer output, identify any incompatible writer preconditions, and retain the parent native [3,2] attribute, graph and output gates.",
         "status": "complete",
         "evidence": [
+          "docs/research/p5d-two-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p5d-two-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -2873,7 +2879,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "P5-D.1.s01.remaining",
@@ -2903,6 +2909,7 @@
         "acceptance": "Use the existing object writer on a generated AC1024 standalone one-cell value with distinct nonempty UTF-8 name and description. Independently inspect ASCII and Binary object tag streams, require a unique AcDbLinkedData group 1 name and group 300 description with exact decoded values and ordering, and use same-library typed readback as an additional control. Verify malformed string refusal, destination and caller-state preservation and corrected same-writer retry; rerun existing allocation rollback/retry controls. Record source/test hashes, tool versions, generated output identities and exact commands. This does not admit a linked TABLE graph, physical DWG source or native [3,2] profile.",
         "status": "complete",
         "evidence": [
+          "docs/research/p5d-two-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p5d-two-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -2912,7 +2919,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "P5-D.1.s01.remaining.remaining",
@@ -4491,6 +4498,7 @@
         "acceptance": "Verify real-source physical full-width role and unique membership for the selected MATERIAL/APPID source graph, including ACAD 0x12 and Global MATERIAL 0x98 target/owner/source binding. Add focused graph mutations, refusal, destination preservation and corrected retry, with staged ASCII and Binary checks. Record whether downstream gates prevent complete CLI conversion, and distinguish source mutations from independent producer evidence. No inventory alone earns completion; full LINE/LAYER, remaining versions, independent/native output and original parent gates remain open. Prefer bounded dynamic same-import physical APPID_CONTROL and NOD membership proof over sample-specific list admission: require non-null unique full-width role-checked references, immutable typed and source-name bindings, and same-import ownership with independently documented limits. Test both source graphs and mixed-source/profile controls; do not infer other targets or whole-drawing closure.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -4501,7 +4509,7 @@
         "completionCommit": null,
         "scopePolicy": "Selected AC1024 real-source MATERIAL/APPID dependency prerequisite only; all other edges and parent output/native gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining",
@@ -4529,6 +4537,7 @@
         "status": "complete",
         "readiness": "ready",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -4541,7 +4550,7 @@
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, unknown producer provenance; seven LAYER_CONTROL members and seven LAYER-to-Global MATERIAL edges independently observed with LibreDWG 0.14. Compare prior mechanical_example-imperial.dwg SHA-256 854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858, six layers. Read ODA v5.4.1 LAYER_CONTROL, LAYER, handles and section framing before any DWG reader change.",
         "acceptance": "For the selected real AC1024 source, independently bit-walk the LAYER_CONTROL and all seven LAYER source frames after explicitly identified decompression, verifying full-width roles, owners, member uniqueness, pointer spans and MATERIAL target 0x98; compare independent peer identities and preserve unknown producer provenance. Generalize the existing six-layer source check only to a bounded nonempty count with exact same-import frame/publication and immutable typed/name evidence, unique names and one-to-one source-control membership. Verify each selected 16-bit one-byte hard-pointer material span and unchanged typed value, with owner, wrong-role, target, missing, duplicate, wide-alias and retry controls. Exercise staged ASCII/Binary output, unique emitted LAYER and MATERIAL providers and source-to-output reference remapping, destination preservation and corrected same-adapter retry; rerun existing six-layer controls. Run real CLI conversion to determine and record any later refusal, without bypassing it. Preserve independent/native output, other widths, semantic fields, versions, graph and all original parent gates. Do not credit a source inventory alone.",
         "scopePolicy": "Selected AC1024 real-source LAYER_CONTROL/LAYER-to-MATERIAL and staged provider prerequisite; retain all other profiles and original parent gates.",
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining",
@@ -5258,6 +5267,7 @@
         "acceptance": "Run the generated-graphic closed bulge test on both pinned bundled and current installed shared codec providers: reverse and reflection, closure toggle, AC1021 save and same-filter reopen. Independently reopen both resulting DXF outputs with a pinned ezdxf peer and compare selected geometry, bulge and audit results. Pin codec/consumer source, binaries, provider, platform, output hashes and commands; preserve old callbacks, static, broader input, release integration and all native/profile parent gates. No general native file-input or cross-platform claim.",
         "status": "complete",
         "evidence": [
+          "docs/research/p8-alpha-current-provider-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p8-combined-guards-current-provider-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -5556,6 +5566,7 @@
         "stage": "inventory",
         "status": "complete",
         "evidence": [
+          "docs/research/p8-alpha-current-provider-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p8-combined-guards-current-provider-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6211,6 +6222,7 @@
         "readiness": "ready",
         "status": "complete",
         "evidence": [
+          "docs/research/p8d5-freecad-architectural-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-combined-text-primitive-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6316,6 +6328,7 @@
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6342,7 +6355,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6640,6 +6653,7 @@
         "stage": "inventory",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6657,7 +6671,7 @@
         "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
         "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "R1.1.s01.remaining",
@@ -6698,6 +6712,7 @@
         "stage": "source-evidence",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6714,7 +6729,7 @@
         "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "R1.1.s02.remaining",
@@ -6815,6 +6830,7 @@
         "stage": "inventory",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6831,7 +6847,7 @@
         "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
         "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
         "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "R2.1.s01.remaining",
@@ -6951,6 +6967,7 @@
         "acceptance": "Compare source owners, borrowed-span lifetimes, ASCII and Binary framing and scalar classification for both existing standalone and LibreCAD-legacy transport profiles, with exact source/test blobs and selected generated text, numeric, binary and contextual 1005 vectors. Record malformed/truncated boundaries, byte/work ceilings, cursor/output disposition, and any differences without assuming their policies coincide. Rerun dwg2dxf_raster_observer_profiles, dwg2dxf_raster_observer_profile_faults, dwg2dxf_raster_xrecord_scope_framing, dwg2dxf_native_xrecord_application_scope, dwg2dxf_native_xrecord_scope_faults, libdxfrw_dxf_staged_image_reference and libdxfrw_staged_underlay_links, and add focused independent physical-byte or peer comparisons where existing controls do not establish the selected contract. Document whether common mechanics are justified, or preserve the distinct implementations; preserve independent raster oracle, ordering/application-scoped 1005 policy, rollback/retry, all remaining extraction, native and output qualification gates.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -6964,7 +6981,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "R2.4.s01.remaining",
@@ -7024,6 +7041,7 @@
         "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
         "status": "complete",
         "evidence": [
+          "docs/research/p0-nine-slice-alpha-rebind-2026-12-02.json",
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json",
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
@@ -7037,7 +7055,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Named controls revalidated against frozen combined source; original profile, output and native limits remain."
+        "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
       },
       {
         "id": "R3.3.s01.remaining",

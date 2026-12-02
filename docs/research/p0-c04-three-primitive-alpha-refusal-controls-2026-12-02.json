@@ -1,0 +1,72 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_ALPHA_SNAPSHOT_PENDING_COMMIT_BINDING",
+  "baseCommit": "28fc06bd2",
+  "sourceSha256": "1ffa2b438aeb8661ab9c0115a2abecf4185aae1fdf2102f98fc860d3d60749a8",
+  "testSha256": "757525145aacc85cf6be3d17b70c4ce463053e2bbd99c0d0134c97fe4198d7d2",
+  "productionManifest": {
+    "fileCount": 270,
+    "sha256": "64838fd95b273ba7f09d03ca25bb100a099d5323986c49232206d9c07b4b960a",
+    "path": "/private/tmp/three-alpha-270-manifest.txt",
+    "method": "regular src,dwg2dxf,cmake files plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "sourceTestManifest": {
+    "fileCount": 791,
+    "sha256": "3c2398f2d30d80e2515f9c2f537cbbae1c7674773287d1932cfdff80ad732b11",
+    "path": "/private/tmp/three-alpha-791-manifest.txt",
+    "method": "tracked src,dwg2dxf,tests,cmake files plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "toolSha256": {
+    "tools/research/pre2004_primitive_alpha_refusal_probe.cpp": "4e2a3f899d2cdc6647140b2218e7d9952e03c470b00a2c37faefbbe371a69805",
+    "tools/research/pre2004_primitive_alpha_policy_differential.cpp": "dfae3feee39a47eb6a09f8edb240ea157f4ab961aabb3a1ac78f95f3ac107180",
+    "tools/research/pre2004_primitive_alpha_subtype_differential.cpp": "538c06106769ca586b4d2d55a337df8e209641f9794601340376a40f52472bab",
+    "tools/research/verify_pre2004_primitive_alpha_refusal.py": "939734d294e3f6c447fdd4166c88469b60490809792a208791b84d083e22f22d",
+    "tools/research/pre2004_line_color_name_refusal_probe.cpp": "3ace21ba6209f907366d121c09e9dcb3036149d5bff2ca1679abf7b9d3383bb1",
+    "tools/research/pre2004_line_color_name_subtype_probe.cpp": "4d5e3c22cfe963f88dc9c62cb5d2a70f055e056db4a6e5632d3b42d6f0f06255",
+    "tools/research/verify_pre2004_line_color_name_refusal.py": "dc44c04be642cf5202c239babd1ddf0317f8ac16b9acaaec80373c9d664d498a",
+    "tools/research/pre2004_primitive_color_name_refusal_probe.cpp": "99eeaa8a1434df206baf3dabd602f95240e03decccaa364b5c733c9ada2e279d",
+    "tools/research/pre2004_primitive_color_name_subtype_probe.cpp": "b7202a3e26f90ab0d6d377b379277f3c353279fb6283da13f78b952c7d35d8dd",
+    "tools/research/verify_pre2004_primitive_color_name_refusal.py": "4576dd55c8af4ef27971952888c8807b7ca89b43d55445f673340be130899622",
+    "tools/research/r12_text_ltype_scale_subtype_probe.cpp": "65c41a5dd0f2525702e429dc58df7bf69d54b1e05313943beacdcc291813c302",
+    "tools/research/verify_r12_text_ltype_scale_controls.py": "add7c3c0529e5c3d318ec5bb18d1e058710ccff27e009b40722c95edad3b361b",
+    "tools/research/inventory_p5d_ac1024_inline_tablecontent_alpha_rebind.py": "473d51b9449f6764b307fc9884ded1d0f89574be827dccf9536e3b6a930d3237",
+    "tools/research/inventory_p8d6_helix_alpha_rebind.py": "6967dbca4f2aeb511e8cc2172164202a61aefdde7b337d161210a6e38cde1657",
+    "tools/research/pr106_architectural_peer_compare.py": "f5be155104f03479056e65a8ec8d033842dd14aa26cd801ca230facd9980fd38",
+    "tools/research/run_tablecontent_standalone_tags.sh": "c370d1620c3bbd7938d0692ff3456b67eb4724ecc8a15316f29eb9f810c5a699",
+    "tools/research/tablecontent_standalone_tags_probe.cpp": "505212ebf820540cce9c29d8da609baffe72de11e612b5ceaad4dab28cdf62d8",
+    "tools/research/verify_tablecontent_standalone_tags.py": "190b8de081602b5910f6a1c3e4753b74a59ea0c422f4f04c67c0fa1c24078088"
+  },
+  "bindingRequirement": "Compare final clean commit archive byte-for-byte with both manifest path/hash lists and named research tool hashes before recording current-source closure.",
+  "slice": "C0.4.s05.remaining.pre2004-line-circle-arc-alpha",
+  "priorBaseline": "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json",
+  "implementation": "Conservatively refuse helper-recognized explicit alpha before AC1018 at final ordinary LINE/CIRCLE/ARC routes, after prior truecolor, color-name, and applicable R12 scale guards; keep other subtype and inherited/malformed paths.",
+  "controls": {
+    "routine": "Registered diagnostic CTest PASS 1/1: DXF-style and DWG-style alpha 0/128/255 and -1, three older versions and AC1018, both encodings; unchanged selected geometry/common fields, destination sentinel, corrected same-writer retry, and previous color-name/truecolor and R12 scale diagnostic priority. Final test object linked to pre-change library fails expected assertion (exit 31).",
+    "focused": "Direct, POINT/CIRCLE-base, supported caller-derived and compatible/strict generated-source adapter controls pass for both text policies and encodings; older refusal, preserved selected state and destination, same-writer/adapter corrected retry and modern readback. POINT/CIRCLE LINE tag mismatch, exact ARC via CIRCLE tag mismatch and restored retry, and derived ARC via CIRCLE/POINT pre-existing rejection and direct ARC retry pass. Direct ARC tag contract remains unchanged.",
+    "peer": "Independent ezdxf 1.4.5 and physical record checker validate 1,632 corrected/AC1018 outputs: physical HEADER $ACADVER and group 440, selected geometry and ARC angles. Both recognized 0x02 and 0x03 representations plus -1 map to correct 0x02 alpha group. Physical AC1014 is normalized to AC1015 by ezdxf in memory.",
+    "policyDifferential": "432 generated noncanonical ByLayer/ByBlock and malformed cases (including 0x04000000, 0x03000100, 0x02000180, 0x01000100 and -2): baseline/candidate status, diagnostics, omission details and all output bytes match. No claim that the historical omission preserves inherited rendering.",
+    "subtypes": "84 generated RAY/XLINE/3DLINE/ELLIPSE/TRACE/TEXT/WIPEOUT alpha cases via POINT; statuses, diagnostics and bytes match baseline, without broader subtype fidelity claim."
+  },
+  "evidenceSha256": {
+    "/private/tmp/three-alpha-routine-ctest-final.log": "52b3c3369d0f7366e2ba0d438a1e982f519fab1296d42d3d64270c6269deb7f1",
+    "/private/tmp/three-alpha-counterfactual.log": "a14f659e7eb2c5828b09ded242b5d974a4949efb966aa9a6eed4baf288f02172",
+    "/private/tmp/three-alpha-refusal-final.log": "e9f2f1f6dcbab2b14b7ad026e3c581234a02b12b4b5158cb3ef0deeb2d62141c",
+    "/private/tmp/three-alpha-refusal-peer-final.json": "06ce971abcf485584f1fec5b2d28f09e643c5bce58a8ea79e4f98066437f2af9",
+    "/private/tmp/three-alpha-policy-before.log": "c31af57007d04ddefb1d4e81edc2b5b89deef8c3a2c450245a15920de26a0755",
+    "/private/tmp/three-alpha-policy-after.log": "c31af57007d04ddefb1d4e81edc2b5b89deef8c3a2c450245a15920de26a0755",
+    "/private/tmp/three-alpha-subtype-before.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/three-alpha-subtype-after.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552"
+  },
+  "commands": [
+    "cmake -S . -B BUILD -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_dwg_entity_table_ref_diagnostic_tests",
+    "ctest --test-dir BUILD -R ^libdxfrw_dwg_entity_table_ref_diagnostic$ --output-on-failure",
+    "Compile alpha refusal probe with -std=c++17 -Wall -Wextra -Werror, src/intern/dwg2dxf/tests includes, BUILD adapter object and static library; run in fresh OUTPUT then invoke named ezdxf verifier.",
+    "Compile policy and subtype differential probes against prior and candidate libraries; compare status/diagnostic/omission rows and every named output byte-for-byte."
+  ],
+  "limits": [
+    "Generated direct and adapter cases only, no physical producer, native CAD or rendering qualification.",
+    "Selected input state checks do not establish preservation of arbitrary nonempty appData/XDATA sidecars.",
+    "Other entity alpha policies and original source-proven appearance and native parent gates remain open."
+  ]
+}
