@@ -4733,7 +4733,9 @@
       {
         "parent": "C3.1.remaining-after-mechanical-header",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-remaining-2026-12-02.md"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate",
@@ -4743,7 +4745,7 @@
         "dependsOn": "Completed selected ISO physical-source and graph-source evidence; current source revision and applicable ODA DWG layout sections; selected external source remains local and producer unknown. Candidate is a private optional reader observation, not a source witness or an adapter/output capability.",
         "acceptance": "On the pinned local AC1024 ISO source, implement an explicitly opted-in private reader candidate that retains complete CRC-accepted bodies, bit lengths, offsets and ordinals for the selected LINE, its BLOCK_HEADER and BLOCK_CONTROL, APPID and APPID_CONTROL, and LAYER and LAYER_CONTROL from the same finalized reader. Preserve the 2634-byte block, 117 ordered member slots, 2088-byte opaque preview, ordered control slots including nulls and selected LINE EED, with checked per-frame, member and aggregate resource limits and no truncated or borrowed mutable state. Expose each retained control and provider source receipt, complete body and handle-bit length to the private observer through checked, read-only typed or bounds-checked accessors; test invalid indices and independently rewalk each returned frame. Walk physical types, applicable role/width/target tokens and ordered slots; compare the selected LINE owner, XY/Z, thickness, extrusion, modeled common state and resolved EED/APPID and LAYER names to independently walked bytes, and compare complete named-block membership and controls to same-read typed records and successfully replayed/finalized source publications. Verify selected LINE occurs once within the chosen block and in the parsed block census; distinguish this from proof that all possible block records were physically enumerated. Capture APPID and LAYER provider identity and extension pointers; explicitly characterize which BLOCK EED payloads and LAYER scalar fields remain typed-only or unverified. The private candidate is historical source evidence only: it has no dx_iface currentness, import-generation, foreign-session, extension-descendant, whole-drawing, staged writer or strict-output authority, and may remain readable after a later read. Do not expose it as the full witness. Exercise registered bounded wire and authentic external-source controls, wrong or missing providers/owners, role/width/target and duplicate/missing/member-order mutations, exact preview/body retention and over-cap/truncation; independently walk or compare pinned source frames and verify mutation cases reach their intended check. Exercise disabled and true null-sink baselines, ordinary callback/import parity, allocation/cap failure without lost callbacks, failed read/retry and separate-reader observations; distinguish historic identity from stale rejection. Keep optional capture allocations and frame rereads exclusive to explicit opt-in, measure reader size, allocation and bounded memory overhead against a true no-sink baseline; resolve or justify any unconditional increase. Preserve existing model-space/no-EED/no-extension behavior and test its registered regressions. Verify ISO strict ASCII and Binary output still refuses and preserves sentinels. Rebase to the exact integration parent and record relevant source-bound revalidations, clean build, affected 270-input FreeCAD and 791-input consumer workflows where their input manifests include changed reader/source files, and package/source inventories. No production output predicate, public interface vtable or format/native qualification is changed.",
         "scopePolicy": "A one-source, selected-reader observation only; no completion credit for the original full witness or any integrated/output gate. Historical source handle constants may select the external test but never confer production authority.",
-        "readinessReason": "Physical source and graph receipts exist and local prototype is available; repair optional-path resource footprint, complete focused controls and revalidate exact integration source before completion."
+        "readinessReason": "Selected source and private candidate experiment are available; the documented comparator, resource and exact-parent revalidation work remains. The full witness and output gates are separate."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
@@ -5443,14 +5445,14 @@
         "deliverable": "Pin available native host inputs, producer builds, source hashes and discriminators",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "For this exact outcome: Pin available native host inputs, producer builds, source hashes and discriminators. Use the pinned source, owner and controls in parentScopes[C5.3]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "Use parentScopes[C5.3] and the remote host intake; the confirmed host still needs its AutoCAD build, OS, SDK/toolchain and artifact-return route pinned.",
         "acceptance": "Required outcome: Pin available native host inputs, producer builds, source hashes and discriminators. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local intake inventory can start; remote host availability is confirmed, but its product/build, OS, SDK/toolchain and return route are not yet identified. See tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md and docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
       },
       {
         "id": "C5.3.s02",
@@ -5817,14 +5819,14 @@
         "deliverable": "Pin a selected HEADER, TABLES, root, entity and OBJECTS graph",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "For this exact outcome: Pin a selected HEADER, TABLES, root, entity and OBJECTS graph. Use the pinned source, owner and controls in parentScopes[P8-D2.input]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "Use parentScopes[P8-D2.input] and identify a distinct source-bound HEADER/TABLES/root/entity/OBJECTS graph and consumer owner; prior mechanical graph and circle evidence must not be credited again.",
         "acceptance": "Required outcome: Pin a selected HEADER, TABLES, root, entity and OBJECTS graph. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local graph inventory can start; prior mechanical HEADER/material/layer and associated circle evidence overlaps the initial candidate. Identify a materially distinct source occurrence and consumer comparison; see docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
       },
       {
         "id": "P8-D2.input.s02",
@@ -5937,14 +5939,14 @@
         "deliverable": "Pin selected XDATA source entity, application and native transform",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "For this exact outcome: Pin selected XDATA source entity, application and native transform. Use the pinned source, owner and controls in parentScopes[P8-D3.input]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "Use parentScopes[P8-D3.input] and identify the native producer, entity/XDATA application and transform; the AutoCAD scale witness packet remains mock-only.",
         "acceptance": "Required outcome: Pin selected XDATA source entity, application and native transform. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local source and owner inventory can start; the referenced AutoCAD XDATA scale packet has not run against Autodesk. Prior native LibreCAD translation observations do not establish AutoCAD scale behavior. See docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json and docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
       },
       {
         "id": "P8-D3.input.s02",
