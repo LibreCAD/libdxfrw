@@ -1566,6 +1566,8 @@ EXTRA_DIST = \
     tools/research/run_acsh_torus_source_probe.py \
     tools/research/run_freecad_candidate_gui_probe.py \
     tools/research/run_freecad_candidate_probe.py \
+    tools/research/run_tablecontent_standalone_tags.sh \
+    tools/research/tablecontent_standalone_tags_probe.cpp \
     tools/research/tablegeometry_dwg_span_scan.cpp \
     tools/research/tablegeometry_physical_span_verify.py \
     tools/research/test_ac1012_class_census.py \
@@ -1601,6 +1603,7 @@ EXTRA_DIST = \
     tools/research/verify_r14_render_frames_source.py \
     tools/research/verify_r33_ac1032_peer_outputs.py \
     tools/research/verify_table_appdata_hex.py \
+    tools/research/verify_tablecontent_standalone_tags.py \
     tools/research/verify_utf8_scalar_cxx14.py \
     tools/run_external_advisory.py \
     tools/run_fast_baseline.py \

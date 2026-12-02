@@ -2741,12 +2741,14 @@
         "readiness": "ready",
         "dependsOn": "Existing standalone TABLECONTENT object writer and allocation/retry controls; pinned independent DXF tag reader and isolated generated fixture.",
         "acceptance": "Use the existing object writer on a generated AC1024 standalone one-cell value with distinct nonempty UTF-8 name and description. Independently inspect ASCII and Binary object tag streams, require a unique AcDbLinkedData group 1 name and group 300 description with exact decoded values and ordering, and use same-library typed readback as an additional control. Verify malformed string refusal, destination and caller-state preservation and corrected same-writer retry; rerun existing allocation rollback/retry controls. Record source/test hashes, tool versions, generated output identities and exact commands. This does not admit a linked TABLE graph, physical DWG source or native [3,2] profile.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5d-ac1024-standalone-tablecontent-name-tags-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "The generated standalone object writer, failure controls and independent tag reader are locally available."
+        "readinessReason": "Generated standalone ASCII/Binary tags, policy-specific refusal/retry and independent peer checks passed; linked graph and native gates remain open."
       },
       {
         "id": "P5-D.1.s01.remaining.remaining",
