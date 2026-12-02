@@ -141,10 +141,11 @@
       "readiness": "ready",
       "dependsOn": "Use one exact standalone source commit and its matching current installed shared or static provider. Existing receipts pin 13 public headers and a Release shared-library build, but their prior source commit and artifact identity must be rebound to the selected candidate.",
       "acceptance": "Record the source commit and all installed public-header hashes; compiler, standard, build options and target properties; provider version, architecture, install name/SONAME and artifact hash; and a sorted full exported-symbol list with count and digest. Reproduce the inventory from the pinned build. Separate the current candidate's observable interface from any claim about a shipped release or C++14 compatibility. Link the durable receipt and keep ABI/layout, consumer and whole-library language gates open.",
-      "status": "open",
+      "status": "complete",
       "evidence": [
-        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
-        "docs/research/p5e-ac1021-pool-owner-inventory-2026-12-02.md"
+        "docs/research/p0-cxx14-current-provider-surface-2026-12-02.json",
+        "docs/research/p0-cxx14-current-provider-exports-arm64-2026-12-02.txt",
+        "tools/research/cxx14_current_provider_surface_inventory.py"
       ],
       "completionCommit": null,
       "scopePolicy": "One current provider build and one source revision only. A different release, compiler ABI or consumer is a separate inventory or remains in the parent residual.",
