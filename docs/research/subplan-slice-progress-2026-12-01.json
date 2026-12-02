@@ -5176,12 +5176,45 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Pin producer/version witnesses for selected MLINE, HELIX, SHX, TRACE, VPORT or TEXT gaps. Use the pinned source, owner and controls in parentScopes[P8-D6.input]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Pin producer/version witnesses for selected MLINE, HELIX, SHX, TRACE, VPORT or TEXT gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "P8-D6.input.s01.ac1032-helix-consumer-owners",
+          "P8-D6.input.s01.remaining"
+        ],
+        "readinessReason": "Split the broad family inventory into a selected AC1032 HELIX source/consumer-owner inventory and residual work; neither child is complete."
+      },
+      {
+        "id": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+        "parent": "P8-D6.input",
+        "deliverable": "Pin the selected ODA AC1032 named-block HELIX and compare pinned LibreCAD callback/save owners",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 8895f79f5874dd7e71e812b610fc70d42d53c43a and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
+        "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Local ODA/LibreDWG tools, the existing reproducible witness and pinned clean consumer source are available; validate exact current source hashes and runtime claims."
+      },
+      {
+        "id": "P8-D6.input.s01.remaining",
+        "parent": "P8-D6.input",
+        "deliverable": "Pin remaining MLINE, HELIX, SHX, TRACE, VPORT or TEXT producer/version and consumer gap profiles",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Select a distinct documented profile beyond the selected ODA AC1032 HELIX inventory, pin its producer/version, consumer and owners, and identify reproducible source and witness.",
+        "acceptance": "Record exact producer/version, operation and consumer, source owners and reproducible comparison for the remaining selected families/profiles; preserve the full P8-D6 parent delivery, output, native and ABI exit gates. A proposed follow-up alone is not complete.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Residual family/profile scope only; do not treat the selected AC1032 HELIX inventory as closure of any other profile.",
+        "supersededBy": [],
+        "readinessReason": "A separate producer/version, consumer profile and source witness must be selected and pinned."
       },
       {
         "id": "P8-D6.input.s02",
@@ -6457,6 +6490,26 @@
       "evidence": [
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
         "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Bound the producer/consumer-owner input inventory to one AC1032 ODA HELIX and retain other family/profile work as a residual; the prior codec callback witness alone does not close consumer inventory.",
+      "retiredIds": [
+        "P8-D6.input.s01"
+      ],
+      "replacementIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners",
+        "P8-D6.input.s01.remaining"
+      ],
+      "oldActiveTotal": 94,
+      "newActiveTotal": 95,
+      "oldCompletedTotal": 0,
+      "newCompletedTotal": 0,
+      "evidence": [
+        "docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json",
+        "docs/research/p0-mline-helix-shape-parity-triage-2026-11-29.json"
       ]
     }
   ],
