@@ -5694,12 +5694,45 @@
         "readiness": "conditional",
         "dependsOn": "P8-D5 implementation for the same selected profile and provider.",
         "acceptance": "Required outcome: Run actual FreeCAD open and insert controls for selected geometry. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the selected real-source FreeCAD Draft open/edit/FCStd workflow from the remaining open and insert profiles; preserve every original parent gate.",
+        "supersededBy": [
+          "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+          "P8-D5.fast.s01.remaining"
+        ],
+        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+        "parent": "P8-D5.fast",
+        "deliverable": "Verify selected AC1024 architectural LINE import, edit and FCStd reopen in headless FreeCAD",
+        "stage": "test",
+        "readiness": "ready",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, producer provenance unknown; pinned FreeCAD 477a704 incremental patched Import module, exact installed current converter, ezdxf and LibreDWG source observations, isolated preferences and reconstructed PySide6/Draft resources. Exploratory current-source conversion and headless import have run; their assertions and source-bound evidence remain to be completed.",
+        "acceptance": "Pin exact codec and FreeCAD sources, binaries, loaded module and converter identities, isolated material/model resources, compatibility alias, settings, source and output hashes, platform and commands. Verify a six-byte truncated AC1024 input refuses conversion without importer handoff, followed by the corrected real-source open in the same FreeCAD process. Independently decode source model-space LINE endpoints and verify all 22 imported line endpoint pairs after FreeCAD reports inches-to-mm scaling of 25.4; select one uniquely identified line, move it +25.4 mm in X, save FCStd and freshly reopen it, then verify its changed endpoints and the remaining 21 lines. Record all reported unsupported features and settings, including two VIEWPORTs and disabled text/dimension import. Distinguish source probe and peer results from application readback; no general native GUI/rendering, dimension or INSERT fidelity, DXF edit/export, insert mode, independent producer provenance or broader platform claim. Preserve all original parent and residual gates.",
+        "scopePolicy": "One local AC1024 source, one headless Draft open and selected LINE edit/FCStd reopen on the pinned macOS incremental build; all other modes, entities, consumers and parent gates remain open.",
+        "readinessReason": "Pinned source and available headless FreeCAD/converter infrastructure permit the selected workflow; record the exact source and controls before closure."
+      },
+      {
+        "id": "P8-D5.fast.s01.remaining",
+        "parent": "P8-D5.fast",
+        "deliverable": "Run actual FreeCAD open and insert controls for selected geometry",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select and pin distinct remaining FreeCAD open/insert profiles and controls.",
+        "acceptance": "Required outcome: Run actual FreeCAD open and insert controls for selected geometry. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Preserve insert mode, other versions, entities, producer profiles, application builds and all original parent gates.",
+        "supersededBy": [],
+        "readinessReason": "Remaining profiles require their own source, consumer and controls."
       },
       {
         "id": "P8-D5.fast.s02",
@@ -8324,6 +8357,25 @@
       "newCompletedTotal": 61,
       "evidence": [
         "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Separate the local architectural FreeCAD open/edit/FCStd workflow from all other open and insert profiles without completion credit.",
+      "retiredIds": [
+        "P8-D5.fast.s01"
+      ],
+      "replacementIds": [
+        "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd",
+        "P8-D5.fast.s01.remaining"
+      ],
+      "oldActiveTotal": 99,
+      "newActiveTotal": 100,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 6,
+      "evidence": [
+        "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md"
       ]
     }
   ],
