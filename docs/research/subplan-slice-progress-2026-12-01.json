@@ -1051,12 +1051,45 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected AC1032 preview.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1032 preview does not close this residual.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-two-ltype-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split two-distinct-LTYPE AC1032 preview and remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-two-ltype-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "stage": "implementation",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
         "supersededBy": [],
-        "readinessReason": "Choose the next MLINE behavior and establish source, output and native controls."
+        "deliverable": "Preview selected AC1032 MLINESTYLE with two distinct same-read LTYPE targets",
+        "readiness": "ready",
+        "dependsOn": "Pinned ODA AC1032 producer MLINESTYLE with two distinct non-null role-5 LTYPE targets, independent source/frame/owner walk, and existing AC1032 same-read LTYPE preview controls. Bind producer and artifact identities in the implementation receipt.",
+        "acceptance": "For the selected AC1032 two-element MLINESTYLE profile, implement independently bound and revalidated same-read exact frame, table and typed publication evidence for each distinct non-null role-5 LTYPE target. Verify each target CRC, identity, type, owner and name and charge each against existing quotas. Pin and independently inspect the producer witness and test public callback ordering, opt-out and raw retention, missing/wrong-kind/wrong-role/null references, changed first and second targets, CRC failure, quota boundary, cache restoration and corrected retry. Preserve existing non-selected refusal and all sibling, output, native and broader R2018 gates. A producer callback witness alone does not close this implementation slice.",
+        "scopePolicy": "Only two distinct non-null role-5 LTYPE targets in the selected AC1032 preview; no broader output, native or R2018 support claim.",
+        "readinessReason": "The implementation agent has a producer witness for the two-target case; independently bind its source, target frames and provenance before closure."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "stage": "implementation",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "deliverable": "Implement and qualify remaining MLINE allocation, geometry, output and native-edit profiles",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond the selected AC1032 previews.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1032 preview does not close this residual.",
+        "scopePolicy": "Preserve all remaining MLINE profiles and original parent exit gates.",
+        "readinessReason": "Select distinct remaining source, output, geometry and native evidence."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s02",
@@ -6766,6 +6799,25 @@
       "evidence": [
         "docs/research/r1-bounded-field-contract-audit-2026-11-30.md",
         "docs/research/r1-bounded-field-call-sites-2026-11-30.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Select a producer-backed AC1032 preview with two distinct non-null role-5 LTYPE targets, preserving the broader MLINE residual and awarding no completion credit.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-two-ltype-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 237,
+      "newActiveTotal": 238,
+      "oldCompletedTotal": 46,
+      "newCompletedTotal": 46,
+      "evidence": [
+        "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
       ]
     }
   ],
