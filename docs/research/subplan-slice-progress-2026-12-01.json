@@ -5107,12 +5107,14 @@
         "readiness": "ready",
         "dependsOn": "Available local downstream checkout or installed consumer and its exact provider/converter configuration.",
         "acceptance": "Required outcome: Capture FreeCAD importer revision, flags, converter command, hash and platform. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record the actual independent or native witness, source and output identities, producer/version/platform, method and result. A missing witness remains open; synthetic or same-codec results do not substitute.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d5-freecad-importer-input-inventory-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Start with the available consumer checkout or installed converter; record any missing input rather than assuming it."
+        "readinessReason": "Captured the pinned FreeCAD importer source and actual headless command/configuration with exact e1f6-built installed converter, source-equivalent through 53db; a selected generated AC1021 LINE was independently decoded and inspected in the real headless FreeCAD document. GUI, editing, native save/reopen and broader output remain open."
       },
       {
         "id": "P8-D5.input.s02",

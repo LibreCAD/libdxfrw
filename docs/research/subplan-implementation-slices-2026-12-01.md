@@ -6,7 +6,7 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
-Snapshot at parent `e1f6b2715`: codec 44/236 (18.6%), consumer 1/95 (1.1%), refactoring 1/32 (3.1%). The rebound HELIX source/consumer-owner inventory closes one consumer slice; codec and refactoring deltas remain zero. The shared 10-commit integration sample `8895f79f5` through `e1f6b2715` contains 4 source-touching commits across 49 minutes 26 seconds; it is not a per-sub-plan rate.
+Snapshot at parent `53db48c06`: codec 44/236 (18.6%), consumer 2/95 (2.1%), refactoring 1/32 (3.1%). The selected FreeCAD input/configuration inventory closes one consumer slice; codec and refactoring deltas remain zero. The shared 10-commit integration sample `0be5857b2` through `53db48c06` contains 3 source-touching commits across 48 minutes 15 seconds; it is not a per-sub-plan rate.
 
 [Machine-readable slice ledger](subplan-slice-progress-2026-12-01.json) · [Previous zero-baseline ledger](subplan-progress-baseline-2026-12-01.json) · [Parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
@@ -276,7 +276,7 @@ Snapshot at parent `e1f6b2715`: codec 44/236 (18.6%), consumer 1/95 (1.1%), refa
 
 ## Consumers, 3D and qualification
 
-**1 / 95 (1.1%)** at the detailed baseline.
+**2 / 95 (2.1%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -348,7 +348,7 @@ Snapshot at parent `e1f6b2715`: codec 44/236 (18.6%), consumer 1/95 (1.1%), refa
 | `P8-D4.fast.s02` | Test wrong owner or normal, duplicate graph, destination and retry | test | open | conditional | P8-D4 implementation for the same selected profile and provider. |
 | `P8-D4.exit.s01` | Independently read selected 3D source and output geometry and resources | test | open | conditional | P8-D4.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D4.exit.s02` | Verify native GUI selection, rendering, save and reopen on the claimed OS | native | open | conditional | P8-D4.fast controls for the same profile plus the named independent or native witness. |
-| `P8-D5.input.s01` | Capture FreeCAD importer revision, flags, converter command, hash and platform | witness | open | ready | Available local downstream checkout or installed consumer and its exact provider/converter configuration. |
+| `P8-D5.input.s01` | Capture FreeCAD importer revision, flags, converter command, hash and platform | witness | complete | — | Available local downstream checkout or installed consumer and its exact provider/converter configuration. |
 | `P8-D5.input.s02` | Replay the archive-matched downstream patch stack and map importer ownership | source-evidence | open | conditional | For this exact outcome: Replay the archive-matched downstream patch stack and map importer ownership. Use the pinned source, owner and controls in parentScopes[P8-D5.input]; record a specific missing input or witness as a blocker. |
 | `P8-D5.implement.remaining-after-solid.s01` | Rebase one remaining transform, resource or diagnostic patch as an independently reviewable slice | implementation | open | conditional | P8-D5.input source, owner and provider evidence for the same profile. |
 | `P8-D5.implement.remaining-after-solid.s02` | Build the integrated importer against the exact converter and preserve unsupported diagnostics | implementation | open | conditional | P8-D5.input source, owner and provider evidence for the same profile. |
