@@ -20,6 +20,12 @@ public:
     DwgVerifiedLineLayerRead& operator=(const DwgVerifiedLineLayerRead&) = delete;
     DwgVerifiedLineLayerRead(DwgVerifiedLineLayerRead&&) = delete;
     DwgVerifiedLineLayerRead& operator=(DwgVerifiedLineLayerRead&&) = delete;
+    struct HeaderLayerWitness {
+        bool present{false};
+        std::uint64_t bitOffset{0u};
+        std::uint32_t target{0u};
+        std::uint16_t envelopeCrc{0u};
+    };
     struct BlockWitness {
         bool present{false}, generated{false};
         std::array<std::uint8_t, 10> controlBody{};
@@ -29,6 +35,7 @@ public:
         std::uint32_t paperRecord{0u};
     };
     const BlockWitness& blockWitness() const noexcept { return block_; }
+    const HeaderLayerWitness& headerLayerWitness() const noexcept { return headerLayer_; }
     const DRW_Line* lineSnapshot() const noexcept { return line_.get(); }
     bool generatedLineProfile() const noexcept { return generatedLineProfile_; }
     bool generatedBlockCandidate() const noexcept { return generatedBlockCandidate_; }
@@ -40,6 +47,7 @@ public:
     const DRW_DwgFrameCoverageEntry& layerControlSource() const noexcept { return layerControlSource_; }
 private:
     BlockWitness block_{};
+    HeaderLayerWitness headerLayer_{};
     std::unique_ptr<const DRW_Line> line_;
     bool generatedLineProfile_{false}, generatedBlockCandidate_{false};
     std::vector<std::uint8_t> lineBody_;

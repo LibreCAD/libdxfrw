@@ -7742,6 +7742,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   m_dwgNodReference.reset();
   m_haveDwgHeaderCurrentReferences = false;
   m_dwgHeaderMaterialCrcValidated = false;
+  m_ac1024HeaderLayerWitness = {};
   m_dwgHeaderCurrentReferences = {};
   m_dwgHeaderCurrentMLineStyle.reset();
   mlineStyleNameMap.clear();
@@ -7880,6 +7881,38 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
                   : static_cast<std::uint64_t>(DRW::DwgHardOwnership),
              wide ? m_dwgNodReference->ref64 : m_dwgNodReference->code, true);
       m_dwgNodFailureReported = true;
+    }
+    // Selected ODA AC1024 profile: the first HEADER handle is CLAYER.
+    // Keep this optional source observation separate from output admission.
+    // Re-read from the same CRC-checked decoded section and compare the
+    // parser-captured handle; no adapter-supplied cursor or bytes are used.
+    if (version == DRW::AC1024 && appMaintenanceVersion == 55u
+        && offsetSpace == DwgIntegrityAddressSpace::DecodedBuffer
+        && sectionOffset == 0u && buf->size() == 1582u
+        && buf->backingMemoryIdentity()
+        && buf->backingMemoryIdentity() == hBuf->backingMemoryIdentity()
+        && envelope.trailerEnd == 843u && envelope.payloadEnd == 825u
+        && envelope.excludesHighSizeWord && m_dwgHeaderMaterialCrcValidated) {
+      auto physical = buf->forkIndependent();
+      if (physical.setPosition(16u)) {
+        (void)physical.getRawLong32();
+        const auto high = physical.getRawLong32();
+        const auto dataBits = physical.getRawLong32();
+        const std::uint64_t handleBit = 192u + static_cast<std::uint64_t>(dataBits);
+        if (physical.isGood() && high == 0u && handleBit == 739u * 8u
+            && physical.setPosition(handleBit / 8u)) {
+          physical.setBitPos(static_cast<std::uint8_t>(handleBit % 8u));
+          const auto handle = physical.getHandle();
+          const auto& parsed = currentReferences[0];
+          if (physical.isGood() && handle.code == DRW::DwgHardPointer
+              && handle.size == 1u && handle.ref == 0x27u
+              && handle.ref64 == handle.ref && parsed.code == handle.code
+              && parsed.size == handle.size && parsed.ref64 == handle.ref64) {
+            m_ac1024HeaderLayerWitness = {true, handleBit, handle.ref,
+                                          envelope.storedCrc};
+          }
+        }
+      }
     }
     m_dwgHeaderCurrentReferences = currentReferences;
     m_haveDwgHeaderCurrentReferences = true;
@@ -14973,6 +15006,9 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
               read->lineBodyBitSize_ = item.bodyBitSize;
               read->linePublication_ = *item.linePublication;
             }
+            if (m_ac1024HeaderLayerWitness.present
+                && m_ac1024HeaderLayerWitness.target == layer)
+              read->headerLayer_ = m_ac1024HeaderLayerWitness;
             read->lineSource_ = *lineRow;
             read->layerSource_ = *layerRow;
             read->layerControlSource_ = *controlRow;

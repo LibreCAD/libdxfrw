@@ -344,6 +344,13 @@ public:
     static bool complete(const dx_iface& iface, const dx_data& data) {
         return iface.hasCompleteAc1024LayerSourceEvidence(data);
     }
+    static bool headerLayer(const dx_iface& iface, const dx_data& data) {
+        if (!iface.hasAc1024LineLayerObservation(data)
+            || !data.m_ac1024LineLayerReadToken) return false;
+        const auto& witness = data.m_ac1024LineLayerReadToken->headerLayerWitness();
+        return witness.present && witness.bitOffset == 739u * 8u
+            && witness.target == 0x27u && witness.envelopeCrc == 0x3a94u;
+    }
     static void diagnose(const dx_iface& iface, const dx_data& data) {
         const auto& control = data.m_dwgLayerControlPublication;
         std::cerr << "layers=" << data.layers.size()
@@ -1612,6 +1619,7 @@ public:
     dwgRW* facade{nullptr};
     bool mutate{false}, mutationWorked{false}, complete{false}, qualifiedBlock{false};
     DwgVerifiedLineLayerRead::BlockWitness witness;
+    std::shared_ptr<const DwgVerifiedLineLayerRead> readToken;
     std::optional<DRW_Block_Record> model;
     DRW_DwgFramePublication blockControl;
     mutable bool injectAllocation{false};
@@ -1637,7 +1645,8 @@ public:
         return control;
     }
     void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) noexcept override {
-        ++tickets; generated=ticket.read() && ticket.read()->generatedLineProfile();
+        ++tickets; readToken=ticket.read();
+        generated=readToken && readToken->generatedLineProfile();
         try {
             if (ticket.read()) witness=ticket.read()->blockWitness();
             qualifiedBlock=ticket.read() && model && ticket.read()->blockWitness().generated
@@ -2387,6 +2396,57 @@ int main(int argc, char** argv) {
             dx_data retry;
             if (!adapter.fileImport(argv[2], &retry, false)
                 || !DxIfaceStandardDwgCaptureTestAccess::verifiedSelectedBlock(retry)) return 1;
+        }
+        return 0;
+    }
+    if (argc == 6 && std::string(argv[1]) == "--native-clayer") {
+        const auto load = [](const char* path) {
+            std::ifstream input(path, std::ios::binary);
+            return std::vector<std::uint8_t>((std::istreambuf_iterator<char>(input)), {});
+        };
+        const auto source = load(argv[2]);
+        if (source.empty()) return 1;
+        dwgRW reader("");
+        const auto correct = [&](GeneratedLineReaderCapture& sink) {
+            return reader.readBuffer(source.data(),source.size(),&sink,false)
+                && sink.complete && sink.tickets == 1u && sink.readToken
+                && sink.readToken->headerLayerWitness().present
+                && sink.readToken->headerLayerWitness().bitOffset == 739u * 8u
+                && sink.readToken->headerLayerWitness().target == 0x27u
+                && sink.readToken->headerLayerWitness().envelopeCrc == 0x3a94u;
+        };
+        GeneratedLineReaderCapture original;
+        if (!correct(original)) return 1;
+        const auto old = original.readToken;
+        dx_iface adapter; dx_data selected;
+        if (!adapter.fileImport(argv[2],&selected,false)
+            || !DxIfaceStandardDwgCaptureTestAccess::headerLayer(adapter,selected)) return 1;
+        for (int index = 3; index < 6; ++index) {
+            const auto damaged = load(argv[index]);
+            if (damaged.empty()) return 1;
+            GeneratedLineReaderCapture changed;
+            (void)reader.readBuffer(damaged.data(),damaged.size(),&changed,false);
+            if (changed.readToken && changed.readToken->headerLayerWitness().present) return 1;
+            const auto diagnostics = reader.getIntegrityDiagnostics();
+            const auto expectedKind = index == 5 ? DwgIntegrityCheckKind::HeaderSectionBounds
+                : DwgIntegrityCheckKind::HeaderCurrentLayerReference;
+            if (std::none_of(diagnostics.begin(), diagnostics.end(),
+                    [expectedKind](const auto& item) { return item.kind == expectedKind; })) {
+                std::cerr << "CLAYER negative diagnostic mismatch index=" << index;
+                for (const auto& row : diagnostics) std::cerr << " kind=" << int(row.kind);
+                std::cerr << '\n';
+                return 1;
+            }
+            dx_data altered;
+            (void)adapter.fileImport(argv[index],&altered,false);
+            if (DxIfaceStandardDwgCaptureTestAccess::headerLayer(adapter,altered)
+                || DxIfaceStandardDwgCaptureTestAccess::headerLayer(adapter,selected)) return 1;
+            GeneratedLineReaderCapture retry;
+            if (!correct(retry) || retry.readToken == old
+                || !old->headerLayerWitness().present) return 1;
+            dx_data corrected;
+            if (!adapter.fileImport(argv[2],&corrected,false)
+                || !DxIfaceStandardDwgCaptureTestAccess::headerLayer(adapter,corrected)) return 1;
         }
         return 0;
     }

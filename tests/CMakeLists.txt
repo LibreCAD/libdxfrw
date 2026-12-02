@@ -913,6 +913,36 @@ if(LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL)
         set_tests_properties(libdxfrw_dwg_ac1024_observation_shapes PROPERTIES
             LABELS "dwg;external;source;transaction")
     endif()
+    set(LIBDXFRW_AC1024_CLAYER_MUTANT_DIR "" CACHE PATH
+        "Optional directory with role, target and CRC HEADER mutants")
+    if(LIBDXFRW_AC1024_CLAYER_MUTANT_DIR)
+        foreach(_clayer_mutant role target crc)
+            if(NOT EXISTS "${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-${_clayer_mutant}.dwg")
+                message(FATAL_ERROR "Missing clayer-${_clayer_mutant}.dwg")
+            endif()
+        endforeach()
+        add_test(NAME libdxfrw_dwg_ac1024_clayer_source_binding
+            COMMAND libdxfrw_dwg_ac1024_layer_binding_tests --native-clayer
+                "${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}"
+                "${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-role.dwg"
+                "${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-target.dwg"
+                "${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-crc.dwg")
+        set_tests_properties(libdxfrw_dwg_ac1024_clayer_source_binding PROPERTIES
+            LABELS "dwg;external;source;transaction" TIMEOUT 60)
+        add_test(NAME dwg2dxf_ac1024_clayer_destination
+            COMMAND ${CMAKE_COMMAND}
+                -DDWG2DXF=$<TARGET_FILE:dwg2dxf>
+                -DSOURCE=${LIBDXFRW_AC1024_LINE_LAYER_SOURCE}
+                -DROLE=${LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT}
+                -DTARGET=${LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT}
+                -DCLAYER_ROLE=${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-role.dwg
+                -DCLAYER_TARGET=${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-target.dwg
+                -DCLAYER_CRC=${LIBDXFRW_AC1024_CLAYER_MUTANT_DIR}/clayer-crc.dwg
+                -DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/ac1024-clayer-destination
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/run_dwg_ac1024_line_layer_debug.cmake)
+        set_tests_properties(dwg2dxf_ac1024_clayer_destination PROPERTIES
+            LABELS "dwg;external;source;transaction" TIMEOUT 60)
+    endif()
     add_test(NAME dwg2dxf_ac1024_line_layer_debug_projection
         COMMAND ${CMAKE_COMMAND}
             -DDWG2DXF=$<TARGET_FILE:dwg2dxf>

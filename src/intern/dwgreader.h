@@ -24,6 +24,7 @@
 #include "dwgobjectframe.h"
 #include "dwg_ac1024_ltype_member_wire.h"
 #include "dwg_xrecord_verified_source.h"
+#include "dwg_verified_line_layer_source.h"
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include <algorithm>
@@ -2415,6 +2416,7 @@ public:
   std::unique_ptr<DRW_MLineStyle> m_dwgHeaderCurrentMLineStyle;
   bool m_haveDwgHeaderCurrentReferences{false};
   bool m_dwgHeaderMaterialCrcValidated{false};
+  DwgVerifiedLineLayerRead::HeaderLayerWitness m_ac1024HeaderLayerWitness{};
   std::optional<DRW_DwgAc1027LayerSource> m_ac1027DefaultLayerSource;
   std::vector<DRW_DwgAc1024LayerSource> m_ac1024LayerSources;
   bool m_dwgNodPublished{false};
