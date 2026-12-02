@@ -567,6 +567,21 @@
         "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
       },
       {
+        "id": "C0.6.remaining-after-mline-style-wire.ac1024-text-style-target-diagnostic",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Diagnose selected AC1024 TEXT one-byte absolute hard-pointer STYLE targets that are missing or the wrong kind while preserving callbacks",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "ODA DWG v5.4.1 sections 2.13, 20.4.3 and 20.4.56; independently decoded AC1024 title_block-iso.dwg SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2 with TEXT 0x20b5 role-5 STYLE target 0x29; existing generated AC1024 target controls, diagnostics and output policy. The producer identity of the title-block source is not established by its hash. Related prior TEXT style evidence: docs/research/p6-dwg-text-style-name-resolution-2026-11-04.json.",
+        "acceptance": "For the selected AC1024 TEXT non-null one-byte absolute role-5 STYLE reference, preserve typed TEXT and subsequent callbacks and record a diagnostic when the target is missing or is not a STYLE. Independently verify a real producer positive source and its role and target; exercise generated valid, missing-target and wrong-kind controls, observable diagnostics, unchanged callbacks and corrected same-reader retry. With the same adapter, exercise strict and explicit partial ASCII and Binary conversion: invalid controls refuse without changing an existing destination and corrected sources succeed under the same policy on retry. Preserve normal record softening, non-opt-in consumer behavior, diagnostic truncation policy, raw delivery, and existing output gates. Evidence must distinguish generated controls from the real source and must not infer whole-graph or rendering qualification.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered diagnostic scope only: selected AC1024 TEXT one-byte absolute role-5 missing or wrong-kind STYLE targets. Null, relative, wider and other-version encodings, other entity types, valid-role target identity/ownership beyond this selected check, full graph, native editing, rendering and broader output remain open; do not retire unrelated children.",
+        "supersededBy": [],
+        "readinessReason": "Selected independently decoded AC1024 producer positive, generated target controls, existing diagnostic and strict/partial output paths provide a bounded implementation and test route; producer identity and negative-control provenance must be recorded accurately."
+      },
+      {
         "id": "C0.6.remaining-after-mline-style-wire.s01",
         "parent": "C0.6.remaining-after-mline-style-wire",
         "deliverable": "Qualify a specified MLINE duplicate-style, allocation, 3D or native-edit profile",
@@ -6323,6 +6338,22 @@
       "newCompletedTotal": 37,
       "evidence": [
         "docs/research/p6-c1-dwg-dimension-style-target-binding-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add a newly discovered bounded AC1024 TEXT STYLE target diagnostic without retiring unrelated scope.",
+      "addedIds": [
+        "C0.6.remaining-after-mline-style-wire.ac1024-text-style-target-diagnostic"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 229,
+      "newActiveTotal": 230,
+      "oldCompletedTotal": 37,
+      "newCompletedTotal": 37,
+      "evidence": [
+        "docs/research/p6-dwg-text-style-name-resolution-2026-11-04.json"
       ]
     }
   ],
