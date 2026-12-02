@@ -1840,7 +1840,71 @@ bool r12InfiniteLossControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+
+namespace {
+class CircleColorReader final : public LC3CompatCheck {
+public:
+ void addCircle(const DRW_Circle& circle) override {
+  ++count; color=circle.color; rgb=circle.color24;
+  geometry=circle.basePoint.x==1. && circle.basePoint.y==2.
+   && circle.basePoint.z==3. && circle.radious==4.;
+ }
+ unsigned count=0;int color=-1;int rgb=-2;bool geometry=false;
+};
+bool circleColorControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code ec;std::filesystem::create_directories(directory,ec);if(ec)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto check=[&](int rgb) {
+  dxfRW reader(output.string().c_str());CircleColorReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.color==3 && sink.rgb==rgb && sink.geometry;
+ };
+ const auto copy=[&](const std::string& name) {
+  if(!keep)return true;std::error_code e;
+  std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;
+ };
+ for(const int rgb:{0,0x336699}) {
+  const std::string label=rgb==0?"black":"rgb";
+  const auto source=directory/(label+"-source.dxf");
+  {std::ofstream file(source,std::ios::binary|std::ios::trunc);
+   file << "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n"
+           "0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n100\nAcDbEntity\n8\n0\n62\n3\n420\n"
+        << rgb << "\n100\nAcDbCircle\n10\n1\n20\n2\n30\n3\n40\n4\n0\nENDSEC\n0\nEOF\n";
+   if(!file)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix=label+(binary?"-binary-":"-ascii-");
+   for(const auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+    dx_iface adapter;dx_data data;
+    if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* circle=dynamic_cast<DRW_Circle*>(data.mBlock->ent.front());
+    if(!circle || circle->eType!=DRW::CIRCLE || circle->color!=3 || circle->color24!=rgb)return false;
+    {std::ofstream file(output,std::ios::binary|std::ios::trunc);file<<"SENTINEL";if(!file)return false;}
+    if(adapter.fileExport(output.string(),version,binary,&data,false))return false;
+    {std::ifstream file(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(file),{})!="SENTINEL")return false;}
+    circle->color24=-1;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(-1))return false;
+    if(!copy(prefix+(version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":"r2000")+"-corrected.dxf"))return false;
+   }
+   // Modern output must retain both the explicit RGB (including black zero)
+   // and the separately modeled ACI, with all selected geometry unchanged.
+   for(const auto version:{DRW::AC1018,DRW::AC1024}) {
+    dx_iface adapter;dx_data data;
+    if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(rgb))return false;
+    if(!copy(prefix+(version==DRW::AC1018?"r2004":"r2010")+".dxf"))return false;
+   }
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-circle-color") {
+  const bool passed=circleColorControls(argv[2],true);
+  std::cout << "CIRCLE truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-r12-infinite-loss") {
   const bool passed=r12InfiniteLossControls(argv[2],true);
   std::cout << "R12 infinite-line loss refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -1900,6 +1964,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }
  if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }

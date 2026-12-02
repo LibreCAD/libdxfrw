@@ -79,5 +79,12 @@
     "Source-family hash-bound reviews involving src/libdxfrw.cpp require integration-time revalidation/rebind."
   ],
   "integratedValidation": "On plan candidate faa3196d7 with reviewed patch: 14/14 combined normal reader/CLI/diagnostic and subtype controls passed (28.74s), exact 12 R12/R14/R2000 output readbacks passed, optional ODA multi-version MLINE passed (7.01s), HELIX producer and DXF dispatch passed 2/2 (1.93s), and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback passed with zero audit errors/fixes. R14 is upgraded in memory by ezdxf.",
-  "integrationSourceReview": "The allowlist entry for src/libdxfrw.cpp already mismatched the 8895f79f5 baseline (allowlisted SHA 85084d6e22aa8d86a9fa0174ba04755839902a1b5c215425c645192ab49bdbee versus baseline SHA 1af2a13565aab456afc7ed810794e8f4f78ebfb7354ff29055a4f856ada2d3dd); it remains a stale shared-source reconciliation item and is not reclassified as reviewed."
+  "integrationSourceReview": "The allowlist entry for src/libdxfrw.cpp already mismatched the 8895f79f5 baseline (allowlisted SHA 85084d6e22aa8d86a9fa0174ba04755839902a1b5c215425c645192ab49bdbee versus baseline SHA 1af2a13565aab456afc7ed810794e8f4f78ebfb7354ff29055a4f856ada2d3dd); it remains a stale shared-source reconciliation item and is not reclassified as reviewed.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    }
+  ]
 }

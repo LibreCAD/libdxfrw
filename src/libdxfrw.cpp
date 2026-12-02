@@ -8045,6 +8045,11 @@ bool dxfRW::preflightEntity(const DRW_Entity *ent) {
         && dynamic_cast<const DRW_Line*>(ent) != nullptr
         && (ent->ltypeScale != 1.0 || !ent->visible))
         return rejectDxfWriteWithReason("LINE", "R12 cannot represent nondefault linetype scale or visibility");
+    // Older DXF versions cannot retain a CIRCLE's explicit truecolor.
+    if (version < DRW::AC1018 && ent->eType == DRW::CIRCLE
+        && dynamic_cast<const DRW_Circle*>(ent) != nullptr
+        && ent->color24 >= 0)
+        return rejectDxfWriteWithReason("CIRCLE", "DXF before R2004 cannot represent truecolor");
     if (hasTypedProxyGraphics(*ent)
         && ent->proxyGraphicsProvenance().replayAuthorized
         && !canReplayTypedProxyGraphics(

@@ -89,12 +89,64 @@ struct CustomRay : DRW_Ray {};
 struct CustomXline : DRW_Xline {};
 struct CustomText : DRW_Text {};
 struct CustomPoint : DRW_Point {};
+struct CustomCircle : DRW_Circle {};
 struct CustomRText : DRW_RText {};
 struct CustomArcAlignedText : DRW_ArcAlignedText {};
 struct CustomMPolygon : DRW_MPolygon {};
 struct CustomDimension : DRW_Dimension {};
 struct CustomLinearDimension : DRW_DimLinear {};
 struct CustomAttdef : DRW_Attdef {};
+class CircleColorReader : public LC3CompatCheck {
+public:
+    void addCircle(const DRW_Circle& value) override {
+        ++count;
+        color = value.color; trueColor = value.color24;
+        valid = value.basePoint.x == 1. && value.basePoint.y == 2.
+            && value.basePoint.z == 0. && value.radious == 4.;
+    }
+    unsigned count = 0;
+    int color = 0, trueColor = -2;
+    bool valid = false;
+};
+bool exerciseCircleColor(const std::filesystem::path& path, bool binary) {
+    dxfRW output(path.string().c_str()); Writer writer(output);
+    DRW_Circle circle; circle.basePoint = {1., 2., 0.}; circle.radious = 4.; circle.color = 3;
+    CustomCircle custom; custom.basePoint = circle.basePoint; custom.radious = circle.radious; custom.color = 3;
+    const auto check = [&](int expected) {
+        dxfRW input(path.string().c_str()); CircleColorReader reader;
+        return input.read(&reader, false) && reader.count == 1u && reader.valid
+            && reader.color == 3 && reader.trueColor == expected;
+    };
+    // A positive black (zero) and an off-palette RGB both have a real group
+    // 420 carrier; -1 is the explicit absence sentinel.
+    for (const auto& candidate : {std::make_pair(static_cast<DRW_Circle*>(&circle), Entry::Circle),
+                                  std::make_pair(static_cast<DRW_Circle*>(&circle), Entry::Point),
+                                  std::make_pair(static_cast<DRW_Circle*>(&custom), Entry::Circle),
+                                  std::make_pair(static_cast<DRW_Circle*>(&custom), Entry::Point)}) {
+        for (const auto version : {DRW::AC1009, DRW::AC1014, DRW::AC1015}) {
+            for (const int rgb : {0, 0x336699}) {
+                { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
+                candidate.first->color24 = rgb; writer.entity = candidate.first;
+                writer.entry = candidate.second; writer.ok = false;
+                if (output.write(&writer, version, binary) || writer.ok || contents(path) != "sentinel") return false;
+                candidate.first->color24 = -1; writer.ok = false;
+                if (!output.write(&writer, version, binary) || !writer.ok || !check(-1)) return false;
+            }
+        }
+        for (const auto version : {DRW::AC1018, DRW::AC1024}) {
+            for (const int rgb : {0, 0x336699}) {
+                candidate.first->color24 = rgb; writer.entity = candidate.first;
+                writer.entry = candidate.second; writer.ok = false;
+                if (!output.write(&writer, version, binary) || !writer.ok || !check(rgb)) return false;
+            }
+        }
+    }
+    // The guard intentionally applies only to CIRCLE, not its ARC subclass.
+    DRW_Arc arc; arc.basePoint = circle.basePoint; arc.radious = circle.radious;
+    arc.endangle = 1.; arc.color = 3; arc.color24 = 0x336699;
+    writer.entity = &arc; writer.entry = Entry::Circle; writer.ok = false;
+    return output.write(&writer, DRW::AC1015, binary) && writer.ok;
+}
 bool exercise(const std::filesystem::path& path, bool binary) {
     dxfRW output(path.string().c_str());
     Writer writer(output);
@@ -304,6 +356,7 @@ int main() {
             std::chrono::steady_clock::now().time_since_epoch().count()) + ".dxf");
     struct Cleanup { std::filesystem::path path; ~Cleanup() {
         std::error_code ignored; std::filesystem::remove(path, ignored); } } cleanup{path};
-    for (bool binary : {false, true}) if (!exercise(path, binary)) return 1;
+    for (bool binary : {false, true})
+        if (!exercise(path, binary) || !exerciseCircleColor(path, binary)) return 1;
     return 0;
 }
