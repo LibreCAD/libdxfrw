@@ -787,6 +787,39 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected large-frame preview.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded large-frame preview does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1027-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split selected AC1027 producer preview from remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1027-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Extend selected opt-in DWG MLINE style preview to AC1027",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "ODA AC1027 tilted MLINE/style pair, independent source/handle/CRC evidence and existing non-consuming bounded preview and accounting.",
+        "acceptance": "Enable bounded, non-consuming AC1027 MLINE style preview for the selected source without changing ordinary typed/raw publication or output gates. Verify independently produced tilted MLINE/style source, role-5 style reference and frame CRCs; cover both extrusion modes, old/opt-out and preview adapters, cache/quota, mismatched or missing/wrong-kind and CRC-corrupt styles, callback exception and corrected same-reader retry. Exercise generated CLI where separate output gates permit and destination preservation on refusal. Record independent decoder/decompression limits; the producer HEADER suffix and strict/partial output and native gates remain open.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only selected AC1027 early preview; other versions, source/output and native profiles remain in the residual.",
+        "supersededBy": [],
+        "readinessReason": "ODA AC1027 MLINE/style producer pair and independent source/frame evidence are available; exact-head controls and implementation remain."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected AC1027 preview.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1027 preview does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -6034,6 +6067,25 @@
       ],
       "oldActiveTotal": 223,
       "newActiveTotal": 224,
+      "oldCompletedTotal": 32,
+      "newCompletedTotal": 32,
+      "evidence": [
+        "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate observed AC1027 MLINE style preview unavailability from remaining MLINE profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1027-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 224,
+      "newActiveTotal": 225,
       "oldCompletedTotal": 32,
       "newCompletedTotal": 32,
       "evidence": [
