@@ -451,6 +451,21 @@
         "readinessReason": "Completed selected AC1024 LINE one-physical-chunk EED APPID target diagnostic with preserved callbacks, independently inspected source, generated alias controls and strict/partial refusal and corrected retry."
       },
       {
+        "id": "C0.4.r12-line-linetype-scale-visibility-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R12 LINE output that would lose nondefault linetype scale or invisibility",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Autodesk R12 DXF Reference Tables 15 and A-2 and the LINE listing do not assign per-entity groups 48 or 60; modern Autodesk common entity codes define group 48 linetype scale and group 60 visibility. At exact codec head 02fe37f26307aeee68159718c7c58fee4fccc070, dxfRW::writeEntity gates both fields to versions after AC1009, while writeLine and dx_iface::fileExport expose the loss. In independent ezdxf readback, generated source variants SHA-256 ab4391dcbfa6d674132e6d653080391216f9569f168e6c3134f75eefe634e060 (scale only), e0c2ce28afd9a9fa7f5e8dba39907f7ab52b59cd39169c51eaa24efe409236fa (invisible only), and 5837e9325823b26d03172669a4c00ddd9bbcf5d64384ac233ba25a98042e4059 (both) lose those properties on R12 ASCII/Binary output; default control SHA-256 106f14658af58feeba26a1655d9003a36444da78436b2d42c339e155c4ae2b22. Reproduction: dwg2dxf input.dxf -y -R12 [-b] output.dxf. Pin actual source/controls in the implementation receipt before closure. R12 reference: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf; modern entity reference: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm .",
+        "acceptance": "For a LINE targeting R12, explicitly refuse nondefault linetype scale, invisibility, and their combination rather than silently dropping either property. Test scale-only, invisible-only and combined cases via the direct writer and CLI/adapter output, both ASCII and Binary; verify existing destination preservation on refusal and successful corrected retry. Verify default visible LINE with scale 1.0 still succeeds for both R12 encodings, and modern ASCII/Binary output preserves each nondefault field independently and together with independent readback. Record exact source, binary and tests in a durable receipt. Leave other entity families, other unsupported properties, broader format and native rendering/save qualification open; do not count this scope until all controls pass.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: selected LINE properties and R12 direct-writer/adapter behavior; preserve other children and all original parent exit gates. Other entities, additional properties and native qualification remain open.",
+        "supersededBy": [],
+        "readinessReason": "Exact-head loss reproduced for each field and their combination; R12 and modern Autodesk group-code references and the required controls are identified."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6423,6 +6438,23 @@
       "newCompletedTotal": 39,
       "evidence": [
         "docs/research/p6-c1-ac1024-appid-control-references-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add the discovered R12 LINE linetype-scale and visibility loss-refusal work without retiring unrelated children or awarding implementation credit.",
+      "addedIds": [
+        "C0.4.r12-line-linetype-scale-visibility-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 232,
+      "newActiveTotal": 233,
+      "oldCompletedTotal": 40,
+      "newCompletedTotal": 40,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm"
       ]
     }
   ],
