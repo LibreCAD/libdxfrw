@@ -211,21 +211,50 @@ bool extremeArithmetic(const std::filesystem::path& path, bool binary) {
     if (!partialInput.read(&partialRead,false) || partialRead.count!=1
         || partialRead.polyline.vertlist.size()!=2u
         || std::abs(partialRead.polyline.vertlist[0]->basePoint.z/partialZ-1.)>1.e-13) return false;
+    // A full turn reaches a genuinely nonrepresentable minor-axis coordinate.
+    // Refuse it transactionally and retry the same writer with a finite arc.
     {std::ofstream existing(path,std::ios::binary|std::ios::trunc); existing<<"sentinel";}
     e.staparam=0.;e.endparam=turn;
-    if (output.write(&writer,DRW::AC1009,binary) || writer.accepted || contents(path)!="sentinel") return false;
-    e.staparam=.1;e.endparam=.2;
-    if (!output.write(&writer,DRW::AC1009,binary) || !writer.accepted) return false;
-    // An individually overflowing minor contribution could cancel against the
-    // center to a finite coordinate. Until a robust shared-exponent sum is
-    // qualified, reject rather than publish an infinity or a rounded guess.
-    e.basePoint={0.,0.,-5.e307};e.staparam=1.2;e.endparam=1.3;
-    const double finiteResult=(1.5*std::sqrt(2.)*std::sin(1.2)-.5)*1.e308;
-    if (!std::isfinite(finiteResult)) return false;
     direct.vertlist.clear();e.toPolyline(&direct,8);
-    {std::ofstream existing(path,std::ios::binary|std::ios::trunc); existing<<"sentinel";}
     if (!direct.vertlist.empty() || output.write(&writer,DRW::AC1009,binary)
         || writer.accepted || contents(path)!="sentinel") return false;
+    e.staparam=.1;e.endparam=.2;
+    if (!output.write(&writer,DRW::AC1009,binary) || !writer.accepted) return false;
+    // The sampled minor contribution alone exceeds DBL_MAX, but adding the
+    // center yields finite coordinates. The shared-exponent sum preserves both.
+    e.basePoint={0.,0.,-5.e307};e.staparam=1.2;e.endparam=1.3;
+    const auto cancellationExpectedZ=[](double angle) {
+        return (1.5*std::sqrt(2.)*std::sin(angle)-.5)*1.e308;
+    };
+    direct.vertlist.clear();e.toPolyline(&direct,8);
+    if (direct.vertlist.size()!=2u || !direct.vertlist[0] || !direct.vertlist[1]) return false;
+    for (std::size_t i=0;i<2u;++i) {
+        const double expected=cancellationExpectedZ(i==0u?e.staparam:e.endparam);
+        const auto& point=direct.vertlist[i]->basePoint;
+        const double major=std::cos(i==0u?e.staparam:e.endparam);
+        if (!std::isfinite(expected) || !std::isfinite(point.x)
+            || !std::isfinite(point.y) || !std::isfinite(point.z)
+            || std::abs(point.x/1.5e308-major)>1.e-13
+            || std::abs(point.y/1.5e308-major)>1.e-13
+            || std::abs(point.z/expected-1.)>1.e-13) return false;
+    }
+    {std::ofstream existing(path,std::ios::binary|std::ios::trunc); existing<<"sentinel";}
+    if (!output.write(&writer,DRW::AC1009,binary) || !writer.accepted
+        || contents(path)=="sentinel") return false;
+    dxfRW cancellationInput(path.string().c_str());Reader cancellationRead;
+    if (!cancellationInput.read(&cancellationRead,false) || cancellationRead.count!=1
+        || cancellationRead.polyline.vertlist.size()!=2u) return false;
+    for (std::size_t i=0;i<2u;++i) {
+        const auto& vertex=cancellationRead.polyline.vertlist[i];
+        const double expected=cancellationExpectedZ(i==0u?e.staparam:e.endparam);
+        if (!vertex) return false;
+        const auto& point=vertex->basePoint;
+        const double major=std::cos(i==0u?e.staparam:e.endparam);
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z)
+            || std::abs(point.x/1.5e308-major)>1.e-13
+            || std::abs(point.y/1.5e308-major)>1.e-13
+            || std::abs(point.z/expected-1.)>1.e-13) return false;
+    }
     e.ratio=.5;
     if (!output.write(&writer,DRW::AC1009,binary) || !writer.accepted) return false;
     {std::ofstream existing(path,std::ios::binary|std::ios::trunc); existing<<"sentinel";}

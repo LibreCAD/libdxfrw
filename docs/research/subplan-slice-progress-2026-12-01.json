@@ -662,12 +662,14 @@
         "readiness": "ready",
         "dependsOn": "At clean af70f20cd, Release AppleClang 21 -O3 registered libdxfrw_dxf_r12_ellipse_boundary fails at tests/dxf_r12_ellipse_boundary_tests.cpp:227-228: the test expects refusal for finite cancellation, but src/drw_entities.cpp shared-exponent calculation (c5f0c64a3c) returns two finite vertices. The earlier refusal expectation dates to e01996f110. A diagnostic-only scratch probe on both ASCII and Binary observed direct first Z 1.4771534740550117e308 versus analytic 1.4771534740550119e308 and successful actual writer/readback. Existing pre-patch and sanitizer failures are recorded in docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json; scratch instrumentation is not a passing registered test or numeric qualification.",
         "acceptance": "Correct only the stale finite-cancellation expectation for the selected R12 ELLIPSE profile. Independently compute and assert both finite endpoint coordinates and actual typed callback/readback in ASCII and Binary; separately demonstrate a truly unrepresentable sampled result is refused with destination preservation and corrected same-writer retry. Run the registered boundary test in normal and ASan/UBSan builds and document exact source, compiler, commands, outcomes and retained limits in durable evidence. Preserve all other boundary controls and transactional policies. Make no production change in this slice. Broader numerical accuracy, native rendering, producer interoperability and parent output gates remain open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-r12-ellipse-finite-cancellation-boundary-test-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additive test correction only; retire no unrelated slice and keep numerical, native and other ELLIPSE profile gates open.",
         "supersededBy": [],
-        "readinessReason": "Exact-head clean reproduction and a diagnostic scratch probe identify the stale assertion; registered positive and genuine-overflow tests and durable evidence remain to be completed."
+        "readinessReason": "Completed the selected finite-cancellation regression correction with analytic endpoints, ASCII/Binary typed readback, genuine overflow refusal and corrected retry; registered normal and ASan/UBSan controls passed. Broader numeric and native gates remain open."
       },
       {
         "id": "C0.4.s01",
