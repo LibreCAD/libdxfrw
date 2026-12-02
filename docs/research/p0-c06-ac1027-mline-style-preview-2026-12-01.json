@@ -95,5 +95,12 @@
     "tests/dwg_tilted_mline_callback_tests.cpp": "692b0b79ed6f5e5ec46c29d46ba9e4c72f01ea9afb5e67b900f9479561dfab49",
     "tests/run_dwg_tilted_mline_control.py": "648c420c61f768aa09bba02d340d5fc563a13d93a537520b6b72e3e472094b16",
     "tests/run_mline_style_preview_cli.cmake": "5278b0992920c39869cb383d26334aa744396852292210ba117b38c396dfee83"
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "9dc029ff3",
+      "evidence": "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional multi-version ODA producer normally and under sanitizers, and independent generated ASCII/Binary readback pass after selected AC1032 preview integration. Original source hashes remain historical."
+    }
+  ]
 }

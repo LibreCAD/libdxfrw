@@ -1237,7 +1237,16 @@ public:
  * snapshots; exceeding it yields an unavailable preview. Existing cached
  * hits remain available. Accounting is conservative and is not an absolute
  * limit on heap or process memory.
- * The supported source versions are AC1018, AC1021, AC1024 and AC1027. */
+ * The supported source versions are AC1018, AC1021, AC1024, AC1027 and
+ * the selected AC1032 profile. AC1032 requires two non-null hard pointers to
+ * one same-read LTYPE, an unchanged bounded source frame, and a contiguous
+ * source. Up to 512 source frames and 2 MiB of captured frame byte lengths
+ * are retained when the adapter implements this facet, even when it opts out;
+ * container and temporary allocations are extra. Its independent 1024
+ * target-check budget also limits cached hits.
+ * Null references are unavailable in this profile; their meaning is not
+ * established here. AC1032 support is not a complete R2018 reader or output
+ * guarantee. */
 class DRW_DwgMLineStylePreviewHandler {
 public:
   virtual ~DRW_DwgMLineStylePreviewHandler() = default;

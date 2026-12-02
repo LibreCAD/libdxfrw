@@ -2340,6 +2340,13 @@ public:
     std::vector<std::uint8_t> body;
     std::shared_ptr<const DRW_MLineStyle> style;
   };
+  // The decoded OBJECTS allocation used for the successful TABLES pass.
+  const std::uint8_t* m_mlinePreviewTablesBacking{nullptr};
+  std::uint64_t m_mlinePreviewTablesSize{0u};
+  std::size_t m_mlinePreviewLtypeChecks{0u};
+  std::size_t m_mlinePreviewLtypeSourceBytes{0u};
+  std::unordered_map<std::uint32_t, std::vector<std::uint8_t>>
+      m_mlinePreviewLtypeSources;
   std::size_t m_mlineStylePreviewAttempts{0u};
   std::size_t m_mlineStylePreviewMisses{0u};
   // Cumulative admitted snapshot/storage charge; not refunded on cache

@@ -562,7 +562,8 @@
           "docs/research/p0-c06-oda-tilted-mline-source-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected tilted-plane producer-to-callback witness; MLINE behavior implementation, native edits and other profiles remain in the sibling residual.",
@@ -600,7 +601,8 @@
           "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected opt-in preview and consuming path; remaining MLINE implementation, output and native profiles remain in the sibling residual.",
@@ -638,7 +640,8 @@
           "docs/research/p0-c06-ac1021-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers the selected AC1021 preview profile only; other MLINE implementation, output and native profiles stay in the sibling residual.",
@@ -676,7 +679,8 @@
           "docs/research/p0-c06-mline-preview-cache-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers bounded repeated-style previews only; other MLINE implementation, output and native profiles remain in the sibling residual.",
@@ -714,7 +718,8 @@
           "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only the bounded five-element preview; other MLINE source, geometry, output and native profiles remain in the residual.",
@@ -751,7 +756,8 @@
         "evidence": [
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only bounded preview of the RC count domain; frame size, output and native profiles remain separate.",
@@ -787,7 +793,8 @@
         "status": "complete",
         "evidence": [
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only selected bounded named-color preview frames through 16 KiB; larger or other MLINE output/native profiles remain in the residual.",
@@ -822,7 +829,8 @@
         "acceptance": "Enable bounded, non-consuming AC1027 MLINE style preview for the selected source without changing ordinary typed/raw publication or output gates. Verify independently produced tilted MLINE/style source, role-5 style reference and frame CRCs; cover both extrusion modes, old/opt-out and preview adapters, cache/quota, mismatched or missing/wrong-kind and CRC-corrupt styles, callback exception and corrected same-reader retry. Exercise generated CLI where separate output gates permit and destination preservation on refusal. Record independent decoder/decompression limits; the producer HEADER suffix and strict/partial output and native gates remain open.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only selected AC1027 early preview; other versions, source/output and native profiles remain in the residual.",
@@ -855,12 +863,14 @@
         "readiness": "ready",
         "dependsOn": "ODA AC1032 tilted two-element MLINE/style source, independent R2018 element-handle/CRC evidence, successful same-read LTYPE table admission and bounded exact-frame capture.",
         "acceptance": "Enable the selected AC1032 early preview only for two non-null hard-pointer elements sharing one LTYPE target. Bind the target to the same decoded allocation and a CRC-valid, type/self-handle/typed table admission, retain and compare its exact bounded frame on every preview and cache hit, and cap capture work/storage; fail closed without changing ordinary or opt-out callbacks if evidence is unavailable. Verify the ODA producer and physical element-handle roles, wrong-role/wrong-kind/missing/canonical-null, target corruption and CRC-resealed same-name body changes, cache, source restoration and corrected same-reader retry. Canonical null remains unqualified, not declared invalid. Preserve 16 KiB style-frame, 32 MiB accounted snapshot, attempt and miss limits; do not relax source/HEADER/output or native gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only selected AC1032 two-element one-LTYPE early preview; broader target/null, version, graph, output and native profiles remain in residual.",
         "supersededBy": [],
-        "readinessReason": "ODA AC1032 selected source and independent element-handle/CRC evidence exist; exact-frame capture, mutation/retry and integrated controls remain."
+        "readinessReason": "Completed selected AC1032 producer preview, exact same-read LTYPE frame, callback, limits and retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
@@ -1230,7 +1240,8 @@
           "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -1270,7 +1281,8 @@
           "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
@@ -3663,7 +3675,8 @@
           "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
@@ -3703,7 +3716,8 @@
           "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json",
           "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only the locally generated one-LINE AC1024 profile; ODA and other profiles remain in the residual.",

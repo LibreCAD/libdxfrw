@@ -7746,6 +7746,11 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   m_dwgHeaderCurrentReferences = {};
   m_dwgHeaderCurrentMLineStyle.reset();
   mlineStyleNameMap.clear();
+  m_mlinePreviewTablesBacking = nullptr;
+  m_mlinePreviewTablesSize = 0u;
+  m_mlinePreviewLtypeChecks = 0u;
+  m_mlinePreviewLtypeSourceBytes = 0u;
+  m_mlinePreviewLtypeSources.clear();
   m_mlineStylePreviewAttempts = 0u;
   m_mlineStylePreviewMisses = 0u;
   m_mlineStylePreviewAccountedBytes = 0u;
@@ -8526,6 +8531,11 @@ bool dwgReader::readDwgHandles(dwgBuffer *dbuf, std::uint64_t offset,
 bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                               DwgIntegrityAddressSpace offsetSpace) {
   DRW_DBG("\ndwgReader::readDwgTables start\n");
+  m_mlinePreviewTablesBacking = nullptr;
+  m_mlinePreviewTablesSize = 0u;
+  m_mlinePreviewLtypeChecks = 0u;
+  m_mlinePreviewLtypeSourceBytes = 0u;
+  m_mlinePreviewLtypeSources.clear();
   m_dwgStyleEedSourceReferences.clear();
   m_verifiedTableCacheSources.clear();
   m_verifiedTableCacheSourceBytes = 0u;
@@ -8544,6 +8554,12 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       ? dynamic_cast<dwg_ac1024_ltype_member_wire::LiveSink*>(parent->iface) : nullptr;
   const auto selectedContinuous = continuousSink && version == DRW::AC1024
       ? continuousSink->selectedContinuousLtype() : 0u;
+  auto* mlinePreviewSink = parent && parent->iface
+      ? dynamic_cast<DRW_DwgMLineStylePreviewHandler*>(parent->iface) : nullptr;
+  // Detect the optional facet without querying its mutable opt-in policy:
+  // wantsDwgMLineStylePreview() remains a per-MLINE query only.
+  const bool captureMlinePreviewLtypes = version == DRW::AC1032
+      && mlinePreviewSink != nullptr;
   bool ret = true;
   bool ret2 = true;
   objHandle oc;
@@ -9050,6 +9066,31 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (!record->parseDwg(version, &buffer, frame.bodyBitSize()) ||
         !buffer.isGood() || record->handle != object.handle)
       return false;
+    // Optional AC1032 preview identity: retain the exact CRC-validated
+    // frame bytes seen during table admission. A capture failure merely
+    // leaves this preview unavailable and never changes the table read.
+    if (captureMlinePreviewLtypes && descriptor.recordType == DRW::DwgLTypeObjectType) {
+      constexpr std::size_t kMaxLtypeFrame = 16384u + 16u;
+      constexpr std::size_t kMaxLtypeSources = 512u;
+      constexpr std::size_t kMaxLtypeSourceBytes = 2u * 1024u * 1024u;
+      try {
+        const auto* backing = dbuf->backingMemoryIdentity();
+        const auto end = dbuf->getPosition();
+        if (backing && end >= object.loc && end <= dbuf->size()
+            && end - object.loc <= kMaxLtypeFrame
+            && m_mlinePreviewLtypeSources.size() < kMaxLtypeSources
+            && m_mlinePreviewLtypeSourceBytes <= kMaxLtypeSourceBytes
+            && end - object.loc <= kMaxLtypeSourceBytes - m_mlinePreviewLtypeSourceBytes) {
+          const auto* begin = backing + object.loc;
+          std::vector<std::uint8_t> bytes(begin, begin + (end - object.loc));
+          if (m_mlinePreviewLtypeSources.emplace(object.handle, std::move(bytes)).second)
+            m_mlinePreviewLtypeSourceBytes += static_cast<std::size_t>(end - object.loc);
+        }
+      } catch (...) {
+        m_mlinePreviewLtypeSources.clear();
+        m_mlinePreviewLtypeSourceBytes = 0u;
+      }
+    }
     const char *backlinkSection = nullptr;
     std::uint32_t expectedControl = DRW::NoHandle;
     bool resolveRelativeBacklink = false;
@@ -10174,6 +10215,18 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   } else {
     clearTableState();
     ret = restoreErasedObjects() && ret;
+  }
+  if (ret && version == DRW::AC1032 && dbuf != nullptr
+      && offsetSpace == DwgIntegrityAddressSpace::DecodedBuffer) {
+    try {
+      m_mlinePreviewTablesBacking = dbuf->backingMemoryIdentity();
+      m_mlinePreviewTablesSize = dbuf->size();
+    } catch (...) {
+      m_mlinePreviewTablesBacking = nullptr;
+      m_mlinePreviewTablesSize = 0u;
+      m_mlinePreviewLtypeSources.clear();
+      m_mlinePreviewLtypeSourceBytes = 0u;
+    }
   }
   return ret;
 }
@@ -12538,7 +12591,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     return {};
   };
   if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024
-          && version != DRW::AC1027)
+          && version != DRW::AC1027 && version != DRW::AC1032)
       || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
       || expectedElements == 0u)
     return unavailable();
@@ -12567,6 +12620,73 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     const auto *backing = source->backingMemoryIdentity();
     const auto byteCodePage = decoder.byteCodePageSelection();
     const auto *byteName = byteCodePage.selectedName ? byteCodePage.selectedName : "";
+    // This is deliberately a selected AC1032 profile: two non-null hard
+    // pointers to one table linetype. Recheck the target on every cache hit.
+    // A null is unavailable here; its wire meaning is not decided by this
+    // preview profile. No output or complete R2018 graph is implied.
+    const auto validAc1032Ltype = [&](const DRW_MLineStyle& style) {
+      if (version != DRW::AC1032) return true;
+      constexpr std::size_t kMaxLtypeChecks = 1024u;
+      if (!backing || backing != m_mlinePreviewTablesBacking
+          || source->size() != m_mlinePreviewTablesSize
+          || m_mlinePreviewLtypeChecks >= kMaxLtypeChecks
+          || style.elements.size() != 2u
+          || style.getLinetypeHandleSpans().size() != 2u) return false;
+      ++m_mlinePreviewLtypeChecks;
+      std::uint32_t target = 0u;
+      for (std::size_t i = 0; i < 2u; ++i) {
+        const auto& span = style.getLinetypeHandleSpans()[i];
+        if (!span.m_parseComplete || span.m_version != version
+            || span.m_rawHandleCode != DRW::DwgHardPointer
+            || span.m_startBit > frame.body().size() * 8u
+            || span.m_bitSize > frame.body().size() * 8u - span.m_startBit)
+          return false;
+        dwgBuffer handles(frame.body().data(), frame.body().size(), &decoder);
+        if (!handles.setPosition(span.m_startBit / 8u)) return false;
+        handles.setBitPos(static_cast<std::uint8_t>(span.m_startBit % 8u));
+        const auto handle = handles.getHandle();
+        if (!handles.isGood() || handle.rawCode != DRW::DwgHardPointer
+            || handle.ref64 == 0u || handle.ref64 != handle.ref
+            || handle.ref != style.elements[i].linetypeHandle
+            || handles.getPosition() * 8u + handles.getBitPos()
+                != span.m_startBit + span.m_bitSize
+            || (i != 0u && handle.ref != target)) return false;
+        target = handle.ref;
+      }
+      const auto table = ltypemap.find(target);
+      const auto sourceIndex = m_dwgSourceFrameIndexes.find(target);
+      if (table == ltypemap.end() || !table->second
+          || table->second->handle != target || table->second->name.empty()
+          || sourceIndex == m_dwgSourceFrameIndexes.end()
+          || sourceIndex->second >= m_dwgSourceFrameLedger.size()) return false;
+      const auto admitted = m_mlinePreviewLtypeSources.find(target);
+      if (admitted == m_mlinePreviewLtypeSources.end()) return false;
+      const auto& row = m_dwgSourceFrameLedger[sourceIndex->second];
+      if (row.m_handle != target
+          || row.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+          || row.m_disposition != DRW_DwgFrameDisposition::Published
+          || row.m_publicationCount != 1u) return false;
+      auto targetProbe = source->forkIndependent();
+      if (!targetProbe.setPosition(row.m_sourceOffset)) return false;
+      const auto targetSize = targetProbe.getModularShort();
+      if (!targetProbe.isGood() || targetSize <= 0 || targetSize > kMaxFrameBytes)
+        return false;
+      DwgObjectFrame targetFrame;
+      if (!targetFrame.readAt(targetProbe, version, row.m_sourceOffset)) return false;
+      const auto targetEnd = targetProbe.getPosition();
+      if (targetEnd < row.m_sourceOffset
+          || targetEnd - row.m_sourceOffset != admitted->second.size()
+          || !std::equal(admitted->second.begin(), admitted->second.end(),
+                         backing + row.m_sourceOffset)) return false;
+      dwgBuffer type(targetFrame.body().data(), targetFrame.body().size(), &decoder);
+      if (type.getObjType(version) != DRW::DwgLTypeObjectType || !type.isGood())
+        return false;
+      dwgBuffer targetBody(targetFrame.body().data(), targetFrame.body().size(), &decoder);
+      DRW_LType observed;
+      return observed.parseDwg(version, &targetBody, targetFrame.bodyBitSize())
+          && targetBody.isGood() && observed.handle == target
+          && observed.name == table->second->name;
+    };
     const auto found = m_mlineStylePreviewCache.find(styleHandle);
     if (backing && found != m_mlineStylePreviewCache.end()) {
       const auto &saved = found->second;
@@ -12578,7 +12698,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
           && saved.codePage == decoder.codePageView()
           && saved.byteCodePageKind == byteCodePage.kind && saved.byteCodePage == byteName
           && saved.body == frame.body() && saved.style)
-        return saved.style;
+        return validAc1032Ltype(*saved.style) ? saved.style : unavailable();
     }
     if (!miss()) return {};
     auto style = std::make_shared<DRW_MLineStyle>();
@@ -12592,6 +12712,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
       if (element.colorName.size() > 256u || element.colorBookName.size() > 256u
           || element.linetype.size() > 256u) return {};
     }
+    if (!validAc1032Ltype(*style)) return {};
     parseAttribs(style.get());
 
     // Reserve a conservative cumulative charge before the snapshot can

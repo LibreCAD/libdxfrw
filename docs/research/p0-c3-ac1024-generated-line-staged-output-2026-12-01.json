@@ -94,6 +94,11 @@
       "baseCommit": "c12f27d1f",
       "evidence": "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
       "result": "Combined 12 normal and 10 sanitized controls, optional AC1027/AC1024 producer checks and independent generated ASCII/Binary readback pass after AC1027 integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "9dc029ff3",
+      "evidence": "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional multi-version ODA producer normally and under sanitizers, and independent generated ASCII/Binary readback pass after selected AC1032 preview integration. Original source hashes remain historical."
     }
   ]
 }

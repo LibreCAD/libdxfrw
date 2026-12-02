@@ -115,6 +115,16 @@ def verify(path, expected_version):
         raise ValueError('modelspace membership mismatch')
     if len(style['lines']) != 2 or not vector([x['offset'] for x in style['lines']], (0.5, -0.5)):
         raise ValueError('MLINESTYLE element offsets mismatch')
+    if expected_version=='AC1032':
+        ltype=object_with_handle(0x20)
+        control=object_with_handle(0x46)
+        entries=control.get('entries',[])
+        if (ltype.get('object')!='LTYPE' or ltype.get('name','').upper()!='CONTINUOUS'
+                or not token(ltype.get('ownerhandle'),4,0x46)
+                or control.get('object')!='LTYPE_CONTROL'
+                or sum(token(x,2,0x20) for x in entries)!=1
+                or not all(token(x.get('lt_ltype'),5,0x20) for x in style['lines'])):
+            raise ValueError('AC1032 style element linetype target or control membership mismatch')
     t = 1 / math.sqrt(29)
     dx, dz = 5*t, 2*t
     expected = [((0,0,0),(dx,0,dz),(dz,0,-dx),-1),
@@ -135,7 +145,7 @@ def verify(path, expected_version):
 
 
 
-def verify_ac1027_frames(observed, objects):
+def verify_ac1027_frames(observed, objects, version="AC1027"):
     # Frame CRC and handle walk are independent; OBJECTS decompression comes
     # from libdxfrw. Handles apply only to this locally authored ODA profile.
     rows=json.loads(observed.read_text(encoding='utf-8'))['OBJECTS']
@@ -147,6 +157,7 @@ def verify_ac1027_frames(observed, objects):
     data=objects.read_bytes()
     line_row=row(0x42,'entity','MLINE')
     style_row=row(0x41,'object','MLINESTYLE')
+    ltype_row=row(0x20,'object','LTYPE') if version=='AC1032' else None
     def check(raw):
         line=frame(raw,line_row,47)
         style=frame(raw,style_row,73)
@@ -158,17 +169,32 @@ def verify_ac1027_frames(observed, objects):
             raise ValueError('AC1027 physical MLINE layer/style references differ')
         style_bits=Bits(style['body']); style_bits.pos=style['handleStart']
         owner=style_bits.handle()
-        if ((owner['role'],owner['width'],owner['value'])!=(4,1,0x44)
-                or set(style_bits.bits[style_bits.pos:])-{'0'}):
-            raise ValueError('AC1027 physical MLINESTYLE owner differs')
-        return line,style,style_ref,owner
-    line,style,style_ref,owner=check(data)
+        if (owner['role'],owner['width'],owner['value'])!=(4,1,0x44):
+            raise ValueError('physical MLINESTYLE owner differs')
+        linetypes=[]; target=None; target_owner=None
+        if version=='AC1032':
+            linetypes=[style_bits.handle(),style_bits.handle()]
+            if any((x['role'],x['width'],x['value'])!=(5,1,0x20) for x in linetypes):
+                raise ValueError('AC1032 MLINESTYLE linetype handles differ')
+            target=frame(raw,ltype_row,57)
+            target_bits=Bits(target['body']); target_bits.pos=target['handleStart']
+            target_owner=target_bits.handle()
+            if (target_owner['role'],target_owner['width'],target_owner['value'])!=(4,1,0x46):
+                raise ValueError('AC1032 target LTYPE owner differs')
+        if set(style_bits.bits[style_bits.pos:])-{'0'}:
+            raise ValueError('MLINESTYLE handle padding differs')
+        return line,style,style_ref,owner,linetypes,target,target_owner
+    line,style,style_ref,owner,linetypes,target,target_owner=check(data)
     # Mutate only the extracted test buffer. Reseal the independently computed
     # frame CRC for role/target mutations so the role checks, not just CRC,
     # must reject them; an unrepaired stored CRC is tested separately.
-    for selected, bit in ((line,style_ref['start']+3),
-                          (line,style_ref['end']-1),
-                          (style,owner['start']+3)):
+    mutations=[(line,style_ref['start']+3), (line,style_ref['end']-1),
+               (style,owner['start']+3)]
+    if version=='AC1032':
+        for linetype in linetypes:
+            mutations.extend([(style,linetype['start']+3),(style,linetype['end']-1)])
+        mutations.extend([(target,target_owner['start']+3),(target,target_owner['end']-1)])
+    for selected, bit in mutations:
         bad=bytearray(data)
         absolute=selected['bodyStart']*8+bit
         bad[absolute//8]^=1 << (7-absolute%8)
@@ -181,7 +207,12 @@ def verify_ac1027_frames(observed, objects):
     try: check(bad)
     except ValueError: pass
     else: raise ValueError('AC1027 corrupted style CRC was accepted')
-    print('AC1027: independent MLINE/MLINESTYLE frame CRC and physical H roles verified; libdxfrw decompression')
+    if target is not None:
+        bad=bytearray(data);bad[target['crcOffset']]^=1
+        try: check(bad)
+        except ValueError: pass
+        else: raise ValueError('AC1032 corrupted target LTYPE CRC was accepted')
+    print(f'{version}: independent MLINE/MLINESTYLE frame CRC and physical H roles verified; libdxfrw decompression')
 
 
 def author_five(source, destination):
@@ -365,7 +396,7 @@ def main():
         source.mkdir()
         dxf = source / 'tilted.dxf'
         author(args.source, dxf)
-        for version, target in (('AC1018','ACAD2004'), ('AC1021','ACAD2007'), ('AC1024','ACAD2010'), ('AC1027','ACAD2013')):
+        for version, target in (('AC1018','ACAD2004'), ('AC1021','ACAD2007'), ('AC1024','ACAD2010'), ('AC1027','ACAD2013'), ('AC1032','ACAD2018')):
             output = root / version
             output.mkdir()
             checked([args.oda, str(source), str(output), target, 'DWG', '0', '1', '*.dxf'])
@@ -374,9 +405,9 @@ def main():
             verify(observed, version)
             probe=[args.probe,str(dwg),version]
             objects=output/'objects.bin'
-            if version=='AC1027': probe.extend(['--objects',str(objects)])
+            if version in ('AC1027','AC1032'): probe.extend(['--objects',str(objects)])
             print(checked(probe).strip())
-            if version=='AC1027': verify_ac1027_frames(observed,objects)
+            if version in ('AC1027','AC1032'): verify_ac1027_frames(observed,objects,version)
             for name, artifact in (('source-dxf', dxf), ('oda-dwg', dwg), ('libredwg-json', observed)):
                 print(f'{version} {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
         five_source=root/'five-source';five_source.mkdir()

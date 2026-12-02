@@ -1009,7 +1009,7 @@ set_tests_properties(libdxfrw_mline_source_dependency PROPERTIES LABELS "dxf;fas
 
 # Optional independent producer/reader witness; drawings stay in the build tree.
 option(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL
-    "Enable ODA and LibreDWG AC1018/AC1021/AC1024/AC1027 tilted MLINE control" OFF)
+    "Enable ODA and LibreDWG AC1018/AC1021/AC1024/AC1027/AC1032 tilted MLINE control" OFF)
 if(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     find_program(LIBDXFRW_TILTED_MLINE_ODA NAMES ODAFileConverter)
@@ -1038,7 +1038,7 @@ if(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL)
             --objects-probe $<TARGET_FILE:libdxfrw_dwg_tilted_mline_objects_probe>
             --workdir ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(libdxfrw_dwg_tilted_mline_oda PROPERTIES
-        LABELS "dwg_read;AC1018;AC1021;AC1024;AC1027;mline;generated;oda" TIMEOUT 300)
+        LABELS "dwg_read;AC1018;AC1021;AC1024;AC1027;AC1032;mline;generated;oda" TIMEOUT 300)
 endif()
 add_test(NAME libdxfrw_mline_layer_source_live
     COMMAND libdxfrw_mline_source_dependency_tests --layer-source-live)
