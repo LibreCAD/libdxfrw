@@ -926,12 +926,49 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C0.4.s05.remaining.pre2004-line-circle-arc-alpha",
+          "C0.4.s05.remaining.remaining"
+        ],
+        "readinessReason": "Split the selected CIRCLE alpha operation and its related ordinary LINE/ARC carriers from the retained original operation profiles."
+      },
+      {
+        "id": "C0.4.s05.remaining.pre2004-line-circle-arc-alpha",
+        "parent": "C0.4",
+        "deliverable": "Conservatively refuse pre-AC1018 explicit-alpha loss for ordinary LINE, CIRCLE and ARC",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct-writer baseline covers LINE/CIRCLE/ARC, explicit alpha 0/128/255 and legacy -1, ByLayer/ByBlock, AC1009/AC1014/AC1015/AC1018, both encodings and text policies. Physical HEADER and group 440 and independent typed geometry are checked. Baseline supplies generated evidence, not a producer witness.",
+        "acceptance": "For the existing final ordinary LINE, CIRCLE and ARC writer routes, conservatively refuse explicit alpha, as recognized by the existing DRW_Transparency conversion helper, on AC1009/AC1014/AC1015 before record emission. Preserve established routing, truecolor/color-name/visibility and other diagnostic priorities, including combined-loss cases. Keep ByLayer, ByBlock, malformed values and all other entity policies unchanged. Exercise both helper-recognized DWG-style and DXF-style explicit alpha 0/128/255 and legacy -1, reserved-bit and unknown-type values, normal and caller-derived routes including existing POINT/CIRCLE subtype forwarding and mismatches, both ASCII/Binary and Compatible/RequireLossless text policies; exercise generated compatible/strict adapter output. Prove failed output preserves the prior destination and exercised input state, immediate same-writer/same-adapter corrected retry, legacy default and ByBlock behavior, AC1018 physical group 440 and independent typed geometry/angle readback. Add a focused routine CTest regression and differential unaffected subtype controls. Bind the final source/test manifests and rerun or reopen all current-source-bound evidence. Keep native, source-proven appearance (C3.1.s05), other carriers, rendering and C0.4 parent exits open.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary LINE/CIRCLE/ARC carriers and explicit alpha only; no all-entity or inherited-rendering claim. CIRCLE is part of the split operation; LINE/ARC are sibling carriers within C0.4, not evidence that the original operation parent is complete.",
         "supersededBy": [],
-        "readinessReason": "Select a distinct remaining operation, producer and source evidence; retain all original parent gates."
+        "readinessReason": "Selected generated direct loss and modern group 440 retention are independently observed; focused implementation can begin."
+      },
+      {
+        "id": "C0.4.s05.remaining.remaining",
+        "parent": "C0.4",
+        "deliverable": "Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and retain CIRCLE work beyond selected explicit alpha.",
+        "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split the next bounded operation before implementation; original C0.4 parent gates remain mandatory.",
+        "supersededBy": [],
+        "readinessReason": "Distinct operation, source and native evidence remain to be selected."
       },
       {
         "id": "C0.5.s01",
@@ -9130,6 +9167,25 @@
       "newCompletedTotal": 68,
       "evidence": [
         "docs/research/p0-c04-r12-text-linetype-scale-baseline-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Scope a generated CIRCLE alpha operation and related LINE/ARC carriers while retaining the original operation residual; no completion credit.",
+      "addedIds": [
+        "C0.4.s05.remaining.pre2004-line-circle-arc-alpha",
+        "C0.4.s05.remaining.remaining"
+      ],
+      "retiredIds": [
+        "C0.4.s05.remaining"
+      ],
+      "oldActiveTotal": 266,
+      "newActiveTotal": 267,
+      "oldCompletedTotal": 70,
+      "newCompletedTotal": 70,
+      "evidence": [
+        "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json"
       ]
     }
   ],

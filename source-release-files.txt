@@ -1470,6 +1470,7 @@ tools/research/generate_librecad_r13_ltype_samples.py
 tools/research/generate_r13_table_attrib_witness.py
 tools/research/generate_wide_dictionary_xrecord_control.py
 tools/research/inspect_mtext_field_freecad.FCMacro
+tools/research/inspect_pre2004_line_circle_arc_alpha_baseline.py
 tools/research/inspect_pre2004_line_color_name_baseline.py
 tools/research/inspect_pre2004_point_circle_arc_color_name_baseline.py
 tools/research/inspect_r12_text_ltype_scale_baseline.py
@@ -1495,6 +1496,7 @@ tools/research/mutate_ac1024_ltype_control_slots.py
 tools/research/mutate_ac1024_ltype_live_source.py
 tools/research/objectarx_witness.lsp
 tools/research/objectarx_witness_scan.py
+tools/research/observe_pre2004_line_circle_arc_alpha_baseline.cpp
 tools/research/observe_pre2004_line_color_name_baseline.cpp
 tools/research/observe_pre2004_point_circle_arc_color_name_baseline.cpp
 tools/research/observe_r12_text_ltype_scale_baseline.cpp
