@@ -6,7 +6,7 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
-Snapshot at parent `faa3196d7`: codec 42/234 (17.9%), consumer 0/95 (0.0%), refactoring 1/32 (3.1%). The selected R12 RAY/XLINE refusal closes one codec slice; consumer and refactoring deltas remain zero. The shared 10-commit integration sample `796bfc8e7` through `faa3196d7` contains 4 source-touching commits across 1 hour 36 minutes 30 seconds; it is not a per-sub-plan rate.
+Snapshot at parent `5e9462022`: codec 42/234 (17.9%), consumer 1/95 (1.1%), refactoring 1/32 (3.1%). The selected AC1032 HELIX consumer-owner inventory closes one consumer slice; codec and refactoring deltas remain zero. The shared 10-commit integration sample `9163bbe70` through `5e9462022` contains 4 source-touching commits across 1 hour 35 minutes 28 seconds; it is not a per-sub-plan rate.
 
 [Machine-readable slice ledger](subplan-slice-progress-2026-12-01.json) · [Previous zero-baseline ledger](subplan-progress-baseline-2026-12-01.json) · [Parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
@@ -274,7 +274,7 @@ Snapshot at parent `faa3196d7`: codec 42/234 (17.9%), consumer 0/95 (0.0%), refa
 
 ## Consumers, 3D and qualification
 
-**0 / 95 (0.0%)** at the detailed baseline.
+**1 / 95 (1.1%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -354,7 +354,7 @@ Snapshot at parent `faa3196d7`: codec 42/234 (17.9%), consumer 0/95 (0.0%), refa
 | `P8-D5.fast.s02` | Test invalid resource or transform behavior and corrected retry | test | open | conditional | P8-D5 implementation for the same selected profile and provider. |
 | `P8-D5.exit.s01` | Independently compare selected FreeCAD geometry, units, layers and annotation | test | open | conditional | P8-D5.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D5.exit.s02` | Verify the claimed native FreeCAD platform route and installed converter | test | open | conditional | P8-D5.fast controls for the same profile plus the named independent or native witness. |
-| `P8-D6.input.s01.ac1032-helix-consumer-owners` | Pin the selected ODA AC1032 named-block HELIX and compare pinned LibreCAD callback/save owners | inventory | open | ready | Rerun the existing ODA/LibreDWG source witness at exact codec head and compare pinned consumer callback/model/save source and tests; do not credit the prior codec witness alone. Delivery, output, native and ABI gates remain open. |
+| `P8-D6.input.s01.ac1032-helix-consumer-owners` | Pin the selected ODA AC1032 named-block HELIX and compare pinned LibreCAD callback/save owners | inventory | complete | — | Rerun the existing ODA/LibreDWG source witness at exact codec head and compare pinned consumer callback/model/save source and tests; do not credit the prior codec witness alone. Delivery, output, native and ABI gates remain open. |
 | `P8-D6.input.s01.remaining` | Pin remaining MLINE, HELIX, SHX, TRACE, VPORT or TEXT producer/version and consumer gap profiles | inventory | open | conditional | Select a distinct producer/version, consumer profile, source owner and reproducible witness. |
 | `P8-D6.input.s02` | Map selected callback, cache and resource owners to focused tests | inventory | open | conditional | For this exact outcome: Map selected callback, cache and resource owners to focused tests. Use the pinned source, owner and controls in parentScopes[P8-D6.input]; record a specific missing input or witness as a blocker. |
 | `P8-D6.implement.s01` | Implement one selected MLINE or HELIX callback and ownership profile | implementation | open | conditional | P8-D6.input source, owner and provider evidence for the same profile. |
