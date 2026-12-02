@@ -34148,8 +34148,58 @@ bool runR2013SplineBitLongBoundaryTest() {
         && parsed.fitlist[1]->x == secondFit.x
         && parsed.fitlist[1]->y == secondFit.y
         && parsed.fitlist[1]->z == secondFit.z;
-    return fieldsMatch && input.isGood() && input.getBitLong() == sentinel
-        && input.isGood();
+    if (!fieldsMatch || !input.isGood() || input.getBitLong() != sentinel
+        || !input.isGood())
+        return false;
+
+    // These four nonzero values each use selector 01 followed by one byte.
+    // Exercise the body helper's own partial-publication contract, not the
+    // separate enclosing SPLINE/HELIX reset and callback contract.
+    for (const std::size_t selectorBit : {0u, 10u, 20u, 30u}) {
+        std::vector<std::uint8_t> malformed = encoded.data();
+        for (std::size_t bit = selectorBit; bit < selectorBit + 2u; ++bit)
+            malformed[bit / 8u] |= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
+        dwgBuffer bad(malformed.data(), malformed.size());
+        SplineBodyParserProbe retry;
+        retry.degree = 71;
+        if (retry.parseBody(DRW::AC1027, bad, bodyEndBit) || bad.isGood()
+            || bad.getPosition() * 8u + bad.getBitPos() != selectorBit + 2u)
+            return false;
+        if ((selectorBit == 0u && retry.m_scenario != 0)
+            || (selectorBit == 10u && retry.m_splineFlags1 != 0)
+            || (selectorBit == 20u && retry.m_knotParam != 15)
+            || retry.degree != (selectorBit == 30u ? 0 : 71)
+            || (selectorBit != 0u && retry.m_scenario != 2))
+            return false;
+        // A retry uses fresh input; the failed live BL cursor is invalid.
+        dwgBuffer corrected(encoded.data().data(), encoded.data().size());
+        if (!retry.parseBody(DRW::AC1027, corrected, bodyEndBit)
+            || !corrected.isGood() || retry.m_scenario != 2
+            || retry.m_splineFlags1 != splineFlags1
+            || retry.m_knotParam != knotParameter || retry.degree != 1
+            || corrected.getBitLong() != sentinel || !corrected.isGood())
+            return false;
+
+        // Test every boundary within the two selector and eight payload bits.
+        for (std::size_t available = 0; available < 10u; ++available) {
+            dwgBuffer truncated(encoded.data().data(), encoded.data().size());
+            SplineBodyParserProbe incomplete;
+            incomplete.degree = 71;
+            if (incomplete.parseBody(DRW::AC1027, truncated, selectorBit + available)
+                || !truncated.isGood()
+                || truncated.getPosition() * 8u + truncated.getBitPos() != selectorBit
+                || incomplete.degree != 71)
+                return false;
+            if (selectorBit != 0u && incomplete.m_scenario != 2)
+                return false; // Earlier body fields can remain assigned.
+            dwgBuffer retryInput(encoded.data().data(), encoded.data().size());
+            if (!incomplete.parseBody(DRW::AC1027, retryInput, bodyEndBit)
+                || !retryInput.isGood() || incomplete.m_splineFlags1 != splineFlags1
+                || incomplete.m_knotParam != knotParameter || incomplete.degree != 1)
+                return false;
+        }
+    }
+    return true;
 }
 
 bool runAc1024SplineVersionBoundaryTest() {
