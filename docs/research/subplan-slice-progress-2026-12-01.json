@@ -4426,10 +4426,15 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.integrated"
+        ],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed",
         "stage": "implementation",
         "readiness": "conditional",
@@ -4437,7 +4442,67 @@
         "dependsOn": "Pinned ISO source and same-read frame census; ODA v5.4.1 common entity, LINE, EED, block control and block record layouts; unique named-block owner and physical member/sidecar spans; existing BLOCKS staged view and writer source-to-output identity receipt. Existing single-model-space and no-extension profiles must retain their semantics.",
         "acceptance": "Capture a bounded selected real ISO LINE and its EED/APPID references, exact source bytes and physical layer handle; bind the same-read source publication, owner BLOCK_HEADER, BLOCK_CONTROL membership, unique block identity, and extension-bearing LAYER_CONTROL and LAYER membership without inferring identity from matching coordinates. Validate immutable full-width roles, offsets, generation, uniqueness and owner/member closure. At the staged BLOCKS section bind the selected original source and block identities to the emitted LINE and owner using actual writer remap/identity receipts, and verify the exact group 8 provider, geometry and represented EED; independently read output and compare it to the same selected source. Exercise wrong owner, target, handle width, role, membership, duplicated or missing provider, EED mutation, cross-import/stale and late staged mutation, atomic destination preservation and corrected same-adapter retry. Preserve existing model-space and no-extension behavior and test their regressions. If physical owner or EED spans, authenticated identity or staged inspection cannot be proved, keep this child and combined gate open.",
         "scopePolicy": "Only the selected local named-block source and its exact LAYER/EED edge; no general block, EED, geometry or native rendering claim.",
-        "readinessReason": "Conditional: ISO LINEs carry EED and are in multi-entity named blocks; current private source witness and plain-LINE staged inspector support a narrower model-space/no-EED profile."
+        "readinessReason": "Split into bounded physical source evidence, immutable same-read witness, staged BLOCKS identity inspection and a mandatory integrated gate; no completion credit."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "deliverable": "Independently decode the selected ISO named-block LINE and its source owner, EED, APPID and LAYER membership",
+        "dependsOn": "Pinned /Users/dli/doc/dwg/title_block-iso.dwg AC1024 source SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, unknown producer; local LibreDWG peer and ODA v5.4.1 §§20.1–2, 20.4.21, 20.4.51–54, 20.4.65–66 and 28. Existing source graph evidence and named-line feasibility receipt.",
+        "acceptance": "Using diagnostic-only capture, retain complete CRC-checked frame bodies and exact source locations, map ordinals, widths, versions and types from one read for LINE 0x2159, BLOCK_HEADER 0x127, BLOCK_CONTROL 0x01, APPID 0x1FB, APPID_CONTROL 0x1B, LAYER 0x04 and LAYER_CONTROL 0x10, including required extension state. Independently walk the physical source spans, ownership roles, exact EED APPID and 1070/1071/1005 values, layer link, names and complete ordered control and 117-member block relationships; prove unique selected occurrence and target membership without coordinate matching. Compare an independent peer, preserve source hash, producer uncertainty, CRC and logical-offset provenance, and distinguish library decompression from independent decoding. Exercise feasible wrong role/target, duplicate/missing member, truncation, stale or foreign session and restored or reimport retry controls, stating whether mutations affect actual DWG or only captured diagnostics. This is source evidence only, not admission or output qualification.",
+        "scopePolicy": "One pinned local source and the selected LINE and its exact owner, APPID and LAYER edges; no general block, EED, wider-handle or native claim.",
+        "readinessReason": "Pinned source, peer and feasibility receipt exist; physical frame capture and independent complete-byte walk remain to be done."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Build an immutable same-read witness for the selected named-block LINE, EED, providers and complete membership",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source and completed ISO graph-source evidence for the same pinned import; existing reader frame ledger and journalled BLOCK reachability. Preserve existing model-space/no-EED and no-extension profiles.",
+        "acceptance": "Bind immutable deep-copied or equivalently authenticated physical source bytes, typed values, EED/APPID resolution, layer/control and extension identity, full ordered block membership, block control, owner and source publication to one finalized reader-owned identity and exact import generation. Support the observed 2634-byte block, 117 member slots, EED and 2088-byte preview under explicit bounded resource caps without dropping unrelated state. Verify type, full source token widths, uniqueness, owner and membership roles, offsets and ordinals; reject ambiguous or narrowed handles, aliases, missing/duplicate providers, wrong owner/role/target, typed and physical mutation, stale and foreign imports. Demonstrate corrected same-adapter reimport/retry and existing single-model-space/no-EED/no-extension regression controls. Do not authorize full ISO export or substitute structural match, borrowed mutable references or coordinates for source identity.",
+        "scopePolicy": "One selected real AC1024 named-block source, immutable same-read identity and dependencies; existing profiles and whole-drawing strict refusal preserved.",
+        "readinessReason": "Conditional on completed physical source proof, graph evidence and feasible bounded retention of the 117-member block and EED."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Inspect the selected ISO LINE, APPID and LAYER through staged BLOCKS and writer identity receipts",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness and same-attempt staged BLOCKS, TABLES and writer source-to-minted/owner identity receipts; ASCII and Binary independent output readback.",
+        "acceptance": "In the active staged BLOCKS view identify the exact LINE and mapped BLOCK_RECORD from the same source ticket and actual writer source-to-minted mapping, not geometry or handle coincidence. Verify unique correct LINE owner and group 8 against the authenticated emitted LAYER table provider, geometry, represented APPID and ordered EED values including 1005 remapped to the selected self identity. Revalidate live immutable source and target identities at finalization; require unique source-to-output LINE and owner/section identity. Exercise wrong or missing owner, provider, role, target, width, APPID and EED, duplicate identities, cross-import/stale, late source and staged mutation, sentinel preservation, corrected same-adapter retry, ASCII and Binary independent readback and existing model-space/no-extension regressions. Remain conditional on the full source witness and do not enable full-drawing strict output merely because this bounded inspection passes. If the unrelated whole-drawing gate still refuses, use a non-admitting selected-source test projection to exercise the staged writer and peer readback; do not treat that projection as a full strict ISO conversion or bypass the unresolved 0x54B gate.",
+        "scopePolicy": "Selected LINE and its exact staged BLOCKS identity and providers only; no geometry-multiset, entire-drawing or native fidelity claim.",
+        "readinessReason": "Requires the immutable same-read witness and an EED-aware BLOCKS inspector; current plain-LINE inspector and model-space path do not qualify this case."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.integrated",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Compose the selected ISO named-block LINE/EED source and staged output proofs under the original full acceptance",
+        "dependsOn": "All three siblings C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks for the same unchanged import and staged attempt; existing profiles and parent acceptance.",
+        "acceptance": "Capture a bounded selected real ISO LINE and its EED/APPID references, exact source bytes and physical layer handle; bind the same-read source publication, owner BLOCK_HEADER, BLOCK_CONTROL membership, unique block identity, and extension-bearing LAYER_CONTROL and LAYER membership without inferring identity from matching coordinates. Validate immutable full-width roles, offsets, generation, uniqueness and owner/member closure. At the staged BLOCKS section bind the selected original source and block identities to the emitted LINE and owner using actual writer remap/identity receipts, and verify the exact group 8 provider, geometry and represented EED; independently read output and compare it to the same selected source. Exercise wrong owner, target, handle width, role, membership, duplicated or missing provider, EED mutation, cross-import/stale and late staged mutation, atomic destination preservation and corrected same-adapter retry. Preserve existing model-space and no-extension behavior and test their regressions. If physical owner or EED spans, authenticated identity or staged inspection cannot be proved, keep this child and combined gate open. The source, immutable witness and staged inspection siblings are all mandatory for the same import and writer attempt; sibling completion alone does not close this integrated gate. Preserve the separate unresolved 0x54B XDATA source-target and combined strict-output prerequisites; this child does not itself authorize whole-drawing ISO admission.",
+        "scopePolicy": "Mandatory integrated exit retaining the complete original named-block LINE/EED acceptance; no broader output/native or whole-drawing closure.",
+        "readinessReason": "Conditional until all three sibling proofs compose against the same import and attempt with all original acceptance controls."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source",
@@ -4466,8 +4531,8 @@
         "stage": "implementation",
         "readiness": "conditional",
         "deliverable": "Qualify the combined ISO graph and named-block LINE/EED through full strict ASCII/Binary conversion",
-        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source for the same pinned import and unchanged selected data; integrated source/profile revalidation and the original parent gates.",
-        "acceptance": "Source-graph, named-block LINE/EED and XDATA target prerequisites must be complete and composed for the same import before changing strict output admission. For the pinned source, physically decode the complete CRC-checked dictionary and placeholder frames, field spans and role-6 parent tokens; bind them to their exact import generation, unique class, source and typed identities, NOD root, Normal entry, default, owners and reciprocal reactors. Do not admit a graph merely from its numeric handles or frame sizes. Independently characterize and source-bind the one-reactor ACAD_MATERIAL dictionary, all three named material providers and layer 0 material reference; preserve their values, identities and relationships after remapping. Bind and inspect layer 0 extension dictionary and its ADSK_XREC_LAYER_RECONCILED XRECORD, including owner, reactor and group 290 value. Independently check relevant LINE/LAYER source and output identities and group 8 under the original parent acceptance. Run the unmodified strict CLI conversion to completion in both ASCII and Binary, and independently reopen and compare the source and output graph, including unique LAYER group 347 Global and group 390 Normal targets, dictionary and placeholder default/owner/reactors, extension links and XRECORD value. Verify both opaque callbacks are qualified through the actual finalizer and account for any later failure without bypass. Add wrong-role, owner, target, duplicates, cross-import/stale, truncation, typed/physical and late-stage mutation, destination-preservation and corrected same-adapter retry controls as applicable; run existing mechanical and architectural controls. Record exact binaries, commands, hashes and the distinction between independently decoded DWG and staged/peer DXF observations. Full strict conversion success is required for this child; if another gate remains, keep it open. Preserve all original parent, other profile, native and release gates. The three prerequisites, their staged identities and all original combined exit conditions are mandatory: a graph-only or geometry-multiset success earns no completion and does not authorize strict conversion. Distinguish selected peer comparisons from other drawing content. The independently observed LWPOLYLINE XDATA 1005 target 0x54B must have proven source identity and semantics before strict ISO output is admitted.",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.integrated, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.xdata-target-source for the same pinned import and unchanged selected data; integrated source/profile revalidation and the original parent gates.",
+        "acceptance": "Source-graph, named-block LINE/EED and XDATA target prerequisites must be complete and composed for the same import before changing strict output admission. For the pinned source, physically decode the complete CRC-checked dictionary and placeholder frames, field spans and role-6 parent tokens; bind them to their exact import generation, unique class, source and typed identities, NOD root, Normal entry, default, owners and reciprocal reactors. Do not admit a graph merely from its numeric handles or frame sizes. Independently characterize and source-bind the one-reactor ACAD_MATERIAL dictionary, all three named material providers and layer 0 material reference; preserve their values, identities and relationships after remapping. Bind and inspect layer 0 extension dictionary and its ADSK_XREC_LAYER_RECONCILED XRECORD, including owner, reactor and group 290 value. Independently check relevant LINE/LAYER source and output identities and group 8 under the original parent acceptance. Run the unmodified strict CLI conversion to completion in both ASCII and Binary, and independently reopen and compare the source and output graph, including unique LAYER group 347 Global and group 390 Normal targets, dictionary and placeholder default/owner/reactors, extension links and XRECORD value. Verify both opaque callbacks are qualified through the actual finalizer and account for any later failure without bypass. Add wrong-role, owner, target, duplicates, cross-import/stale, truncation, typed/physical and late-stage mutation, destination-preservation and corrected same-adapter retry controls as applicable; run existing mechanical and architectural controls. Record exact binaries, commands, hashes and the distinction between independently decoded DWG and staged/peer DXF observations. Full strict conversion success is required for this child; if another gate remains, keep it open. Preserve all original parent, other profile, native and release gates. The three prerequisites, their staged identities and all original combined exit conditions are mandatory: a graph-only or geometry-multiset success earns no completion and does not authorize strict conversion. Distinguish selected peer comparisons from other drawing content. The independently observed LWPOLYLINE XDATA 1005 target 0x54B must have proven source identity and semantics before strict ISO output is admitted. The named-block prerequisite is its mandatory integrated child, with all three narrower source, witness and staged children complete for the same import; do not count a partial child as combined acceptance.",
         "scopePolicy": "Keep the full ISO strict-output refusal until all three prerequisite proofs and complete combined acceptance hold; retain other profiles and native/release gates.",
         "readinessReason": "Conditional: source-bound named-block LINE/EED and composed staged identity proofs remain open."
       },
@@ -8798,6 +8863,27 @@
       "oldCompletedTotal": 65,
       "newCompletedTotal": 65,
       "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate the selected ISO named-block LINE/EED physical source, immutable same-read witness, staged BLOCKS inspection and mandatory integrated acceptance; preserve the original full gate, unresolved XDATA 0x54B and strict-output refusal, with no completion credit.",
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed"
+      ],
+      "replacementIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.integrated"
+      ],
+      "oldActiveTotal": 259,
+      "newActiveTotal": 262,
+      "oldCompletedTotal": 65,
+      "newCompletedTotal": 65,
+      "evidence": [
+        "docs/research/p0-c3-iso-named-line-feasibility-2026-12-02.md"
+      ]
     }
   ],
   "parentScopes": {
