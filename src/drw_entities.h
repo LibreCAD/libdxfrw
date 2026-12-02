@@ -316,15 +316,15 @@ protected:
     void calculateAxis(DRW_Coord extPoint);
     //apply extrusion to @extPoint and return data in @point
     void extrudePoint(DRW_Coord extPoint, DRW_Coord *point);
-    [[nodiscard]] virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0)=0;
+    LIBDXFRW_NODISCARD virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0)=0;
     //parses dwg common start part to read entity
-    [[nodiscard]] virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBuf, std::uint32_t bs=0);
+    LIBDXFRW_NODISCARD virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBuf, std::uint32_t bs=0);
     // Parse the common header with an independent R2007+ string cursor so
     // derived readers receive the exact detached-string boundary.
-    [[nodiscard]] bool parseDwgCommon(DRW::Version version, dwgBuffer *buf,
+    LIBDXFRW_NODISCARD bool parseDwgCommon(DRW::Version version, dwgBuffer *buf,
                                       std::uint32_t bs=0);
     //parses dwg common handles part to read entity
-    [[nodiscard]] bool parseDwgEntHandle(
+    LIBDXFRW_NODISCARD bool parseDwgEntHandle(
         DRW::Version version, dwgBuffer *buf,
         bool resetHandleStream = true,
         std::uint64_t handleEndBit = (std::numeric_limits<std::uint64_t>::max)());
@@ -333,7 +333,7 @@ protected:
     // AC1015, AC1018, and AC1024 (R2010).  For AC1024, strBuf receives
     // string data (TV/TU) and handleBuf receives the handle stream; both
     // are null for AC1015/AC1018 (single-buffer encoding).
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                             dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr)
         { (void)version; (void)buf; (void)bs; (void)strBuf; (void)handleBuf; return false; }
     // Emits dwg common start part for an entity.  strBuf only used for
@@ -494,7 +494,7 @@ public:
     UTF8STRING dataStoragePayloadMarkerSection;
 
     //! AC1027+ common entity header bit advertising a DataStorage payload.
-    [[nodiscard]] bool hasDataStorageBinaryData() const noexcept {
+    LIBDXFRW_NODISCARD bool hasDataStorageBinaryData() const noexcept {
         return hasDsData != 0;
     }
 
@@ -504,26 +504,26 @@ public:
     }
 
     //! Values decoded from the common DWG entity handle tail.
-    [[nodiscard]] std::int32_t dwgReactorCount() const noexcept {
+    LIBDXFRW_NODISCARD std::int32_t dwgReactorCount() const noexcept {
         return numReactors;
     }
-    [[nodiscard]] std::uint8_t dwgXDictionaryFlag() const noexcept {
+    LIBDXFRW_NODISCARD std::uint8_t dwgXDictionaryFlag() const noexcept {
         return xDictFlag;
     }
-    [[nodiscard]] bool hasDwgCommonLinkTail() const noexcept {
+    LIBDXFRW_NODISCARD bool hasDwgCommonLinkTail() const noexcept {
         return commonLinkTailValidated;
     }
 
     //! Access the DWG-only common-header layer/linetype handles. These are
     //! public only to let embedded entities retain their independent handle
     //! stream; ordinary DXF callers should use layer and lineType instead.
-    [[nodiscard]] std::uint32_t dwgLayerHandle() const noexcept {
+    LIBDXFRW_NODISCARD std::uint32_t dwgLayerHandle() const noexcept {
         return layerH.ref;
     }
-    [[nodiscard]] std::uint64_t dwgLayerHandle64() const noexcept {
+    LIBDXFRW_NODISCARD std::uint64_t dwgLayerHandle64() const noexcept {
         return layerH.ref64;
     }
-    [[nodiscard]] std::uint8_t dwgLayerHandleRole() const noexcept {
+    LIBDXFRW_NODISCARD std::uint8_t dwgLayerHandleRole() const noexcept {
         return layerH.rawCode;
     }
     void setDwgLayerHandle(std::uint32_t ref) noexcept {
@@ -540,7 +540,7 @@ public:
         layerH.code = resolvedRef == 0 ? 0 : 5;
         layerH.rawCode = role;
     }
-    [[nodiscard]] std::uint32_t dwgLinetypeHandle() const noexcept {
+    LIBDXFRW_NODISCARD std::uint32_t dwgLinetypeHandle() const noexcept {
         return lTypeH.ref;
     }
     void setDwgLinetypeHandle(std::uint32_t ref) noexcept {
@@ -554,10 +554,10 @@ public:
         if (ref == 0 && ltFlags == 3u)
             ltFlags = 0u;
     }
-    [[nodiscard]] bool hasDwgAcDbColorHandle() const noexcept {
+    LIBDXFRW_NODISCARD bool hasDwgAcDbColorHandle() const noexcept {
         return hasAcDbColorH;
     }
-    [[nodiscard]] std::uint32_t dwgAcDbColorHandle() const noexcept {
+    LIBDXFRW_NODISCARD std::uint32_t dwgAcDbColorHandle() const noexcept {
         return acDbColorHandle;
     }
     void setDwgAcDbColorHandle(bool present, std::uint32_t ref) noexcept {
@@ -584,7 +584,7 @@ public:
     std::vector<PendingHandleRef> pendingLayerRefResolutions;
 
     // Encode the common DWG EED stream used by entities and table records.
-    [[nodiscard]] static bool encodeDwgEed(
+    LIBDXFRW_NODISCARD static bool encodeDwgEed(
         DRW::Version version, const std::vector<DRW_Variant*>& extData,
         const std::vector<PendingHandleRef>& appIdRefs,
         const std::vector<PendingHandleRef>& layerRefs,
@@ -711,7 +711,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     DRW_Coord basePoint;      /*!<  base point, code 10, 20 & 30 */
@@ -737,12 +737,12 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     //! Exact AC1024 selected planar frame evidence, not graph or export proof.
     //! The source and publication must belong to the same completed import.
-    [[nodiscard]] bool matchesAc1024PlanarDwgSourceExact(
+    LIBDXFRW_NODISCARD bool matchesAc1024PlanarDwgSourceExact(
         const DRW_DwgAc1024PlanarSource &source,
         const DRW_DwgFramePublication &publication) const noexcept;
     DRW_Coord secPoint;        /*!< second point, code 11, 21 & 31 */
@@ -762,9 +762,9 @@ public:
     }
 
 protected:
-    [[nodiscard]] bool parseDwg(DRW::Version version, dwgBuffer *buf,
+    LIBDXFRW_NODISCARD bool parseDwg(DRW::Version version, dwgBuffer *buf,
                                 std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
                                  std::uint32_t bs=0,
                                  dwgBufferW *strBuf=nullptr,
                                  dwgBufferW *handleBuf=nullptr) override;
@@ -783,7 +783,7 @@ public:
     }
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle xline entity
@@ -816,7 +816,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     double radious = 0.0;           /*!< radius, code 40 */
@@ -855,7 +855,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     //! interpret dwg data (was already determined to be part of this object)
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     double staangle = 0.0;      /*!< start angle, code 50 in radians*/
@@ -886,7 +886,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     //! interpret dwg data (was already determined to be part of this object)
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 private:
     void correctAxis();
@@ -918,7 +918,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     // DWG SOLID/TRACE uses basePoint.z as a shared native OCS elevation.
@@ -944,7 +944,7 @@ public:
 protected:
     //! interpret dwg data (was already determined to be part of this object)
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     //! first corner (2D)
@@ -1009,7 +1009,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     //! interpret dwg data (was already determined to be part of this object)
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     int invisibleflag;       /*!< invisible edge flag, code 70 */
@@ -1139,7 +1139,7 @@ public:
     //! the bytes. A retained DWG object frame is not counted as ACIS payload;
     //! DXF bytes count only when bounded by a recognized group-1/3/310 chunk.
     //! This is a computed, non-virtual accessor and adds no object-layout state.
-    [[nodiscard]] PayloadStatus modelerPayloadStatus() const noexcept {
+    LIBDXFRW_NODISCARD PayloadStatus modelerPayloadStatus() const noexcept {
         bool hasCarrierBytes = !m_dwgAcisPayload.empty()
             || !dataStorageData.empty();
         if (m_objectSize == 0 && m_bodyBitSize == 0
@@ -1169,7 +1169,7 @@ public:
         return PayloadStatus::Unknown;
     }
 
-    [[nodiscard]] const char* modelerPayloadStatusName() const noexcept {
+    LIBDXFRW_NODISCARD const char* modelerPayloadStatusName() const noexcept {
         switch (modelerPayloadStatus()) {
         case PayloadStatus::Unknown:
             return "unknown";
@@ -1281,7 +1281,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
@@ -1332,9 +1332,9 @@ private:
         m_dxfOverridePropertyCount = -1;
     }
 
-    [[nodiscard]] bool validateGeometry() const;
-    [[nodiscard]] bool validateDxf() const;
-    [[nodiscard]] bool validateDxfOutput() const;
+    LIBDXFRW_NODISCARD bool validateGeometry() const;
+    LIBDXFRW_NODISCARD bool validateDxf() const;
+    LIBDXFRW_NODISCARD bool validateDxfOutput() const;
 };
 
 //! SHAPE entity shell. The SHX glyph itself is not interpreted here.
@@ -1350,7 +1350,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
@@ -1470,7 +1470,7 @@ private:
     bool m_dxfOleSubclassSeen = false;
 
 protected:
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
@@ -1521,7 +1521,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
                    std::uint32_t bs=0, dwgBufferW *strBuf=nullptr,
                    dwgBufferW *handleBuf=nullptr) override;
 
@@ -1556,7 +1556,7 @@ public:
 protected:
     void resetDwgState();
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version v, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version v, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr,
                    dwgBufferW *handleBuf=nullptr) override;
 
@@ -1608,7 +1608,7 @@ private:
     std::size_t m_dxfRetainedNameBytes = 0u;
 public:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
-    [[nodiscard]] bool validateDxf() const;
+    LIBDXFRW_NODISCARD bool validateDxf() const;
 };
 
 //! CAMERA entity shell. LibreCAD does not render cameras, but preserves the
@@ -1630,7 +1630,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version v, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version v, dwgBufferW *buf,
                    std::uint32_t bs=0, dwgBufferW *strBuf=nullptr,
                    dwgBufferW *handleBuf=nullptr) override;
 
@@ -1659,7 +1659,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDxfVariant(const DRW_Variant& value);
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version v, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version v, dwgBufferW *buf,
                                  std::uint32_t bs=0,
                                  dwgBufferW *strBuf=nullptr,
                                  dwgBufferW *handleBuf=nullptr) override;
@@ -1755,7 +1755,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version v, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version v, dwgBufferW *buf,
                                  std::uint32_t bs=0,
                                  dwgBufferW *strBuf=nullptr,
                                  dwgBufferW *handleBuf=nullptr) override;
@@ -1817,7 +1817,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING text;                  /*!< Visual representation of the tolerance, code 1 */
@@ -1855,7 +1855,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING name;             /*!< block name, code 2 */
@@ -1908,7 +1908,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING name;         /*!< block name, code 2 */
@@ -1920,7 +1920,7 @@ public:
     int rowcount;            /*!< row count, code 71 */
     double colspace;         /*!< column space, code 44 */
     double rowspace;         /*!< row space, code 45 */
-    [[nodiscard]] bool isMInsert() const noexcept {
+    LIBDXFRW_NODISCARD bool isMInsert() const noexcept {
         return colcount > 1 || rowcount > 1;
     }
     /*!< Attached attribute entities, populated by DWG dispatcher when
@@ -2257,17 +2257,17 @@ public:
     // Direct DWG encoding and the transactional whole-file route admit only
     // the bounded generated AC1018 plain-text profile; unknown retained body
     // subrecords and unqualified source-model fields remain refused.
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
                                  std::uint32_t bs=0,
                                  dwgBufferW *strBuf=nullptr,
                                  dwgBufferW *handleBuf=nullptr) override;
 
 private:
-    [[nodiscard]] bool encodeDwgWithExtension(DRW::Version version,
+    LIBDXFRW_NODISCARD bool encodeDwgWithExtension(DRW::Version version,
                                  dwgBufferW *buf, std::uint32_t bs,
                                  dwgBufferW *strBuf, dwgBufferW *handleBuf,
                                  bool allowExtensionDictionary);
-    [[nodiscard]] bool parseDwgWithR21Profile(
+    LIBDXFRW_NODISCARD bool parseDwgWithR21Profile(
         DRW::Version version, dwgBuffer *buf, std::uint32_t bs,
         bool autoCad2007Profile, bool legacyGridRequested);
 protected:
@@ -2450,7 +2450,7 @@ public:
 protected:
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
     // ODA §20.4.97: standalone in AC1021; AC1024+ embeds this payload in TABLE.
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
                                  dwgBufferW *strBuf,
                                  dwgBufferW *handleBuf) const;
 public:
@@ -2460,7 +2460,7 @@ public:
     // Complete matched DXF schema companions. Copies share immutable metadata;
     // the legacy m_content view is not independently lossless when this exists.
     std::shared_ptr<const DRW_TableContentDxfMetadata> m_dxfMetadata;
-    [[nodiscard]] bool validateDwgPayload(DRW::Version version) const;
+    LIBDXFRW_NODISCARD bool validateDwgPayload(DRW::Version version) const;
 };
 
 //! Class to handle lwpolyline entity
@@ -2539,10 +2539,10 @@ public:
 
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
     bool validateDxf() const;
     virtual bool parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     int vertexnum = 0;        /*!< number of vertex, code 90 */
@@ -2631,11 +2631,11 @@ protected:
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
     bool parseDwgForReader(DRW::Version version, dwgBuffer *buf,
                            std::uint32_t bs, bool &rawOnly);
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 public:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     //! Validate this model and retained DXF parser state before copying it.
-    [[nodiscard]] bool validateDxfRecord() const { return validateDxf(); }
+    LIBDXFRW_NODISCARD bool validateDxfRecord() const { return validateDxf(); }
     double scale;                  /*!< BD / DXF 40 */
     std::uint8_t justification;          /*!< RC / DXF 70 — 0=top, 1=zero, 2=bottom */
     DRW_Coord basePoint;           /*!< 3BD / DXF 10 20 30 */
@@ -2656,7 +2656,7 @@ private:
     static constexpr std::int32_t kMaxDxfLines = 255;
     static constexpr std::int32_t kMaxDxfParameters = 5000;
 
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
     bool validateDxf() const;
 
     // Transient state for DXF parseCode multi-vertex/multi-element walk.
@@ -2741,7 +2741,7 @@ public:
 protected:
     void resetDwgState();
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr,
                    dwgBufferW *handleBuf=nullptr) override;
 public:
@@ -2759,7 +2759,7 @@ public:
     std::vector<DRW_Coord> clipBoundary;  /*!< 2D clip in OCS */
     std::vector<DRW_Coord> inverseClipBoundary; /*!< R2010+ inverted clip */
 private:
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
     int m_currentClipVertexIdx;
     int m_currentInverseClipVertexIdx;
     std::uint32_t m_inverseClipVertexCount = 0;
@@ -2823,7 +2823,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool validateDxf() const;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     double height = 0.0;       /*!< height text, code 40 */
@@ -2881,7 +2881,7 @@ protected:
     void resetAttribDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING tag;            /*!< attribute tag, code 2 */
@@ -2936,7 +2936,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     void resetDwgState();
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING prompt;         /*!< prompt string, code 3 */
@@ -3014,7 +3014,7 @@ public:
     //! semantics or producer-wide compatibility.
     //! Linked MTEXT records remain independent entities; this does not merge
     //! them or establish rendering semantics.
-    [[nodiscard]] DRW_MTextLegacyColumnXDataStatus getLegacyColumnXData(
+    LIBDXFRW_NODISCARD DRW_MTextLegacyColumnXDataStatus getLegacyColumnXData(
         DRW_MTextLegacyColumnXData& data) const;
 
 protected:
@@ -3022,7 +3022,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     void updateAngle();    // recalculate angle if 'hasXAxisVec' is true
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 private:
     // MTEXT chunks may span many physical group-3/group-1 records. Keep the
@@ -3106,7 +3106,7 @@ public:
 private:
     bool hasXAxisVec; /* renamed by djm for better description */
     enum class DxfOrientationMode { LegacyApi, Rotation, Direction };
-    [[nodiscard]] DxfOrientationMode dxfOrientationForOutput() const;
+    LIBDXFRW_NODISCARD DxfOrientationMode dxfOrientationForOutput() const;
     bool m_dxfOrientationSeen = false;
     bool m_dxfOrientationSnapshotValid = false;
     double m_dxfAngleSnapshot = 0.0;
@@ -3158,7 +3158,7 @@ private:
             reset(); return *this;
         }
     } m_dxfOrientationScope;
-    [[nodiscard]] bool finalizeDxfColumnObject() const noexcept;
+    LIBDXFRW_NODISCARD bool finalizeDxfColumnObject() const noexcept;
 };
 
 //! A bounded legacy MTEXT main-subclass column carrier from DXF input.
@@ -3211,7 +3211,7 @@ public:
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 public:
     int m_rTextFlags;   /*!< RTEXT flags, code 70 (bit 0: DIESEL vs xref path) */
@@ -3257,7 +3257,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 public:
     DRW_Coord m_center;          /*!< arc center, code 10/20/30 */
@@ -3362,9 +3362,9 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     using DRW_Point::parseDwg;
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0, double el=0);
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     double stawidth;          /*!< Start width, code 40 */
@@ -3393,7 +3393,7 @@ public:
 
 protected:
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                    dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
@@ -3487,21 +3487,21 @@ public:
             ++seqEndH.size;
     }
     std::uint32_t dwgSeqEndHandle() const { return seqEndH.ref; }
-    [[nodiscard]] std::size_t dwgHandleListSize() const noexcept {
+    LIBDXFRW_NODISCARD std::size_t dwgHandleListSize() const noexcept {
         return hadlesList.size();
     }
-    [[nodiscard]] bool isDwgVertexCompatible(
+    LIBDXFRW_NODISCARD bool isDwgVertexCompatible(
         const DRW_Vertex& vertex) const noexcept;
 
 protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
     enum class PolyfaceVertexRole { Invalid, Coordinate, Face };
     static PolyfaceVertexRole polyfaceVertexRole(const DRW_Vertex& vertex) noexcept;
-    [[nodiscard]] bool validateVertexTypesDxf() const noexcept;
+    LIBDXFRW_NODISCARD bool validateVertexTypesDxf() const noexcept;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     int flags;               /*!< polyline flag, code 70, default 0 */
@@ -3518,7 +3518,7 @@ public:
     std::shared_ptr<DRW_SeqEnd> seqEndEntity;
 
 private:
-    [[nodiscard]] bool encodeDwgWithVertexRoles(DRW::Version version,
+    LIBDXFRW_NODISCARD bool encodeDwgWithVertexRoles(DRW::Version version,
         dwgBufferW* buf, dwgBufferW* handleBuf, bool useSoftVertexPointers);
     std::list<std::uint32_t>hadlesList; //list of handles, only in 2004+
     std::uint32_t firstEH = 0;  //handle of first entity, only in pre-2004
@@ -3609,11 +3609,11 @@ public:
 protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
-    [[nodiscard]] bool validatePayloadFields(bool allowMixedLists = false) const;
-    [[nodiscard]] bool validateHatchBoundaryDxf() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields(bool allowMixedLists = false) const;
+    LIBDXFRW_NODISCARD bool validateHatchBoundaryDxf() const;
     virtual bool validateDxf() const;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
     // Spline payload (scenario/degree/knots/ctrl/fit) WITHOUT the leading
     // common-entity parse or the trailing entity-handle data.  Shared with
     // DRW_Helix, whose AcDbHelix trailer follows the spline body (Phase 8a-1).
@@ -3694,7 +3694,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool validateDxf() const override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     std::int32_t m_majorVersion = 0;   /*!< AcDbHelix major version, code 90 */
@@ -3938,7 +3938,7 @@ protected:
         return code < 20 || code > 23;
     }
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
     // Shared DWG boundary-loop reader (loop count + per-loop path/edge/polyline
     // data). Extracted so DRW_MPolygon::parseDwg reuses the identical loop body
     // while supplying its own differing leading/trailing field order.
@@ -4217,7 +4217,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool validateDxf() const;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 private:
@@ -4298,7 +4298,7 @@ protected:
 public:
     // SHADOWS DRW_Line::encodeDwg — without this override an IMAGE would
     // encode as a LINE (oType 19).  Emits oType 101 + the IMAGE body.
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
     std::int32_t m_classVersion = 0; /*!< class version, code 90 (0..10) */
     std::uint32_t ref = 0;           /*!< Hard reference to imagedef object, code 340 */
@@ -4328,7 +4328,7 @@ public:
        the WIPEOUTVARIABLES OBJECTS-section object, not per-entity. */
     bool clipMode = false;
 
-    [[nodiscard]] bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
 
     /// True only when the stored IMAGE/WIPEOUT clipping payload matches its
     /// declared type. Type 1 is two opposite rectangle corners; type 2 is a
@@ -4401,7 +4401,7 @@ public:
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
@@ -4450,7 +4450,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf,
                    std::uint32_t bs=0, dwgBufferW *strBuf=nullptr,
                    dwgBufferW *handleBuf=nullptr) override;
 
@@ -4563,7 +4563,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool finalizeDxf();
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
@@ -4707,7 +4707,7 @@ protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     bool finalizeDxf();
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
@@ -4802,7 +4802,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
@@ -5439,7 +5439,7 @@ public:
     std::string getName(){return name;}                   /*!< Name of the block that contains the entities, code 2 */
     void setName(const std::string s) {name = s;}
     //! Logical payload estimate for the three owned DIMENSION strings.
-    [[nodiscard]] std::size_t retainedStringPayloadBytes() const noexcept {
+    LIBDXFRW_NODISCARD std::size_t retainedStringPayloadBytes() const noexcept {
         return name.size() + text.size() + style.size() + 3u;
     }
 //    int getType(){ return type;}                      /*!< Dimension type, code 70 */
@@ -5547,7 +5547,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle  linear or rotated dimension entity
@@ -5570,7 +5570,7 @@ public:
     void setOblique(const double d) {setOb52(d);}
 
 protected:
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle radial dimension entity
@@ -5597,7 +5597,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle large (jogged) radial dimension entity
@@ -5633,7 +5633,7 @@ public:
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 private:
     bool m_largeRadialSubclassSeen = false;
@@ -5663,7 +5663,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle angular dimension entity
@@ -5694,7 +5694,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 
@@ -5724,7 +5724,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 //! Class to handle arc length dimension entity (ARC_DIMENSION / AcDbArcDimension)
@@ -5760,7 +5760,7 @@ public:
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 private:
     bool m_arcSubclassSeen = false;
 };
@@ -5789,7 +5789,7 @@ public:
 
 protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 };
 
 
@@ -5819,7 +5819,7 @@ protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     UTF8STRING style;                            /*!< Dimension style name, code 3 */
@@ -5841,8 +5841,8 @@ public:
 
     std::vector<std::shared_ptr<DRW_Coord>> vertexlist;  /*!< vertex points list, code 10, 20 & 30 */
 
-    [[nodiscard]] bool validatePayloadFields() const;
-    [[nodiscard]] bool validateDxf() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validateDxf() const;
 
 private:
     friend class DxfLeaderDstyleTestAccess;
@@ -6015,12 +6015,12 @@ protected:
        Returns true when the code belongs to the context block (consumed);
        false when at entity level so parseCode falls through to its own switch. */
     bool parseDxfContextCode(int code, const std::unique_ptr<dxfReader>& reader);
-    [[nodiscard]] bool validateDxf() const;
+    LIBDXFRW_NODISCARD bool validateDxf() const;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0,
                            dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 private:
-    [[nodiscard]] bool encodeDwgBody(DRW::Version version, dwgBufferW *buf,
+    LIBDXFRW_NODISCARD bool encodeDwgBody(DRW::Version version, dwgBufferW *buf,
                                      std::uint32_t bs, dwgBufferW *strBuf,
                                      dwgBufferW *handleBuf);
 
@@ -6172,10 +6172,10 @@ public:
 protected:
     void resetDwgState();
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader) override;
-    [[nodiscard]] bool validatePayloadFields() const;
-    [[nodiscard]] bool validateDxf() const;
+    LIBDXFRW_NODISCARD bool validatePayloadFields() const;
+    LIBDXFRW_NODISCARD bool validateDxf() const;
     virtual bool parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs=0) override;
-    [[nodiscard]] virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
+    LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
     double pswidth;           /*!< Width in paper space units, code 40 */

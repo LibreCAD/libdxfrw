@@ -316,15 +316,17 @@
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "deliverable": "Make installed-header nodiscard annotations valid under strict C++14 while preserving C++17 diagnostics",
         "stage": "implementation",
-        "status": "open",
+        "status": "complete",
         "readiness": "ready",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-cxx14-installed-nodiscard-syntax-2026-12-02.json"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "dependsOn": "Candidate efa96282eb577e60c0cca69b534d77d1ad1e467d, the recorded strict C++14 installed adapter and C++14/ABI migration evidence; seven installed headers contain 373 nodiscard occurrences. Public optional, string_view, filesystem, inline variables and ABI strategy are separate unresolved blockers.",
         "acceptance": "Replace only installed-header nodiscard spellings with one project-prefixed language-aware annotation that preserves nodiscard diagnostics in C++17 and later, including MSVC language-mode reporting, and expands to valid C++14 syntax without changing declarations, types, layouts or function signatures. Compile exact annotation controls under strict C++14 and C++17 with available Clang and GCC, checking warning presence in C++17 and absence of C++17-attribute diagnostics in C++14; compare the actual installed adapter diagnostic counts before and after. Run applicable installed-consumer, public-header and library tests; compare pre/post shared exported symbols and representative layouts, document toolchain/platform limits and audit exact-source-bound inventories. Update source qualification digest and record reproducible evidence. No claim that public headers, complete library, existing binary adapters, C++14 production or ABI compatibility are complete; preserve all parent requirements.",
         "scopePolicy": "Only public-header nodiscard syntax; retain all public C++17 types, linkage decisions, remaining syntax, build requirements and C0.2 parent gates.",
-        "readinessReason": "Exact installed header sites, prior diagnostic baseline and local C++14/C++17 compilers are available; implement and test without changing public signatures."
+        "readinessReason": "Strict C++14/C++17 syntax and diagnostics, C++17 ABI spot checks and recorded consumer controls passed; the full C++14 contract remains open."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s11.remaining",
@@ -1771,7 +1773,7 @@
         "readiness": "ready",
         "dependsOn": "ODA AC1024 LINE source with in-envelope CLAYER physical bit span, independently checked CRC/handle walk and reader-issued selected LAYER/control identity.",
         "acceptance": "For the selected ODA AC1024 LINE source, bind physical in-envelope HEADER CLAYER role/target and valid CRC to the reader-issued same-read LAYER publication and LAYER_CONTROL membership. Verify an independently decompressed and decoded producer source, checksum-resealed wrong-role and target and bad-CRC negatives, no forged or stale ticket, state preservation and corrected same-reader retry. Rerun affected generated LINE staged and MLINE controls and rebind each changed exact-source review. Keep the unclassified post-sentinel suffix and all strict/partial output gates unchanged; a second MINSERT source is a physical control only.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p0-c12-clayer-architectural-layer-rebind-2026-12-02.json",
           "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
@@ -1785,7 +1787,7 @@
         "completionCommit": null,
         "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
         "supersededBy": [],
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s05.remaining",
@@ -4252,14 +4254,14 @@
         "readiness": "ready",
         "dependsOn": "Selected real AC1024 architectural-example source and its 25-member APPID control, ACAD 0x12 and Global MATERIAL 0x98 dependencies; exact source identity and relevant producer provenance must be recorded. Compare local mechanical source SHA-256 854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858 and architectural source SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7; producer provenance remains unknown.",
         "acceptance": "Verify real-source physical full-width role and unique membership for the selected MATERIAL/APPID source graph, including ACAD 0x12 and Global MATERIAL 0x98 target/owner/source binding. Add focused graph mutations, refusal, destination preservation and corrected retry, with staged ASCII and Binary checks. Record whether downstream gates prevent complete CLI conversion, and distinguish source mutations from independent producer evidence. No inventory alone earns completion; full LINE/LAYER, remaining versions, independent/native output and original parent gates remain open. Prefer bounded dynamic same-import physical APPID_CONTROL and NOD membership proof over sample-specific list admission: require non-null unique full-width role-checked references, immutable typed and source-name bindings, and same-import ownership with independently documented limits. Test both source graphs and mixed-source/profile controls; do not infer other targets or whole-drawing closure.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected AC1024 real-source MATERIAL/APPID dependency prerequisite only; all other edges and parent output/native gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Selected bounded implementation and scoped source, strict output, mutation and retry controls are recorded; residual and native gates stay open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining",
@@ -4284,7 +4286,7 @@
         "parent": "C3.1.remaining-after-mechanical-header",
         "deliverable": "Bind the selected AC1024 architectural LAYER_CONTROL and LAYER/material sources to staged output",
         "stage": "implementation",
-        "status": "complete",
+        "status": "open",
         "readiness": "ready",
         "evidence": [
           "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md"
@@ -4294,7 +4296,7 @@
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, unknown producer provenance; seven LAYER_CONTROL members and seven LAYER-to-Global MATERIAL edges independently observed with LibreDWG 0.14. Compare prior mechanical_example-imperial.dwg SHA-256 854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858, six layers. Read ODA v5.4.1 LAYER_CONTROL, LAYER, handles and section framing before any DWG reader change.",
         "acceptance": "For the selected real AC1024 source, independently bit-walk the LAYER_CONTROL and all seven LAYER source frames after explicitly identified decompression, verifying full-width roles, owners, member uniqueness, pointer spans and MATERIAL target 0x98; compare independent peer identities and preserve unknown producer provenance. Generalize the existing six-layer source check only to a bounded nonempty count with exact same-import frame/publication and immutable typed/name evidence, unique names and one-to-one source-control membership. Verify each selected 16-bit one-byte hard-pointer material span and unchanged typed value, with owner, wrong-role, target, missing, duplicate, wide-alias and retry controls. Exercise staged ASCII/Binary output, unique emitted LAYER and MATERIAL providers and source-to-output reference remapping, destination preservation and corrected same-adapter retry; rerun existing six-layer controls. Run real CLI conversion to determine and record any later refusal, without bypassing it. Preserve independent/native output, other widths, semantic fields, versions, graph and all original parent gates. Do not credit a source inventory alone.",
         "scopePolicy": "Selected AC1024 real-source LAYER_CONTROL/LAYER-to-MATERIAL and staged provider prerequisite; retain all other profiles and original parent gates.",
-        "readinessReason": "Selected bounded implementation and scoped source, strict output, mutation and retry controls are recorded; residual and native gates stay open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining",
@@ -5743,7 +5745,7 @@
         "deliverable": "Verify selected AC1024 architectural LINE import, edit and FCStd reopen in headless FreeCAD",
         "stage": "test",
         "readiness": "ready",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json"
         ],
@@ -5752,7 +5754,7 @@
         "dependsOn": "Local AC1024 architectural_example-imperial.dwg SHA-256 52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7, producer provenance unknown; pinned FreeCAD 477a704 incremental patched Import module, exact installed current converter, ezdxf and LibreDWG source observations, isolated preferences and reconstructed PySide6/Draft resources. Exploratory current-source conversion and headless import have run; their assertions and source-bound evidence remain to be completed.",
         "acceptance": "Pin exact codec and FreeCAD sources, binaries, loaded module and converter identities, isolated material/model resources, compatibility alias, settings, source and output hashes, platform and commands. Verify a six-byte truncated AC1024 input refuses conversion without importer handoff, followed by the corrected real-source open in the same FreeCAD process. Independently decode source model-space LINE endpoints and verify all 22 imported line endpoint pairs after FreeCAD reports inches-to-mm scaling of 25.4; select one uniquely identified line, move it +25.4 mm in X, save FCStd and freshly reopen it, then verify its changed endpoints and the remaining 21 lines. Record all reported unsupported features and settings, including two VIEWPORTs and disabled text/dimension import. Distinguish source probe and peer results from application readback; no general native GUI/rendering, dimension or INSERT fidelity, DXF edit/export, insert mode, independent producer provenance or broader platform claim. Preserve all original parent and residual gates.",
         "scopePolicy": "One local AC1024 source, one headless Draft open and selected LINE edit/FCStd reopen on the pinned macOS incremental build; all other modes, entities, consumers and parent gates remain open.",
-        "readinessReason": "The scoped local AC1024 FreeCAD open, 22-LINE source comparison, edit, FCStd save/reopen and truncated-input retry passed with the pinned converter; unsupported content and broader consumer gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "P8-D5.fast.s01.remaining",
@@ -5840,7 +5842,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-helix-architectural-layer-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-five-mline-rebind-2026-12-02.json",
@@ -5861,7 +5863,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6157,7 +6159,7 @@
         "id": "R1.1.s01.ac1027-spline-bl-publication",
         "parent": "R1.1",
         "stage": "inventory",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r1-spline-publication-architectural-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-publication-five-mline-rebind-2026-12-02.json",
@@ -6171,7 +6173,7 @@
         "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
         "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "R1.1.s01.remaining",
@@ -6210,7 +6212,7 @@
         "id": "R1.1.s02.ac1027-spline-imagedef-bl",
         "parent": "R1.1",
         "stage": "source-evidence",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r1-spline-imagedef-architectural-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-imagedef-five-mline-rebind-2026-12-02.json",
@@ -6223,7 +6225,7 @@
         "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "R1.1.s02.remaining",
@@ -6322,7 +6324,7 @@
         "id": "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
         "parent": "R2.1",
         "stage": "inventory",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r21-architectural-layer-rebind-2026-12-02.json",
           "docs/research/r21-ltype-control-dictionary-five-mline-rebind-2026-12-02.json",
@@ -6335,7 +6337,7 @@
         "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
         "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
         "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "R2.1.s01.remaining",
@@ -6453,7 +6455,7 @@
         "readiness": "ready",
         "dependsOn": "Pin exact fff504f52 or explicitly equivalent source/test blobs. Staged RecordCursor in src/intern/dxf_staged_output.h blob 4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089 and independent dx_raster_output::Cursor in src/intern/dxf_raster_output.h blob e32170aa6c06d2e7f335207d27d12635f4adc78a have different classifier ownership, typed validation, byte bounds and token ceilings. Raster is explicitly an independent physical oracle, not an extraction target merely because framing appears similar.",
         "acceptance": "Compare source owners, borrowed-span lifetimes, ASCII and Binary framing and scalar classification for both existing standalone and LibreCAD-legacy transport profiles, with exact source/test blobs and selected generated text, numeric, binary and contextual 1005 vectors. Record malformed/truncated boundaries, byte/work ceilings, cursor/output disposition, and any differences without assuming their policies coincide. Rerun dwg2dxf_raster_observer_profiles, dwg2dxf_raster_observer_profile_faults, dwg2dxf_raster_xrecord_scope_framing, dwg2dxf_native_xrecord_application_scope, dwg2dxf_native_xrecord_scope_faults, libdxfrw_dxf_staged_image_reference and libdxfrw_staged_underlay_links, and add focused independent physical-byte or peer comparisons where existing controls do not establish the selected contract. Document whether common mechanics are justified, or preserve the distinct implementations; preserve independent raster oracle, ordering/application-scoped 1005 policy, rollback/retry, all remaining extraction, native and output qualification gates.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r24-architectural-layer-rebind-2026-12-02.json",
           "docs/research/r24-staged-raster-polyline-rebind-2026-12-02.json",
@@ -6463,7 +6465,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "R2.4.s01.remaining",
@@ -6521,7 +6523,7 @@
         "readiness": "ready",
         "dependsOn": "Pin current source and test blobs at 1a3c5b233 or an explicitly checked equivalent. Generated in-memory AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF controls cover ASCII and Binary. The earlier UNDERLAY independent readback is historical; IMAGE writer-version readback is same-library evidence.",
         "acceptance": "Compare source capture, generation and snapshot lifetimes, definition ownership and references, quotas, staged audit/backpatch, publication, rollback and retry for the selected AC1032 generated UNDERLAY and planned IMAGE/IMAGEDEF profiles. Record exact source/test blobs, operation and encoding. Rerun dwg2dxf_underlay_definition_graph, libdxfrw_staged_underlay_links, libdxfrw_image_writer_version_allocation and libdxfrw_dxf_staged_image_reference; document the selected paths and failure/retry results. The AC1027 image-definition-plan failure test is auxiliary, not AC1032 evidence. Decide whether any common mechanics are justified or document the distinct contracts. Keep independent IMAGE output, native, broader producer, ABI and R3.3 migration gates open.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r33-architectural-layer-rebind-2026-12-02.json",
           "docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json",
@@ -6531,7 +6533,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Rebound to committed cb8c69b14 using exact-source review and the recorded focused controls; prior receipts remain historical and native, broader output and parent gates remain open."
+        "readinessReason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical."
       },
       {
         "id": "R3.3.s01.remaining",
@@ -8431,6 +8433,58 @@
       "evidence": [
         "docs/research/p4-ac1024-layer-control-session-bound-source-proof-2026-11-16.json",
         "docs/research/p8-librecad-ac1024-title-export-gates-2026-11-15.json"
+      ]
+    },
+    {
+      "kind": "reopen_completed_slices",
+      "plan": "codec",
+      "reason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical.",
+      "reopenedIds": [
+        "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material"
+      ],
+      "oldActiveTotal": 253,
+      "newActiveTotal": 253,
+      "oldCompletedTotal": 61,
+      "newCompletedTotal": 58,
+      "evidence": [
+        "docs/research/p0-cxx14-installed-nodiscard-syntax-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_completed_slices",
+      "plan": "consumer_3d_qualification",
+      "reason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners",
+        "P8-D5.fast.s01.ac1024-architectural-open-edit-fcstd"
+      ],
+      "oldActiveTotal": 100,
+      "newActiveTotal": 100,
+      "oldCompletedTotal": 7,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/p0-cxx14-installed-nodiscard-syntax-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_completed_slices",
+      "plan": "refactoring_api",
+      "reason": "Installed public-header annotations changed; rebind exact integrated source and test hashes and rerun the named behavioral controls before restoring completion. Prior receipts remain historical.",
+      "reopenedIds": [
+        "R1.1.s01.ac1027-spline-bl-publication",
+        "R1.1.s02.ac1027-spline-imagedef-bl",
+        "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+        "R2.4.s01.staged-raster-cursor-comparison",
+        "R3.3.s01.ac1032-underlay-planned-image-lifecycle"
+      ],
+      "oldActiveTotal": 38,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 7,
+      "newCompletedTotal": 2,
+      "evidence": [
+        "docs/research/p0-cxx14-installed-nodiscard-syntax-2026-12-02.json"
       ]
     }
   ],

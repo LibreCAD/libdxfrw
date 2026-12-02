@@ -30,6 +30,14 @@
 
 #define DRW_VERSION "3.0.0"
 
+// Preserve C++17 diagnostics while allowing strict C++14 syntax. This
+// annotation does not change the declared function type or ABI.
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L
+# define LIBDXFRW_NODISCARD [[nodiscard]]
+#else
+# define LIBDXFRW_NODISCARD
+#endif
+
 #include <array>
 #include <cstddef>
 #include <cstdint>

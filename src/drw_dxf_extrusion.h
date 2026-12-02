@@ -25,25 +25,25 @@
 // changing the output; the input and output may alias. The returned copy is for
 // native DXF OCS or AC1024 DWG output. Other DWG revisions are unqualified.
 namespace DRW_DxfLegacyExtrusion {
-[[nodiscard]] bool toNativeOcs(const DRW_Circle& input, DRW_Circle& output) noexcept;
-[[nodiscard]] bool toNativeOcs(const DRW_Arc& input, DRW_Arc& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Circle& input, DRW_Circle& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Arc& input, DRW_Arc& output) noexcept;
 // Recover all four OCS corners after exactly one legacy TRACE/SOLID extrusion
 // application. The same caller preconditions and atomicity apply. These
 // overloads are for DXF output; DWG output is not yet qualified. A 3DFACE is
 // excluded even though it derives from DRW_Trace, because its points use WCS.
-[[nodiscard]] bool toNativeOcs(const DRW_Trace& input, DRW_Trace& output) noexcept;
-[[nodiscard]] bool toNativeOcs(const DRW_Solid& input, DRW_Solid& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Trace& input, DRW_Trace& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Solid& input, DRW_Solid& output) noexcept;
 // Recover a TEXT insertion and alignment point after exactly one actual legacy
 // extrusion application, as performed by the DXF reader when requested. This
 // is for DXF output; the DWG reader does not currently apply that transform to
 // TEXT. Exact runtime types exclude ATTRIB, ATTDEF, MTEXT and other subclasses.
-[[nodiscard]] bool toNativeOcs(const DRW_Text& input, DRW_Text& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Text& input, DRW_Text& output) noexcept;
 // Recover the insertion point of an exact, un-attributed INSERT after one
 // actual legacy extrusion application. Attached attributes, a retained SEQEND,
 // or stored child handles are refused; their independent frames need separate
 // recovery. This overload is qualified for DXF output only. The current DWG
 // reader delivers INSERT in its native frame without applying this transform.
-[[nodiscard]] bool toNativeOcs(const DRW_Insert& input, DRW_Insert& output) noexcept;
+LIBDXFRW_NODISCARD bool toNativeOcs(const DRW_Insert& input, DRW_Insert& output) noexcept;
 }
 
 // Nonmutating extraction of LWPOLYLINE vertex positions in WCS. Input must
@@ -56,7 +56,7 @@ namespace DRW_DxfLegacyExtrusion {
 // null vertices, nonfinite values or unrepresentable coordinates without
 // changing output. On success output is replaced.
 namespace DRW_DxfGeometry {
-[[nodiscard]] bool lwPolylineVerticesToWcs(const DRW_LWPolyline& input,
+LIBDXFRW_NODISCARD bool lwPolylineVerticesToWcs(const DRW_LWPolyline& input,
                                           std::vector<DRW_Coord>& output) noexcept;
 }
 

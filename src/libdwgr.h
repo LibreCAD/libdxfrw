@@ -454,8 +454,8 @@ public:
     /// not a thread-safety guarantee. Binary consumers must rebuild against
     /// the updated headers; the private admission state changes object layout.
     //read: return true if all ok
-    [[nodiscard]] bool read(DRW_Interface *interface_, bool ext);
-    [[nodiscard]] bool readBuffer(const std::uint8_t *data, std::uint64_t size,
+    LIBDXFRW_NODISCARD bool read(DRW_Interface *interface_, bool ext);
+    LIBDXFRW_NODISCARD bool readBuffer(const std::uint8_t *data, std::uint64_t size,
                     DRW_Interface *interface_, bool ext);
 
     /**
@@ -504,7 +504,7 @@ public:
     /// The `bin` parameter is ignored — DWG is always binary — but
     /// kept for API symmetry with `dxfRW::write`.  Returns true on
     /// success, false on error; error code accessible via `getError()`.
-    [[nodiscard]] bool write(DRW_Interface *interface_, DRW::Version ver, bool bin);
+    LIBDXFRW_NODISCARD bool write(DRW_Interface *interface_, DRW::Version ver, bool bin);
 
     struct WriteSkipCounters {
         std::size_t entityWrites { 0 };
@@ -1043,9 +1043,9 @@ private:
         BlockDefinition
     };
 
-    [[nodiscard]] bool openFile(std::ifstream *filestr);
-    [[nodiscard]] bool openBuffer(std::unique_ptr<dwgBuffer> buffer);
-    [[nodiscard]] bool readInstalledReader();
+    LIBDXFRW_NODISCARD bool openFile(std::ifstream *filestr);
+    LIBDXFRW_NODISCARD bool openBuffer(std::unique_ptr<dwgBuffer> buffer);
+    LIBDXFRW_NODISCARD bool readInstalledReader();
     void captureReaderDiagnostics(bool readSucceeded);
     void resetReadDiagnostics();
     void resetWriteSkipCounters();
@@ -1060,27 +1060,27 @@ private:
                                    bool hasHandle = false,
                                    bool secondary = false);
     void recordOperationDiagnosticForError(DRW::error value);
-    [[nodiscard]] bool recordWriteResult(WriteSkipKind kind, bool ok,
+    LIBDXFRW_NODISCARD bool recordWriteResult(WriteSkipKind kind, bool ok,
                                          bool knownObjectFailure = false);
-    [[nodiscard]] bool writeObjectTransaction(
+    LIBDXFRW_NODISCARD bool writeObjectTransaction(
         WriteSkipKind kind, const std::function<bool()>& write,
         bool allowIdempotentNoFrame = false);
-    [[nodiscard]] bool writeObjectTransaction(
+    LIBDXFRW_NODISCARD bool writeObjectTransaction(
         WriteSkipKind kind, DRW_TableEntry *mutationTarget,
         const std::function<bool()>& write,
         bool allowIdempotentNoFrame = false);
-    [[nodiscard]] bool writeFixedObjectFrameTransaction(
+    LIBDXFRW_NODISCARD bool writeFixedObjectFrameTransaction(
         WriteSkipKind kind, dwgWriter15 *objectWriter,
         const DRW_TableEntry *object, DRW_TableEntry *mutationTarget,
         const std::function<bool()>& write);
-    [[nodiscard]] bool encodeEntityForWrite(
+    LIBDXFRW_NODISCARD bool encodeEntityForWrite(
         DRW_Entity *ent, DRW_Entity *mutationTarget = nullptr);
-    [[nodiscard]] bool registerTableEntityClassForWrite(DRW_Table *table);
+    LIBDXFRW_NODISCARD bool registerTableEntityClassForWrite(DRW_Table *table);
     struct DwgEntityWriteState;
     struct DwgTableWriteState;
-    [[nodiscard]] DwgEntityWriteState captureEntityWriteState(
+    LIBDXFRW_NODISCARD DwgEntityWriteState captureEntityWriteState(
         DRW_Entity *entity) const;
-    [[nodiscard]] DwgTableWriteState captureTableWriteState(
+    LIBDXFRW_NODISCARD DwgTableWriteState captureTableWriteState(
         DRW_TableEntry *entry) const;
     void restoreEntityWriteState(const DwgEntityWriteState& state);
     void restoreTableCallerWriteStatesNoAlloc() noexcept;
@@ -1094,17 +1094,17 @@ private:
     void rememberCallerMutation(const DwgTableWriteState& state);
     void forgetCallerMutations(
         const std::vector<DwgEntityWriteState>& states);
-    [[nodiscard]] bool consumeCompoundSeqEndFailureForTest() noexcept {
+    LIBDXFRW_NODISCARD bool consumeCompoundSeqEndFailureForTest() noexcept {
         const bool fail = m_failNextCompoundSeqEndForTest;
         m_failNextCompoundSeqEndForTest = false;
         return fail;
     }
-    [[nodiscard]] bool consumeFieldClassRegistrationFailureForTest() noexcept {
+    LIBDXFRW_NODISCARD bool consumeFieldClassRegistrationFailureForTest() noexcept {
         const bool fail = m_failNextFieldClassRegistrationForTest;
         m_failNextFieldClassRegistrationForTest = false;
         return fail;
     }
-    [[nodiscard]] bool processDwg();
+    LIBDXFRW_NODISCARD bool processDwg();
     static DRW::Version sniffVersion(dwgBuffer *buffer);
     static std::unique_ptr< dwgReader > createReaderForVersion(DRW::Version version, std::unique_ptr<dwgBuffer> buffer, dwgRW *p);
 

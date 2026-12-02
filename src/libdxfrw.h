@@ -693,13 +693,13 @@ public:
      * @param ext should the extrusion be applied to convert in 2D?
      * @return true for success
      */
-    [[nodiscard]] bool read(DRW_Interface *interface_, bool ext);
-    [[nodiscard]] bool readAscii(DRW_Interface *interface_, bool ext, std::string& content);
+    LIBDXFRW_NODISCARD bool read(DRW_Interface *interface_, bool ext);
+    LIBDXFRW_NODISCARD bool readAscii(DRW_Interface *interface_, bool ext, std::string& content);
     /** Read a caller-owned complete DXF byte snapshot. ASCII and binary are
      * detected using the same sentinel and R12 rules as file-backed read().
      * The library bounds and owns its stream copy for the duration of the
      * operation; callback, budget and reentrancy rules match readAscii(). */
-    [[nodiscard]] bool readBuffer(DRW_Interface *interface_, bool ext,
+    LIBDXFRW_NODISCARD bool readBuffer(DRW_Interface *interface_, bool ext,
                                   const std::string& content);
     void setBinary(bool b) {binFile = b;}
 
@@ -711,12 +711,12 @@ public:
     /// registrations/remaps/reservations remain available for the next attempt.
     /// finalizeDxfWrite runs after emission, before publication; facade record
     /// writes and output setup mutations are rejected in that final phase.
-    [[nodiscard]] bool write(DRW_Interface *interface_, DRW::Version ver, bool bin);
+    LIBDXFRW_NODISCARD bool write(DRW_Interface *interface_, DRW::Version ver, bool bin);
     /** Write to a private temporary, then synchronously verify it before
      * atomic publication. The verifier must remain read-only. A null verifier
      * is rejected; callback rejection or exception preserves the previous
      * destination. Ordinary write has no additional consumer verifier. */
-    [[nodiscard]] bool writeVerified(DRW_Interface *interface_, DRW::Version ver,
+    LIBDXFRW_NODISCARD bool writeVerified(DRW_Interface *interface_, DRW::Version ver,
                                      bool bin, DRW_StagedFileVerifier verifier,
                                      void* context);
     /// Mandatory BYBLOCK/BYLAYER/CONTINUOUS rows have no pattern. Nonempty or

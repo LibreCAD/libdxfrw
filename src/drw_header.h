@@ -398,20 +398,20 @@ public:
 
 protected:
     bool parseCode(int code, const std::unique_ptr<dxfReader>& reader);
-    [[nodiscard]] bool parseDwgImpl(DRW::Version version, dwgBuffer *buf,
+    LIBDXFRW_NODISCARD bool parseDwgImpl(DRW::Version version, dwgBuffer *buf,
                                     dwgBuffer *hBbuf,
                                     std::uint8_t mv = 0);
-    [[nodiscard]] bool parseDwgBody(DRW::Version version, dwgBuffer *buf,
+    LIBDXFRW_NODISCARD bool parseDwgBody(DRW::Version version, dwgBuffer *buf,
                                     dwgBuffer *hBbuf, std::uint8_t mv,
                                     bool consumeTrailer);
-    [[nodiscard]] bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *hBbuf, std::uint8_t mv=0);
+    LIBDXFRW_NODISCARD bool parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *hBbuf, std::uint8_t mv=0);
     /// Inverse of parseDwg: emits the bit-packed body of the HEADER
     /// section.  For R2000 (AC1015), `buf` and `hBbuf` may alias the
     /// same accumulator since the handle stream is inline.  Order of
     /// emission matches parseDwg byte-for-byte.
     /// For R2007+ (AC1021+), TV/TU header strings are written to `strBuf`
     /// (the separate string stream); dwgWriter appends them + the footer.
-    [[nodiscard]] bool encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hBbuf,
+    LIBDXFRW_NODISCARD bool encodeDwg(DRW::Version version, dwgBufferW *buf, dwgBufferW *hBbuf,
                    dwgBufferW *strBuf = nullptr);
 private:
     /// The DXF HEADER variables carry the documented flag fields, but not
@@ -423,26 +423,26 @@ private:
     void decodeDwgHeaderFlags(std::uint32_t flags);
     /// Internal source-reference capture used by dwgReader; the public
     /// HEADER layout and the legacy protected parser signature stay intact.
-    [[nodiscard]] bool parseDwgForReader(
+    LIBDXFRW_NODISCARD bool parseDwgForReader(
         DRW::Version version, dwgBuffer* buf, dwgBuffer* hBbuf,
         std::uint8_t mv, std::array<dwgHandle, 20>* currentReferences);
-    [[nodiscard]] bool parseDwgImplForReader(
+    LIBDXFRW_NODISCARD bool parseDwgImplForReader(
         DRW::Version version, dwgBuffer* buf, dwgBuffer* hBbuf,
         std::uint8_t mv, std::array<dwgHandle, 20>* currentReferences);
-    [[nodiscard]] bool parseDwgBodyForReader(
+    LIBDXFRW_NODISCARD bool parseDwgBodyForReader(
         DRW::Version version, dwgBuffer* buf, dwgBuffer* hBbuf,
         std::uint8_t mv, bool consumeTrailer,
         std::array<dwgHandle, 20>* currentReferences);
     /// Writer-only variant supplies the root object identity from the
     /// writer's reserved graph; source HEADER provenance remains separate.
-    [[nodiscard]] bool encodeDwgForWriter(
+    LIBDXFRW_NODISCARD bool encodeDwgForWriter(
         DRW::Version version, dwgBufferW *buf, dwgBufferW *hBbuf,
         dwgBufferW *strBuf, std::uint32_t namedObjectDictionaryHandle,
         std::uint32_t plotSettingsDictionaryHandle,
         std::array<std::uint64_t, 19>* currentReferenceBits = nullptr,
         std::uint32_t groupDictionaryHandle = 0,
         std::uint32_t plotStyleDictionaryHandle = 0);
-    [[nodiscard]] bool encodeDwgForWriterMaterial(
+    LIBDXFRW_NODISCARD bool encodeDwgForWriterMaterial(
         DRW::Version version, dwgBufferW *buf, dwgBufferW *hBbuf,
         dwgBufferW *strBuf, std::uint32_t namedObjectDictionaryHandle,
         std::uint32_t plotSettingsDictionaryHandle,
