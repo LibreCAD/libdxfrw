@@ -3209,13 +3209,19 @@
         "stage": "inventory",
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-E source and code owners; no implementation gate is implied.",
-        "acceptance": "Required outcome: Inventory TABLESTYLE, dictionary, CELLSTYLEMAP and content-format owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "acceptance": "Required outcome: Inventory TABLESTYLE, dictionary, CELLSTYLEMAP and content-format owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory. The selected AC1021 Pool_Detail source owner inventory is complete with 32 current-source anchors and a reproducible peer/callback comparison; source-reported last-saver metadata is not authenticated producer history. Producer witness, source-frame/role proof, full graph, output and native requirements remain in P5-E.1.s02/s03 and P5-E.exit.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5e-ac1021-pool-owner-inventory-2026-12-02.md",
+          "docs/research/p5e-selected-owner-inventory-2026-12-02.json",
+          "docs/research/p5e-selected-pool-peer-projection-2026-12-02.json",
+          "docs/research/p5e-selected-pool-callback-2026-12-02.txt",
+          "docs/research/p5e-selected-pool-strict-disposition-2026-12-02.txt"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": ""
       },
       {
         "id": "P5-E.1.s02",

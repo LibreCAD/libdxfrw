@@ -1568,6 +1568,8 @@ EXTRA_DIST = \
     tools/research/p5b_field_census/verify.py \
     tools/research/p5d_ac1024_table_witness.cs \
     tools/research/p5d_ac1024_table_witness.csproj \
+    tools/research/p5e_selected_owner_inventory.py \
+    tools/research/p5e_selected_pool_callback.cpp \
     tools/research/p6_ac1024_autodesk_ltype_slot_audit.py \
     tools/research/p6_ac1032_table_dwg_owner_peer.py \
     tools/research/p6_ac1032_table_handle_bits.py \
@@ -1757,6 +1759,7 @@ EXTRA_DIST = \
     tools/research/verify_oda_legacy_dictionary_ownership.py \
     tools/research/verify_oda_legacy_layer_graph.py \
     tools/research/verify_oda_legacy_xrecord_lengths.py \
+    tools/research/verify_p5e_selected_pool.py \
     tools/research/verify_pre2004_line_color_name_refusal.py \
     tools/research/verify_pre2004_primitive_alpha_refusal.py \
     tools/research/verify_pre2004_primitive_color_name_refusal.py \
