@@ -714,6 +714,39 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond five-element preview.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A five-element preview does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work; record denominator changes.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.rc-preview-budget",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split full nonzero RC preview with accounting from remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.rc-preview-budget",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Support bounded MLINE previews across the nonzero RC element-count range",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Selected ODA AC1024 255-element source and independent frame/handle walk; existing five-element preview, source revalidation and per-read quotas.",
+        "acceptance": "Admit nonzero RC element counts through 255 within the existing 4096-byte frame cap and a monotonic per-read accounted-storage budget. Preserve 512 misses, 4096 attempts, source/CRC revalidation, ordinary callbacks and cached hits after storage exhaustion. Account for admitted snapshots even when cache insertion fails, sources are noncontiguous or old snapshots remain in event journals; use checked arithmetic and reset per read. Test producer AC1024 255 and independent frame/handle walk, state shared decompression and peer-decoder limits, generated intermediate and 255 counts, budget exhaustion, source replacement, allocation failure, callback exception and corrected retry. The accounting bound is not an absolute heap/RSS cap; no broader producer/output/native qualification follows.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only bounded preview of the RC count domain; frame size, output and native profiles remain separate.",
+        "supersededBy": [],
+        "readinessReason": "ODA AC1024 255-element source and independently walked frame are available; accounting design and focused controls remain."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond bounded RC preview.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. A bounded RC preview does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -5848,6 +5881,25 @@
       "newCompletedTotal": 28,
       "evidence": [
         "docs/research/p0-minsert-oda-planar-version-witness-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate full RC-range preview with bounded per-read retained accounting from other MLINE profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.rc-preview-budget",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 221,
+      "newActiveTotal": 222,
+      "oldCompletedTotal": 30,
+      "newCompletedTotal": 30,
+      "evidence": [
+        "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json"
       ]
     }
   ],
