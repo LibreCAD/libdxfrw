@@ -6,6 +6,8 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
+Snapshot at parent `a20b2bf83`: codec 39/231 (16.9%), consumer 0/94 (0.0%), refactoring 1/32 (3.1%). This artifact-only change closes no slices. The shared 10-commit integration sample `ffb9d6307` through `a20b2bf83` contains 4 source-touching commits across 1 hour 10 minutes 55 seconds; it is not a per-sub-plan rate.
+
 [Machine-readable slice ledger](subplan-slice-progress-2026-12-01.json) · [Previous zero-baseline ledger](subplan-progress-baseline-2026-12-01.json) · [Parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
 ## Codec, source graphs and versions
