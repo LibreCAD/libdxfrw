@@ -32,7 +32,8 @@ class DwgCodePageTestAccess {
 public:
     static bool cacheIsEmpty(dwgRW& facade) {
         return facade.reader && facade.reader->m_mlineStylePreviewCache.empty()
-            && facade.reader->m_mlineStylePreviewMisses==1u;
+            && facade.reader->m_mlineStylePreviewMisses==1u
+            && facade.reader->m_mlineStylePreviewAccountedBytes>0u;
     }
 };
 

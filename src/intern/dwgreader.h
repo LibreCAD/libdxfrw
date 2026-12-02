@@ -2342,6 +2342,11 @@ public:
   };
   std::size_t m_mlineStylePreviewAttempts{0u};
   std::size_t m_mlineStylePreviewMisses{0u};
+  // Cumulative admitted snapshot/storage charge; not refunded on cache
+  // replacement because journal events may still own displaced snapshots.
+  std::size_t m_mlineStylePreviewAccountedBytes{0u};
+  static bool addMLinePreviewCharge(std::size_t& total, std::size_t count,
+                                    std::size_t width) noexcept;
   std::unordered_map<std::uint32_t, MLinePreviewCacheEntry> m_mlineStylePreviewCache;
   std::shared_ptr<const DRW_MLineStyle> probeMLineStylePreview(
       dwgBuffer* source, std::uint32_t entityHandle,

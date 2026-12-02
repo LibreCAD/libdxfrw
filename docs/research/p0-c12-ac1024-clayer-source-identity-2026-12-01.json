@@ -119,5 +119,12 @@
     "normal": "PASS 12/12 combined LINE, MLINE, MINSERT and CLAYER controls on integrated candidate in 17.66 seconds.",
     "sanitizer": "PASS 10/10 selected LINE/MLINE/CLAYER tests in 32.43 seconds on isolated candidate with all eight compared source/test blobs identical.",
     "independentReadback": "Fresh integrated generated one- and 17-LINE ASCII/Binary outputs passed LibreDWG and ezdxf source, owner and geometry checks with zero audit errors/fixes."
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "49e16a666",
+      "evidence": "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 focused normal and 10 sanitized controls, plus independent generated ASCII/Binary readback, passed after RC-range preview integration. Original source hashes remain historical."
+    }
+  ]
 }

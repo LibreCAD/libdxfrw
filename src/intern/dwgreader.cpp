@@ -7748,6 +7748,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   mlineStyleNameMap.clear();
   m_mlineStylePreviewAttempts = 0u;
   m_mlineStylePreviewMisses = 0u;
+  m_mlineStylePreviewAccountedBytes = 0u;
   m_mlineStylePreviewCache.clear();
   m_dwgNodPublished = false;
   m_dwgNodFailureReported = false;
@@ -12501,6 +12502,17 @@ void dwgReader::abandonDeferredCompoundState() {
 /**
  * Reads a dwg drawing entity (dwg object entity) given its offset in the file
  */
+bool dwgReader::addMLinePreviewCharge(std::size_t& total, std::size_t count,
+                                     std::size_t width) noexcept {
+  if (width != 0u && count > std::numeric_limits<std::size_t>::max() / width)
+    return false;
+  const auto bytes = count * width;
+  if (bytes > std::numeric_limits<std::size_t>::max() - total)
+    return false;
+  total += bytes;
+  return true;
+}
+
 // A preview never consumes a map entry, publishes an OBJECTS frame, or
 // changes record-level failure accounting. It is deliberately narrower than
 // general MLINESTYLE parsing; unsupported or malformed sources return null.
@@ -12527,7 +12539,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
   };
   if (source == nullptr || (version != DRW::AC1018 && version != DRW::AC1021 && version != DRW::AC1024)
       || !styleHandle || styleHandle == DRW::NoHandle || styleHandle == entityHandle
-      || expectedElements == 0u || expectedElements > 5u)
+      || expectedElements == 0u)
     return unavailable();
   try {
     const auto first = ObjectMap.find(styleHandle);
@@ -12580,6 +12592,46 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
           || element.linetype.size() > 256u) return {};
     }
     parseAttribs(style.get());
+
+    // Reserve a conservative cumulative charge before the snapshot can
+    // escape into a journal event. It is not refunded when a cache entry is
+    // replaced: an earlier event may still own the displaced snapshot. The
+    // fixed allowance covers the maximum cached frame and snapshot/cache
+    // metadata. Journal event allocations are excluded; the block journal
+    // has its own event limit. String capacities overcount short-string data.
+    // appData and extData elements were rejected above. DXF-only retained
+    // leases must be absent, while DXF masks and all DWG-owned vectors are
+    // included even when their current version normally leaves them empty.
+    constexpr std::size_t kMaxAccountedBytes = 32u * 1024u * 1024u;
+    constexpr std::size_t kFixedAllowance = 4096u + 1024u;
+    std::size_t charge = sizeof(DRW_MLineStyle) + kFixedAllowance;
+    const auto addArray = [&charge](std::size_t count, std::size_t size) noexcept {
+      return addMLinePreviewCharge(charge,count,size);
+    };
+    const auto addString = [&charge](const std::string &value) noexcept {
+      return addMLinePreviewCharge(charge,value.capacity(),1u)
+          && addMLinePreviewCharge(charge,1u,1u);
+    };
+    if (!addArray(style->elements.capacity(),sizeof(DRW_MLineElement))
+        || !addArray(style->reactorHandles.capacity(),sizeof(std::uint32_t))
+        || !addArray(style->extData.capacity(),sizeof(DRW_Variant*))
+        || !addArray(style->pendingAppIdResolutions.capacity(),sizeof(DRW_TableEntry::PendingHandleRef))
+        || !addArray(style->pendingLayerRefResolutions.capacity(),sizeof(DRW_TableEntry::PendingHandleRef))
+        || !addArray(style->dxfElementFieldMasks.capacity(),sizeof(std::uint8_t))
+        || !addArray(style->getLinetypeHandleSpans().capacity(),sizeof(DRW_DwgSubrecordRange))
+        || style->m_dxfRetainedStringLease
+        || !addArray(decoder.codePageView().size(),2u)
+        || !addArray(std::char_traits<char>::length(byteName),2u)
+        || !addString(style->name) || !addString(style->description)
+        || !addString(style->fillColorName) || !addString(style->fillColorBookName)) return {};
+    for (const auto &element : style->elements)
+      if (!addString(element.colorName) || !addString(element.colorBookName)
+          || !addString(element.linetype)) return {};
+    for (const auto &span : style->getLinetypeHandleSpans())
+      if (!addString(span.m_name)) return {};
+    if (m_mlineStylePreviewAccountedBytes > kMaxAccountedBytes
+        || charge > kMaxAccountedBytes - m_mlineStylePreviewAccountedBytes) return {};
+    m_mlineStylePreviewAccountedBytes += charge;
     if (backing) {
       // A cache allocation failure must not change a valid preview.
       try {

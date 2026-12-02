@@ -559,7 +559,8 @@
         "acceptance": "Produce ODA AC1018 and AC1024 drawings with a tilted planar MLINE containing nonzero varying Z. Independently verify source vertices, normal, directions, miters, style target/owner and following LINE; compare typed library delivery in both extrusion modes. Record exact source/producer provenance, a reproducible focused regression, truncated or malformed refusal and corrected same-reader retry. This specific producer/callback witness does not qualify native edit, output or nonplanar behavior; retain the parent implementation gates.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-oda-tilted-mline-source-2026-12-01.json"
+          "docs/research/p0-c06-oda-tilted-mline-source-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected tilted-plane producer-to-callback witness; MLINE behavior implementation, native edits and other profiles remain in the sibling residual.",
@@ -594,7 +595,8 @@
         "acceptance": "Implement a bounded opt-in MLINE-scoped preview for the selected AC1018/AC1024 producer profiles that validates the referenced style before entity delivery without consuming the object frame. Preserve unchanged behavior for old consumers, ordinary later MLINESTYLE typed/raw callbacks and frame coverage. Exercise an actual opt-in production consumer, model and named blocks, multiple shared styles, missing/wrong-kind/corrupt targets, bounded allocation, callback exceptions and same-instance retry. Record independent producer controls and the scope of downstream adapter integration; do not claim the existing unmodified LibreCAD is fixed or qualify broader MLINE output/native editing.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-dwg-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers only the selected opt-in preview and consuming path; remaining MLINE implementation, output and native profiles remain in the sibling residual.",
@@ -629,7 +631,8 @@
         "acceptance": "Enable a non-consuming bounded MLINESTYLE preview for the selected AC1021 producer profile after validating R2007 frame size, separate string stream, CRC and the hard-pointer reference. Verify independent source/style ownership, both extrusion modes, typed/raw ordinary publication, missing/wrong-kind/corrupt and quota refusal, callback exception and corrected same-reader retry. Exercise the existing CLI opt-in where output gates permit. Preserve old consumer behavior and leave other versions, native rendering and full output qualification open.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-ac1021-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-ac1021-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers the selected AC1021 preview profile only; other MLINE implementation, output and native profiles stay in the sibling residual.",
@@ -664,7 +667,8 @@
         "acceptance": "Implement bounded per-read reuse of validated style snapshots for selected preview profiles, preserving source type, location, byte/body/bit-size, CRC and backing-buffer identity checks on every hit. Keep explicit independent limits for total attempts and distinct uncached probes and clear state on every read. Verify 513 shared-style MLINEs through the real strict CLI, distinct and total quotas, changed/corrupt/wrong-kind/missing source, callback exception, same-reader retry and existing old/ordinary style callbacks. Record performance and producer limits without claiming native output or broader formats.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-mline-preview-cache-2026-12-01.json"
+          "docs/research/p0-c06-mline-preview-cache-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers bounded repeated-style previews only; other MLINE implementation, output and native profiles remain in the sibling residual.",
@@ -699,7 +703,8 @@
         "acceptance": "Admit exactly five style elements on existing preview paths while keeping six and larger unavailable and preserving frame/CRC, attempt, miss and allocation bounds. Verify an ODA-produced AC1024 selected source and independently inspect its five-element framing and style handle, stating page-decompression and peer-decoder limits. Cover generated AC1018/AC1021/AC1024 five/six, count mismatch, repeated cache, corruption, callback exception and same-reader retry; preserve ordinary and old callbacks. Exercise CLI where separate output gates allow. Do not claim broader versions, output, geometry, native behavior or unlimited styles.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json"
+          "docs/research/p0-c06-five-element-dwg-mline-style-preview-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only the bounded five-element preview; other MLINE source, geometry, output and native profiles remain in the residual.",
@@ -732,12 +737,14 @@
         "readiness": "ready",
         "dependsOn": "Selected ODA AC1024 255-element source and independent frame/handle walk; existing five-element preview, source revalidation and per-read quotas.",
         "acceptance": "Admit nonzero RC element counts through 255 within the existing 4096-byte frame cap and a monotonic per-read accounted-storage budget. Preserve 512 misses, 4096 attempts, source/CRC revalidation, ordinary callbacks and cached hits after storage exhaustion. Account for admitted snapshots even when cache insertion fails, sources are noncontiguous or old snapshots remain in event journals; use checked arithmetic and reset per read. Test producer AC1024 255 and independent frame/handle walk, state shared decompression and peer-decoder limits, generated intermediate and 255 counts, budget exhaustion, source replacement, allocation failure, callback exception and corrected retry. The accounting bound is not an absolute heap/RSS cap; no broader producer/output/native qualification follows.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Only bounded preview of the RC count domain; frame size, output and native profiles remain separate.",
         "supersededBy": [],
-        "readinessReason": "ODA AC1024 255-element source and independently walked frame are available; accounting design and focused controls remain."
+        "readinessReason": "Completed the bounded nonzero RC preview, selected ODA 255-element witness, accounting, failure and retry controls."
       },
       {
         "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining",
@@ -1104,7 +1111,8 @@
         "acceptance": "Required outcome: Join selected LINE to BLOCK_RECORD and control ownership with source and same-generation publications. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json"
+          "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -1141,7 +1149,8 @@
         "evidence": [
           "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
           "docs/research/p0-c12-ac1024-clayer-source-identity-2026-12-01.json",
-          "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json"
+          "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
@@ -3531,7 +3540,8 @@
         "acceptance": "Bind the named selected LINE-to-LAYER source edge with a reusable private observer for the same import, verifying unique LAYER name/handle, control membership, physical source and publications. Reject wrong role/target, missing/duplicate source or membership, stale generation and address reuse; preserve state on failure and pass corrected same-adapter retry. Record source provenance and focused evidence. This source-only result does not qualify staged output.",
         "status": "complete",
         "evidence": [
-          "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json"
+          "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "This child covers the named source edge only; other source profiles and staged output remain in the sibling residual.",
@@ -3568,7 +3578,8 @@
         "evidence": [
           "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
           "docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json",
-          "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json"
+          "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json",
+          "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Only the locally generated one-LINE AC1024 profile; ODA and other profiles remain in the residual.",

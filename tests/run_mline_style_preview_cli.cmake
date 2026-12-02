@@ -73,19 +73,21 @@ if(NOT _bulk_count EQUAL 513)
     message(FATAL_ERROR "Expected 513 MLINEs with resolved style, found ${_bulk_count}")
 endif()
 
-# A five-element style is now previewed; six and mismatched style counts
-# must still refuse before replacing the destination.
-execute_process(COMMAND "${CLI}" "${WORK}/elements-5-5.dwg" -y -v2010
-    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
-    RESULT_VARIABLE _five OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
-if(NOT "${_five}" STREQUAL "0")
-    message(FATAL_ERROR "Five-element preview conversion failed: ${_stdout}\n${_stderr}")
-endif()
-file(READ "${_output}" _data)
-if(NOT _data MATCHES "AcDbMline[\r\n]+  *2[\r\n]+STANDARD[\r\n]")
-    message(FATAL_ERROR "Five-element MLINE style was not resolved")
-endif()
-foreach(_shape 6-6 5-6)
+# Nonzero RC counts, including 255, are previewed when the style count
+# matches; mismatched counts and damaged CRCs preserve the destination.
+foreach(_shape 5-5 6-6 17-17 255-255)
+    execute_process(COMMAND "${CLI}" "${WORK}/elements-${_shape}.dwg" -y -v2010
+        --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+        RESULT_VARIABLE _good OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+    if(NOT "${_good}" STREQUAL "0")
+        message(FATAL_ERROR "Element-count ${_shape} conversion failed: ${_stdout}\n${_stderr}")
+    endif()
+    file(READ "${_output}" _data)
+    if(NOT _data MATCHES "AcDbMline[\r\n]+  *2[\r\n]+STANDARD[\r\n]")
+        message(FATAL_ERROR "Element-count ${_shape} MLINE style was not resolved")
+    endif()
+endforeach()
+foreach(_shape 5-6 255-254 255-wide)
     file(WRITE "${_output}" "PRESERVE_DESTINATION")
     execute_process(COMMAND "${CLI}" "${WORK}/elements-${_shape}.dwg" -y -v2010
         --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
@@ -96,15 +98,17 @@ foreach(_shape 6-6 5-6)
         message(FATAL_ERROR "Invalid element count ${_shape} did not refuse atomically: ${_stdout}\n${_stderr}")
     endif()
 endforeach()
-file(WRITE "${_output}" "PRESERVE_DESTINATION")
-execute_process(COMMAND "${CLI}" "${WORK}/elements-5-bad-crc.dwg" -y -v2010
-    --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
-    RESULT_VARIABLE _bad OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
-file(READ "${_output}" _data)
-if("${_bad}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
-   OR NOT "${_stdout}" MATCHES "Error reading file")
-    message(FATAL_ERROR "Five-element damaged CRC did not refuse atomically: ${_stdout}\n${_stderr}")
-endif()
+foreach(_count 5 255)
+    file(WRITE "${_output}" "PRESERVE_DESTINATION")
+    execute_process(COMMAND "${CLI}" "${WORK}/elements-${_count}-bad-crc.dwg" -y -v2010
+        --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
+        RESULT_VARIABLE _bad OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+    file(READ "${_output}" _data)
+    if("${_bad}" STREQUAL "0" OR NOT "${_data}" STREQUAL "PRESERVE_DESTINATION"
+       OR NOT "${_stdout}" MATCHES "Error reading file")
+        message(FATAL_ERROR "Element-count ${_count} CRC did not refuse atomically: ${_stdout}\n${_stderr}")
+    endif()
+endforeach()
 
 # Raw-only MLINE remains eligible for the established explicit partial path
 # when the new preview requirement is not selected.

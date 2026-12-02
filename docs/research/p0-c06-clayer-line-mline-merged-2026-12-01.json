@@ -21,5 +21,12 @@
   "limitations": [
     "ODA source is external and selected. CLAYER proof is optional, source-only and does not authorize output.",
     "Post-sentinel HEADER suffix and broader source, graph and native gates remain open."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "49e16a666",
+      "evidence": "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 focused normal and 10 sanitized controls, plus independent generated ASCII/Binary readback, passed after RC-range preview integration. Original source hashes remain historical."
+    }
   ]
 }

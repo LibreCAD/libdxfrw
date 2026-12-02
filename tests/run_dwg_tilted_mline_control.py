@@ -158,7 +158,27 @@ def author_five(source, destination):
     destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
 
 
-def verify_five(observed, objects):
+def author_max(source, destination):
+    author_five(source,destination)
+    lines=destination.read_text(encoding='utf-8').splitlines()
+    pairs=[(int(lines[i]),lines[i+1]) for i in range(0,len(lines),2)]
+    start=pairs.index((0,'MLINE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    entity=[(code,'255' if code==73 else value) for code,value in pairs[start:end]]
+    fills=[i for i,(code,_) in enumerate(entity) if code==75]
+    if len(fills)!=15: raise ValueError('unexpected five-element MLINE source')
+    for index in reversed([fills[4],fills[9],fills[14]]):
+        entity[index+1:index+1]=[(74,'2'),(41,'0'),(41,'0'),(75,'0')]*250
+    pairs[start:end]=entity
+    start=pairs.index((0,'MLINESTYLE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    style=[(code,'255' if code==71 else value) for code,value in pairs[start:end]]
+    for i in range(250):style.extend([(49,str(3.0+0.5*i)),(62,'256'),(6,'BYLAYER')])
+    pairs[start:end]=style
+    destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
+
+
+def verify_five(observed, objects, count=5):
     # LibreDWG 0.14 reports an over-conservative final-vertex bound for this
     # input, so its final MLINE JSON may omit arrays/style. Use its object
     # inventory/style/dictionary and a separate bit walk of the selected frame.
@@ -174,8 +194,11 @@ def verify_five(observed, objects):
     line,style,dictionary,model=(object_with_handle(x) for x in (0x42,0x41,0x44,1))
     if line.get('entity')!='MLINE' or style.get('object')!='MLINESTYLE' or style.get('name')!='Standard':
         raise ValueError('five-line objects mismatch')
-    if [x['offset'] for x in style['lines']]!=[2.5,2.0,1.5,0.5,-0.5]:
-        raise ValueError('five-line style offsets mismatch')
+    offsets=sorted([2.5,2.0,1.5,0.5,-0.5]+[3.0+0.5*i for i in range(count-5)],reverse=True)
+    if [x['offset'] for x in style['lines']]!=offsets:
+        raise ValueError('style offsets mismatch')
+    if any(x.get('lt_index')!=0 for x in style['lines']):
+        raise ValueError('style linetype index mismatch')
     if dictionary.get('items',{}).get('Standard',[None])[-1]!=0x41 or style.get('ownerhandle',[None])[-1]!=0x44:
         raise ValueError('five-line style ownership mismatch')
     members=model.get('entities',[])
@@ -185,7 +208,7 @@ def verify_five(observed, objects):
     # Position 97 is the selected R2010 line-count position observed
     # independently in the LibreDWG trace, not a general common-header parser.
     bits.pos=97
-    if bits.take(8)!=5 or bits.compact(2)!=3: raise ValueError('five-line/vertex count mismatch')
+    if bits.take(8)!=count or bits.compact(2)!=3: raise ValueError('five-line/vertex count mismatch')
     def bd():
         tag=bits.take(2)
         if tag==1:return 1.0
@@ -202,8 +225,8 @@ def verify_five(observed, objects):
     for point,direction,miter,lower in expected:
         if not close(vec(),point) or not close(vec(),direction) or not close(vec(),miter):
             raise ValueError('five-line vertex geometry mismatch')
-        for index in range(5):
-            count=bits.compact(2); params=[bd() for _ in range(count)]
+        for index in range(count):
+            parameter_count=bits.compact(2); params=[bd() for _ in range(parameter_count)]
             fill_count=bits.compact(2); fill=[bd() for _ in range(fill_count)]
             if not close(params,(lower if index==1 else 0,0)) or fill:
                 raise ValueError('five-line parameter block mismatch')
@@ -212,7 +235,7 @@ def verify_five(observed, objects):
     if (layer['role'],layer['width'],layer['value'])!=(5,1,0x21) or (style_ref['role'],style_ref['width'],style_ref['value'])!=(5,1,0x41):
         raise ValueError('five-line physical handle role/target mismatch')
     if set(bits.bits[bits.pos:])-{'0'}: raise ValueError('nonzero handle padding')
-    print('AC1024 five-line: independent frame CRC, all vertex blocks and role-5 handles verified; decompression uses libdxfrw')
+    print(f'AC1024 {count}-line: independent frame CRC, all vertex blocks and role-5 handles verified; decompression uses libdxfrw')
 
 
 def checked(command):
@@ -260,6 +283,17 @@ def main():
         print(checked([args.probe,str(five_dwg),'AC1024','five']).strip())
         for name,artifact in (('source-dxf',five_dxf),('oda-dwg',five_dwg),('libredwg-json',five_json),('objects',five_objects)):
             print(f'AC1024 five-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
+        max_source=root/'max-source';max_source.mkdir()
+        max_dxf=max_source/'max.dxf';author_max(args.source,max_dxf)
+        max_output=root/'max-output';max_output.mkdir()
+        checked([args.oda,str(max_source),str(max_output),'ACAD2010','DWG','0','1','*.dxf'])
+        max_dwg=max_output/'max.dwg';max_json=max_output/'max.json';max_objects=max_output/'objects.bin'
+        checked([args.dwgread,'-O','JSON','-o',str(max_json),str(max_dwg)])
+        checked([args.objects_probe,str(max_dwg),str(max_objects)])
+        verify_five(max_json,max_objects,255)
+        print(checked([args.probe,str(max_dwg),'AC1024','max']).strip())
+        for name,artifact in (('source-dxf',max_dxf),('oda-dwg',max_dwg),('libredwg-json',max_json),('objects',max_objects)):
+            print(f'AC1024 255-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
 
 
 if __name__ == '__main__':
