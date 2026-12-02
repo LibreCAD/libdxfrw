@@ -1435,6 +1435,7 @@ tools/research/cxx14_abi_probe/run_gcc_type_probe.sh
 tools/research/cxx14_abi_probe/run_macos.sh
 tools/research/cxx14_abi_probe/standard_view.cpp
 tools/research/cxx14_abi_probe/view_symbol.cpp
+tools/research/cxx14_current_provider_surface_inventory.py
 tools/research/decode_ac1024_appid_frames.py
 tools/research/decode_dxf_sat1.py
 tools/research/dwg_ac1024_object_section_probe.cpp

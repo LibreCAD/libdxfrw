@@ -160,9 +160,12 @@
       "readiness": "ready",
       "dependsOn": "Use the recorded /usr/local pkg-config 1.0.1 provider, its x86_64 archive hash, and the eight installed headers matching d2fd96b9. Treat archive source, release channel and shipping status as unknown unless independently established.",
       "acceptance": "Record package metadata, archive architecture/hash, every installed public-header hash and exact matching source revision, exported symbols and reproducible local C++14 adapter result. Explicitly distinguish observed local installation from a supported or shipped artifact. Do not infer binary provenance from the pkg-config version or header match. Preserve source and release provenance as an open parent condition where no authoritative artifact is available.",
-      "status": "open",
+      "status": "complete",
       "evidence": [
-        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+        "docs/research/p0-cxx14-legacy-local-provider-inventory-2026-12-02.json",
+        "docs/research/p0-cxx14-legacy-local-provider-exports-x86_64-2026-12-02.txt.gz",
+        "tools/research/cxx14_legacy_local_provider_inventory.py",
+        "tools/research/cxx14_abi_probe/run_macos.sh"
       ],
       "completionCommit": null,
       "scopePolicy": "This child inventories the one observed local provider only; any later-found tagged or released ABI artifact is a separately pinned baseline and does not retroactively authenticate this archive.",
