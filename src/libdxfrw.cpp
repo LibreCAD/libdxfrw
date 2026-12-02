@@ -12128,6 +12128,9 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
         return rejectDxfWriteWithReason("CIRCLE", "runtime type and entity tag disagree or subtype is not supported");
     if (!preflightEntity(ent))
         return false;
+    // This writer omits per-entity linetype scale and visibility in R12.
+    if (version == DRW::AC1009 && (ent->ltypeScale != 1.0 || !ent->visible))
+        return rejectDxfWriteWithReason("CIRCLE", "linetype scale or visibility is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))

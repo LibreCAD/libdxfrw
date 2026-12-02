@@ -628,12 +628,14 @@
         "readiness": "ready",
         "dependsOn": "Generated AC1015 CIRCLE sources in /private/tmp/circle-r12-2cc-study: default SHA-256 0ba2cf14178db889c3057a3568e2ebeca9c7ef3366dae4fa957fd3c1bb9114a3, scale 199b3750ca19f7b2b1c648409bce4524307fcdef4f40bef4b81ffcceaa8249ca, invisible 48918cbb5163a46bf5979f00d34e9811cd535588ab011e8f94e28d33c7abee45, both b1ebcfa13b58811508ed62813fbc128b50e807af4924b4e35db702e09b4dd0f1. Source-equivalent 2cc0d3f82 outputs R12 ASCII/Binary successfully but drops group 48=2.5 and 60=1 separately and together; AC1015 retains them, center (1,2,3) and radius 4. ezdxf 1.4.5 independently inspects the outputs. Autodesk R12 DXF tables list common entity groups without 48 and 60: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf . Generated evidence is not native producer, rendering or universal earlier-format proof.",
         "acceptance": "Conservatively refuse R12 CIRCLE-compatible output for nondefault linetype scale or invisibility separately and together. Exercise direct, POINT-base and caller-derived CIRCLE paths, preserving public-tag and specialized subtype routing, including exact ARC dispatch; use actual adapter and ASCII/Binary refusal, destination sentinel preservation and immediate corrected same-writer/same-adapter retry. Verify default CIRCLE and unrelated subtype/version behavior and independently inspect AC1014 and AC1015 positives in both encodings, with scale-only, visibility-only and combined cases, center/radius and physical AC1014 version; document any in-memory independent-reader upgrade. Record reproducible generated inputs, source/binary identities and controls in durable evidence. Preserve other entities, native rendering, graph and all parent gates. Revalidate affected source-hash-bound completed inventories before completion.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-r12-circle-linetype-scale-visibility-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered R12 CIRCLE scale/visibility loss refusal only; retire no unrelated slice. Preserve exact ARC dispatch, other entities and native gates.",
         "supersededBy": [],
-        "readinessReason": "Generated default, separate and combined CIRCLE profiles and independent R12/R2000 ASCII/Binary readback are locally reproducible; implement and verify scoped refusal and retries."
+        "readinessReason": "Completed R12 CIRCLE scale/visibility refusal with direct/base/derived and adapter ASCII/Binary destination and corrected retry controls plus independent modern readback; exact ARC routing, other entities and native gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5490,7 +5492,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
@@ -5507,7 +5509,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound selected ODA AC1032 HELIX and pinned LibreCAD owner inventory after the LINE writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
+        "readinessReason": "The CIRCLE serializer change updates src/libdxfrw.cpp pinned by this inventory. Review and rebind exact current source and rerun the named focused controls before restoring completion."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6093,14 +6095,14 @@
         "readiness": "ready",
         "dependsOn": "Pin exact fff504f52 or explicitly equivalent source/test blobs. Staged RecordCursor in src/intern/dxf_staged_output.h blob 4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089 and independent dx_raster_output::Cursor in src/intern/dxf_raster_output.h blob e32170aa6c06d2e7f335207d27d12635f4adc78a have different classifier ownership, typed validation, byte bounds and token ceilings. Raster is explicitly an independent physical oracle, not an extraction target merely because framing appears similar.",
         "acceptance": "Compare source owners, borrowed-span lifetimes, ASCII and Binary framing and scalar classification for both existing standalone and LibreCAD-legacy transport profiles, with exact source/test blobs and selected generated text, numeric, binary and contextual 1005 vectors. Record malformed/truncated boundaries, byte/work ceilings, cursor/output disposition, and any differences without assuming their policies coincide. Rerun dwg2dxf_raster_observer_profiles, dwg2dxf_raster_observer_profile_faults, dwg2dxf_raster_xrecord_scope_framing, dwg2dxf_native_xrecord_application_scope, dwg2dxf_native_xrecord_scope_faults, libdxfrw_dxf_staged_image_reference and libdxfrw_staged_underlay_links, and add focused independent physical-byte or peer comparisons where existing controls do not establish the selected contract. Document whether common mechanics are justified, or preserve the distinct implementations; preserve independent raster oracle, ordering/application-scoped 1005 policy, rollback/retry, all remaining extraction, native and output qualification gates.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned f735 source comparison, hand-authored byte vectors, seven named controls and strengthened sanitizer test passed; oracle independence, remaining extraction, native and output gates remain open."
+        "readinessReason": "The CIRCLE serializer change updates src/libdxfrw.cpp pinned by this inventory. Review and rebind exact current source and rerun the named focused controls before restoring completion."
       },
       {
         "id": "R2.4.s01.remaining",
@@ -7574,6 +7576,48 @@
       "newCompletedTotal": 54,
       "evidence": [
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The CIRCLE serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 97,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 3,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-r12-circle-linetype-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "refactoring_api",
+      "reason": "The CIRCLE serializer changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical evidence and revalidate exact current source and required controls before restoring completion.",
+      "reopenedIds": [
+        "R2.4.s01.staged-raster-cursor-comparison"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json",
+        "docs/research/p0-c04-r12-circle-linetype-scale-visibility-refusal-2026-12-02.json"
       ]
     }
   ],

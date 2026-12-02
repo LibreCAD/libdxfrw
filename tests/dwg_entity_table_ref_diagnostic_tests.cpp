@@ -1753,8 +1753,9 @@ bool r12LineLossControls(const std::filesystem::path& directory,bool keep) {
    if(!writer.write(&author,version,binary) || !author.written || !check(path,scale,visible))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
    if(!copy(path,std::string(binary?"binary":"ascii")+(version==DRW::AC1014?"-r14":"-r2000")+"-direct-"+std::to_string(mode)+".dxf"))return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
   }
-  // The selected LINE-only guard does not change the old CIRCLE path.
+  // A default CIRCLE remains writable under the separate CIRCLE policy.
   dxfRW circleWriter(path.string().c_str());R12CircleAuthor circle(circleWriter);
+  circle.circle.ltypeScale=1.;circle.circle.visible=true;
   if(!circleWriter.write(&circle,DRW::AC1009,binary) || !circle.written)return (std::cerr << "R12 failed line " << __LINE__ << "\n",false);
   dxfRW customWriter(path.string().c_str());R12CustomLineAuthor custom(customWriter);
   if(!seed() || customWriter.write(&custom,DRW::AC1009,binary) || custom.written || !preserved())return false;
@@ -2281,8 +2282,8 @@ bool r12TextVisibilityControls(const std::filesystem::path& directory,bool keep)
    text->visible=visible;if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(visible))return false;
    if(!copy(prefix+"adapter"+(version==DRW::AC1014?"-r14-":"-r2000-")+(visible?"visible.dxf":"hidden.dxf")))return false;
   }
-  // Existing unrelated CIRCLE handling is unchanged by the TEXT-only guard.
-  dxfRW other(output.string().c_str());R12CircleAuthor circle(other);circle.circle.visible=false;
+  // A default CIRCLE remains writable under the separate CIRCLE policy.
+  dxfRW other(output.string().c_str());R12CircleAuthor circle(other);circle.circle.ltypeScale=1.;circle.circle.visible=true;
   if(!other.write(&circle,DRW::AC1009,binary) || !circle.written)return false;
  }
  return true;
@@ -2605,7 +2606,94 @@ bool oldLineTrueColorControls(const std::filesystem::path& directory,bool keep) 
 }
 }
 
+namespace {
+class R12DerivedCircle final : public DRW_Circle {};
+class R12CircleLossAuthor final : public LC3CompatCheck {
+public:
+ R12CircleLossAuthor(dxfRW& out,unsigned mode):output(out),route(mode) {
+  for(auto* c:{&circle,static_cast<DRW_Circle*>(&derived)}) {c->basePoint={1.,2.,3.};c->radious=4.;}
+ }
+ DRW_Circle* selected() {return route>=2u?static_cast<DRW_Circle*>(&derived):&circle;}
+ void writeEntities() override {if(route%2u) {DRW_Point* p=selected();written=output.writePoint(p);} else written=output.writeCircle(selected());}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;unsigned route;DRW_Circle circle;R12DerivedCircle derived;bool written=false;
+};
+class R12CircleLossReader final : public LC3CompatCheck {
+public:
+ void addCircle(const DRW_Circle& c) override {++count;scale=c.ltypeScale;visible=c.visible;geometry=c.basePoint.x==1. && c.basePoint.y==2. && c.basePoint.z==3. && c.radious==4.;}
+ void addArc(const DRW_Arc& a) override {++arcs;arcGeometry=a.radious==4. && a.basePoint.x==1.;}
+ unsigned count=0,arcs=0;double scale=0.;bool visible=false,geometry=false,arcGeometry=false;
+};
+class R12ArcRouteAuthor final : public LC3CompatCheck {
+public:
+ R12ArcRouteAuthor(dxfRW& out,bool viaPoint):output(out),point(viaPoint) {arc.basePoint={1.,2.,3.};arc.radious=4.;arc.staangle=0.;arc.endangle=1.;arc.ltypeScale=2.5;arc.visible=false;}
+ void writeEntities() override {if(point){DRW_Point* p=&arc;written=output.writePoint(p);} else {DRW_Circle* c=&arc;written=output.writeCircle(c);}}
+ bool finalizeDxfWrite() override {return written;}
+ dxfRW& output;bool point;DRW_Arc arc;bool written=false;
+};
+bool r12CircleLossControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf",source=directory/"source.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](double scale,bool visible) {dxfRW reader(output.string().c_str());R12CircleLossReader sink;return reader.read(&sink,false) && sink.count==1u && sink.arcs==0u && sink.geometry && sink.scale==scale && sink.visible==visible;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+ "0\nSECTION\n2\nENTITIES\n0\nCIRCLE\n100\nAcDbEntity\n8\n0\n48\n2.5\n60\n1\n100\nAcDbCircle\n10\n1\n20\n2\n30\n3\n40\n4\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+ for(bool binary:{false,true}) {
+  const std::string prefix=binary?"binary-":"ascii-";
+  for(unsigned route=0;route<4u;++route) {
+   dxfRW writer(output.string().c_str());R12CircleLossAuthor author(writer,route);
+   if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.,true))return false;
+   if(route==0u) {
+    author.circle.eType=DRW::POINT;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1015,binary) || author.written || !preserved())return false;
+    author.circle.eType=DRW::CIRCLE;author.written=false;
+    if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(1.,true))return false;
+   }
+   for(unsigned mode=1;mode<=3u;++mode) {
+    author.selected()->ltypeScale=(mode&1u)?2.5:1.;author.selected()->visible=(mode&2u)==0u;author.written=false;
+    if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return (std::cerr<<"CIRCLE refusal line "<<__LINE__<<'\n',false);
+    author.selected()->ltypeScale=1.;author.selected()->visible=true;author.written=false;
+    if(!writer.write(&author,DRW::AC1009,binary) || !author.written || !check(1.,true))return (std::cerr<<"CIRCLE retry line "<<__LINE__<<'\n',false);
+    if(!copy(prefix+"direct"+std::to_string(route)+"-r12-"+std::to_string(mode)+".dxf"))return false;
+    for(auto version:{DRW::AC1014,DRW::AC1015}) {
+     const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;
+     author.selected()->ltypeScale=scale;author.selected()->visible=visible;author.written=false;
+     if(!writer.write(&author,version,binary) || !author.written || !check(scale,visible))return (std::cerr<<"CIRCLE modern line "<<__LINE__<<'\n',false);
+     if(!copy(prefix+"direct"+std::to_string(route)+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return false;
+    }
+   }
+  }
+  for(unsigned mode=1;mode<=3u;++mode) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* c=dynamic_cast<DRW_Circle*>(data.mBlock->ent.front());if(!c || c->eType!=DRW::CIRCLE)return false;
+   c->ltypeScale=(mode&1u)?2.5:1.;c->visible=(mode&2u)==0u;
+   if(!seed() || adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !preserved())return false;
+   c->ltypeScale=1.;c->visible=true;
+   if(!adapter.fileExport(output.string(),DRW::AC1009,binary,&data,false) || !check(1.,true))return false;
+   if(!copy(prefix+"adapter-r12-"+std::to_string(mode)+".dxf"))return false;
+   for(auto version:{DRW::AC1014,DRW::AC1015}) {
+    const double scale=(mode&1u)?2.5:1.;const bool visible=(mode&2u)==0u;c->ltypeScale=scale;c->visible=visible;
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(scale,visible))return false;
+    if(!copy(prefix+"adapter"+(version==DRW::AC1014?"-r14-":"-r2000-")+std::to_string(mode)+".dxf"))return false;
+   }
+  }
+  // The exact ARC route remains separate; its existing nondefault-field loss
+  // is outside the selected CIRCLE policy and remains unqualified.
+  for(bool point:{false,true}) {dxfRW writer(output.string().c_str());R12ArcRouteAuthor arc(writer,point);
+   if(!writer.write(&arc,DRW::AC1009,binary) || !arc.written)return false;
+   dxfRW reader(output.string().c_str());R12CircleLossReader sink;
+   if(!reader.read(&sink,false) || sink.arcs!=1u || sink.count!=0u || !sink.arcGeometry)return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r12-circle-loss") return r12CircleLossControls(argv[2],true)?0:1;
  if(argc==3 && std::string(argv[1])=="--keep-old-line-truecolor") {
   const bool passed=oldLineTrueColorControls(argv[2],true);
   std::cout << "LINE truecolor refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2718,6 +2806,7 @@ int main(int argc,char** argv){
  if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
+ if (!r12CircleLossControls(dimensionFile.string()+"-r12-circle",false)) { std::cerr << "R12 CIRCLE loss controls failed\n"; return 26; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }
  if (!eedAliasControls(dimensionFile)) { std::cerr << "LINE EED APPID alias controls failed\n"; return 18; }
  if (!wideMInsertRoleControls(dimensionFile)) { std::cerr << "wide MINSERT role controls failed\n"; return 17; }
