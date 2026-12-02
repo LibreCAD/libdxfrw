@@ -1470,12 +1470,14 @@ tools/research/generate_librecad_r13_ltype_samples.py
 tools/research/generate_r13_table_attrib_witness.py
 tools/research/generate_wide_dictionary_xrecord_control.py
 tools/research/inspect_legacy_line_circle_arc_lineweight_baseline.py
+tools/research/inspect_legacy_text_appearance_sentinels.py
 tools/research/inspect_mtext_field_freecad.FCMacro
 tools/research/inspect_pre2004_line_circle_arc_alpha_baseline.py
 tools/research/inspect_pre2004_line_color_name_baseline.py
 tools/research/inspect_pre2004_point_circle_arc_color_name_baseline.py
 tools/research/inspect_pre2004_text_color_name_baseline.py
 tools/research/inspect_r12_text_ltype_scale_baseline.py
+tools/research/inspect_text_common_loss_baseline.py
 tools/research/inventory_cover_peer_body_handles.py
 tools/research/inventory_four_provider_inputs_aa509.py
 tools/research/inventory_lc3_line_source_map.py
@@ -1499,6 +1501,7 @@ tools/research/legacy_layout_projection_probe.cpp
 tools/research/legacy_primitive_lineweight_policy_differential.cpp
 tools/research/legacy_primitive_lineweight_refusal_probe.cpp
 tools/research/legacy_primitive_lineweight_subtype_differential.cpp
+tools/research/legacy_text_appearance_sentinel_probe.cpp
 tools/research/librecad3-point-layer-merge-2026-11-27.patch
 tools/research/make_legacy_layout_projection_diagnostic.py
 tools/research/mutate_ac1024_header_suffix_traced.py
@@ -1594,6 +1597,7 @@ tools/research/pre2004_primitive_alpha_subtype_differential.cpp
 tools/research/pre2004_primitive_color_name_refusal_probe.cpp
 tools/research/pre2004_primitive_color_name_subtype_probe.cpp
 tools/research/pre2004_text_color_name_subtype_probe.cpp
+tools/research/pre2004_text_common_loss_baseline.cpp
 tools/research/probe_ac1024_layerstates_eed.cpp
 tools/research/probe_ac1024_layerstates_eed.py
 tools/research/probe_ac1027_layer_typed_null.cpp

@@ -6,6 +6,8 @@ The isolated experiment used fixed 16,384-byte staging and result arenas; their 
 
 A later isolated test-only comparator experiment added framed snapshots for the declared public entity and table-entry bases and selected HEADER state. Six focused tests and an independently written byte fixture passed; derived payloads, additional getters, fallback routing, resource accounting and current-parent revalidation remain open. The experimental patch SHA-256 was `6a658706bcbce9ee5ac5508fe7ea179b102b7cb752760e74f68f6a7c6733f79d`; scratch artifacts may not persist, and no completion or output authority follows.
 
+A subsequent isolated v5 VIEWPORT fixture uses distinct per-field values and one-hot booleans. Six selected-source tests and four fixture decoders passed independently, including selected in-memory field-swap checks. Other callback payloads, forwarding, pointer aliasing, nonempty INSERT, resource and lifecycle checks remain open; the experiment is test-only and provides no completion or output authority. Its incremental patch SHA-256 was `2ef269ba6ee2a84629256e1161df20ec24cbef6cb343f1cf9e8604947d5ff3a2`; scratch artifacts may not persist.
+
 ## What the current observer does and does not establish
 
 - [x] On this source, compare the full observed callback event-kind sequence and captured integrity diagnostics for true no-sink, attached disabled, enabled, cap-refusal and selected injected allocation-failure/retry runs. The observer overrides all callbacks; coverage is bounded to the callbacks this source actually invokes. The test samples selected modeled values and public-field blocks, and has six representative comparator-sensitivity controls. No ordinary-reader result change is observed within that comparison.

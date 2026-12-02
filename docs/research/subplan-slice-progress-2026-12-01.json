@@ -5100,6 +5100,82 @@
         "readiness": "conditional",
         "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and CIRCLE work beyond selected lineweight.",
         "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual. The selected generated LINE/CIRCLE/ARC lineweight guard does not establish source-proven appearance, native output or complete this residual. Selected generated TEXT color-name refusal does not close this residual.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split next bounded operation before implementation; original C0.4 parent exits stay mandatory.",
+        "supersededBy": [
+          "C0.4.s05.pre2004-text-truecolor",
+          "C0.4.s05.pre2004-text-alpha",
+          "C0.4.s05.legacy-text-lineweight",
+          "C0.4.s05.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split independently observed ordinary TEXT truecolor, explicit-alpha and lineweight losses; retain all other operation and parent gates."
+      },
+      {
+        "id": "C0.4.s05.pre2004-text-truecolor",
+        "parent": "C0.4",
+        "deliverable": "Refuse ordinary TEXT explicit truecolor loss before AC1018",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct TEXT with color24 0x1276ab succeeds yet omits physical group 420 in AC1009/1014/1015 ASCII/Binary; AC1018 retains it in physical output and ezdxf.",
+        "acceptance": "For AC1009/1014/1015, reject modeled color24 >= 0 including zero; preserve -1/default and modern AC1018 value. Independently verify group 420 and exact selected truecolor in modern output. Check combined R12 visibility/scale and existing color-name precedence before this reason. After specialized subtype dispatch and entity preflight and after existing R12 visibility, R12 linetype-scale and pre-AC1018 color-name guards, refuse before record emission. Preserve the established diagnostic priority, unrelated specialized TEXT subtype routes and valid public-tag mismatch/further-derived base-route refusals. Cover direct ordinary TEXT, exact TEXT through LINE/POINT and matching-tag derived TEXT through writeText, both ASCII/Binary and compatible/strict output and text policies as applicable. Preserve caller modeled state and destination, then correct the selected value and retry on the same writer and adapter. Include a meaningful registered regression plus independent physical HEADER and entity tag checks and ezdxf readback. Revalidate or reopen all source-bound codec/consumer inventories, current writer controls and R12 visibility/scale and color-name slices; bind exact final source/test hashes. Generated controls only; preserve all producer, native rendering, format-wide and parent gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-text-common-appearance-baseline-2026-12-02.json",
+          "docs/research/p0-c04-legacy-text-appearance-sentinel-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
+        "supersededBy": [],
+        "readinessReason": "The selected loss is reproduced with retained independent physical and peer output; local guards and controls can be implemented as one source/test batch."
+      },
+      {
+        "id": "C0.4.s05.pre2004-text-alpha",
+        "parent": "C0.4",
+        "deliverable": "Refuse ordinary TEXT explicit transparency loss before AC1018",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct TEXT with normalized DWG alpha 0x03000080 succeeds yet omits group 440 in AC1009/1014/1015; AC1018 physically emits 0x02000080.",
+        "acceptance": "For AC1009/1014/1015, reject only helper-recognized explicit alpha (DWG type 0x03, DXF type 0x02 and legacy -1 sentinel) without changing existing ByLayer/ByBlock normalization or malformed-value behavior. Exercise recognized values, -1, 0x04000000, 0x03000100, low-byte inherited forms and unchanged modern malformed refusal; independently verify AC1018 group 440. Check earlier visibility/scale/color-name/truecolor diagnostic precedence. After specialized subtype dispatch and entity preflight and after existing R12 visibility, R12 linetype-scale and pre-AC1018 color-name guards, refuse before record emission. Preserve the established diagnostic priority, unrelated specialized TEXT subtype routes and valid public-tag mismatch/further-derived base-route refusals. Cover direct ordinary TEXT, exact TEXT through LINE/POINT and matching-tag derived TEXT through writeText, both ASCII/Binary and compatible/strict output and text policies as applicable. Preserve caller modeled state and destination, then correct the selected value and retry on the same writer and adapter. Include a meaningful registered regression plus independent physical HEADER and entity tag checks and ezdxf readback. Revalidate or reopen all source-bound codec/consumer inventories, current writer controls and R12 visibility/scale and color-name slices; bind exact final source/test hashes. Generated controls only; preserve all producer, native rendering, format-wide and parent gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-text-common-appearance-baseline-2026-12-02.json",
+          "docs/research/p0-c04-legacy-text-appearance-sentinel-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
+        "supersededBy": [],
+        "readinessReason": "The selected loss is reproduced with retained independent physical and peer output; local guards and controls can be implemented as one source/test batch."
+      },
+      {
+        "id": "C0.4.s05.legacy-text-lineweight",
+        "parent": "C0.4",
+        "deliverable": "Refuse ordinary TEXT explicit lineweight loss in AC1009 and AC1014",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct TEXT with width07 (0.25 mm) succeeds yet omits group 370 in AC1009/1014, while AC1015/1018 retain 25.",
+        "acceptance": "For AC1009/AC1014 reject exactly modeled explicit lineweights for which lineWidth2dxfInt is nonnegative, including zero; retain existing ByLayer/ByBlock/default, invalid enum and modern behavior. Cover all modeled explicit widths, sentinel and invalid cases; independently verify AC1015 group 370 and default legacy success. Check prior visibility/scale/color-name/truecolor/alpha diagnostic precedence. After specialized subtype dispatch and entity preflight and after existing R12 visibility, R12 linetype-scale and pre-AC1018 color-name guards, refuse before record emission. Preserve the established diagnostic priority, unrelated specialized TEXT subtype routes and valid public-tag mismatch/further-derived base-route refusals. Cover direct ordinary TEXT, exact TEXT through LINE/POINT and matching-tag derived TEXT through writeText, both ASCII/Binary and compatible/strict output and text policies as applicable. Preserve caller modeled state and destination, then correct the selected value and retry on the same writer and adapter. Include a meaningful registered regression plus independent physical HEADER and entity tag checks and ezdxf readback. Revalidate or reopen all source-bound codec/consumer inventories, current writer controls and R12 visibility/scale and color-name slices; bind exact final source/test hashes. Generated controls only; preserve all producer, native rendering, format-wide and parent gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-text-common-appearance-baseline-2026-12-02.json",
+          "docs/research/p0-c04-legacy-text-appearance-sentinel-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
+        "supersededBy": [],
+        "readinessReason": "The selected loss is reproduced with retained independent physical and peer output; local guards and controls can be implemented as one source/test batch."
+      },
+      {
+        "id": "C0.4.s05.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.4",
+        "deliverable": "Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and CIRCLE work beyond selected lineweight.",
+        "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual. The selected generated LINE/CIRCLE/ARC lineweight guard does not establish source-proven appearance, native output or complete this residual. Selected generated TEXT color-name refusal does not close this residual. The selected generated TEXT truecolor, explicit-alpha and lineweight refusals do not establish producer-bound appearance, native output or close this residual.",
         "status": "open",
         "evidence": [
           "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
@@ -5107,7 +5183,7 @@
         "completionCommit": null,
         "scopePolicy": "Split next bounded operation before implementation; original C0.4 parent exits stay mandatory.",
         "supersededBy": [],
-        "readinessReason": "Other operation, producer/source and native evidence remain conditional."
+        "readinessReason": "Other operation, producer/source, subtype and native evidence remain conditional."
       }
     ],
     "consumer_3d_qualification": [
@@ -9494,6 +9570,28 @@
       "newCompletedTotal": 77,
       "evidence": [
         "docs/research/p0-c04-pre2004-text-color-name-baseline-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate three independently observed ordinary TEXT appearance losses into distinct implementable outcomes plus the original operation residual; scope only, no completion credit.",
+      "addedIds": [
+        "C0.4.s05.pre2004-text-truecolor",
+        "C0.4.s05.pre2004-text-alpha",
+        "C0.4.s05.legacy-text-lineweight",
+        "C0.4.s05.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "retiredIds": [
+        "C0.4.s05.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 270,
+      "newActiveTotal": 273,
+      "oldCompletedTotal": 78,
+      "newCompletedTotal": 78,
+      "evidence": [
+        "docs/research/p0-c04-legacy-text-common-appearance-baseline-2026-12-02.json",
+        "docs/research/p0-c04-legacy-text-appearance-sentinel-baseline-2026-12-02.json"
       ]
     }
   ],
