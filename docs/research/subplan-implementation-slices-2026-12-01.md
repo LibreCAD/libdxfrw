@@ -6,7 +6,7 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
-Snapshot at parent `05e62890f`: codec 47/238 (19.7%), consumer 1/95 (1.1%), refactoring 1/33 (3.0%). The selected two-distinct-LTYPE AC1032 MLINE preview closes one codec slice; the HELIX and SPLINE source-bound inventories reopen pending exact-source revalidation. The preceding VIEWPORT source/owner inventory closed one codec slice. The preceding SPLINE/HELIX BL inventory closed one refactoring slice. The shared 10-commit integration sample `e1f6b2715` through `05e62890f` contains 2 source-touching commits across 41 minutes 39 seconds; it is not a per-sub-plan rate.
+Snapshot at parent `e6b3d65f7`: codec 47/238 (19.7%), consumer 1/95 (1.1%), refactoring 2/33 (6.1%). The SPLINE source-bound inventory rebind closes one refactoring slice; the HELIX consumer-owner inventory remains open pending its separate revalidation. The preceding VIEWPORT source/owner inventory closed one codec slice. The preceding SPLINE/HELIX BL inventory closed one refactoring slice. The shared 10-commit integration sample `53db48c06` through `e6b3d65f7` contains 2 source-touching commits across 61 minutes 14 seconds; it is not a per-sub-plan rate.
 
 [Machine-readable slice ledger](subplan-slice-progress-2026-12-01.json) · [Previous zero-baseline ledger](subplan-progress-baseline-2026-12-01.json) · [Parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md)
 
@@ -381,11 +381,11 @@ Snapshot at parent `05e62890f`: codec 47/238 (19.7%), consumer 1/95 (1.1%), refa
 
 ## Refactoring and API
 
-**1 / 33 (3.0%)** complete at the detailed baseline.
+**2 / 33 (6.1%)** complete at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
-| `R1.1.s01.ac1027-spline-bl-publication` | Inventory AC1027 SPLINE BL fields and SPLINE/HELIX publication contracts | inventory | open | ready | Pinned candidate f0c859e22, ODA §§2.2–2.5 and 20.4.40, existing bounded-field audit and generated boundary controls; physical producer and native proof remain open. |
+| `R1.1.s01.ac1027-spline-bl-publication` | Inventory AC1027 SPLINE BL fields and SPLINE/HELIX publication contracts | inventory | complete | — | Pinned candidate e6b3d65f7, ODA §§2.2–2.5 and 20.4.40, existing bounded-field audit and generated boundary controls; physical producer and native proof remain open. |
 | `R1.1.s01.remaining` | Inventory remaining bounded-reader caller origins, windows, selectors and publication policies | inventory | open | conditional | Pin distinct remaining callers and preserve the original parent exit conditions. |
 | `R1.1.s02` | Decide matching caller pairs against ODA while documenting cursor and rollback differences | source-evidence | open | ready | Existing bounded-field contract audit, ODA field references and exact caller implementations; preserve current parser behavior. |
 | `R1.2.remaining.s01` | Extract matching range mechanics for one verified caller pair | implementation | open | conditional | For this exact outcome: Extract matching range mechanics for one verified caller pair. Use the pinned source, owner and controls in parentScopes[R1.2.remaining]; record a specific missing input or witness as a blocker. |

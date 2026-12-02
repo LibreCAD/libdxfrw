@@ -5607,18 +5607,19 @@
         "id": "R1.1.s01.ac1027-spline-bl-publication",
         "parent": "R1.1",
         "stage": "inventory",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md"
         ],
         "completionCommit": null,
         "supersededBy": [],
         "deliverable": "Inventory AC1027 SPLINE BL fields and SPLINE/HELIX publication contracts",
         "readiness": "ready",
-        "dependsOn": "Committed candidate f0c859e22fa9acf1c0b719d58ad9ac9e3bcb7679, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
+        "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
-        "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior source-bound evidence is historical until revalidation against the changed reader.",
-        "readinessReason": "The MLINE implementation changes reader sources pinned by this inventory. Repeat its exact-source review and focused generated controls before restoring completion; independent physical producer, full-record callback, native, output and ABI gates remain open."
+        "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
+        "readinessReason": "Rebound the selected source inventory to e6b3d65f7, reviewed changed reader hunks and reran generated selector/window/retry controls. Independent producer, selected-field malformed full-record callback, native, output and ABI gates remain open."
       },
       {
         "id": "R1.1.s01.remaining",
