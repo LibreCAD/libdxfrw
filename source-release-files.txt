@@ -1584,6 +1584,8 @@ tools/research/verify_cover_dictionary_edges.py
 tools/research/verify_cover_tablestyle_raw_spans.py
 tools/research/verify_dwg_eed_layer_writer.py
 tools/research/verify_freecad_nested_3dface_oracle.py
+tools/research/verify_iso_graph_source.py
+tools/research/verify_iso_graph_source_mutations.py
 tools/research/verify_iso_xdata_source.py
 tools/research/verify_legacy_dictionary_layer_output.py
 tools/research/verify_legacy_table_grid_wire.py

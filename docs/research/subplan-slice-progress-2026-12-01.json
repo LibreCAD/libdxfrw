@@ -4376,8 +4376,10 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c3-iso-graph-source-2026-12-02.md"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.graph-source",
@@ -4387,7 +4389,7 @@
         "dependsOn": "Local /Users/dli/doc/dwg/title_block-iso.dwg, SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, AC1024, producer provenance unknown; independent LibreDWG source graph and physical same-read capture. The source is local and is not a committed fixture. Review ODA v5.4.1 handle and common object rules and sections 20.4.44, 20.4.45, 20.4.53 and 20.4.54 before any DWG reader changes. Revalidate the available source evidence against the integrated candidate and independently characterize the AC1024 one-reactor material dictionary before admission.",
         "acceptance": "Independently decode the selected source plot-style dictionary and placeholder role-6 owner tokens, owner/reactor/Normal/default graph, ACAD_MATERIAL one-reactor dictionary and all three material provider bodies and layer links, plus LAYER extension dictionary and XRECORD owner/reactor/value. Verify physical source spans, class and source identities, full-width roles, complete same-read membership and typed model binding with wrong-role, wrong-target, duplicate, stale, foreign-import, truncation and corrected-retry controls. Cross-check peer source observations and record source hash and unknown producer provenance. Any exploratory projection is separate from production admission. Keep the source refusal for the full strict drawing until the combined gate passes. This source evidence does not satisfy output, LINE/EED, native or broader parent gates.",
         "scopePolicy": "Selected local AC1024 source graph evidence only; strict whole-drawing output remains refused until both prerequisites and combined acceptance are met.",
-        "readinessReason": "The local source and independent reader are available for focused source-graph proof; downstream output and producer authentication remain open."
+        "readinessReason": "Selected 13-frame source graph and same-read typed linkage passed bounded peer, mutation, reimport and refusal controls; combined output and other prerequisites remain open."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
