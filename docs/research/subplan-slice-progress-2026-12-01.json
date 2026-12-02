@@ -2946,12 +2946,14 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-H source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory separate VIEWPORT group 170, 333 and 348 paths. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5h-viewport-shadeplot-owner-inventory-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "Completed the selected generated VIEWPORT 170/333/348 source and owner inventory at a pinned source-equivalent candidate; native mode pair, producer binding, non-null target semantics, output and rendering remain open."
       },
       {
         "id": "P5-H.1.s02",
