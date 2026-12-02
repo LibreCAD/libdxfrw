@@ -111,6 +111,41 @@ inline bool mechanicalControl(const DRW_UnsupportedObject& raw,
     }};
     return controlProfile(raw, publication, members, 44u, 310u);
 }
+// A bounded physical control, verified against the same-read ordered
+// publication rather than a hardcoded drawing-specific handle list.
+inline bool architecturalControl(const DRW_UnsupportedObject& raw,
+                                 const DRW_DwgFramePublication& publication) noexcept {
+    if (raw.m_version != DRW::AC1024 || raw.m_handle != 0x09u
+        || raw.m_objectType != DRW::DwgAppIdControlObjectType
+        || raw.m_rawBytes.empty() || raw.m_rawBytes.size() > 4096u
+        || raw.m_rawBytes.size() != raw.m_objectSize
+        || publication.m_controlHandles.empty()
+        || publication.m_controlHandles.size() > 256u) return false;
+    const auto total = static_cast<std::uint32_t>(raw.m_rawBytes.size() * 8u);
+    if (!raw.m_bodyBitSize || raw.m_bodyBitSize >= total) return false;
+    const auto end = total - raw.m_bodyBitSize;
+    const auto* bytes = raw.m_rawBytes.data();
+    Bits body{bytes, 0u, end};
+    if (!common(body, DRW::DwgAppIdControlObjectType, 0x09u)
+        || body.longValue() != publication.m_controlHandles.size()
+        || body.take(1u) != 0u || !body.good || body.pos != end) return false;
+    Bits handles{bytes, end, total};
+    const auto owner = handle(handles, 4u, 0x09u);
+    if (!handles.good || owner.role != 4u || owner.length != 0u || owner.value != 0u) return false;
+    for (std::size_t i = 0; i < publication.m_controlHandles.size(); ++i) {
+        const auto expected = publication.m_controlHandles[i];
+        if (!expected || expected == DRW::NoHandle) return false;
+        for (std::size_t j = 0; j < i; ++j)
+            if (publication.m_controlHandles[j] == expected) return false;
+        const auto member = handle(handles, 2u, 0x09u);
+        const auto width = expected <= 0xffu ? 1u : expected <= 0xffffu ? 2u : expected <= 0xffffffu ? 3u : 4u;
+        if (!handles.good || member.role != 2u || member.length != width || member.value != expected)
+            return false;
+    }
+    // Six terminal ones are witnessed for both selected source frames; no
+    // general padding interpretation is implied.
+    return handles.end - handles.pos == 6u && handles.take(6u) == 63u && handles.good;
+}
 } // namespace detail
 
 inline bool observe(const DRW_UnsupportedObject& appId,

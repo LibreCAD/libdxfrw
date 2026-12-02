@@ -1543,6 +1543,10 @@ tools/research/p8d_xdata_scale_witness.cs
 tools/research/p8d_xdata_scale_witness.csproj
 tools/research/package_ac1012_dictionary_witness.py
 tools/research/package_ac1012_populated_pair.py
+tools/research/pr106_ac1024_layer_allocation.cpp
+tools/research/pr106_ac1024_layer_capture_budget.cpp
+tools/research/pr106_architectural_peer_compare.py
+tools/research/pr106_make_layer_capture_inputs.py
 tools/research/probe_ac1024_layerstates_eed.cpp
 tools/research/probe_ac1024_layerstates_eed.py
 tools/research/probe_ac1027_layer_typed_null.cpp

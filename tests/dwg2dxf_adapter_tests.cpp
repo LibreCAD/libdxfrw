@@ -5022,6 +5022,70 @@ public:
         iface.m_dwgAerialGlobalMaterialEedObjectsInspected = false;
         return iface.hasUnchangedExtensionMaterialSources();
     }
+    static bool architecturalQualified(dx_iface& iface, dx_data& data) {
+        iface.cData = &data;
+        return iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true)
+            && iface.hasCompleteAc1024MechanicalLayerMaterialSource(data);
+    }
+    static std::vector<std::uint8_t>& architecturalControlBytes(dx_iface& iface) {
+        return iface.m_dwgAerialMaterialAppIdControl.raw.m_rawBytes;
+    }
+    static std::vector<std::uint8_t>& architecturalRootBytes(dx_data& data) {
+        return data.m_standardDwgObjectFrames.at({data.importGeneration, 0xcu}).raw.m_rawBytes;
+    }
+    static DRW_DwgAc1024LayerSource& architecturalLayerSource(dx_data& data, std::uint32_t handle) {
+        return data.m_ac1024LayerSources.at(handle);
+    }
+    static bool architecturalCrossImportControls(dx_iface& a, dx_data& ad,
+                                                  dx_iface& b, dx_data& bd) {
+        a.cData = &ad; b.cData = &bd;
+        if (!a.hasQualifiedAc1024MechanicalGlobalTileSources(ad, true)
+            || !b.hasQualifiedAc1024MechanicalGlobalTileSources(bd, true)) return false;
+        const auto first = a.m_dwgAerialMaterialAppIdControl;
+        const auto second = b.m_dwgAerialMaterialAppIdControl;
+        a.m_dwgAerialMaterialAppIdControl = second;
+        const bool firstRejected = !a.hasQualifiedAc1024MechanicalGlobalTileSources(ad, true);
+        a.m_dwgAerialMaterialAppIdControl = first;
+        b.m_dwgAerialMaterialAppIdControl = first;
+        const bool secondRejected = !b.hasQualifiedAc1024MechanicalGlobalTileSources(bd, true);
+        b.m_dwgAerialMaterialAppIdControl = second;
+        return firstRejected && secondRejected
+            && a.hasQualifiedAc1024MechanicalGlobalTileSources(ad, true)
+            && b.hasQualifiedAc1024MechanicalGlobalTileSources(bd, true);
+    }
+    static bool mechanicalLargeDictionaryControls(dx_iface& iface, dx_data& data) {
+        iface.cData = &data;
+        if (!iface.hasQualifiedAc1024MechanicalGlobalTileSources(data)
+            || !iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true)) return false;
+        const auto original = data.dictionaries.size();
+        for (std::uint32_t i = 0; i < 4097u; ++i) {
+            DRW_Dictionary row; row.handle = 0xf0000000u + i;
+            data.dictionaries.push_back(row);
+        }
+        const bool accepted = iface.hasQualifiedAc1024MechanicalGlobalTileSources(data)
+            && iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true);
+        while (data.dictionaries.size() > original) data.dictionaries.pop_back();
+        return accepted && iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true);
+    }
+    static bool architecturalDictionaryBudgetControls(dx_iface& iface, dx_data& data) {
+        iface.cData = &data;
+        if (!iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true)
+            || data.dictionaries.size() + data.dictionaryWithDefaults.size() > 4096u)
+            return false;
+        const auto original = data.dictionaries.size();
+        while (data.dictionaries.size() + data.dictionaryWithDefaults.size() < 4096u) {
+            DRW_Dictionary row;
+            row.handle = 0xf0000000u + static_cast<std::uint32_t>(data.dictionaries.size());
+            data.dictionaries.push_back(row);
+        }
+        const bool atLimit = iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true);
+        DRW_Dictionary overflow;
+        overflow.handle = 0xe0000000u;
+        data.dictionaries.push_back(overflow);
+        const bool rejected = !iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true);
+        while (data.dictionaries.size() > original) data.dictionaries.pop_back();
+        return atLimit && rejected && iface.hasQualifiedAc1024MechanicalGlobalTileSources(data, true);
+    }
     static bool selectedAerialGlobalMaterialEedClass(
             dx_iface& iface, dx_data& data, DRW_Class& row) {
         const auto& proof = iface.m_dwgAerialGlobalMaterialEed;
@@ -95094,7 +95158,144 @@ static bool physicalAc1018SatV1Projection(const std::string& sourcePath,
     return true;
 }
 
+// Scoped controls for decoded source mutations; this is not a malformed-DWG
+// producer test. The caller creates a fresh scratch directory and passes two
+// retained AC1024 inputs. Outputs remain there for independent peer readback.
+bool physicalAc1024ArchitecturalFullExportControls(
+        const std::filesystem::path& architecturalPath,
+        const std::filesystem::path& mechanicalPath,
+        const std::filesystem::path& outputDirectory) {
+    dx_iface reader, other, mechanical;
+    dx_data source, otherSource, mechanicalSource;
+    const auto import = [](dx_iface& iface, dx_data& data,
+                           const std::filesystem::path& path) {
+        return iface.fileImport(path.string(), &data, false)
+            && data.sourceFormat == dx_source_format::DWG
+            && data.sourceVersion == DRW::AC1024;
+    };
+    if (!std::filesystem::is_directory(outputDirectory)
+        || !import(reader, source, architecturalPath)
+        || !import(other, otherSource, architecturalPath)
+        || !import(mechanical, mechanicalSource, mechanicalPath))
+        return fail("AC1024 architectural/mechanical source import failed");
+    using Access = DxIfaceStandardDwgCaptureTestAccess;
+    if (!Access::architecturalQualified(reader, source)
+        || !Access::architecturalQualified(other, otherSource)
+        || !Access::architecturalCrossImportControls(reader, source, other, otherSource)
+        || !Access::architecturalCrossImportControls(reader, source, mechanical, mechanicalSource))
+        return fail("architectural initial or cross-import control failed");
+    if (!Access::architecturalDictionaryBudgetControls(reader, source))
+        return fail("architectural dictionary budget boundary failed");
+    if (!Access::mechanicalLargeDictionaryControls(mechanical, mechanicalSource))
+        return fail("existing mechanical route changed with unrelated dictionaries");
+    if (source.layers.empty()) return fail("architectural layer is absent");
+    auto& layer = source.layers.front();
+    const auto& spans = layer.dwgHandleFieldSpans();
+    const auto material = std::find_if(spans.begin(), spans.end(),
+        [](const auto& span) { return span.m_name == "material"; });
+    if (material == spans.end() || !material->m_parseComplete
+        || material->m_bitSize != 16u) return fail("layer material span missing");
+    const auto materialStartBit = material->m_startBit;
+    auto& layerBytes = Access::architecturalLayerSource(source, layer.handle).m_raw.m_rawBytes;
+    const auto bit = materialStartBit + 8u;
+    if (bit >= layerBytes.size() * 8u) return fail("layer mutation span outside frame");
+    auto& control = Access::architecturalControlBytes(reader);
+    auto& root = Access::architecturalRootBytes(source);
+    const auto app = std::find_if(source.appIds.begin(), source.appIds.end(),
+        [](const DRW_AppId& value) { return value.name != "ACAD"; });
+    if (control.empty() || root.empty() || app == source.appIds.end())
+        return fail("architectural control, NOD, or additional APPID missing");
+    const auto originalAppName = app->name;
+    const auto duplicateLayer = layer;
+    const auto originalOwner = layer.parentHandle;
+    const auto originalLayerBytes = layerBytes;
+    auto& layerRaw = Access::architecturalLayerSource(source, layer.handle).m_raw;
+    const auto originalLayerSize = layerRaw.m_objectSize;
+    const auto originalBodyBits = layerRaw.m_bodyBitSize;
+    const auto setBit = [&](std::size_t position, bool value) {
+        auto& byte = layerBytes[position / 8u];
+        const auto mask = static_cast<std::uint8_t>(0x80u >> (position % 8u));
+        byte = value ? static_cast<std::uint8_t>(byte | mask)
+                     : static_cast<std::uint8_t>(byte & ~mask);
+    };
+    struct Mutation {
+        const char* label;
+        std::function<void()> apply;
+        std::function<void()> restore;
+    };
+    const std::vector<Mutation> mutations{
+        {"duplicate layer", [&] { source.layers.push_back(duplicateLayer); }, [&] { source.layers.pop_back(); }},
+        {"missing layer", [&] { source.layers.erase(source.layers.begin()); },
+            [&] { source.layers.insert(source.layers.begin(), duplicateLayer); }},
+        {"layer owner", [&] { source.layers.front().parentHandle ^= 1u; },
+            [&] { source.layers.front().parentHandle = originalOwner; }},
+        {"layer material role", [&] { setBit(materialStartBit + 3u, false); },
+            [&] { layerBytes = originalLayerBytes; }},
+        {"wide material alias", [&] {
+            const auto requiredBytes = (materialStartBit + 48u + 7u) / 8u;
+            if (layerBytes.size() < requiredBytes) {
+                const auto extra = requiredBytes - layerBytes.size();
+                layerBytes.resize(requiredBytes, 0u);
+                layerRaw.m_objectSize = static_cast<std::uint32_t>(layerBytes.size());
+                layerRaw.m_bodyBitSize += static_cast<std::uint32_t>(extra * 8u);
+            }
+            const std::uint8_t alias[] = {0x55u, 1u, 0u, 0u, 0u, 0x98u};
+            for (std::size_t i = 0; i < 48u; ++i)
+                setBit(materialStartBit + i, (alias[i / 8u] & (0x80u >> (i % 8u))) != 0u);
+        }, [&] {
+            layerBytes = originalLayerBytes;
+            layerRaw.m_objectSize = originalLayerSize;
+            layerRaw.m_bodyBitSize = originalBodyBits;
+        }},
+        {"control type", [&] { control[0] ^= 0x80u; }, [&] { control[0] ^= 0x80u; }},
+        {"NOD type", [&] { root[0] ^= 0x80u; }, [&] { root[0] ^= 0x80u; }},
+        {"layer material target", [&] { layerBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u)); },
+            [&] { layerBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u)); }},
+        {"additional APPID name", [&] { app->name = originalAppName + "_changed"; },
+            [&] { app->name = originalAppName; }}
+    };
+    const std::string sentinel = "architectural destination preserved\n";
+    for (const bool binary : {false, true}) {
+        const auto out = outputDirectory / (binary ? "architectural-binary.dxf" : "architectural-ascii.dxf");
+        if (std::filesystem::exists(out)) return fail("test output already exists");
+        const auto write = [&]() {
+            return reader.fileExport(out.string(), DRW::AC1024, binary, &source,
+                false, false, dx_dxfSourceTextPolicy::Compatible,
+                DRW::DxfTextWritePolicy::Compatible,
+                dx_dxfProxyGraphicsPolicy::Compatible,
+                dx_dwgReadCompletenessPolicy::RequireComplete);
+        };
+        const auto contents = [&]() {
+            std::ifstream in(out, std::ios::binary);
+            return std::string{std::istreambuf_iterator<char>(in), {}};
+        };
+        if (!write()) return fail("architectural initial strict export failed");
+        const auto expected = contents();
+        if (expected.empty()) return fail("architectural initial export empty");
+        for (const auto& mutation : mutations) {
+            mutation.apply();
+            const bool sourceRejected = !Access::architecturalQualified(reader, source);
+            { std::ofstream seeded(out, std::ios::binary | std::ios::trunc);
+              if (!seeded || !(seeded << sentinel)) { mutation.restore(); return fail("could not seed sentinel"); } }
+            const bool wrote = write();
+            const bool preserved = contents() == sentinel;
+            mutation.restore();
+            if (!sourceRejected || wrote || !preserved
+                || !Access::architecturalQualified(reader, source)
+                || !write() || contents() != expected) {
+                std::cerr << "architectural mutation failed: " << mutation.label
+                          << " binary=" << binary << '\n';
+                return false;
+            }
+        }
+    }
+    std::cerr << "PASS: cross-import, legacy mechanical budget, both encodings and nine source mutation/refusal/same-adapter retry controls\n";
+    return true;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string(argv[1]) == "--ac1024-architectural-full-export-controls")
+        return physicalAc1024ArchitecturalFullExportControls(argv[2], argv[3], argv[4]) ? 0 : 1;
     if (argc == 3
         && std::string(argv[1]) == "--modeler-ac1024-wireframe-presence")
         return physicalAc1024WireframePresence(argv[2]) ? 0 : 1;

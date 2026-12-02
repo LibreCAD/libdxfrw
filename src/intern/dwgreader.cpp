@@ -9758,7 +9758,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
           }
           // Keep this evidence optional and bounded. It does not change the
           // ordinary table callback or qualify output for other layer sets.
-          if (version == DRW::AC1024 && !ac1024LayerEvidenceInvalid
+          if (version == DRW::AC1024 && m_ac1024LayerCaptureEnabled
+              && !ac1024LayerEvidenceInvalid
               && layControl.handlesList.size() <= DRW_DwgAc1024LayerSource::kMaxCapturedRecords) {
             bool& seen = la->name == "0" ? ac1024LayerZeroSeen
                 : (la->name == "Defpoints" ? ac1024DefpointsSeen : ac1024OtherLayerSeen);
@@ -9769,8 +9770,15 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
             } else {
               seen = true;
               try {
+                // The optional receipt has a 1 KiB body limit. Read its
+                // modular-short prefix with an independent cursor before
+                // readAt allocates the body; ordinary parsing is unaffected.
+                auto sizeProbe = dbuf->forkIndependent();
+                const bool positioned = sizeProbe.setPosition(oc.loc);
+                const auto bodySize = positioned ? sizeProbe.getModularShort() : -1;
                 DwgObjectFrame evidence;
-                if (!evidence.readAt(*dbuf, version, oc.loc)
+                if (!positioned || !sizeProbe.isGood() || bodySize <= 0 || bodySize > 1024
+                    || !evidence.readAt(*dbuf, version, oc.loc)
                     || evidence.body().size() > 1024u) {
                   ac1024LayerEvidenceInvalid = true;
                   m_ac1024LayerSources.clear();

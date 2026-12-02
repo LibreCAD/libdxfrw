@@ -4724,6 +4724,7 @@ private:
     // Source-only APPID dependency check; not an output admission proof.
     bool hasQualifiedDwgStandardAppIdSource(
         std::uint32_t handle, std::string_view name) const noexcept;
+    bool hasQualifiedArchitecturalMaterialAppIdTargets() const noexcept;
     bool hasQualifiedDwgLayerStateAppId(std::uint32_t handle,
                                        std::string_view name) const noexcept;
     // Source-only consistency for the witnessed AC1024 graph shape. It is
@@ -4909,6 +4910,8 @@ private:
         const dx_data&) const noexcept;
     bool hasQualifiedAc1024MechanicalGlobalTileSources(
         const dx_data&) const noexcept;
+    bool hasQualifiedAc1024MechanicalGlobalTileSources(
+        const dx_data&, bool includeArchitectural) const noexcept;
     bool hasQualifiedAc1024AerialOtherMaterialEed(
         const dx_data&, std::uint32_t handle) const noexcept;
     bool hasQualifiedAc1024AerialTileFrames(const dx_data&) const noexcept;

@@ -5836,6 +5836,8 @@ bool dwgRW::processDwg() {
     // error return; the already-set error code (from whichever phase failed
     // first) is preserved, matching the existing "first failure wins"
     // pattern below.
+    reader->setAc1024LayerCaptureEnabled(
+        dynamic_cast<DRW_DwgAc1024LayerSourceHandler*>(iface) != nullptr);
     ret2 = ret && reader->readDwgTables(hdr);
     if (ret && !ret2) {
         recordOperationDiagnostic(

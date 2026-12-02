@@ -29641,8 +29641,11 @@ bool dx_iface::hasQualifiedMaterialAppIdSource(bool mechanical) const noexcept {
         || !valid(control, 0x09u, DRW::DwgAppIdControlObjectType,
                   "APPID_CONTROL", DRW_DwgFramePublication::Carrier::Control)
         || !(mechanical
-            ? dx_ac1024_aerial_appid_wire::observeMechanical(
+            ? (dx_ac1024_aerial_appid_wire::observeMechanical(
                 appId.raw, control.raw, control.publication)
+               || (dx_ac1024_aerial_appid_wire::detail::appId(appId.raw)
+                   && dx_ac1024_aerial_appid_wire::detail::architecturalControl(
+                       control.raw, control.publication)))
             : dx_ac1024_aerial_appid_wire::observe(
                 appId.raw, control.raw, control.publication)))
         return false;
@@ -40730,6 +40733,64 @@ bool dx_iface::hasQualifiedDwgStandardAppIdSource(
     }
 }
 
+bool dx_iface::hasQualifiedArchitecturalMaterialAppIdTargets() const noexcept {
+    using namespace dx_ac1024_aerial_appid_wire::detail;
+    if (!cData || !hasQualifiedMechanicalMaterialAppIdSource()) return false;
+    try {
+        const auto generation = cData->importGeneration;
+        const auto readAt = cData->m_rasterDwgNameImports.find(generation);
+        if (readAt == cData->m_rasterDwgNameImports.end() || !readAt->second
+            || !readAt->second->closed || !readAt->second->valid
+            || readAt->second->generation != generation
+            || readAt->second->attempt != aerialMaterialAppIdClassAttempt()) return false;
+        const auto& read = *readAt->second;
+        const auto& members = m_dwgAerialMaterialAppIdControl.publication.m_controlHandles;
+        if (members.empty() || members.size() > 256u
+            || cData->appIds.size() != members.size() || read.apps.size() != members.size()) return false;
+        std::unordered_map<std::uint32_t, const DRW_AppId*> liveByHandle;
+        std::unordered_set<std::string> nameKeys;
+        liveByHandle.reserve(members.size());
+        nameKeys.reserve(members.size());
+        std::size_t totalNameBytes = 0u;
+        for (const auto& app : cData->appIds) {
+            if (!app.handle || app.handle == DRW::NoHandle || app.name.empty()
+                || app.name.size() > 1024u || app.name.size() > 65536u - totalNameBytes)
+                return false;
+            totalNameBytes += app.name.size();
+            if (!liveByHandle.emplace(app.handle, &app).second
+                || !nameKeys.insert(layoutSymbolKey(app.name)).second) return false;
+        }
+        for (const auto handle : members) {
+            const auto event = read.apps.find(handle);
+            const auto snapshot = cData->m_standardDwgAppIdSources.find({generation, handle});
+            if (snapshot == cData->m_standardDwgAppIdSources.end() || !snapshot->second) return false;
+            const std::string_view name = snapshot->second->name;
+            if (name.empty()) return false;
+            if (event == read.apps.end() || event->second.duplicate
+                || event->second.handle != handle || event->second.ordinal >= read.appEvents
+                || read.layers.count(handle) != 0u
+                || event->second.name != name || !event->second.source
+                || !event->second.source->matches(handle, event->second.name)
+                || !event->second.source->bound(DRW::AC1024, "UTF-16")
+                || event->second.source->decodeIssues() != 0u
+                || snapshot == cData->m_standardDwgAppIdSources.end() || !snapshot->second
+                || snapshot->second->handle != handle || snapshot->second->name != name
+                || snapshot->second->parentHandle != 0x09u
+                || snapshot->second->dwgNameSource() != event->second.source) return false;
+            const auto liveAt = liveByHandle.find(handle);
+            if (liveAt == liveByHandle.end()) return false;
+            const auto* live = liveAt->second;
+            if (live->name != name
+                || live->parentHandle != 0x09u || !live->hasUnchangedDwgSourceName()
+                || !live->hasBoundDwgNameProfile(DRW::AC1024, "UTF-16")
+                || live->dwgNameDecodeIssues() != 0u
+                || !live->sameDwgNameSource(*snapshot->second)
+                || !standardDwgCommonEqual(*snapshot->second, *live, DRW::AC1024)) return false;
+        }
+        return true;
+    } catch (...) { return false; }
+}
+
 bool dx_iface::hasQualifiedDwgLayerStateAppId(
         std::uint32_t handle, std::string_view name) const noexcept {
     return cData != nullptr
@@ -46705,9 +46766,14 @@ bool dx_iface::hasQualifiedAc1024AerialGlobalMaterialEed(
     }
 }
 
-// Source-only proof; complete MATERIAL root and staged output remain open.
 bool dx_iface::hasQualifiedAc1024MechanicalGlobalTileSources(
         const dx_data& data) const noexcept {
+    return hasQualifiedAc1024MechanicalGlobalTileSources(data, false);
+}
+
+// Source-only proof; complete MATERIAL root and staged output remain open.
+bool dx_iface::hasQualifiedAc1024MechanicalGlobalTileSources(
+        const dx_data& data, bool includeArchitectural) const noexcept {
     const auto& proof = m_dwgAerialGlobalMaterialEed;
     if (&data != cData || typeid(*this) != typeid(dx_iface)
         || data.sourceFormat != dx_source_format::DWG
@@ -46730,8 +46796,52 @@ bool dx_iface::hasQualifiedAc1024MechanicalGlobalTileSources(
             : boundAc1024DwgStandardObject(data, *root, dwgObjType::DICTIONARY);
         const auto* nodRaw = !data.hasNamedObjectDictionary ? nullptr
             : boundAc1024DwgStandardObject(data, data.namedObjectDictionary, dwgObjType::DICTIONARY);
-        if (!nodRaw || !hasAc1024DwgRootMember(data, "ACAD_MATERIAL", 0x72u)
-            || !dx_ac1024_mechanical_tile_wire::observeNamedRoot(*nodRaw, data.namedObjectDictionary)
+        if (!nodRaw) return false;
+        const bool mechanicalProfile =
+            dx_ac1024_mechanical_tile_wire::observeNamedRoot(*nodRaw, data.namedObjectDictionary)
+            && dx_ac1024_aerial_appid_wire::detail::mechanicalControl(
+                m_dwgAerialMaterialAppIdControl.raw, m_dwgAerialMaterialAppIdControl.publication);
+        const bool generalizedProfile = !mechanicalProfile && includeArchitectural
+            && dx_ac1024_mechanical_tile_wire::observeArchitecturalNamedRoot(*nodRaw, data.namedObjectDictionary)
+            && dx_ac1024_aerial_appid_wire::detail::architecturalControl(
+                m_dwgAerialMaterialAppIdControl.raw, m_dwgAerialMaterialAppIdControl.publication)
+            && hasQualifiedArchitecturalMaterialAppIdTargets();
+        if (generalizedProfile) {
+            if (data.dictionaries.size() > 4096u
+                || data.dictionaryWithDefaults.size() > 4096u - data.dictionaries.size()) return false;
+            struct DictionaryOwner { std::uint32_t owner; bool withDefault; };
+            std::unordered_map<std::uint32_t, DictionaryOwner> owners;
+            owners.reserve(data.dictionaries.size() + data.dictionaryWithDefaults.size());
+            for (const auto& dictionary : data.dictionaries)
+                if (!owners.emplace(dictionary.handle, DictionaryOwner{dictionary.parentHandle, false}).second)
+                    return false;
+            for (const auto& dictionary : data.dictionaryWithDefaults)
+                if (!owners.emplace(dictionary.handle, DictionaryOwner{dictionary.parentHandle, true}).second)
+                    return false;
+            bool checkedDefaultImport = false;
+            bool hasDefaultImport = false;
+            for (const auto& entry : data.namedObjectDictionary.m_entries) {
+                if (!data.hasCompleteDwgDictionaryEntry(
+                        data.namedObjectDictionary.handle, entry.m_name.c_str(), entry.m_handle))
+                    return false;
+                const auto found = owners.find(entry.m_handle);
+                if (found == owners.end() || found->second.owner != data.namedObjectDictionary.handle)
+                    return false;
+                if (!found->second.withDefault) {
+                    std::uint32_t owner = 0u;
+                    if (!data.getCompleteDwgDictionaryOwner(entry.m_handle, owner)
+                        || owner != data.namedObjectDictionary.handle) return false;
+                } else {
+                    if (!checkedDefaultImport) {
+                        hasDefaultImport = data.hasSingleSuccessfulDictionaryDefaultImport();
+                        checkedDefaultImport = true;
+                    }
+                    if (!hasDefaultImport) return false;
+                }
+            }
+        }
+        if (!(mechanicalProfile || generalizedProfile)
+            || !hasAc1024DwgRootMember(data, "ACAD_MATERIAL", 0x72u)
             || !root || !rootRaw
             || !dx_ac1024_mechanical_tile_wire::observeMaterialRoot(*rootRaw, *root)
             || !data.hasCompleteDwgDictionaryEntry(0x72u, "Global", 0x98u)
@@ -47065,7 +47175,7 @@ bool dx_iface::inspectAc1024AerialGlobalMaterialEedTables(
         || std::count(m_extensionMaterialHandles.begin(),
                       m_extensionMaterialHandles.end(), 0x98u) != 1
         || !(hasQualifiedAc1024AerialGlobalMaterialEed(*cData)
-             || hasQualifiedAc1024MechanicalGlobalTileSources(*cData)))
+             || hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true)))
         return false;
     const std::uint32_t expectedHandle = dxfW->remapHandle(0x12u);
     if (expectedHandle == 0u || expectedHandle == DRW::NoHandle)
@@ -47099,14 +47209,14 @@ bool dx_iface::finalizeAc1024AerialGlobalMaterialEedOutput() const noexcept {
         || !m_dwgAerialGlobalMaterialEedTablesInspected
         || !m_dwgAerialGlobalMaterialEedObjectsInspected
         || !(hasQualifiedAc1024AerialGlobalMaterialEed(*cData)
-             || hasQualifiedAc1024MechanicalGlobalTileSources(*cData)))
+             || hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true)))
         return false;
     try {
         const auto appId = dxfW->remapHandle(0x12u);
         const auto material = dxfW->remapHandle(0x98u);
         const auto root = dxfW->remapHandle(0x72u);
         const auto nod = dxfW->remapHandle(0xCu);
-        if (hasQualifiedAc1024MechanicalGlobalTileSources(*cData)) {
+        if (hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true)) {
             const auto extension = dxfW->remapHandle(0x110u);
             if (!appId || appId == DRW::NoHandle
                 || dxfW->dxfWriteEmittedSourceTableHandle(0x12u) != appId
@@ -47716,7 +47826,7 @@ bool dx_iface::prepareDxfLayerMaterials(DRW::Version version) noexcept {
     auto& state=m_dxfLayerMaterialState;
     if(!cData)return false;
     const bool mechanical = version == DRW::AC1024 && hasStrictDxfExportLease(cData)
-        && hasQualifiedAc1024MechanicalGlobalTileSources(*cData);
+        && hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true);
     if (cData->sourceFormat != dx_source_format::DXF && !mechanical) return true;
     state.owner=cData;state.generation=cData->importGeneration;state.version=cData->sourceVersion;
     state.format = cData->sourceFormat;
@@ -52520,7 +52630,7 @@ bool dx_iface::finalizeAc1024AerialDwgByBlockMaterial() const noexcept {
 bool dx_iface::inspectAc1024MechanicalMaterial(const dxfRW::DxfObjectsWriteView& view) noexcept {
     if (!cData || !dxfW || view.version != DRW::AC1024
         || m_dwgAerialByBlockMaterialInspected
-        || !hasQualifiedAc1024MechanicalGlobalTileSources(*cData)
+        || !hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true)
         || m_extensionMaterialHandles.size() != 3u) return false;
     try {
         const auto* context = dxfW->getWritingContext();
@@ -52629,7 +52739,7 @@ bool dx_iface::inspectDxfMaterialOutput(const dxfRW::DxfObjectsWriteView& view) 
         return false;
     if (requiresAc1024AerialGlobalMaterialEedOutput()
         && (!(hasQualifiedAc1024AerialGlobalMaterialEed(*cData)
-              || hasQualifiedAc1024MechanicalGlobalTileSources(*cData))
+              || hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true))
             || std::count(m_extensionMaterialHandles.begin(),
                           m_extensionMaterialHandles.end(), 0x98u) != 1))
         return false;
@@ -53036,7 +53146,7 @@ bool dx_iface::inspectDxfMaterialOutput(const dxfRW::DxfObjectsWriteView& view) 
             return false;
         diagnosticPhase = "aerial selected MATERIAL source and FBXASSET output";
         const bool mechanical = requiresAc1024AerialGlobalMaterialEedOutput()
-            && hasQualifiedAc1024MechanicalGlobalTileSources(*cData);
+            && hasQualifiedAc1024MechanicalGlobalTileSources(*cData, true);
         if (mechanical ? !inspectAc1024MechanicalMaterial(view)
                        : !inspectAc1024AerialDwgByBlockMaterial(view))
             return false;
@@ -64785,11 +64895,13 @@ bool dx_iface::hasCompleteAc1024DefaultMaterialSourceEvidence(const dx_data& dat
 }
 
 bool dx_iface::hasCompleteAc1024MechanicalLayerMaterialSource(const dx_data& data) const noexcept {
-    constexpr std::size_t expectedLayerCount = 6u;
+    const auto expectedLayerCount = data.layers.size();
     if (data.sourceFormat != dx_source_format::DWG || data.sourceVersion != DRW::AC1024
         || data.importGeneration == 0u || !data.dwgReadOutcome.operationSucceeded
         || data.m_ac1024LayerEvidenceFailed || data.m_ac1024LayerGeneration != data.importGeneration
-        || data.layers.size() != expectedLayerCount || data.m_ac1024LayerSources.size() != expectedLayerCount
+        || expectedLayerCount == 0u
+        || expectedLayerCount > DRW_DwgAc1024LayerSource::kMaxCapturedRecords
+        || data.m_ac1024LayerSources.size() != expectedLayerCount
         || data.m_ac1024LayerPublications.size() != expectedLayerCount
         || !hasCurrentDwgLayerControlSourceProof(data)
         || data.m_dwgLayerControlPublication.m_controlHandles.size() != expectedLayerCount)
@@ -64844,6 +64956,7 @@ bool dx_iface::hasCompleteAc1024MechanicalLayerMaterialSource(const dx_data& dat
             if (!buffer.isGood()
                 || buffer.getPosition() * 8u + buffer.getBitPos() != material->m_startBit + material->m_bitSize
                 || handle.rawCode != DRW::DwgHardPointer || handle.size != 1u || !handle.ref
+                || handle.ref64 != handle.ref
                 || !symbolHandleEqual(handle, layer.materialHandle)
                 || !layer.getDxfMaterialHandle(target, present) || !present || target != handle.ref)
                 return false;

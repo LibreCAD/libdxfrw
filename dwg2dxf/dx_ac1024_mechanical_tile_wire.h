@@ -51,6 +51,56 @@ inline bool observeNamedRoot(const DRW_UnsupportedObject& raw,
         });
 }
 
+// Verify source names and full-width membership
+// dynamically; all target ownership remains an adapter-level same-read check.
+inline bool observeArchitecturalNamedRoot(const DRW_UnsupportedObject& raw,
+                                          const DRW_Dictionary& source) noexcept {
+    if (source.handle != 0xcu || source.parentHandle != 0u
+        || source.cloning != 1 || source.hardOwner != 0
+        || !source.reactorHandles.empty() || !source.extData.empty()
+        || source.m_entries.empty() || source.m_entries.size() > 256u
+        || raw.m_rawBytes.empty()
+        || raw.m_rawBytes.size() > 4096u || raw.m_rawBytes.size() != raw.m_objectSize)
+        return false;
+    std::size_t nameBytes = 0u;
+    std::size_t nameWork = 0u;
+    for (std::size_t i = 0; i < source.m_entries.size(); ++i) {
+        const auto& entry = source.m_entries[i];
+        if (entry.m_name.empty() || entry.m_name.size() > 1024u
+            || entry.m_name.size() > 4096u - nameBytes
+            || !entry.m_handle || entry.m_handle == DRW::NoHandle) return false;
+        nameBytes += entry.m_name.size();
+        for (std::size_t j = 0; j < i; ++j) {
+            const auto& prior = source.m_entries[j];
+            if (prior.m_handle == entry.m_handle || prior.m_name.size() == entry.m_name.size()) {
+                if (prior.m_handle == entry.m_handle) return false;
+                bool same = true;
+                for (std::size_t k = 0; k < entry.m_name.size(); ++k) {
+                    if (++nameWork > 262144u) return false;
+                    auto a = static_cast<unsigned char>(prior.m_name[k]);
+                    auto b = static_cast<unsigned char>(entry.m_name[k]);
+                    if (a >= 'a' && a <= 'z') a = static_cast<unsigned char>(a - 'a' + 'A');
+                    if (b >= 'a' && b <= 'z') b = static_cast<unsigned char>(b - 'a' + 'A');
+                    if (a != b) { same = false; break; }
+                }
+                if (same) return false;
+            }
+        }
+    }
+    return dx_layerstates_dwg_wire::observeDictionary(raw, source,
+        [](std::uint32_t, const std::string&) noexcept { return false; },
+        [&source](dx_layerstates_dwg_wire::LinkKind kind, std::size_t index,
+                  std::uint8_t role, std::uint8_t length) noexcept {
+            if (kind == dx_layerstates_dwg_wire::LinkKind::Owner)
+                return index == 0u && role == 4u && length == 0u;
+            if (kind != dx_layerstates_dwg_wire::LinkKind::Item || index >= source.m_entries.size()
+                || role != 2u) return false;
+            const auto target = source.m_entries[index].m_handle;
+            const auto width = target <= 0xffu ? 1u : target <= 0xffffu ? 2u : target <= 0xffffffu ? 3u : 4u;
+            return length == width;
+        });
+}
+
 // The dictionary frame establishes membership, not the bodies or output
 // semantics of the three referenced MATERIAL objects.
 inline bool observeMaterialRoot(const DRW_UnsupportedObject& raw,

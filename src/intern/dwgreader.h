@@ -1753,6 +1753,9 @@ protected:
   }
   const std::vector<DRW_DwgAc1024LayerSource>&
   ac1024LayerSources() const noexcept { return m_ac1024LayerSources; }
+  void setAc1024LayerCaptureEnabled(bool enabled) noexcept {
+    m_ac1024LayerCaptureEnabled = enabled;
+  }
   std::optional<dwgHandle> ac1027HeaderMaterialSource() const noexcept {
     if (version != DRW::AC1027 || !m_haveDwgHeaderCurrentReferences
         || !m_dwgHeaderMaterialCrcValidated) return std::nullopt;
@@ -2451,6 +2454,7 @@ public:
   DwgVerifiedLineLayerRead::HeaderLayerWitness m_ac1024HeaderLayerWitness{};
   std::optional<DRW_DwgAc1027LayerSource> m_ac1027DefaultLayerSource;
   std::vector<DRW_DwgAc1024LayerSource> m_ac1024LayerSources;
+  bool m_ac1024LayerCaptureEnabled{true};
   bool m_dwgNodPublished{false};
   bool m_dwgNodFailureReported{false};
   //! Typed AcDb:AcDsPrototype_1b index (PR-2a). Parallel to raw section store.
