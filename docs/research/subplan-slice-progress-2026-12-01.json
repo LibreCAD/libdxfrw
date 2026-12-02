@@ -4732,12 +4732,14 @@
         "readiness": "ready",
         "dependsOn": "Pinned LibreCAD candidate 4544d679 and existing generated-graphic polyline tests; available bundled and current installed shared codec providers and independent ezdxf readback.",
         "acceptance": "Run the generated-graphic closed bulge test on both pinned bundled and current installed shared codec providers: reverse and reflection, closure toggle, AC1021 save and same-filter reopen. Independently reopen both resulting DXF outputs with a pinned ezdxf peer and compare selected geometry, bulge and audit results. Pin codec/consumer source, binaries, provider, platform, output hashes and commands; preserve old callbacks, static, broader input, release integration and all native/profile parent gates. No general native file-input or cross-platform claim.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Pinned source and focused local controls are available; perform and record the scoped work before claiming completion."
+        "readinessReason": "Both pinned provider workflows and independent generated-output checks passed for the selected headless AC1021 profile; other source, native and release gates remain open."
       },
       {
         "id": "C5.2.s02.remaining",

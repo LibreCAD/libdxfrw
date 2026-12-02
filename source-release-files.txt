@@ -1410,6 +1410,7 @@ tools/research/check_legacy_layout_dictionary_roles.py
 tools/research/check_legacy_layout_ucs_peer.py
 tools/research/check_legacy_layout_viewport_peer.py
 tools/research/check_legacy_layout_xdictionary_peer.py
+tools/research/check_librecad_closed_bulge_peer.py
 tools/research/check_mpolygon_projection_ezdxf.py
 tools/research/check_r2000_layout_projection_peer.py
 tools/research/compare_ac1012_pair_dimstyle.py
