@@ -992,12 +992,12 @@
       "sha256": "e92693ee989935d1ac48faff709832f184a0e09cce0886cfba6cb5b73c499dfd"
     },
     {
-      "blob": "d4c299ac14dc18b4ed105771680548a8949d823a",
-      "evidence": "docs/research/p0-c1-ac1024-line-block-source-rebind-2026-12-01.json",
+      "blob": "eb8cc944d9eafa5d2159c08313f64dca051a53c8",
+      "evidence": "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
       "family": "AC1024 selected LINE layer reader-issued source identity",
       "mode": "100644",
       "path": "src/intern/dwg_verified_line_layer_source.h",
-      "sha256": "ab56d40bc5b3fcbcdd97a7803f163f99a22bb458e972362a49b549967ec4eba2"
+      "sha256": "1d00a51e4636aedf4ce374350bea302a76264e9f0d568d8ffacd1514deef86a9"
     }
   ]
 }

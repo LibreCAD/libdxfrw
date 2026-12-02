@@ -73,5 +73,12 @@
     "src/intern/dwgreader.cpp": "1b0d40ad075d990a9a1dda4551f9ae4f4f58f9a21abad78f806e786df0bb17df",
     "src/intern/dwgreader.h": "d2c815ff7f4acf9e0959bb064acb37fbaf34d34524ed03453754ddfa3ab54d88",
     "tests/dwg_ac1024_layer_binding_tests.cpp": "7047dad42cca575044f1521061d6d6b99546f8de752d37886840652e2cd62ce7"
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "sourceCommit": "d5155a953a5c77ca404b39095a9cd1dbe7f433d0",
+      "evidence": "docs/research/p0-c06-clayer-line-mline-merged-2026-12-01.json",
+      "result": "12/12 combined normal controls and independent generated ASCII/Binary readback passed after the CLAYER identity-header change; original source hashes remain historical."
+    }
+  ]
 }

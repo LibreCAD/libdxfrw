@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-clayer-line-mline-merged-2026-12-01",
+  "date": "2026-12-01",
+  "candidateCommit": "d5155a953a5c77ca404b39095a9cd1dbe7f433d0",
+  "supportClaimEffect": "none",
+  "scope": "Integrated optional selected CLAYER source witness with prior LINE staged and MLINE preview and MINSERT callback controls.",
+  "normal": "PASS 12/12 integrated focused controls.",
+  "sanitizer": "PASS 10/10 LINE/MLINE/CLAYER controls in the isolated source with eight checked identical blobs.",
+  "independentReadback": "LibreDWG and ezdxf pass fresh generated 1/17 LINE ASCII/Binary owner and geometry checks.",
+  "sourceHashes": {
+    "src/intern/dwg_verified_line_layer_source.h": "1d00a51e4636aedf4ce374350bea302a76264e9f0d568d8ffacd1514deef86a9",
+    "src/intern/dwgreader.cpp": "5a86ae650ebf517cf2a81c6030b37acf879f71f43ac94c99d836238eab128879",
+    "src/intern/dwgreader.h": "f2193e6495e44a5e613e2a335fa81cf32bcad55b2e0f8cf0b89edf24ff18c3ff",
+    "tests/CMakeLists.txt": "7bf827c6d07a830e1ff4261d023eac2bd538c5c4601f3e5c6dac994908da864f",
+    "tests/dwg_ac1024_layer_binding_tests.cpp": "c51f94ca937abe74ca246c1787bccbe4073c69127f77bf7e14e38a7c2ba4d520",
+    "tests/run_dwg_ac1024_line_layer_debug.cmake": "2bec13fe25eb41dbfeca7307396171325d9fb1ffc076455be5b29d5ae420e6cd",
+    "tests/dwg_local_roundtrip_tests.cpp": "0b508c671be297fb5939424a053132c23bd80e3c9fa5d3bda7b2db28b78d7dbc",
+    "tests/run_mline_style_preview_cli.cmake": "e66dc9925511314d22f45cf6237875158ae121a97dcb30b44cd72bb097879e6b"
+  },
+  "limitations": [
+    "ODA source is external and selected. CLAYER proof is optional, source-only and does not authorize output.",
+    "Post-sentinel HEADER suffix and broader source, graph and native gates remain open."
+  ]
+}
