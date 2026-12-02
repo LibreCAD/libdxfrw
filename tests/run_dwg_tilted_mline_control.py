@@ -178,6 +178,60 @@ def author_max(source, destination):
     destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
 
 
+def author_named(source, destination):
+    # The authored names are chosen to make every CMC carry independently
+    # identifiable color and book strings, expanding the producer frame.
+    author_max(source,destination)
+    lines=destination.read_text(encoding='utf-8').splitlines()
+    pairs=[(int(lines[i]),lines[i+1]) for i in range(0,len(lines),2)]
+    start=pairs.index((0,'MLINESTYLE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    style=[]
+    for code,value in pairs[start:end]:
+        style.append((code,value))
+        if code==62:
+            style.extend([(420,'1193046'),(430,'MyColorBook$DeepBlue')])
+    if sum(code==430 for code,_ in style)!=256:
+        raise ValueError('expected fill plus 255 named colors')
+    pairs[start:end]=style
+    destination.write_text(''.join(f'{code:3d}\n{value}\n' for code,value in pairs),encoding='utf-8')
+
+
+def verify_named_readback(path):
+    # ODA's DWG->DXF readback is the text oracle: LibreDWG 0.14 truncates
+    # the selected names to one character in its JSON output.
+    lines=path.read_text(encoding='utf-8').splitlines()
+    if len(lines)%2: raise ValueError('odd readback group/value count')
+    pairs=[(int(lines[i]),lines[i+1].strip()) for i in range(0,len(lines),2)]
+    start=pairs.index((0,'MLINESTYLE'))
+    end=next(i for i in range(start+1,len(pairs)) if pairs[i][0]==0)
+    fields=pairs[start:end]
+    names=[value for code,value in fields if code==430]
+    rgbs=[int(value) for code,value in fields if code==420]
+    if names!=['MyColorBook$DeepBlue']*256 or rgbs!=[1193046]*256:
+        raise ValueError('ODA readback named color mismatch')
+
+
+def verify_named_frame(observed,objects):
+    data=json.loads(observed.read_text(encoding='utf-8'))
+    rows=[row for row in data['OBJECTS'] if row.get('object')=='MLINESTYLE'
+          and row.get('handle',[])[-1:]==[0x41]]
+    if len(rows)!=1: raise ValueError('missing selected named style')
+    style=rows[0]
+    if len(style['lines'])!=255 or style.get('ownerhandle',[])[-1:]!=[0x44]:
+        raise ValueError('named style count/owner mismatch')
+    for element in style['lines']:
+        color=element.get('color',{})
+        if color.get('rgb')!='c2123456' or color.get('flag')!=3:
+            raise ValueError('peer named style RGB/flags mismatch')
+    selected=frame(objects.read_bytes(),style,73)
+    size=len(selected['body'])
+    if not 4096<size<=16384:
+        raise ValueError(f'named style body size outside selected boundary: {size}')
+    print(f'AC1024 named style: independent CRC and {size}-byte body verified; '
+          'decompression uses libdxfrw, name oracle is ODA readback')
+
+
 def verify_five(observed, objects, count=5):
     # LibreDWG 0.14 reports an over-conservative final-vertex bound for this
     # input, so its final MLINE JSON may omit arrays/style. Use its object
@@ -294,6 +348,21 @@ def main():
         print(checked([args.probe,str(max_dwg),'AC1024','max']).strip())
         for name,artifact in (('source-dxf',max_dxf),('oda-dwg',max_dwg),('libredwg-json',max_json),('objects',max_objects)):
             print(f'AC1024 255-line {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
+        named_source=root/'named-source';named_source.mkdir()
+        named_dxf=named_source/'named.dxf';author_named(args.source,named_dxf)
+        named_output=root/'named-output';named_output.mkdir()
+        checked([args.oda,str(named_source),str(named_output),'ACAD2010','DWG','0','1','*.dxf'])
+        named_dwg=named_output/'named.dwg';named_json=named_output/'named.json';named_objects=named_output/'objects.bin'
+        checked([args.dwgread,'-O','JSON','-o',str(named_json),str(named_dwg)])
+        checked([args.objects_probe,str(named_dwg),str(named_objects)])
+        verify_five(named_json,named_objects,255)
+        verify_named_frame(named_json,named_objects)
+        readback=root/'named-readback';readback.mkdir()
+        checked([args.oda,str(named_output),str(readback),'ACAD2010','DXF','0','1','named.dwg'])
+        verify_named_readback(readback/'named.dxf')
+        print(checked([args.probe,str(named_dwg),'AC1024','named']).strip())
+        for name,artifact in (('source-dxf',named_dxf),('oda-dwg',named_dwg),('libredwg-json',named_json),('objects',named_objects),('oda-readback-dxf',readback/'named.dxf')):
+            print(f'AC1024 named-color {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
 
 
 if __name__ == '__main__':

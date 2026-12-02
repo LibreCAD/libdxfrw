@@ -12521,7 +12521,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     std::uint8_t expectedElements) noexcept {
   constexpr std::size_t kMaxAttempts = 4096u;
   constexpr std::size_t kMaxMisses = 512u;
-  constexpr std::int32_t kMaxFrameBytes = 4096;
+  constexpr std::int32_t kMaxFrameBytes = 16384;
   if (m_mlineStylePreviewAttempts >= kMaxAttempts)
     return {};
   ++m_mlineStylePreviewAttempts;
@@ -12603,7 +12603,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     // leases must be absent, while DXF masks and all DWG-owned vectors are
     // included even when their current version normally leaves them empty.
     constexpr std::size_t kMaxAccountedBytes = 32u * 1024u * 1024u;
-    constexpr std::size_t kFixedAllowance = 4096u + 1024u;
+    constexpr std::size_t kFixedAllowance = static_cast<std::size_t>(kMaxFrameBytes) + 1024u;
     std::size_t charge = sizeof(DRW_MLineStyle) + kFixedAllowance;
     const auto addArray = [&charge](std::size_t count, std::size_t size) noexcept {
       return addMLinePreviewCharge(charge,count,size);

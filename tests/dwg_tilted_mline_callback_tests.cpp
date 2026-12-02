@@ -60,14 +60,21 @@ public:
 };
 class Sink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
 public:
-    explicit Sink(std::size_t lineCount=2u) : lineCount(lineCount) {}
+    explicit Sink(std::size_t lineCount=2u, bool namedColors=false)
+        : lineCount(lineCount), namedColors(namedColors) {}
     std::size_t lineCount;
+    bool namedColors;
     bool checkOffsets(const DRW_MLineStyle& style) const {
         if (style.elements.size()!=lineCount) return false;
         if (lineCount==255u) {
             if (style.fillColor!=256 || style.flags!=0) return false;
-            for (const auto& element:style.elements)
+            if (namedColors && (style.fillColor24!=0x123456 || style.fillColorFlags!=3u
+                || style.fillColorName!="DeepBlue" || style.fillColorBookName!="MyColorBook")) return false;
+            for (const auto& element:style.elements) {
                 if (element.color!=256 || element.linetypeIndex!=0) return false;
+                if (namedColors && (element.color24!=0x123456 || element.colorFlags!=3u
+                    || element.colorName!="DeepBlue" || element.colorBookName!="MyColorBook")) return false;
+            }
         }
         if (lineCount==2u) return near(style.elements[0].offset,0.5) && near(style.elements[1].offset,-0.5);
         if (lineCount!=5u && lineCount!=255u) return false;
@@ -147,7 +154,8 @@ public:
 int main(int argc, char** argv) {
     if (argc != 3 && argc != 4) return 2;
     const bool five=argc==4 && std::string(argv[3])=="five";
-    const bool maximum=argc==4 && std::string(argv[3])=="max";
+    const bool named=argc==4 && std::string(argv[3])=="named";
+    const bool maximum=argc==4 && (std::string(argv[3])=="max" || named);
     if (argc==4 && !five && !maximum) return 2;
     const std::string expected = argv[2];
     if ((five || maximum) && expected!="AC1024") return 2;
@@ -161,8 +169,8 @@ int main(int argc, char** argv) {
     if (bytes.size() < 6u || std::string(bytes.begin(), bytes.begin()+6) != expected) return 2;
     std::uint32_t styleOffset=0u;
     for (bool extrusion : {false, true}) {
-        dwgR reader(argv[1]); Sink rejected(lineCount), thrown(lineCount),
-            accepted(lineCount), disabled(lineCount); ClassicSink classic;
+        dwgR reader(argv[1]); Sink rejected(lineCount,named), thrown(lineCount,named),
+            accepted(lineCount,named), disabled(lineCount,named); ClassicSink classic;
         if (reader.readBuffer(bytes.data(),6u,&rejected,extrusion) || !rejected.empty()) {
             std::cerr << "Truncated input was accepted or published selected callbacks\n";
             return 1;

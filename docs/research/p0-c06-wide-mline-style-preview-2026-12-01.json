@@ -1,0 +1,62 @@
+{
+  "scope": "Bounded AC1024 255-element named-color MLINESTYLE preview for producer styles beyond the former 4096-byte frame cap, with retained prior preview constraints. Not general output, source-graph closure or native-rendering qualification.",
+  "baseCommit": "5370ad247af56dbcdd764fbeefb9a90df284027b",
+  "sourceCommit": "952321212ed52c109b49ee5de6d7b35b10e8829e",
+  "sourceSha256": {
+    "src/drw_interface.h": "43f52986faf3226cfc9b42effc237a6e420978971d5bf64e0a17dc2bebae335a",
+    "src/intern/dwgreader.cpp": "4f5f183529b249113da7cbfe16e01c50e6c9bf1ecc76649e156868e781faf36a",
+    "tests/dwg_local_roundtrip_tests.cpp": "501efeba38f8a8cfa022c4c1b203b53b96bfe2a63fb4afc96ee7ba0d02d504f0",
+    "tests/dwg_mline_preview_cache_allocation_tests.cpp": "9f348b2677f0845e80d286c9eed80b7bd8c9cd7e623131fcb8e7df51de235f5c",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "d2c6fe1edabffb757e36b83be16d6d35be7caaf9c501d6d27bb2c9ddfb886e2c",
+    "tests/run_dwg_tilted_mline_control.py": "2c3a6b497469f2f8305b1ab966620ae58d6ea1b5a1e20f59fb0e32ee5be31477",
+    "tests/run_mline_style_preview_cli.cmake": "5cf7e06867cfb3ebb4ac5151000af8740348501e353d1852c660ac4a021d3d2f"
+  },
+  "specification": "ODA Open Design Specification for .dwg files v5.4.1 sections 20.4.50 and 20.4.73: nonzero RC style element count; this change does not alter DWG byte-layout parsing.",
+  "behavior": {
+    "before": "On exact base HEAD, the selected 13989-byte ODA-produced style produced a null preview in both extrusion modes despite successful reading, 255 typed MLINE elements and a full ordinary 255-element style callback. A 3619-byte ODA-produced control yielded a preview.",
+    "after": "Preview frame-body limit is 16384 bytes. Full 16384-byte maximum frame allowance plus 1024 bytes for snapshot/cache metadata is charged for each newly admitted snapshot, even for smaller or uncached frames. The existing 32 MiB cumulative accounted-snapshot budget, checked arithmetic, 4096 attempts, 512 misses, source revalidation, string and record checks remain in force.",
+    "limitations": "The storage counter is an accounting bound on admitted snapshots, not an absolute heap/RSS or transient allocation bound. Common-object parsing can reserve reactor storage before preview admission, and neither the frame cap nor budget alone bounds parser allocations. Journal event allocations, including cached-hit events, are outside the counter; block journals have their own event limit. Frames larger than 16384 remain refused; no assertion is made about other producer profiles or versions."
+  },
+  "producerWitness": {
+    "generation": "Local DXF generated without third-party authoring dependencies by tests/run_dwg_tilted_mline_control.py. ODA File Converter 27.1.0.0 macOS arm64 converted it to AC1024 DWG and back to DXF. Binary SHA-256 21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783. Output files are regenerated, not pinned; DWG and readback hashes may change.",
+    "selectedInputDxfSha256": "31448040c9949102b0ac7ba154050072e4fcb13bc31caa1b2bab6af50fb012a0",
+    "baselineObservationDwgSha256": "4bcd3ad8346f73f89faed9b70530accd675e90b50bebc5b25d4394b64ddbbe9d",
+    "finalTestObservation": {
+      "odaDwgSha256": "8e2a6aebc2134f5e7033c8fbc01e0c5e6d65682ef40041b146a4da1f76cc7437",
+      "libreDwgJsonSha256": "d6c6c5ddbb0528291115bf5e275c4310e0c7a8f50ade1f6a3993629db45c0057",
+      "objectsSha256": "530b0c09b40cb6b1e5b08e1e3483ee2aa251907c25c58e988db7300e34e82aeb",
+      "odaReadbackDxfSha256": "5280c581ae86534e407ce9548302aae1266e5a683793936cc22467d934285590"
+    },
+    "sourceGraph": "LibreDWG 0.14 independently reports selected style handle 0x41 with owner 0x44, 255 elements and color RGB 0x123456/flags 3. Selected MLINE 0x42, its geometry and role-5 style target are independently walked from the decoded frame; the fixed count-bit location 97 is selected-fixture evidence, not a generic common-header proof.",
+    "frame": "Independent bitwise CRC/frame walk of libdxfrw-decompressed OBJECTS locates the selected type-73 style frame at offset 4432, body size 13989 bytes, data boundary 111894 bits and CRC 0xcd6b for the observed source. Decompression itself is not independent.",
+    "colorOracle": "ODA DWG-to-DXF readback retains all 256 group-430 MyColorBook$DeepBlue values and RGB values, including fill plus 255 elements. LibreDWG 0.14 JSON truncates these color names to first characters and hits a conservative count guard in its MLINE decode; neither its text nor complete geometry output is claimed as an oracle. The test checks all 255 preview and ordinary element names/flags/RGB and fill values in both extrusion modes."
+  },
+  "controls": [
+    "Previously refused generated 4137-byte frame now gives a valid preview and CLI conversion; generated 22117-byte frame is refused, destination preserved, and compact corrected source succeeds on the same reader.",
+    "Three repeated 255-line references to the 4137-byte style reuse a cache entry; CRC corruption, CRC-resealed source change, replacement and restoration are revalidated before accepting cached data. Old snapshots retained by journal events remain charged; same-reader retry succeeds.",
+    "Compact and wide initial cache-copy allocation failure injection preserves available preview and ordinary callbacks. Wide test filters allocations by the fixture-specific 4137-byte frame size; replacement-allocation failure remains untested. Existing Windows shared-library injection gate is preserved.",
+    "The 32 MiB near-limit admission, existing cache hit at exhaustion, noncontiguous fallback, changed-source refusal, overflow and live reset/retry remain exercised. The lower bound on each snapshot charge explicitly includes the new 16384+1024-byte fixed allowance.",
+    "Existing mismatched counts, wrong source/role, CRC failures, callback exception/retry, 4096 attempt and 512 miss controls remain in the focused suite."
+  ],
+  "validation": {
+    "normal": "cmake -S . -B /private/tmp/libdxfrw-wide-mline-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON. Build libdxfrw_dwg_local_roundtrip, dwg2dxf, libdxfrw_mline_preview_cache_allocation_tests. Focused selector 3/3 passed 5.50s.",
+    "asanUbsan": "Same focused selector 3/3 passed 17.67s in /private/tmp/libdxfrw-wide-mline-asan, with -O0 -g -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer and sanitizer linker flags.",
+    "focusedSelector": "^(libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_mline_style_handle_wire)$",
+    "producer": "Optional libdxfrw_dwg_tilted_mline_oda CTest passed 1/1 in 5.31s with ODA and LibreDWG explicit paths. Opt-in generator and checks are durable; no binary sample added.",
+    "inventories": "Default test inventory 1434 and source release inventory 1580 passed unchanged; git diff --check passed.",
+    "platform": "macOS arm64; no Windows run claimed."
+  },
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-wide-mline-style-preview-2026-12-01",
+  "date": "2026-12-01",
+  "supportClaimEffect": "none",
+  "integration": {
+    "baseCommit": "f4f21f391",
+    "normal": "PASS 12/12 combined LINE, CLAYER, MLINE and MINSERT controls in 13.76 seconds.",
+    "sanitizer": "PASS 10/10 combined LINE, CLAYER and MLINE controls.",
+    "producer": "PASS 1/1 regenerated ODA and independent selected-frame/readback control in 5.38 seconds.",
+    "readback": "Fresh generated one- and 17-LINE ASCII/Binary source/owner/geometry checks pass LibreDWG and ezdxf with zero audit errors/fixes.",
+    "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
+    "sourceHashesNote": "The isolated source hashes match the integrated implementation; Git history identifies the integration commit."
+  }
+}

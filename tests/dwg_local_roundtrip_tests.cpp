@@ -43916,8 +43916,9 @@ private:
 class Author : public dx_iface {
 public:
     Author(dwgRW& writer, StyleWire wire, std::uint8_t lineCount=2u,
-           std::uint8_t styleCount=2u, bool wideOffsets=false)
-        : writer(writer), fixture(wire,lineCount), styleCount(styleCount), wideOffsets(wideOffsets) {}
+           std::uint8_t styleCount=2u, bool wideOffsets=false, bool longColorNames=false)
+        : writer(writer), fixture(wire,lineCount), styleCount(styleCount),
+          wideOffsets(wideOffsets), longColorNames(longColorNames) {}
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
     void writeDwgClasses() override {
         wrote = writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", dictionaryHandle);
@@ -43965,6 +43966,12 @@ public:
                 : index<5u || wideOffsets ? static_cast<double>(index) : 0.0;
             element.color = 256;
             element.linetypeIndex = 32767;
+            if (longColorNames) {
+                element.color24 = 0x123456;
+                element.colorFlags = 3u;
+                element.colorName.assign(16u,'n');
+                element.colorBookName.assign(16u,'b');
+            }
         }
         wrote = writer.writeDictionary(&dictionary) && writer.writeMLineStyle(&style) && wrote;
     }
@@ -43972,7 +43979,7 @@ public:
     dwgRW& writer;
     MLineFixture fixture;
     std::uint8_t styleCount;
-    bool wideOffsets;
+    bool wideOffsets, longColorNames;
     DRW::DwgObjectFrameReceipt frame;
     bool wrote{true};
 };
@@ -44276,8 +44283,9 @@ bool corruptStyleCrc(const std::filesystem::path& path, DRW::Version version,
 class BulkAuthor final : public Author {
 public:
     explicit BulkAuthor(dwgRW& writer, std::uint32_t count=513u,
-                        std::uint8_t lineCount=2u, std::uint8_t styleCount=2u)
-        : Author(writer, StyleWire::HardPointer,lineCount,styleCount), count(count) {}
+                        std::uint8_t lineCount=2u, std::uint8_t styleCount=2u,
+                        bool wideOffsets=false)
+        : Author(writer, StyleWire::HardPointer,lineCount,styleCount,wideOffsets), count(count) {}
     void writeEntities() override {
         for (std::uint32_t i=0; i<count; ++i) {
             fixture.handle=0x2000u+i;
@@ -44325,6 +44333,13 @@ bool writePreviewCliFixtures(const std::filesystem::path& directory) {
     {
         const auto path=directory/"elements-255-wide.dwg";
         dwgRW writer(path.string().c_str()); Author author(writer,StyleWire::HardPointer,255u,255u,true);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
+            || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
+            || !writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+    }
+    {
+        const auto path=directory/"elements-255-over-cap.dwg";
+        dwgRW writer(path.string().c_str()); Author author(writer,StyleWire::HardPointer,255u,255u,true,true);
         if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)
             || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
             || !writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
@@ -44447,7 +44462,7 @@ public:
             const auto charge=DwgReadObservationTestAccess::accounted(reader);
             const auto original=DwgReadObservationTestAccess::snapshot(reader,styleHandle,255u);
             const auto zeroCount=DwgReadObservationTestAccess::snapshot(reader,styleHandle,0u);
-            ok=ok && charge>0u && charge<limit && original && value==original.get()
+            ok=ok && charge>=16384u+1024u && charge<limit && original && value==original.get()
                 && !zeroCount && DwgReadObservationTestAccess::accounted(reader)==charge;
             // Exact near-budget admission using a file-backed decoded section;
             // no stable backing identity means the result cannot enter cache.
@@ -44526,7 +44541,7 @@ public:
 
 class CacheMutationSink final : public LC3CompatCheck, public DRW_DwgMLineStylePreviewHandler {
 public:
-    explicit CacheMutationSink(dwgRW& reader) : reader(reader) {}
+    explicit CacheMutationSink(dwgRW& reader, std::uint8_t elements=2u) : reader(reader), elements(elements) {}
     bool wantsDwgMLineStylePreview() const noexcept override { return true; }
     void previewDwgMLineStyle(std::uint32_t, std::uint32_t styleHandleValue,
                               const DRW_MLineStyle* style) override {
@@ -44541,18 +44556,18 @@ public:
             // Entity events are staged before replay. Exercise the live probe
             // directly between callbacks so a changed frame is revalidated.
             const bool flipped=crc && DwgReadObservationTestAccess::flipAt(reader,crc);
-            const bool corruptedAccepted=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            const bool corruptedAccepted=DwgReadObservationTestAccess::probe(reader,styleHandle,elements);
             const bool restored=flipped && DwgReadObservationTestAccess::flipAt(reader,crc);
-            const bool cachedAgain=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            const bool cachedAgain=DwgReadObservationTestAccess::probe(reader,styleHandle,elements);
             ok=ok && flipped && !corruptedAccepted && restored && cachedAgain
                 && DwgReadObservationTestAccess::misses(reader)==2u;
-            const auto originalSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,2u);
+            const auto originalSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,elements);
             const auto originalCharge=DwgReadObservationTestAccess::accounted(reader);
             const bool changed=DwgReadObservationTestAccess::changeStyleName(reader,styleHandle,"STANDARD","STANDARC");
-            const auto changedSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,2u);
+            const auto changedSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,elements);
             const auto changedCharge=DwgReadObservationTestAccess::accounted(reader);
             const bool reverted=DwgReadObservationTestAccess::changeStyleName(reader,styleHandle,"STANDARC","STANDARD");
-            const auto restoredSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,2u);
+            const auto restoredSnapshot=DwgReadObservationTestAccess::snapshot(reader,styleHandle,elements);
             const auto restoredCharge=DwgReadObservationTestAccess::accounted(reader);
             ok=ok && changed && reverted && originalSnapshot && changedSnapshot && restoredSnapshot
                 && originalSnapshot->name=="STANDARD" && changedSnapshot->name=="STANDARC"
@@ -44561,12 +44576,12 @@ public:
             for (unsigned i=0; i<508u; ++i)
                 if (DwgReadObservationTestAccess::probe(reader,styleHandle,1u)) ok=false;
             const bool rejectedMiss=DwgReadObservationTestAccess::probe(reader,styleHandle,1u);
-            const bool acceptedHit=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+            const bool acceptedHit=DwgReadObservationTestAccess::probe(reader,styleHandle,elements);
             ok=ok && DwgReadObservationTestAccess::misses(reader)==512u
                 && !rejectedMiss && acceptedHit;
             while (ok && DwgReadObservationTestAccess::attempts(reader)<4096u)
-                ok=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
-            const bool exceeded=DwgReadObservationTestAccess::probe(reader,styleHandle,2u);
+                ok=DwgReadObservationTestAccess::probe(reader,styleHandle,elements);
+            const bool exceeded=DwgReadObservationTestAccess::probe(reader,styleHandle,elements);
             ok=ok && !exceeded && DwgReadObservationTestAccess::attempts(reader)==4096u;
         } else if (previews<=3u) {
             ok=ok && style && style==first;
@@ -44575,6 +44590,7 @@ public:
     void addMLine(const DRW_MLine*) override { ++lines; }
     void addMLineStyle(const DRW_MLineStyle&) override { ++styles; }
     dwgRW& reader;
+    std::uint8_t elements;
     const DRW_MLineStyle* first{nullptr};
     std::size_t crc{0u};
     unsigned previews{0u}, lines{0u}, styles{0u};
@@ -44820,6 +44836,22 @@ bool previewTest() {
         if (!reader.read(&retry,false) || retry.previews!=3u
             || retry.unavailable!=0u || retry.mlines!=3u || retry.styles!=1u) return false;
     }
+    // Revalidate the enlarged (>4096-byte) frame on cache hits, CRC changes,
+    // CRC-resealed source replacement and same-reader retry as for small frames.
+    {
+        const auto path=directory/"cache-mutation-wide.dwg";
+        dwgRW writer(path.string().c_str()); BulkAuthor author(writer,3u,255u,255u,true);
+        if (!writer.reserveHandle(styleHandle) || !writer.reserveHandle(dictionaryHandle)) return false;
+        for (std::uint32_t i=0; i<author.count; ++i)
+            if (!writer.reserveHandle(0x2000u+i)) return false;
+        if (!writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
+        dwgRW reader(path.string().c_str()); CacheMutationSink sink(reader,255u);
+        if (!reader.read(&sink,false) || !sink.ok || sink.previews!=3u
+            || sink.lines!=3u || sink.styles!=1u) return false;
+        FiveElementSink retry(255,255,true);
+        if (!reader.read(&retry,false) || !retry.ok || retry.previews!=3u
+            || retry.available!=3u || retry.mlines!=3u || retry.styles!=1u) return false;
+    }
     // The total event budget is enforced independently of the miss budget.
     // One validated style parse serves 4096 successful previews; the next
     // entity still gets a null preview and exactly one typed callback.
@@ -44892,9 +44924,9 @@ bool previewTest() {
         if (!reader.read(&sink,false) || !sink.ok || sink.pending || sink.previews!=3u
             || sink.available!=3u || sink.mlines!=3u || sink.styles!=1u) return false;
     }
-    // The 255-count domain does not override the separate 4096-byte style
-    // frame cap. An otherwise valid wide-offset style exceeds that cap and
-    // remains unavailable; compact corrected bytes work on the same reader.
+    // The previous 4137-byte boundary is now accepted. A style with long
+    // color names exceeds the new 16 KiB frame cap and must still be refused;
+    // corrected compact bytes work through the same reader.
     {
         const auto wide=directory/"max-elements-wide.dwg";
         dwgRW writer(wide.string().c_str()); Author author(writer,StyleWire::HardPointer,255u,255u,true);
@@ -44902,13 +44934,25 @@ bool previewTest() {
             || !writer.reserveHandle(multilineHandle) || !writer.reserveHandle(lineHandle)
             || !writer.write(&author,DRW::AC1024,true) || !author.wrote) return false;
         dwgR reader(wide.string().c_str()); RawStyleSink raw;
-        if (!reader.read(&raw,false) || raw.matches!=1u || raw.style.m_rawBytes.size()<=4096u) return false;
+        if (!reader.read(&raw,false) || raw.matches!=1u || raw.style.m_rawBytes.size()<=4096u
+            || raw.style.m_rawBytes.size()>16384u) return false;
+        FiveElementSink accepted(255,255,true);
+        if (!reader.read(&accepted,false) || !accepted.ok || accepted.previews!=1u
+            || accepted.available!=1u || accepted.mlines!=1u || accepted.styles!=1u) return false;
+        const auto over=directory/"elements-255-over-cap.dwg";
+        dwgRW overWriter(over.string().c_str()); Author large(overWriter,StyleWire::HardPointer,255u,255u,true,true);
+        if (!overWriter.reserveHandle(styleHandle) || !overWriter.reserveHandle(dictionaryHandle)
+            || !overWriter.reserveHandle(multilineHandle) || !overWriter.reserveHandle(lineHandle)
+            || !overWriter.write(&large,DRW::AC1024,true) || !large.wrote) return false;
+        dwgR overReader(over.string().c_str()); RawStyleSink overRaw;
+        if (!overReader.read(&overRaw,false) || overRaw.matches!=1u
+            || overRaw.style.m_rawBytes.size()<=16384u) return false;
         FiveElementSink refused(255,255,false);
-        if (!reader.read(&refused,false) || !refused.ok || refused.previews!=1u
+        if (!overReader.read(&refused,false) || !refused.ok || refused.previews!=1u
             || refused.available!=0u || refused.mlines!=1u || refused.styles!=1u) return false;
         const auto good=load(directory/("five-boundary-"+std::to_string(DRW::AC1024)+"-255-255.dwg"));
         FiveElementSink retry(255,255,true);
-        if (!reader.readBuffer(reinterpret_cast<const std::uint8_t*>(good.data()),good.size(),&retry,false)
+        if (!overReader.readBuffer(reinterpret_cast<const std::uint8_t*>(good.data()),good.size(),&retry,false)
             || !retry.ok || retry.previews!=1u || retry.available!=1u || retry.mlines!=1u || retry.styles!=1u) return false;
     }
     // Exercise budget refusal and an existing cache hit through actual

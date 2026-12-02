@@ -1231,7 +1231,7 @@ public:
  * are attempted and at most 512 require an uncached probe. Cached references
  * are revalidated and may still succeed after the uncached-probe budget is
  * exhausted. Noncontiguous sources use uncached probes. Each style frame is
- * limited to 4096 bytes; nonzero element counts up to the RC limit of 255
+ * limited to 16384 bytes; nonzero element counts up to the RC limit of 255
  * are considered. Each newly admitted snapshot consumes a monotonic 32 MiB
  * per-read accounted-storage budget, including uncached or displaced
  * snapshots; exceeding it yields an unavailable preview. Existing cached

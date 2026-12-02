@@ -22,6 +22,12 @@ if(ALLOCATION_INTERPOSITION_SUPPORTED)
         message(FATAL_ERROR "Cache allocation fallback failed: ${_allocout}\n${_allocerr}")
     endif()
     message(STATUS "${_allocout}")
+    execute_process(COMMAND "${ALLOCATOR}" "${WORK}/elements-255-wide.dwg" wide
+        RESULT_VARIABLE _wide_allocation OUTPUT_VARIABLE _wide_allocout ERROR_VARIABLE _wide_allocerr)
+    if(NOT "${_wide_allocation}" STREQUAL "0")
+        message(FATAL_ERROR "Wide-frame cache allocation fallback failed: ${_wide_allocout}\n${_wide_allocerr}")
+    endif()
+    message(STATUS "${_wide_allocout}")
 else()
     message(STATUS "Skipping allocation fault injection: executable operator new cannot reliably interpose a Windows shared library; CLI checks still run")
 endif()
@@ -75,7 +81,7 @@ endif()
 
 # Nonzero RC counts, including 255, are previewed when the style count
 # matches; mismatched counts and damaged CRCs preserve the destination.
-foreach(_shape 5-5 6-6 17-17 255-255)
+foreach(_shape 5-5 6-6 17-17 255-255 255-wide)
     execute_process(COMMAND "${CLI}" "${WORK}/elements-${_shape}.dwg" -y -v2010
         --allow-partial-dwg-read --require-dwg-mline-style "${_output}"
         RESULT_VARIABLE _good OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
@@ -87,7 +93,7 @@ foreach(_shape 5-5 6-6 17-17 255-255)
         message(FATAL_ERROR "Element-count ${_shape} MLINE style was not resolved")
     endif()
 endforeach()
-foreach(_shape 5-6 255-254 255-wide)
+foreach(_shape 5-6 255-254 255-over-cap)
     file(WRITE "${_output}" "PRESERVE_DESTINATION")
     execute_process(COMMAND "${CLI}" "${WORK}/elements-${_shape}.dwg" -y -v2010
         --allow-partial-dwg-read --require-dwg-mline-style "${_output}"

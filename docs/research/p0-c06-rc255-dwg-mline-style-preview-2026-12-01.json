@@ -88,5 +88,12 @@
     "tests/dwg_tilted_mline_callback_tests.cpp": "71367eb01e4fcd0be8197908369767c29a5bfe94a1526967d9173cb78c7cee92",
     "tests/run_dwg_tilted_mline_control.py": "109def7563c0d26c2e7ef2b8f645d84ca74872cbc234045b325f8ef3430369f8",
     "tests/run_mline_style_preview_cli.cmake": "d1d353f6dc7801f09dcde471109b859d89e19eb599b8c35f1cf4b74625094255"
-  }
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "f4f21f391",
+      "evidence": "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional ODA producer and independent generated ASCII/Binary readback pass after larger-frame preview integration. Original source hashes remain historical."
+    }
+  ]
 }
