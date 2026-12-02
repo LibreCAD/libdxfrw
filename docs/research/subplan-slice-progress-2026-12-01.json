@@ -2706,12 +2706,14 @@
         "readiness": "ready",
         "dependsOn": "Pinned current AC1024 TABLE reader/dispatcher, adapter and DXF writer plus generated inline field-order and reference-role controls.",
         "acceptance": "Pin exact source and generated test blobs; trace the generated AC1024 inline TABLECONTENT reader, publication and DXF output owners, compare the field/state boundaries and writer gates, and rerun the named generated field-order/reference-role control. Distinguish source inspection from actual whole-file, producer and consumer output, identify any incompatible writer preconditions, and retain the parent native [3,2] attribute, graph and output gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5d-ac1024-inline-tablecontent-owner-inventory-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Current owners and a generated bounded AC1024 inline control are available; physical producer and native output remain separate."
+        "readinessReason": "Generated inline parser and output-owner comparison and named control passed; physical producer, full output and native gates remain open."
       },
       {
         "id": "P5-D.1.s01.remaining",
