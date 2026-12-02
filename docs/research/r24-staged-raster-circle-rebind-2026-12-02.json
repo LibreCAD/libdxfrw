@@ -1,0 +1,51 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "testedCommit": "b28125992436da0d12f96be8f07896e672f47a36",
+  "sourceReview": {
+    "command": "git diff 2cc0d3f82 b28125992 -- src dwg2dxf tests",
+    "result": "Only production delta is the three-line R12-only CIRCLE linetype-scale/visibility refusal in writeCircle after ARC dispatch, tag validation and preflight; the other delta is its diagnostic test. The cursor headers, adapter, and four selected lifecycle test sources are unchanged from 2cc. The selected UNDERLAY/IMAGE lifecycle comparison uses generated AC1032 profiles; the cursor and XRECORD controls cover the transports and profiles described in their own receipt. No general behavior or native qualification follows."
+  },
+  "gitBlobs": {
+    "src/libdxfrw.cpp": "1b3e5917583fbb311ea63a9880c3756c2c1db762",
+    "src/intern/dxf_staged_output.h": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+    "src/intern/dxf_raster_output.h": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+    "dwg2dxf/dx_iface.cpp": "e901c8775ffa360321adecb7242da727901fa189",
+    "tests/dwg2dxf_adapter_tests.cpp": "cf14abf1193a8ca6c73b94376007dadd44ec8c82",
+    "tests/dxf_staged_underlay_link_tests.cpp": "1cf539a0ab5b91581de50ecdb8434b5559222c91",
+    "tests/image_writer_version_allocation_tests.cpp": "35d8ff60b58a97064661e1f3fbedd10d20722af5",
+    "tests/dxf_staged_image_reference_tests.cpp": "ebc0cc48e3d94c36d49707debf5d838299fd1535",
+    "tests/CMakeLists.txt": "f7bcdd6cfcfec1d78c45211e94dc85141db402d9"
+  },
+  "build": {
+    "configure": "cmake -S /private/tmp/libdxfrw-r24-r33-rebind-b281 -B /private/tmp/libdxfrw-r24-r33-rebind-b281-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF",
+    "build": "cmake --build /private/tmp/libdxfrw-r24-r33-rebind-b281-build --target libdxfrw_image_writer_version_allocation_tests libdxfrw_staged_underlay_link_tests libdxfrw_dwg2dxf_adapter_tests libdxfrw_dxf_staged_image_reference_tests -j 4",
+    "ctest": "ctest --test-dir /private/tmp/libdxfrw-r24-r33-rebind-b281-build -R '^(dwg2dxf_raster_observer_profiles|dwg2dxf_raster_observer_profile_faults|dwg2dxf_raster_xrecord_scope_framing|dwg2dxf_native_xrecord_application_scope|dwg2dxf_native_xrecord_scope_faults|libdxfrw_dxf_staged_image_reference|libdxfrw_staged_underlay_links|dwg2dxf_underlay_definition_graph|libdxfrw_image_writer_version_allocation)$' --output-on-failure",
+    "result": "Fresh exact-b281 build; 9/9 combined unique controls passed in 57.42s. Separate test sets overlap on staged UNDERLAY and staged IMAGE."
+  },
+  "slice": "R2.4.s01.staged-raster-cursor-comparison",
+  "rebindOf": {
+    "path": "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json",
+    "sha256": "f45150bfd925440274f67c5ce5d97e99b9141847383b77e5a0eba8fdad74f5a4"
+  },
+  "scope": "Seven named generated cursor/observer/scope controls in ASCII and Binary and both selected transport profiles; hand-authored physical byte vectors and the independently implemented raster oracle are unchanged.",
+  "sourceComparison": "Prior f735 receipt tested the same staged IMAGE test bytes before their commit. Current committed test SHA-256 fb1a970a07c773fc46c5789e5772199e7c6982b9d6e1a36f0f33bfdb5bf0ab3f matches that receipt. CIRCLE guard is unrelated to cursor framing; no extraction or oracle merge follows.",
+  "namedControls": [
+    "dwg2dxf_raster_observer_profiles",
+    "dwg2dxf_raster_observer_profile_faults",
+    "dwg2dxf_raster_xrecord_scope_framing",
+    "dwg2dxf_native_xrecord_application_scope",
+    "dwg2dxf_native_xrecord_scope_faults",
+    "libdxfrw_dxf_staged_image_reference",
+    "libdxfrw_staged_underlay_links"
+  ],
+  "limits": [
+    "The 64 MiB line bound remains source-reviewed, not live exercised; the previous physical test exercises distinct token ceilings.",
+    "1005 scope observations do not establish target identity or general remapping.",
+    "Fresh-cursor retry is not same-instance reset.",
+    "No native producer, application, ABI or general output qualification.",
+    "Original receipt remains unchanged; sanitizer result there pertains to f735 test bytes, not a b281 sanitizer run."
+  ],
+  "laterCandidate": "794aa947c",
+  "laterCandidateEquivalence": "git diff --stat b28125992 794aa947c -- src dwg2dxf tests is empty. The tests ran on b281; no 794 rebuild is claimed."
+}
