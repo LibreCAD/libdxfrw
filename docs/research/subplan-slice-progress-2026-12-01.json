@@ -5194,12 +5194,14 @@
         "readiness": "ready",
         "dependsOn": "Clean LibreCAD_3 upstream 9162c85325fe548df8ceec0b32b1a202c5a78ce5 and its bundled codec gitlink d68fb1ed937ad2a74a54f6208277ec10a1b031b0 are locally available. The independently recorded provider source/configuration inventory is docs/research/p8d4-lc3-two-revision-provider-source-config-2026-12-02.json. Source owners include DXFimpl::addLine/writeLine, File::open/save and the 3D segment persistence tests.",
         "acceptance": "Pin clean source revision and hashes of the relevant callback, file, geometry and test owners; map decoded XYZ endpoints through LineBuilder and document actual source writeLine and File open/save paths. Identify named existing persistence/export tests and their exact selected assertions, fixture or generated source identity, and source-observable limits. Provide a reproducible source check and durable receipt. Do not imply any test/build ran, provider differential succeeded, or native GUI/edit/render/save qualification. Leave metadata, legacy/fallback and all other callbacks/resources in the residual.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d4-lc3-3d-line-source-map-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Selected source/test owner map for one 3D LINE route only; no provider build or runtime qualification.",
         "supersededBy": [],
-        "readinessReason": "Pinned clean consumer source, codec gitlink and named source/test owners are locally available for reproducible source review."
+        "readinessReason": "Pinned clean LibreCAD_3 and bundled provider sources, traced the LINE XYZ callback, builder and save owners, and mapped named test source assertions. No test/build, runtime or native claim."
       },
       {
         "id": "P8-D4.input.s02.remaining",
