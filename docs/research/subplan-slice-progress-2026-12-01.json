@@ -621,6 +621,21 @@
         "readinessReason": "Completed the selected pre-AC1018 LINE black/RGB refusal with direct/base/derived and adapter ASCII/Binary destination and corrected retry controls and independent modern readback. Other types, producer/native and parent gates remain open."
       },
       {
+        "id": "C0.4.r12-circle-linetype-scale-visibility-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R12 CIRCLE output that would lose nondefault linetype scale or visibility",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1015 CIRCLE sources in /private/tmp/circle-r12-2cc-study: default SHA-256 0ba2cf14178db889c3057a3568e2ebeca9c7ef3366dae4fa957fd3c1bb9114a3, scale 199b3750ca19f7b2b1c648409bce4524307fcdef4f40bef4b81ffcceaa8249ca, invisible 48918cbb5163a46bf5979f00d34e9811cd535588ab011e8f94e28d33c7abee45, both b1ebcfa13b58811508ed62813fbc128b50e807af4924b4e35db702e09b4dd0f1. Source-equivalent 2cc0d3f82 outputs R12 ASCII/Binary successfully but drops group 48=2.5 and 60=1 separately and together; AC1015 retains them, center (1,2,3) and radius 4. ezdxf 1.4.5 independently inspects the outputs. Autodesk R12 DXF tables list common entity groups without 48 and 60: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf . Generated evidence is not native producer, rendering or universal earlier-format proof.",
+        "acceptance": "Conservatively refuse R12 CIRCLE-compatible output for nondefault linetype scale or invisibility separately and together. Exercise direct, POINT-base and caller-derived CIRCLE paths, preserving public-tag and specialized subtype routing, including exact ARC dispatch; use actual adapter and ASCII/Binary refusal, destination sentinel preservation and immediate corrected same-writer/same-adapter retry. Verify default CIRCLE and unrelated subtype/version behavior and independently inspect AC1014 and AC1015 positives in both encodings, with scale-only, visibility-only and combined cases, center/radius and physical AC1014 version; document any in-memory independent-reader upgrade. Record reproducible generated inputs, source/binary identities and controls in durable evidence. Preserve other entities, native rendering, graph and all parent gates. Revalidate affected source-hash-bound completed inventories before completion.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered R12 CIRCLE scale/visibility loss refusal only; retire no unrelated slice. Preserve exact ARC dispatch, other entities and native gates.",
+        "supersededBy": [],
+        "readinessReason": "Generated default, separate and combined CIRCLE profiles and independent R12/R2000 ASCII/Binary readback are locally reproducible; implement and verify scoped refusal and retries."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -7543,6 +7558,22 @@
       "evidence": [
         "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json",
         "docs/research/p0-c04-pre2004-line-truecolor-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered R12 CIRCLE linetype-scale and visibility carrier-loss refusal without retiring other children or awarding completion.",
+      "addedIds": [
+        "C0.4.r12-circle-linetype-scale-visibility-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 244,
+      "newActiveTotal": 245,
+      "oldCompletedTotal": 54,
+      "newCompletedTotal": 54,
+      "evidence": [
+        "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf"
       ]
     }
   ],
