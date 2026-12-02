@@ -969,14 +969,51 @@
         "readiness": "conditional",
         "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and retain CIRCLE work beyond selected explicit alpha.",
         "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
           "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Split the next bounded operation before implementation; original C0.4 parent gates remain mandatory.",
+        "supersededBy": [
+          "C0.4.s05.remaining.remaining.legacy-primitive-lineweight",
+          "C0.4.s05.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split selected generated CIRCLE lineweight and related LINE/ARC carriers while retaining the original operation residual."
+      },
+      {
+        "id": "C0.4.s05.remaining.remaining.legacy-primitive-lineweight",
+        "parent": "C0.4",
+        "deliverable": "Refuse selected explicit LINE, CIRCLE and ARC lineweight loss in AC1009 and AC1014",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct-writer baseline observes group 370 absence for selected nonnegative widths and retention at AC1015/AC1018 on all three carriers; physical HEADER/370, geometry and ARC angles independently checked in both encodings and text policies. Native producer witness is not established.",
+        "acceptance": "For established final ordinary LINE, CIRCLE and ARC writer routes, conservatively refuse valid nonnegative mapped lineweights for AC1009/AC1014 before emitting the record, retaining old diagnostic precedence and subtype routing. Cover all 24 modeled explicit widths including zero, negative ByLayer/ByBlock/default sentinels, relevant invalid enum and type-mismatch behaviors, direct/base and supported caller-derived routes, compatible/strict generated-source adapters, both encodings and text policies. For refusals preserve destination and exercised caller state and prove same-writer/same-adapter corrected retry; verify legacy sentinel behavior unchanged without claiming inherited rendering. Independently inspect physical HEADER/group 370 and selected geometry/angles for AC1015 readback, including explicit zero. Add a registered routine regression and differential unrelated subtype/diagnostic controls. Revalidate or reopen exact-source-bound evidence and retain native, source-proven appearance and original C0.4 exits.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected ordinary LINE/CIRCLE/ARC and AC1009/AC1014 only; CIRCLE is the selected operation and LINE/ARC are sibling C0.4 carriers. No native rendering or general version claim.",
         "supersededBy": [],
-        "readinessReason": "Distinct operation, source and native evidence remain to be selected."
+        "readinessReason": "Generated pre-fix loss and modern retention are independently observed; selected controls are locally reproducible."
+      },
+      {
+        "id": "C0.4.s05.remaining.remaining.remaining",
+        "parent": "C0.4",
+        "deliverable": "Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "Select a distinct remaining operation and producer/source evidence; preserve all original parent gates and CIRCLE work beyond selected lineweight.",
+        "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone. Selected generated LINE/CIRCLE/ARC alpha refusal does not establish producer-bound appearance, native output or complete this residual. The selected generated LINE/CIRCLE/ARC lineweight guard does not establish source-proven appearance, native output or complete this residual.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split next bounded operation before implementation; original C0.4 parent exits stay mandatory.",
+        "supersededBy": [],
+        "readinessReason": "Distinct operation, physical source and native evidence remain to be selected."
       },
       {
         "id": "C0.5.s01",
@@ -9275,6 +9312,25 @@
       "evidence": [
         "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md",
         "docs/research/p0-c3-iso-graph-source-2026-12-02.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Scope selected generated CIRCLE lineweight and related LINE/ARC carriers while retaining the original operation residual; no completion credit.",
+      "addedIds": [
+        "C0.4.s05.remaining.remaining.legacy-primitive-lineweight",
+        "C0.4.s05.remaining.remaining.remaining"
+      ],
+      "retiredIds": [
+        "C0.4.s05.remaining.remaining"
+      ],
+      "oldActiveTotal": 268,
+      "newActiveTotal": 269,
+      "oldCompletedTotal": 71,
+      "newCompletedTotal": 71,
+      "evidence": [
+        "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json"
       ]
     }
   ],
