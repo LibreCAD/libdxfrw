@@ -7574,6 +7574,22 @@ void dwgReader::diagnoseMInsertBlockReference(
   }
 }
 
+void dwgReader::diagnoseLinearDimensionBlockRole(
+    const dwgHandle& reference, const objHandle& object,
+    DwgIntegrityAddressSpace space) noexcept {
+  // ODA 5.4.1 sections 2.13 and 20.4.24: the independently observed
+  // one-byte absolute picture-block edge must be a hard pointer. Preserve
+  // tolerant typed callbacks; relative/null/wide profiles remain unqualified.
+  if (version != DRW::AC1024 || reference.size != 1u || reference.ref == 0u
+      || reference.ref64 != reference.ref
+      || reference.rawCode != DRW::DwgSoftPointer) return;
+  recordIntegrityDiagnostic(DwgIntegritySeverity::Error, space,
+      DwgIntegrityPhase::SectionParser,
+      DwgIntegrityCheckKind::DimensionBlockRecordHandleRole,
+      secEnum::OBJECTS, -1, nullptr, 0u, false, object.loc, true,
+      object.handle, true, DRW::DwgHardPointer, reference.rawCode, true);
+}
+
 void dwgReader::parseAttribs(DRW_Entity *e) {
   if (nullptr == e) {
     return;
@@ -13611,6 +13627,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::DIM_LINEAR: {
         DRW_DimLinear e;
         if (entryParse(e, buff, bs, ret)) {
+          diagnoseLinearDimensionBlockRole(e.blockH, obj, offsetSpace);
           resolveDimensionTableReferences(e);
           output.appendValue(e, &DRW_Interface::addDimLinear);
         }

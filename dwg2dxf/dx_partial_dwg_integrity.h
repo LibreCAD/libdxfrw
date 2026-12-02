@@ -11,6 +11,7 @@ inline bool partialDwgIntegrityRowAllowed(const DwgReadIntegrityObservation& row
     return row.kind != DwgIntegrityCheckKind::HeaderSectionUnclaimedData
         && row.kind != DwgIntegrityCheckKind::MInsertBlockRecordReference
         && row.kind != DwgIntegrityCheckKind::MInsertBlockRecordHandleRole
+        && row.kind != DwgIntegrityCheckKind::DimensionBlockRecordHandleRole
         && (row.severity != DwgIntegritySeverity::Error || boundedLinetypeSubset);
 }
 

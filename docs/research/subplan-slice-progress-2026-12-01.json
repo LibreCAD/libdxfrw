@@ -1257,7 +1257,7 @@
         "parent": "C1.2.remaining-after-ucs-control",
         "deliverable": "Diagnose a selected AC1024 LINEAR DIMENSION one-byte absolute picture-block role while preserving callbacks",
         "stage": "implementation",
-        "readiness": "ready",
+        "readiness": "conditional",
         "dependsOn": "ODA File Converter 27.1.0.0 AC1024 producer source SHA-256 5a28e44b37b3e87b092e5245e3e3a35ea7eb5fa3775f94d70cf780118ba18fee, selected LINEAR DIMENSION 0x30 and role-5 one-byte picture-block reference to 0x31, independently inspected with LibreDWG; ODA DWG specification v5.4.1 sections 2.13 and 20.4.24, and existing record diagnostic and conversion policy paths. Producer and source provenance: docs/research/p6-c1-dwg-dimension-style-target-binding-2026-12-01.json.",
         "acceptance": "For the pinned producer and selected one-byte absolute picture-block reference, preserve the LINEAR DIMENSION typed callback and subsequent callbacks while reporting role-4 in the picture-block slot as a record diagnostic. Verify the original role-5 source and whole-file role-4 control independently, including checksums and independently observed selected role and target; add runnable positive, negative and corrected same-reader retry tests. Strict and explicit partial conversion must refuse the diagnosed input without changing an existing destination, and a corrected source must succeed according to existing policy. Preserve ordinary callback, raw, diagnostic and output-policy behavior. Do not infer picture-block target-kind or graph closure from a valid role, and do not weaken parent graph, output, native-edit or version qualification gates.",
         "status": "open",
@@ -1265,7 +1265,7 @@
         "completionCommit": null,
         "scopePolicy": "Additional discovered diagnostic scope only: AC1024 LINEAR DIMENSION one-byte absolute picture-block role. Null, relative, wider, other-version and other-entity encodings and role-5 target validation remain unqualified; do not retire unrelated work.",
         "supersededBy": [],
-        "readinessReason": "Selected ODA source and independently observed reference and altered role are available, with existing callback diagnostics and CLI output refusal paths to exercise."
+        "readinessReason": "Partial role diagnostic and focused controls are implemented; the ODA original and role mutant both refuse conversion due to an unrelated HEADER diagnostic, so an eligible corrected-source conversion success under existing policy remains unproven. See docs/research/p0-c12-ac1024-linear-dimension-block-role-2026-12-01.json."
       },
       {
         "id": "C1.2.remaining-after-ucs-control.s01",

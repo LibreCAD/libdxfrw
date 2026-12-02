@@ -1701,6 +1701,9 @@ protected:
   void diagnoseMInsertBlockReference(const dwgHandle& reference,
                                       const objHandle& object,
                                       DwgIntegrityAddressSpace space) noexcept;
+  void diagnoseLinearDimensionBlockRole(const dwgHandle& reference,
+                                        const objHandle& object,
+                                        DwgIntegrityAddressSpace space) noexcept;
   void parseAttribs(DRW_Entity *e);
   void parseAttribs(DRW_TableEntry *e);
   void resolveLayerLineTypeReference(DRW_Layer *layer) noexcept;

@@ -267,7 +267,9 @@ enum class DwgIntegrityCheckKind : std::uint8_t {
     /// A selected MINSERT's block target does not resolve to a BLOCK_RECORD.
     MInsertBlockRecordReference,
     /// A selected MINSERT's block reference is not a hard pointer.
-    MInsertBlockRecordHandleRole
+    MInsertBlockRecordHandleRole,
+    /// A selected LINEAR DIMENSION's picture-block reference is not a hard pointer.
+    DimensionBlockRecordHandleRole
 };
 
 /// Version of the field and enum contract carried by DwgIntegrityDiagnostic.

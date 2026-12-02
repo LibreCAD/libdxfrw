@@ -81,5 +81,12 @@
     "The 739-byte HEADER suffix and its existing gate remain unclassified and unchanged.",
     "Whole-file control depends on an archived local producer input and pinned external verifier; default tests do not require them.",
     "Appending enum values preserves underlying size and existing numeric values; full binary/platform interoperability is not established."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "b475da01a",
+      "evidence": "docs/research/p0-c12-ac1024-linear-dimension-block-role-2026-12-01.json",
+      "result": "After the partial dimension-role diagnostic, 13 combined normal MLINE, LINE, CLAYER, MINSERT, HEADER and diagnostic controls passed; optional ODA multi-version MLINE and selected dimension producer controls passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical; corrected dimension conversion remains open."
+    }
   ]
 }

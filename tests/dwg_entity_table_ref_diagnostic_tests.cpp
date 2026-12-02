@@ -26,10 +26,52 @@ void* operator new(std::size_t n) {if(failAfter>=0 && failAfter--==0)throw std::
 void operator delete(void* p) noexcept {std::free(p);}
 void operator delete(void* p,std::size_t) noexcept {std::free(p);}
 
+// Optional producer control; mutations affect only this read's decoded
+// OBJECTS allocation and do not alter the supplied DWG on disk.
+class DwgReadObservationTestAccess {
+public:
+ static bool prepare(dwgRW& facade,bool mutate,bool fillDiagnostics) {
+  auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
+  if(!r || !r->objData)return false;
+  const auto source=r->ObjectMap.find(0x30u);
+  const auto section=r->sections.find(secEnum::OBJECTS);
+  if(source==r->ObjectMap.end() || section==r->sections.end()
+      || section->second.size>r->uncompSize)return false;
+  dwgBuffer input(r->objData.get(),section->second.size,&r->decoder);
+  DwgObjectFrame frame;
+  if(!frame.readAt(input,DRW::AC1024,source->second.loc)
+      || frame.body().size()!=107u || frame.objectDataBitSize()!=801u)return false;
+  const auto crcAt=input.getPosition()-2u, bodyAt=crcAt-frame.body().size();
+  dwgBuffer handles(frame.body().data(),frame.body().size(),&r->decoder);
+  if(!handles.setPosition(801u/8u))return false;
+  handles.setBitPos(801u%8u);
+  const auto layer=handles.getHandle(),style=handles.getHandle(),block=handles.getHandle();
+  if(!handles.isGood() || layer.rawCode!=5u || layer.ref64!=0x27u
+      || style.rawCode!=5u || style.ref64!=0x2fu
+      || block.rawCode!=5u || block.ref64!=0x31u)return false;
+  if(mutate){
+   constexpr std::size_t bit=801u+32u+3u;
+   r->objData[bodyAt+bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+   const auto crc=input.crc8(0xc0c1,static_cast<std::int32_t>(source->second.loc),
+                             static_cast<std::int32_t>(crcAt));
+   r->objData[crcAt]=static_cast<std::uint8_t>(crc);
+   r->objData[crcAt+1u]=static_cast<std::uint8_t>(crc>>8u);
+   DwgObjectFrame verified;if(!verified.readAt(input,DRW::AC1024,source->second.loc))return false;
+  }
+  if(fillDiagnostics){
+   for(std::size_t i=0;i<DwgReadObservationMaxRows;++i)
+    r->recordIntegrityDiagnostic(DwgIntegritySeverity::Warning,DwgIntegrityAddressSpace::None,
+      DwgIntegrityPhase::SectionParser,DwgIntegrityCheckKind::PageRange,-1,-1,nullptr);
+  }
+  return true;
+ }
+};
+
 struct Reader final : dwgReader27 {
  explicit Reader(DRW::Version v=DRW::AC1027) : dwgReader27(std::unique_ptr<dwgBuffer>{},nullptr) {version=v;}
  using dwgReader::parseAttribs;
  using dwgReader::diagnoseMInsertBlockReference;
+ using dwgReader::diagnoseLinearDimensionBlockRole;
  using dwgReader::resolveLayerLineTypeReference;
  void addRow(DwgIntegritySeverity severity,const char* section=nullptr) {
   recordIntegrityDiagnostic(severity,DwgIntegrityAddressSpace::None,DwgIntegrityPhase::SectionParser,
@@ -75,6 +117,31 @@ static bool minsertBlockDiagnostics() {
  Reader legacy(DRW::AC1021);h.rawCode=4u;
  legacy.diagnoseMInsertBlockReference(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
  return legacy.m_integrityDiagnostics.empty();
+}
+
+static bool linearDimensionBlockRoleDiagnostics() {
+ Reader reader(DRW::AC1024);const objHandle object(21u,0x44u,0x123u);
+ dwgHandle h;h.size=1u;h.ref=h.ref64=0x31u;h.rawCode=DRW::DwgSoftPointer;
+ const auto inspect=[&] {reader.diagnoseLinearDimensionBlockRole(h,object,DwgIntegrityAddressSpace::DecodedBuffer);};
+ inspect();
+ if(!checkRole(reader,DwgIntegrityCheckKind::DimensionBlockRecordHandleRole,4u,DRW::AC1024))return false;
+ const auto& row=reader.m_integrityDiagnostics.front();
+ if(!row.hasFileOffset || row.fileOffset!=0x123u || row.offsetSpace!=DwgIntegrityAddressSpace::DecodedBuffer)return false;
+ reader.m_integrityDiagnostics.clear();
+ h.rawCode=DRW::DwgHardPointer;inspect();
+ h.rawCode=DRW::DwgSoftPointer;h.ref=h.ref64=0u;inspect();
+ h.ref=h.ref64=0x31u;h.size=2u;inspect();h.size=1u;h.ref64=0x100000031ull;inspect();
+ h.ref64=h.ref;
+ for(auto code:{0u,2u,3u,6u,8u,10u,12u}) {h.rawCode=static_cast<std::uint8_t>(code);inspect();}
+ if(!reader.m_integrityDiagnostics.empty())return false;
+ Reader other(DRW::AC1021);h.rawCode=DRW::DwgSoftPointer;
+ other.diagnoseLinearDimensionBlockRole(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
+ if(!other.m_integrityDiagnostics.empty())return false;
+ Reader full(DRW::AC1024);
+ for(std::size_t i=0;i<dwgSafety::MaxIntegrityDiagnostics;++i)full.addRow(DwgIntegritySeverity::Warning);
+ full.diagnoseLinearDimensionBlockRole(h,object,DwgIntegrityAddressSpace::DecodedBuffer);
+ return full.m_integrityDiagnostics.size()==dwgSafety::MaxIntegrityDiagnostics
+     && full.m_integrityDiagnosticsDropped==1u;
 }
 
 static bool layerControls(DRW::Version version) {
@@ -941,7 +1008,64 @@ bool checkR2007ViewUcsControl(const std::filesystem::path& path) {
 
 }
 
-int main(){
+class ProducerDimensionSink final : public LC3CompatCheck {
+public:
+ ProducerDimensionSink(dwgRW& reader,bool mutate,bool fill) : reader(reader),mutate(mutate),fill(fill) {}
+ void addLayer(const DRW_Layer&) override {
+  if(!attempted){attempted=true;prepared=DwgReadObservationTestAccess::prepare(reader,mutate,fill);}
+ }
+ void addDimLinear(const DRW_DimLinear* value) override {
+  if(value && value->handle==0x43u)++following;
+  if(value && value->handle==0x30u){
+   ++dimensions;
+   auto* p=const_cast<DRW_DimLinear*>(value);
+   if(p->getStyle()=="REFERENCE_DIM" && p->getName()=="*D0")++matching;
+  }
+ }
+ void addUnsupportedObject(const DRW_UnsupportedObject& value) override {if(value.m_handle==0x30u)++raw;}
+ void addDwgFramePublication(const DRW_DwgFramePublication& value) override {if(value.m_handle==0x30u)++published;}
+ dwgRW& reader;bool mutate,fill,attempted=false,prepared=false;
+ unsigned dimensions=0,matching=0,raw=0,published=0,following=0;
+};
+
+static bool producerDimensionControls(const char* path) {
+ std::ifstream file(path,std::ios::binary);
+ std::vector<std::uint8_t> original((std::istreambuf_iterator<char>(file)),{});
+ if(!file || original.empty())return false;
+ dwgRW reader("");
+ for(bool ext:{false,true})for(int mode:{0,1,2}){
+  ProducerDimensionSink sink(reader,mode!=0,mode==2);
+  if(!reader.readBuffer(original.data(),original.size(),&sink,ext)
+      || reader.getError()!=DRW::BAD_NONE || !sink.prepared
+      || sink.dimensions!=1u || sink.matching!=1u || sink.raw!=0u || sink.published!=1u
+      || sink.following!=1u)return false;
+  unsigned count=0u;
+  for(const auto& row:reader.getIntegrityDiagnostics()){
+   if(row.kind!=DwgIntegrityCheckKind::DimensionBlockRecordHandleRole)continue;
+   if(row.severity!=DwgIntegritySeverity::Error || !row.hasLogicalHandle || row.logicalHandle!=0x30u
+       || !row.hasExpected || row.expected!=5u || !row.hasObserved || row.observed!=4u)return false;
+   ++count;
+  }
+  if(count!=(mode ? 1u:0u))return false;
+  if(mode==2 && reader.getReadObservations().integrity.extractionOmitted==0u)return false;
+  ProducerDimensionSink retry(reader,false,false);
+  if(!reader.readBuffer(original.data(),original.size(),&retry,ext)
+      || !retry.prepared || retry.matching!=1u || retry.following!=1u)return false;
+  for(const auto& row:reader.getIntegrityDiagnostics())
+   if(row.kind==DwgIntegrityCheckKind::DimensionBlockRecordHandleRole)return false;
+ }
+ return true;
+}
+
+int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--oda-linear-dim-block") {
+  const bool passed=producerDimensionControls(argv[2]);
+  std::cout << "ODA AC1024 LINEAR DIMENSION block role and retry: "
+            << (passed ? "PASS" : "FAIL") << '\n';
+  return passed ? 0 : 1;
+ }
+ if(argc!=1)return 2;
+ if(!linearDimensionBlockRoleDiagnostics()) {std::cerr << "DIMENSION block role diagnostics failed\n";return 14;}
  if(!minsertBlockDiagnostics()) {std::cerr << "MINSERT block diagnostics failed\n";return 13;}
  const auto dimensionFile = std::filesystem::temp_directory_path() / ("libdxfrw-dimension-style-"
      + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
