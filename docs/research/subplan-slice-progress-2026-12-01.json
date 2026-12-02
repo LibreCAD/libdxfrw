@@ -5475,8 +5475,9 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate 04b5e92305bb426d32a7361e05f2d7c2cac01e77 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
@@ -5491,7 +5492,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "The LINE truecolor writer change updates src/libdxfrw.cpp pinned by this inventory; revalidate the exact current source and required focused controls before restoring completion."
+        "readinessReason": "Rebound selected ODA AC1032 HELIX and pinned LibreCAD owner inventory after the LINE writer change using producer, independent-reader, exact-source, callback/retry and decoded-Z negative controls. Delivery, output, native and ABI gates remain open."
       },
       {
         "id": "P8-D6.input.s01.remaining",
