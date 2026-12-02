@@ -885,12 +885,47 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "C0.4.s05.r12-text-linetype-scale",
+          "C0.4.s05.remaining"
+        ],
+        "readinessReason": "Split the observed ordinary R12 TEXT linetype-scale loss from remaining TEXT and other operation profiles; no completion credit."
+      },
+      {
+        "id": "C0.4.s05.r12-text-linetype-scale",
+        "parent": "C0.4",
+        "deliverable": "Refuse ordinary R12 TEXT output when nondefault linetype scale would be omitted",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1015 ordinary visible TEXT physical group 48=2.5; same-source dx_iface AC1009 ASCII/Binary baseline, exact 7aa source and independent physical-tag/ezdxf readback. Preserve the prior R12 TEXT invisibility policy and all specialized TEXT routes.",
+        "acceptance": "After existing specialized TEXT subtype routing and entity preflight, conservatively refuse ordinary AC1009 TEXT when the modeled linetype scale is nondefault, before record emission. Preserve the existing invisible-TEXT refusal and do not reclassify ATTRIB, ATTDEF, MTEXT, RTEXT, arc-aligned TEXT or unrelated entities. Cover ordinary TEXT via direct and existing LINE/POINT base routes and caller-derived ordinary TEXT through writeText; preserve existing rejection of further-derived TEXT via LINE/POINT, mismatched public tags, and exact ATTRIB/ATTDEF/MTEXT/RTEXT/arc-aligned routing or rejection before the ordinary guard. Exercise AC1009 ASCII and Binary direct writer and dx_iface compatible/strict output and text policies as applicable; verify exact caller state, prior destination preservation and immediate corrected same-writer and same-adapter retries. Independently inspect physical HEADER and TEXT tags and peer readback for R12 default-scale success and AC1014/AC1015 nondefault-scale preservation, preserving text, insertion and height. Register a meaningful focused regression in the normal CTest target. Revalidate every source-bound inventory and consumer receipt affected by the implementation or reopen it explicitly; preserve existing acceptance and qualifier digests. This is a bounded writer policy for the observed omission, not a claim that all R12 encodings lack a representation or a native-rendering qualification.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-r12-text-linetype-scale-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected generated ordinary TEXT and R12 scale-loss refusal only; no inferred behavior for other subtype, field, producer, native or version profiles.",
+        "supersededBy": [],
+        "readinessReason": "Physical input and ASCII/Binary loss baseline, typed import and AC1014 positive controls are reproducible; scoped refusal and regression controls are locally implementable."
+      },
+      {
+        "id": "C0.4.s05.remaining",
+        "parent": "C0.4",
+        "deliverable": "Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "For this exact outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker.",
+        "acceptance": "Required outcome: Complete one explicitly selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profile and retain remaining matrix gaps. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it. Retain remaining TEXT profiles and properties beyond the selected R12 linetype-scale child; this residual cannot be completed by the selected refusal alone.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Select a distinct remaining operation, producer and source evidence; retain all original parent gates."
       },
       {
         "id": "C0.5.s01",
@@ -9042,6 +9077,25 @@
       "newCompletedTotal": 68,
       "evidence": [
         "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate generated ordinary R12 TEXT nondefault linetype-scale loss from remaining TEXT and other operation profiles, preserving the original parent gate and awarding no completion credit.",
+      "retiredIds": [
+        "C0.4.s05"
+      ],
+      "replacementIds": [
+        "C0.4.s05.r12-text-linetype-scale",
+        "C0.4.s05.remaining"
+      ],
+      "oldActiveTotal": 265,
+      "newActiveTotal": 266,
+      "oldCompletedTotal": 68,
+      "newCompletedTotal": 68,
+      "evidence": [
+        "docs/research/p0-c04-r12-text-linetype-scale-baseline-2026-12-02.json"
       ]
     }
   ],
