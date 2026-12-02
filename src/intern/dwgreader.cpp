@@ -7875,6 +7875,7 @@ bool dwgReader::readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
   m_mlinePreviewLtypeChecks = 0u;
   m_mlinePreviewLtypeSourceBytes = 0u;
   m_mlinePreviewLtypeSources.clear();
+  m_mlinePreviewLtypeControl = {};
   m_mlineStylePreviewAttempts = 0u;
   m_mlineStylePreviewMisses = 0u;
   m_mlineStylePreviewAccountedBytes = 0u;
@@ -8660,6 +8661,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   m_mlinePreviewLtypeChecks = 0u;
   m_mlinePreviewLtypeSourceBytes = 0u;
   m_mlinePreviewLtypeSources.clear();
+  m_mlinePreviewLtypeControl = {};
   m_dwgStyleEedSourceReferences.clear();
   m_verifiedTableCacheSources.clear();
   m_verifiedTableCacheSourceBytes = 0u;
@@ -9212,6 +9214,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
         }
       } catch (...) {
         m_mlinePreviewLtypeSources.clear();
+        m_mlinePreviewLtypeControl = {};
         m_mlinePreviewLtypeSourceBytes = 0u;
       }
     }
@@ -9567,6 +9570,45 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     if (version == DRW::AC1018 && ltControl.handlesList.size() <= 8u)
       verifiedLtypeRows.assign(ltControl.handlesList.cbegin(), ltControl.handlesList.cend());
     ret2 = ret2 && stageControlReceipt(oc, kLTypeTable, ltControl);
+    // Capture only optional evidence for the selected AC1032 distinct-target
+    // preview. An inability to capture or verify it never changes TABLES.
+    if (ret2 && captureMlinePreviewLtypes
+        && ltControl.orderedHandleSlots.size() >= 2u
+        && ltControl.orderedHandleSlots.size() <= 514u
+        && ltControl.orderedHandleSlots.size() == ltControl.orderedHandleRoles.size()) {
+      try {
+        auto probe = dbuf->forkIndependent();
+        DwgObjectFrame controlFrame;
+        if (probe.setPosition(oc.loc)) {
+          const auto controlSize = probe.getModularShort();
+          if (probe.isGood() && controlSize > 0 && controlSize <= 16384
+              && controlFrame.readAt(probe, version, oc.loc)
+              && probe.getPosition() >= oc.loc && probe.getPosition() <= dbuf->size()
+              && probe.getPosition() - oc.loc <= 16384u + 16u) {
+            dwgBuffer type(controlFrame.body().data(), controlFrame.body().size(), &decoder);
+            dwgBuffer body(controlFrame.body().data(), controlFrame.body().size(), &decoder);
+            DRW_ObjControl verified;
+            const auto* backing = dbuf->backingMemoryIdentity();
+            if (backing && type.getObjType(version) == DRW::DwgLTypeControlObjectType
+                && type.isGood() && verified.parseDwg(version, &body, controlFrame.bodyBitSize())
+                && body.isGood() && verified.handle == hdr.linetypeCtrl
+                && verified.handle == oc.handle
+                && verified.orderedHandleSlots == ltControl.orderedHandleSlots
+                && verified.orderedHandleRoles == ltControl.orderedHandleRoles) {
+              MLinePreviewLtypeControl evidence;
+              evidence.handle = oc.handle;
+              evidence.offset = oc.loc;
+              evidence.frame.assign(backing + oc.loc, backing + probe.getPosition());
+              evidence.slots = verified.orderedHandleSlots;
+              evidence.roles = verified.orderedHandleRoles;
+              m_mlinePreviewLtypeControl = std::move(evidence);
+            }
+          }
+        }
+      } catch (...) {
+        m_mlinePreviewLtypeControl = {};
+      }
+    }
     if (!ret2) {
       ltControl.handlesList.clear();
       ltControl.orderedHandleSlots.clear();
@@ -10349,6 +10391,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       m_mlinePreviewTablesBacking = nullptr;
       m_mlinePreviewTablesSize = 0u;
       m_mlinePreviewLtypeSources.clear();
+      m_mlinePreviewLtypeControl = {};
       m_mlinePreviewLtypeSourceBytes = 0u;
     }
   }
@@ -12745,7 +12788,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
     const auto byteCodePage = decoder.byteCodePageSelection();
     const auto *byteName = byteCodePage.selectedName ? byteCodePage.selectedName : "";
     // This is deliberately a selected AC1032 profile: two non-null hard
-    // pointers to one table linetype. Recheck the target on every cache hit.
+    // pointers to table linetypes. Recheck each distinct target on every hit.
     // A null is unavailable here; its wire meaning is not decided by this
     // preview profile. No output or complete R2018 graph is implied.
     const auto validAc1032Ltype = [&](const DRW_MLineStyle& style) {
@@ -12757,7 +12800,7 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
           || style.elements.size() != 2u
           || style.getLinetypeHandleSpans().size() != 2u) return false;
       ++m_mlinePreviewLtypeChecks;
-      std::uint32_t target = 0u;
+      std::array<std::uint32_t, 2> targets{{0u, 0u}};
       for (std::size_t i = 0; i < 2u; ++i) {
         const auto& span = style.getLinetypeHandleSpans()[i];
         if (!span.m_parseComplete || span.m_version != version
@@ -12773,43 +12816,130 @@ std::shared_ptr<const DRW_MLineStyle> dwgReader::probeMLineStylePreview(
             || handle.ref64 == 0u || handle.ref64 != handle.ref
             || handle.ref != style.elements[i].linetypeHandle
             || handles.getPosition() * 8u + handles.getBitPos()
-                != span.m_startBit + span.m_bitSize
-            || (i != 0u && handle.ref != target)) return false;
-        target = handle.ref;
+                != span.m_startBit + span.m_bitSize) return false;
+        targets[i] = handle.ref;
       }
-      const auto table = ltypemap.find(target);
-      const auto sourceIndex = m_dwgSourceFrameIndexes.find(target);
-      if (table == ltypemap.end() || !table->second
-          || table->second->handle != target || table->second->name.empty()
-          || sourceIndex == m_dwgSourceFrameIndexes.end()
-          || sourceIndex->second >= m_dwgSourceFrameLedger.size()) return false;
-      const auto admitted = m_mlinePreviewLtypeSources.find(target);
-      if (admitted == m_mlinePreviewLtypeSources.end()) return false;
-      const auto& row = m_dwgSourceFrameLedger[sourceIndex->second];
-      if (row.m_handle != target
-          || row.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
-          || row.m_disposition != DRW_DwgFrameDisposition::Published
-          || row.m_publicationCount != 1u) return false;
-      auto targetProbe = source->forkIndependent();
-      if (!targetProbe.setPosition(row.m_sourceOffset)) return false;
-      const auto targetSize = targetProbe.getModularShort();
-      if (!targetProbe.isGood() || targetSize <= 0 || targetSize > kMaxFrameBytes)
-        return false;
-      DwgObjectFrame targetFrame;
-      if (!targetFrame.readAt(targetProbe, version, row.m_sourceOffset)) return false;
-      const auto targetEnd = targetProbe.getPosition();
-      if (targetEnd < row.m_sourceOffset
-          || targetEnd - row.m_sourceOffset != admitted->second.size()
-          || !std::equal(admitted->second.begin(), admitted->second.end(),
-                         backing + row.m_sourceOffset)) return false;
-      dwgBuffer type(targetFrame.body().data(), targetFrame.body().size(), &decoder);
-      if (type.getObjType(version) != DRW::DwgLTypeObjectType || !type.isGood())
-        return false;
-      dwgBuffer targetBody(targetFrame.body().data(), targetFrame.body().size(), &decoder);
-      DRW_LType observed;
-      return observed.parseDwg(version, &targetBody, targetFrame.bodyBitSize())
-          && targetBody.isGood() && observed.handle == target
-          && observed.name == table->second->name;
+      const bool distinct = targets[0] != targets[1];
+      const auto& control = m_mlinePreviewLtypeControl;
+      if (distinct) {
+        if (!control.handle || control.frame.empty() || control.slots.size() < 2u
+            || control.slots.size() != control.roles.size()
+            || control.offset > source->size()
+            || control.frame.size() > source->size() - control.offset)
+          return false;
+        auto controlProbe = source->forkIndependent();
+        DwgObjectFrame controlFrame;
+        if (!controlProbe.setPosition(control.offset)) return false;
+        const auto controlSize = controlProbe.getModularShort();
+        if (!controlProbe.isGood() || controlSize <= 0 || controlSize > 16384
+            || !controlFrame.readAt(controlProbe, version, control.offset)
+            || controlProbe.getPosition() < control.offset
+            || controlProbe.getPosition() - control.offset != control.frame.size()
+            || !std::equal(control.frame.begin(), control.frame.end(),
+                           backing + control.offset)) return false;
+        dwgBuffer controlType(controlFrame.body().data(), controlFrame.body().size(), &decoder);
+        dwgBuffer controlBody(controlFrame.body().data(), controlFrame.body().size(), &decoder);
+        DRW_ObjControl observedControl;
+        if (controlType.getObjType(version) != DRW::DwgLTypeControlObjectType
+            || !controlType.isGood()
+            || !observedControl.parseDwg(version, &controlBody, controlFrame.bodyBitSize())
+            || !controlBody.isGood() || observedControl.handle != control.handle
+            || observedControl.orderedHandleSlots != control.slots
+            || observedControl.orderedHandleRoles != control.roles) return false;
+        const auto counted = control.slots.size() - 2u;
+        // The ordinary table parser stores 32-bit member handles. Walk the
+        // physical H stream as well so an overwide handle cannot alias a
+        // captured member after truncation. This proof deliberately supports
+        // only the observed root-control profile without reactor or xdict
+        // tails; other profiles remain unavailable to this preview.
+        if (observedControl.reactorCount() != 0
+            || observedControl.extensionDictionaryFlag() != 1u) return false;
+        const auto controlStart = static_cast<std::uint64_t>(controlFrame.objectDataBitSize());
+        const auto controlEnd = static_cast<std::uint64_t>(controlFrame.body().size()) * 8u;
+        if (controlStart > controlEnd) return false;
+        dwgBuffer controlHandles(controlFrame.body().data(), controlFrame.body().size(), &decoder);
+        if (!controlHandles.setPosition(controlStart / 8u)) return false;
+        controlHandles.setBitPos(static_cast<std::uint8_t>(controlStart % 8u));
+        const auto rootOwner = controlHandles.getHandle();
+        if (!controlHandles.isGood()
+            || rootOwner.rawCode != DRW::DwgSoftPointer
+            || rootOwner.ref64 != 0u) return false;
+        for (std::size_t i = 0u; i < control.slots.size(); ++i) {
+          const auto member = controlHandles.getHandle();
+          const auto expectedRole = i < counted ? DRW::DwgSoftOwnership
+                                                : DRW::DwgHardOwnership;
+          if (!controlHandles.isGood() || member.rawCode != expectedRole
+              || member.rawCode != control.roles[i]
+              || member.ref64 != control.slots[i]
+              || member.ref != control.slots[i]) return false;
+        }
+        const auto controlCursor = static_cast<std::uint64_t>(controlHandles.getPosition()) * 8u
+            + controlHandles.getBitPos();
+        if (controlCursor > controlEnd || controlEnd - controlCursor > 7u) return false;
+        for (const auto target : targets) {
+          std::size_t occurrences = 0u;
+          for (std::size_t i = 0u; i < control.slots.size(); ++i) {
+            if (control.slots[i] != target) continue;
+            if (i >= counted || control.roles[i] != DRW::DwgSoftOwnership) return false;
+            ++occurrences;
+          }
+          if (occurrences != 1u) return false;
+        }
+      }
+      for (std::size_t i = 0u; i < targets.size(); ++i) {
+        if (i != 0u && targets[i] == targets[0]) continue;
+        if (i != 0u) {
+          if (m_mlinePreviewLtypeChecks >= kMaxLtypeChecks) return false;
+          ++m_mlinePreviewLtypeChecks;
+        }
+        const auto target = targets[i];
+        const auto table = ltypemap.find(target);
+        const auto sourceIndex = m_dwgSourceFrameIndexes.find(target);
+        if (table == ltypemap.end() || !table->second
+            || table->second->handle != target || table->second->name.empty()
+            || sourceIndex == m_dwgSourceFrameIndexes.end()
+            || sourceIndex->second >= m_dwgSourceFrameLedger.size()) return false;
+        const auto admitted = m_mlinePreviewLtypeSources.find(target);
+        if (admitted == m_mlinePreviewLtypeSources.end()) return false;
+        const auto& row = m_dwgSourceFrameLedger[sourceIndex->second];
+        if (row.m_handle != target
+            || row.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+            || row.m_disposition != DRW_DwgFrameDisposition::Published
+            || row.m_publicationCount != 1u) return false;
+        auto targetProbe = source->forkIndependent();
+        if (!targetProbe.setPosition(row.m_sourceOffset)) return false;
+        const auto targetSize = targetProbe.getModularShort();
+        if (!targetProbe.isGood() || targetSize <= 0 || targetSize > kMaxFrameBytes)
+          return false;
+        DwgObjectFrame targetFrame;
+        if (!targetFrame.readAt(targetProbe, version, row.m_sourceOffset)) return false;
+        const auto targetEnd = targetProbe.getPosition();
+        if (targetEnd < row.m_sourceOffset
+            || targetEnd - row.m_sourceOffset != admitted->second.size()
+            || !std::equal(admitted->second.begin(), admitted->second.end(),
+                           backing + row.m_sourceOffset)) return false;
+        dwgBuffer type(targetFrame.body().data(), targetFrame.body().size(), &decoder);
+        if (type.getObjType(version) != DRW::DwgLTypeObjectType || !type.isGood())
+          return false;
+        dwgBuffer targetBody(targetFrame.body().data(), targetFrame.body().size(), &decoder);
+        DRW_LType observed;
+        if (!observed.parseDwg(version, &targetBody, targetFrame.bodyBitSize())
+            || !targetBody.isGood() || observed.handle != target
+            || observed.name != table->second->name) return false;
+        if (distinct) {
+          const auto ownerBit = static_cast<std::uint64_t>(targetFrame.objectDataBitSize());
+          if (ownerBit > targetFrame.body().size() * 8u) return false;
+          dwgBuffer owner(targetFrame.body().data(), targetFrame.body().size(), &decoder);
+          if (!owner.setPosition(ownerBit / 8u)) return false;
+          owner.setBitPos(static_cast<std::uint8_t>(ownerBit % 8u));
+          const auto reference = owner.getHandle();
+          if (!owner.isGood() || reference.rawCode != DRW::DwgSoftPointer
+              || reference.ref64 != control.handle || reference.ref != control.handle
+              || observed.parentHandle != control.handle
+              || table->second->parentHandle != control.handle) return false;
+        }
+      }
+      return true;
     };
     const auto found = m_mlineStylePreviewCache.find(styleHandle);
     if (backing && found != m_mlineStylePreviewCache.end()) {

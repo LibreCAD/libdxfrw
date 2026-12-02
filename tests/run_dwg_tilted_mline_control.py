@@ -67,7 +67,40 @@ def author(source, destination):
 
 
 
-def verify(path, expected_version):
+def author_distinct(source, destination):
+    """Locally authored two-LTYPE profile; no producer files redistributed."""
+    author(source, destination)
+    lines = destination.read_text(encoding='utf-8').splitlines()
+    if len(lines) % 2:
+        raise ValueError('odd group/value count')
+    pairs = [(int(lines[i]), lines[i + 1]) for i in range(0, len(lines), 2)]
+    def unique(sequence):
+        positions = [i for i in range(len(pairs) - len(sequence) + 1)
+                     if pairs[i:i + len(sequence)] == sequence]
+        if len(positions) != 1:
+            raise ValueError(f'expected unique {sequence}, got {len(positions)}')
+        return positions[0]
+    seed = unique([(9, '$HANDSEED'), (5, '46')])
+    pairs[seed + 1] = (5, '51')
+    table = unique([(0, 'TABLE'), (2, 'LTYPE'), (70, '1')])
+    pairs[table + 2] = (70, '2')
+    end = next(i for i in range(table + 3, len(pairs)) if pairs[i] == (0, 'ENDTAB'))
+    pairs[end:end] = [(0,'LTYPE'),(5,'47'),(100,'AcDbSymbolTableRecord'),
+                      (100,'AcDbLinetypeTableRecord'),(2,'DASHED'),(70,'0'),
+                      (3,'Dashed'),(72,'65'),(73,'2'),(40,'0.75'),
+                      (49,'0.5'),(74,'0'),(49,'-0.25'),(74,'0')]
+    style = unique([(0,'MLINESTYLE'),(5,'41')])
+    style_end = next(i for i in range(style + 1, len(pairs)) if pairs[i][0] == 0)
+    elements = [i for i in range(style, style_end) if pairs[i] == (6, 'BYLAYER')]
+    if len(elements) != 2:
+        raise ValueError('expected two style element linetypes')
+    pairs[elements[0]] = (6, 'CONTINUOUS')
+    pairs[elements[1]] = (6, 'DASHED')
+    destination.write_text(''.join(f'{code:3d}\n{value}\n' for code, value in pairs),
+                           encoding='utf-8', newline='\n')
+
+
+def verify(path, expected_version, distinct=False):
     data = json.loads(path.read_text(encoding='utf-8'))
     if data['FILEHEADER']['version'] != expected_version:
         raise ValueError('wrong DWG version')
@@ -116,15 +149,22 @@ def verify(path, expected_version):
     if len(style['lines']) != 2 or not vector([x['offset'] for x in style['lines']], (0.5, -0.5)):
         raise ValueError('MLINESTYLE element offsets mismatch')
     if expected_version=='AC1032':
-        ltype=object_with_handle(0x20)
-        control=object_with_handle(0x46)
-        entries=control.get('entries',[])
-        if (ltype.get('object')!='LTYPE' or ltype.get('name','').upper()!='CONTINUOUS'
-                or not token(ltype.get('ownerhandle'),4,0x46)
-                or control.get('object')!='LTYPE_CONTROL'
-                or sum(token(x,2,0x20) for x in entries)!=1
-                or not all(token(x.get('lt_ltype'),5,0x20) for x in style['lines'])):
-            raise ValueError('AC1032 style element linetype target or control membership mismatch')
+        wanted = ((0x20, 'CONTINUOUS'), (0x47, 'DASHED')) if distinct else ((0x20, 'CONTINUOUS'),)
+        control_id = 0x51 if distinct else 0x46
+        control = object_with_handle(control_id)
+        entries = control.get('entries', [])
+        if control.get('object') != 'LTYPE_CONTROL':
+            raise ValueError('AC1032 missing LTYPE control')
+        for handle, name in wanted:
+            target = object_with_handle(handle)
+            if (target.get('object') != 'LTYPE' or target.get('name', '').upper() != name
+                    or not token(target.get('ownerhandle'), 4, control_id)
+                    or sum(token(x, 2, handle) for x in entries) != 1):
+                raise ValueError('AC1032 style LTYPE target or control membership mismatch')
+        expected = (0x20, 0x47) if distinct else (0x20, 0x20)
+        if not all(token(element.get('lt_ltype'), 5, handle)
+                   for element, handle in zip(style['lines'], expected)):
+            raise ValueError('AC1032 style element references differ')
     t = 1 / math.sqrt(29)
     dx, dz = 5*t, 2*t
     expected = [((0,0,0),(dx,0,dz),(dz,0,-dx),-1),
@@ -213,6 +253,106 @@ def verify_ac1027_frames(observed, objects, version="AC1027"):
         except ValueError: pass
         else: raise ValueError('AC1032 corrupted target LTYPE CRC was accepted')
     print(f'{version}: independent MLINE/MLINESTYLE frame CRC and physical H roles verified; libdxfrw decompression')
+
+
+def verify_distinct_frames(observed, objects):
+    """Walk selected AC1032 roles and CRCs independently of library parsing.
+
+    Only OBJECTS decompression is from libdxfrw; all mutations are in this
+    decoded scratch buffer, not independently resealed whole DWG files.
+    """
+    document = json.loads(observed.read_text(encoding='utf-8'))
+    rows = document['OBJECTS']
+    def row(handle, kind, name):
+        matches = [item for item in rows if item.get(kind) == name
+                   and isinstance(item.get('handle'), list)
+                   and item['handle'][-1] == handle]
+        if len(matches) != 1:
+            raise ValueError(f'missing or duplicate {name} {handle:x}')
+        return matches[0]
+    style_row = row(0x41, 'object', 'MLINESTYLE')
+    control_row = row(0x51, 'object', 'LTYPE_CONTROL')
+    targets = [(row(0x20, 'object', 'LTYPE'), 'CONTINUOUS'),
+               (row(0x47, 'object', 'LTYPE'), 'DASHED')]
+    data = objects.read_bytes()
+    def triple(token):
+        return token['role'], token['width'], token['value']
+    def check(raw):
+        style = frame(raw, style_row, 73)
+        control = frame(raw, control_row, 56)
+        style_bits = Bits(style['body']); style_bits.pos = style['handleStart']
+        style_owner = style_bits.handle()
+        refs = [style_bits.handle(), style_bits.handle()]
+        if (triple(style_owner) != (4,1,0x44)
+                or [triple(x) for x in refs] != [(5,1,0x20),(5,1,0x47)]
+                or not 0 <= len(style_bits.bits)-style_bits.pos < 8
+                or set(style_bits.bits[style_bits.pos:]) - {'0'}):
+            raise ValueError('distinct MLINESTYLE physical owner/targets')
+        control_bits = Bits(control['body']); control_bits.pos = control['afterSelf']
+        if (control_bits.compact(2) != 0 or control_bits.compact(4) != 0
+                or control_bits.take(1) != 1 or control_bits.take(1) != 0
+                or control_bits.compact(4) != 2
+                or control_bits.pos + 1 != control['handleStart']
+                or control_bits.take(1) != 0):
+            raise ValueError('distinct LTYPE_CONTROL physical count/header')
+        owner = control_bits.handle()
+        members = [control_bits.handle(), control_bits.handle()]
+        special = [control_bits.handle(), control_bits.handle()]
+        if (triple(owner) != (4,0,0)
+                or [triple(x) for x in members] != [(2,1,0x20),(2,1,0x47)]
+                or [triple(x) for x in special] != [(3,1,0x54),(3,1,0x55)]
+                or not 0 <= len(control_bits.bits)-control_bits.pos < 8
+                or set(control_bits.bits[control_bits.pos:]) - {'0'}):
+            raise ValueError('distinct LTYPE_CONTROL physical membership')
+        walked = []
+        for entry, expected_name in targets:
+            target = frame(raw, entry, 57)
+            end = target['handleStart']
+            bits = Bits(target['body'])
+            if end != entry['bitsize'] or end < 17 or bits.bits[end-1] != '1':
+                raise ValueError('LTYPE physical string boundary')
+            bits.pos = end-17
+            string_bits = bits.little(2)
+            if not 0 < string_bits < 0x8000 or end-17 < string_bits:
+                raise ValueError('LTYPE physical string length')
+            bits.pos = end-17-string_bits
+            count = bits.compact(2)
+            if count > 1024 or bits.pos + count*16 > end-17:
+                raise ValueError('LTYPE physical name length')
+            name = ''.join(chr(bits.little(2)) for _ in range(count)).rstrip('\0')
+            if name != expected_name or name != entry.get('name'):
+                raise ValueError('LTYPE physical name')
+            bits.pos = end
+            target_owner = bits.handle()
+            if triple(target_owner) != (4,1,0x51):
+                raise ValueError('LTYPE physical owner')
+            walked.append((target,target_owner))
+        return style,style_owner,refs,control,members,walked
+    style, style_owner, refs, control, members, walked = check(data)
+    # Each resealed mutation must fail role/target checks, not merely CRC.
+    mutations = [(style, style_owner['start']+3), (style, style_owner['end']-1)]
+    for token in refs:
+        mutations.extend([(style,token['start']+3),(style,token['end']-1)])
+    for token in members:
+        mutations.extend([(control,token['start']+3),(control,token['end']-1)])
+    for target, owner in walked:
+        mutations.extend([(target,owner['start']+3),(target,owner['end']-1)])
+    for selected, bit in mutations:
+        bad = bytearray(data); absolute = selected['bodyStart']*8+bit
+        bad[absolute//8] ^= 1 << (7-absolute%8)
+        bad[selected['crcOffset']:selected['crcOffset']+2] = crc16(
+            bad[selected['offset']:selected['crcOffset']]).to_bytes(2,'little')
+        try: check(bad)
+        except ValueError: pass
+        else: raise ValueError('distinct resealed role/target mutation accepted')
+        check(data)
+    for selected in [style, control] + [target for target, _ in walked]:
+        bad=bytearray(data); bad[selected['crcOffset']] ^= 1
+        try: check(bad)
+        except ValueError: pass
+        else: raise ValueError('distinct corrupted frame CRC accepted')
+        check(data)
+    print('AC1032 distinct LTYPEs: independent physical CRC, style targets, control membership, names and owners verified; libdxfrw decompression')
 
 
 def author_five(source, destination):
@@ -410,6 +550,17 @@ def main():
             if version in ('AC1027','AC1032'): verify_ac1027_frames(observed,objects,version)
             for name, artifact in (('source-dxf', dxf), ('oda-dwg', dwg), ('libredwg-json', observed)):
                 print(f'{version} {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
+        distinct_source=root/'distinct-source';distinct_source.mkdir()
+        distinct_dxf=distinct_source/'distinct.dxf';author_distinct(args.source,distinct_dxf)
+        distinct_output=root/'distinct-output';distinct_output.mkdir()
+        checked([args.oda,str(distinct_source),str(distinct_output),'ACAD2018','DWG','0','1','*.dxf'])
+        distinct_dwg=distinct_output/'distinct.dwg';distinct_json=distinct_output/'distinct.json';distinct_objects=distinct_output/'objects.bin'
+        checked([args.dwgread,'-O','JSON','-o',str(distinct_json),str(distinct_dwg)])
+        verify(distinct_json,'AC1032',distinct=True)
+        print(checked([args.probe,str(distinct_dwg),'AC1032','distinct','--objects',str(distinct_objects)]).strip())
+        verify_distinct_frames(distinct_json,distinct_objects)
+        for name,artifact in (('source-dxf',distinct_dxf),('oda-dwg',distinct_dwg),('libredwg-json',distinct_json),('objects',distinct_objects)):
+            print(f'AC1032 distinct-LTYPE {name} sha256={hashlib.sha256(artifact.read_bytes()).hexdigest()}')
         five_source=root/'five-source';five_source.mkdir()
         five_dxf=five_source/'five.dxf';author_five(args.source,five_dxf)
         five_output=root/'five-output';five_output.mkdir()

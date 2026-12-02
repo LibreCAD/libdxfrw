@@ -2358,6 +2358,15 @@ public:
   std::size_t m_mlinePreviewLtypeSourceBytes{0u};
   std::unordered_map<std::uint32_t, std::vector<std::uint8_t>>
       m_mlinePreviewLtypeSources;
+  struct MLinePreviewLtypeControl {
+    std::uint32_t handle{0u};
+    std::uint64_t offset{0u};
+    std::vector<std::uint8_t> frame;
+    std::vector<std::uint32_t> slots;
+    std::vector<std::uint8_t> roles;
+  };
+  // Optional, bounded AC1032 distinct-target owner and membership evidence.
+  MLinePreviewLtypeControl m_mlinePreviewLtypeControl;
   std::size_t m_mlineStylePreviewAttempts{0u};
   std::size_t m_mlineStylePreviewMisses{0u};
   // Cumulative admitted snapshot/storage charge; not refunded on cache

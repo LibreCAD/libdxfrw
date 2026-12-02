@@ -1,0 +1,91 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1032-two-ltype-preview-2026-12-02",
+  "date": "2026-12-02",
+  "status": "SELECTED_AC1032_TWO_LTYPE_PREVIEW",
+  "supportClaimEffect": "none",
+  "implementationBase": "3b773370f",
+  "scopePlanCommit": "05e62890f",
+  "sourceCommit": "commit containing this receipt; exact source identified by sourceHashes",
+  "planChild": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-two-ltype-preview",
+  "scope": "Selected opt-in AC1032 MLINESTYLE preview with two distinct, non-null, absolute hard-pointer LTYPE references. Preserve ordinary typed/raw callbacks and all output gates.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "H codes and full-width handle values",
+      "20.4.57": "LTYPE_CONTROL counted soft-owner entries and final hard-owner BYBLOCK/BYLAYER slots",
+      "20.4.58": "LTYPE owner is a soft pointer to LTYPE_CONTROL",
+      "20.4.73": "R2018+ MLINESTYLE element linetype H is a hard pointer"
+    }
+  },
+  "baseline": "A separate observer built at 3b773370f reported unavailable preview, followed by typed MLINE, on this distinct-target producer drawing in both extrusion modes; the old shared-target gate accepted only equal references.",
+  "implementation": {
+    "identity": "On each preview and cache hit, check both full-width role-5 style tokens, independently charge distinct targets, compare exact captured same-read CRC-valid LTYPE frames and typed publications, and validate each role-4 owner against the same-read LTYPE_CONTROL. Capture and revalidate that control frame, then physically walk its H tokens and require full-width role-2 counted members, role-3 special members and exactly one counted occurrence per selected target. This selected proof is limited to a role-4 null control owner, no reactors and no extension dictionary.",
+    "bounds": "Existing limit: 512 captured LTYPE frames, 2 MiB total captured frame-byte lengths and 1,024 target checks; two distinct targets consume two checks. Optional control capture additionally preflights at most 16 KiB frame data and 514 slots. These are not total heap caps; containers and temporary allocations add overhead. Facet-implementing non-opting adapters may incur bounded capture without extra policy calls.",
+    "failure": "Optional control capture failures are contained; header and table phases reset proof state. No new public interface layout or output policy. Null, other control profiles and other encodings remain unavailable rather than declared invalid."
+  },
+  "producer": {
+    "recipe": "tests/run_dwg_tilted_mline_control.py author_distinct() derives a local DXF from the tracked GPL fixture; the optional ODA CTest generates the DWG into temporary storage. ODA metadata may change output hashes across runs; do not redistribute producer drawings.",
+    "authoredDxfSha256": "eb309bfe90ee8bf7ebeb80a329919be4aee569197b0cbc02450e7189e66545c6",
+    "observedDwgSha256": "bf6b3a200e4b7dc315c575af093f8e7ed8f89486872a6ea9618d80db39b446b6",
+    "converter": "ODA File Converter 27.1.0.0 macOS arm64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "command": "ODAFileConverter INPUT_DIR OUTPUT_DIR ACAD2018 DWG 0 1 *.dxf",
+    "independentDecoder": "GNU LibreDWG 0.14 dwgread SHA256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "observedProfile": "Style 0x41 references LTYPEs 0x20 CONTINUOUS and 0x47 DASHED via role 5; each LTYPE owner role 4 targets control 0x51; control role-2 counted members 0x20 and 0x47 precede role-3 special slots 0x54 and 0x55. LibreDWG independently checks semantic identity, owner and membership.",
+    "physical": "The optional driver independently walks bits, role/width/value and CRC for style, control and each target, and checks target names. OBJECTS decompression uses libdxfrw. Its role/target/CRC negative mutations are decoded-buffer controls, not compressed whole-DWG mutations."
+  },
+  "controls": {
+    "callback": "Both extrusion modes verify positive non-null preview immediately before typed MLINE, opt-out, raw/ordinary style and frame publication, exception handling and same-reader retry. Decoded style role, wrong-kind, absent and null targets, and changed first and second targets are refused. Each target separately exercises invalid CRC before public preview and cache mutation, followed by corrected retry. Test-only quota injection checks 1022\u21921024 success and 1023/1024 unavailable then fresh-reader-phase reset.",
+    "admissionSimulation": "CRC-resealed decoded-buffer controls explicitly synchronize test-only admission evidence: a role-2 H with ref64 0x100000020 and narrowed ref 0x20, wrong member role, duplicate member rejected by the ordinary control parser, and wrong owner on each selected LTYPE. Public preview is unavailable before typed MLINE, restored bytes/evidence are retried on the same reader, and no whole-DWG or real pre-TABLES injection is claimed."
+  },
+  "validation": {
+    "platform": "macOS arm64, AppleClang 21, Ninja",
+    "normal": "PASS 4/4 wire 0.87 s, preview 3.38 s, CLI 2.49 s, allocation 2.56 s; final optional ODA producer PASS 1/1 8.79 s.",
+    "sanitizerProducer": "ASan/UBSan optional ODA producer PASS 1/1 14.61 s.",
+    "sanitizer": "PASS 4/4 wire 2.82 s, preview 10.16 s, CLI 6.15 s, allocation 7.14 s, with AddressSanitizer and UndefinedBehaviorSanitizer.",
+    "timeouts": "Wire 30 s, preview 60 s, CLI 60 s, allocation 30 s, optional ODA 300 s."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL=ON -DLIBDXFRW_TILTED_MLINE_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_TILTED_MLINE_DWGREAD=/opt/homebrew/bin/dwgread -DLIBDXFRW_PYTHON_EXECUTABLE=/opt/homebrew/bin/python3",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_local_roundtrip libdxfrw_mline_preview_cache_allocation_tests dwg2dxf libdxfrw_mline_style_objects_allocation_tests libdxfrw_dwg_tilted_mline_callback_tests libdxfrw_dwg_tilted_mline_objects_probe -j 4",
+    "selector": "ctest --test-dir BUILD --output-on-failure -R '^(libdxfrw_dwg_mline_style_handle_wire|libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_mline_style_objects_allocation|libdxfrw_dwg_tilted_mline_oda)$'",
+    "sanitizer": "Separate Debug build with -fsanitize=address,undefined -fno-omit-frame-pointer in CMAKE_CXX_FLAGS and -fsanitize=address,undefined in CMAKE_EXE_LINKER_FLAGS. ODA requires macOS GUI services."
+  },
+  "sourceHashes": {
+    "src/intern/dwgreader.cpp": "52141b3463c1a2e9f95a8d9a9ad12a8fe1c4bf958867677636db1ce37d7e4703",
+    "src/intern/dwgreader.h": "63215ae33e12222f831f4766472c130324b93766c7b0fd6dad7e8c2f7c00bf53",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "a582bb6eb261384b7114d529adeead5525c42152e97d84c3daf23557c7b6ca39",
+    "tests/run_dwg_tilted_mline_control.py": "64736a083b991b97a82344ac1aa0b01727143ce5a6588d1c0355210c20689100"
+  },
+  "limits": [
+    "No complete R2018 reader, arbitrary style/control, graph, output, native CAD rendering or cross-platform qualification.",
+    "No producer output success is claimed: existing strict/partial output guards remain in force.",
+    "Canonical null semantics remain unresolved.",
+    "The exact optional capture allocation/throwing-stream failure boundary was not injected.",
+    "Admission simulations modify decoded buffers and test-only evidence; they are not proof of a mutated whole DWG before table admission.",
+    "Reopen the source-bound HELIX owner and SPLINE publication inventories in the source integration commit, then revalidate and reclose each at exact merged source; preserve historical receipts. Integrated LINE/CLAYER/MLINE controls remain required."
+  ],
+  "integrationRevalidations": [
+    {
+      "scope": "Combined checks on the isolated WIP before integration, based on 3b773370f; the changed source/test files match the 05e62890f scoped candidate base. This is not a claim that the later candidate commit was tested.",
+      "build": "/private/tmp/libdxfrw-mline-distinct-3b-build; Ninja Release with -O0 -DNDEBUG; optional AC1024 LINE/LAYER, BLOCK, observation-shape and CLAYER inputs enabled.",
+      "selector": "ctest --test-dir /private/tmp/libdxfrw-mline-distinct-3b-build --output-on-failure -R '^(libdxfrw_dwg_mline_style_handle_wire|libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_mline_style_objects_allocation|libdxfrw_dwg_header_reference_roles|libdxfrw_dwg_header_current_references|libdxfrw_dwg_ac1024_header_suffix|libdxfrw_dwg_ac1024_layer_source_receipt|libdxfrw_dwg_ac1024_layer_control_source|dwg2dxf_ac1024_layer_control_source_session|libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|libdxfrw_dwg_ac1024_clayer_source_binding|dwg2dxf_ac1024_clayer_destination|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_entity_table_ref_diagnostic)$'",
+      "result": "PASS 18/18, 24.91 s; includes generated source/adapter paths, pinned real-source LINE/LAYER and BLOCK/CLAYER mutations, CLAYER destination preservation, existing MLINE wire/preview/CLI/allocation, HEADER and entity-table diagnostic controls.",
+      "initialAttempt": "The first run passed 16/18; two controls could not read ignored title_block-iso and lineweights fixtures absent from this isolated checkout. Copies of the existing workspace samples were added only in the isolated checkout, after which the complete 18-test selector passed.",
+      "inputHashes": {
+        "/private/tmp/libdxfrw-block-fresh/output/continuous.dwg": "9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7",
+        "/private/tmp/libdxfrw-block-fresh/mutants/line-layer-role.dwg": "eb3fafbcc27d739ddcd8b5f5eea6de984a463442fb2a43ebef203cd966c3f0e6",
+        "/private/tmp/libdxfrw-block-fresh/mutants/line-layer-target.dwg": "a9b810e314cde0e79a0d08eee4e1cf27014845089a93d7fec57bd25eed43add6",
+        "/private/tmp/libdxfrw-clayer-mutants-20261201/clayer-role.dwg": "d465f0a4e593e56a3a2791bdd10a7086f0595ec782103acb25ad9bfa35d0e2a8",
+        "/private/tmp/libdxfrw-clayer-mutants-20261201/clayer-target.dwg": "ec00782e5aded7cbac4102a118d8f84eff8f47eaddb46cf860eb6021dcbcba40",
+        "/private/tmp/libdxfrw-clayer-mutants-20261201/clayer-crc.dwg": "1db119bf6ac72c33216989cb15e86a9d971674dae2b881bb75a1afc52778aeab",
+        "tests/samples/AC1024/title_block-iso.dwg": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+        "tests/samples/AC1021/lineweights.dwg": "ad2656f141675aeda06ede347f8921516700b60a0f5ba17af042419be5397b4d"
+      },
+      "additionalInputs": "BLOCK mutants: /private/tmp/libdxfrw-block-fresh/mutants; observation shapes: /private/tmp/libdxfrw-block-shapes/output. These are optional locally generated fixtures and are not redistributed.",
+      "limits": "Historical receipts remain unchanged; this WIP run does not itself reclose the HELIX or SPLINE exact-source inventories."
+    }
+  ]
+}
