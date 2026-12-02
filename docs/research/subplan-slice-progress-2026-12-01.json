@@ -536,6 +536,21 @@
         "readinessReason": "Completed conservative nonzero 3DFACE shadow-mode downsave refusal with direct/base/derived and adapter ASCII/Binary sentinel preservation and immediate corrected retries, plus modeled zero and AC1021 independent readback. Zero presence, other types and native gates remain open."
       },
       {
+        "id": "C0.4.r14-lwpolyline-lineweight-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse R14 LWPOLYLINE output that would lose the selected explicit lineweight",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "At 97b6be3a0, with src/ and dwg2dxf/ unchanged through 304633b61, generated AC1015 LWPOLYLINE source SHA-256 a367061a1ae37edd45cef78728de6174699428bd558a0cb7ca997de1de00afaf contains group 370=35 and vertices (1,2),(5,6). The existing adapter succeeds writing AC1014 ASCII and Binary but drops group 370; AC1015 retains it. ezdxf 1.4.5 independently inspected the outputs, upgrading AC1014 to AC1015 in memory; physical headers were separately checked. Autodesk Field Survey 2000 R14 save guidance says lineweight information is unavailable: https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124. This generated-source result is not a producer or native plotting qualification, nor a universal claim about every R14 representation.",
+        "acceptance": "For selected explicit nondefault lineweight 35, refuse AC1014 LWPOLYLINE output before silent carrier loss. Exercise direct writer, DRW_Entity base-pointer to checked LWPOLYLINE dispatch, and derived LWPOLYLINE, plus live adapter, in ASCII and Binary; verify existing destination sentinel and immediate corrected same-writer/same-adapter retry. Verify default lineweight behavior and independently inspect AC1015 output for retained 35 and vertices in both encodings; independently inspect corrected AC1014 output and document the reader in-memory upgrade separately from the physical version. Record reproducible source, code and binary hashes, controls and limitations in durable evidence. Preserve unrelated types and existing output gates; other lineweight encodings, native plotting and all parent gates remain open. Revalidate any source-hash-bound completed inventories affected by the implementation before restoring their completion.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: selected R14 LWPOLYLINE explicit-lineweight loss refusal. Retire no unrelated child; other types and lineweight representations, native plotting and all parent gates remain open.",
+        "supersededBy": [],
+        "readinessReason": "Generated source and independent baseline readback expose the selected carrier loss; direct and adapter failure, retry and positive-output controls are locally runnable."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6910,6 +6925,22 @@
       "evidence": [
         "docs/research/r1-bounded-field-contract-audit-2026-11-30.md",
         "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered R14 LWPOLYLINE explicit-lineweight carrier-loss refusal without retiring unrelated children or awarding completion credit.",
+      "addedIds": [
+        "C0.4.r14-lwpolyline-lineweight-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 238,
+      "newActiveTotal": 239,
+      "oldCompletedTotal": 47,
+      "newCompletedTotal": 47,
+      "evidence": [
+        "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124"
       ]
     }
   ],
