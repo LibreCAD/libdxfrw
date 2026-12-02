@@ -4374,15 +4374,17 @@
         "parent": "C3.1.remaining-after-mechanical-header",
         "deliverable": "Characterize the selected ISO XDATA 1005 target against its physical EED and source object map",
         "stage": "source-evidence",
-        "readiness": "ready",
+        "readiness": "conditional",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-c3-iso-xdata-physical-source-2026-12-02.md"
+        ],
         "completionCommit": null,
         "supersededBy": [],
         "dependsOn": "Pinned local AC1024 ISO source of unknown producer, exact physical source frame, ODA v5.4.1 EED/handle and object-map rules, independent LibreDWG inventory and target-version DXF XDATA semantics.",
         "acceptance": "Physically decode the selected LWPOLYLINE 0x2103 EED application/chunk and 1005 handle token independently of typed callback; verify its exact code, full-width bytes, application scope and source framing. Establish whether 0x54B exists in the complete source object map and whether the applicable specification and producer evidence treat the value as an ordinary remapped reference, external identity or other documented role. Compare independent reader source observations and both output encodings, including deletion, wrong-target, duplicate and unresolved controls where feasible. Preserve strict refusal for the complete ISO drawing while this target or its semantics remain unresolved; do not silently drop, invent, normalize or relabel it. Source-token evidence alone does not close the combined graph/output or other source-target cases.",
         "scopePolicy": "One observed source token and object-map relationship; no claim that all drawing XDATA targets or external identities are qualified.",
-        "readinessReason": "The local source, ODA reference and independent source decoder are available for the bounded physical and object-map investigation."
+        "readinessReason": "Physical source token and two decoded maps are characterized; producer-specific AcDbBlockRepETag role and a valid output policy remain unproved."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
