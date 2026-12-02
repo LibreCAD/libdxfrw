@@ -11990,6 +11990,10 @@ bool dxfRW::writeLine(DRW_Line *ent) {
     // selected carrier before emitting the record, including derived lines.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("LINE", "truecolor is not preserved by this DXF writer");
+    // Group 430 is omitted before AC1018. Do not silently lose a retained
+    // LINE color name, including one without an explicit truecolor value.
+    if (version < DRW::AC1018 && !ent->colorName.empty())
+        return rejectDxfWriteWithReason("LINE", "color name is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))

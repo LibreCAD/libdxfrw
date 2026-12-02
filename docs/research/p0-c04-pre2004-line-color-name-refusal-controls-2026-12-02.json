@@ -1,0 +1,80 @@
+{
+  "scope": "P0-C.4 pre-AC1018 ordinary LINE color-name refusal, generated controls only",
+  "candidate_base_commit": "901dff2fba4e5106bcedb0b3b1adfd1899c02b68",
+  "candidate_source": {
+    "path": "src/libdxfrw.cpp",
+    "sha256": "bacd3ef904f4b2867374c31c68f1dbde471712996e722c2c62568039a75287c4",
+    "git_blob": "f6d668aa6f863369106913b6fc5accbcf564a7d0",
+    "change": "Four lines after LINE subtype routing; refuse a nonempty colorName for pre-AC1018 true LINE, before emission."
+  },
+  "tracked_build_input_manifest": {
+    "scope": "tracked regular files under src, dwg2dxf, tests, cmake plus CMakeLists.txt and libdxfrw_sources.cmake, with candidate source change",
+    "method": "sort relative POSIX paths and concatenate path, space, SHA-256, newline; hash UTF-8 manifest",
+    "fileCount": 791,
+    "sha256": "6df5d98ce013c39084758332d801d23ae42c877d5b7124fddec9522a191911cb"
+  },
+  "research_input_sha256": {
+    "tools/research/pre2004_line_color_name_refusal_probe.cpp": "3ace21ba6209f907366d121c09e9dcb3036149d5bff2ca1679abf7b9d3383bb1",
+    "tools/research/pre2004_line_color_name_subtype_probe.cpp": "4d5e3c22cfe963f88dc9c62cb5d2a70f055e056db4a6e5632d3b42d6f0f06255",
+    "tools/research/verify_pre2004_line_color_name_refusal.py": "dc44c04be642cf5202c239babd1ddf0317f8ac16b9acaaec80373c9d664d498a"
+  },
+  "baseline": "Baseline 50e1ebe98 build was used for subtype differential; git diff 50e1ebe98..901dff2fb is empty for tracked build input paths. See committed pre-fix receipt p0-c04-pre2004-line-color-name-baseline-2026-12-02.json for silent-loss observation.",
+  "environment": "Apple Clang 21, Ninja, CMake Release with -O0 -DNDEBUG; ezdxf 1.4.5. Probe builds use C++17 with -Wall -Wextra -Werror.",
+  "controls": [
+    {
+      "name": "direct writer and adapter",
+      "result": "PASS",
+      "detail": "Generated ordinary LINE, custom LINE subclass, direct writeLine and writePoint dispatch; AC1009/AC1014/AC1015 refusal with destination sentinel and source retained and same-writer retry after correction. Both ASCII/Binary and Compatible/RequireLossless text policy; generated-source adapter compatible and strict paths also refuse/preserve/retry; public eType mismatch control. AC1018 success retains the name."
+    },
+    {
+      "name": "independent peer",
+      "result": "PASS",
+      "count": 96,
+      "report_sha256": "4af3a6f826d0772f6322eb6163cbb4902fd0b53adc12a82e2278c222271fca9b",
+      "detail": "ezdxf reads selected corrected legacy and AC1018 outputs, checks one LINE, endpoints, color and name; low-level physical tags check group 1 following $ACADVER in HEADER. ezdxf normalizes AC1014 to AC1015 in memory."
+    },
+    {
+      "name": "routed subtype differential",
+      "result": "PASS",
+      "count": 84,
+      "detail": "RAY, XLINE, 3DLINE, ELLIPSE, TRACE, TEXT and WIPEOUT; 3 legacy versions, both encodings and both text policies. Baseline/candidate status and diagnostic logs and all destination bytes match (including preexisting refusals). This is a bounded generated-input comparison, not a claim that subtype names are preserved.",
+      "baseline_log_sha256": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552"
+    },
+    {
+      "name": "existing entity-table diagnostics CTest",
+      "result": "PASS 1/1",
+      "command": "ctest --test-dir BUILD -R '^libdxfrw_dwg_entity_table_ref_diagnostic$' --output-on-failure"
+    },
+    {
+      "name": "existing old-LINE truecolor control",
+      "result": "PASS",
+      "command": "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-old-line-truecolor OUTPUT_DIR"
+    }
+  ],
+  "reproduction": [
+    "cmake -S . -B BUILD -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "cmake --build BUILD --target libdxfrw_dwg_entity_table_ref_diagnostic_tests",
+    "clang++ -std=c++17 -Wall -Wextra -Werror -Isrc -Isrc/intern -Idwg2dxf -Itests tools/research/pre2004_line_color_name_refusal_probe.cpp BUILD/tests/CMakeFiles/libdxfrw_test_adapter.dir/__/dwg2dxf/dx_iface.cpp.o BUILD/libdxfrw.a -o PROBE",
+    "mkdir -p OUTPUT_DIR; PROBE OUTPUT_DIR; EZDXF_PYTHON tools/research/verify_pre2004_line_color_name_refusal.py OUTPUT_DIR > PEER_REPORT",
+    "clang++ -std=c++17 -Wall -Wextra -Werror -Isrc -Isrc/intern -Itests tools/research/pre2004_line_color_name_subtype_probe.cpp BASELINE_BUILD/libdxfrw.a -o BASELINE_PROBE",
+    "clang++ -std=c++17 -Wall -Wextra -Werror -Isrc -Isrc/intern -Itests tools/research/pre2004_line_color_name_subtype_probe.cpp BUILD/libdxfrw.a -o CANDIDATE_PROBE",
+    "mkdir -p BASELINE_OUTPUT CANDIDATE_OUTPUT; BASELINE_PROBE BASELINE_OUTPUT > BASELINE_LOG; CANDIDATE_PROBE CANDIDATE_OUTPUT > CANDIDATE_LOG; cmp BASELINE_LOG CANDIDATE_LOG; compare each same-named output file byte-for-byte"
+  ],
+  "limits": [
+    "Generated examples only; no native producer or rendering claim.",
+    "This is an ordinary LINE guard, not a fix for all entities or other legacy DXF field loss.",
+    "A source change invalidates current-source-bound historical receipts until each is revalidated or reopened; this receipt does not rebind them.",
+    "Baseline raw-marker version evidence is historical and should not be described as HEADER parsing."
+  ],
+  "routineDiagnostic": {
+    "test": "libdxfrw_dwg_entity_table_ref_diagnostic",
+    "source": "tests/dwg_entity_table_ref_diagnostic_tests.cpp",
+    "sourceSha256": "75737508024148f01083263768c1d70e4d885cda07946426718aacd287742437",
+    "testBinarySha256": "435012a6cc251dd48f999f2ba93d740aa84d87e3ecfb6c39b1cbb8803dd1f31f",
+    "ctestLogSha256": "ffd790952b7dba470f212236a8689b0c4324ddcdcfdb4e790ab9c8d9cb019b44",
+    "result": "PASS 1/1",
+    "coverage": "Generated ordinary LINE with colorName and no truecolor; AC1009, AC1014 and AC1015 ASCII/Binary refusal, destination sentinel, modeled public geometry/common/style/storage fields and observable handle/proxy state unchanged, and same-writer corrected retry; AC1018 ASCII/Binary preserves name and geometry. AppData, XDATA and pending resolution vectors are empty in this control.",
+    "counterfactual": "Same test object linked against unchanged 50e1 source library exits 29 with LINE color-name controls failed.",
+    "counterfactualLogSha256": "960ec909546ba1f976a15593d69778882e6d375dd8cb5855e34ec30c5b1d7316"
+  }
+}

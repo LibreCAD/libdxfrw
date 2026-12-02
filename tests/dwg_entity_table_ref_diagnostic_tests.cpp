@@ -2516,12 +2516,69 @@ public:
 class ColorLineReader final : public LC3CompatCheck {
 public:
  void addLine(const DRW_Line& line) override {
-  ++count;color=line.color;rgb=line.color24;
+  ++count;color=line.color;rgb=line.color24;name=line.colorName;
   geometry=line.basePoint.x==1. && line.basePoint.y==2. && line.basePoint.z==3.
    && line.secPoint.x==4. && line.secPoint.y==5. && line.secPoint.z==6.;
  }
- unsigned count=0;int color=0,rgb=-2;bool geometry=false;
+ unsigned count=0;int color=0,rgb=-2;bool geometry=false;std::string name;
 };
+bool oldLineColorNameControls(const std::filesystem::path& directory) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;~Cleanup(){std::error_code e;std::filesystem::remove_all(root,e);}} cleanup{directory};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](const std::string& name) {dxfRW reader(output.string().c_str());ColorLineReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.color==3 && sink.rgb==-1 && sink.geometry && sink.name==name;};
+ const auto same=[&](const DRW_Line& a,const DRW_Line& b) {
+  const auto coord=[](const DRW_Coord& x,const DRW_Coord& y) {return x.x==y.x && x.y==y.y && x.z==y.z;};
+  const auto& ap=a.proxyGraphicsProvenance();const auto& bp=b.proxyGraphicsProvenance();
+  return a.eType==b.eType && a.handle==b.handle && a.parentHandle==b.parentHandle && a.space==b.space
+   && a.layer==b.layer && a.lineType==b.lineType && a.material==b.material && a.color==b.color
+   && a.lWeight==b.lWeight && a.ltypeScale==b.ltypeScale && a.visible==b.visible
+   && a.numProxyGraph==b.numProxyGraph && a.proxyGraphics==b.proxyGraphics
+   && ap.origin==bp.origin && ap.encoding==bp.encoding && ap.sourceVersion==bp.sourceVersion
+   && ap.sourceCodePage==bp.sourceCodePage && ap.countCode==bp.countCode
+   && ap.declaredByteCount==bp.declaredByteCount && ap.replayAuthorized==bp.replayAuthorized
+   && ap.resourceIndicesRemappedForDxf==bp.resourceIndicesRemappedForDxf
+   && a.color24==b.color24 && a.colorName==b.colorName && a.transparency==b.transparency
+   && a.plotStyle==b.plotStyle && a.shadow==b.shadow && a.shadowHandle==b.shadowHandle
+   && a.fullVisualStyleHandle==b.fullVisualStyleHandle && a.faceVisualStyleHandle==b.faceVisualStyleHandle
+   && a.edgeVisualStyleHandle==b.edgeVisualStyleHandle && a.reactorHandles==b.reactorHandles
+   && a.xDictHandle==b.xDictHandle && a.haveExtrusion==b.haveExtrusion
+   && a.hasDataStorageRecord==b.hasDataStorageRecord && a.dataStorageHandle==b.dataStorageHandle
+   && a.dataStorageHandleKey==b.dataStorageHandleKey && a.dataStorageData==b.dataStorageData
+   && a.dataStorageSegmentIndex==b.dataStorageSegmentIndex && a.dataStorageSchemaIndex==b.dataStorageSchemaIndex
+   && a.hasDataStoragePayloadMarker==b.hasDataStoragePayloadMarker
+   && a.dataStoragePayloadMarkerOffset==b.dataStoragePayloadMarkerOffset
+   && a.dataStoragePayloadMarkerLength==b.dataStoragePayloadMarkerLength
+   && a.dataStoragePayloadMarkerSection==b.dataStoragePayloadMarkerSection
+   && a.hasDataStorageBinaryData()==b.hasDataStorageBinaryData() && a.dwgReactorCount()==b.dwgReactorCount()
+   && a.dwgXDictionaryFlag()==b.dwgXDictionaryFlag() && a.hasDwgCommonLinkTail()==b.hasDwgCommonLinkTail()
+   && a.dwgLayerHandle()==b.dwgLayerHandle() && a.dwgLayerHandle64()==b.dwgLayerHandle64()
+   && a.dwgLayerHandleRole()==b.dwgLayerHandleRole() && a.dwgLinetypeHandle()==b.dwgLinetypeHandle()
+   && a.hasDwgAcDbColorHandle()==b.hasDwgAcDbColorHandle() && a.dwgAcDbColorHandle()==b.dwgAcDbColorHandle()
+   && a.appData.empty() && b.appData.empty() && a.extData.empty() && b.extData.empty()
+   && a.pendingAppIdResolutions.empty() && b.pendingAppIdResolutions.empty()
+   && a.pendingLayerRefResolutions.empty() && b.pendingLayerRefResolutions.empty()
+   && coord(a.basePoint,b.basePoint) && coord(a.secPoint,b.secPoint) && coord(a.extPoint,b.extPoint)
+   && a.thickness==b.thickness && a.xAxisAngle==b.xAxisAngle;
+ };
+ for(bool binary:{false,true}) {
+  dxfRW writer(output.string().c_str());ColorLineAuthor author(writer,0u);
+  for(auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015}) {
+   author.plain.colorName="Palette$Blue";author.written=false;
+   const DRW_Line before=author.plain;
+   if(!seed() || writer.write(&author,version,binary) || author.written || !preserved()
+      || !same(author.plain,before))return false;
+   author.plain.colorName.clear();author.written=false;
+   if(!writer.write(&author,version,binary) || !author.written || !check(""))return false;
+  }
+  author.plain.colorName="Palette$Blue";author.written=false;
+  if(!writer.write(&author,DRW::AC1018,binary) || !author.written || !check("Palette$Blue"))return false;
+ }
+ return true;
+}
 class RoutedColorLineSubtypeAuthor final : public LC3CompatCheck {
 public:
  RoutedColorLineSubtypeAuthor(dxfRW& writer,bool threeD,int rgb):output(writer),isThreeD(threeD) {
@@ -2905,6 +2962,7 @@ int main(int argc,char** argv){
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
  if (!oldLineTrueColorControls(dimensionFile.string()+"-line-truecolor",false)) { std::cerr << "LINE truecolor controls failed\n"; return 27; }
+ if (!oldLineColorNameControls(dimensionFile.string()+"-line-color-name")) { std::cerr << "LINE color-name controls failed\n"; return 29; }
  if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
  if (!r12TextVisibilityControls(dimensionFile.string()+"-r12-text-visibility",false)) { std::cerr << "R12 TEXT visibility controls failed\n"; return 24; }

@@ -1,0 +1,64 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_CANDIDATE_REVALIDATED_NOT_YET_COMMIT_BOUND",
+  "slices": [
+    "P5-D.1.s01.ac1024-inline-generated",
+    "P5-D.1.s01.remaining.generated-object-tags"
+  ],
+  "sourceAndTestsManifest": {
+    "fileCount": 791,
+    "sha256": "6df5d98ce013c39084758332d801d23ae42c877d5b7124fddec9522a191911cb",
+    "method": "tracked regular files under src, dwg2dxf, tests, cmake plus CMakeLists.txt and libdxfrw_sources.cmake; concatenate sorted path, space, SHA-256, newline"
+  },
+  "candidateSourceSha256": "bacd3ef904f4b2867374c31c68f1dbde471712996e722c2c62568039a75287c4",
+  "priorReceipts": [
+    "docs/research/p5d-ac1024-inline-tablecontent-owner-inventory-2026-12-02.json",
+    "docs/research/p5d-ac1024-standalone-tablecontent-name-tags-2026-12-02.json"
+  ],
+  "researchToolSha256": {
+    "tools/research/inventory_p8d6_helix_line_color_rebind.py": "4af3eb66be0d4ad5758e2c6099a4e75f5c92a3205af99da4857cba7fe8440cd7",
+    "tools/research/inventory_p5d_ac1024_inline_tablecontent_line_color_rebind.py": "4bc21b1d9b20a989c90186bd5fbe68fbb52cc5fe07ee0a9d6ba17f0193b1031b",
+    "tools/research/run_tablecontent_standalone_tags.sh": "c370d1620c3bbd7938d0692ff3456b67eb4724ecc8a15316f29eb9f810c5a699",
+    "tools/research/tablecontent_standalone_tags_probe.cpp": "505212ebf820540cce9c29d8da609baffe72de11e612b5ceaad4dab28cdf62d8",
+    "tools/research/verify_tablecontent_standalone_tags.py": "190b8de081602b5910f6a1c3e4753b74a59ea0c422f4f04c67c0fa1c24078088",
+    "tools/research/pr106_architectural_peer_compare.py": "f5be155104f03479056e65a8ec8d033842dd14aa26cd801ca230facd9980fd38"
+  },
+  "commands": [
+    "python3 tools/research/inventory_p5d_ac1024_inline_tablecontent_line_color_rebind.py --root .",
+    "ctest --test-dir BUILD -R ^libdxfrw_ac1024_table_content_spec_vectors$ --output-on-failure",
+    "tools/research/run_tablecontent_standalone_tags.sh BUILD SCRATCH EZDXF_PYTHON"
+  ],
+  "results": [
+    "PASS separately named source inventory with candidate hash; newline source mutant rejected; original checker unchanged.",
+    "PASS 1/1 generated AC1021/AC1024 specification vectors.",
+    "PASS standalone generated object allocation retry 1/1, Compatible NUL/LF/CR refusal and corrected retries, RequireLossless invalid UTF-8 refusal and corrected retries; Compatible ill-formed UTF-8 acceptance observation retained.",
+    "ezdxf 1.4.5 independently confirms final RequireLossless ASCII/Binary TABLECONTENT group 1/300 names, ordering and Unicode, owner C/root has no targeting entry, no TABLE; tag and emitted-output mutants rejected."
+  ],
+  "evidenceSha256": {
+    "/private/tmp/line-name-p5d-inventory.json": "695f00a318ff39076a93ae998dcc377addd987752e45e88e00b7fafa04a829fd",
+    "/private/tmp/line-name-p5d-source-mutant.log": "b6e3d035ca07e9325fb1292cab67fb6353c267deb5b78a0bac5510744dc1f1c9",
+    "/private/tmp/line-name-p5d-vectors-test.log": "3b2c1b0c6320ab0dab2f5a16434b630452a510adb262c976027a7add2863f663",
+    "/private/tmp/line-name-p5d-tags.log": "545945317b55f9ce0b657d1a1cd7b3080afd2affc86d4c21d9d5af873010628e",
+    "/private/tmp/line-name-p5d-tags/tablecontent-name-ascii.dxf": "b51b5eb6a1370530ae6b40850852111ab9a036a42bcdec3f7b28cd3198357439",
+    "/private/tmp/line-name-p5d-tags/tablecontent-name-binary.dxf": "780259c060a66f21ada54afed3394d0c2ba5ea5cdc07165271d6bf0bade8efff",
+    "/private/tmp/line-name-p5d-tags/tablecontent_standalone_tags_probe": "dddeb50bee87512d7d004f55b69d0906adf5f24f8b7eed6b6b9ec71d6af02246",
+    "/private/tmp/libdxfrw-line-color-name-901-build/libdxfrw.a": "467d3cc2c210e005e56608c86cec5ec443eb3a77847aa8d82e605bd24e269ed5"
+  },
+  "limits": [
+    "Generated standalone/unlinked TABLECONTENT only; no linked TABLE graph, physical source provenance, native CAD, or rendering claim.",
+    "Inventory source-gate comparison is not a runtime TABLE export.",
+    "Final commit must match 791-file manifest and independently hashed research tools."
+  ],
+  "routineDiagnostic": {
+    "test": "libdxfrw_dwg_entity_table_ref_diagnostic",
+    "source": "tests/dwg_entity_table_ref_diagnostic_tests.cpp",
+    "sourceSha256": "75737508024148f01083263768c1d70e4d885cda07946426718aacd287742437",
+    "testBinarySha256": "435012a6cc251dd48f999f2ba93d740aa84d87e3ecfb6c39b1cbb8803dd1f31f",
+    "ctestLogSha256": "ffd790952b7dba470f212236a8689b0c4324ddcdcfdb4e790ab9c8d9cb019b44",
+    "result": "PASS 1/1",
+    "coverage": "Generated ordinary LINE with colorName and no truecolor; AC1009, AC1014 and AC1015 ASCII/Binary refusal, destination sentinel, modeled public geometry/common/style/storage fields and observable handle/proxy state unchanged, and same-writer corrected retry; AC1018 ASCII/Binary preserves name and geometry. AppData, XDATA and pending resolution vectors are empty in this control.",
+    "counterfactual": "Same test object linked against unchanged 50e1 source library exits 29 with LINE color-name controls failed.",
+    "counterfactualLogSha256": "960ec909546ba1f976a15593d69778882e6d375dd8cb5855e34ec30c5b1d7316"
+  }
+}
