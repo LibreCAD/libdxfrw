@@ -111,23 +111,99 @@
         "supersededBy": [],
         "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
       },
-      {
-        "id": "C0.2.remaining-after-dwg-value-callback.s01",
-        "parent": "C0.2.remaining-after-dwg-value-callback",
-        "deliverable": "Inventory installed C++17 signatures and freeze the ABI and consumer requirements",
-        "stage": "inventory",
-        "readiness": "ready",
-        "dependsOn": "The local older installed headers match d2fd96b9, but archive source/shipping provenance is unknown. The selected current shared-library and separate C++14 sidecar comparison is evidence only; inventory every exported type and actual consumer and freeze the full contract before closure.",
-        "acceptance": "Required outcome: Inventory installed C++17 signatures and freeze the ABI and consumer requirements. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [
-          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
-        ],
-        "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "Local installed-header and provider inventory can begin; the older archive has unknown shipping/source provenance, and the existing selected LINE sidecar does not inventory every exported type or consumer ABI. See docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json and docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json."
-      },
+    {
+      "id": "C0.2.remaining-after-dwg-value-callback.s01",
+      "parent": "C0.2.remaining-after-dwg-value-callback",
+      "deliverable": "Inventory installed C++17 signatures and freeze the ABI and consumer requirements",
+      "stage": "inventory",
+      "readiness": "ready",
+      "dependsOn": "The local older installed headers match d2fd96b9, but archive source/shipping provenance is unknown. The selected current shared-library and separate C++14 sidecar comparison is evidence only; inventory every exported type and actual consumer and freeze the full contract before closure.",
+      "acceptance": "Required outcome: Inventory installed C++17 signatures and freeze the ABI and consumer requirements. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+      "status": "retired",
+      "evidence": [
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+      ],
+      "completionCommit": null,
+      "scopePolicy": "Retired before work because it combined current provider, older provider, distinct consumer contracts, and release ABI decisions. Its four scoped descendants preserve all original parent conditions.",
+      "supersededBy": [
+        "C0.2.remaining-after-dwg-value-callback.s01.current-provider-surface",
+        "C0.2.remaining-after-dwg-value-callback.s01.legacy-local-provider",
+        "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract",
+        "C0.2.remaining-after-dwg-value-callback.s01.release-abi-residual"
+      ],
+      "readinessReason": "The combined outcome spans independent source and binary inventories and a release decision; split before claiming any completion."
+    },
+    {
+      "id": "C0.2.remaining-after-dwg-value-callback.s01.current-provider-surface",
+      "parent": "C0.2.remaining-after-dwg-value-callback",
+      "deliverable": "Inventory current installed public C++ surface, build contract and exported symbols for one pinned candidate",
+      "stage": "inventory",
+      "readiness": "ready",
+      "dependsOn": "Use one exact standalone source commit and its matching current installed shared or static provider. Existing receipts pin 13 public headers and a Release shared-library build, but their prior source commit and artifact identity must be rebound to the selected candidate.",
+      "acceptance": "Record the source commit and all installed public-header hashes; compiler, standard, build options and target properties; provider version, architecture, install name/SONAME and artifact hash; and a sorted full exported-symbol list with count and digest. Reproduce the inventory from the pinned build. Separate the current candidate's observable interface from any claim about a shipped release or C++14 compatibility. Link the durable receipt and keep ABI/layout, consumer and whole-library language gates open.",
+      "status": "open",
+      "evidence": [
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+        "docs/research/p5e-ac1021-pool-owner-inventory-2026-12-02.md"
+      ],
+      "completionCommit": null,
+      "scopePolicy": "One current provider build and one source revision only. A different release, compiler ABI or consumer is a separate inventory or remains in the parent residual.",
+      "supersededBy": [],
+      "readinessReason": "The current shared provider and its exact integrated source are locally available for reproducible header/build/symbol inventory; no release provenance claim is needed for this child."
+    },
+    {
+      "id": "C0.2.remaining-after-dwg-value-callback.s01.legacy-local-provider",
+      "parent": "C0.2.remaining-after-dwg-value-callback",
+      "deliverable": "Inventory the older local installed provider and state exactly which provenance facts remain unknown",
+      "stage": "inventory",
+      "readiness": "ready",
+      "dependsOn": "Use the recorded /usr/local pkg-config 1.0.1 provider, its x86_64 archive hash, and the eight installed headers matching d2fd96b9. Treat archive source, release channel and shipping status as unknown unless independently established.",
+      "acceptance": "Record package metadata, archive architecture/hash, every installed public-header hash and exact matching source revision, exported symbols and reproducible local C++14 adapter result. Explicitly distinguish observed local installation from a supported or shipped artifact. Do not infer binary provenance from the pkg-config version or header match. Preserve source and release provenance as an open parent condition where no authoritative artifact is available.",
+      "status": "open",
+      "evidence": [
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+      ],
+      "completionCommit": null,
+      "scopePolicy": "This child inventories the one observed local provider only; any later-found tagged or released ABI artifact is a separately pinned baseline and does not retroactively authenticate this archive.",
+      "supersededBy": [],
+      "readinessReason": "The prior receipt already pins the local archive, header set, architecture and selected adapter experiment; the remaining work is a bounded reproducible inventory, with unknown provenance reported as unknown."
+    },
+    {
+      "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract",
+      "parent": "C0.2.remaining-after-dwg-value-callback",
+      "deliverable": "Inventory actual LibreCAD, LibreCAD_3 and FreeCAD provider configurations and required public API use",
+      "stage": "inventory",
+      "readiness": "ready",
+      "dependsOn": "Pin each available consumer repository revision and the exact build/configuration using standalone or bundled libdxfrw. Trace actual public declarations and model members used, callbacks and overrides, language modes, ownership/lifetime expectations, link mode and DXF/DWG operations.",
+      "acceptance": "For each consumer, record repository commit, provider selection, build-system target/options, compiler standard, exact public types/signatures/callbacks used and corresponding source owners, including subclass or virtual use where present. Reproduce a source/configuration search or build-target inventory from the pinned trees. Keep source compatibility, binary compatibility, runtime workflows and platform support distinct; do not treat a selected LINE test as the complete consumer contract.",
+      "status": "open",
+      "evidence": [
+        "metadata/libdxfrw-target-lock.json",
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json"
+      ],
+      "completionCommit": null,
+      "scopePolicy": "Inventory each consumer/provider configuration as a named profile. Any additional real consumer or materially different system/bundled configuration remains in the residual until separately covered.",
+      "supersededBy": [],
+      "readinessReason": "The consumer repositories and migration lock are available locally; each actual provider path and language mode can be pinned and enumerated without deciding an ABI migration."
+    },
+    {
+      "id": "C0.2.remaining-after-dwg-value-callback.s01.release-abi-residual",
+      "parent": "C0.2.remaining-after-dwg-value-callback",
+      "deliverable": "Establish a supported shipped ABI baseline, complete exposed-type and consumer closure, and record the compatible C++14 strategy decision",
+      "stage": "source-evidence",
+      "readiness": "conditional",
+      "dependsOn": "Requires authoritative release/tag/package provenance for each supported ABI, complete current/legacy exported-type and layout/vtable evidence, all actual consumer contracts, and the release owner decision required before a public ABI change.",
+      "acceptance": "Identify supported shipped artifacts and pin their source/tag, compiler, architecture, package identity, headers, exports, layouts and vtables; retain a runnable old binary adapter where an artifact exists. Reconcile all consumers and exposed types, including std::string_view, std::optional and filesystem-bearing signatures/model members. Record a reviewable decision to preserve the supported ABI, introduce a separately qualified compatible facade/bridge, or use an explicitly authorized ABI-major transition. If authoritative shipped provenance cannot be found, record the exact search and unresolved decision; do not close the parent, claim ABI compatibility, or silently raise the instructed C++14 minimum.",
+      "status": "open",
+      "evidence": [
+        "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+        "docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json"
+      ],
+      "completionCommit": null,
+      "scopePolicy": "This residual owns the release decision and original full inventory gate. It remains open until authoritative provenance/decision and complete scope are resolved; a negative local search alone cannot assert that no artifact was shipped.",
+      "supersededBy": [],
+      "readinessReason": "No authoritative shipped ABI-3 artifact or release owner decision is currently recorded; the local archive is of unknown provenance, and the existing C++14 sidecar covers only one generated LINE operation."
+    },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02",
         "parent": "C0.2.remaining-after-dwg-value-callback",
@@ -9824,6 +9900,29 @@
       "evidence": [
         "docs/research/p0-c04-pre2007-text-shadow-baseline-2026-12-02.json"
       ]
+  },
+  {
+    "kind": "split_active_slice",
+    "plan": "codec",
+    "reason": "Separate the current candidate surface, older local provider, and actual consumer contract inventories from the still-unresolved supported-release ABI decision and complete C++14 contract; this is scope only and awards no completion credit.",
+    "addedIds": [
+      "C0.2.remaining-after-dwg-value-callback.s01.current-provider-surface",
+      "C0.2.remaining-after-dwg-value-callback.s01.legacy-local-provider",
+      "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract",
+      "C0.2.remaining-after-dwg-value-callback.s01.release-abi-residual"
+    ],
+    "retiredIds": [
+      "C0.2.remaining-after-dwg-value-callback.s01"
+    ],
+    "oldActiveTotal": 274,
+    "newActiveTotal": 277,
+    "oldCompletedTotal": 83,
+    "newCompletedTotal": 83,
+    "evidence": [
+      "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+      "docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json",
+      "metadata/libdxfrw-target-lock.json"
+    ]
     }
   ],
   "parentScopes": {
