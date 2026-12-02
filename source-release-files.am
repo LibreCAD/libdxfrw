@@ -1599,6 +1599,7 @@ EXTRA_DIST = \
     tools/research/verify_ac1027_cover_mlinestyle_peer_readback.py \
     tools/research/verify_ac1027_material_graph_minjson.py \
     tools/research/verify_ac1027_mlinestyle_peer_spans.py \
+    tools/research/verify_combined_guards_cad093_binding.py \
     tools/research/verify_cover_dictionary_edges.py \
     tools/research/verify_cover_tablestyle_raw_spans.py \
     tools/research/verify_dwg_eed_layer_writer.py \

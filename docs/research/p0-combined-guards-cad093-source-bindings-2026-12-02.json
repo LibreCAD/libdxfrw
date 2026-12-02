@@ -1,0 +1,106 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "COMMITTED_COMBINED_SOURCE_BINDING_VERIFIED",
+  "commit": "cad0936fe778ee3bd375028238f4c7b405fc5083",
+  "manifests": {
+    "270": {
+      "fileCount": 270,
+      "sha256": "0cde27aa1635da524e589c545233e5335014ee0b6834cbe30c3fda0bcc37ad1a",
+      "retainedManifest": "/private/tmp/combined-270-manifest.txt"
+    },
+    "791": {
+      "fileCount": 791,
+      "sha256": "7503d7dc5a3abf8c2148fcf42fca029f22dbb05df3f93bf800532dadb8d7a94a",
+      "retainedManifest": "/private/tmp/combined-791-manifest.txt"
+    }
+  },
+  "snapshotComparisons": {
+    "frozen-candidate": {
+      "270": {
+        "filesCompared": 270,
+        "missing": [],
+        "extra": [],
+        "different": []
+      },
+      "791": {
+        "filesCompared": 791,
+        "missing": [],
+        "extra": [],
+        "different": []
+      }
+    },
+    "test-revalidation": {
+      "270": {
+        "filesCompared": 270,
+        "missing": [],
+        "extra": [],
+        "different": []
+      },
+      "791": {
+        "filesCompared": 791,
+        "missing": [],
+        "extra": [
+          "tests/__pycache__/run_dwg_helix_block_control.cpython-315.pyc"
+        ],
+        "different": []
+      }
+    },
+    "consumer-codec-build": {
+      "270": {
+        "filesCompared": 270,
+        "missing": [],
+        "extra": [],
+        "different": []
+      },
+      "791": {
+        "filesCompared": 791,
+        "missing": [],
+        "extra": [],
+        "different": []
+      }
+    },
+    "freecad-codec-build": {
+      "270": {
+        "filesCompared": 270,
+        "missing": [],
+        "extra": [],
+        "different": []
+      },
+      "791": {
+        "filesCompared": 791,
+        "missing": [],
+        "extra": [],
+        "different": []
+      }
+    }
+  },
+  "receiptSha256": {
+    "docs/research/p0-c04-r12-text-linetype-scale-refusal-2026-12-02.json": "20f27968be59f9374477359e54e56308edbe16cbddfb8241e5a0eac276f33cf3",
+    "docs/research/p0-nine-slice-combined-rebind-2026-12-02.json": "bf3dacb999f9dc27ecef4d6ccc01cd6ae7e0057b9726ae97278f98bbb2681db4",
+    "docs/research/p0-primitive-line-combined-rebind-2026-12-02.json": "171b213bd55b73261bdebb71c65d9d44c18af4bd0dd4dab73cb1ab1a8c4fc943",
+    "docs/research/p5d-two-slice-combined-rebind-2026-12-02.json": "4d7a576eb79961b5219fb008121148c08a4f1bcf84e36344f765435af78bba83",
+    "docs/research/p8-combined-guards-current-provider-2026-12-02.json": "164a8f9fbb8fba98e957f011dd48082909e270e24de279f910d6d283b532bbf5",
+    "docs/research/p8d5-freecad-architectural-combined-text-primitive-rebind-2026-12-02.json": "fb489646cd0016510e21c1f029fcdc90f9a7688da93769f86875154e7ef030c6"
+  },
+  "checks": {
+    "namedSourceAndTestHashesMatched": 32,
+    "declaredResearchToolHashesMatched": 38,
+    "retainedArtifactHashesMatched": 87,
+    "externalInputHashesMatched": 28,
+    "consumerReceiptEqualsRetainedCopy": true,
+    "committedEllipseVerifierMatchesExecutedCopy": true,
+    "freecadWorkflowEvidence": "MATCH"
+  },
+  "method": "Extract clean git archive at commit; enumerate tracked paths under src, dwg2dxf, tests and cmake plus two root build files; compare sorted path-space-SHA256-newline manifests against retained lists and four complete snapshots; rehash receipt-named artifacts and tools.",
+  "verifier": "tools/research/verify_combined_guards_cad093_binding.py",
+  "verifierSha256": "8d6177a2f4bf16845eedbf0a71bc362c949bebd6ce74eca09f32fd98ee279403",
+  "commands": [
+    "python3 tools/research/verify_combined_guards_cad093_binding.py --repo REPO --output OUTPUT_JSON"
+  ],
+  "limitations": [
+    "All four retained source/test snapshots match all 791 tracked files. The test-revalidation snapshot has one additional untracked generated Python bytecode file; no tracked test-file differences were found.",
+    "Binds existing bounded observations to a committed source tree; it does not rerun tests or broaden their documented scopes.",
+    "Temporary artifacts and local CAD sample inputs are required for reproduction."
+  ]
+}
