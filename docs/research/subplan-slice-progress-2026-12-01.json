@@ -5225,12 +5225,45 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Pin selected geometry producer, entity, edit and source-owner identities. Use the pinned source, owner and controls in parentScopes[P8-D1.input]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Pin selected geometry producer, entity, edit and source-owner identities. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the selected generated axial ELLIPSE elevation/application-XDATA edit input from all remaining geometry and edit profiles; retain every original parent gate.",
+        "supersededBy": [
+          "P8-D1.input.s01.ac1015-ellipse-elevation-xdata",
+          "P8-D1.input.s01.remaining"
+        ],
+        "readinessReason": "Retired into one selected source/owner comparison and residual profiles."
+      },
+      {
+        "parent": "P8-D1.input",
+        "stage": "inventory",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "id": "P8-D1.input.s01.ac1015-ellipse-elevation-xdata",
+        "deliverable": "Pin generated AC1015 ELLIPSE elevation and application-XDATA edit source and owners",
+        "readiness": "ready",
+        "dependsOn": "Pinned LibreCAD 4544d679 test source and matching bundled/current installed shared providers; generated AC1015 ASCII source and independent ezdxf source readback.",
+        "acceptance": "Pin the exact generated AC1015 source bytes, generator/test owner, source hash, modelspace entity and absence of source owner/handle fields; independently read back center Z=7, axial normal, geometry and application XDATA point Z=77. Pin codec and consumer source/build identities, provider binaries, actual shared-library loading, and the relevant import, plane, application-XDATA, clone, move/stretch and export owners. Reproduce under bundled and current installed shared providers the selected source separation and edit checks, including application data mutation to Z=99, distinct private elevation, refusal/destination preservation and corrected retry, and report actual results without inventing a provider discrepancy. Preserve native, other entities, normals, operations, producer provenance and all original parent exit gates.",
+        "scopePolicy": "Only the generated axial AC1015 ELLIPSE source and selected existing LibreCAD edit/XDATA owner checks on the pinned providers; all other input and parent gates remain open.",
+        "readinessReason": "The pinned generated input, independent source decoder and both headless provider test binaries are locally available; bind exact identities before any credit."
+      },
+      {
+        "parent": "P8-D1.input",
+        "stage": "inventory",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "P8-D1.input.s01.remaining",
+        "deliverable": "Pin remaining geometry producer, entity, edit and source-owner identities",
+        "readiness": "conditional",
+        "dependsOn": "Select and pin a distinct source/entity/sidecar/edit and both applicable provider controls.",
+        "acceptance": "Required outcome: Pin selected geometry producer, entity, edit and source-owner identities. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "scopePolicy": "Preserve all other entities, edit operations, source families, non-axial and native cases, provider differences and the full original parent gate.",
+        "readinessReason": "Remaining source and operation profiles require their own bounded producer and owner controls."
       },
       {
         "id": "P8-D1.input.s02",
@@ -8641,6 +8674,23 @@
       "newActiveTotal": 257,
       "oldCompletedTotal": 62,
       "newCompletedTotal": 62,
+      "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "Separate one generated axial AC1015 ELLIPSE elevation/application-XDATA source and edit inventory from remaining geometry profiles; no completion credit.",
+      "retiredIds": [
+        "P8-D1.input.s01"
+      ],
+      "replacementIds": [
+        "P8-D1.input.s01.ac1015-ellipse-elevation-xdata",
+        "P8-D1.input.s01.remaining"
+      ],
+      "oldActiveTotal": 100,
+      "newActiveTotal": 101,
+      "oldCompletedTotal": 7,
+      "newCompletedTotal": 7,
       "evidence": []
     }
   ],

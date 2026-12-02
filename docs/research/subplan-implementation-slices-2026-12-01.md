@@ -4,7 +4,7 @@ Baseline: `6180c81798f91bea696a896dff8ca315ef9ebb14`. All listed slices start op
 
 The ISO XDATA physical-source observation leaves producer-specific semantics and strict output open. [Evidence](p0-c3-iso-xdata-physical-source-2026-12-02.md).
 
-Working ledger based on parent `85e23d263`: codec **63/257 (24.5%)** with 15 ready and 179 conditional; consumer **7/100 (7.0%)** with 6 ready and 87 conditional; refactoring **7/38 (18.4%)** with 0 ready and 31 conditional. Ten source-bound slices have been rebound to the integrated annotation source using the named controls; prior receipts remain historical. The independent AC1032 UNDERLAY/IMAGE readback remains a historical experiment, not current-output evidence. The shared 10-commit sample `7b202b980` through parent `85e23d263` contains 2 source-touching commits across 69 minutes 31 seconds; it is not a forecast.
+Working ledger based on parent `feb1744b9`: codec **63/257 (24.5%)** with 15 ready and 179 conditional; consumer **7/101 (6.9%)** with 6 ready and 88 conditional; refactoring **7/38 (18.4%)** with 0 ready and 31 conditional. Ten source-bound slices have been rebound to the integrated annotation source using the named controls; prior receipts remain historical. The independent AC1032 UNDERLAY/IMAGE readback remains a historical experiment, not current-output evidence. The shared 10-commit sample `b8a689adf` through parent `feb1744b9` contains 2 source-touching commits across 59 minutes 24 seconds; it is not a forecast.
 
 Select an exact producer/version/operation/consumer profile before implementation. For a slice that still spans multiple profiles or file families, split that active slice into scoped children plus a residual before work, record the denominator change; do not recursively split an atomic child, and keep the original parent gate open. Complete the named outcome with its targeted controls and durable evidence; independent/native leaves require their own witnesses. Do not count an administrative commit as implementation. After each commit report all three percentages, readiness, closed IDs and shared speed, including zero changes.
 
@@ -317,7 +317,7 @@ Historical and selected evidence:
 
 ## Consumers, 3D and qualification
 
-**7 / 100 (7.0%)** at the detailed baseline.
+**7 / 101 (6.9%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -361,7 +361,9 @@ Historical and selected evidence:
 | `P7-F.s02` | Compare topology, units, transforms and tolerances with unsupported-placement refusal | test | open | conditional | For this exact outcome: Compare topology, units, transforms and tolerances with unsupported-placement refusal. Use the pinned source, owner and controls in parentScopes[P7-F]; record a specific missing input or witness as a blocker. |
 | `P7-H.s01` | Pin the native CAD, modules, converter and selected source profile | inventory | open | ready | For this exact outcome: Pin the native CAD, modules, converter and selected source profile. Use the pinned source, owner and controls in parentScopes[P7-H]; record a specific missing input or witness as a blocker. |
 | `P7-H.s02` | Verify native open, insert, save and reopen while distinguishing transport from reconstructed geometry | native | open | conditional | For this exact outcome: Verify native open, insert, save and reopen while distinguishing transport from reconstructed geometry. Use the pinned source, owner and controls in parentScopes[P7-H]; record a specific missing input or witness as a blocker. |
-| `P8-D1.input.s01` | Pin selected geometry producer, entity, edit and source-owner identities | inventory | open | ready | For this exact outcome: Pin selected geometry producer, entity, edit and source-owner identities. Use the pinned source, owner and controls in parentScopes[P8-D1.input]; record a specific missing input or witness as a blocker. |
+| `P8-D1.input.s01` | Pin selected geometry producer, entity, edit and source-owner identities | inventory | retired | — | Split selected generated ELLIPSE input and residual profiles. |
+| `P8-D1.input.s01.ac1015-ellipse-elevation-xdata` | Pin generated AC1015 ELLIPSE elevation and application-XDATA edit source and owners | inventory | open | ready | Pinned generated input, exact source/owner comparison and bundled/current installed provider checks. |
+| `P8-D1.input.s01.remaining` | Pin remaining geometry producer, entity, edit and source-owner identities | inventory | open | conditional | Select a distinct source/entity/sidecar/edit and provider controls. |
 | `P8-D1.input.s02` | Reproduce the relevant callback and owner behavior with bundled and installed providers | source-evidence | open | conditional | For this exact outcome: Reproduce the relevant callback and owner behavior with bundled and installed providers. Use the pinned source, owner and controls in parentScopes[P8-D1.input]; record a specific missing input or witness as a blocker. |
 | `P8-D1.implement.s01` | Bind selected geometry normal, elevation, sidecar and owner through editing | implementation | open | conditional | P8-D1.input source, owner and provider evidence for the same profile. |
 | `P8-D1.implement.s02` | Preserve legacy callbacks and conservative loss behavior where source ownership remains unproven | implementation | open | conditional | P8-D1.input source, owner and provider evidence for the same profile. |
