@@ -2070,7 +2070,7 @@ bool r14PolylineWeightControls(const std::filesystem::path& directory,bool keep)
    author.written=false;
    if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(DRW_LW_Conv::lineWidth2dxfInt(sentinel)))return false;
   }
-  R12CircleAuthor circle(writer);circle.circle.lWeight=DRW_LW_Conv::width09;
+  R12CircleAuthor circle(writer);circle.circle.lWeight=DRW_LW_Conv::widthByLayer;
   if(!writer.write(&circle,DRW::AC1014,binary) || !circle.written)return false;
  }
  for(int weight:{0,35,211}) {
@@ -3050,9 +3050,9 @@ public:
  void addCircle(const DRW_Circle& p) override {capture(p,1u);geometry=geometry && p.radious==4.;}
  void addArc(const DRW_Arc& p) override {capture(p,2u);geometry=geometry && p.radious==4.
   && std::fabs(p.staangle-0.25)<1e-10 && std::fabs(p.endangle-1.25)<1e-10;}
- void capture(const DRW_Point& p,unsigned k){++count;kind=k;alpha=p.transparency;
+ void capture(const DRW_Point& p,unsigned k){++count;kind=k;alpha=p.transparency;weight=DRW_LW_Conv::lineWidth2dxfInt(p.lWeight);
   geometry=p.color==3 && p.basePoint.x==1. && p.basePoint.y==2. && p.basePoint.z==3.;}
- unsigned count=0,kind=3;int alpha=-2;bool geometry=false;
+ unsigned count=0,kind=3;int alpha=-2,weight=-4;bool geometry=false;
 };
 bool oldPrimitiveAlphaControls(const std::filesystem::path& directory) {
  std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
@@ -3104,6 +3104,62 @@ bool oldPrimitiveAlphaControls(const std::filesystem::path& directory) {
   }
   p.transparency=0;author.written=false;
   if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(kind,0))return false;
+ }
+ return true;
+}
+
+bool oldPrimitiveLineweightControls(const std::filesystem::path& directory) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;~Cleanup(){std::error_code e;std::filesystem::remove_all(root,e);}} cleanup{directory};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](unsigned kind,int weight) {dxfRW reader(output.string().c_str());PrimitiveAlphaReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.kind==kind && sink.geometry && sink.weight==weight;};
+ for(bool binary:{false,true}) for(unsigned kind=0;kind<3u;++kind) {
+  dxfRW writer(output.string().c_str());PrimitiveAlphaAuthor author(writer,kind);auto& p=author.selected();
+  for(int index=0;index<=23;++index) {
+   const auto weight=static_cast<DRW_LW_Conv::lineWidth>(index);const int dxfWeight=DRW_LW_Conv::lineWidth2dxfInt(weight);
+   for(auto version:{DRW::AC1009,DRW::AC1014}) {
+    p.lWeight=weight;author.written=false;const auto type=p.eType;const auto handle=p.handle;
+    if(!seed() || writer.write(&author,version,binary) || author.written || !preserved()
+       || p.eType!=type || p.handle!=handle || p.lWeight!=weight || p.color!=3
+       || p.basePoint.x!=1. || p.basePoint.y!=2. || p.basePoint.z!=3.
+       || author.line.secPoint.x!=4. || author.line.secPoint.y!=5. || author.line.secPoint.z!=6.
+       || author.circle.radious!=4. || author.arc.radious!=4. || author.arc.staangle!=0.25 || author.arc.endangle!=1.25)return false;
+    p.lWeight=DRW_LW_Conv::widthByLayer;author.written=false;
+    if(!writer.write(&author,version,binary) || !author.written || !check(kind,-1))return false;
+   }
+   p.lWeight=weight;author.written=false;
+   if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(kind,dxfWeight))return false;
+  }
+  for(auto weight:{DRW_LW_Conv::widthByLayer,DRW_LW_Conv::widthByBlock,DRW_LW_Conv::widthDefault}) {
+   p.lWeight=weight;author.written=false;
+   if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(kind,-1))return false;
+  }
+  const std::string label=kind==0u?"LINE":kind==1u?"CIRCLE":"ARC";
+  p.lWeight=DRW_LW_Conv::width09;p.transparency=0x03000080;p.colorName="Palette$Blue";p.color24=0;author.written=false;
+  const std::string truecolorReason=kind==1u?"DXF before R2004 cannot represent truecolor":"truecolor is not preserved by this DXF writer";
+  if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+     || writer.leftOut().count(label+" ("+truecolorReason+")")!=1u)return false;
+  p.color24=-1;author.written=false;
+  if(writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+     || writer.leftOut().count(label+" (color name is not preserved by this DXF writer)")!=1u)return false;
+  p.colorName.clear();author.written=false;
+  if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+     || writer.leftOut().count(label+" (explicit transparency is not retained for this DXF target)")!=1u)return false;
+  p.transparency=0;author.written=false;
+  if(writer.write(&author,DRW::AC1014,binary) || author.written || !preserved()
+     || writer.leftOut().count(label+" (lineweight is not preserved by this DXF writer)")!=1u)return false;
+  if(kind!=2u) {
+   p.ltypeScale=2.5;author.written=false;
+   const std::string scaleReason=kind==0u?"R12 cannot represent nondefault linetype scale or visibility":"linetype scale or visibility is not preserved by this DXF writer";
+   if(writer.write(&author,DRW::AC1009,binary) || author.written || !preserved()
+      || writer.leftOut().count(label+" ("+scaleReason+")")!=1u)return false;
+   p.ltypeScale=1.;
+  }
+  p.lWeight=DRW_LW_Conv::widthByLayer;author.written=false;
+  if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(kind,-1))return false;
  }
  return true;
 }
@@ -3225,6 +3281,7 @@ int main(int argc,char** argv){
  if (!oldLineColorNameControls(dimensionFile.string()+"-line-color-name")) { std::cerr << "LINE color-name controls failed\n"; return 29; }
  if (!oldPrimitiveColorNameControls(dimensionFile.string()+"-primitive-color-name")) { std::cerr << "POINT/CIRCLE/ARC color-name controls failed\n"; return 30; }
  if (!oldPrimitiveAlphaControls(dimensionFile.string()+"-primitive-alpha")) { std::cerr << "LINE/CIRCLE/ARC alpha controls failed\n"; return 31; }
+ if (!oldPrimitiveLineweightControls(dimensionFile.string()+"-primitive-lineweight")) { std::cerr << "LINE/CIRCLE/ARC lineweight controls failed\n"; return 32; }
  if (!r12InsertLossControls(dimensionFile.string()+"-r12-insert",false)) { std::cerr << "R12 INSERT loss controls failed\n"; return 26; }
  if (!oldPointTrueColorControls(dimensionFile.string()+"-point-truecolor",false)) { std::cerr << "POINT truecolor controls failed\n"; return 25; }
  if (!r12TextLinetypeScaleControls(dimensionFile.string()+"-r12-text-scale",false)) { std::cerr << "R12 TEXT linetype-scale controls failed\n"; return 29; }

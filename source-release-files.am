@@ -1486,14 +1486,19 @@ EXTRA_DIST = \
     tools/research/inventory_p5d_ac1024_inline_tablecontent_alpha_rebind.py \
     tools/research/inventory_p5d_ac1024_inline_tablecontent_combined_rebind.py \
     tools/research/inventory_p5d_ac1024_inline_tablecontent_line_color_rebind.py \
+    tools/research/inventory_p5d_ac1024_inline_tablecontent_lineweight_rebind.py \
     tools/research/inventory_p8d6_helix_alpha_rebind.py \
     tools/research/inventory_p8d6_helix_combined_rebind.py \
     tools/research/inventory_p8d6_helix_line_color_rebind.py \
+    tools/research/inventory_p8d6_helix_lineweight_rebind.py \
     tools/research/inventory_p8d6_helix_owners.py \
     tools/research/inventory_p8d6_helix_table_appdata_rebind.py \
     tools/research/lc3_spline_builder_removal_asan.cpp \
     tools/research/legacy_dwg_dictionary_wire.py \
     tools/research/legacy_layout_projection_probe.cpp \
+    tools/research/legacy_primitive_lineweight_policy_differential.cpp \
+    tools/research/legacy_primitive_lineweight_refusal_probe.cpp \
+    tools/research/legacy_primitive_lineweight_subtype_differential.cpp \
     tools/research/librecad3-point-layer-merge-2026-11-27.patch \
     tools/research/make_legacy_layout_projection_diagnostic.py \
     tools/research/mutate_ac1024_header_suffix_traced.py \
@@ -1615,6 +1620,7 @@ EXTRA_DIST = \
     tools/research/verify_dwg_eed_layer_writer.py \
     tools/research/verify_ellipse_alpha.py \
     tools/research/verify_ellipse_combined.py \
+    tools/research/verify_ellipse_lineweight.py \
     tools/research/verify_freecad_nested_3dface_oracle.py \
     tools/research/verify_iso_graph_source.py \
     tools/research/verify_iso_graph_source_mutations.py \
@@ -1622,6 +1628,7 @@ EXTRA_DIST = \
     tools/research/verify_iso_named_line_source.py \
     tools/research/verify_iso_xdata_source.py \
     tools/research/verify_legacy_dictionary_layer_output.py \
+    tools/research/verify_legacy_primitive_lineweight_refusal.py \
     tools/research/verify_legacy_table_grid_wire.py \
     tools/research/verify_librecad_ellipse_input.py \
     tools/research/verify_librecad_ellipse_input_fresh.py \
@@ -1636,6 +1643,7 @@ EXTRA_DIST = \
     tools/research/verify_pre2004_primitive_alpha_refusal.py \
     tools/research/verify_pre2004_primitive_color_name_refusal.py \
     tools/research/verify_r12_text_ltype_scale_controls.py \
+    tools/research/verify_r14_lwpolyline_lineweight_rebind.py \
     tools/research/verify_r14_render_frames_source.py \
     tools/research/verify_r33_ac1032_peer_outputs.py \
     tools/research/verify_table_appdata_hex.py \

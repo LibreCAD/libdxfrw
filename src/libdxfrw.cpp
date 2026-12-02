@@ -12001,6 +12001,9 @@ bool dxfRW::writeLine(DRW_Line *ent) {
         && DRW_Transparency::toDxfGroup440(ent->transparency, lineTransparency)
         && (lineTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
         return rejectDxfWriteWithReason("LINE", "explicit transparency is not retained for this DXF target");
+    if ((version == DRW::AC1009 || version == DRW::AC1014)
+        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
+        return rejectDxfWriteWithReason("LINE", "lineweight is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))
@@ -12149,6 +12152,9 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
         && DRW_Transparency::toDxfGroup440(ent->transparency, circleTransparency)
         && (circleTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
         return rejectDxfWriteWithReason("CIRCLE", "explicit transparency is not retained for this DXF target");
+    if ((version == DRW::AC1009 || version == DRW::AC1014)
+        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
+        return rejectDxfWriteWithReason("CIRCLE", "lineweight is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))
@@ -12193,6 +12199,9 @@ bool dxfRW::writeArc(DRW_Arc *ent) {
         && DRW_Transparency::toDxfGroup440(ent->transparency, arcTransparency)
         && (arcTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
         return rejectDxfWriteWithReason("ARC", "explicit transparency is not retained for this DXF target");
+    if ((version == DRW::AC1009 || version == DRW::AC1014)
+        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
+        return rejectDxfWriteWithReason("ARC", "lineweight is not preserved by this DXF writer");
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))
