@@ -7548,13 +7548,15 @@ void resolveBigEndianEedLayers(Values& values, const Layers& layers) {
 void dwgReader::diagnoseMInsertBlockReference(
     const dwgHandle& reference, const objHandle& object,
     DwgIntegrityAddressSpace space) noexcept {
-  // AC1024 producer MINSERT one-byte absolute reference, ODA 5.4.1
-  // sections 2.13 and 20.4.10. Relative, null, wider and other-version
-  // profiles remain unchanged. This does not suppress the parsed record or
-  // infer a complete source graph.
+  // AC1024 producer MINSERT one-byte absolute reference and selected
+  // two-byte role-4 reference, ODA 5.4.1 sections 2.13 and 20.4.10.
+  // Relative, null, other wider and other-version profiles remain unchanged.
+  // This does not suppress the parsed record or infer a complete source graph.
   if (version != DRW::AC1024) return;
-  if (reference.size != 1u || reference.ref == 0u
-      || reference.ref64 != reference.ref) return;
+  if (reference.ref == 0u || reference.ref64 != reference.ref
+      || (reference.size != 1u && !(reference.size == 2u
+          && reference.ref > 0xffu && reference.ref <= 0xffffu
+          && reference.rawCode == DRW::DwgSoftPointer))) return;
   if (reference.rawCode == DRW::DwgHardPointer) {
     const auto block = blockRecordmap.find(reference.ref);
     if (block == blockRecordmap.end() || !block->second ||

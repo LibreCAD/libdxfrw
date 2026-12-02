@@ -1,0 +1,77 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c03-ac1024-minsert-two-byte-role-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PASS_SCOPED_TWO_BYTE_ROLE_DIAGNOSTIC",
+  "sourceCommit": null,
+  "baseCommit": "796bfc8e767571625aa51773a2dbeb1b418d9f33",
+  "supportClaimEffect": "none",
+  "scope": "For AC1024 MINSERT only, diagnose a selected nonzero two-byte absolute role-4 block reference while preserving the typed callback. No two-byte role-5 target validation, other sizes/roles, relative or null references, ownership/graph closure, native rendering or broad output qualification.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "2.13",
+      "20.2",
+      "20.4.10"
+    ],
+    "finding": "The selected MINSERT block header uses a hard pointer; code 4 is an absolute soft pointer. Restrict the new diagnostic to a two-byte nonzero canonical absolute value 0x100–0xffff."
+  },
+  "producer": {
+    "description": "Locally authored ezdxf 1.4.5 AC1024 DXF and ODA File Converter 27.1.0.0 DWG; external artifact not redistributed. ODA fresh conversions need not have stable byte identity.",
+    "dxfPath": "/private/tmp/minsert-wide-study/in/wide.dxf",
+    "dxfSha256": "5af1ab2e936e1bb4b30e13e49b0e44ccba293c71b54dd9628cc5b0ce02284d35",
+    "dwgPath": "/private/tmp/minsert-wide-study/out/wide.dwg",
+    "dwgSha256": "cbb6f679456812d99a2a8690d33a8659693dd65128855e9413b6092a1f5d0511",
+    "odaSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "sourceReproduction": "import ezdxf\np='/private/tmp/minsert-wide-study/in/wide.dxf'\ndoc=ezdxf.new('R2010')\nm=doc.modelspace()\nfor _ in range(300):\n    m.add_line((0,0),(1,0))\nfor ent in list(m):\n    m.delete_entity(ent)\nb=doc.blocks.new('M_ARRAY')\nb.add_line((0,0),(5,0))\nm.add_blockref('M_ARRAY',(1,2),dxfattribs={'row_count':3,'column_count':4,'row_spacing':2.0,'column_spacing':3.0})\nm.add_line((0,0),(2,0))\naudit=doc.audit()\nassert not audit.errors and not audit.fixes\ndoc.saveas(p)\n",
+    "sourceReproductionNote": "Equivalent ezdxf authoring steps were used for the pinned artifact; the exact script text here was normalized after generation. Artifact hashes bind the observed files, not fresh ODA regeneration.",
+    "commands": [
+      "mkdir -p /private/tmp/minsert-wide-study/in /private/tmp/minsert-wide-study/out",
+      "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python /private/tmp/minsert-wide-study/author.py",
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter /private/tmp/minsert-wide-study/in /private/tmp/minsert-wide-study/out ACAD2010 DWG 0 1 '*.dxf'",
+      "/opt/homebrew/bin/dwgread -v5 -O JSON -o /private/tmp/minsert-wide-study/oda-v5.json /private/tmp/minsert-wide-study/out/wide.dwg > /private/tmp/minsert-wide-study/oda-v5.log 2>&1"
+    ],
+    "independentObservation": "GNU LibreDWG 0.14 observes MINSERT 0x15f with role-5 size-2 block_header 0x15b, M_ARRAY, model-space, 3 rows and 4 columns; BLOCK_HEADER 0x15b belongs to BLOCK_CONTROL 0x9. Frame offset 3082, size 44, frame CRC 0x023e; decoder logs calculated CRC equal to stored CRC. This is independent of the libdxfrw callback, not an independent physical bit walker.",
+    "decodedBufferControl": "The optional test changes the selected source frame role in the reader decoded OBJECTS buffer and reseals that frame CRC; the supplied ODA file is never modified. In both extrusion modes, valid/mutant/valid same-reader observations preserve one typed MINSERT and following LINE; only the mutant produces MInsertBlockRecordHandleRole. The ODA source itself refuses conversion on an unrelated unclassified HEADER suffix, so no producer-source output success is claimed."
+  },
+  "generatedControl": {
+    "description": "Registered default CTest generates an AC1024 drawing using dwgRW and reserveHandle 0x30–0xff; block 0x100 and MINSERT 0x104 have a two-byte absolute reference. It changes the generated whole-file role byte 0x52 to 0x42 and reseals the OBJECTS frame CRC and uncompressed page/header checksums, verifying baseline checksums before mutation. It checks same-reader callbacks, and same-adapter strict/partial ASCII/Binary negative destination preservation and corrected-source conversion/reimport. The test fixes exact generated source offsets; fixture shape drift fails rather than silently weakening the assertion.",
+    "independentPair": "A separately generated scratch pair without the test following LINE was decoded independently by GNU LibreDWG: original H 5.2.100 frame CRC 0xdc75; mutant H 4.2.100 frame CRC 0x1974. Both CRCs were independently reported as valid. Scratch source SHA-256 a0ab4e2ea8bb3e0505383c05184fbea1689b1a08bad9065d080c2c2bd103fe72; role mutant SHA-256 2879384afe990605ee07e56e44417225031e01b34f2a6dacaffd5537fa8b4233. Independent dwg-verifier reports eight pre-existing page-size interpretation findings on the unmodified generated file; this checker cannot qualify that generated pair.",
+    "scratchGeneratorSource": "#include \"lc3_compat_check.cpp\"\n#include \"libdwgr.h\"\n#include <iostream>\nstruct Source: LC3CompatCheck {\n dwgRW& w; unsigned block=0; bool wrote=false;\n explicit Source(dwgRW& x):w(x) {}\n void writeBlocks()override{ block=w.defineBlock(\"COUNT_BLOCK\",DRW_Coord(),0); std::cout<<\"block=\"<<block<<\"\\n\";if(!block||!w.beginBlockContent(block))return;DRW_Line line;line.secPoint={1,0,0};if(!w.writeLine(&line)||!w.endBlockContent())block=0;}\n void writeEntities()override { DRW_Insert i;i.name=\"COUNT_BLOCK\";i.blockRecH.ref=block;i.colcount=4;i.rowcount=3;i.colspace=3;i.rowspace=2;wrote=w.writeInsert(&i);}\n bool finalizeDwgWrite()override{return wrote;} bool finalizeDwgWriteStructure()override{return true;}\n};\nint main(int c,char**v){if(c!=2)return 2;dwgRW w(v[1]);for(unsigned i=0x30;i<=0xff;++i)if(!w.reserveHandle(i))return 3;Source a(w);bool ok=w.write(&a,DRW::AC1024,true);std::cout<<\"write=\"<<ok<<\" added=\"<<a.wrote<<\"\\n\";return ok&&a.wrote?0:1;}\n",
+    "scratchMutantSource": "from pathlib import Path\nimport importlib.util,struct\np=Path('/private/tmp/libdxfrw-pr106-candidate.8wkjTp/git/tools/research/mutate_ac1024_header_suffix_traced.py');spec=importlib.util.spec_from_file_location('m',p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)\nr,s=m.load_verifier(Path('/private/tmp/dwg-verifier-pinned-5a7dc5c6')); probe=m.load_header_probe();src=Path('/private/tmp/minsert-wide-study/generated.dwg').read_bytes();at=576;data_at=at+32;page_size=29696;body=data_at+1005;crc_at=data_at+1048\nassert probe.crc16(src[body:crc_at])==int.from_bytes(src[crc_at:crc_at+2],'little')==0xdc75\nassert src[data_at+1045:data_at+1048]==bytes.fromhex('520100')\nfor name,pos,value in [('role',1045,0x42),('target',1047,0x01)]:\n out=bytearray(src);out[data_at+pos]=value;struct.pack_into('<H',out,crc_at,probe.crc16(out[body:crc_at]));mask=0x4164536b^at;hdr=bytearray().join(struct.pack('<I',struct.unpack_from('<I',out,at+i)[0]^mask) for i in range(0,32,4)); pagecrc=r.page_checksum(out[data_at:data_at+page_size]);struct.pack_into('<II',hdr,24,0,pagecrc);struct.pack_into('<I',hdr,24,r.page_checksum(hdr,pagecrc));\n for i in range(0,32,4):struct.pack_into('<I',out,at+i,struct.unpack_from('<I',hdr,i)[0]^mask)\n path=Path('/private/tmp/minsert-wide-study/generated-'+name+'.dwg');path.write_bytes(out);print(name,m.sha(out))\n",
+    "scratchControlsNote": "These scratch sources reproduce the separately generated pair given the pinned repository and verifier checkout; the registered CTest is the durable implementation regression. The target mutant 5.2.100→5.2.101 was already refused later during DXF serialization and is not claimed as a new diagnostic.",
+    "independentReadback": "Rebuilt CLI: mutated role fails without overwriting SENTINEL and corrected source converts under strict/partial and ASCII/Binary. ezdxf 1.4.5 independently reopens each corrected output, finds one COUNT_BLOCK INSERT with 3 rows, 4 columns, row spacing 2, column spacing 3, and audit errors/fixes 0/0.",
+    "exactTransactionPair": {
+      "command": "/private/tmp/libdxfrw-minsert-wide-796-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-wide-minsert /private/tmp/minsert-wide-study/exact-transaction",
+      "semantics": "The selector saves the actual original and role-4 whole-file inputs immediately before it exercises same-reader and same-adapter refusal/corrected retries. It passed. GNU LibreDWG 0.14 independently inspects these exact saved inputs.",
+      "originalSha256": "6a260a9e4646e59379219cf2d0a0ed869b4b4e42f85b35db56635b88a3c3be65",
+      "mutantSha256": "afd2624c039be2c6fce0b87336baf15f5eb688e29675c53b4102e417a7529d76",
+      "originalReference": "5.2.100, frame CRC stored and calculated DC75",
+      "mutantReference": "4.2.100, frame CRC stored and calculated 1974",
+      "independentReadback": "Rebuilt CLI converted that exact original to ASCII and Binary DXF. ezdxf 1.4.5 found one COUNT_BLOCK INSERT with 3 rows, 4 columns, row spacing 2, column spacing 3 and zero audit errors/fixes. ASCII SHA-256 334b6a3c5931b7107c3640448d43ed61e493cb68c4002c0ddb54038e9392992f; Binary SHA-256 ac44b8b154a318ca75383f9ff7053d5a79b66136c32bb9e83193fed080b55e09. These are independent CLI conversions; same-adapter retry is asserted in the selector."
+    }
+  },
+  "validation": {
+    "platform": "macOS arm64 AppleClang 21, Ninja",
+    "normalConfiguration": "Release -O0 -DNDEBUG, LIBDXFRW_DEDUP_TEST_ADAPTER=ON, policy minimum 3.5",
+    "normalCombined": "3/3: existing one-byte ODA MINSERT callbacks 0.47s, independent LibreDWG 0.08s, expanded entity reference diagnostic 1.82s, total 2.39s.",
+    "normalSelector": "ctest --test-dir /private/tmp/libdxfrw-minsert-wide-796-build -R '^(libdxfrw_dwg_ac1024_minsert_producer_callbacks|libdxfrw_dwg_ac1024_minsert_libredwg|libdxfrw_dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+    "sanitizerConfiguration": "Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer, matching linker flags, LIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "sanitizer": "Expanded entity reference diagnostic CTest passed 1/1 in 6.57s (30s timeout); optional ODA decoded-buffer control passed. External LibreDWG and ezdxf are not instrumented.",
+    "optionalProducerCommand": "/private/tmp/libdxfrw-minsert-wide-796-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --oda-wide-minsert /private/tmp/minsert-wide-study/out/wide.dwg",
+    "inventory": "Default CTest inventory remains 1434 before enabling the existing optional one-byte MINSERT lane. No new source files or CTest registrations."
+  },
+  "sourceHashes": {
+    "src/intern/dwgreader.cpp": "f5d8738ec06ed156ef53f34521f9fb003118e7729c4e9fb5e56fe96879b2c939",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "45ece484fca89d23ddabd48830ea7c703ca6d5002776ece73e610e3e011b471d"
+  },
+  "limits": [
+    "Consumers can ignore diagnostics; no new DRW_Interface vtable member.",
+    "MINSERT callback and read success are retained; strict and bounded partial dwg2dxf use existing diagnostic refusal.",
+    "Original ODA source HEADER suffix remains unclassified and output-ineligible.",
+    "No two-byte role-5 wrong-kind/missing-target diagnosis, relative/wide other forms, complete graph, native edit or rendering claim."
+  ],
+  "planChild": "C0.3.ac1024-two-byte-block-role-diagnostic",
+  "integratedValidation": "On candidate 9163bbe70 with reviewed source: 13/13 combined normal reader and diagnostic controls passed (15.38 s), corrected final producer and diagnostic tests passed 3/3 (2.83 s), ODA valid/mutant/valid selector passed, optional ODA MLINE passed (6.69 s). LibreDWG independently decoded the integrated exact generated pair as block references [5,2,256,256] and [4,2,256,256]; independent staged LINE ASCII/Binary readback passed for one and 17 LINEs with no audit errors or fixes."
+}

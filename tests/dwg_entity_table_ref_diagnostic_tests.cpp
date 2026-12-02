@@ -31,6 +31,27 @@ void operator delete(void* p,std::size_t) noexcept {std::free(p);}
 // OBJECTS allocation and do not alter the supplied DWG on disk.
 class DwgReadObservationTestAccess {
 public:
+ static bool prepareWideMInsert(dwgRW& facade,bool mutate) {
+  auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());if(!r || !r->objData)return false;
+  const auto source=r->ObjectMap.find(0x15fu);const auto section=r->sections.find(secEnum::OBJECTS);
+  if(source==r->ObjectMap.end() || section==r->sections.end() || section->second.size>r->uncompSize)return false;
+  dwgBuffer input(r->objData.get(),section->second.size,&r->decoder);DwgObjectFrame frame;
+  if(!frame.readAt(input,DRW::AC1024,source->second.loc) || frame.body().size()!=44u || frame.objectDataBitSize()!=307u)return false;
+  const auto crcAt=input.getPosition()-2u,bodyAt=crcAt-frame.body().size();
+  dwgBuffer handles(frame.body().data(),frame.body().size(),&r->decoder);
+  if(!handles.setPosition(307u/8u))return false;handles.setBitPos(307u%8u);
+  const auto layer=handles.getHandle(),target=handles.getHandle();
+  if(!handles.isGood() || layer.rawCode!=5u || layer.ref64!=0x27u
+      || target.rawCode!=5u || target.size!=2u || target.ref64!=0x15bu)return false;
+  if(mutate) {
+   constexpr std::size_t bit=307u+16u+3u;
+   r->objData[bodyAt+bit/8u]^=static_cast<std::uint8_t>(0x80u>>(bit%8u));
+   const auto crc=input.crc8(0xc0c1u,static_cast<std::int32_t>(source->second.loc),static_cast<std::int32_t>(crcAt));
+   r->objData[crcAt]=static_cast<std::uint8_t>(crc);r->objData[crcAt+1u]=static_cast<std::uint8_t>(crc>>8u);
+   DwgObjectFrame verified;if(!verified.readAt(input,DRW::AC1024,source->second.loc))return false;
+  }
+  return true;
+ }
  static bool prepare(dwgRW& facade,bool mutate,bool fillDiagnostics) {
   auto* r=dynamic_cast<dwgReader18*>(facade.reader.get());
   if(!r || !r->objData)return false;
@@ -111,7 +132,13 @@ static bool minsertBlockDiagnostics() {
  r.m_integrityDiagnostics.clear();h.rawCode=DRW::DwgHardPointer;h.ref=h.ref64=0x7eu;inspect();
  if(!checkRow(r,DwgIntegrityCheckKind::MInsertBlockRecordReference,0x7eu,DRW::AC1024))return false;
  r.m_integrityDiagnostics.clear();
+ h.size=2u; h.ref=h.ref64=0x100u; h.rawCode=DRW::DwgSoftPointer; inspect();
+ if(!checkRole(r,DwgIntegrityCheckKind::MInsertBlockRecordHandleRole,4u,DRW::AC1024))return false;
+ r.m_integrityDiagnostics.clear();
  // Deliberately unqualified tokens do not gain new reporting in this slice.
+ h.rawCode=DRW::DwgSoftPointer;h.size=2u;h.ref=h.ref64=0x7eu;inspect();
+ h.size=3u;h.ref=h.ref64=0x100u;inspect();
+ h.rawCode=DRW::DwgHardPointer;
  h.ref=h.ref64=0u;inspect();h.ref=h.ref64=0x7eu;h.size=2u;inspect();
  h.size=1u;h.ref64=0x10000007eull;inspect();h.ref64=h.ref;
  for(auto code:{0u,2u,3u,6u,8u,10u,12u}) {h.rawCode=static_cast<std::uint8_t>(code);inspect();}
@@ -1179,6 +1206,156 @@ bool textStyleTargetControls(const std::filesystem::path& file) {
 }
 
 namespace {
+class WideMInsertAuthor final : public LC3CompatCheck {
+public:
+ explicit WideMInsertAuthor(dwgRW& writer) : output(writer) {}
+ void writeBlocks() override {
+  block=output.defineBlock("COUNT_BLOCK",DRW_Coord(),0);
+  if(!block || !output.beginBlockContent(block))return;
+  DRW_Line line;line.secPoint={1.,0.,0.};
+  if(!output.writeLine(&line) || !output.endBlockContent())block=0;
+ }
+ void writeEntities() override {
+  DRW_Insert insert;insert.name="COUNT_BLOCK";insert.blockRecH.ref=block;
+  insert.colcount=4;insert.rowcount=3;insert.colspace=3.;insert.rowspace=2.;
+  written=output.writeInsert(&insert);
+  DRW_Line line;line.basePoint={4.,5.,0.};line.secPoint={6.,7.,0.};
+  written=output.writeLine(&line) && written;
+ }
+ bool finalizeDwgWrite() override {return written;}
+ bool finalizeDwgWriteStructure() override {return true;}
+ dwgRW& output;std::uint32_t block=0;bool written=false;
+};
+class WideMInsertSink : public LC3CompatCheck {
+public:
+ void addInsert(const DRW_Insert& insert) override {
+  if(insert.handle==0x104u){++inserts;valid=insert.name=="COUNT_BLOCK" && insert.colcount==4 && insert.rowcount==3;}
+ }
+ void addLine(const DRW_Line& line) override {if(line.handle==0x105u)++following;}
+ void addUnsupportedObject(const DRW_UnsupportedObject& value) override {if(value.m_handle==0x104u)++raw;}
+ void addDwgFramePublication(const DRW_DwgFramePublication& value) override {if(value.m_handle==0x104u)++published;}
+ unsigned inserts=0,following=0,raw=0,published=0;bool valid=false;
+};
+static std::uint32_t wideRead32(const std::uint8_t* p) {
+ return static_cast<std::uint32_t>(p[0]) | (static_cast<std::uint32_t>(p[1])<<8u)
+  | (static_cast<std::uint32_t>(p[2])<<16u) | (static_cast<std::uint32_t>(p[3])<<24u);
+}
+static void widePut32(std::uint8_t* p,std::uint32_t value) {
+ for(unsigned i=0;i<4u;++i)p[i]=static_cast<std::uint8_t>(value>>(8u*i));
+}
+static bool wideMInsertRoleControls(const std::filesystem::path& path,
+                                    const std::filesystem::path* keep=nullptr) {
+ dwgRW writer(path.string().c_str());
+ for(std::uint32_t i=0x30u;i<=0xffu;++i)if(!writer.reserveHandle(i))return false;
+ WideMInsertAuthor author(writer);
+ if(!writer.write(&author,DRW::AC1024,true) || !author.written || author.block!=0x100u)return false;
+ std::ifstream input(path,std::ios::binary);
+ std::vector<std::uint8_t> good((std::istreambuf_iterator<char>(input)),{});
+ constexpr std::size_t page=576u,payload=page+32u,payloadSize=29696u,frame=1005u,crcAt=1048u,roleAt=1045u;
+ if(good.size()<payload+payloadSize || good[payload+roleAt]!=0x52u
+    || good[payload+roleAt+1u]!=1u || good[payload+roleAt+2u]!=0u)return false;
+ std::array<std::uint8_t,32> header{};const auto mask=0x4164536bu^static_cast<std::uint32_t>(page);
+ for(unsigned i=0;i<32u;i+=4u)widePut32(header.data()+i,wideRead32(good.data()+page+i)^mask);
+ if(wideRead32(header.data())!=0x4163043bu || wideRead32(header.data()+8u)!=payloadSize
+    || wideRead32(header.data()+12u)!=payloadSize)return false;
+ const auto oldHeader=wideRead32(header.data()+24u), oldPayload=wideRead32(header.data()+28u);
+ if(dwgUtil::checksum18(0,good.data()+payload,payloadSize)!=oldPayload)return false;
+ widePut32(header.data()+24u,0u);
+ if(dwgUtil::checksum18(oldPayload,header.data(),header.size())!=oldHeader)return false;
+ dwgBuffer crc(good.data()+payload,payloadSize);
+ const auto oldCrc=crc.crc8(0xc0c1u,frame,crcAt);
+ if(oldCrc!=(static_cast<unsigned>(good[payload+crcAt]) | (static_cast<unsigned>(good[payload+crcAt+1u])<<8u)))return false;
+ auto bad=good;bad[payload+roleAt]=0x42u;
+ dwgBuffer changedCrc(bad.data()+payload,payloadSize);const auto newCrc=changedCrc.crc8(0xc0c1u,frame,crcAt);
+ bad[payload+crcAt]=static_cast<std::uint8_t>(newCrc);bad[payload+crcAt+1u]=static_cast<std::uint8_t>(newCrc>>8u);
+ const auto newPayload=dwgUtil::checksum18(0,bad.data()+payload,payloadSize);
+ widePut32(header.data()+28u,newPayload);widePut32(header.data()+24u,0u);
+ const auto newHeader=dwgUtil::checksum18(newPayload,header.data(),header.size());widePut32(header.data()+24u,newHeader);
+ for(unsigned i=0;i<32u;i+=4u)widePut32(bad.data()+page+i,wideRead32(header.data()+i)^mask);
+ if(keep){
+  std::filesystem::create_directories(*keep);
+  for(const auto& item : {std::make_pair("original.dwg",&good),std::make_pair("role4.dwg",&bad)}) {
+   std::ofstream stream(*keep/item.first,std::ios::binary|std::ios::trunc);
+   stream.write(reinterpret_cast<const char*>(item.second->data()),static_cast<std::streamsize>(item.second->size()));
+   if(!stream)return false;
+  }
+ }
+ for(bool ext : {false,true}) {
+  dwgRW reader("unused.dwg");
+  for(bool negative : {true,false}) {
+   WideMInsertSink sink;const auto& bytes=negative?bad:good;
+   if(!reader.readBuffer(bytes.data(),bytes.size(),&sink,ext) || !sink.valid
+       || sink.inserts!=1u || sink.following!=1u || sink.raw!=0u || sink.published!=1u)return false;
+   unsigned found=0;
+   for(const auto& row:reader.getIntegrityDiagnostics())if(row.kind==DwgIntegrityCheckKind::MInsertBlockRecordHandleRole){
+    if(row.severity!=DwgIntegritySeverity::Error || !row.hasLogicalHandle || row.logicalHandle!=0x104u
+       || !row.hasExpected || row.expected!=5u || !row.hasObserved || row.observed!=4u)return false;
+    ++found;
+   }
+   if(found!=(negative?1u:0u))return false;
+  }
+ }
+ const auto output=path.string()+".dxf";
+ struct Cleanup {std::string path;~Cleanup(){std::error_code ec;std::filesystem::remove(path,ec);}} cleanup{output};
+ auto put=[&](const auto& bytes){std::ofstream stream(path,std::ios::binary|std::ios::trunc);
+  stream.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));return static_cast<bool>(stream);};
+ for(auto policy:{dx_dwgReadCompletenessPolicy::RequireComplete,dx_dwgReadCompletenessPolicy::AllowPartial})
+  for(bool binary:{false,true}) {
+   dx_iface adapter;dx_data invalid;
+   {std::ofstream prior(output,std::ios::binary|std::ios::trunc);prior<<"SENTINEL";}
+   if(!put(bad) || !adapter.fileImport(path.string(),&invalid,false))return false;
+   const auto& rows=invalid.dwgReadOutcome.observations.integrity;bool found=false;
+   for(std::size_t i=0;i<rows.retained;++i)if(rows.rows[i].kind==DwgIntegrityCheckKind::MInsertBlockRecordHandleRole)found=true;
+   if(!found || adapter.fileExport(output,DRW::AC1024,binary,&invalid,false,true,
+      dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,
+      dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   {std::ifstream in(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(in),{})!="SENTINEL")return false;}
+   dx_data corrected;if(!put(good) || !adapter.fileImport(path.string(),&corrected,false))return false;
+   const auto& goodRows=corrected.dwgReadOutcome.observations.integrity;
+   for(std::size_t i=0;i<goodRows.retained;++i)
+    if(goodRows.rows[i].kind==DwgIntegrityCheckKind::MInsertBlockRecordHandleRole)return false;
+   if(!adapter.fileExport(output,DRW::AC1024,binary,&corrected,false,true,
+      dx_dxfSourceTextPolicy::Compatible,DRW::DxfTextWritePolicy::Compatible,
+      dx_dxfProxyGraphicsPolicy::Compatible,policy))return false;
+   dx_iface verifier;dx_data decoded;if(!verifier.fileImport(output,&decoded,false) || !decoded.mBlock)return false;
+   unsigned matches=0;for(const auto* entity:decoded.mBlock->ent){const auto* insert=dynamic_cast<const DRW_Insert*>(entity);
+    if(insert && insert->name=="COUNT_BLOCK" && insert->colcount==4 && insert->rowcount==3)++matches;}
+   if(matches!=1u)return false;
+  }
+ return true;
+}
+}
+
+namespace {
+class WideProducerSink final : public LC3CompatCheck {
+public:
+ WideProducerSink(dwgRW& r,bool mutation):reader(r),mutate(mutation){}
+ void addLayer(const DRW_Layer&) override {if(!attempted){attempted=true;prepared=DwgReadObservationTestAccess::prepareWideMInsert(reader,mutate);}}
+ void addInsert(const DRW_Insert& insert) override {if(insert.handle==0x15fu){++inserts;valid=insert.name=="M_ARRAY" && insert.colcount==4 && insert.rowcount==3;}}
+ void addLine(const DRW_Line& line)override{if(line.handle==0x161u)++following;}
+ void addUnsupportedObject(const DRW_UnsupportedObject& value)override{if(value.m_handle==0x15fu)++raw;}
+ void addDwgFramePublication(const DRW_DwgFramePublication& value)override{if(value.m_handle==0x15fu)++published;}
+ dwgRW& reader;bool mutate,attempted=false,prepared=false,valid=false;unsigned inserts=0,following=0,raw=0,published=0;
+};
+bool wideProducerControls(const char* path) {
+ std::ifstream file(path,std::ios::binary);std::vector<std::uint8_t> data((std::istreambuf_iterator<char>(file)),{});
+ if(!file || data.empty())return false;dwgRW reader("");
+ for(bool ext:{false,true})for(bool negative:{false,true,false}) {
+  WideProducerSink sink(reader,negative);
+  if(!reader.readBuffer(data.data(),data.size(),&sink,ext) || !sink.prepared || !sink.valid
+     || sink.inserts!=1u || sink.following!=1u || sink.raw!=0u || sink.published!=1u)return false;
+  unsigned count=0;for(const auto& row:reader.getIntegrityDiagnostics())
+   if(row.kind==DwgIntegrityCheckKind::MInsertBlockRecordHandleRole){
+    if(row.severity!=DwgIntegritySeverity::Error || !row.hasLogicalHandle || row.logicalHandle!=0x15fu
+       || !row.hasExpected || row.expected!=5u || !row.hasObserved || row.observed!=4u)return false;
+    ++count;}
+  if(count!=(negative?1u:0u))return false;
+ }
+ return true;
+}
+}
+
+namespace {
 class ProducerTextSink final : public LC3CompatCheck {
 public:
  void addText(const DRW_Text& text) override {
@@ -1204,6 +1381,20 @@ bool producerTextPositive(const char* path) {
 }
 
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-wide-minsert") {
+  const std::filesystem::path directory(argv[2]);
+  std::filesystem::create_directories(directory);
+  const bool passed=wideMInsertRoleControls(directory/"working.dwg",&directory);
+  std::error_code ignored;std::filesystem::remove(directory/"working.dwg",ignored);
+  std::cout << "Generated AC1024 wide MINSERT role and retry: " << (passed ? "PASS" : "FAIL") << '\n';
+  return passed ? 0 : 1;
+ }
+ if(argc==3 && std::string(argv[1])=="--oda-wide-minsert") {
+  const bool passed=wideProducerControls(argv[2]);
+  std::cout << "ODA AC1024 wide MINSERT role and retry: " << (passed ? "PASS" : "FAIL") << '\n';
+  return passed ? 0 : 1;
+ }
+
  if(argc==3 && std::string(argv[1])=="--producer-text-style") {
   const bool passed=producerTextPositive(argv[2]);
   std::cout << "AC1024 producer TEXT style positive: " << (passed ? "PASS" : "FAIL") << '\n';
@@ -1226,6 +1417,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!wideMInsertRoleControls(dimensionFile)) { std::cerr << "wide MINSERT role controls failed\n"; return 17; }
  if (!textStyleTargetControls(dimensionFile)) { std::cerr << "TEXT style target controls failed\n"; return 15; }
  for(const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
  if(!controls<DRW_Point>(version) || !controls<DRW_Line>(version) || !controls<DRW_Arc>(version) || !controls<DRW_Circle>(version)

@@ -294,12 +294,14 @@
         "readiness": "ready",
         "dependsOn": "Pinned ODA File Converter 27.1 AC1024 source SHA-256 cbb6f679456812d99a2a8690d33a8659693dd65128855e9413b6092a1f5d0511, authored DXF SHA-256 5af1ab2e936e1bb4b30e13e49b0e44ccba293c71b54dd9628cc5b0ce02284d35, selected MINSERT 0x15F hard-pointer size 2 to BLOCK_HEADER 0x15B; separate generated output-eligible AC1024 source with MINSERT 0x104 and size-2 target 0x100. ODA v5.4.1 sections 2.13 and 20.4.10 and the existing one-byte diagnostic baseline docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json; that receipt does not itself cover two-byte references.",
         "acceptance": "For the selected AC1024 MINSERT two-byte absolute BLOCK_RECORD reference, diagnose role 4 as an integrity error without suppressing or changing typed MINSERT and subsequent callbacks. Independently inspect producer source role, width and target, frame integrity and producer provenance; verify a valid role-5 positive and an isolated role-4 negative with the same target and corrected same-reader retry in both extrusion modes. On a separately generated output-eligible two-byte control, independently inspect the role and exercise strict and explicit-partial conversion in ASCII and Binary DXF: each role-4 refusal must preserve a sentinel destination, and the corrected source must succeed using the same adapter; verify corrected output readback. Keep the ODA source HEADER/output blocker explicit: its corrected conversion is not demonstrated merely by the generated retry. Preserve all parent graph, native, output and version gates.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional two-byte absolute role-4 MINSERT diagnostic only; do not retire unrelated slices. Null, relative, one-byte, wider and other-role encodings, other versions, target closure, owner and dependency graph, native edits and output qualification remain governed by their existing work and gates.",
         "supersededBy": [],
-        "readinessReason": "Pinned ODA two-byte producer and separately generated output-eligible two-byte control are available for physical role inspection and focused callback, refusal and retry checks."
+        "readinessReason": "Completed selected ODA producer callback/decoded-buffer mutation and exact generated whole-file role inspection, refusal and corrected retry controls; producer HEADER and broader graph/native/output gates remain open."
       },
       {
         "id": "C0.3.s01",

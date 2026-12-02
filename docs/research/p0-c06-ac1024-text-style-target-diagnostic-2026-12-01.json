@@ -82,5 +82,12 @@
     "Wrong-kind/missing target and conversion retry evidence uses generated controls; no independent producer mutant or generalized target-graph closure is claimed.",
     "No general version, width, role, glyph/rendering, native CAD, or platform qualification.",
     "Existing unrelated source and HEADER/output gates remain in force."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    }
   ]
 }
