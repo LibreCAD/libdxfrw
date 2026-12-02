@@ -5773,12 +5773,45 @@
         "readiness": "ready",
         "dependsOn": "For this exact outcome: Inventory handle-token consumers, origin, null, relative and failure policies. Use the pinned source, owner and controls in parentScopes[R2.1]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Inventory handle-token consumers, origin, null, relative and failure policies. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+          "R2.1.s01.remaining"
+        ],
+        "readinessReason": "Split selected AC1032 LTYPE_CONTROL and AC1024 DICTIONARY item handle inventory from all remaining consumers."
+      },
+      {
+        "id": "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+        "parent": "R2.1",
+        "stage": "inventory",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "deliverable": "Inventory AC1032 MLINE LTYPE_CONTROL and AC1024 DICTIONARY item handle contracts",
+        "readiness": "ready",
+        "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
+        "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
+        "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
+        "readinessReason": "Pinned source, ODA descriptions, producer-backed preview and generated dictionary role controls are locally available."
+      },
+      {
+        "id": "R2.1.s01.remaining",
+        "parent": "R2.1",
+        "stage": "inventory",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "deliverable": "Inventory remaining handle-token consumers, origin, null, relative and failure policies",
+        "readiness": "conditional",
+        "dependsOn": "Pin distinct remaining dictionary, entity/object frame, proxy, TABLEGEOMETRY and raster handle consumers and their controls.",
+        "acceptance": "Required outcome: Inventory handle-token consumers, origin, null, relative and failure policies. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "scopePolicy": "All other handle consumers and the original R2.1.s01 and R2.1 exit conditions remain open.",
+        "readinessReason": "Select and pin distinct remaining consumers after the scoped inventory."
       },
       {
         "id": "R2.1.s02",
@@ -6966,6 +6999,26 @@
         "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
         "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
         "docs/research/p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Bound the broad handle-consumer inventory to selected AC1032 LTYPE_CONTROL and AC1024 DICTIONARY item walks and preserve all other consumers as a residual; award no completion credit.",
+      "retiredIds": [
+        "R2.1.s01"
+      ],
+      "replacementIds": [
+        "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+        "R2.1.s01.remaining"
+      ],
+      "oldActiveTotal": 34,
+      "newActiveTotal": 35,
+      "oldCompletedTotal": 3,
+      "newCompletedTotal": 3,
+      "evidence": [
+        "docs/research/p0-c06-ac1032-two-ltype-preview-2026-12-02.json",
+        "docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json"
       ]
     }
   ],
