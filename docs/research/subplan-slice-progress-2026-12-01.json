@@ -6230,12 +6230,45 @@
         "readiness": "conditional",
         "dependsOn": "For this exact outcome: Migrate that family or document distinct responsibilities and verify staged retry/readback. Use the pinned source, owner and controls in parentScopes[R3.3]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Migrate that family or document distinct responsibilities and verify staged retry/readback. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record reproducible source or physical identity evidence and the relevant controls for this named binding; an assumed relationship does not close it.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "R3.3.s02.ac1032-underlay-image-independent-readback",
+          "R3.3.s02.remaining"
+        ],
+        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+      },
+      {
+        "id": "R3.3.s02.ac1032-underlay-image-independent-readback",
+        "parent": "R3.3",
+        "deliverable": "Independently verify selected generated AC1032 UNDERLAY and planned IMAGE outputs",
+        "stage": "source-evidence",
+        "readiness": "ready",
+        "dependsOn": "Pin exact 94621e4cd or explicitly reviewed equivalent source and test blobs. Existing generated UNDERLAY graph controls can retain ASCII/Binary outputs via LIBDXFRW_UNDERLAY_GRAPH_OUTPUT_DIR; the planned IMAGE writer/version control currently deletes its scratch output, so durable or explicitly retained generated IMAGE output is still required. The completed R3.3.s01 comparison and historical independent UNDERLAY receipt are prerequisites, not proof of the new exact-source IMAGE readback.",
+        "acceptance": "For explicitly selected generated AC1032 PDF/DGN/DWF UNDERLAY and planned IMAGE/IMAGEDEF/REACTOR outputs, preserve exact source and output identities and independently reopen ASCII and Binary output with a pinned peer reader. Verify selected geometry, referenced definitions, unique identities, dictionary membership/owners and image reactor links, as applicable, and record reader/audit limitations. Include an independently detected changed/missing target or owner negative and corrected retry; rerun the selected staged UNDERLAY mutation/refusal/retry and planned IMAGE allocation rollback/retry controls against the same source. Make output generation and peer checks reproducible without adding an unconditional external dependency. Record source/test/output/peer hashes and commands; do not infer native, producer, rendering or broader output support. This is independent readback evidence only: migration or full distinct-responsibility disposition, all other families and every original R3.3 parent gate stay open.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Tracked generated source/control and local independent DXF reader are available; retain or generate the exact IMAGE output and independently bind its graph before credit."
+      },
+      {
+        "id": "R3.3.s02.remaining",
+        "parent": "R3.3",
+        "deliverable": "Complete R3.3 migration-or-disposition and remaining graph qualification",
+        "stage": "source-evidence",
+        "readiness": "conditional",
+        "dependsOn": "The selected AC1032 independent readback is an evidence prerequisite, not the migration or full graph disposition. Other families, versions, profiles, source/consumer and native gates remain.",
+        "acceptance": "Complete the original migration-or-distinct-responsibility outcome and R3.3 parent exit conditions: match lifecycle, quota and policy before migration or document why each remaining responsibility stays local; preserve staged view lifetime, near-linear census/remap, independent output and applicable native/consumer gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "Reassess remaining graph family contracts and required producer/native evidence after the selected readback."
       },
       {
         "id": "R4.3.s01",
@@ -7747,6 +7780,26 @@
       "newCompletedTotal": 56,
       "evidence": [
         "docs/research/p0-c04-r12-flags-zero-polyline-scale-visibility-refusal-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "refactoring_api",
+      "reason": "Scope the independently verifiable generated AC1032 UNDERLAY/IMAGE output evidence as a prerequisite while retaining migration/disposition and every remaining gate; award no completion credit.",
+      "retiredIds": [
+        "R3.3.s02"
+      ],
+      "replacementIds": [
+        "R3.3.s02.ac1032-underlay-image-independent-readback",
+        "R3.3.s02.remaining"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 6,
+      "evidence": [
+        "docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json",
+        "docs/research/r3-underlay-output-plan-2026-11-30.json"
       ]
     }
   ],
