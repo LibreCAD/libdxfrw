@@ -719,14 +719,52 @@
         "readiness": "conditional",
         "dependsOn": "Selected entities, source versions, default/explicit name semantics and native evidence must be identified independently.",
         "acceptance": "Select and disposition remaining color-name profiles without assuming LINE semantics apply to other entities or versions. Preserve existing subtype behavior and all source, output and native parent gates.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
           "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Split the next bounded entity/version before implementation.",
+        "supersededBy": [
+          "C0.4.remaining-color-name-profiles.pre2004-point-circle-arc",
+          "C0.4.remaining-color-name-profiles.remaining"
+        ],
+        "readinessReason": "Split the generated POINT/CIRCLE/ARC profile and retain all other color-name gates."
+      },
+      {
+        "id": "C0.4.remaining-color-name-profiles.pre2004-point-circle-arc",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-AC1018 POINT, CIRCLE and ARC output that would lose nonempty color names",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated direct-writer baseline proves nonempty Palette$Blue, color24=-1 is omitted in AC1009/AC1014/AC1015 and retained in AC1018 for POINT, CIRCLE and ARC, both encodings and both text policies; no native producer is implied.",
+        "acceptance": "Before emitting the final selected ordinary POINT, CIRCLE or ARC, conservatively refuse a nonempty colorName for AC1009/AC1014/AC1015. Respect each existing specialized subtype route, public tag and already-established truecolor/visibility guards; do not classify unrelated POINT/CIRCLE/ARC descendants as these carriers. Cover direct, base-pointer and permitted caller-derived routes and applicable tag mismatches, plus generated input adapters under compatible/strict adapter options and both Compatible/RequireLossless text policies, ASCII and Binary. For each selected carrier/version prove refusal preserves the previous destination and the exercised caller state with unchanged color/geometry and immediate corrected same-writer and same-adapter retry. Verify default empty name is accepted and AC1018 exact group 430, ACI and geometry survive independent peer readback; verify physical HEADER version separately from any reader normalization. Include a registered routine regression and differential subtype controls. Bind changed source/tests and revalidate or reopen current-source receipts; retain prior evidence and all native, source-provenance and other-entity gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected three generated carriers only; no blanket common-entity color policy or native rendering claim.",
         "supersededBy": [],
-        "readinessReason": "No other entity or native profile has been selected or qualified."
+        "readinessReason": "Generated pre-fix outputs and AC1018 preservation are independently checked; the bounded implementation and controls can begin."
+      },
+      {
+        "id": "C0.4.remaining-color-name-profiles.remaining",
+        "parent": "C0.4",
+        "deliverable": "Inventory and disposition other entity and version color-name profiles",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Select each remaining entity and source/version and distinguish explicit/default name semantics and native evidence independently.",
+        "acceptance": "Disposition remaining profiles without assuming LINE, POINT, CIRCLE or ARC behavior applies to any other entity or version; preserve subtype behavior and all source, output and native parent gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json",
+          "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split each next bounded entity/version before implementation.",
+        "supersededBy": [],
+        "readinessReason": "Other entity and native profiles have not been qualified."
       },
       {
         "id": "C0.4.r12-circle-linetype-scale-visibility-refusal",
@@ -8986,6 +9024,25 @@
       ],
       "oldActiveTotal": 263,
       "newActiveTotal": 264
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Split three independently observed generated primitive color-name loss profiles from the remaining profiles; no completion credit.",
+      "addedIds": [
+        "C0.4.remaining-color-name-profiles.pre2004-point-circle-arc",
+        "C0.4.remaining-color-name-profiles.remaining"
+      ],
+      "retiredIds": [
+        "C0.4.remaining-color-name-profiles"
+      ],
+      "oldActiveTotal": 264,
+      "newActiveTotal": 265,
+      "oldCompletedTotal": 68,
+      "newCompletedTotal": 68,
+      "evidence": [
+        "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json"
+      ]
     }
   ],
   "parentScopes": {
