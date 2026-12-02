@@ -192,12 +192,14 @@
         "readiness": "ready",
         "dependsOn": "Committed 6d5289ac3; src/intern/drw_textcodec.cpp decodeUtf8Scalar is shared by scalar-text checking, decode observation and codepage conversion. The existing template can be extracted without changing installed C++17 signatures or layouts.",
         "acceptance": "Move the exact shared UTF-8 scalar implementation into one private C++14-compatible header and route all three existing production callers through it without copied implementations. Compile and exercise that actual header with strict C++14; compare the exact pre-change implementation for all one-, two- and three-byte inputs, full valid four-byte scalars, representative invalid and truncated forms, null consumed pointer and output/consumption semantics. Run existing declared-UTF8 and applicable codepage tests, check release manifests, source digest and pre/post exported symbols; audit source-bound receipts before integration. Pin source, build and test identities and limits. No claim that remaining text-codec views, public C++14 headers, whole-library compilation or ABI qualification are complete.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-cxx14-utf8-scalar-private-seam-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Pinned source and focused local controls are available; perform and record the scoped work before claiming completion."
+        "readinessReason": "The shared scalar body is extracted once, strict-C++14 differential and current C++17 codec controls pass, and static symbol names match; remaining views, public ABI and full library C++14 remain open."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s05.remaining",

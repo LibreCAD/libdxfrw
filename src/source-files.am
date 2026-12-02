@@ -82,6 +82,7 @@ dist_noinst_HEADERS = \
     intern/drw_reserve.h \
     intern/drw_symbol_casefold_data.h \
     intern/drw_textcodec.h \
+    intern/drw_utf8_scalar.h \
     intern/dwg_dxf_output_transaction.h \
     intern/dwg_datatable_ac1018_candidate.h \
     intern/dwg_tablecontent_ac1018_candidate.h \

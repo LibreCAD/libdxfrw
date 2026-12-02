@@ -1,0 +1,38 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "C0.2.remaining-after-dwg-value-callback.s05.cxx14-utf8-scalar",
+  "status": "SELECTED_PRIVATE_CXX14_SCALAR_SEAM",
+  "baseCommit": "18d6d5325428cb6f8203c30e141654d097507f21",
+  "baselineImplementationCommit": "6d5289ac33db55ff0a53780ffd8cdce381813fc6",
+  "baseEquivalence": "6d to 18d changes only plan files; the baseline build and post-move build therefore use identical baseline source and test inputs. Post-move inputs are identified by their hashes below.",
+  "change": "Move the existing private decodeUtf8Scalar template, byte-for-byte apart from adding static internal linkage, into src/intern/drw_utf8_scalar.h. The existing scalar-text checker, decoder observation and codepage converter calls all resolve to that single implementation. The private helper itself compiles under strict C++14 with owning and borrowed input forms. Public codec signatures, class definitions, headers, and existing language requirements are unchanged.",
+  "sourceSha256": {
+    "preMoveTextCodec": "ccfddccc7da16ce9bc8b87b3006f9733d0e05d5255a8bbee45c5fba59624cf65",
+    "preMoveFunctionBody": "8716125d209b92de61c9deecda3cda6983dd9a0801d1281b3900e87689073894",
+    "src/intern/drw_textcodec.cpp": "01f3ad55fdde9e2897aff351d593c9d7fdb11fe2f1e82d415e30659ea1e9bb29",
+    "src/intern/drw_utf8_scalar.h": "1416042c9fc580be6d2511097b70d20ed524f2b58f1c83a3ae3c2e01746338d8",
+    "tools/research/verify_utf8_scalar_cxx14.py": "b9e501ac1412885790d55dfe9a22bc8f344ec69085c06e2917475e606685ca77"
+  },
+  "tests": {
+    "cxx14Differential": "PASS 39,880,326 result/consumption comparisons with -std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors: empty input; all 1-, 2- and 3-byte sequences; all canonical 4-byte Unicode scalar encodings and 3-byte truncations; one million deterministic arbitrary 4-byte sequences; null consumed pointers; std::string and custom borrowed-view inputs. Reference body is extracted from the pinned pre-move Git commit, not from the new helper. This is a pre/post behavioral comparison, not an independent Unicode conformance certification. Run: python3 -B tools/research/verify_utf8_scalar_cxx14.py. The optional research script requires the pinned commit to be present in local Git history and a C++14 compiler.",
+    "productionControls": "16/16 passed before and after the move: libdxfrw_gbk_codepage, libdxfrw_declared_utf8_policy, libdxfrw_dwg_codepage_snapshot, libdxfrw_mac_roman_codepage and all 12 registered iso8859 codepage cases. Post-move captured log SHA-256 b183761595360cabc99aed38e8ba67d3aad26bbf75d0b82209dcc1f31ad1f108; observed post-move elapsed time 2.24 seconds.",
+    "symbols": "Sorted nm -gU output of the same macOS AppleClang Release static library before and after matched byte-for-byte (12,863 output lines including archive headings; SHA-256 345211bd1638d630f33dddd9a85ac06280672a71394feb47eae30475f629a9bc). This does not establish installed shared-library or other-platform ABI compatibility.",
+    "inventories": "After staging selected code/header/tool and regenerating manifests, release inventory passes with 1,591 files. Staged tracked implementation digest ae32a8ba1cf7e74bcf41a81bdeda883bf931ed172bbab637d507185e1ceb5831 covers 828 inputs, including the new private header; integration must refresh metadata against its actual selected sources.",
+    "sourceAudit": "Reviewed every completed detailed-ledger slice's directly linked JSON/Markdown evidence for the prior drw_textcodec.cpp path, old SHA-256 and Git blob 54d3a79e058cef13ce2791cf9eaadad5195a41f9; no directly linked completed receipt binds that source. This is not a claim that all historical receipts or application-specific evidence have been requalified."
+  },
+  "commands": {
+    "configure": "cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DCMAKE_BUILD_TYPE=Release",
+    "build": "cmake --build BUILD --target libdxfrw_gbk_codepage_tests -j 4",
+    "focused": "ctest --test-dir BUILD -R '^libdxfrw_(gbk_codepage|declared_utf8_policy|dwg_codepage_snapshot|mac_roman_codepage|iso8859_[0-9]+_codepage)$' --output-on-failure",
+    "symbols": "nm -gU BUILD/libdxfrw.a | sort > SYMBOLS; cmp BEFORE AFTER",
+    "cxx14": "python3 -B tools/research/verify_utf8_scalar_cxx14.py --compiler c++",
+    "inventory": "python3 -B tools/generate_build_inventory.py --check"
+  },
+  "environment": "macOS arm64, Apple clang 21.0.0; exact candidate source was built in /private/tmp/libdxfrw-refactor-next-6d and /private/tmp/libdxfrw-refactor-utf8-build. The 16 production tests build and run the full library as C++17, independently of the strict C++14 helper differential.",
+  "limits": [
+    "This is one private preparatory codec extraction. Public headers expose std::string_view, std::optional and std::filesystem::path, and production also uses C++17 node handles; the installed library and real adapters are not C++14-qualified.",
+    "No public API layout, binary ABI, production behavior, native rendering or format-support claim is changed.",
+    "Remaining text-codec view dependencies, release baseline, C++14 library and consumer qualification remain open."
+  ]
+}

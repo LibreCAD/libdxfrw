@@ -63,6 +63,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_reserve.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_symbol_casefold_data.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_textcodec.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_utf8_scalar.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_dxf_output_transaction.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_datatable_ac1018_candidate.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_tablecontent_ac1018_candidate.h"

@@ -427,6 +427,7 @@ src/intern/drw_reserve.h
 src/intern/drw_symbol_casefold_data.h
 src/intern/drw_textcodec.cpp
 src/intern/drw_textcodec.h
+src/intern/drw_utf8_scalar.h
 src/intern/dwg_ac1024_ltype_control_wire.h
 src/intern/dwg_ac1024_ltype_member_wire.h
 src/intern/dwg_ac1024_oda_line_source.h
@@ -1569,6 +1570,7 @@ tools/research/verify_oda_legacy_layer_graph.py
 tools/research/verify_oda_legacy_xrecord_lengths.py
 tools/research/verify_r14_render_frames_source.py
 tools/research/verify_r33_ac1032_peer_outputs.py
+tools/research/verify_utf8_scalar_cxx14.py
 tools/run_external_advisory.py
 tools/run_fast_baseline.py
 tools/run_fast_focus.py
