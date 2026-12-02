@@ -2016,7 +2016,103 @@ bool faceShadowControls(const std::filesystem::path& directory,bool keep) {
 }
 }
 
+namespace {
+class WeightPolyline final : public DRW_LWPolyline {};
+class WeightPolylineAuthor final : public LC3CompatCheck {
+public:
+ explicit WeightPolylineAuthor(dxfRW& writer, bool derived):output(writer), useDerived(derived) {
+  for(auto* p : {&plain, static_cast<DRW_LWPolyline*>(&custom)}) {
+   auto a=p->addVertex(); a->x=1.; a->y=2.;
+   auto b=p->addVertex(); b->x=3.; b->y=4.;
+  }
+ }
+ DRW_LWPolyline* selected() { DRW_Entity* base=useDerived ? static_cast<DRW_Entity*>(&custom) : &plain; return dynamic_cast<DRW_LWPolyline*>(base); }
+ void writeEntities() override { written=output.writeLWPolyline(selected()); }
+ bool finalizeDxfWrite() override { return written; }
+ dxfRW& output; bool useDerived; DRW_LWPolyline plain; WeightPolyline custom; bool written=false;
+};
+class WeightPolylineReader final : public LC3CompatCheck {
+public:
+ void addLWPolyline(const DRW_LWPolyline& value) override {
+  ++count; weight=DRW_LW_Conv::lineWidth2dxfInt(value.lWeight);
+  geometry=value.vertlist.size()==2u && value.vertlist[0] && value.vertlist[1]
+      && value.vertlist[0]->x==1. && value.vertlist[0]->y==2.
+      && value.vertlist[1]->x==3. && value.vertlist[1]->y==4.;
+ }
+ unsigned count=0; int weight=0; bool geometry=false;
+};
+bool r14PolylineWeightControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code error;std::filesystem::create_directories(directory,error);if(error)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto seed=[&] {std::ofstream f(output,std::ios::binary|std::ios::trunc);f<<"SENTINEL";return static_cast<bool>(f);};
+ const auto preserved=[&] {std::ifstream f(output,std::ios::binary);return std::string(std::istreambuf_iterator<char>(f),{})=="SENTINEL";};
+ const auto check=[&](int weight) {dxfRW reader(output.string().c_str());WeightPolylineReader sink;return reader.read(&sink,false) && sink.count==1u && sink.weight==weight && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ for(bool binary:{false,true}) for(bool derived:{false,true}) {
+  dxfRW writer(output.string().c_str());WeightPolylineAuthor author(writer,derived);
+  author.selected()->lWeight=DRW_LW_Conv::width09;
+  if(!seed() || writer.write(&author,DRW::AC1009,binary) || author.written || !preserved())return false;
+  for(const auto weight:{DRW_LW_Conv::width00,DRW_LW_Conv::width09,DRW_LW_Conv::width23}) {
+   const int value=DRW_LW_Conv::lineWidth2dxfInt(weight);author.selected()->lWeight=weight;author.written=false;
+   if(!seed() || writer.write(&author,DRW::AC1014,binary) || author.written || !preserved())return false;
+   author.selected()->lWeight=DRW_LW_Conv::widthByLayer;author.written=false;
+   if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(-1))return false;
+   if(!copy(std::string(binary?"binary":"ascii")+(derived?"-derived-":"-direct-")+std::to_string(value)+"-corrected.dxf"))return false;
+   author.selected()->lWeight=weight;author.written=false;
+   if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(value))return false;
+   if(!copy(std::string(binary?"binary":"ascii")+(derived?"-derived-":"-direct-")+std::to_string(value)+"-r2000.dxf"))return false;
+  }
+  for(const auto sentinel:{DRW_LW_Conv::widthByLayer,DRW_LW_Conv::widthByBlock,DRW_LW_Conv::widthDefault}) {
+   author.selected()->lWeight=sentinel;author.written=false;
+   if(!writer.write(&author,DRW::AC1014,binary) || !author.written || !check(-1))return false;
+   author.written=false;
+   if(!writer.write(&author,DRW::AC1015,binary) || !author.written || !check(DRW_LW_Conv::lineWidth2dxfInt(sentinel)))return false;
+  }
+  R12CircleAuthor circle(writer);circle.circle.lWeight=DRW_LW_Conv::width09;
+  if(!writer.write(&circle,DRW::AC1014,binary) || !circle.written)return false;
+ }
+ for(int weight:{0,35,211}) {
+  const auto source=directory/("source-"+std::to_string(weight)+".dxf");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+   "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n100\nAcDbEntity\n8\n0\n370\n"<<weight<<"\n100\nAcDbPolyline\n90\n2\n70\n0\n10\n1\n20\n2\n10\n3\n20\n4\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(bool binary:{false,true}) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* poly=dynamic_cast<DRW_LWPolyline*>(data.mBlock->ent.front());
+   if(!poly || DRW_LW_Conv::lineWidth2dxfInt(poly->lWeight)!=weight)return false;
+   if(!seed() || adapter.fileExport(output.string(),DRW::AC1014,binary,&data,false) || !preserved())return false;
+   poly->lWeight=DRW_LW_Conv::widthByLayer;
+   if(!adapter.fileExport(output.string(),DRW::AC1014,binary,&data,false) || !check(-1))return false;
+   if(!copy(std::string(binary?"binary":"ascii")+"-adapter-"+std::to_string(weight)+"-corrected.dxf"))return false;
+   poly->lWeight=DRW_LW_Conv::dxfInt2lineWidth(weight);
+   if(!adapter.fileExport(output.string(),DRW::AC1015,binary,&data,false) || !check(weight))return false;
+   if(!copy(std::string(binary?"binary":"ascii")+"-adapter-"+std::to_string(weight)+"-r2000.dxf"))return false;
+  }
+ }
+ // R14 historically omits all three negative sentinels; preserve that
+ // behavior without claiming that their original distinctions survive.
+ for(int sentinel:{-1,-2,-3}) {
+  const auto source=directory/("sentinel-"+std::to_string(sentinel)+".dxf");
+  {std::ofstream f(source,std::ios::binary|std::ios::trunc);f<<"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+   "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n100\nAcDbEntity\n8\n0\n370\n"<<sentinel<<"\n100\nAcDbPolyline\n90\n2\n70\n0\n10\n1\n20\n2\n10\n3\n20\n4\n0\nENDSEC\n0\nEOF\n";if(!f)return false;}
+  for(bool binary:{false,true}) {
+   dx_iface adapter;dx_data data;if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+   auto* poly=dynamic_cast<DRW_LWPolyline*>(data.mBlock->ent.front());
+   if(!poly || DRW_LW_Conv::lineWidth2dxfInt(poly->lWeight)!=sentinel)return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1014,binary,&data,false) || !check(-1))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1015,binary,&data,false) || !check(sentinel))return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-r14-polyline-weight") {
+  const bool passed=r14PolylineWeightControls(argv[2],true);
+  std::cout << "R14 LWPOLYLINE lineweight refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-face-shadow") {
   const bool passed=faceShadowControls(argv[2],true);
   std::cout << "3DFACE shadow refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2093,6 +2189,7 @@ int main(int argc,char** argv){
  } cleanup{dimensionFile};
  if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
+ if (!r14PolylineWeightControls(dimensionFile.string()+"-r14-polyline-weight",false)) { std::cerr << "R14 LWPOLYLINE lineweight controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
  if (!r12LineLossControls(dimensionFile.string()+"-r12-line",false)) { std::cerr << "R12 LINE loss controls failed\n"; return 19; }

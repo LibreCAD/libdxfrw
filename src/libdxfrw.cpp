@@ -12411,6 +12411,12 @@ bool dxfRW::writeLWPolyline(DRW_LWPolyline *ent){
         m_writeError = true;
         return false;
     }
+    // This writer omits per-entity lineweight for R14. Refuse explicit
+    // weights before emitting this LWPOLYLINE; keep existing sentinel behavior.
+    if (version == DRW::AC1014
+        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
+        return rejectDxfWriteWithReason("LWPOLYLINE lineweight",
+                                        "not preserved by this DXF writer");
     // As with classic VERTEX records, older LWPOLYLINE group-91 support is
     // not qualified. Refuse before writing instead of silently dropping IDs.
     if (version < DRW::AC1024

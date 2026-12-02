@@ -543,12 +543,14 @@
         "readiness": "ready",
         "dependsOn": "At 97b6be3a0, with src/ and dwg2dxf/ unchanged through 304633b61, generated AC1015 LWPOLYLINE source SHA-256 a367061a1ae37edd45cef78728de6174699428bd558a0cb7ca997de1de00afaf contains group 370=35 and vertices (1,2),(5,6). The existing adapter succeeds writing AC1014 ASCII and Binary but drops group 370; AC1015 retains it. ezdxf 1.4.5 independently inspected the outputs, upgrading AC1014 to AC1015 in memory; physical headers were separately checked. Autodesk Field Survey 2000 R14 save guidance says lineweight information is unavailable: https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124. This generated-source result is not a producer or native plotting qualification, nor a universal claim about every R14 representation.",
         "acceptance": "For selected explicit nondefault lineweight 35, refuse AC1014 LWPOLYLINE output before silent carrier loss. Exercise direct writer, DRW_Entity base-pointer to checked LWPOLYLINE dispatch, and derived LWPOLYLINE, plus live adapter, in ASCII and Binary; verify existing destination sentinel and immediate corrected same-writer/same-adapter retry. Verify default lineweight behavior and independently inspect AC1015 output for retained 35 and vertices in both encodings; independently inspect corrected AC1014 output and document the reader in-memory upgrade separately from the physical version. Record reproducible source, code and binary hashes, controls and limitations in durable evidence. Preserve unrelated types and existing output gates; other lineweight encodings, native plotting and all parent gates remain open. Revalidate any source-hash-bound completed inventories affected by the implementation before restoring their completion.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: selected R14 LWPOLYLINE explicit-lineweight loss refusal. Retire no unrelated child; other types and lineweight representations, native plotting and all parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Generated source and independent baseline readback expose the selected carrier loss; direct and adapter failure, retry and positive-output controls are locally runnable."
+        "readinessReason": "Completed the selected R14 LWPOLYLINE explicit-lineweight refusal with direct/base-pointer/derived and adapter ASCII/Binary preservation and corrected retry, and independent AC1015 readback. Other lineweight forms, native plotting and parent gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5316,7 +5318,7 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95 and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
           "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
@@ -5327,7 +5329,7 @@
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
         "supersededBy": [],
-        "readinessReason": "Rebound the HELIX source/consumer-owner inventory to e6b3d65f7, reran producer, independent-reader, exact-source comparison and callback controls, and verified unchanged implementation paths through 629c74223. Consumer import/save, native and ABI gates remain open."
+        "readinessReason": "The R14 LWPOLYLINE writer change updates src/libdxfrw.cpp pinned by the inventory. Revalidate current source against the historical owner and producer controls before restoring completion; delivery, output, native and ABI gates remain open."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6941,6 +6943,26 @@
       "newCompletedTotal": 47,
       "evidence": [
         "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124"
+      ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "The R14 LWPOLYLINE serializer implementation changes src/libdxfrw.cpp pinned by this source-bound inventory; retain historical receipts and revalidate exact current source before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 95,
+      "oldCompletedTotal": 2,
+      "newCompletedTotal": 1,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02.json"
       ]
     }
   ],
