@@ -9,7 +9,7 @@ from pathlib import Path
 
 CODEC = {
     'src/drw_interface.h': '53c301a7f22ad6d94bc334ab4977628aea616f47e9fdf0048547a2ef9e828e15',
-    'src/libdxfrw.cpp': 'f724d36730bd8fde83aa5d3cfcdafae241d08b2f40e0b44e4cda1a8b57f36e4b',
+    'src/libdxfrw.cpp': '309bd72414f3a7f6035ef20fd619815117f394ae2bab03ac1fabae382ce6fe88',
     'src/intern/dwgreader.cpp': '52141b3463c1a2e9f95a8d9a9ad12a8fe1c4bf958867677636db1ce37d7e4703',
     'src/drw_entities.h': '5d8b29af8957f5d87e58aa523b72c03a73f51d433f5a4306d5b6227f5767c0d0',
     'tests/dwg_helix_block_callback_tests.cpp': '4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818',
@@ -115,7 +115,7 @@ def inventory(codec_root, consumer_root, dwgread_json):
         raise ValueError('ODA/LibreDWG HELIX control-point Z differs from seed')
     return {
         'schema': 'libdxfrw-p8d6-helix-owner-inventory-v1',
-        'codecCandidate': 'ba7c2214ebc2e99622f971268067b3eda6527a3e',
+        'codecCandidate': '5c3ffed67c48052c270ffd65676f6a9f00a5cf34',
         'consumerCandidate': '4544d679e6e027da37da05aabf9e1a34fed95e53',
         'codecSourceSha256': CODEC,
         'consumerSourceSha256': CONSUMER,
