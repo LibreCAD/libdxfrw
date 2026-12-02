@@ -604,6 +604,21 @@
         "readinessReason": "Validated direct and adapter refusal, corrected retries and independent generated-output readback for the selected profile; other entities and native gates remain open."
       },
       {
+        "id": "C0.4.pre2004-line-truecolor-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-2004 LINE output that would silently lose explicit truecolor",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "Generated AC1018 LINE sources /private/tmp/line-color-bbb/black.dxf and rgb.dxf SHA-256 23a61e039436d33f25de0550f602f6bd8c7727406a553844b9b0faea43882fb0 and 9094cdc6af2342e103daaa2af3b256cf113c23c0a0b658c64b6708e7648431da carry explicit 420 values 0 and 0x336699 with ACI 3 and endpoints (1,2,3) to (4,5,6). With the implementation source equivalent to bbb89ab31, AC1009, AC1014 and AC1015 ASCII/Binary conversion succeeds while dropping group 420; AC1018 retains it. ezdxf 1.4.5 independently inspected output; it upgrades physical AC1014 to AC1015 in memory. Autodesk documents group 420 precedence and AutoCAD 2004 truecolor: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . Generated inputs do not qualify native producers or every older representation.",
+        "acceptance": "Conservatively refuse pre-AC1018 ordinary LINE-compatible output when explicit black or nonzero RGB truecolor would be dropped. Cover AC1009, AC1014 and AC1015 direct/base-pointer/derived LINE dispatch and public-tag mismatch controls, plus actual adapter, in ASCII and Binary; verify destination sentinel and immediate corrected same-writer/same-adapter retry. Verify ACI-only default and existing unrelated subtype/version behavior; independently inspect AC1018 output for truecolor and both XYZ endpoints in each encoding. Record reproducible generated inputs, code/binary hashes and focused tests in durable evidence, with the physical AC1014 header and ezdxf in-memory upgrade distinguished. Preserve existing subtype dispatch and all other entity, producer/native and parent output gates; reopen affected source-hash-bound completed inventories before credit.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered pre-AC1018 LINE truecolor loss refusal only; retire no unrelated child, preserve all other entity and native gates.",
+        "supersededBy": [],
+        "readinessReason": "Generated black/RGB LINE sources and independent R12/R14/R2000 loss and AC1018 positive readback are locally reproducible; implement scoped refusal and focused retries."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -7465,6 +7480,23 @@
       "newCompletedTotal": 5,
       "evidence": [
         "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered pre-AC1018 LINE truecolor carrier-loss refusal without retiring other children or awarding completion.",
+      "addedIds": [
+        "C0.4.pre2004-line-truecolor-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 243,
+      "newActiveTotal": 244,
+      "oldCompletedTotal": 53,
+      "newCompletedTotal": 53,
+      "evidence": [
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+        "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
       ]
     }
   ],
