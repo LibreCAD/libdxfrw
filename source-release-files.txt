@@ -1470,6 +1470,7 @@ tools/research/generate_librecad_r13_ltype_samples.py
 tools/research/generate_r13_table_attrib_witness.py
 tools/research/generate_wide_dictionary_xrecord_control.py
 tools/research/inspect_mtext_field_freecad.FCMacro
+tools/research/inspect_pre2004_line_color_name_baseline.py
 tools/research/inventory_cover_peer_body_handles.py
 tools/research/inventory_lc3_line_source_map.py
 tools/research/inventory_lc3_two_revision_provider.py
@@ -1488,6 +1489,7 @@ tools/research/mutate_ac1024_ltype_control_slots.py
 tools/research/mutate_ac1024_ltype_live_source.py
 tools/research/objectarx_witness.lsp
 tools/research/objectarx_witness_scan.py
+tools/research/observe_pre2004_line_color_name_baseline.cpp
 tools/research/p4_forum_ltype_oda_compare.py
 tools/research/p4c_sweep_witness.cs
 tools/research/p4c_sweep_witness.csproj

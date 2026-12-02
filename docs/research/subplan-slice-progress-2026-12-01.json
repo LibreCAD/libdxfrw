@@ -693,6 +693,40 @@
         "readinessReason": "Completed the selected pre-AC1018 LINE black/RGB refusal with direct/base/derived and adapter ASCII/Binary destination and corrected retry controls and independent modern readback. Other types, producer/native and parent gates remain open."
       },
       {
+        "id": "C0.4.pre2004-line-color-name-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-2004 LINE output that would silently lose a nonempty color name",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "A generated ordinary LINE with color24=-1, name Palette$Blue and endpoints (1,2,3)-(4,5,6) is accepted by the current direct writer, but independently loses group 430 in physical AC1009/AC1014/AC1015 and preserves it in AC1018 for ASCII and Binary under Compatible and RequireLossless text policy. Baseline receipt is generated evidence, not native provenance.",
+        "acceptance": "Conservatively refuse nonempty LINE color names for target versions before AC1018 before emitting a record. Cover actual LINE, POINT-base routing and caller-derived LINE plus public-tag mismatch; ensure unrelated RAY/XLINE/3DLINE/ELLIPSE/TRACE/TEXT/WIPEOUT subtype routes are not reclassified. Exercise both Compatible and strict adapter output and Compatible/RequireLossless text policy where applicable for AC1009/AC1014/AC1015 ASCII/Binary; preserve caller state and prior destination on refusal, and prove immediate corrected same-writer and same-adapter retry. Verify empty-name default remains writable and AC1018 independently retains exact group-430 value, ACI and XYZ endpoints in both encodings. Bind current source/test hashes, source-bound inventories and historical baselines; do not claim native rendering or general older-DXF impossibility.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Selected LINE carrier only; preserve all other entity/color-name/native gates.",
+        "supersededBy": [],
+        "readinessReason": "Generated pre-fix loss and modern preservation are independently observed; exact tests and source review can begin."
+      },
+      {
+        "id": "C0.4.remaining-color-name-profiles",
+        "parent": "C0.4",
+        "deliverable": "Inventory and disposition remaining entity and version color-name profiles",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Selected entities, source versions, default/explicit name semantics and native evidence must be identified independently.",
+        "acceptance": "Select and disposition remaining color-name profiles without assuming LINE semantics apply to other entities or versions. Preserve existing subtype behavior and all source, output and native parent gates.",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split the next bounded entity/version before implementation.",
+        "supersededBy": [],
+        "readinessReason": "No other entity or native profile has been selected or qualified."
+      },
+      {
         "id": "C0.4.r12-circle-linetype-scale-visibility-refusal",
         "parent": "C0.4",
         "deliverable": "Refuse R12 CIRCLE output that would lose nondefault linetype scale or visibility",
@@ -8885,6 +8919,23 @@
       "newCompletedTotal": 65,
       "evidence": [
         "docs/research/p0-c3-iso-named-line-feasibility-2026-12-02.md"
+      ]
+    },
+    {
+      "kind": "add_active_slices",
+      "plan": "codec",
+      "reason": "Scope the independently observed pre-AC1018 LINE color-name loss and explicitly retain remaining entity/color-name profiles; no completion credit.",
+      "addedIds": [
+        "C0.4.pre2004-line-color-name-refusal",
+        "C0.4.remaining-color-name-profiles"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 262,
+      "newActiveTotal": 264,
+      "oldCompletedTotal": 66,
+      "newCompletedTotal": 66,
+      "evidence": [
+        "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json"
       ]
     }
   ],

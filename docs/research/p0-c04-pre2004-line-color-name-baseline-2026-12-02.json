@@ -1,0 +1,218 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "PRE_FIX_GENERATED_BASELINE",
+  "candidateCommit": "f347e5766bd94f28b6b5a5e5735d448969f8658d",
+  "scope": "Generated ordinary LINE with color24=-1 and colorName=Palette$Blue, through the direct DXF writer only; compare physical AC1009, AC1014, AC1015 and AC1018 under Compatible/RequireLossless text policies, ASCII and Binary. No production changes or native producer claims.",
+  "inputs": {
+    "sourceFiles": [
+      {
+        "path": "src/libdxfrw.cpp",
+        "gitBlob": "4e13a1a056453e87241b748ba90e9d26227f7727",
+        "sha256": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa"
+      },
+      {
+        "path": "src/libdxfrw.h",
+        "gitBlob": "6b599b079cdff2ee2a4fbdcaa0a89e917a9e2697",
+        "sha256": "e8e7bf2c0dbcf3c226fd0d9b7de5c46372877f6ffc4e741a2e0d8c78defadef0"
+      },
+      {
+        "path": "src/drw_entities.h",
+        "gitBlob": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+        "sha256": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc"
+      },
+      {
+        "path": "src/drw_interface.h",
+        "gitBlob": "9b7753c95693c6dc94781126fb7053edef7d2ce5",
+        "sha256": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec"
+      },
+      {
+        "path": "tests/lc3_compat_check.cpp",
+        "gitBlob": "2390afd4f854665d6935c4a08bdd5982f7942dd9",
+        "sha256": "33c82bb759e85d9bfd892b7b464728b3ec4f3516235566a1bad04cc03709c6b3"
+      },
+      {
+        "path": "tools/research/observe_pre2004_line_color_name_baseline.cpp",
+        "gitBlob": "79f6299781db22b54ceeadeab902576d6b9eeac4",
+        "sha256": "7a3a084f13659b14278e291d517034c414b6ae0c69e209e40bff7e8761819bee"
+      },
+      {
+        "path": "tools/research/inspect_pre2004_line_color_name_baseline.py",
+        "gitBlob": "2987b8a703ffa65168c123cdfe852938eeb6528a",
+        "sha256": "a4c4dd40831e6317d2deadd740817de85ac634b83cfa301522387fab48baf963"
+      }
+    ],
+    "sourceTestManifestSha256": "c5fce25c25f67b3271a15403a36c4e6a1fb3fa51535f336791708cfb5e16a3b1",
+    "sourceTestManifestFileCount": 791,
+    "sourceEquivalence": "The static library was freshly built for 50e1ebe98; git diff 85e23d263..f347e5766 is empty for src, dwg2dxf, tests, cmake and selected top-level build inputs, and 50e1 is in that range. The 791-file manifest matches the tested library source tree.",
+    "librarySha256": "2b6081a36e887f8add37ebe63821a57a806fcb47c4ad1fe58f9a751ac654fe30",
+    "baselineProbeSha256": "7f1ad8c17d4c6aa604f8d46f5c46f32bbbd1da6619da5d9c87f6232471976939"
+  },
+  "reference": {
+    "localAutodeskDxf2012": "Group 430 describes color name (common entity group codes); this does not establish universal representability for all earlier producers.",
+    "independentReader": "ezdxf 1.4.5; its DXFGraphic color_name attribute declares DXF2004+."
+  },
+  "commands": {
+    "build": "clang++ -std=c++17 -Wall -Wextra -Werror -Isrc -Isrc/intern -Itests tools/research/observe_pre2004_line_color_name_baseline.cpp BUILD/libdxfrw.a -o PROBE",
+    "run": "PROBE EMPTY_DIR > writer.log",
+    "peer": "EZDXF_PYTHON tools/research/inspect_pre2004_line_color_name_baseline.py EMPTY_DIR > peer.json"
+  },
+  "observations": {
+    "writer": "All 16 generated direct writes succeed and retain the caller source string.",
+    "peer": "For both encodings and text policies, ezdxf observes the LINE geometry and ACI 256 but no color name in physical AC1009, AC1014 or AC1015; it observes the exact color name in AC1018. Physical version markers are independently checked; ezdxf upgrades AC1014 to AC1015 in memory.",
+    "writerLogSha256": "6567e214fef7d79a5c0a8a493ff9a2b6d250ba0ab961ae23931092b6daea44a1",
+    "peerReportSha256": "24e71f108effdbb96e7d9176830cf1b0d9bcf72d14e8962b94dd6635c59a5474",
+    "outputs": [
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/10-ascii-compatible.dxf",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "binary": false,
+        "textPolicy": "Compatible",
+        "sha256": "df1031cfba8ad886c1113f86e0ede14692a74e74950fbda2a86ee5cc64c5a8a7",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/10-ascii-lossless.dxf",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "binary": false,
+        "textPolicy": "RequireLossless",
+        "sha256": "df1031cfba8ad886c1113f86e0ede14692a74e74950fbda2a86ee5cc64c5a8a7",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/10-binary-compatible.dxf",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "binary": true,
+        "textPolicy": "Compatible",
+        "sha256": "d6fca7a040629d2fb5f7134e8157ee808b8efd620535e8e91b9df5af65215fa5",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/10-binary-lossless.dxf",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "binary": true,
+        "textPolicy": "RequireLossless",
+        "sha256": "d6fca7a040629d2fb5f7134e8157ee808b8efd620535e8e91b9df5af65215fa5",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/12-ascii-compatible.dxf",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "binary": false,
+        "textPolicy": "Compatible",
+        "sha256": "f673da106b117b0ef00aeb3bb549eb3822677458e597ba106f1f842baa29dc2d",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/12-ascii-lossless.dxf",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "binary": false,
+        "textPolicy": "RequireLossless",
+        "sha256": "f673da106b117b0ef00aeb3bb549eb3822677458e597ba106f1f842baa29dc2d",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/12-binary-compatible.dxf",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "binary": true,
+        "textPolicy": "Compatible",
+        "sha256": "adc6499e13c338d0c84ea8d0f503b0b0251badbbc4182cd4411953376af91be5",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/12-binary-lossless.dxf",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "binary": true,
+        "textPolicy": "RequireLossless",
+        "sha256": "adc6499e13c338d0c84ea8d0f503b0b0251badbbc4182cd4411953376af91be5",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/13-ascii-compatible.dxf",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "binary": false,
+        "textPolicy": "Compatible",
+        "sha256": "132278f4b0210727ef0250cfb587151853347f1deaf2ac013f45b40248dc7dc9",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/13-ascii-lossless.dxf",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "binary": false,
+        "textPolicy": "RequireLossless",
+        "sha256": "132278f4b0210727ef0250cfb587151853347f1deaf2ac013f45b40248dc7dc9",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/13-binary-compatible.dxf",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "binary": true,
+        "textPolicy": "Compatible",
+        "sha256": "017acc23d70ddb351c4ce1a839b93cabe2ad62d2d98beaa93ef54e2ddb715203",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/13-binary-lossless.dxf",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "binary": true,
+        "textPolicy": "RequireLossless",
+        "sha256": "017acc23d70ddb351c4ce1a839b93cabe2ad62d2d98beaa93ef54e2ddb715203",
+        "colorName": null
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/14-ascii-compatible.dxf",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "binary": false,
+        "textPolicy": "Compatible",
+        "sha256": "8963e797ba962a0198d3c5c72be665c57c9fa78302969ddf7e86ae0f6679cebd",
+        "colorName": "Palette$Blue"
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/14-ascii-lossless.dxf",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "binary": false,
+        "textPolicy": "RequireLossless",
+        "sha256": "8963e797ba962a0198d3c5c72be665c57c9fa78302969ddf7e86ae0f6679cebd",
+        "colorName": "Palette$Blue"
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/14-binary-compatible.dxf",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "binary": true,
+        "textPolicy": "Compatible",
+        "sha256": "4e2ec06e7a2eec684a2d335f8a2300c0618c7abf334462403a963e7222bc6b07",
+        "colorName": "Palette$Blue"
+      },
+      {
+        "path": "/private/tmp/p0-line-color-name-baseline-v2/14-binary-lossless.dxf",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "binary": true,
+        "textPolicy": "RequireLossless",
+        "sha256": "4e2ec06e7a2eec684a2d335f8a2300c0618c7abf334462403a963e7222bc6b07",
+        "colorName": "Palette$Blue"
+      }
+    ]
+  },
+  "limitations": [
+    "Generated direct-writer baseline; adapter strictness, subtype behavior, correction and retry must be independently tested after implementation.",
+    "Lossless text policy here is not the same as the adapter strict-output mode.",
+    "No native CAD, color rendering, ABI or universal pre-2004 color-book impossibility claim.",
+    "The fixed generated values are not producer or source identity evidence."
+  ]
+}
