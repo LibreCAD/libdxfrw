@@ -10,7 +10,7 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 
 ## Codec, source graphs and versions
 
-**36 / 227 (15.9%)** complete. The selected AC1032 named-block HELIX callback witness is complete; remaining adapter, producer and output profiles stay open.
+**36 / 228 (15.8%)** complete. The selected AC1032 named-block HELIX callback witness is complete; remaining adapter, producer and output profiles stay open.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -42,7 +42,9 @@ A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a comple
 | `C0.3.s01` | Obtain an independent MINSERT producer and version source with reproducible array values | witness | retired | — | Split selected AC1024 callback witness and remaining producer/version profiles. |
 | `C0.3.s01.ac1024-callback` | Make the selected ODA AC1024 MINSERT producer callback witness reproducible | witness | complete | — | ODA AC1024 callback, independent decoded graph and damaged-file/retry controls. |
 | `C0.3.s01.remaining` | Obtain and reproduce remaining MINSERT producer and version witnesses | witness | open | conditional | Other producer/version witnesses and source owners. |
-| `C0.3.s02` | Bind the selected MINSERT array owner and dependency graph | source-evidence | open | conditional | For this exact outcome: Bind the selected MINSERT array owner and dependency graph. Use the pinned source, owner and controls in parentScopes[C0.3]; record a specific missing input or witness as a blocker. |
+| `C0.3.s02` | Bind the selected MINSERT array owner and dependency graph | source-evidence | retired | — | Split into selected AC1024 reference diagnostics and remaining graph work. |
+| `C0.3.s02.ac1024-block-reference-diagnostic` | Diagnose selected AC1024 MINSERT one-byte absolute BLOCK_RECORD references while preserving callbacks | implementation | open | ready | ODA producer and independent source; role-4/wrong-kind diagnostics, callback preservation, strict/partial refusal and corrected retry. Null, relative and wide references remain open. |
+| `C0.3.s02.remaining` | Bind remaining MINSERT array owner and dependency graph | source-evidence | open | conditional | Remaining owner/dependency, other reference forms and native/output gates remain open. |
 | `C0.3.s03` | Independently inspect selected ASCII and Binary output and expanded geometry | test | open | conditional | For this exact outcome: Independently inspect selected ASCII and Binary output and expanded geometry. Use the pinned source, owner and controls in parentScopes[C0.3]; record a specific missing input or witness as a blocker. |
 | `C0.3.s04` | Qualify native MINSERT array edits and reopen for the selected profile | implementation | open | conditional | For this exact outcome: Qualify native MINSERT array edits and reopen for the selected profile. Use the pinned source, owner and controls in parentScopes[C0.3]; record a specific missing input or witness as a blocker. |
 | `C0.4.s01` | Implement and verify a selected nonplanar or negative-normal ELLIPSE profile | implementation | open | conditional | For this exact outcome: Implement and verify a selected nonplanar or negative-normal ELLIPSE profile. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker. |
