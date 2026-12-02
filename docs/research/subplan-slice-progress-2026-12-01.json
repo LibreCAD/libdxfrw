@@ -837,6 +837,39 @@
         "readiness": "conditional",
         "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected AC1027 preview.",
         "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1027 preview does not close this residual.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split each next distinct MLINE producer/operation profile plus residual before work.",
+        "supersededBy": [
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-preview",
+          "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+        ],
+        "readinessReason": "Split the selected AC1032 preview with LTYPE target proof from remaining MLINE profiles."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-preview",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Preview a selected AC1032 MLINE style with same-read LTYPE frame proof",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "ODA AC1032 tilted two-element MLINE/style source, independent R2018 element-handle/CRC evidence, successful same-read LTYPE table admission and bounded exact-frame capture.",
+        "acceptance": "Enable the selected AC1032 early preview only for two non-null hard-pointer elements sharing one LTYPE target. Bind the target to the same decoded allocation and a CRC-valid, type/self-handle/typed table admission, retain and compare its exact bounded frame on every preview and cache hit, and cap capture work/storage; fail closed without changing ordinary or opt-out callbacks if evidence is unavailable. Verify the ODA producer and physical element-handle roles, wrong-role/wrong-kind/missing/canonical-null, target corruption and CRC-resealed same-name body changes, cache, source restoration and corrected same-reader retry. Canonical null remains unqualified, not declared invalid. Preserve 16 KiB style-frame, 32 MiB accounted snapshot, attempt and miss limits; do not relax source/HEADER/output or native gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Only selected AC1032 two-element one-LTYPE early preview; broader target/null, version, graph, output and native profiles remain in residual.",
+        "supersededBy": [],
+        "readinessReason": "ODA AC1032 selected source and independent element-handle/CRC evidence exist; exact-frame capture, mutation/retry and integrated controls remain."
+      },
+      {
+        "id": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining",
+        "parent": "C0.6.remaining-after-mline-style-wire",
+        "deliverable": "Implement and qualify other MLINE allocation, geometry, output and native-edit profiles",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "dependsOn": "Profile-specific source, output, failure and native consumer evidence beyond selected AC1032 preview.",
+        "acceptance": "Implement and qualify remaining MLINE profiles with scoped behavior and required source, output and native evidence; preserve original parent gates. Selected AC1032 preview does not close this residual.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -6115,6 +6148,25 @@
       "newCompletedTotal": 32,
       "evidence": [
         "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate selected AC1032 MLINE preview and same-read LTYPE proof from remaining MLINE profiles.",
+      "retiredIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "replacementIds": [
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-preview",
+        "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining"
+      ],
+      "oldActiveTotal": 225,
+      "newActiveTotal": 226,
+      "oldCompletedTotal": 34,
+      "newCompletedTotal": 34,
+      "evidence": [
+        "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json"
       ]
     }
   ],
