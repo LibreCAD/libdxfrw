@@ -2723,12 +2723,45 @@
         "readiness": "conditional",
         "dependsOn": "Pinned candidate and the named P5-D source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory AC1024 TABLECONTENT reader and output owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "P5-D.1.s01.remaining.generated-object-tags",
+          "P5-D.1.s01.remaining.remaining"
+        ],
+        "readinessReason": "Split the generated standalone object name/description tag evidence from remaining producer and linked TABLE graph profiles."
+      },
+      {
+        "id": "P5-D.1.s01.remaining.generated-object-tags",
+        "parent": "P5-D.1",
+        "deliverable": "Independently inspect generated AC1024 standalone TABLECONTENT name and description tags in ASCII and Binary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Existing standalone TABLECONTENT object writer and allocation/retry controls; pinned independent DXF tag reader and isolated generated fixture.",
+        "acceptance": "Use the existing object writer on a generated AC1024 standalone one-cell value with distinct nonempty UTF-8 name and description. Independently inspect ASCII and Binary object tag streams, require a unique AcDbLinkedData group 1 name and group 300 description with exact decoded values and ordering, and use same-library typed readback as an additional control. Verify malformed string refusal, destination and caller-state preservation and corrected same-writer retry; rerun existing allocation rollback/retry controls. Record source/test hashes, tool versions, generated output identities and exact commands. This does not admit a linked TABLE graph, physical DWG source or native [3,2] profile.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Select source/producer profiles and their exact owners before closure; native [3,2] state is not established by generated inline controls."
+        "readinessReason": "The generated standalone object writer, failure controls and independent tag reader are locally available."
+      },
+      {
+        "id": "P5-D.1.s01.remaining.remaining",
+        "parent": "P5-D.1",
+        "deliverable": "Inventory remaining TABLECONTENT producer and linked TABLE/output owner profiles",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Pinned candidate and the named P5-D source and code owners; no implementation gate is implied.",
+        "acceptance": "Required outcome: Inventory AC1024 TABLECONTENT reader and output owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "Select actual producer and same-read source/output graph; a generated standalone object is not a linked TABLE or native cell witness."
       },
       {
         "id": "P5-D.1.s02",
@@ -8747,6 +8780,23 @@
       "newActiveTotal": 258,
       "oldCompletedTotal": 63,
       "newCompletedTotal": 63,
+      "evidence": []
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Separate generated standalone object name/description tag and readback evidence from remaining linked TABLE and physical producer profiles; no completion credit.",
+      "retiredIds": [
+        "P5-D.1.s01.remaining"
+      ],
+      "replacementIds": [
+        "P5-D.1.s01.remaining.generated-object-tags",
+        "P5-D.1.s01.remaining.remaining"
+      ],
+      "oldActiveTotal": 258,
+      "newActiveTotal": 259,
+      "oldCompletedTotal": 65,
+      "newCompletedTotal": 65,
       "evidence": []
     }
   ],
