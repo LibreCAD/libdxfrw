@@ -6,7 +6,7 @@ Select an exact producer/version/operation/consumer profile before implementatio
 
 A completed codec slice initially changes 0/207 (0.0%) to 1/207 (0.5%); a completed consumer slice changes 0/94 to 1/94 (1.1%); and a completed refactoring slice changes 0/32 to 1/32 (3.1%). These examples assume no scope split or reopened evidence. A scope expansion or reopening may lower the displayed percentage; report that denominator or status change separately from completed-slice delta. A commit may close several independently verified slices; a partial or bookkeeping-only commit has no completed-slice delta.
 
-Working plan based on parent `6b4dcb34e`: codec 56/246 (22.8%; 14 ready, 176 conditional), consumer 3/97 (3.1%; 7 ready, 87 conditional), refactoring 4/37 (10.8%; 2 ready, 31 conditional). The POLYLINE slice closes; HELIX, staged/raster and UNDERLAY/IMAGE reopen for exact-source review and named controls. `libdxfrw_dxf_r12_ellipse_boundary` failed with “extreme ellipse arithmetic failed” in patched normal and ASan/UBSan runs and in a separately compiled source-equivalent pre-patch baseline; the cause is unverified. Independent IMAGE/native, 1005 identity, extraction and migration gates remain open. The shared 10-commit sample `d609f6d8f` through `6b4dcb34e` contains 2 source-touching commits across 1 hour 4 minutes 33 seconds; it is an integration observation, not a per-plan rate or forecast.
+Working plan based on parent `9db03f1bb`: codec 56/246 (22.8%; 14 ready, 176 conditional), consumer 4/97 (4.1%; 6 ready, 87 conditional), refactoring 4/37 (10.8%; 2 ready, 31 conditional). The HELIX source-owner inventory is revalidated; staged/raster and UNDERLAY/IMAGE remain open for exact-source review and named controls. `libdxfrw_dxf_r12_ellipse_boundary` failed with “extreme ellipse arithmetic failed” in patched normal and ASan/UBSan runs and in a separately compiled source-equivalent pre-patch baseline; the cause is unverified. Independent IMAGE/native, 1005 identity, extraction and migration gates remain open. The shared 10-commit sample `f735be202` through `9db03f1bb` contains 3 source-touching commits across 49 minutes 50 seconds; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 
@@ -294,7 +294,7 @@ Historical and selected evidence:
 
 ## Consumers, 3D and qualification
 
-**3 / 97 (3.1%)** at the detailed baseline.
+**4 / 97 (4.1%)** at the detailed baseline.
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -378,7 +378,7 @@ Historical and selected evidence:
 | `P8-D5.fast.s02` | Test invalid resource or transform behavior and corrected retry | test | open | conditional | P8-D5 implementation for the same selected profile and provider. |
 | `P8-D5.exit.s01` | Independently compare selected FreeCAD geometry, units, layers and annotation | test | open | conditional | P8-D5.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D5.exit.s02` | Verify the claimed native FreeCAD platform route and installed converter | test | open | conditional | P8-D5.fast controls for the same profile plus the named independent or native witness. |
-| `P8-D6.input.s01.ac1032-helix-consumer-owners` | Pin the selected ODA AC1032 named-block HELIX and compare pinned LibreCAD callback/save owners | inventory | open | ready | Reopened after POLYLINE source change; rerun ODA/LibreDWG, current-source and pinned consumer callback/model/save controls. Prior evidence remains historical. Delivery, output, native and ABI gates remain open. |
+| `P8-D6.input.s01.ac1032-helix-consumer-owners` | Pin the selected ODA AC1032 named-block HELIX and compare pinned LibreCAD callback/save owners | inventory | complete | — | Rebound ODA/LibreDWG witness and pinned consumer callback/model/save source and tests after POLYLINE writer change. Prior evidence remains historical. Delivery, output, native and ABI gates remain open. |
 | `P8-D6.input.s01.remaining` | Pin remaining MLINE, HELIX, SHX, TRACE, VPORT or TEXT producer/version and consumer gap profiles | inventory | open | conditional | Select a distinct producer/version, consumer profile, source owner and reproducible witness. |
 | `P8-D6.input.s02` | Map selected callback, cache and resource owners to focused tests | inventory | open | conditional | For this exact outcome: Map selected callback, cache and resource owners to focused tests. Use the pinned source, owner and controls in parentScopes[P8-D6.input]; record a specific missing input or witness as a blocker. |
 | `P8-D6.implement.s01` | Implement one selected MLINE or HELIX callback and ownership profile | implementation | open | conditional | P8-D6.input source, owner and provider evidence for the same profile. |

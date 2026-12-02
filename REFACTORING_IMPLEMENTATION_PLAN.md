@@ -9,7 +9,7 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 **Readiness: mixed — 2 ready, 31 conditional.** The two reopened source-bound inventories are ready for exact-source revalidation; residual extractions remain conditional. Pin the next source/profile and its controls before selecting a move; public API changes also need a shipped ABI baseline.
 
-The POLYLINE serializer change reopens `R2.4.s01.staged-raster-cursor-comparison` and `R3.3.s01.ac1032-underlay-planned-image-lifecycle` pending exact-source review and their named focused controls; earlier revalidation receipts remain historical. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `d609f6d8f` through `6b4dcb34e` contains 2 source-touching commits across 1 hour 4 minutes 33 seconds; it is an integration observation, not a per-plan rate or forecast.
+The POLYLINE serializer change reopens `R2.4.s01.staged-raster-cursor-comparison` and `R3.3.s01.ac1032-underlay-planned-image-lifecycle` pending exact-source review and their named focused controls; earlier revalidation receipts remain historical. Independent IMAGE/native evidence, 1005 identity, broader extraction and migration remain open. The shared 10-commit sample `f735be202` through `9db03f1bb` contains 3 source-touching commits across 49 minutes 50 seconds; it is an integration observation, not a per-plan rate or forecast.
 
 Historical and selected evidence:
 

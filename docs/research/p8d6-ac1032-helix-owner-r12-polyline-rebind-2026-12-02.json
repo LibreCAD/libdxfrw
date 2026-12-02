@@ -1,0 +1,138 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+  "status": "REBOUND_SELECTED_PRODUCER_AND_CONSUMER_OWNER_INVENTORY",
+  "candidate": "9db03f1bb6aa8b23fc049368addcccc064d79c1a",
+  "scope": "Revalidate the selected AC1032 ODA HELIX source/consumer-owner inventory after the conservative R12 flags-zero POLYLINE linetype-scale and visibility refusal. No consumer runtime, output, native or ABI claim.",
+  "sourceReview": {
+    "command": "git diff b28125992 9db03f1bb -- src/libdxfrw.cpp",
+    "result": "The only serializer change rejects nondefault linetype scale or invisible flags-zero POLYLINE at AC1009 within writePolyline. HELIX and SPLINE do not use that entry point. DXF processHelix, writeSpline and writeHelix remain unchanged. All remaining checker-pinned codec and consumer files match historical hashes. This is source-level evidence, not a LibreCAD runtime save.",
+    "oldBlob": "1b3e5917583fbb311ea63a9880c3756c2c1db762",
+    "oldSha256": "99b37df241f7556adb001082789ed1ae67238ee9b6a431524b386369fc6b1700",
+    "newBlob": "4e13a1a056453e87241b748ba90e9d26227f7727",
+    "newSha256": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa",
+    "otherPinnedFiles": "All other tool-pinned codec and consumer files match historical hashes. The consumer root is a local archive tree without Git metadata; its individual files match the pinned inventory, not an independently verified Git checkout."
+  },
+  "reboundTool": {
+    "path": "tools/research/inventory_p8d6_helix_owners.py",
+    "sha256": "ec01f97cbc689c116d9052e8b4f58efde9eb58ab429be812567fd672562a9cd8",
+    "change": "Only the committed codec candidate identifier and serializer source SHA-256 are rebound; comparison and negative behavior are unchanged.",
+    "candidateIdentityLimit": "The reported candidate is a pinned source commit identifier; the tool verifies individual source bytes, not Git commit or clean working-tree identity. The clean candidate was independently confirmed with git rev-parse and status before the tool and receipt edits."
+  },
+  "producer": {
+    "source": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "generator": "tests/run_dwg_helix_block_control.py make_block_source",
+    "generatedDxfSha256": "e017392236036d4dc5d7b2d6d3e28dd836a0d385478a6b0aa844f230d3416f3e",
+    "converter": "ODA File Converter 27.1.0.0 macOS ARM64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "producedDwgSha256": "d1407a894dae3d8e89eacd85a51f338b12eedb6329ee750e7024d95d5d054216",
+    "decoder": "GNU LibreDWG dwgread 0.14",
+    "decoderSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "decodedJsonSha256": "87e7a42a805ac9704575b906b902bcfe1095457d7c6e12f2a9aec1b4d807b76c",
+    "artifactPolicy": "Produced DWG and JSON remain in scratch; hashes record this run, and generated ODA bytes may differ between runs. The generator, producer and decoder checks bind semantic results."
+  },
+  "revalidation": {
+    "inventoryOutputSha256": "1dcdb0d48a126c0d63d63dde1636ab2567bf0f8ebcc02e2845e295e209b4d2b1",
+    "identity": "HELIX 0x22 belongs to HELIX_TEST BLOCK_HEADER 0x24; modelspace 0x1 has INSERT 0x27 targeting 0x24 and ordinary SPLINE 0x23. Independent LibreDWG decoder and selected regression verify membership.",
+    "shape": "The inventory verifies degree 3 and all 13 seed-versus-LibreDWG Z coordinates, tolerance 1e-10, with endpoints 0 and 4.",
+    "ownerComparison": {
+      "codec": "DWG typed dispatch calls addHelix; default adapter fallback calls addSpline. The C++ callback controls use a typed and a spline-only sink, not RS_FilterDXFRW.",
+      "consumerImportSource": "addHelix calls addSpline. For degree 3 with control points, makeSplineFromDrw transfers x and y into RS_Vector; the z constructor argument defaults to zero. The selected seed has nonzero control-point z values.",
+      "consumerModelAndSaveSource": "RS_SplineData records spline controls/knots/weights and has no HELIX trailer fields; the EntitySpline save route uses writeSpline, with an R12 polyline branch. These are source observations, not a tested consumer save.",
+      "tests": "helix_tests.cpp registers typed codec capture/direct-writer tests; its HelixCapture is not RS_FilterDXFRW. Existing tests do not establish that this ODA input was imported, saved, rendered, or edited by the pinned consumer."
+    },
+    "negative": "Decoded JSON entity=HELIX changed only by adding 1 to second control-point Z is rejected with ODA/LibreDWG HELIX control-point Z differs from seed. This is a test-only decoded JSON mutation, not a malformed DWG.",
+    "negativeJsonSha256": "0ae1a461884b7a241cb4024f77d6f6a7ec70957e6772e211aca5a029da108807",
+    "retainedWitnessProbe": "The independently regenerated named.dwg also passed libdxfrw_dwg_helix_block_callback_tests: typed and spline-only once in both extrusion modes; truncated-input and callback-exception same-reader retries passed."
+  },
+  "tests": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL=ON -DLIBDXFRW_HELIX_BLOCK_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_HELIX_BLOCK_DWGREAD=/opt/homebrew/bin/dwgread",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_helix_block_callback_tests libdxfrw_dxf_spline_helix_dispatch_tests -j5",
+    "ctest": "ctest --test-dir BUILD -R \"^(libdxfrw_dwg_helix_block_oda|libdxfrw_dxf_spline_helix_dispatch)$\" -V --output-on-failure",
+    "result": "2/2 passed, 1.71 s total; DXF spline/HELIX 0.41 s, 30 s timeout; ODA AC1027/AC1032 callback and independent membership 1.28 s, 300 s timeout. ODA requires macOS GUI services.",
+    "releaseInventory": "python3 -B tools/generate_build_inventory.py --check: PASS, 1586 released files.",
+    "ctestInventory": "After optional ODA control disabled: python3 -B tools/run_native_qualification.py check-inventory --build-dir BUILD: PASS, 1434 tests.",
+    "buildPath": "/private/tmp/libdxfrw-helix-rebind-9db-build (compiled from 9db03f1bb)"
+  },
+  "reproduction": {
+    "generate": "python3 -B -c \"from pathlib import Path; import sys; sys.path.insert(0,'tests'); from run_dwg_helix_block_control import make_block_source; make_block_source(Path('tests/fixtures/dxf/ac1015_helix_freecad_control.dxf'), Path('<in>/named.dxf'))\"",
+    "oda": "ODAFileConverter <in> <out> ACAD2018 DWG 0 1 \"*.dxf\"",
+    "decode": "dwgread -O JSON -o <named.json> <out>/named.dwg",
+    "inventory": "python3 -B tools/research/inventory_p8d6_helix_owners.py --codec-root . --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --dwgread-json <named.json>",
+    "negative": "Copy decoded JSON, increment OBJECTS[HELIX].ctrl_pts[1].z by 1, then run the same inventory with that JSON; expect nonzero and source/witness mismatch.",
+    "callback": "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests <out>/named.dwg"
+  },
+  "limits": [
+    "No live LibreCAD import or save, native rendering, editing, exact 3D behavior, or binary ABI qualification.",
+    "Generated witness and LibreDWG comparison do not prove physical source-bit identity, full DWG graph, or other producers and versions.",
+    "Tool uses fixed individual source hashes and candidate label; it does not itself check repository commit identity.",
+    "Only the reopened input/source-owner inventory is closed; remaining consumer scopes and codec/native/output gates stay open."
+  ],
+  "historicalReceipts": [
+    {
+      "path": "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+      "sha256": "c30e1aefbfb05563e59407023c2cd9731c7eb6fefc38503772dc5d765a15d470",
+      "candidate": "5e9462022710eff40d2eedb3c7e1238897563c8e"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+      "sha256": "3c75951c0e6fb35a6c75b9c2b38073f79da269e2c7c4b0dea5aa8933da4e30e0",
+      "candidate": "e573b654e5d133552c5058bdc2d2a2becd5364bf"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+      "sha256": "7bd51f2b25ace602b8ebb265cffd42292721da613ac8beb83c9c8984b88c4a10",
+      "candidate": "e1f6b2715ab2eec3975ff6da36ef2bf118a3f56c"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-face-shadow-rebind-2026-12-02.json",
+      "sha256": "d97f14ff5f00c456da1be5081a10d20792ad1f1e177eeac35402bfb458f4a086",
+      "candidate": "46f34465216f2c3a68cecb755f560bb69da3a91f"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-mline-rebind-2026-12-02.json",
+      "sha256": "de4730d3573ee9cbec867c9457a784c792fc2c083966d14103e3784759381574",
+      "candidate": "629c7422347e40a74ca33a4bdc604a4e66e3b72b"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-lwpoly-weight-rebind-2026-12-02.json",
+      "sha256": "532d6a8c9c1527f3a2c5d628c04c1d483ce8fd97add1a4dc6903778f2720ef0a",
+      "candidate": "5d7689f7d21fdc3688d53c09624eb81b08e71b6b"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-arc-truecolor-rebind-2026-12-02.json",
+      "sha256": "8aa3ab93eebe20c84ba9e77dc91c1fa7461171e63f7d856d287cce1f3fa4a0b5",
+      "candidate": "729c2303a4499ce29055377543412567c42946ca"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-r12-text-rebind-2026-12-02.json",
+      "sha256": "3ca04d98556d413c698961bd66979ac8e708b44eecc3f2accba16465a2373b1d",
+      "candidate": "04b5e92305bb426d32a7361e05f2d7c2cac01e77"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-point-truecolor-rebind-2026-12-02.json",
+      "sha256": "2d7aff46de49aee9176d7cafb75c6686ed6d99417fbfdd66059dfc977560d17a",
+      "candidate": "ba7c2214ebc2e99622f971268067b3eda6527a3e"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-r12-insert-rebind-2026-12-02.json",
+      "sha256": "e7e433ae8af1c1959a58f7ef7d953ae96887fb524faad998f47f0c068a64bf3e",
+      "candidate": "5c3ffed67c48052c270ffd65676f6a9f00a5cf34"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-line-truecolor-rebind-2026-12-02.json",
+      "sha256": "6efa5cbea0a7cc42f60b6c2566e6e2d6edc26655b0ccc45310424d1d97770170",
+      "candidate": "f735be202c167a295158626f2d73eeec3526e02c"
+    },
+    {
+      "path": "docs/research/p8d6-ac1032-helix-owner-r12-circle-rebind-2026-12-02.json",
+      "sha256": "de305e3cbcd31b069d747900af0129a94a427f7ca09ccd12b673527449e41428",
+      "candidate": "b28125992436da0d12f96be8f07896e672f47a36"
+    }
+  ],
+  "historicalReceiptPolicy": "All twelve prior receipts remain unchanged as historical evidence.",
+  "testedSourceCommit": "9db03f1bb6aa8b23fc049368addcccc064d79c1a",
+  "sourceEquivalence": "All producer, callback and source-comparison tests were run from a clean isolated 9db03f1bb checkout; only the checker and this receipt were edited after candidate identity was established."
+}
