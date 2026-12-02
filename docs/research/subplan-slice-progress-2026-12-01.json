@@ -526,12 +526,14 @@
         "readiness": "ready",
         "dependsOn": "At exact source-equivalent head 53db48c06d41500e281435426a20fcf9b000c8e2 (no src/ or dwg2dxf/ changes through 88a27d703), generated AC1021 3DFACE source SHA-256 5b699ee67e82b89a9303b8431ad89b33a93953ed4e127ad7fc5b9cf638a47478 has group 284=3. Exact-source CLI -v2004 succeeds in ASCII/Binary but omits group 284; -v2007 retains it and four corners, independently inspected with ezdxf 1.4.5. The Autodesk AutoCAD 2007 DXF Reference documents group 284 shadow modes 0 through 3: https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_dxf_2007.pdf. It states no default for that group; no claim about missing versus explicit zero is inferred. This generated-source carrier observation is not native rendering evidence or proof all earlier format uses are invalid.",
         "acceptance": "Conservatively refuse nonzero shadow modes 1, 2 and 3 for 3DFACE-compatible tag/runtime type on pre-AC1021 DXF output. Cover each mode via direct/base/derived writer and live adapter, ASCII/Binary failure with sentinel preservation and immediate corrected same-writer/same-adapter retry; ensure modeled default zero retains existing behavior, and AC1021 output independently retains each nonzero mode and selected XYZ vertices. Record exact source, binary, tests and independent readback in a durable evidence receipt. Preserve existing behavior for other types and explicitly leave mode-zero presence, native rendering, producer qualification and general earlier-format semantics open.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: conservative nonzero 3DFACE shadow-mode downsave refusal. Retire no unrelated child; other types, zero presence and all parent gates remain open.",
         "supersededBy": [],
-        "readinessReason": "Generated exact-source 3DFACE shadow carrier loss and AC1021 preservation were independently observed in both encodings; 2007 primary reference and focused controls are identified."
+        "readinessReason": "Completed conservative nonzero 3DFACE shadow-mode downsave refusal with direct/base/derived and adapter ASCII/Binary sentinel preservation and immediate corrected retries, plus modeled zero and AC1021 independent readback. Zero presence, other types and native gates remain open."
       },
       {
         "id": "C0.4.s01",
@@ -5262,16 +5264,16 @@
         "readiness": "ready",
         "dependsOn": "Use the pinned locally authored seed tests/fixtures/dxf/ac1015_helix_freecad_control.dxf SHA-256 c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f and ODA File Converter 27.1.0.0 AC1032 generation and independent LibreDWG inspection from docs/research/p0-c06-ac1032-helix-named-block-callbacks-2026-12-01.json. Recheck the opt-in producer witness at candidate e1f6b2715ab2eec3975ff6da36ef2bf118a3f56c and pin the actual clean LibreCAD consumer candidate and its provider configuration; prior codec witness alone is not completion.",
         "acceptance": "Produce a reproducible durable inventory for the single named-block AC1032 ODA HELIX and modelspace INSERT, recording producer/version, seed and generated artifact identities, independent member/owner observation, current codec callback dispatch and its version/route, and the exact pinned LibreCAD filter/model callback and save owners and source hashes. Compare addHelix/addSpline and the spline save path to the selected source metadata, documenting which fields and entity type the consumer model can represent and which are absent or unverified. Rerun the producer/independent-reader controls at exact codec head and state what actual consumer behavior has and has not been run; inspect relevant tests and preserve source/role, same-read identity, delivery/exception, output/native editing/rendering and binary ABI gates. Do not credit the existing codec callback witness alone or infer successful native HELIX persistence.",
-        "status": "complete",
+        "status": "open",
         "evidence": [
           "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
           "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
           "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json"
         ],
         "completionCommit": null,
-        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
+        "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. All prior receipts remain historical until the changed source-bound tool is rebound and revalidated.",
         "supersededBy": [],
-        "readinessReason": "Rebound the HELIX source/consumer-owner inventory to candidate e1f6b2715 and reran producer, independent-reader, exact-source comparison and callback controls. Consumer import/save, native and ABI gates remain open."
+        "readinessReason": "Prior source-bound rebind is historical: its tool expects src/libdxfrw.cpp SHA-256 0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224, but the integrated 3DFACE serializer has SHA-256 504987361e154e080bac58af5531541ba661be1757eee2e30e86cd4beace3467. Rebind exact source and rerun producer, independent-reader and consumer-owner controls before closure."
       },
       {
         "id": "P8-D6.input.s01.remaining",
@@ -6687,6 +6689,26 @@
       "evidence": [
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_dxf_2007.pdf"
       ]
+    },
+    {
+      "kind": "reopen_active_slice",
+      "plan": "consumer_3d_qualification",
+      "reason": "3DFACE serializer change modifies src/libdxfrw.cpp, invalidating the completed HELIX inventory tool full-file SHA-256. Retain prior evidence as historical and rerun exact-source inventory before restoring completion.",
+      "reopenedIds": [
+        "P8-D6.input.s01.ac1032-helix-consumer-owners"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 95,
+      "oldCompletedTotal": 2,
+      "newCompletedTotal": 1,
+      "evidence": [
+        "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
+        "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
+        "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json"
+      ],
+      "oldSourceSha256": "0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224",
+      "newSourceSha256": "504987361e154e080bac58af5531541ba661be1757eee2e30e86cd4beace3467"
     }
   ],
   "parentScopes": {

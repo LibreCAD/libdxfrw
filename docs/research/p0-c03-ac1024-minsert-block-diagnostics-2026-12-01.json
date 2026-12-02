@@ -122,6 +122,11 @@
       "baseCommit": "bcca4e4be",
       "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
       "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
     }
   ]
 }

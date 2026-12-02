@@ -80,5 +80,12 @@
     "src/libdxfrw.cpp changed; hash-bound HELIX consumer-owner inventory requires explicit source rebind and revalidation."
   ],
   "integratedValidation": "On plan candidate bcca4e4be with reviewed patch: 14/14 combined normal controls passed (21.72s), exact 40 retained POINT output readbacks passed, optional ODA MLINE/HELIX plus DXF HELIX dispatch passed 3/3 (8.60s), and independent staged one- and 17-LINE ASCII/Binary readback passed without audit errors/fixes. R14 files physically have AC1014; ezdxf upgrades them in memory.",
-  "integrationSourceReview": "The HELIX consumer-owner inventory tool pins src/libdxfrw.cpp at SHA 457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d; this serializer edit changes the pinned source, so that consumer slice is reopened pending exact-source rebind. The shared-source adaptation allowlist entry was already stale and remains an open reconciliation item."
+  "integrationSourceReview": "The HELIX consumer-owner inventory tool pins src/libdxfrw.cpp at SHA 457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d; this serializer edit changes the pinned source, so that consumer slice is reopened pending exact-source rebind. The shared-source adaptation allowlist entry was already stale and remains an open reconciliation item.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
 }

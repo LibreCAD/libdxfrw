@@ -12365,6 +12365,13 @@ bool dxfRW::writeSolid(DRW_Solid *ent){
 bool dxfRW::write3dface(DRW_3Dface *ent){
     if (!preflightEntity(ent))
         return false;
+    // This entry point emits a 3DFACE even if the public tag was changed.
+    // Do not discard its selected shadow-mode carrier on downsave.
+    if (version < DRW::AC1021
+        && (ent->shadow == DRW::CastShadows
+            || ent->shadow == DRW::ReceiveShadows
+            || ent->shadow == DRW::IgnoreShadows))
+        return rejectDxfWriteWithReason("3DFACE", "shadow mode is not retained for this DXF target");
     if (ent->invisibleflag < DRW_3Dface::NoEdge
         || ent->invisibleflag > DRW_3Dface::AllEdges) {
         m_writeError = true;

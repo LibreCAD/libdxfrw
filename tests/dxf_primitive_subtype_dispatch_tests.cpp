@@ -11,7 +11,7 @@
 #include <string>
 
 namespace {
-enum class Entry { Point, Line, Circle, Ray, Xline, Trace, Text, Attrib, Hatch, Dimension };
+enum class Entry { Point, Line, Circle, Ray, Xline, Trace, Face, Text, Attrib, Hatch, Dimension };
 class Writer : public LC3CompatCheck {
 public:
     explicit Writer(dxfRW& writer) : out(writer) {}
@@ -23,6 +23,7 @@ public:
         case Entry::Ray: ok = out.writeRay(dynamic_cast<DRW_Ray*>(entity)); break;
         case Entry::Xline: ok = out.writeXline(dynamic_cast<DRW_Xline*>(entity)); break;
         case Entry::Trace: ok = out.writeTrace(dynamic_cast<DRW_Trace*>(entity)); break;
+        case Entry::Face: ok = out.write3dface(dynamic_cast<DRW_3Dface*>(entity)); break;
         case Entry::Text: ok = out.writeText(dynamic_cast<DRW_Text*>(entity)); break;
         case Entry::Attrib: ok = out.writeAttrib(dynamic_cast<DRW_Attrib*>(entity)); break;
         case Entry::Hatch: ok = out.writeHatch(dynamic_cast<DRW_Hatch*>(entity)); break;
@@ -90,12 +91,79 @@ struct CustomXline : DRW_Xline {};
 struct CustomText : DRW_Text {};
 struct CustomPoint : DRW_Point {};
 struct CustomCircle : DRW_Circle {};
+struct CustomFace : DRW_3Dface {};
 struct CustomRText : DRW_RText {};
 struct CustomArcAlignedText : DRW_ArcAlignedText {};
 struct CustomMPolygon : DRW_MPolygon {};
 struct CustomDimension : DRW_Dimension {};
 struct CustomLinearDimension : DRW_DimLinear {};
 struct CustomAttdef : DRW_Attdef {};
+class FaceShadowReader : public LC3CompatCheck {
+public:
+    void add3dFace(const DRW_3Dface& value) override {
+        ++count; mode = value.shadow;
+        valid = value.basePoint.x == 1. && value.basePoint.y == 2. && value.basePoint.z == 3.
+            && value.secPoint.x == 4. && value.secPoint.y == 5. && value.secPoint.z == 6.
+            && value.thirdPoint.x == 7. && value.thirdPoint.y == 8. && value.thirdPoint.z == 9.
+            && value.fourPoint.x == 10. && value.fourPoint.y == 11. && value.fourPoint.z == 12.
+            && value.invisibleflag == 5;
+    }
+    unsigned count = 0;
+    DRW::ShadowMode mode = DRW::CastAndReceieveShadows;
+    bool valid = false;
+};
+bool exerciseFaceShadow(const std::filesystem::path& path, bool binary) {
+    dxfRW output(path.string().c_str()); Writer writer(output);
+    DRW_3Dface face; face.basePoint = {1.,2.,3.}; face.secPoint = {4.,5.,6.};
+    face.thirdPoint = {7.,8.,9.}; face.fourPoint = {10.,11.,12.}; face.invisibleflag = 5;
+    CustomFace custom; custom.basePoint = face.basePoint; custom.secPoint = face.secPoint;
+    custom.thirdPoint = face.thirdPoint; custom.fourPoint = face.fourPoint; custom.invisibleflag = 5;
+    const auto check = [&](DRW::ShadowMode mode) {
+        dxfRW input(path.string().c_str()); FaceShadowReader reader;
+        return input.read(&reader, false) && reader.count == 1u && reader.valid && reader.mode == mode;
+    };
+    for (const auto& candidate : {std::make_pair(static_cast<DRW_3Dface*>(&face), Entry::Face),
+                                  std::make_pair(static_cast<DRW_3Dface*>(&face), Entry::Trace),
+                                  std::make_pair(static_cast<DRW_3Dface*>(&face), Entry::Line),
+                                  std::make_pair(static_cast<DRW_3Dface*>(&face), Entry::Point),
+                                  std::make_pair(static_cast<DRW_3Dface*>(&custom), Entry::Face)}) {
+        for (const auto version : {DRW::AC1009, DRW::AC1014, DRW::AC1015, DRW::AC1018}) {
+            for (const auto mode : {DRW::CastShadows, DRW::ReceiveShadows, DRW::IgnoreShadows}) {
+                { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
+                candidate.first->shadow = mode; writer.entity = candidate.first;
+                writer.entry = candidate.second; writer.ok = false;
+                if (output.write(&writer, version, binary) || writer.ok || contents(path) != "sentinel") return false;
+                candidate.first->shadow = DRW::CastAndReceieveShadows; writer.ok = false;
+                if (!output.write(&writer, version, binary) || !writer.ok
+                    || !check(DRW::CastAndReceieveShadows)) return false;
+            }
+        }
+        for (const auto mode : {DRW::CastAndReceieveShadows, DRW::CastShadows,
+                                DRW::ReceiveShadows, DRW::IgnoreShadows}) {
+            candidate.first->shadow = mode; writer.entity = candidate.first;
+            writer.entry = candidate.second; writer.ok = false;
+            if (!output.write(&writer, DRW::AC1021, binary) || !writer.ok || !check(mode)) return false;
+        }
+    }
+    // A caller can mutate the public eType, but write3dface still selects
+    // the 3DFACE wire record. Nonzero shadow must not bypass the guard.
+    for (const auto wrongTag : {DRW::POINT, DRW::CIRCLE, DRW::DXF_TRACE}) {
+        for (const auto mode : {DRW::CastShadows, DRW::ReceiveShadows, DRW::IgnoreShadows}) {
+            { std::ofstream file(path, std::ios::binary | std::ios::trunc); file << "sentinel"; }
+            face.eType = wrongTag; face.shadow = mode; writer.entity = &face;
+            writer.entry = Entry::Face; writer.ok = false;
+            if (output.write(&writer, DRW::AC1018, binary) || writer.ok || contents(path) != "sentinel") return false;
+            face.eType = DRW::E3DFACE; face.shadow = DRW::CastAndReceieveShadows; writer.ok = false;
+            if (!output.write(&writer, DRW::AC1018, binary) || !writer.ok
+                || !check(DRW::CastAndReceieveShadows)) return false;
+        }
+    }
+    // This guard intentionally does not change an unrelated TRACE path.
+    DRW_Trace trace; trace.basePoint = face.basePoint; trace.secPoint = face.secPoint;
+    trace.thirdPoint = face.thirdPoint; trace.fourPoint = face.fourPoint;
+    trace.shadow = DRW::IgnoreShadows; writer.entity = &trace; writer.entry = Entry::Trace; writer.ok = false;
+    return output.write(&writer, DRW::AC1018, binary) && writer.ok;
+}
 class PointAlphaReader : public LC3CompatCheck {
 public:
     void addPoint(const DRW_Point& value) override {
@@ -416,6 +484,6 @@ int main() {
         std::error_code ignored; std::filesystem::remove(path, ignored); } } cleanup{path};
     for (bool binary : {false, true})
         if (!exercise(path, binary) || !exerciseCircleColor(path, binary)
-            || !exercisePointAlpha(path, binary)) return 1;
+            || !exercisePointAlpha(path, binary) || !exerciseFaceShadow(path, binary)) return 1;
     return 0;
 }

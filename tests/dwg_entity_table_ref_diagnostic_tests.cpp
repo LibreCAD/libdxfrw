@@ -1959,7 +1959,69 @@ bool pointTransparencyControls(const std::filesystem::path& directory,bool keep)
 }
 }
 
+namespace {
+class FaceShadowReader final : public LC3CompatCheck {
+public:
+ void add3dFace(const DRW_3Dface& face) override {
+  ++count; mode=static_cast<int>(face.shadow);
+  geometry=face.basePoint.x==1. && face.basePoint.y==2. && face.basePoint.z==3.
+   && face.secPoint.x==4. && face.secPoint.y==5. && face.secPoint.z==6.
+   && face.thirdPoint.x==7. && face.thirdPoint.y==8. && face.thirdPoint.z==9.
+   && face.fourPoint.x==10. && face.fourPoint.y==11. && face.fourPoint.z==12.
+   && face.invisibleflag==5;
+ }
+ unsigned count=0;int mode=-1;bool geometry=false;
+};
+bool faceShadowControls(const std::filesystem::path& directory,bool keep) {
+ std::error_code ec;std::filesystem::create_directories(directory,ec);if(ec)return false;
+ struct Cleanup {std::filesystem::path root;bool keep;~Cleanup(){if(!keep){std::error_code e;std::filesystem::remove_all(root,e);}}} cleanup{directory,keep};
+ const auto output=directory/"output.dxf";
+ const auto check=[&](int mode) {dxfRW reader(output.string().c_str());FaceShadowReader sink;
+  return reader.read(&sink,false) && sink.count==1u && sink.mode==mode && sink.geometry;};
+ const auto copy=[&](const std::string& name) {if(!keep)return true;std::error_code e;
+  std::filesystem::copy_file(output,directory/name,std::filesystem::copy_options::overwrite_existing,e);return !e;};
+ for(int mode:{0,1,2,3}) {
+  const auto source=directory/("mode"+std::to_string(mode)+"-source.dxf");
+  {std::ofstream file(source,std::ios::binary|std::ios::trunc);
+   file << "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1021\n0\nENDSEC\n"
+           "0\nSECTION\n2\nENTITIES\n0\n3DFACE\n100\nAcDbEntity\n8\n0\n";
+   if(mode!=0)file << "284\n" << mode << "\n";
+   file << "100\nAcDbFace\n10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n"
+           "12\n7\n22\n8\n32\n9\n13\n10\n23\n11\n33\n12\n70\n5\n0\nENDSEC\n0\nEOF\n";
+   if(!file)return false;}
+  for(bool binary:{false,true}) {
+   const std::string prefix="mode"+std::to_string(mode)+(binary?"-binary-":"-ascii-");
+   for(const auto version:{DRW::AC1009,DRW::AC1014,DRW::AC1015,DRW::AC1018}) {
+    dx_iface adapter;dx_data data;
+    if(!adapter.fileImport(source.string(),&data,false) || !data.mBlock || data.mBlock->ent.size()!=1u)return false;
+    auto* face=dynamic_cast<DRW_3Dface*>(data.mBlock->ent.front());
+    if(!face || face->eType!=DRW::E3DFACE || static_cast<int>(face->shadow)!=mode)return false;
+    if(mode!=0) {
+     {std::ofstream file(output,std::ios::binary|std::ios::trunc);file<<"SENTINEL";if(!file)return false;}
+     if(adapter.fileExport(output.string(),version,binary,&data,false))return false;
+     {std::ifstream file(output,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(file),{})!="SENTINEL")return false;}
+     face->shadow=DRW::CastAndReceieveShadows;
+    }
+    if(!adapter.fileExport(output.string(),version,binary,&data,false) || !check(0))return false;
+    const char* revision=version==DRW::AC1009?"r12":version==DRW::AC1014?"r14":version==DRW::AC1015?"r2000":"r2004";
+    if(!copy(prefix+revision+(mode?"-corrected.dxf":"-default.dxf")))return false;
+   }
+   dx_iface adapter;dx_data data;
+   if(!adapter.fileImport(source.string(),&data,false))return false;
+   if(!adapter.fileExport(output.string(),DRW::AC1021,binary,&data,false) || !check(mode))return false;
+   if(!copy(prefix+"r2007.dxf"))return false;
+  }
+ }
+ return true;
+}
+}
+
 int main(int argc,char** argv){
+ if(argc==3 && std::string(argv[1])=="--keep-face-shadow") {
+  const bool passed=faceShadowControls(argv[2],true);
+  std::cout << "3DFACE shadow refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
+  return passed?0:1;
+ }
  if(argc==3 && std::string(argv[1])=="--keep-point-transparency") {
   const bool passed=pointTransparencyControls(argv[2],true);
   std::cout << "POINT transparency refusal and retry: " << (passed?"PASS":"FAIL") << '\n';
@@ -2029,6 +2091,7 @@ int main(int argc,char** argv){
      std::filesystem::path file;
      ~Cleanup() { std::error_code ignored; std::filesystem::remove(file, ignored); }
  } cleanup{dimensionFile};
+ if (!faceShadowControls(dimensionFile.string()+"-face-shadow",false)) { std::cerr << "3DFACE shadow controls failed\n"; return 23; }
  if (!pointTransparencyControls(dimensionFile.string()+"-point-transparency",false)) { std::cerr << "POINT transparency controls failed\n"; return 22; }
  if (!circleColorControls(dimensionFile.string()+"-circle-color",false)) { std::cerr << "CIRCLE truecolor controls failed\n"; return 21; }
  if (!r12InfiniteLossControls(dimensionFile.string()+"-r12-infinite",false)) { std::cerr << "R12 infinite-line loss controls failed\n"; return 20; }
