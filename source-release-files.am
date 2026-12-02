@@ -1708,6 +1708,8 @@ EXTRA_DIST = \
     tools/research/text_shadow_nonzero_handle_probe.cpp \
     tools/research/text_shadow_rebind/bind_p6f_retention.py \
     tools/research/text_shadow_rebind/c01.py \
+    tools/research/text_shadow_rebind/commit-additional-evidence-manifest.txt \
+    tools/research/text_shadow_rebind/commit-evidence-manifest.txt \
     tools/research/text_shadow_rebind/helix.py \
     tools/research/text_shadow_rebind/p5d.py \
     tools/research/text_shadow_rebind/p6a-fixed.py \
@@ -1770,6 +1772,7 @@ EXTRA_DIST = \
     tools/research/verify_tablecontent_standalone_tags.py \
     tools/research/verify_text_appearance_commit_binding.py \
     tools/research/verify_text_color_e1_binding.py \
+    tools/research/verify_text_shadow_commit_binding.py \
     tools/research/verify_text_shadow_nonzero_handle_differential.py \
     tools/research/verify_utf8_scalar_cxx14.py \
     tools/run_external_advisory.py \

@@ -40,7 +40,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p0-c01-text-color-rebind-2026-12-02.json",
           "docs/research/p0-c01-four-provider-input-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -561,7 +562,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p0-r12-text-visibility-scale-text-color-rebind-2026-12-02.json",
           "docs/research/p0-c04-r12-text-invisibility-refusal-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: selected ordinary TEXT invisibility at R12. Retire no existing child and preserve all other entity, version, property and native/output gates.",
@@ -632,7 +634,8 @@
           "docs/research/p0-nine-p5-text-shadow-rebind-2026-12-02.json",
           "docs/research/p0-nine-p5-text-appearance-rebind-2026-12-02.json",
           "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: explicit-alpha POINT conservative refusal and specified controls. Preserve unrelated children, default/ByBlock paths and all parent exit gates.",
@@ -673,7 +676,8 @@
           "docs/research/p0-lineweight-0d-source-bindings-2026-12-02.json",
           "docs/research/p0-prior-writer-lineweight-rebind-2026-12-02.json",
           "docs/research/p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Additional discovered scope only: selected R14 LWPOLYLINE explicit-lineweight loss refusal. Retire no unrelated child; other types and lineweight representations, native plotting and all parent gates remain open.",
@@ -737,7 +741,8 @@
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-pre2004-line-color-name-refusal-controls-2026-12-02.json",
           "docs/research/p0-c04-pre2004-line-color-name-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected LINE carrier only; preserve all other entity/color-name/native gates.",
@@ -785,7 +790,8 @@
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-primitive-line-combined-rebind-2026-12-02.json",
           "docs/research/p0-c04-pre2004-point-circle-arc-color-name-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected three generated carriers only; no blanket common-entity color policy or native rendering claim.",
@@ -961,7 +967,8 @@
           "docs/research/p0-combined-guards-cad093-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-r12-text-linetype-scale-refusal-2026-12-02.json",
           "docs/research/p0-c04-r12-text-linetype-scale-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected generated ordinary TEXT and R12 scale-loss refusal only; no inferred behavior for other subtype, field, producer, native or version profiles.",
@@ -1005,7 +1012,8 @@
           "docs/research/p0-alpha-328-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-three-primitive-alpha-refusal-controls-2026-12-02.json",
           "docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary LINE/CIRCLE/ARC carriers and explicit alpha only; no all-entity or inherited-rendering claim. CIRCLE is part of the split operation; LINE/ARC are sibling carriers within C0.4, not evidence that the original operation parent is complete.",
@@ -1049,7 +1057,8 @@
           "docs/research/p0-lineweight-0d-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-legacy-primitive-lineweight-refusal-controls-2026-12-02.json",
           "docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary LINE/CIRCLE/ARC and AC1009/AC1014 only; CIRCLE is the selected operation and LINE/ARC are sibling C0.4 carriers. No native rendering or general version claim.",
@@ -2054,7 +2063,8 @@
           "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
           "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Source-only selected ODA AC1024 CLAYER; CELTYPE, other profiles, suffix and output remain in the residual and parent gates.",
@@ -2831,7 +2841,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p5b-p6c-text-color-source-revalidation-2026-12-02.md",
           "docs/research/p5b-ac1021-field-identity-owner-census-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -2999,7 +3010,8 @@
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
           "docs/research/p5d-two-slice-line-color-rebind-2026-12-02.json",
           "docs/research/p5d-ac1024-inline-tablecontent-owner-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -3047,7 +3059,8 @@
           "docs/research/p0-line-color-name-7aa-source-bindings-2026-12-02.json",
           "docs/research/p5d-two-slice-line-color-rebind-2026-12-02.json",
           "docs/research/p5d-ac1024-standalone-tablecontent-name-tags-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -3881,7 +3894,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p6a-text-color-rebind-2026-12-02.json",
           "docs/research/p6a-r14-r2000-image-owner-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -4158,7 +4172,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p5b-p6c-text-color-source-revalidation-2026-12-02.md",
           "docs/research/p6c-ac1032-2025-tablecontent-source-owner-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -4437,7 +4452,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p6f-text-color-rebind-2026-12-02.json",
           "docs/research/p6f-legacy-graph-partial-owner-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -4668,7 +4684,8 @@
           "docs/research/p0-nine-slice-line-color-rebind-2026-12-02.json",
           "docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json",
           "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected AC1024 real-source MATERIAL/APPID dependency prerequisite only; all other edges and parent output/native gates remain open.",
@@ -4715,7 +4732,8 @@
           "docs/research/p0-nine-slice-line-color-rebind-2026-12-02.json",
           "docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json",
           "docs/research/p0-c3-architectural-dependencies-layer-2026-12-02.md",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -5144,7 +5162,8 @@
           "docs/research/p0-text-color-e1-source-bindings-2026-12-02.json",
           "docs/research/p0-c04-text-color-refusal-2026-12-02.json",
           "docs/research/p0-c04-pre2004-text-color-name-baseline-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary TEXT writer policy only; preserve other entities, producers, properties and native/output gates.",
@@ -5198,7 +5217,8 @@
           "docs/research/p6f-text-appearance-rebind-2026-12-02.json",
           "docs/research/p8-text-appearance-current-provider-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-text-appearance-rebind-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
@@ -5230,7 +5250,8 @@
           "docs/research/p6f-text-appearance-rebind-2026-12-02.json",
           "docs/research/p8-text-appearance-current-provider-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-text-appearance-rebind-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
@@ -5262,7 +5283,8 @@
           "docs/research/p6f-text-appearance-rebind-2026-12-02.json",
           "docs/research/p8-text-appearance-current-provider-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-text-appearance-rebind-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected ordinary TEXT writer fidelity policy only; do not qualify inherited values, subtype families, native rendering or the broader C0.4 parent.",
@@ -5308,7 +5330,8 @@
           "docs/research/p6f-text-shadow-retained-pair-2026-12-02.json",
           "docs/research/p5b-p6c-text-shadow-source-revalidation-2026-12-02.md",
           "docs/research/p8-text-shadow-current-provider-2026-12-02.json",
-          "docs/research/p8d5-freecad-architectural-text-shadow-rebind-2026-12-02.json"
+          "docs/research/p8d5-freecad-architectural-text-shadow-rebind-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Generated selected ordinary TEXT with shadowHandle zero and valid nonzero modeled modes only; all other source/target, subtype, native and parent work remains in the residual.",
@@ -5694,7 +5717,8 @@
           "docs/research/p0-table-appdata-committed-source-bindings-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Selected profile only; all remaining source, producer, native, release and parent gates remain open.",
@@ -5998,7 +6022,8 @@
           "docs/research/p8-fresh-consumer-line-color-name-provider-2026-12-02.json",
           "docs/research/p8d1-ellipse-input-line-color-name-provider-2026-12-02.json",
           "docs/research/p8d1-ellipse-elevation-xdata-input-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -6665,7 +6690,8 @@
           "docs/research/p8d5-freecad-architectural-line-table-appdata-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json",
           "docs/research/p8d5-freecad-architectural-line-edit-fcstd-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -6792,7 +6818,8 @@
           "docs/research/p8d6-ac1032-helix-owner-point-alpha-rebind-2026-12-01.json",
           "docs/research/p8d6-ac1032-helix-consumer-owner-rebind-2026-12-01.json",
           "docs/research/p8d6-ac1032-helix-consumer-owner-inventory-2026-12-01.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "Single ODA AC1032 named-block HELIX and pinned LibreCAD consumer owner/input inventory only; sibling residual, callbacks, output, native and ABI parent gates remain open. Prior receipts remain historical; the current rebind receipt records exact-source revalidation.",
@@ -7112,7 +7139,8 @@
           "docs/research/r1-ac1027-spline-publication-five-mline-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -7178,7 +7206,8 @@
           "docs/research/r1-spline-imagedef-architectural-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-imagedef-five-mline-rebind-2026-12-02.json",
           "docs/research/r1-ac1027-spline-imagedef-bl-contract-comparison-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -7304,7 +7333,8 @@
           "docs/research/r21-architectural-layer-rebind-2026-12-02.json",
           "docs/research/r21-ltype-control-dictionary-five-mline-rebind-2026-12-02.json",
           "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -7450,7 +7480,8 @@
           "docs/research/r24-staged-raster-polyline-rebind-2026-12-02.json",
           "docs/research/r24-staged-raster-circle-rebind-2026-12-02.json",
           "docs/research/r24-staged-raster-physical-cursor-comparison-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
@@ -7532,7 +7563,8 @@
           "docs/research/r33-underlay-image-polyline-rebind-2026-12-02.json",
           "docs/research/r33-underlay-image-circle-cursor-rebind-2026-12-02.json",
           "docs/research/r33-ac1032-underlay-planned-image-lifecycle-comparison-2026-12-02.json",
-          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json"
+          "docs/research/p0-text-appearance-source-bindings-2026-12-02.json",
+          "docs/research/p0-text-shadow-source-bindings-2026-12-02.json"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
