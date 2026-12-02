@@ -485,6 +485,21 @@
         "readinessReason": "Completed selected R12 RAY/XLINE refusal with direct/base/derived and adapter ASCII/Binary destination preservation and corrected retries; modern output and independent readback passed. Native and broader format gates remain open."
       },
       {
+        "id": "C0.4.pre2004-circle-truecolor-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-2004 CIRCLE output that would silently lose truecolor",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "At exact source-equivalent codec head fa023ca038e49763692d0efd80582e95ec2dc491 (no src or dwg2dxf changes since 5e9462022710eff40d2eedb3c7e1238897563c8e), the locally generated AC1018 CIRCLE input SHA-256 c6ba2d7548c7b6745c4599c562f29fd948f2af62a628bd70e92bcf58270b10b8 has truecolor 0x336699 (group 420) and ACI 3. CLI R12 and R2000 ASCII/Binary output silently drops 420 while AC1018 retains it; a direct adapter probe SHA-256 0da35cb12a262aef67ab602b2f6bcab22cd7246ff8768aadad8dcbae06468900 observes the same loss for AC1014 in both encodings. Independent ezdxf 1.4.5 readback inspected the generated control. Autodesk describes 420 precedence over conflicting ACI and True Color in AutoCAD 2004: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . The source is locally generated, not native producer qualification.",
+        "acceptance": "Refuse CIRCLE-compatible direct-writer and adapter output when truecolor would be lost in AC1009, AC1014 or AC1015; cover normal and caller-derived CIRCLE behavior without broadening ARC or other entity semantics. For each selected target and ASCII/Binary encoding, verify refusal and existing destination preservation followed by corrected same-writer or same-adapter retry. Exercise ACI-only/default CIRCLE compatibility and AC1018-or-later truecolor preservation in both encodings, with independent readback of the selected truecolor and ACI properties. Include exact tests, source and provider hashes and a durable receipt. Preserve non-CIRCLE and other-version behavior and all graph, producer, native rendering/editing and support gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: CIRCLE-compatible pre-AC1018 truecolor loss refusal; ARC, other entities, other properties and native qualification remain open. Retire no existing child.",
+        "supersededBy": [],
+        "readinessReason": "Generated exact-source CIRCLE loss and AC1018 positive are independently read back; the three legacy target versions, writer/adapter operations and controls are identified."
+      },
+      {
         "id": "C0.4.s01",
         "parent": "C0.4",
         "deliverable": "Implement and verify a selected nonplanar or negative-normal ELLIPSE profile",
@@ -6547,6 +6562,24 @@
         "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
         "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124"
       ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered CIRCLE pre-2004 truecolor loss-refusal work without retiring unrelated children or awarding implementation credit.",
+      "addedIds": [
+        "C0.4.pre2004-circle-truecolor-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 234,
+      "newActiveTotal": 235,
+      "oldCompletedTotal": 42,
+      "newCompletedTotal": 42,
+      "evidence": [
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+        "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
+      ],
+      "evidenceLimits": "The generated source and adapter probe are local exact-source observations; no native producer or platform rendering claim is made."
     }
   ],
   "parentScopes": {
