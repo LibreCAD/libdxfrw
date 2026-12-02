@@ -502,6 +502,21 @@
         "readinessReason": "Completed selected pre-2004 CIRCLE truecolor loss refusal, including explicit black, direct/derived and adapter ASCII/Binary refusal, destination preservation and corrected retry, plus ACI-only and AC1018+ controls; other entities, format and native gates remain open."
       },
       {
+        "id": "C0.4.pre2004-arc-truecolor-refusal",
+        "parent": "C0.4",
+        "deliverable": "Refuse pre-2004 ARC output that would silently lose truecolor",
+        "stage": "implementation",
+        "readiness": "ready",
+        "dependsOn": "The locally authored AC1018 ARC source /private/tmp/arc-truecolor-e7/source.dxf SHA-256 bdae2be82d8c8f18347234c479d75faea3936a49fb0e58ef5dc58f2699623760 contains ACI 3 and truecolor 0x336699. At source-equivalent e7b09ea0a/952409eb3 the AC1014 adapter outputs omit 420 in ASCII and Binary while AC1018 retains it, and the CLI omits 420 in R12 and R2000 ASCII output; preserve independent readback and exact execution details in the implementation receipt. Autodesk documents group 420 precedence and AutoCAD 2004 true color: https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm and https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004 . The source is generated, not native-producer qualification.",
+        "acceptance": "Refuse ARC-compatible direct-writer and adapter output when explicit truecolor would be lost in AC1009, AC1014 or AC1015. Exercise nonzero RGB and explicit black, correctly tagged ARC, caller-derived ARC and admitted CIRCLE-base dispatch, respecting existing subtype-routing policy. For each selected target and ASCII/Binary encoding verify refusal, preserved existing destination and corrected same-writer or same-adapter retry. Verify ACI-only/default ARC compatibility, AC1018-or-later truecolor preservation and geometry, unrelated entity controls and the existing CIRCLE refusal in both encodings, with independent readback of selected properties. Record exact source/test/provider identities and a durable receipt, including the R14 in-memory upgrade caveat. Preserve other entity/version, graph, producer, native rendering/editing and ABI gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Additional discovered scope only: ARC-compatible pre-AC1018 truecolor loss refusal. Retire no prior children and preserve all unrelated entity and native/output gates.",
+        "supersededBy": [],
+        "readinessReason": "The generated ARC fixture and current source-equivalent R14/modern adapter controls expose the loss; implement refusal and focused writer/adapter retries before closure."
+      },
+      {
         "id": "C0.4.pre2004-point-explicit-alpha-refusal",
         "parent": "C0.4",
         "deliverable": "Conservatively refuse POINT explicit alpha on DXF output before AC1018",
@@ -7019,6 +7034,23 @@
       "evidence": [
         "docs/research/p0-c06-ac1032-two-ltype-preview-2026-12-02.json",
         "docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json"
+      ]
+    },
+    {
+      "kind": "add_active_slice",
+      "plan": "codec",
+      "reason": "Add discovered pre-AC1018 ARC truecolor carrier-loss refusal without retiring other children or awarding completion credit.",
+      "addedIds": [
+        "C0.4.pre2004-arc-truecolor-refusal"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 239,
+      "newActiveTotal": 240,
+      "oldCompletedTotal": 48,
+      "newCompletedTotal": 48,
+      "evidence": [
+        "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+        "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004"
       ]
     }
   ],
