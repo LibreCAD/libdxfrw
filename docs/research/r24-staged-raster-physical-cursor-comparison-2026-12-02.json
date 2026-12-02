@@ -1,0 +1,46 @@
+{
+  "scope": "R2.4.s01.staged-raster-cursor-comparison",
+  "tested_commit": "f735be202c167a295158626f2d73eeec3526e02c",
+  "source_blobs": {
+    "src/intern/dxf_staged_output.h": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+    "src/intern/dxf_raster_output.h": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+    "src/intern/dxfreader.cpp": "bf547e4b3755e3963b1e81ea1a782933b2b3aa6b",
+    "tests/dwg2dxf_adapter_tests.cpp": "cf14abf1193a8ca6c73b94376007dadd44ec8c82",
+    "tests/dxf_staged_underlay_link_tests.cpp": "1cf539a0ab5b91581de50ecdb8434b5559222c91",
+    "src/libdxfrw.cpp": "3d77e3c6a368b33127f6a72a2c48b8007fa82e12"
+  },
+  "uncommitted_test_sha256": {
+    "tests/dxf_staged_image_reference_tests.cpp": "fb1a970a07c773fc46c5789e5772199e7c6982b9d6e1a36f0f33bfdb5bf0ab3f",
+    "tests/CMakeLists.txt": "2d09d808f951f7c374cc1660344356ebdbb6a6fdd5dae6c250eec6ff87474bd4"
+  },
+  "comparison": {
+    "ownership_and_lifetime": "Both cursors borrow string_view bytes, and token text spans are only valid while the caller-owned byte view remains valid. RecordCursor derives binary/profile from a staged view and uses dxfValueKindForCode; raster has its own hand-maintained classifier and independent integer and real parsing.",
+    "ascii": "RecordCursor frames code/value lines and validates only the code, leaving numeric values uninterpreted. Raster accepts unknown standalone ASCII codes as opaque text within range but parses known numeric fields strictly. Both require complete newline-terminated tokens; ordinary input reader is a separate, more tolerant path.",
+    "binary": "Both read two-byte group codes and use profile-specific known value widths; unknown widths refuse. Raster independently decodes numeric values and rejects nonfinite doubles; RecordCursor borrows raw spans without interpreting numeric values. Legacy code 80 is text in the legacy profile and is rejected as unknown binary in standalone. This observation is transport only, not schema or native application proof.",
+    "limits": "RecordCursor caps 4*1024*1024 tokens and limits ASCII lines/binary strings to DRW::kMaxDxfBinaryPayloadBytes (64 MiB). Raster caps 4,000,000 tokens; its cursor readLine and NUL search do not apply that same 64 MiB per-line limit. The live test reaches both distinct token ceilings and checks that the over-limit position is not advanced. The 64 MiB threshold is source-reviewed, not live exercised; neither statement is a general RSS limit.",
+    "failure": "Both clear the token on entry, but failure is not transactional. With code 70 and one of two payload bytes, both return false after advancing past the code and leave code 70 visible in their token. Callers must discard the token on failure. Neither cursor exposes reset; the test retries the corrected physical record in freshly constructed cursors, not the same instance. At the work limit they refuse without advancing and leave code -1.",
+    "scope_1005": "The direct byte matrix covers 102 nesting and group 1005 before and after group 1001. CommonEntityScope keeps the application-nested 1005 outside the common entity section and transitions to XDATA after 1001. This is a scope/classification check, not independent target-identity or 1005 remap proof. The named generated XRECORD application/fault controls provide additional scoped-output tests within their own profiles.",
+    "decision": "Do not merge the cursors or move the independently authored raster width/numeric logic into the production staged parser. Superficially similar framing has different limits, value validation and oracle ownership; moving it would also compromise independent cross-checking. Possible later extraction needs separate exact caller evidence while retaining an independent physical/peer oracle."
+  },
+  "new_hand_authored_controls": {
+    "file": "tests/dxf_staged_image_reference_tests.cpp",
+    "cases": "Ten explicit physical group/value vectors across ASCII/Binary and standalone/legacy profiles (40 selected positive cells); each has all shorter prefixes refused and corrected fresh-cursor retry. Text, integer, real, binary chunks, 102, 1001 and 1005 included. Also checks malformed ASCII numeric divergence, standalone versus legacy code-80 Binary transport, nontransactional partial binary integer, and both exact work ceilings. Binary bytes are authored directly; no production writer or classifier constructs the expected records.",
+    "limitations": "These are generated in-memory physical transport comparisons, not producer/native fixtures, full output closure or proof of all tags. Tests do not inject allocation failures or execute the 64 MiB limit."
+  },
+  "commands": {
+    "configure": "cmake -S . -B /private/tmp/libdxfrw-r24-compare-bbb-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF",
+    "build": "cmake --build /private/tmp/libdxfrw-r24-compare-bbb-build --target libdxfrw_dwg2dxf_adapter_tests libdxfrw_dxf_staged_image_reference_tests libdxfrw_staged_underlay_link_tests -j 4",
+    "ctest": "ctest --test-dir /private/tmp/libdxfrw-r24-compare-bbb-build -R '^(dwg2dxf_raster_observer_profiles|dwg2dxf_raster_observer_profile_faults|dwg2dxf_raster_xrecord_scope_framing|dwg2dxf_native_xrecord_application_scope|dwg2dxf_native_xrecord_scope_faults|libdxfrw_dxf_staged_image_reference|libdxfrw_staged_underlay_links)$' --output-on-failure",
+    "normal": "7/7 PASS at f735 with uncommitted test additions, 23.80s total; strengthened staged IMAGE control 11.03s.",
+    "sanitizer": "ASan/UBSan flags -fsanitize=address,undefined -fno-omit-frame-pointer; rebuilt serializer and relinked strengthened staged IMAGE target at f735; 1/1 PASS in 27.63s. Existing CTest timeout raised from 30s to 60s; test count unchanged."
+  },
+  "open_gates": [
+    "Remaining readers, auditors, versions, extraction and native/output qualification remain open.",
+    "Application-scoped 1005 target identity/remapping is not proved by the new physical scope vectors alone.",
+    "No same-instance cursor reset/retry is claimed."
+  ],
+  "earlier_tested_commit": "bbb89ab31fcd8687dcf268d96fddcb3afb68d14f",
+  "source_review": "Compared bbb89ab31..f735be202: LINE change adds a pre-AC1018 guard in writeLine; selected cursor implementation and named tests are unchanged. Rebuilt libdxfrw and relinked selected targets at f735 before rerunning the controls with the uncommitted test additions recorded below.",
+  "later_candidate": "e82f13c7a",
+  "later_candidate_equivalence": "git diff --stat f735be202 e82f13c7a -- src dwg2dxf tests is empty. Controls ran at f735 with test changes shown; no rebuild at e82 is claimed."
+}

@@ -7423,7 +7423,7 @@ target_compile_options(libdxfrw_dxf_staged_image_reference_tests PRIVATE ${LIBDX
 target_include_directories(libdxfrw_dxf_staged_image_reference_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dxf_staged_image_reference_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dxf_staged_image_reference COMMAND libdxfrw_dxf_staged_image_reference_tests)
-set_tests_properties(libdxfrw_dxf_staged_image_reference PROPERTIES LABELS "dxf;fast;image;transaction;generated" TIMEOUT 30)
+set_tests_properties(libdxfrw_dxf_staged_image_reference PROPERTIES LABELS "dxf;fast;image;transaction;generated" TIMEOUT 60)
 
 add_executable(libdxfrw_light_dxf_proxy_replay_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/light_dxf_proxy_replay_tests.cpp)

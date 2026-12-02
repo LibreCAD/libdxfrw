@@ -1242,8 +1242,107 @@ bool runContinuousProvider(const std::filesystem::path& path, bool binary,
     }
     return true;
 }
+// Hand-encoded physical vectors compare framing without using the writer or
+// production classifier to construct the expected bytes. The raster cursor
+// remains a separate implementation and is not made dependent on the auditor.
+bool compareStagedRasterCursorContracts() {
+    using Compat = dxfRW::DxfCompatibilityProfile;
+    using Profile = dx_raster_output::Profile;
+    using Kind = dx_raster_output::Kind;
+    struct Field { int code; const char* ascii; std::string binary; Kind kind; };
+    const std::vector<Field> fields{
+        {0,"LINE",std::string("LINE\0",5),Kind::Text},
+        {100,"AcDbEntity",std::string("AcDbEntity\0",11),Kind::Text},
+        {102,"{APP",std::string("{APP\0",5),Kind::Text},
+        {1005,"AB",std::string("AB\0",3),Kind::Text},
+        {102,"}",std::string("}\0",2),Kind::Text},
+        {40,"1.5",std::string("\0\0\0\0\0\0\370\77",8),Kind::Double},
+        {70,"7",std::string("\7\0",2),Kind::Integer},
+        {310,"ABCD",std::string("\2\253\315",3),Kind::Bytes},
+        {1001,"APP",std::string("APP\0",4),Kind::Text},
+        {1005,"CD",std::string("CD\0",3),Kind::Text}
+    };
+    for (bool binary : {false,true}) for (bool legacy : {false,true}) {
+        const auto compatibility=legacy?Compat::LibreCadMasterLegacy:Compat::StandaloneSafe;
+        const auto profile=legacy?Profile::LibreCadMasterLegacy:Profile::StandaloneSafe;
+        const dxfRW::DxfObjectsWriteView view{{},DRW::AC1032,binary,"",compatibility};
+        for (const auto& field : fields) {
+            std::string bytes;
+            if (binary) {bytes.push_back(static_cast<char>(field.code & 255));bytes.push_back(static_cast<char>((field.code >> 8)&255));bytes+=field.binary;}
+            else bytes=std::to_string(field.code)+"\n"+field.ascii+"\n";
+            dx_standard_output::RecordCursor staged(bytes,view);dx_standard_output::RecordCursor::Token first;
+            dx_raster_output::Cursor raster(bytes,binary,profile);dx_raster_output::Token second;
+            if (!staged.next(first) || !raster.next(second) || first.code!=field.code || second.code!=field.code
+                || second.type!=field.kind || staged.position()!=bytes.size() || raster.position()!=bytes.size()
+                || !staged.done() || !raster.done()) return false;
+            if (field.kind==Kind::Text && (first.text!=field.ascii || second.text!=field.ascii))return false;
+            if (field.kind==Kind::Double && second.real!=1.5)return false;
+            if (field.kind==Kind::Integer && second.number!=7)return false;
+            if (field.kind==Kind::Bytes && (binary ? first.text!=std::string_view("\253\315",2) || second.text!=std::string_view("\253\315",2)
+                                                 : first.text!="ABCD" || second.text!="ABCD"))return false;
+            for (std::size_t size=0;size<bytes.size();++size) {
+                const auto truncated=std::string_view(bytes).substr(0,size);
+                dx_standard_output::RecordCursor badStaged(truncated,view);dx_raster_output::Cursor badRaster(truncated,binary,profile);
+                if (badStaged.next(first) || badRaster.next(second))return false;
+            }
+            // Neither cursor offers reset; a newly constructed cursor can
+            // re-read the corrected token after each independent refusal.
+            dx_standard_output::RecordCursor retryStaged(bytes,view);dx_raster_output::Cursor retryRaster(bytes,binary,profile);
+            if (!retryStaged.next(first) || !retryRaster.next(second))return false;
+        }
+        dx_standard_output::CommonEntityScope scope(binary);
+        if (!scope.observe(100,"AcDbEntity") || !scope.inCommon()
+            || !scope.observe(102,"{APP") || scope.inCommon() || scope.complete()
+            || !scope.observe(1005,"AB") || scope.inCommon()
+            || !scope.observe(102,"}") || !scope.inCommon() || !scope.complete()
+            || !scope.observe(1001,"APP") || scope.inCommon()
+            || !scope.observe(1005,"CD") || scope.inCommon())return false;
+    }
+    // The staged cursor frames ASCII values without interpreting them; the
+    // independent raster cursor rejects an invalid numeric value.
+    const std::string invalid="40\nnot-a-number\n";
+    const dxfRW::DxfObjectsWriteView asciiView{{},DRW::AC1032,false,"",Compat::StandaloneSafe};
+    dx_standard_output::RecordCursor staged(invalid,asciiView);dx_standard_output::RecordCursor::Token first;
+    dx_raster_output::Cursor raster(invalid,false);dx_raster_output::Token second;
+    if (!staged.next(first) || first.code!=40 || raster.next(second)
+        || second.code!=40 || raster.position()!=invalid.size())return false;
+    // Failed next() is not transactional: after a complete binary code and
+    // one byte of a two-byte payload, both have consumed the code and leave
+    // it visible in the reset token. Callers must ignore that partial token.
+    const std::string partialInteger("\106\0\7",3);
+    const dxfRW::DxfObjectsWriteView partialView{{},DRW::AC1032,true,"",Compat::StandaloneSafe};
+    dx_standard_output::RecordCursor partialStaged(partialInteger,partialView);
+    dx_raster_output::Cursor partialRaster(partialInteger,true);
+    if(partialStaged.next(first) || partialRaster.next(second) || first.code!=70 || second.code!=70
+       || partialStaged.position()!=2u || partialRaster.position()!=2u)return false;
+    // 80 is an explicitly legacy text transport; standalone binary cannot
+    // infer its width. These bytes are authored directly, not by the writer.
+    const std::string legacy80("\120\0x\0",4);
+    const dxfRW::DxfObjectsWriteView safeView{{},DRW::AC1032,true,"",Compat::StandaloneSafe};
+    const dxfRW::DxfObjectsWriteView legacyView{{},DRW::AC1032,true,"",Compat::LibreCadMasterLegacy};
+    dx_standard_output::RecordCursor safe(legacy80,safeView),compat(legacy80,legacyView);
+    dx_raster_output::Cursor safeRaster(legacy80,true),compatRaster(legacy80,true,Profile::LibreCadMasterLegacy);
+    if (safe.next(first) || safeRaster.next(second) || !compat.next(first) || !compatRaster.next(second)
+        || first.code!=80 || first.text!="x" || second.text!="x")return false;
+    // Each record is a hand-authored binary code-0 plus empty NUL string.
+    // Check each observer's distinct work ceiling, and that the first
+    // over-limit call leaves its byte position at the completed boundary.
+    constexpr std::size_t rasterLimit=4000000u, stagedLimit=4u*1024u*1024u;
+    const std::string repeated(3u*(stagedLimit+1u), '\0');
+    dx_standard_output::RecordCursor countStaged(repeated,safeView);
+    dx_raster_output::Cursor countRaster(repeated,true);
+    for(std::size_t n=0;n<rasterLimit;++n)
+        if(!countStaged.next(first) || !countRaster.next(second))return false;
+    if(countRaster.position()!=3u*rasterLimit || countRaster.next(second)
+        || countRaster.position()!=3u*rasterLimit || second.code!=-1)return false;
+    for(std::size_t n=rasterLimit;n<stagedLimit;++n)if(!countStaged.next(first))return false;
+    if(countStaged.position()!=3u*stagedLimit || countStaged.next(first)
+        || countStaged.position()!=3u*stagedLimit || first.code!=-1)return false;
+    return true;
+}
 }
 int main() {
+    if (!compareStagedRasterCursorContracts()) { std::cerr << "staged/raster cursor comparison failed\n"; return 1; }
     const auto directory = std::filesystem::temp_directory_path() /
         ("staged-image-refs-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);
