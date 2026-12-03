@@ -1523,6 +1523,7 @@ tools/research/observe_pre2004_line_circle_arc_alpha_baseline.cpp
 tools/research/observe_pre2004_line_color_name_baseline.cpp
 tools/research/observe_pre2004_point_circle_arc_color_name_baseline.cpp
 tools/research/observe_r12_text_ltype_scale_baseline.cpp
+tools/research/p4_ac1032_assoc_owner_inventory.py
 tools/research/p4_forum_ltype_oda_compare.py
 tools/research/p4c_sweep_witness.cs
 tools/research/p4c_sweep_witness.csproj
