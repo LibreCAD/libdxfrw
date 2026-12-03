@@ -74,11 +74,39 @@ public:
       static_cast<std::size_t>(FrameSlot::Count);
   using FrameHandles = std::array<std::uint32_t, FrameCount>;
 
+  struct Frame {
+    std::uint32_t handle{DRW::NoHandle};
+    std::uint32_t sourceOffset{0u};
+    std::uint64_t sourceOrdinal{0u};
+    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+    std::uint16_t encodedType{0u};
+    std::uint16_t resolvedType{0u};
+    std::uint32_t objectDataBitSize{0u};
+    std::uint32_t handleStreamBitSize{0u};
+    std::vector<std::uint8_t> body;
+  };
+  using Frames = std::array<Frame, FrameCount>;
+
   virtual ~DwgIsoReaderCandidateRequest() = default;
   // Fill slots in FrameSlot order. Invalid, null or duplicate handles decline
   // the optional capture without changing the ordinary read.
   [[nodiscard]] virtual bool dwgIsoReaderCandidateFrameHandles(
       FrameHandles &handles) const noexcept = 0;
+  /// Called once after a successful AC1024 read for an accepted request.
+  /// captureComplete is true only when every requested frame passed its
+  /// source-map identity, framing, CRC and slot-type checks. On a failed or
+  /// incomplete capture, frames is empty. The view belongs to the reader and
+  /// is valid only for this callback; copy it inside the callback if it must
+  /// outlive the call. This observation grants no graph, output or
+  /// format-support authority.
+  virtual void dwgIsoReaderCandidateCaptureFinished(
+      const Frames &frames, std::size_t retainedBodyBytes,
+      bool captureComplete, bool captureFailed) noexcept {
+    (void)frames;
+    (void)retainedBodyBytes;
+    (void)captureComplete;
+    (void)captureFailed;
+  }
 };
 
 namespace dwgReaderDetail {
@@ -1359,17 +1387,7 @@ private:
   std::size_t m_verifiedTableCandidateBytes{0u};
   bool m_verifiedTableCandidateFailed{false};
   using DwgIsoCandidateFrameKind = DwgIsoReaderCandidateRequest::FrameSlot;
-  struct DwgIsoCandidateFrame {
-    std::uint32_t handle{DRW::NoHandle};
-    std::uint32_t sourceOffset{0u};
-    std::uint64_t sourceOrdinal{0u};
-    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
-    std::uint16_t encodedType{0u};
-    std::uint16_t resolvedType{0u};
-    std::uint32_t objectDataBitSize{0u};
-    std::uint32_t handleStreamBitSize{0u};
-    std::vector<std::uint8_t> body;
-  };
+  using DwgIsoCandidateFrame = DwgIsoReaderCandidateRequest::Frame;
   struct DwgIsoReaderCandidate {
     std::array<std::uint32_t,
                static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
@@ -1387,6 +1405,7 @@ private:
   [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
       const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept;
   void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
+  void deliverDwgIsoReaderCandidateFrames(DRW_Interface &iface) noexcept;
   std::unique_ptr<DwgIsoReaderCandidate> m_dwgIsoReaderCandidate;
   struct VerifiedTableCacheSourcePending {
     DwgVerifiedTableCacheSourceKind kind{DwgVerifiedTableCacheSourceKind::BlockRecord};

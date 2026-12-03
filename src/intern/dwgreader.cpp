@@ -1242,21 +1242,15 @@ void dwgReader::captureDwgIsoReaderCandidateFrames(
     std::size_t retainedBytes = 0u;
     for (std::size_t i = 0; i < candidate->requestedHandles.size(); ++i) {
       const std::uint32_t handle = candidate->requestedHandles[i];
-      const auto objectIt = ObjectMap.find(handle);
       const auto sourceIt = m_dwgSourceFrameIndexes.find(handle);
-      if (objectIt == ObjectMap.end() ||
-          sourceIt == m_dwgSourceFrameIndexes.end() ||
+      if (sourceIt == m_dwgSourceFrameIndexes.end() ||
           sourceIt->second >= m_dwgSourceFrameLedger.size()) {
         discardCandidate();
         return;
       }
-      const objHandle &object = objectIt->second;
       const DRW_DwgFrameCoverageEntry &source =
           m_dwgSourceFrameLedger[sourceIt->second];
-      if (object.handle != handle || source.m_handle != handle ||
-          object.loc != source.m_sourceOffset ||
-          object.sourceOrdinal != source.m_sourceMapOrdinal ||
-          object.sourceOffsetSpace != source.m_sourceOffsetSpace ||
+      if (source.m_handle != handle ||
           source.m_sourceOffsetSpace !=
               DRW_DwgFrameOffsetSpace::DecodedBuffer) {
         discardCandidate();
@@ -1339,6 +1333,20 @@ void dwgReader::captureDwgIsoReaderCandidateFrames(
   } catch (...) {
     discardCandidate();
   }
+}
+
+void dwgReader::deliverDwgIsoReaderCandidateFrames(DRW_Interface &iface) noexcept {
+  const DwgIsoReaderCandidate *const candidate =
+      m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr)
+    return;
+  auto *const sink = dynamic_cast<DwgIsoReaderCandidateRequest *>(&iface);
+  if (sink == nullptr)
+    return;
+  sink->dwgIsoReaderCandidateCaptureFinished(candidate->frames,
+                                              candidate->retainedBodyBytes,
+                                              candidate->complete,
+                                              candidate->captureFailed);
 }
 
 void dwgReader::recordDwgFramePhaseSnapshot(

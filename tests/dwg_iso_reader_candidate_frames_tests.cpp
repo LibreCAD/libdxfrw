@@ -1,9 +1,14 @@
 #include <array>
 #include <cstdint>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
+#include <string>
 #include <vector>
 
+#include "dx_iface.h"
+#include "libdwgr.h"
 #include "intern/dwgreader24.h"
 #include "intern/dwgbufferw.h"
 
@@ -82,6 +87,213 @@ std::array<std::size_t, kFrameCount> filledSizes(std::size_t value) {
     std::array<std::size_t, kFrameCount> result{};
     result.fill(value);
     return result;
+}
+
+struct CallbackCounts {
+    std::size_t blocks{0u};
+    std::size_t blockBegins{0u};
+    std::size_t blockEnds{0u};
+    std::size_t lines{0u};
+    std::size_t lwpolylines{0u};
+    std::size_t texts{0u};
+    std::size_t inserts{0u};
+    std::size_t layers{0u};
+    std::size_t appIds{0u};
+
+    bool operator==(const CallbackCounts &other) const {
+        return blocks == other.blocks && blockBegins == other.blockBegins &&
+               blockEnds == other.blockEnds && lines == other.lines &&
+               lwpolylines == other.lwpolylines && texts == other.texts &&
+               inserts == other.inserts && layers == other.layers &&
+               appIds == other.appIds;
+    }
+};
+
+class CallbackAuditIface : public dx_iface {
+public:
+    CallbackCounts counts;
+
+    void addBlock(const DRW_Block &data) override {
+        ++counts.blocks;
+        dx_iface::addBlock(data);
+    }
+    void setBlock(int data) override {
+        ++counts.blockBegins;
+        dx_iface::setBlock(data);
+    }
+    void endBlock() override {
+        ++counts.blockEnds;
+        dx_iface::endBlock();
+    }
+    void addLine(const DRW_Line &data) override {
+        ++counts.lines;
+        dx_iface::addLine(data);
+    }
+    void addLWPolyline(const DRW_LWPolyline &data) override {
+        ++counts.lwpolylines;
+        dx_iface::addLWPolyline(data);
+    }
+    void addText(const DRW_Text &data) override {
+        ++counts.texts;
+        dx_iface::addText(data);
+    }
+    void addInsert(const DRW_Insert &data) override {
+        ++counts.inserts;
+        dx_iface::addInsert(data);
+    }
+    void addLayer(const DRW_Layer &data) override {
+        ++counts.layers;
+        dx_iface::addLayer(data);
+    }
+    void addAppId(const DRW_AppId &data) override {
+        ++counts.appIds;
+        dx_iface::addAppId(data);
+    }
+};
+
+class CandidateCaptureIface final : public CallbackAuditIface,
+                                    public DwgIsoReaderCandidateRequest {
+public:
+    static constexpr FrameHandles selectedHandles{{
+        0x2159u, 0x127u, 0x01u, 0x1FBu, 0x1Bu, 0x04u, 0x10u}};
+
+    bool dwgIsoReaderCandidateFrameHandles(
+        FrameHandles &handles) const noexcept override {
+        handles = selectedHandles;
+        return true;
+    }
+
+    void dwgIsoReaderCandidateCaptureFinished(
+        const Frames &frames, std::size_t retainedBodyBytes,
+        bool captureComplete, bool captureFailed) noexcept override {
+        ++resultCallbackCount;
+        callbackCountsAtResult = counts;
+        captureCompleteResult = captureComplete;
+        captureFailedResult = captureFailed;
+        try {
+            capturedFrames = frames;
+            capturedBodyBytes = retainedBodyBytes;
+        } catch (...) {
+            copyFailed = true;
+        }
+    }
+
+    Frames capturedFrames{};
+    CallbackCounts callbackCountsAtResult{};
+    std::size_t capturedBodyBytes{0u};
+    std::size_t resultCallbackCount{0u};
+    bool captureCompleteResult{false};
+    bool captureFailedResult{false};
+    bool copyFailed{false};
+};
+
+struct ExpectedSourceFrame {
+    std::uint32_t handle;
+    std::uint64_t ordinal;
+    std::uint32_t offset;
+    std::uint32_t bodyBytes;
+    std::uint32_t handleBits;
+    std::uint16_t resolvedType;
+};
+
+bool sourceBoundCapture(const std::string &path) {
+    const auto fail = [](const char *message) {
+        std::cerr << "FAIL: pinned source capture: " << message << '\n';
+        return false;
+    };
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        return fail("input could not be opened");
+    const std::vector<char> sourceBytes{
+        std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    if (sourceBytes.size() != 128233u || sourceBytes.size() < 6u ||
+        std::string(sourceBytes.data(), 6u) != "AC1024")
+        return fail("input size or version differs from the pinned source");
+    std::uint64_t fingerprint = 14695981039346656037ull;
+    for (const char byte : sourceBytes) {
+        fingerprint ^= static_cast<std::uint8_t>(byte);
+        fingerprint *= 1099511628211ull;
+    }
+    if (fingerprint != 0x54de3ffd1828f13cull)
+        return fail("input fingerprint differs from the pinned source");
+
+    dx_data baselineData;
+    CallbackAuditIface baseline;
+    if (!baseline.fileImport(path, &baselineData, false))
+        return fail("ordinary baseline import failed");
+
+    dx_data candidateData;
+    CandidateCaptureIface candidate;
+    if (!candidate.fileImport(path, &candidateData, false))
+        return fail("opt-in candidate import failed");
+    if (candidate.resultCallbackCount != 1u)
+        return fail("successful full read did not deliver one complete candidate");
+    if (!candidate.captureCompleteResult) {
+        std::cerr << "FAIL: candidate frame capture did not complete; failed="
+                  << (candidate.captureFailedResult ? "true" : "false")
+                  << " retained=" << candidate.capturedBodyBytes << '\n';
+        return false;
+    }
+    if (candidate.copyFailed)
+        return fail("test sink could not copy the callback view");
+    if (!(candidate.callbackCountsAtResult == candidate.counts))
+        return fail("result arrived before ordinary callbacks finished");
+    if (!(candidate.counts == baseline.counts))
+        return fail("selected ordinary callback counts changed with opt-in capture");
+    if (baselineData.sourceFormat != dx_source_format::DWG ||
+        candidateData.sourceFormat != dx_source_format::DWG ||
+        baselineData.sourceVersion != DRW::AC1024 ||
+        candidateData.sourceVersion != DRW::AC1024 ||
+        baselineData.dwgReadOutcome.error != candidateData.dwgReadOutcome.error ||
+        baselineData.dwgReadOutcome.observations.entityParseFailures !=
+            candidateData.dwgReadOutcome.observations.entityParseFailures ||
+        baselineData.dwgReadOutcome.observations.objectParseFailures !=
+            candidateData.dwgReadOutcome.observations.objectParseFailures)
+        return fail("read version, error or parse-failure counters changed");
+
+    const std::array<ExpectedSourceFrame, kFrameCount> expected{{
+        {0x2159u, 253u, 48130u, 61u, 45u,
+         static_cast<std::uint16_t>(dwgType::LINE)},
+        {0x127u, 110u, 5304u, 2634u, 2912u,
+         DRW::DwgBlockRecordObjectType},
+        {0x01u, 0u, 4u, 22u, 134u, DRW::DwgBlockControlObjectType},
+        {0x1FBu, 116u, 267u, 45u, 28u, DRW::DwgAppIdObjectType},
+        {0x1Bu, 24u, 232u, 29u, 190u, DRW::DwgAppIdControlObjectType},
+        {0x04u, 3u, 45041u, 30u, 102u, DRW::DwgLayerObjectType},
+        {0x10u, 15u, 142u, 12u, 54u, DRW::DwgLayerControlObjectType},
+    }};
+    std::size_t expectedRetainedBytes = 0u;
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        const auto &actual = candidate.capturedFrames[i];
+        const auto &want = expected[i];
+        if (actual.handle != want.handle ||
+            actual.sourceOrdinal != want.ordinal ||
+            actual.sourceOffset != want.offset ||
+            actual.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer ||
+            actual.resolvedType != want.resolvedType ||
+            actual.objectDataBitSize != want.bodyBytes * 8u - want.handleBits ||
+            actual.handleStreamBitSize != want.handleBits ||
+            actual.body.size() != want.bodyBytes)
+        {
+            std::cerr << "FAIL: source slot " << i << " expected handle 0x"
+                      << std::hex << want.handle << " at offset " << std::dec
+                      << want.offset << " but got handle 0x" << std::hex
+                      << actual.handle << " at offset " << std::dec
+                      << actual.sourceOffset << " ordinal "
+                      << actual.sourceOrdinal << " body " << actual.body.size()
+                      << " bytes and resolved type " << actual.resolvedType
+                      << '\n';
+            return false;
+        }
+        expectedRetainedBytes += want.bodyBytes;
+    }
+    if (candidate.capturedBodyBytes != expectedRetainedBytes)
+        return fail("aggregate retained byte count differs from the receipt");
+
+    std::cout << "PASS: pinned AC1024 source delivered seven CRC-checked "
+                 "candidate frames; selected callback counts match the "
+                 "ordinary import\n";
+    return true;
 }
 
 } // namespace
@@ -180,7 +392,14 @@ public:
     }
 };
 
-int main() {
+int main(int argc, char **argv) {
+    if (argc == 3 && std::string(argv[1]) == "--source-bound")
+        return sourceBoundCapture(argv[2]) ? 0 : 1;
+    if (argc != 1) {
+        std::cerr << "usage: libdxfrw_dwg_iso_reader_candidate_frames_tests "
+                     "[--source-bound <AC1024 DWG>]\n";
+        return 2;
+    }
     int failures = 0;
     const auto expect = [&failures](bool condition, const char *message) {
         if (!condition) {
