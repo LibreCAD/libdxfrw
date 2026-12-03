@@ -5089,7 +5089,7 @@
           "docs/research/p0-c3-iso-reader-candidate-frame-body-binding-2026-12-03.json",
           "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
         ],
-        "completionCommit": null,
+        "completionCommit": "a021f4c2dc52dd049271a95b629d647a7638f243",
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames",
         "stage": "implementation",
@@ -5128,12 +5128,13 @@
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed",
         "stage": "implementation",
-        "readiness": "conditional",
+        "readiness": "ready",
         "deliverable": "Bind selected LINE EED, named-block membership, ordered control slots and provider identities to the same read",
         "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and the completed selected physical-source and graph-source receipts for the same pinned input.",
         "acceptance": "From the same finalized read as the retained frames, preserve the selected 2,634-byte BLOCK_HEADER body, all 117 ordered member slots including nulls, the 2,088-byte opaque preview, selected LINE EED bytes and APPID association, and APPID/LAYER provider identities and extension pointers. Retain control-slot order, nulls, full handles and roles for BLOCK_CONTROL, APPID_CONTROL and LAYER_CONTROL without dropping unrelated state. Verify that the selected LINE occurs once in the chosen block and parsed block census; report separately that this does not prove physical enumeration of every possible block record. Keep BLOCK EED payloads and LAYER scalar fields explicitly marked typed-only or unverified where no physical comparison exists.",
         "scopePolicy": "Same selected read and source identities as the frames child; no inference about unenumerated records or other drawings.",
-        "progressGroup": "C3.1.iso-reader-candidate"
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "The pinned source and graph receipts are available and the .frames child closed on the same source; same-read membership and EED capture is now ready to implement."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",

@@ -5,11 +5,11 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 ## Progress
 
-### Current ledger snapshot — HEAD `6feed3524caf`
+### Current ledger snapshot — latest unit-bearing commit `a021f4c2dc52`
 
-Refactoring / API is **7/38 (18.4%)**, with **0 ready / 31 conditional** active slices. The linked codec plan is **93/286 (32.5%; 4 ready / 189 conditional)** and consumer / 3D / qualification is **8/101 (7.9%; 5 ready / 88 conditional)**. These are separate denominators. The latest source commit `409e7ec5a2eb` closed one codec-only outcome and **0 refactoring slices**; refactoring earned **0.0 completion-credit points**. Documentation checkpoint `6feed3524caf` also changed no units, so the ratio remains **7/38 (18.4%)**.
+Refactoring / API is **7/38 (18.4%)**, with **0 ready / 31 conditional** active slices. The linked codec plan is **94/286 (32.9%; 4 ready / 188 conditional after its plan checkpoint)** and consumer / 3D / qualification is **8/101 (7.9%; 5 ready / 88 conditional)**. These are separate denominators. The source-bound ISO candidate test/evidence commit `a021f4c2dc52` closed **0 refactoring slices** and earned **0.0 completion-credit points**. The following plan checkpoint also changes no refactoring units or denominator.
 
-The shared rolling-ten first-parent sample is `cd04c4585..6feed3524`: **2/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **5,041 seconds**, and **+1 codec / 0 consumer / 0 refactoring closures**. This is repository integration cadence; it does not estimate refactoring speed, effort per slice, or completion time. For every substantive or scope-changing commit, keep the refactoring before/after ratio and readiness visible, including an explicit zero delta when no R1–R6 slice closes; retain measured build target and duration separately from the shared cadence sample.
+The shared rolling-ten first-parent sample at `a021f4c2dc52` is `4c29fb383..a021f4c2`: **1/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **6,064 seconds**, and **+2 codec / 0 consumer / 0 refactoring closures**. This is repository integration cadence; it does not estimate refactoring speed, effort per slice, or completion time. For every substantive or scope-changing commit, keep the refactoring before/after ratio and readiness visible, including an explicit zero delta when no R1–R6 slice closes; retain measured build target and duration separately from the shared cadence sample.
 
 ### Refactoring work card and commit exit
 
