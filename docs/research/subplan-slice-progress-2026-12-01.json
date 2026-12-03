@@ -3543,12 +3543,15 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-F source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory table, layer and cell precedence owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5f-table-layer-cell-precedence-owner-inventory-2026-12-02.json",
+          "tools/research/p5f_table_layer_cell_precedence_owner_inventory.py"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "The current source-owner map is complete for this inventory slice. Precedence remains conditional on the named competing-value producer witness, source-to-model binding, independent output, and native rendering gates."
       },
       {
         "id": "P5-F.1.s02",
@@ -10250,8 +10253,21 @@
     "P5-F.1": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
       "originalScope": "1. [P5-F.1] **Input/owner:** Obtain a producer state with competing table, layer and cell values; reuse a P5-D capture only if it actually contains that state. Locate TABLE parse/storage/write and rendering/consumer precedence.",
-      "namedControls": [],
-      "namedOwners": []
+      "namedControls": [
+        "tools/research/p5f_table_layer_cell_precedence_owner_inventory.py replays 31 exact source anchors against ten pinned source files",
+        "docs/research/p5e-selected-owner-inventory-2026-12-02.json is a selected AC1021 source/callback inventory with unauthenticated creation history",
+        "docs/research/p5-ac1018-table-cell-appearance-overrides-dwg-writer-2026-11-08.json is generated codec self-consistency evidence without native rendering"
+      ],
+      "namedOwners": [
+        "src/drw_entities.h and src/drw_entities.cpp: TABLE/TABLECONTENT storage and parsing",
+        "src/drw_objects.h and src/drw_objects.cpp: LAYER model defaults, appearance/resource parsing, and DWG field parsing",
+        "src/drw_objects.h and src/drw_objects.cpp: TABLESTYLE/CELLSTYLEMAP models and parsing",
+        "src/intern/dwgreader.cpp: typed custom-object dispatch and callbacks",
+        "src/libdxfrw.cpp and src/intern/dwgwriter15.cpp: DXF and DWG serialization owners",
+        "dwg2dxf/dx_iface.cpp: resource retention, graph validation, and staged-body checks",
+        "Native precedence is owned by a CAD consumer and is not established by libdxfrw sources"
+      ],
+      "inventoryDisposition": "Complete local source-owner mapping only. No competing-value precedence matrix, producer operation, source-to-model precedence binding, emitted-value proof, or native renderer result is established."
     },
     "P5-F.2": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
