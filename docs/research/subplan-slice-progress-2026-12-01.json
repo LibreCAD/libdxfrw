@@ -14,14 +14,15 @@
   },
   "countingPolicy": {
     "formula": "100 * completed active slices / all active slices in that subplan, rounded to one decimal for display. Active means status open or complete; retired slices are excluded. The initial denominator remains fixed until an explicitly recorded scope change.",
-    "afterEveryCommit": "Report each subplan completed/total and percentage, readiness, IDs closed and completed-slice delta, plus shared implementation speed. A commit completing no slice has delta zero; do not award progress merely for a commit.",
+    "afterEveryCommit": "After each substantive or scope-changing commit, run python3 -B tools/research/report_subplan_progress.py --revision <commit> and record all three plan ratios, completed-slice, net percentage-point, and current-denominator completion-credit deltas, denominator changes, reopened/closed IDs, readiness counts and deltas, and the shared first-parent-window speed report. A commit completing no slice has a zero slice and zero earned-percentage-point delta; never award progress for a commit. The follow-up checkpoint identifies the completed commit; checkpoint-only commits are administrative and do not trigger recursive checkpoints.",
     "completion": "The named deliverable itself must be complete, not merely inventoried or proposed. For a code deliverable, land the scoped behavior or extraction and its focused positive, failure/rollback and retry controls. For an explicitly named inventory or independent/native witness, record that specific outcome and provenance. Link durable evidence; no prior-baseline work is credited again. Git history identifies the closing commit without a self-referential hash.",
     "scopeChanges": "If the active slice itself still spans more profiles, operations or source families than the next change can finish, retire that slice and create explicit selected child slices plus residual slice(s); an already atomic child is not split merely because its original parent is broad. Record reason, retired ID, replacement IDs, old/new active totals and evidence in the same change. Previously completed work is not counted twice. Scope expansion or reopening invalid evidence can reduce the percentage; report that adjustment separately from completed-slice delta.",
     "parentGates": "Every original parent remains an exit gate: all of its active children and the parent’s original done condition must be satisfied. Splitting and counting a child does not promote format or native support.",
     "readiness": "Each slice records ready, conditional, or blocked plus a concrete reason. Ready means its immediate local work can start; conditional means named prerequisites must be checked; blocked means a specifically required unavailable input is recorded. Refresh these statuses when evidence or access changes; native qualification remains a separate gate.",
     "overlap": "Subplan slices differ in effort and can overlap; do not combine their percentages or use them as an ETA.",
     "statuses": "Allowed slice statuses: open, complete, retired. Count open and complete as active; count only complete in the numerator. A retired slice records nonempty replacement IDs, which must exist and retain its parent scope. A complete slice requires durable evidence and the named deliverable; an open slice has no completion credit. Scope-change records name old and new active totals and replacement IDs.",
-    "scopeChangeRecord": "For each later split or reopening, append a record with plan, reason, retired or reopened IDs, replacement IDs, old and new active totals, old and new completed totals, and supporting evidence. The initial decomposition record describes prior parent counts and active slice counts; no new work is credited."
+    "scopeChangeRecord": "For each later split or reopening, append a record with plan, reason, retired or reopened IDs, replacement IDs, old and new active totals, old and new completed totals, and supporting evidence. The initial decomposition record describes prior parent counts and active slice counts; no new work is credited.",
+    "implementationSpeed": "Report the rolling ten first-parent endpoints, source-touching commit count, distinct src/ and dwg2dxf/ paths touched, elapsed commit-time span, and slice closures by plan over the same window. These are integration and delivery cadence observations; the unequal slice counts cannot be combined or converted to effort estimates or an ETA. A window with no source-touching commits must show zero even if inventory or evidence slices closed."
   },
   "plans": {
     "codec": [
@@ -260,19 +261,21 @@
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary",
         "deliverable": "Resolve FreeCAD’s DWG/DXF import boundary and identify any direct libdxfrw API dependency",
         "dependsOn": "Pin the FreeCAD source/patch set and exact importer module or executable used by the selected workflow. Trace the converter selection and command line from importer entry through conversion and DXF reopen; identify whether any linked target actually includes or links libdxfrw.",
-        "acceptance": "Record source commit and patch/tree hashes, importer target/runtime, converter executable hash/version and arguments, intermediate DXF handoff, and any direct libdxfrw headers/symbols if present. If the route invokes an external DWG converter and does not directly consume libdxfrw, document that as an explicit C0.2 scope disposition and identify the separate workflow gate that owns FreeCAD import behavior. Do not count an indirect converter workflow as C++ source or binary ABI compatibility evidence.",
+        "acceptance": "Pin the FreeCAD source commit, archive hash, patch-set digest, loaded importer module hashes and exact incremental build provenance. Trace DWG open through converter selection, complete argv, exit status, temporary DXF hash and reopen owner. Pin the converter executable and its libdxfrw library; state whether the CLI exposes a tool version or only an output-format option. For the exact loaded FreeCAD Import module, compare its hash to the runtime receipt, enumerate dynamic dependencies, scan defined and undefined demangled symbols, and hash-check the owning DXF implementation files for direct libdxfrw headers/tokens. Record a direct-link result or evidence-backed no-direct-link disposition. If this route only invokes an external converter, assign workflow behavior to the separate FreeCAD import gate and award no C++ API/ABI credit. Preserve exact profile and incremental-build/native/platform limitations.",
         "evidence": [
           "docs/research/p8d5-freecad-importer-input-inventory-2026-12-01.json",
-          "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json"
+          "docs/research/p0-cxx14-freecad-direct-link-disposition-2026-12-02.json",
+          "tools/research/freecad_direct_link_disposition.py"
         ],
         "scopePolicy": "One pinned FreeCAD import route and converter artifact. Other import/export backends or FreeCAD revisions remain outside this child and must be named in the residual if they consume libdxfrw.",
         "readinessReason": "The importer source and selected converter route have been inventoried locally; the bounded outcome is to establish the actual dependency boundary, including a documented no-direct-link disposition if applicable.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
-        "status": "open",
+        "status": "complete",
         "completionCommit": null,
-        "supersededBy": []
+        "supersededBy": [],
+        "result": "For the pinned single open workflow, FreeCAD invokes an external current-source dwg2dxf executable, reopens its DXF through FreeCAD Import, and has no direct libdxfrw dependency in the loaded Import module or audited source. This closes the bounded direct-consumer disposition only; FreeCAD workflow qualification remains under P8-D5."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.residual",

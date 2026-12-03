@@ -77,16 +77,38 @@ def summarize(current, previous):
     result = {}
     for name in NAMES:
         cur = now[name]
-        old = before[name] if before else {"active": set(), "complete": set()}
+        old = before[name] if before else {
+            "active": set(), "complete": set(), "readiness": {}}
         total = len(cur["active"])
+        old_total = len(old["active"])
+        completed_delta = len(cur["complete"]) - len(old["complete"])
+        current_percentage = (round(100.0 * len(cur["complete"]) / total, 1)
+                              if total else None)
+        previous_percentage = (round(100.0 * len(old["complete"]) / old_total, 1)
+                               if old_total else None)
         result[name] = {
             "completed": len(cur["complete"]), "total": total,
-            "percentage": round(100.0 * len(cur["complete"]) / total, 1) if total else None,
+            "percentage": current_percentage,
+            "previousCompleted": len(old["complete"]),
+            "previousTotal": old_total,
+            "previousPercentage": previous_percentage,
+            "completedDelta": completed_delta,
+            "denominatorDelta": total - old_total,
+            "percentagePointDelta": (round(current_percentage - previous_percentage, 1)
+                                     if current_percentage is not None
+                                     and previous_percentage is not None else None),
+            "completionDeltaPointsAtCurrentDenominator": (
+                round(100.0 * completed_delta / total, 1) if total else None),
             "closed": sorted(cur["complete"] - old["complete"]),
             "reopened": sorted((old["complete"] - cur["complete"]) & cur["active"]),
             "added": sorted(cur["active"] - old["active"]) if before else [],
             "retired": sorted(old["active"] - cur["active"]) if before else [],
             "readiness": cur["readiness"],
+            "readinessDelta": {
+                state: cur["readiness"].get(state, 0)
+                - old["readiness"].get(state, 0)
+                for state in ("ready", "conditional", "blocked")
+            },
         }
     return result
 
@@ -97,12 +119,22 @@ def speed(revision):
         return None
     times = [int(git("show", "-s", "--format=%ct", c).stdout) for c in (commits[-1], commits[0])]
     count = 0
+    source_commits = []
+    source_paths = set()
     for commit in commits:
         paths = git("diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", commit).stdout.split(b"\0")
-        count += any(p.startswith((b"src/", b"dwg2dxf/")) for p in paths)
+        touched = [p for p in paths if p.startswith((b"src/", b"dwg2dxf/"))]
+        if touched:
+            count += 1
+            source_commits.append(commit)
+            source_paths.update(touched)
     seconds = times[1] - times[0]
-    return {"oldest": commits[-1], "newest": commits[0], "sourceTouchingCommits": count,
-            "elapsedSeconds": seconds if len(commits) > 1 and seconds > 0 else None}
+    return {"windowCommits": len(commits), "oldest": commits[-1], "newest": commits[0],
+            "sourceTouchingCommits": count,
+            "sourceTouchingCommitIds": source_commits,
+            "distinctSourcePathsTouched": len(source_paths),
+            "elapsedSeconds": seconds if len(commits) > 1 and seconds > 0 else None,
+            "interpretation": "First-parent integration cadence, not a work-effort estimate or ETA."}
 
 
 def main():
@@ -118,6 +150,12 @@ def main():
         report = {"revision": git("rev-parse", args.revision).stdout.decode().strip(),
                   "comparison": prior_ref if previous else None,
                   "plans": summarize(current, previous), "speed": speed(args.revision)}
+        first_parent_window = report["speed"]
+        if first_parent_window:
+            baseline_ref = first_parent_window["oldest"] + "^"
+            window_baseline = read_ledger(baseline_ref)
+            if window_baseline is not None:
+                report["firstParentWindowProgress"] = summarize(current, window_baseline)
         if args.json:
             print(json.dumps(report, indent=2))
         else:
@@ -125,7 +163,16 @@ def main():
                 print("Detailed slice baseline initialized; no earlier slice ledger to compare.")
             for name, item in report["plans"].items():
                 pct = "unavailable" if item["percentage"] is None else f"{item['percentage']:.1f}%"
+                before_pct = ("unavailable" if item["previousPercentage"] is None
+                              else f"{item['previousPercentage']:.1f}%")
+                delta = ("unavailable" if item["percentagePointDelta"] is None
+                         else f"{item['percentagePointDelta']:+.1f} pp")
+                credit = ("unavailable" if item["completionDeltaPointsAtCurrentDenominator"] is None
+                          else f"{item['completionDeltaPointsAtCurrentDenominator']:+.1f} pp")
                 print(f"{name}: {item['completed']}/{item['total']} ({pct}); "
+                      f"commit delta={item['completedDelta']:+d} slices, "
+                      f"{before_pct} -> {pct} ({delta} net; {credit} from slice delta), "
+                      f"denominator {item['denominatorDelta']:+d}; "
                       f"closed={len(item['closed'])}, reopened={len(item['reopened'])}; "
                       f"readiness={item['readiness']}")
                 for field in ("closed", "reopened", "added", "retired"):
@@ -135,8 +182,13 @@ def main():
             if sample:
                 duration = sample["elapsedSeconds"]
                 print(f"speed: {sample['oldest'][:9]}..{sample['newest'][:9]}, "
-                      f"{sample['sourceTouchingCommits']} source-touching commits, "
-                      + (f"{duration} seconds" if duration is not None else "elapsed time unavailable"))
+                      f"{sample['sourceTouchingCommits']}/{sample['windowCommits']} "
+                      f"source-touching commits across {sample['distinctSourcePathsTouched']} paths, "
+                      + (f"{duration} seconds" if duration is not None
+                         else "elapsed time unavailable"))
+                if report.get("firstParentWindowProgress"):
+                    for name, item in report["firstParentWindowProgress"].items():
+                        print(f"  {name} slices closed in window: {item['completedDelta']:+d}")
         return 0
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
         print("progress report: " + str(error), file=sys.stderr)

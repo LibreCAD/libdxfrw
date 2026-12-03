@@ -1452,6 +1452,7 @@ EXTRA_DIST = \
     tools/research/freecad_architectural_line_workflow.FCMacro \
     tools/research/freecad_candidate_headless_probe.py \
     tools/research/freecad_dimension_translation_peer.py \
+    tools/research/freecad_direct_link_disposition.py \
     tools/research/freecad_dwg_handoff_bootstrap.FCMacro \
     tools/research/freecad_framebuffer_capture.py \
     tools/research/freecad_gui_mesh_probe.FCMacro \
