@@ -194,6 +194,8 @@ def commit_details(revision):
         "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
         "REFACTORING_IMPLEMENTATION_PLAN.md",
         "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md",
+        "docs/research/p0-c3-iso-reader-candidate-remaining-2026-12-02.md",
+        "docs/research/p0-c3-iso-disabled-allocation-baseline-2026-12-02.json",
         "docs/research/subplan-implementation-slices-2026-12-01.md",
         "docs/research/subplan-slice-progress-2026-12-01.json",
         "tools/research/report_subplan_progress.py",

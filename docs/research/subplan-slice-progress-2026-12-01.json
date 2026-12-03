@@ -5080,7 +5080,7 @@
         "dependsOn": "Completed selected ISO physical-source and graph-source evidence; current source revision and applicable ODA DWG layout sections; selected external source remains local and producer unknown. Candidate is a private optional reader observation, not a source witness or an adapter/output capability.",
         "acceptance": "On the pinned local AC1024 ISO source, implement an explicitly opted-in private reader candidate that retains complete CRC-accepted bodies, bit lengths, offsets and ordinals for the selected LINE, its BLOCK_HEADER and BLOCK_CONTROL, APPID and APPID_CONTROL, and LAYER and LAYER_CONTROL from the same finalized reader. Preserve the 2634-byte block, 117 ordered member slots, 2088-byte opaque preview, ordered control slots including nulls and selected LINE EED, with checked per-frame, member and aggregate resource limits and no truncated or borrowed mutable state. Expose each retained control and provider source receipt, complete body and handle-bit length to the private observer through checked, read-only typed or bounds-checked accessors; test invalid indices and independently rewalk each returned frame. Walk physical types, applicable role/width/target tokens and ordered slots; compare the selected LINE owner, XY/Z, thickness, extrusion, modeled common state and resolved EED/APPID and LAYER names to independently walked bytes, and compare complete named-block membership and controls to same-read typed records and successfully replayed/finalized source publications. Verify selected LINE occurs once within the chosen block and in the parsed block census; distinguish this from proof that all possible block records were physically enumerated. Capture APPID and LAYER provider identity and extension pointers; explicitly characterize which BLOCK EED payloads and LAYER scalar fields remain typed-only or unverified. The private candidate is historical source evidence only: it has no dx_iface currentness, import-generation, foreign-session, extension-descendant, whole-drawing, staged writer or strict-output authority, and may remain readable after a later read. Do not expose it as the full witness. Exercise registered bounded wire and authentic external-source controls, wrong or missing providers/owners, role/width/target and duplicate/missing/member-order mutations, exact preview/body retention and over-cap/truncation; independently walk or compare pinned source frames and verify mutation cases reach their intended check. Exercise disabled and true null-sink baselines, ordinary callback/import parity, allocation/cap failure without lost callbacks, failed read/retry and separate-reader observations; distinguish historic identity from stale rejection. Keep optional capture allocations and frame rereads exclusive to explicit opt-in, measure reader size, allocation and bounded memory overhead against a true no-sink baseline; resolve or justify any unconditional increase. Preserve existing model-space/no-EED/no-extension behavior and test its registered regressions. Verify ISO strict ASCII and Binary output still refuses and preserves sentinels. Rebase to the exact integration parent and record relevant source-bound revalidations, clean build, affected 270-input FreeCAD and 791-input consumer workflows where their input manifests include changed reader/source files, and package/source inventories. No production output predicate, public interface vtable or format/native qualification is changed.",
         "scopePolicy": "A one-source, selected-reader observation only; no completion credit for the original full witness or any integrated/output gate. Historical source handle constants may select the external test but never confer production authority.",
-        "readinessReason": "Split the broad candidate into five ordered outcomes with independent acceptance and per-commit progress; original candidate acceptance is preserved across the five leaves."
+        "readinessReason": "Split the broad candidate into six ordered outcomes with independent acceptance and per-commit progress; the original candidate acceptance and all downstream witness/output gates remain preserved across the six leaves."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
@@ -5097,6 +5097,24 @@
         "dependsOn": "Completed selected ISO physical-source and graph-source evidence; pinned local AC1024 source and current source revision; applicable ODA v5.4.1 sections 20.1, 20.2, 20.4.1, 20.4.2 and 28. The selected external source remains local and its producer is unknown. No public interface or output predicate change.",
         "acceptance": "For the pinned AC1024 ISO input, when the private reader candidate is explicitly enabled, retain owned copies of the complete CRC-accepted object bodies for the selected LINE, BLOCK_HEADER, BLOCK_CONTROL, APPID, APPID_CONTROL, LAYER and LAYER_CONTROL. For each requested slot, require the resolved type to match its designated LINE/BLOCK_RECORD/BLOCK_CONTROL/APPID/APPID_CONTROL/LAYER/LAYER_CONTROL reader-dispatch type before retention. For every retained frame capture the full-width handle, decoded OBJECTS offset and address space, object-map ordinal, resolved/encoded type, body byte length, and exact available body/handle-stream bit lengths. Enforce per-frame and aggregate caps before allocation/copy. Never retain a pointer into a page buffer or mutable reader map. With capture disabled or a true null sink, allocate no candidate store and do not reread frames. Candidate allocation/cap failure may discard this optional observation but must preserve the ordinary read result and callbacks. A failed read and corrected retry must start with an empty candidate. This is a private observation only; it grants no adapter currentness, source witness or output authority.",
         "scopePolicy": "One selected local AC1024 ISO read; optional reader observation only. No general support or admission claim.",
+        "progressGroup": "C3.1.iso-reader-candidate"
+      },
+      {
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.disabled-allocation",
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "deliverable": "Measure full-import allocation parity between no candidate request and an attached request that declines capture",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The private candidate request path and pinned local AC1024 ISO source are available. The observer must be constructed before measuring and the counters must bracket only each full fileImport call.",
+        "acceptance": "On the exact pinned local AC1024 source, compare a full import through an ordinary DRW_Interface with no DwgIsoReaderCandidateRequest against a full import through an otherwise equivalent interface whose candidate request returns false. Require equal read success, DWG source format/version, operation result, legacy error, entity/object parse-failure counts and all selected callback counters. Intercept ordinary global throwing C++ operator new/new[] calls and requested byte totals during each fileImport; require exact equality. Commit the source-bound receipt, test input hash, exact command and measurement boundary with the implementation. This measures allocation requests at the intercepted operators only; it does not establish zero process memory overhead, capture-enabled cost, aligned or direct C allocation, live bytes or peak RSS.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c3-iso-disabled-allocation-baseline-2026-12-02.json",
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One pinned AC1024 source and one same-process pair of sequential full imports. This is a bounded readiness outcome for the disabled candidate path, not a performance or memory-safety claim.",
+        "supersededBy": [],
         "progressGroup": "C3.1.iso-reader-candidate"
       },
       {
@@ -10184,6 +10202,23 @@
       "oldCompletedTotal": 92,
       "newCompletedTotal": 92,
       "evidence": [
+        "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+      ]
+    },
+    {
+      "kind": "add_scoped_outcome",
+      "plan": "codec",
+      "reason": "Separate the pinned-source disabled-path allocation comparison from the larger frame-capture acceptance. This gives a source-bound full-import parity result its own atomic acceptance and commit percentage; it does not close .frames or promote the original same-read witness. The new outcome and its evidence close in the same implementation checkpoint.",
+      "addedIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.disabled-allocation"
+      ],
+      "retiredIds": [],
+      "oldActiveTotal": 285,
+      "newActiveTotal": 286,
+      "oldCompletedTotal": 92,
+      "newCompletedTotal": 93,
+      "evidence": [
+        "docs/research/p0-c3-iso-disabled-allocation-baseline-2026-12-02.json",
         "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
       ]
     }

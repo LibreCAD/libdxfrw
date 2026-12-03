@@ -1,9 +1,11 @@
 #include <array>
+#include <cstdlib>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,41 @@
 #include "libdwgr.h"
 #include "intern/dwgreader24.h"
 #include "intern/dwgbufferw.h"
+
+namespace allocationProbe {
+struct Stats {
+    std::size_t calls{0u};
+    std::size_t bytes{0u};
+};
+bool active = false;
+Stats stats;
+
+void begin() noexcept {
+    stats = {};
+    active = true;
+}
+
+Stats finish() noexcept {
+    active = false;
+    return stats;
+}
+} // namespace allocationProbe
+
+void *operator new(std::size_t size) {
+    if (allocationProbe::active) {
+        ++allocationProbe::stats.calls;
+        allocationProbe::stats.bytes += size;
+    }
+    if (void *memory = std::malloc(size == 0u ? 1u : size))
+        return memory;
+    throw std::bad_alloc();
+}
+
+void *operator new[](std::size_t size) { return ::operator new(size); }
+void operator delete(void *memory) noexcept { std::free(memory); }
+void operator delete[](void *memory) noexcept { std::free(memory); }
+void operator delete(void *memory, std::size_t) noexcept { std::free(memory); }
+void operator delete[](void *memory, std::size_t) noexcept { std::free(memory); }
 
 namespace {
 
@@ -148,6 +185,15 @@ public:
     void addAppId(const DRW_AppId &data) override {
         ++counts.appIds;
         dx_iface::addAppId(data);
+    }
+};
+
+class DeclinedCandidateIface final : public CallbackAuditIface,
+                                     public DwgIsoReaderCandidateRequest {
+public:
+    bool dwgIsoReaderCandidateFrameHandles(
+        FrameHandles &) const noexcept override {
+        return false;
     }
 };
 
@@ -290,9 +336,45 @@ bool sourceBoundCapture(const std::string &path) {
     if (candidate.capturedBodyBytes != expectedRetainedBytes)
         return fail("aggregate retained byte count differs from the receipt");
 
+    dx_data noSinkData;
+    CallbackAuditIface noSink;
+    allocationProbe::begin();
+    const bool noSinkRead = noSink.fileImport(path, &noSinkData, false);
+    const allocationProbe::Stats noSinkAllocations = allocationProbe::finish();
+
+    dx_data declinedData;
+    DeclinedCandidateIface declined;
+    allocationProbe::begin();
+    const bool declinedRead = declined.fileImport(path, &declinedData, false);
+    const allocationProbe::Stats declinedAllocations = allocationProbe::finish();
+    if (!noSinkRead || !declinedRead ||
+        !(noSink.counts == declined.counts) ||
+        noSinkData.sourceFormat != dx_source_format::DWG ||
+        declinedData.sourceFormat != dx_source_format::DWG ||
+        noSinkData.sourceVersion != declinedData.sourceVersion ||
+        noSinkData.dwgReadOutcome.operationSucceeded !=
+            declinedData.dwgReadOutcome.operationSucceeded ||
+        noSinkData.dwgReadOutcome.error != declinedData.dwgReadOutcome.error ||
+        noSinkData.dwgReadOutcome.observations.entityParseFailures !=
+            declinedData.dwgReadOutcome.observations.entityParseFailures ||
+        noSinkData.dwgReadOutcome.observations.objectParseFailures !=
+            declinedData.dwgReadOutcome.observations.objectParseFailures)
+        return fail("no-sink and declined-request imports differ");
+    if (noSinkAllocations.calls != declinedAllocations.calls ||
+        noSinkAllocations.bytes != declinedAllocations.bytes) {
+        std::cerr << "FAIL: no-sink allocation baseline differs: calls "
+                  << noSinkAllocations.calls << " vs "
+                  << declinedAllocations.calls << ", bytes "
+                  << noSinkAllocations.bytes << " vs "
+                  << declinedAllocations.bytes << '\n';
+        return false;
+    }
+
     std::cout << "PASS: pinned AC1024 source delivered seven CRC-checked "
-                 "candidate frames; selected callback counts match the "
-                 "ordinary import\n";
+                 "candidate frames; selected callback counts match; no-sink "
+                 "and declined-request allocations match ("
+              << noSinkAllocations.calls << " intercepted C++ new/new[] calls, "
+              << noSinkAllocations.bytes << " bytes)\n";
     return true;
 }
 

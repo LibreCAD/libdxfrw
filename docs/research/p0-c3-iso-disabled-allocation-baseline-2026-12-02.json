@@ -1,0 +1,82 @@
+{
+  "schema": "libdxfrw-iso-candidate-disabled-allocation-baseline-v1",
+  "recordedDate": "2026-12-02",
+  "scope": "One pinned local AC1024 source import. This is a narrow readiness result for the explicitly opted-in private reader candidate; it is not a process-memory, performance, interoperability, or output-support claim.",
+  "source": {
+    "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
+    "version": "AC1024",
+    "sizeBytes": 128233,
+    "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+    "producer": "unknown"
+  },
+  "implementation": {
+    "candidateSourcePaths": [
+      "src/intern/dwgreader.cpp",
+      "src/intern/dwgreader.h"
+    ],
+    "candidateSourceSha256": {
+      "src/intern/dwgreader.cpp": "b79a93dadf5875e2e3b11fee5530e35d3591dd07d9816f0a6a95f7fe6a65de04",
+      "src/intern/dwgreader.h": "23d80f68a6dd317385d35449ffb949e83f085ced01fed4dbf4d489935f6c3491"
+    },
+    "candidateGitBlobs": {
+      "src/intern/dwgreader.cpp": "b7fd0ef1c786ac94b6edadb9c675c6220de176d5",
+      "src/intern/dwgreader.h": "4d66d270d1d4b86182b71e04e510c3134c95677d"
+    },
+    "testPath": "tests/dwg_iso_reader_candidate_frames_tests.cpp",
+    "testSha256": "c92ca6dd0e54cf782e44c90ad4b94d0e83bba44061b36aa000617de2891b9925"
+  },
+  "comparison": {
+    "ordinaryPath": "CallbackAuditIface, which does not implement DwgIsoReaderCandidateRequest",
+    "declinedPath": "DeclinedCandidateIface, whose DwgIsoReaderCandidateRequest returns false for frame capture",
+    "operation": "Separate full fileImport calls in the same test process, each measured after test object setup and with counters reset immediately before fileImport",
+    "ordinaryAndDeclinedResult": {
+      "readSucceeded": true,
+      "sourceFormat": "DWG",
+      "sourceVersion": "AC1024",
+      "legacyError": 0,
+      "operationSucceeded": true,
+      "entityParseFailures": 0,
+      "objectParseFailures": 0,
+      "selectedCallbackCountersEqual": true
+    },
+    "allocationRequests": {
+      "ordinary": {
+        "interceptedCppNewAndNewArrayCalls": 131725,
+        "requestedBytes": 11949365
+      },
+      "declined": {
+        "interceptedCppNewAndNewArrayCalls": 131725,
+        "requestedBytes": 11949365
+      },
+      "callDelta": 0,
+      "byteDelta": 0
+    }
+  },
+  "measurementBoundary": "The test intercepts the ordinary global throwing C++ operator new and operator new[] requests. It does not measure aligned allocation overloads, direct malloc/calloc/realloc or other C/system allocation, live bytes, allocator metadata, stack use, peak RSS, or pre-fileImport test setup. The reads are separate sequential runs, not an isolated benchmark or a statistically repeated performance sample. Capture-enabled overhead and allocation-failure callback parity remain unmeasured by this comparison.",
+  "commands": [
+    {
+      "command": "cmake --build /private/tmp/libdxfrw-iso-reader-build --target libdxfrw_dwg_iso_reader_candidate_frames_tests dwg2dxf -j2",
+      "result": "passed"
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-iso-reader-build -R '^libdxfrw_dwg_iso_reader_candidate_frames$' --output-on-failure",
+      "result": "passed (1/1)"
+    },
+    {
+      "command": "/private/tmp/libdxfrw-iso-reader-build/tests/libdxfrw_dwg_iso_reader_candidate_frames_tests --source-bound /Users/dli/doc/dwg/title_block-iso.dwg",
+      "result": "passed; seven selected frames validated and no-sink/declined allocation totals equal"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "remaining": [
+    "Capture-enabled and injected capture-failure allocation overhead",
+    "True null-interface sink comparison",
+    "Complete callback payload and event-order parity",
+    "Failed read and same-reader retry parity under capture failure",
+    "Process live-memory or peak-RSS characterization",
+    "Independent physical frame rewalk and downstream integration qualification"
+  ]
+}
