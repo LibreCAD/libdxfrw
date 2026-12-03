@@ -5,6 +5,14 @@ This sub-plan covers CAD format fidelity for C0, C1, C3 and package gates P4–P
 
 ## Progress
 
+### Current ledger snapshot — HEAD `6feed3524caf`
+
+Codec is **93/286 (32.5%)**, with **4 ready / 189 conditional** active slices. The linked consumer plan is **8/101 (7.9%; 5 ready / 88 conditional)**, and refactoring/API is **7/38 (18.4%; 0 ready / 31 conditional)**. These are separate ledgers and their percentages are not combined. The ISO reader-candidate child group is **1/6 (16.7%)**: `.disabled-allocation` is complete, `.frames` is ready but open, and the other four open outcomes are conditional.
+
+The source commit `409e7ec5a2eb` closed one codec outcome while adding one denominator entry: **92/285 (32.3%) → 93/286 (32.5%)**, **+0.2 net percentage points** and **+0.3 completion-credit points**. The follow-up documentation commit `6feed3524caf` changed no ledger units, so codec remained **93/286 (32.5%)**, with **0 closed slices / 0.0 completion-credit points**. After every substantive or scope-changing commit, use the reporter and record the exact post-commit state; a passing partial control, inventory, or plan edit does not move completion without closing a ledger row.
+
+The latest ten-first-parent cadence sample is `cd04c4585..6feed3524`: **2/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **5,041 seconds**, and **+1 codec / 0 consumer / 0 refactoring closures**. This is shared integration cadence, not codec velocity or an ETA. See the [candidate plan](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md) for the six outcome-specific readiness and acceptance gates.
+
 ### Codec work card and commit exit
 
 Before starting a codec slice, pin one drawing version, producer/input hash, operation (read, edit, ASCII write, Binary write, or conversion), consumer where applicable, exact source field/object and expected behavior. Name the parser/dispatcher, typed model, graph owner/provider, and writer/preflight locations involved. List prerequisites and mark each as ready, conditional, or blocked with the missing receipt or artifact. Separate physical source decoding, typed publication, graph membership, staged output, independent readback, and native behavior; evidence at one stage cannot stand in for a later stage.
@@ -94,7 +102,7 @@ Historical and selected evidence:
 
 ### Next commit-sized codec slices
 
-The current ready implementation sequence is the ISO named-block reader candidate. Its five children each have an independent acceptance boundary and commit-level progress; the independent full-witness and strict-output gates remain open. See the [detailed commit plan](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md). Start with `.reader-candidate.frames`; then promote the next dependent child only after the preceding commit is accepted. The progress report prints both the codec total and the `C3.1.iso-reader-candidate` group ratio after every commit.
+The current ready implementation sequence is the ISO named-block reader candidate. Its six outcomes have independent acceptance boundaries and commit-level progress; the independent full-witness and strict-output gates remain open. The group is **1/6 (16.7%)**: `.disabled-allocation` is complete, while `.frames` is ready/open and the four remaining outcomes are conditional. Start or continue with `.reader-candidate.frames`; promote dependent outcomes only after their prerequisites are accepted. One further codec slice closure at a fixed denominator of 286 would add `100/286 = 0.3497` completion-credit points; its displayed net change is calculated from the actual before/after ledger, never copied from this projection. The progress report prints the codec total, group ratio, readiness, denominator movement and cadence after every commit. See the [detailed commit plan](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md).
 
 
 - `C1.2.remaining-after-ucs-control.s01`: first design a private reader-issued same-read buffer identity and lifetime capability, then bind the decoded OBJECTS buffer to the completed read and census. Refuse a buffer from another read, preserve the caller cursor, verify lifetime under sanitizers and retry with the original source. Caller-stamped generations and the existing four-frame helper alone do not authenticate that buffer.

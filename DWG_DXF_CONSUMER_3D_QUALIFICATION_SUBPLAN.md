@@ -5,6 +5,12 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 ## Progress
 
+### Current ledger snapshot — HEAD `6feed3524caf`
+
+Consumer / 3D / qualification is **8/101 (7.9%)**, with **5 ready / 88 conditional** active slices. The linked codec plan is **93/286 (32.5%; 4 ready / 189 conditional)** and refactoring/API is **7/38 (18.4%; 0 ready / 31 conditional)**. These percentages are independent. The latest candidate source commit `409e7ec5a2eb` closed one codec-only ISO allocation outcome; it closed **0 consumer slices** and earns **0.0 consumer completion-credit points**. Its documentation checkpoint `6feed3524caf` changed no units, so consumer remains **8/101 (7.9%)**.
+
+The shared rolling-ten first-parent sample is `cd04c4585..6feed3524`: **2/10 source-touching commits**, **3 source paths**, **5,041 seconds**, with closures **+1 codec / 0 consumer / 0 refactoring slices**. Treat this as observed repository cadence, not consumer throughput or an ETA. After each substantive or scope-changing commit, record this plan's before/after count and percentage even when unchanged, the consumer readiness changes, all denominator edits, and the full reporter cadence fields. Headless import or output checks remain distinct from native editing and rendering gates.
+
 ### Consumer work card and commit exit
 
 Define each workflow row by exact consumer revision, codec provider (bundled/system/staged), drawing version and source hash, producer confidence, operation, platform, and the fields/relationships observable to the user. For LibreCAD include open, edit, save, and reopen; for LibreCAD_3 include the selected 3D geometry/resources and persistence route; for FreeCAD identify the converter invocation and DXF handoff boundary. State expected geometry, appearance, defaults, object links, diagnostics and output behavior before running the workflow.

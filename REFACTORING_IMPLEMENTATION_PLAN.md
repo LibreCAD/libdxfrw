@@ -5,6 +5,12 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 ## Progress
 
+### Current ledger snapshot — HEAD `6feed3524caf`
+
+Refactoring / API is **7/38 (18.4%)**, with **0 ready / 31 conditional** active slices. The linked codec plan is **93/286 (32.5%; 4 ready / 189 conditional)** and consumer / 3D / qualification is **8/101 (7.9%; 5 ready / 88 conditional)**. These are separate denominators. The latest source commit `409e7ec5a2eb` closed one codec-only outcome and **0 refactoring slices**; refactoring earned **0.0 completion-credit points**. Documentation checkpoint `6feed3524caf` also changed no units, so the ratio remains **7/38 (18.4%)**.
+
+The shared rolling-ten first-parent sample is `cd04c4585..6feed3524`: **2/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **5,041 seconds**, and **+1 codec / 0 consumer / 0 refactoring closures**. This is repository integration cadence; it does not estimate refactoring speed, effort per slice, or completion time. For every substantive or scope-changing commit, keep the refactoring before/after ratio and readiness visible, including an explicit zero delta when no R1–R6 slice closes; retain measured build target and duration separately from the shared cadence sample.
+
 ### Refactoring work card and commit exit
 
 For each R1–R6 slice, record the duplicated or oversized responsibility, exact current owners and callers, why the boundary is cohesive, and the files/build manifests that will change. Pin the pre-change source and test hashes, public declarations/layouts/symbols in view, compiler and flags, affected targets, representative clean/incremental build time, and the existing behavior that must stay identical. State which public API, ABI, callback order, cursor, ownership, error and retry contracts the move could affect; keep behavior changes as separate slices.
