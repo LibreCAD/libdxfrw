@@ -1177,6 +1177,10 @@ bool dwgReader::classificationsMatch(
          expected.route == observed.route;
 }
 
+void dwgReader::clearDwgIsoReaderCandidateFrames() noexcept {
+  m_dwgIsoReaderCandidate.reset();
+}
+
 bool dwgReader::requestDwgIsoReaderCandidateFrames(
     const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept {
   if (version != DRW::AC1024 || m_dwgIsoReaderCandidate != nullptr)
@@ -3095,6 +3099,8 @@ void dwgReader::finalizeDwgFrameCoverage(DRW_Interface &intfa,
 
 void dwgReader::finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
                                                 bool readCompleted) noexcept {
+  if (!readCompleted)
+    clearDwgIsoReaderCandidateFrames();
   try {
     finalizeDwgFrameCoverage(intfa, readCompleted);
   } catch (...) {

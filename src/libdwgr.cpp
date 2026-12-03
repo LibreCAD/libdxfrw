@@ -5781,6 +5781,7 @@ bool dwgRW::processDwg() {
         };
 
     try {
+    reader->clearDwgIsoReaderCandidateFrames();
     if (iface != nullptr) {
         auto* candidateRequest =
             dynamic_cast<DwgIsoReaderCandidateRequest*>(iface);

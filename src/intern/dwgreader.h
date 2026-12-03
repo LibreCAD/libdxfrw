@@ -1379,6 +1379,7 @@ private:
   };
   static constexpr std::size_t MaxIsoCandidateFrameBytes = 64u * 1024u;
   static constexpr std::size_t MaxIsoCandidateAggregateBytes = 256u * 1024u;
+  void clearDwgIsoReaderCandidateFrames() noexcept;
   [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
       const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept;
   void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
