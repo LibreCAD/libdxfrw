@@ -1226,6 +1226,19 @@ void dwgReader::captureDwgIsoReaderCandidateFrames(
     std::array<DwgIsoCandidateFrame,
                static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
         captured{};
+    // Match each handle to the resolved type expected by its selected slot.
+    static constexpr std::array<
+        std::int16_t,
+        static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        expectedResolvedTypes{{
+            dwgType::LINE,
+            DRW::DwgBlockRecordObjectType,
+            DRW::DwgBlockControlObjectType,
+            DRW::DwgAppIdObjectType,
+            DRW::DwgAppIdControlObjectType,
+            DRW::DwgLayerObjectType,
+            DRW::DwgLayerControlObjectType,
+        }};
     std::size_t retainedBytes = 0u;
     for (std::size_t i = 0; i < candidate->requestedHandles.size(); ++i) {
       const std::uint32_t handle = candidate->requestedHandles[i];
@@ -1302,6 +1315,10 @@ void dwgReader::captureDwgIsoReaderCandidateFrames(
           classIt->second->dwgType <=
               std::numeric_limits<std::uint16_t>::max()) {
         resolvedType = static_cast<std::uint16_t>(classIt->second->dwgType);
+      }
+      if (resolvedType != static_cast<std::uint16_t>(expectedResolvedTypes[i])) {
+        discardCandidate();
+        return;
       }
 
       DwgIsoCandidateFrame &receipt = captured[i];
