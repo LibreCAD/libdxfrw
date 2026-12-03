@@ -1576,6 +1576,7 @@ tools/research/p5d_ac1024_table_witness.csproj
 tools/research/p5e_selected_owner_inventory.py
 tools/research/p5e_selected_pool_callback.cpp
 tools/research/p5f_table_layer_cell_precedence_owner_inventory.py
+tools/research/p5g_constraint_evaluator_owner_inventory.py
 tools/research/p6_ac1024_autodesk_ltype_slot_audit.py
 tools/research/p6_ac1032_table_dwg_owner_peer.py
 tools/research/p6_ac1032_table_handle_bits.py

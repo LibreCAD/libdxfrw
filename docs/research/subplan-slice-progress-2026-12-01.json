@@ -3681,12 +3681,15 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-G source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory constraint and evaluator ownership. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5g-constraint-evaluator-owner-inventory-2026-12-02.json",
+          "tools/research/p5g_constraint_evaluator_owner_inventory.py"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "The current source owner map and existing profile boundaries are recorded. Constraint solving remains conditional on a native before/after model, independent evaluation, and source-bound graph/output gates."
       },
       {
         "id": "P5-G.1.s02",
@@ -10284,8 +10287,21 @@
     "P5-G.1": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
       "originalScope": "1. [P5-G.1] **Input/owner:** Request a populated native model with known constraints, parameters and before/after dependency values; inventory class dispatch, entity/object storage and graph/export owners.",
-      "namedControls": [],
-      "namedOwners": []
+      "namedControls": [
+        "tools/research/p5g_constraint_evaluator_owner_inventory.py replays 19 exact source anchors at the pinned source revision and checks the named DWG writer files for a typed route",
+        "docs/research/p4-ac1024-constraint-group-physical-output-readback-2026-10-31.json pins an AC1024 399-node physical output/readback profile but excludes native semantics",
+        "docs/research/p4-ac1027-libredwg-constraints-source-callback-profile-2026-11-14.json identifies a LibreDWG-authored AC1027 source, not a native solver witness",
+        "docs/research/p4-ac1032-forum-constraint-registry-candidate-2026-11-10.json records a partial AC1032 candidate with no output admission"
+      ],
+      "namedOwners": [
+        "src/drw_objects.h and src/drw_objects.cpp: associative constraint shell, inline node model, and versioned parser/candidate decoder",
+        "src/intern/dwgreader.cpp and src/drw_interface.h: custom-class dispatch, partial raw preservation, and consumer callback",
+        "src/libdxfrw.cpp and src/libdxfrw.h: bounded AC1024 DXF constraint-group writer",
+        "dwg2dxf/dx_iface.cpp and src/intern/dxf_staged_output.h: graph-role checks, staged output gate, and raw replay boundary",
+        "src/libdwgr.cpp and src/intern/dwgwriter15.cpp: inspected DWG writer search; no typed constraint-group writer found",
+        "No constraint-solving/evaluation owner identified in the mapped libdxfrw paths; native or independent evaluator remains unobserved"
+      ],
+      "inventoryDisposition": "Complete local source-owner and route-boundary inventory only. No populated native before/after constraint model, independent evaluation result, or native geometry edit is established."
     },
     "P5-G.2": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
