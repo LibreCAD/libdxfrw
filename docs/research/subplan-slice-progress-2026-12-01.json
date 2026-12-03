@@ -5120,8 +5120,11 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-membership-eed-2026-12-03.json",
+          "docs/research/p0-c3-iso-reader-candidate-frame-body-binding-2026-12-03.json",
+          "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md",
           "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
         ],
         "completionCommit": null,
@@ -5131,10 +5134,10 @@
         "readiness": "ready",
         "deliverable": "Bind selected LINE EED, named-block membership, ordered control slots and provider identities to the same read",
         "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and the completed selected physical-source and graph-source receipts for the same pinned input.",
-        "acceptance": "From the same finalized read as the retained frames, preserve the selected 2,634-byte BLOCK_HEADER body, all 117 ordered member slots including nulls, the 2,088-byte opaque preview, selected LINE EED bytes and APPID association, and APPID/LAYER provider identities and extension pointers. Retain control-slot order, nulls, full handles and roles for BLOCK_CONTROL, APPID_CONTROL and LAYER_CONTROL without dropping unrelated state. Verify that the selected LINE occurs once in the chosen block and parsed block census; report separately that this does not prove physical enumeration of every possible block record. Keep BLOCK EED payloads and LAYER scalar fields explicitly marked typed-only or unverified where no physical comparison exists.",
+        "acceptance": "From the same finalized read as the seven retained frames, bind the 2,634-byte BLOCK_HEADER body and its 2,088-byte opaque preview to same-read typed BLOCK_RECORD state. Require the exact 117 ordered BLOCK_HEADER member handles (0x2158..0x21CC; this physical list has no nulls), with selected LINE 0x2159 exactly once in the retained named-block callback and selected parsed census. Match the selected LINE body digest and typed EED sequence/APPID, plus APPID and LAYER provider handle, owner, name and selected extension pointers. Preserve complete BLOCK_CONTROL, APPID_CONTROL and LAYER_CONTROL frame bodies; independently verify their ordered slots, null entries, full handles and handle roles against the pinned physical-source walk. The two nulls are BLOCK_CONTROL slots; the selected block-member list, APPID_CONTROL list and LAYER_CONTROL list contain no nulls. Mutate member order/count, selected owner/EED/provider and retained body to prove the projection rejects altered state and accepts restoration. Label BLOCK_HEADER typed EED and unenumerated LAYER scalar fields as typed-only or unverified where they are not compared with physical source. This closes only the selected record/read; it does not prove physical enumeration of every possible BLOCK_HEADER.",
         "scopePolicy": "Same selected read and source identities as the frames child; no inference about unenumerated records or other drawings.",
         "progressGroup": "C3.1.iso-reader-candidate",
-        "readinessReason": "The pinned source and graph receipts are available and the .frames child closed on the same source; same-read membership and EED capture is now ready to implement."
+        "readinessReason": "Complete for the pinned unknown-producer AC1024 source: same-read candidate bodies and typed block membership, preview, LINE EED, APPID and LAYER facts pass exact digest and mutation controls; block-list null semantics and remaining typed-only fields are stated explicitly."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",

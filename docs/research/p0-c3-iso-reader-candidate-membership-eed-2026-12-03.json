@@ -1,0 +1,137 @@
+{
+  "schema": "libdxfrw-iso-reader-candidate-membership-eed-v1",
+  "date": "2026-12-03",
+  "status": "selected same-read membership, preview, LINE EED and provider projection verified",
+  "implementationCommit": null,
+  "source": {
+    "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
+    "version": "AC1024",
+    "sizeBytes": 128233,
+    "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+    "producerProvenance": "unknown"
+  },
+  "implementation": {
+    "scope": "Test-only projection of the finalized private candidate callback and typed callbacks collected by the same fileImport call; no parser, adapter admission, writer, public interface or output-policy change.",
+    "testPath": "tests/dwg_iso_reader_candidate_frames_tests.cpp",
+    "testSha256": "b17c04ab27624e06eebe17feef852bb7b94e56db329056700808127bd5db7122",
+    "sameReadBinding": "The candidate result callback is required to run once after the selected ordinary callbacks. Its seven owned frame copies and the dx_data populated by that same fileImport are checked together after successful read finalization."
+  },
+  "selectedProjection": {
+    "blockHeader": {
+      "handle": "0x127",
+      "bodyBytes": 2634,
+      "bodySha256": "5f916e2ff2d589418a785c6a9b96aa47adac3f0e8188b05aec8eb2a930fdbb5d",
+      "name": "Title_Block-ISO",
+      "owner": "0x01 / BLOCK_CONTROL",
+      "extensionDictionary": "0x21CD",
+      "memberCount": 117,
+      "orderedMemberHandles": "0x2158 through 0x21CC inclusive",
+      "nullMemberSlots": 0,
+      "selectedLineHandle": "0x2159",
+      "selectedLineOccurrencesInThisPhysicalList": 1,
+      "typedCensus": "The same-read DRW_Block_Record must match the exact 117-handle ordered sequence; the selected LINE must occur exactly once across retained typed block callbacks, inside the selected named block.",
+      "preview": {
+        "byteLength": 2088,
+        "sha256": "29ae0eca6a21524edf193a0be8bfcf03deb498e0035537f78f8d4262bf8d5243",
+        "typedSameReadValue": "The typed BLOCK_RECORD preview length and digest match the independently walked selected source preview and peer JSON. Bytes remain opaque; no rendering or semantic interpretation is claimed."
+      },
+      "typedOnlyOrUnverified": [
+        "BLOCK_HEADER EED chunks are not compared as typed semantics by this candidate projection.",
+        "BLOCK scalar state not enumerated in this receipt remains typed-only or unverified."
+      ]
+    },
+    "lineEed": {
+      "handle": "0x2159",
+      "bodyBytes": 61,
+      "bodySha256": "84c4927d25a7321291bb0d7529f3041a5b538f45d75d2df5db41453de9a9341a",
+      "owner": "0x127 / selected BLOCK_HEADER",
+      "layer": "0x04 / role 5",
+      "appId": "0x1FB / APPID AcDbBlockRepETag",
+      "appIdDataHex": "4601004701000000050000000000002159",
+      "typedItems": [
+        {"code": 1001, "value": "AcDbBlockRepETag"},
+        {"code": 1070, "value": 1},
+        {"code": 1071, "value": 1},
+        {"code": 1005, "value": "2159"}
+      ],
+      "typedPendingAppIdResolutions": 0
+    },
+    "providers": {
+      "appId": {"handle": "0x1FB", "owner": "0x1B / APPID_CONTROL", "name": "AcDbBlockRepETag", "sameReadMatchCount": 1},
+      "layer": {"handle": "0x04", "owner": "0x10 / LAYER_CONTROL", "name": "0", "extensionDictionary": "0x102", "sameReadMatchCount": 1},
+      "blockExtensionDictionary": {"handle": "0x21CD", "owner": "0x127 / BLOCK_HEADER", "peerObservedChildren": ["ACAD_ENHANCEDBLOCK=0x21CE", "ACAD_SORTENTS=0x21D3", "AcDbDynamicBlockRoundTripPurgePreventer=0x21D9"], "physicalDescendantBodiesCaptured": false}
+    },
+    "controlSlots": {
+      "blockControl": {
+        "handle": "0x01",
+        "bodyBytes": 22,
+        "bodySha256": "d4fcbaa0aa75fbe432cb51f076e0091eddc9dd48d8a63e114a4b31e11687742a",
+        "entriesInSourceOrder": ["0x127", "0x20A8", null, null, "0x225B"],
+        "entryRole": "role 2; non-null entries use two-byte relative handles and null slots use zero-byte relative handles",
+        "modelSpace": "role 3 to 0x02",
+        "paperSpace": "role 3 to 0x0C"
+      },
+      "appIdControl": {
+        "handle": "0x1B",
+        "bodyBytes": 29,
+        "bodySha256": "213261dcfdda62b5f49dae2ec6fb96cc7961faba55c5fe9827b093f3331efb0a",
+        "entriesInSourceOrder": ["0x1C", "0xE9", "0x18B", "0x1F8", "0x1F9", "0x1FB", "0x279", "0x930"],
+        "entryRole": "role 2; token widths and all targets are checked by the independent physical walker"
+      },
+      "layerControl": {
+        "handle": "0x10",
+        "bodyBytes": 12,
+        "bodySha256": "c16217c443cd107578ce141793069aae6d41dc8b43fe0f55507f11fa453f656e",
+        "extensionDictionary": "role 3 to 0x107",
+        "entriesInSourceOrder": ["0x04"],
+        "entryRole": "role 2, one-byte relative handle"
+      }
+    }
+  },
+  "mutations": {
+    "integratedTypedProjection": [
+      "candidate BLOCK_HEADER body digest",
+      "duplicate, missing and reordered typed member sequence",
+      "BLOCK_RECORD name",
+      "selected LINE owner",
+      "selected LINE EED value",
+      "APPID name/identity",
+      "LAYER owner/provider"
+    ],
+    "independentPhysicalSourceRunner": {
+      "script": "tools/research/verify_iso_named_line_mutations.py",
+      "scriptSha256": "1bbb5edcd8144fc3dbf278d40b3842139048517f0701d11edbc4b3d38ffb4f31",
+      "result": "PASS for wrong LINE owner role/target, wrong LAYER target, wrong EED APPID/self target, duplicate/missing block member, wrong BLOCK_HEADER owner role, wrong BLOCK_CONTROL and APPID_CONTROL member targets, wrong APPID source name, truncated/duplicate frames, changed typed EED, changed map offset, changed peer owner, foreign source identity; unchanged source evidence retry passed."
+    }
+  },
+  "independentEvidence": {
+    "physicalSourceReceipt": "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md",
+    "physicalSourceReceiptSha256": "dea07623f0fba0663dceb320ca7f93d68ab4a6eb3c121b3d87d8d7d7dbc203d8",
+    "priorFrameBodyReceipt": "docs/research/p0-c3-iso-reader-candidate-frame-body-binding-2026-12-03.json",
+    "sourceVerifier": "tools/research/verify_iso_named_line_source.py",
+    "sourceVerifierSha256": "f8fc6020b56e89148936479d14f289f977946b915b92db0b489f3052aca738ed",
+    "sourceTraceSha256": "917a22813a161d3306e1a396e6359206b790cb7d62dfa5459bfa144cf6c20004",
+    "peerJsonSha256": "450b086f16867b618eaf586ab897138a750d91dfe9dd2b982448bcfb8eed79f0",
+    "peerTraceSha256": "2cc2c70809b2d100f0859c25d749cfebd636fa892ce0dfd755ffe7b4d354c3d8",
+    "result": "Independent source/peer verifier passed all 13 selected graph frames, the seven captured frame digests and CRC observations, ordered control roles/targets, named BLOCK_HEADER membership, preview bytes and selected LINE/EED fields."
+  },
+  "commands": [
+    {"command": "cmake --build /private/tmp/libdxfrw-iso-reader-build --target libdxfrw_dwg_iso_reader_candidate_frames_tests dwg2dxf -j2", "exitCode": 0},
+    {"command": "ctest --test-dir /private/tmp/libdxfrw-iso-reader-build -R '^libdxfrw_dwg_iso_reader_candidate_frames$' --output-on-failure", "exitCode": 0, "result": "1/1 passed"},
+    {"command": "/private/tmp/libdxfrw-iso-reader-build/tests/libdxfrw_dwg_iso_reader_candidate_frames_tests --source-bound /Users/dli/doc/dwg/title_block-iso.dwg", "exitCode": 0, "result": "PASS; same-read typed projection, mutations, existing allocation/capture-failure and callback parity controls"},
+    {"command": "python3 -B tools/research/verify_iso_named_line_source.py --source /Users/dli/doc/dwg/title_block-iso.dwg --trace /private/tmp/iso-named-line-source-trace2.log --peer-json /private/tmp/codec-title-iso.json --peer-trace /private/tmp/iso-line-peer-v9.log", "exitCode": 0},
+    {"command": "python3 -B tools/research/verify_iso_named_line_mutations.py --source /Users/dli/doc/dwg/title_block-iso.dwg --trace /private/tmp/iso-named-line-source-trace2.log --peer-json /private/tmp/codec-title-iso.json --peer-trace /private/tmp/iso-line-peer-v9.log --foreign-source /Users/dli/doc/dwg/title_block-arch.dwg", "exitCode": 0, "result": "17 physical/identity mutations refused and unchanged evidence retry passed"},
+    {"command": "git diff --check", "exitCode": 0}
+  ],
+  "limits": [
+    "One local AC1024 drawing with unknown producer; no behavior generalizes to other inputs or versions.",
+    "The integrated test compares candidate bodies against prior pinned physical-source digests; it does not independently decompress DWG OBJECTS pages.",
+    "The independent source verifier relies on the existing decoded diagnostic and LibreDWG peer JSON/trace. It is not a second DWG page decompressor or independent CRC implementation.",
+    "The independent mutation runner changes copied diagnostic text/evidence and rebinds its selected digest; it does not alter the physical DWG bytes. These mutations validate verifier rejection paths, not malformed-file reader behavior.",
+    "The selected 117-member BLOCK_HEADER is complete for this source record. Every other physical BLOCK_HEADER was not exhaustively walked, so global physical uniqueness is not claimed.",
+    "BLOCK_CONTROL has two null entries; the selected BLOCK_HEADER member list itself has no null entries. APPID_CONTROL and LAYER_CONTROL selected lists have no null entries.",
+    "BLOCK_HEADER EED bytes are physically walked, but their typed BLOCK_RECORD publication is not compared here; unenumerated LAYER scalar fields remain typed-only or unverified. Preview bytes are opaque and not rendered.",
+    "No named-block extension descendants are physically captured by this seven-frame candidate; the named BLOCK_HEADER child dictionary entries above are peer observations.",
+    "Candidate capture grants no adapter/session currentness, writer identity, strict-output admission, general format support, native CAD or consumer qualification."
+  ]
+}

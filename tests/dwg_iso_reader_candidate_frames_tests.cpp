@@ -58,6 +58,8 @@ void operator delete[](void *memory, std::size_t) noexcept { std::free(memory); 
 namespace {
 
 using FrameHandles = DwgIsoReaderCandidateRequest::FrameHandles;
+using Frames = DwgIsoReaderCandidateRequest::Frames;
+using FrameSlot = DwgIsoReaderCandidateRequest::FrameSlot;
 constexpr std::size_t kFrameCount = DwgIsoReaderCandidateRequest::FrameCount;
 
 std::uint32_t rotateRight(std::uint32_t value, unsigned int count) {
@@ -416,6 +418,205 @@ struct ExpectedSourceFrame {
     const char *bodySha256;
 };
 
+bool selectedIsoMembershipMatches(const dx_data &data, const Frames &frames) {
+    static constexpr std::array<std::uint32_t, kFrameCount> handles{{
+        0x2159u, 0x127u, 0x01u, 0x1FBu, 0x1Bu, 0x04u, 0x10u}};
+    static constexpr std::array<std::size_t, kFrameCount> bodyBytes{{
+        61u, 2634u, 22u, 45u, 29u, 30u, 12u}};
+    static constexpr std::array<const char *, kFrameCount> bodyDigests{{
+        "84c4927d25a7321291bb0d7529f3041a5b538f45d75d2df5db41453de9a9341a",
+        "5f916e2ff2d589418a785c6a9b96aa47adac3f0e8188b05aec8eb2a930fdbb5d",
+        "d4fcbaa0aa75fbe432cb51f076e0091eddc9dd48d8a63e114a4b31e11687742a",
+        "10b7629f27abb733770d77962a4bdbced8f0480d81ce3ac75806c48a776a8b5a",
+        "213261dcfdda62b5f49dae2ec6fb96cc7961faba55c5fe9827b093f3331efb0a",
+        "1e3f61f441a30d7de3860d6c43b39eb91976eb34fa5406d3a8624fab7b61cae3",
+        "c16217c443cd107578ce141793069aae6d41dc8b43fe0f55507f11fa453f656e",
+    }};
+    if (data.sourceFormat != dx_source_format::DWG
+        || data.sourceVersion != DRW::AC1024
+        || !data.dwgReadOutcome.operationSucceeded)
+        return false;
+    for (std::size_t i = 0u; i < kFrameCount; ++i) {
+        const auto &frame = frames[i];
+        if (frame.handle != handles[i]
+            || frame.offsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer
+            || frame.body.size() != bodyBytes[i]
+            || sha256Hex(frame.body.data(), frame.body.size()) != bodyDigests[i])
+            return false;
+    }
+
+    const DRW_Block_Record *blockRecord = nullptr;
+    std::size_t blockRecordMatches = 0u;
+    for (const DRW_Block_Record &record : data.blockRecords) {
+        if (record.handle == handles[static_cast<std::size_t>(FrameSlot::BlockHeader)]) {
+            blockRecord = &record;
+            ++blockRecordMatches;
+        }
+    }
+    if (blockRecordMatches != 1u || blockRecord == nullptr
+        || blockRecord->name != "Title_Block-ISO"
+        || blockRecord->parentHandle != 0x01u
+        || blockRecord->xDictHandle != 0x21CDu
+        || blockRecord->previewData.size() != 2088u
+        || sha256Hex(blockRecord->previewData.data(),
+                     blockRecord->previewData.size())
+            != "29ae0eca6a21524edf193a0be8bfcf03deb498e0035537f78f8d4262bf8d5243")
+        return false;
+
+    std::vector<std::uint32_t> expectedMembers;
+    expectedMembers.reserve(117u);
+    for (std::uint32_t handle = 0x2158u; handle < 0x21CDu; ++handle)
+        expectedMembers.push_back(handle);
+    if (expectedMembers.size() != 117u
+        || std::count(expectedMembers.begin(), expectedMembers.end(), 0x2159u) != 1
+        || !blockRecord->matchesEntityMap(expectedMembers))
+        return false;
+
+    const DRW_Line *selectedLine = nullptr;
+    std::size_t selectedBlockMatches = 0u;
+    std::size_t selectedLineMatches = 0u;
+    std::size_t lineHandleOccurrences = 0u;
+    for (const dx_ifaceBlock *block : data.blocks) {
+        if (block == nullptr)
+            return false;
+        const bool selectedBlock = block->parentHandle == blockRecord->handle
+                                && block->name == blockRecord->name;
+        if (selectedBlock)
+            ++selectedBlockMatches;
+        for (const DRW_Entity *entity : block->ent) {
+            if (entity == nullptr)
+                return false;
+            if (entity->handle != 0x2159u)
+                continue;
+            ++lineHandleOccurrences;
+            if (!selectedBlock)
+                return false;
+            ++selectedLineMatches;
+            selectedLine = dynamic_cast<const DRW_Line *>(entity);
+            if (selectedLine == nullptr || selectedLine->eType != DRW::LINE
+                || selectedLine->parentHandle != blockRecord->handle)
+                return false;
+        }
+    }
+    if (selectedBlockMatches != 1u || selectedLineMatches != 1u
+        || lineHandleOccurrences != 1u
+        || selectedLine == nullptr || selectedLine->layer != "0"
+        || selectedLine->dwgLayerHandle64() != 0x04u
+        || selectedLine->dwgLayerHandleRole() != 5u
+        || selectedLine->extData.size() != 4u
+        || !selectedLine->pendingAppIdResolutions.empty())
+        return false;
+
+    const auto &eed = selectedLine->extData;
+    if (!eed[0] || !eed[1] || !eed[2] || !eed[3]
+        || eed[0]->code() != 1001 || eed[0]->type() != DRW_Variant::STRING
+        || eed[0]->content.s == nullptr
+        || *eed[0]->content.s != "AcDbBlockRepETag"
+        || eed[1]->code() != 1070 || eed[1]->type() != DRW_Variant::INTEGER
+        || eed[1]->i_val() != 1
+        || eed[2]->code() != 1071 || eed[2]->type() != DRW_Variant::INTEGER
+        || eed[2]->i_val() != 1
+        || eed[3]->code() != 1005 || eed[3]->type() != DRW_Variant::STRING
+        || eed[3]->content.s == nullptr
+        || *eed[3]->content.s != "2159")
+        return false;
+
+    const auto appMatches = static_cast<std::size_t>(std::count_if(
+        data.appIds.begin(), data.appIds.end(), [](const DRW_AppId &app) {
+            return app.handle == 0x1FBu && app.parentHandle == 0x1Bu
+                && app.name == "AcDbBlockRepETag";
+        }));
+    const auto layerMatches = static_cast<std::size_t>(std::count_if(
+        data.layers.begin(), data.layers.end(), [](const DRW_Layer &layer) {
+            return layer.handle == 0x04u && layer.parentHandle == 0x10u
+                && layer.name == "0" && layer.xDictHandle == 0x102u;
+        }));
+    return appMatches == 1u && layerMatches == 1u;
+}
+
+bool selectedIsoMembershipMutationControls(dx_data &data,
+                                           const Frames &sourceFrames) {
+    if (!selectedIsoMembershipMatches(data, sourceFrames))
+        return false;
+    const auto checkRestore = [&](bool rejected) {
+        return rejected && selectedIsoMembershipMatches(data, sourceFrames);
+    };
+    auto record = std::find_if(data.blockRecords.begin(), data.blockRecords.end(),
+        [](const DRW_Block_Record &item) { return item.handle == 0x127u; });
+    auto app = std::find_if(data.appIds.begin(), data.appIds.end(),
+        [](const DRW_AppId &item) { return item.handle == 0x1FBu; });
+    auto layer = std::find_if(data.layers.begin(), data.layers.end(),
+        [](const DRW_Layer &item) { return item.handle == 0x04u; });
+    DRW_Entity *selectedLine = nullptr;
+    for (dx_ifaceBlock *block : data.blocks) {
+        if (block == nullptr)
+            return false;
+        for (DRW_Entity *entity : block->ent) {
+            if (entity != nullptr && entity->handle == 0x2159u)
+                selectedLine = entity;
+        }
+    }
+    if (record == data.blockRecords.end() || app == data.appIds.end()
+        || layer == data.layers.end() || selectedLine == nullptr
+        || selectedLine->extData.size() != 4u)
+        return false;
+
+    auto members = std::vector<std::uint32_t>{};
+    for (std::uint32_t handle = 0x2158u; handle < 0x21CDu; ++handle)
+        members.push_back(handle);
+    auto badMembers = members;
+    badMembers[1] = badMembers[0];
+    if (record->matchesEntityMap(badMembers))
+        return false;
+    badMembers = members;
+    badMembers.erase(badMembers.begin() + 1);
+    if (record->matchesEntityMap(badMembers))
+        return false;
+    badMembers = members;
+    std::swap(badMembers[0], badMembers[1]);
+    if (record->matchesEntityMap(badMembers))
+        return false;
+
+    Frames alteredFrames = sourceFrames;
+    alteredFrames[static_cast<std::size_t>(FrameSlot::BlockHeader)].body[0] ^= 1u;
+    if (selectedIsoMembershipMatches(data, alteredFrames))
+        return false;
+
+    std::string savedName = record->name;
+    record->name = "wrong-block";
+    bool rejected = !selectedIsoMembershipMatches(data, sourceFrames);
+    record->name = std::move(savedName);
+    if (!checkRestore(rejected))
+        return false;
+
+    const std::uint32_t savedOwner = selectedLine->parentHandle;
+    selectedLine->parentHandle ^= 1u;
+    rejected = !selectedIsoMembershipMatches(data, sourceFrames);
+    selectedLine->parentHandle = savedOwner;
+    if (!checkRestore(rejected))
+        return false;
+
+    DRW_Variant savedEed = *selectedLine->extData[2];
+    *selectedLine->extData[2] = DRW_Variant(1071, 2);
+    rejected = !selectedIsoMembershipMatches(data, sourceFrames);
+    *selectedLine->extData[2] = savedEed;
+    if (!checkRestore(rejected))
+        return false;
+
+    std::string savedAppName = app->name;
+    app->name = "wrong-app";
+    rejected = !selectedIsoMembershipMatches(data, sourceFrames);
+    app->name = std::move(savedAppName);
+    if (!checkRestore(rejected))
+        return false;
+
+    const std::uint32_t savedLayerOwner = layer->parentHandle;
+    layer->parentHandle ^= 1u;
+    rejected = !selectedIsoMembershipMatches(data, sourceFrames);
+    layer->parentHandle = savedLayerOwner;
+    return checkRestore(rejected);
+}
+
 bool sourceBoundCapture(const std::string &path) {
     const auto fail = [](const char *message) {
         std::cerr << "FAIL: pinned source capture: " << message << '\n';
@@ -551,6 +752,11 @@ bool sourceBoundCapture(const std::string &path) {
     }
     if (candidate.capturedBodyBytes != expectedRetainedBytes)
         return fail("aggregate retained byte count differs from the receipt");
+    if (!selectedIsoMembershipMatches(candidateData, candidate.capturedFrames))
+        return fail("same-read membership, provider or LINE EED projection differs");
+    if (!selectedIsoMembershipMutationControls(candidateData,
+                                                candidate.capturedFrames))
+        return fail("membership/EED source mutations were accepted or not restored");
 
     dx_data noSinkData;
     CallbackAuditIface noSink;
@@ -587,7 +793,9 @@ bool sourceBoundCapture(const std::string &path) {
     }
 
     std::cout << "PASS: pinned AC1024 source delivered seven CRC-checked "
-                 "candidate frames with matching body SHA-256 values; injected "
+                 "candidate frames with matching body SHA-256 values; the "
+                 "same-read 117-member block, preview, LINE EED and providers "
+                 "matched with mutation/retry controls; injected "
                  "candidate-store allocation and missing-frame capture failures "
                  "preserved the ordinary import; no-sink and declined-request "
                  "allocations match ("
