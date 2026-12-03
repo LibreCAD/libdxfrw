@@ -1,0 +1,75 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1024-appid-control-references-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "24a67814ecb01cf3522d37c06d62787042229459",
+  "scope": "AC1024 DWG APPID_CONTROL membership roles and full resolved APPID control backlinks during table reading.",
+  "authority": {
+    "edition": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Soft ownership is role 2 and absolute soft pointer is role 4. Relative soft pointers include code 8 for reference handle minus one and code C for a negative displacement.",
+      "20.1": "The AC1024 frame identifies the handle-stream boundary by its handle-bit length. The common parent is first.",
+      "20.4.65": "APPID_CONTROL stores the APPID count followed by common data and the outgoing APPID soft ownership handles.",
+      "20.4.66": "The first APPID record handle is a soft pointer to its APPID_CONTROL. Its resolved identity may be expressed with a relative encoding."
+    }
+  },
+  "producers": [
+    {
+      "path": "/private/tmp/libdxfrw-c1-entity-layer.qOVdWl/oda/ACAD2010/source.dwg",
+      "provenance": "ODA File Converter 27.1.0.0 AC1024 save of the existing two-LINE ezdxf source control from C1.2.",
+      "sha256": "b83e48c68fdd5d7b7f5056b1a13b59c067d880a7a951398939975c24a426f2de",
+      "observations": "HEADER APPID_CONTROL 0x3 at decoded Objects offset 105, handle stream at bit 42. Its three role-2 members 0x2A ACAD, 0x32 HATCHBACKGROUNDCOLOR and 0x33 EZDXF each use a role-4 width-1 backlink to 0x3."
+    },
+    {
+      "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
+      "provenance": "Existing local AC1024 drawing. The original save application is not independently authenticated.",
+      "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+      "observations": "HEADER APPID_CONTROL 0x1B at logical offset 232 and handle stream at bit 42. It contains eight role-2 APPID members. ACAD 0x1C uses the code-8 width-0 relative backlink at bit 132. The other seven members use absolute role 4. All resolve to 0x1B."
+    },
+    {
+      "path": "/Users/dli/doc/dwg/mechanical_example-imperial.dwg",
+      "provenance": "Existing local AC1024 drawing. The original save application is not independently authenticated.",
+      "sha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+      "observations": "HEADER APPID_CONTROL 0x9 at logical offset 277, handle stream at bit 42. Fourteen role-2 APPID members each use role-4 backlinks to 0x9."
+    }
+  ],
+  "candidate": {
+    "patch": "ac1024-appid-control-reference.patch",
+    "patchSha256": "55019d3ac4c90a448187cd12a82680d36a3b8256cb2407d84a50614bd0a26b2f",
+    "paths": ["src/intern/dwgreader.cpp", "tests/dwg_entity_table_ref_diagnostic_tests.cpp"],
+    "behavior": "Reuse existing table integrity diagnostics to report nonzero AC1024 APPID_CONTROL member roles other than soft ownership and to compare each selected APPID's full resolved wire identity to HEADER APPID_CONTROL. The APPID diagnostic reuses the typed parser's relative resolution. The typed parser and raw publication continue, and existing strict and explicitly partial output preflights use the recorded errors. Existing VIEW, UCS and LAYER checks share the same selected-record diagnostic path."
+  },
+  "validation": {
+    "build": "Apple Clang arm64, Ninja Release -O0 -DNDEBUG, -std=c++17 -Wall -Wextra -pedantic -Werror, LIBDXFRW_BUILD_TESTS=ON, LIBDXFRW_DEDUP_TEST_ADAPTER=ON.",
+    "producerRead": "The candidate completed all three DWG reads with no APPID or APPID_CONTROL diagnostic. An independent bit walk verifies each control and all 25 selected APPID member frame CRCs after Objects section extraction. GNU LibreDWG 0.14 independently agrees with the roles and resolved identities.",
+    "newRegressionAgainstBaseline": "The new generated control fails on exact baseline at AC1024 APPID control references and retry, then passes with the candidate. Previously added diagnostic controls pass in the same target.",
+    "baselineTestLogSha256": "0a11ab04add792b95fa640926c02289e72fb2ac32124eae789bddf9b38410e95",
+    "focusedCTestCommand": "ctest --test-dir build -R '^libdxfrw_dwg_(ac1024_layer_source_binding|ac1024_material_wire|entity_table_ref_diagnostic|local_roundtrip)$' --output-on-failure --output-log broad-ctest.log",
+    "focusedTestsPassed": 4,
+    "focusedTestLogSha256": "271d393792b6fe1465addc8bd27b886031122c06c0729bf612da228d3bad0a87",
+    "generatedInputs": {
+      "method": "Author a drawing containing ACAD, CONTROL_APP and a following LINE. Replace one selected source handle token in a complete AC1024 Objects page and reseal its object CRC and page checksums. Independent decoding confirms all edits stay inside one source frame.",
+      "wrongMembershipRole": "APPID_CONTROL at logical offset 470 retains CONTROL_APP handle 0x30 but changes its role from 2 to 4. The candidate reports TableControlHandleRole.",
+      "wrongBacklinkIdentity": "APPID 0x30 at offset 517 points to existing LAYER_CONTROL 0x2 in place of HEADER APPID_CONTROL 0x9. The candidate reports TableControlOwnerReference.",
+      "relativePositive": "APPID 0x30 expresses the same soft pointer to 0x9 using code C and displacement 0x27. The record still qualifies for ordinary strict output.",
+      "tolerantRecovery": "Both negative inputs still deliver the two typed APPIDs and LINE. Each read has 27 complete frame publications, one integrity error and zero entity or object parse failures. Same-reader reimport of the corrected input clears the diagnostic."
+    },
+    "physicalEvidenceArtifact": "physical-evidence.json",
+    "physicalEvidenceSha256": "367c08ea088f00e046693cba1527c63a511120508a8b70ac950ce27da0f75b9b",
+    "cliMatrix": {
+      "cells": 32,
+      "baseline": "Both faults silently publish in strict and explicitly partial ASCII and Binary DXF.",
+      "candidate": "All eight fault cases refuse without replacing a sentinel. Valid and equivalent-relative inputs publish under both policies and encodings. Independent ezdxf 1.4.5 readback has zero audit errors and fixes, retains ACAD, CONTROL_APP and the LINE on layer 0 from (21, 22, 0) to (23, 24, 0).",
+      "artifact": "output-matrix.json",
+      "artifactSha256": "662e24c59efce05e389a5e7a579916e57798d9d58dc5761026a48e15eadf9c5b"
+    },
+    "sameAdapterRetry": "Each strict encoding/fault combination refuses with its sentinel intact and then succeeds when corrected input is imported into the same adapter.",
+    "sameAdapterLogSha256": "7a752883570b0784687f9da240516ac10f6704afd4cd55b0d21c798e97631d0d"
+  },
+  "limits": [
+    "This is a source-reference check for two fixed AC1024 types. Other revisions, dependent EED or APPID graph admission, full drawing census and native output behavior remain open.",
+    "The generated APPID_CONTROL has 31 zero prehandle bits after its count. The three producer controls have one zero bit. The change uses the existing handle boundary and preserves this difference without interpreting it.",
+    "Producer and scratch fixtures stay outside the repository. The patch uses the existing registered generated diagnostic test."
+  ]
+}

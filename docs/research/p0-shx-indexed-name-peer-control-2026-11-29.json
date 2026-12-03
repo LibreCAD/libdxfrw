@@ -1,0 +1,72 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-shx-indexed-name-peer-control-2026-11-29",
+  "date": "2026-11-29",
+  "status": "GENERATED_INDEXED_NAME_PEER_DISAGREEMENT",
+  "supportClaimEffect": "none",
+  "question": "Can an ASCII indexed glyph still be found when a different indexed name contains an unclassified high byte?",
+  "localParser": {
+    "repository": "LibreCAD/LibreCAD",
+    "commit": "c47f7896cd9f1e1ca943984a3a93351ffd789943",
+    "file": "librecad/src/lib/filters/lc_shxshapenames.h",
+    "fileSha256": "c0e7a9fda2877762c44abb5c9d0bbcbdac862d50b1492c52946f3993a4c5cc0a",
+    "sourceMatch": "The examined header matches the commit; the separate scratch checkout may contain unrelated uncommitted changes.",
+    "method": "Compile a scratch C++ program that calls the actual LC_ShxShapeNames::read and prints either refusal or each index/name pair."
+  },
+  "peer": {
+    "implementation": "ezdxf.fonts.shapefile.parse_shx_shapes",
+    "version": "1.4.5",
+    "installedModuleSha256": "0c09ae74851d347396556cfaed3117cf325e81351e4971ea0c514ad0b80c3fe0",
+    "method": "Read the exact scratch bytes with the installed peer and print raw names as hex; no text encoding is assigned.",
+    "limit": "The peer result is an independent implementation observation, not an authoritative decision that a high-byte name is legal, how it is encoded, or how native CAD resolves it."
+  },
+  "environment": {
+    "platform": "macOS ARM64",
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "qtCore": "6.12.0",
+    "python": "3.15.2",
+    "scratch": "/private/tmp/p0-shx-indexed-names-20261129",
+    "cppProbeSha256": "442070b2a789699a4ea9af71ff76e3ec5b573442b17a7ab2b1cd76b12bf063d4",
+    "pythonProbeSha256": "20b55d8c857f37246c71e016fd619a3c50efb10ff910ed90d287d68df0e1b5c7",
+    "probeBinarySha256": "5fc9c906254c339b8f3385ef7bb2c1e6fe0eee1fce8a7f3308800315c4599292"
+  },
+  "generation": {
+    "provenance": "All three SHX files are generated from scratch and remain in scratch; no DWG, DXF or SHX fixture was added to the repository.",
+    "recipe": "Start with bytes AutoCAD-86 shapes 1.0\\r\\n\\x1a; append little-endian u16 first=130, last=131, count=2; append two little-endian (u16 index, u16 record-byte-length) entries, then each NUL-terminated name plus a zero bytecode terminator, and ASCII EOF. The positive names are MY-SHAPE and OTHER. Independently change only the second name to OTHER followed by byte 80, then only the first name to MY- followed by byte 80 and SHAPE; adjust its record length.",
+    "selectedIndex": 130
+  },
+  "results": [
+    {
+      "case": "ascii",
+      "bytes": 58,
+      "sha256": "64cfc6bd018f203feb358f81e96e93eb8408ffe855918f16d84abeb2e83b6803",
+      "peerNamesHex": {"130": "4d592d5348415045", "131": "4f54484552"},
+      "local": "Accepts; index 130 is MY-SHAPE and index 131 is OTHER."
+    },
+    {
+      "case": "unrelated_high_byte",
+      "bytes": 59,
+      "sha256": "8f32bd26da9f8264fa88eef958548f722d73588339f21404a78fe3c57c302e70",
+      "peerNamesHex": {"130": "4d592d5348415045", "131": "4f5448455280"},
+      "local": "Refuses the entire file, so the otherwise unchanged ASCII index 130 cannot be resolved."
+    },
+    {
+      "case": "selected_high_byte",
+      "bytes": 59,
+      "sha256": "2da77c01df4c73c4610a8bd41f2700c3b11d27e1ed705261825f182cc9790c14",
+      "peerNamesHex": {"130": "4d592d805348415045", "131": "4f54484552"},
+      "local": "Refuses the entire file; no decoded selected glyph name is supplied."
+    }
+  ],
+  "commands": {
+    "compile": "c++ -std=c++17 -I <librecad-checkout>/librecad/src/lib/filters $(pkg-config --cflags Qt6Core) <scratch>/probe.cpp $(pkg-config --libs Qt6Core) -o <scratch>/probe",
+    "run": "<venv>/bin/python <scratch>/probe.py",
+    "existingFastTest": "librecad/src/lib/filters/tests/lc_dxf_shape_name_tests.cpp, selector [shape][shx]"
+  },
+  "next": "Define source identity, SHX-name byte/encoding and per-index refusal policy before changing production. A candidate may inspect all record bounds while allowing a proven ASCII selected name despite unrelated unrepresentable names, but reverse name lookup must account for ambiguity and a selected high-byte name must not be decoded by guesswork. Add the three generated cases and output/report/failure-retry tests once policy is resolved.",
+  "limits": [
+    "The scratch controls are not native producer files and do not establish whether high-byte names are valid in a particular SHX code page.",
+    "This exercises the actual local directory reader and peer parser, not the full LibreCAD import/export path or SHX glyph drawing.",
+    "No claim of native rendering, font bytecode semantics, cross-version support or independent resource identity follows."
+  ]
+}

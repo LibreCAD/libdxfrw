@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-01",
+  "scope": "C1 AC1024 fixed VIEW and UCS table member backlink identity",
+  "baseCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "localPdfSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Role 2 is soft ownership. Role 4 is a soft pointer.",
+      "20.1": "The common non-entity handle stream starts with the parent soft pointer.",
+      "20.4.59, 20.4.61": "VIEW_CONTROL and UCS_CONTROL list member records as soft owners.",
+      "20.4.60, 20.4.62": "VIEW and UCS identify their respective control in the first handle-stream slot as a soft pointer."
+    }
+  },
+  "independentProducerControl": {
+    "producer": "Teigha(R) 27.1.0.0",
+    "version": "AC1024",
+    "drawing": {
+      "file": "oda-positive.dwg",
+      "sha256": "462a176d36497617df42177d3b0e2d2df12881c17f4a92df66dde893c5e434a1"
+    },
+    "readback": {
+      "file": "oda-positive.json",
+      "sha256": "a9c6fa1aa253f696460af271afe233f261ed28291e56936fcfc9a9b8ac30ffe6"
+    },
+    "reader": "LibreDWG 0.14",
+    "memberships": [
+      {
+        "family": "UCS",
+        "control": 6,
+        "memberRole": 2,
+        "backlinkRole": 4,
+        "listed": [
+          47,
+          49
+        ],
+        "members": [
+          {
+            "handle": 47,
+            "name": "CENSUS_UCS_0",
+            "backlinkTarget": 6
+          },
+          {
+            "handle": 49,
+            "name": "CENSUS_UCS_1",
+            "backlinkTarget": 6
+          }
+        ]
+      },
+      {
+        "family": "VIEW",
+        "control": 7,
+        "memberRole": 2,
+        "backlinkRole": 4,
+        "listed": [
+          48,
+          50
+        ],
+        "members": [
+          {
+            "handle": 48,
+            "name": "CENSUS_VIEW_0",
+            "backlinkTarget": 7
+          },
+          {
+            "handle": 50,
+            "name": "CENSUS_VIEW_1",
+            "backlinkTarget": 7
+          }
+        ]
+      }
+    ],
+    "scope": "This producer-issued drawing confirms roles, full numeric target identity and a table-control assignment different from the generated libdxfrw control."
+  },
+  "baselineReproduction": {
+    "author": "libdxfrw at precisely the base commit",
+    "ordinaryDrawing": {
+      "file": "generated.dwg",
+      "sha256": "9f31cb2399cf19597e60528f08e962db09e578f1021ededbb504f08fa88dcd66"
+    },
+    "widerReactorCarrierDrawing": {
+      "file": "wide-control.dwg",
+      "sha256": "e3c06329dd9b9023b237dd8716bdc45265b7178d514dad07d3081ee7a9386263"
+    },
+    "wholeDrawingMutation": "Independent object-map and Objects-page coordinates locate the first member handle. Ordinary inputs replace the target byte. Wide inputs replace the four-byte sacrificial reactor carrier with four additional owner payload bytes and a typed null reactor, preserving the on-disk object and handle-tail size. Every derivation reseals the object CRC and the containing page checksums; independent GNU LibreDWG 0.14 MINJSON checks the member and full role-4 backlink while outward role-2 membership remains intact.",
+    "ordinary": [
+      {
+        "file": "view-other-control.dwg",
+        "sha256": "689353017376b753a8f18d704231e2eea6053bbde36b7cecec0634d66c2856b1",
+        "role": 4,
+        "record": 48,
+        "frameOffset": 263,
+        "expectedParent": 6,
+        "observedParent": 7,
+        "physicalByte": 959
+      },
+      {
+        "file": "view-unresolved.dwg",
+        "sha256": "e735d221111b5303a2f9c65101e12e4e923bb16a6a76007345486c0b239ef9ec",
+        "role": 4,
+        "record": 48,
+        "frameOffset": 263,
+        "expectedParent": 6,
+        "observedParent": 183,
+        "physicalByte": 959
+      },
+      {
+        "file": "view-zero.dwg",
+        "sha256": "36a9c55fb316c910dcaddb6926c9c7da6d8e8c767ea35bda2f1dc5018f0bc573",
+        "role": 4,
+        "record": 48,
+        "frameOffset": 263,
+        "expectedParent": 6,
+        "observedParent": 0,
+        "physicalByte": 959
+      },
+      {
+        "file": "ucs-other-control.dwg",
+        "sha256": "c14bad2cfb29fea376836e7bfa1969e75392d8e9b9b070e47c1c80194c9bed98",
+        "role": 4,
+        "record": 49,
+        "frameOffset": 377,
+        "expectedParent": 7,
+        "observedParent": 6,
+        "physicalByte": 1046
+      },
+      {
+        "file": "ucs-unresolved.dwg",
+        "sha256": "1cb92c81279c7cf3d12458c6124700eb5035447b1e6bc0716d2830bc793842b3",
+        "role": 4,
+        "record": 49,
+        "frameOffset": 377,
+        "expectedParent": 7,
+        "observedParent": 183,
+        "physicalByte": 1046
+      },
+      {
+        "file": "ucs-zero.dwg",
+        "sha256": "495b01d526e9f4687c81f9acc08a4ff14c8a663dc2d47e266e6bd30f16181e3a",
+        "role": 4,
+        "record": 49,
+        "frameOffset": 377,
+        "expectedParent": 7,
+        "observedParent": 0,
+        "physicalByte": 1046
+      }
+    ],
+    "wide": [
+      {
+        "file": "view-wide.dwg",
+        "sha256": "22808c9a14b4a801cf5c17ad9d3d1f225649c4b5a00e528a918ca2c65fff0844",
+        "role": 4,
+        "record": 48,
+        "frameOffset": 263,
+        "expectedParent": 6,
+        "observedParent": 4294967302,
+        "physicalByte": 960
+      },
+      {
+        "file": "ucs-wide.dwg",
+        "sha256": "82f9eb889bcb2df406d8913d2d778f209add32c01d0336164f377de660dc5a33",
+        "role": 4,
+        "record": 49,
+        "frameOffset": 383,
+        "expectedParent": 7,
+        "observedParent": 4294967303,
+        "physicalByte": 1053
+      }
+    ],
+    "ordinaryNonzeroPriorBehavior": "All four wrong owner identities completed tolerant reading and strict and explicitly partial AC1024 DXF conversion for both output encodings.",
+    "explicitZeroPriorBehavior": "Both explicit-zero mutations already failed at BAD_READ_TABLES (9) before delivering VIEW, UCS or LINE.",
+    "widePriorBehavior": "Both wider owner identities completed tolerant reading with no ownership diagnostic. Baseline DXF serialization failed later in the corresponding table; the functional change is source classification and preflight refusal for those two."
+  },
+  "candidate": {
+    "patch": {
+      "file": "ac1024-view-ucs-control-backlinks.patch",
+      "sha256": "7012020851aaae33d73a1cff416641213f8df0d187c953893117ec0a6cef6aea"
+    },
+    "files": [
+      "src/intern/dwgreader.cpp",
+      "src/libdwgr.h",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp"
+    ],
+    "behavior": "After bounded typed parsing of a listed AC1024 VIEW or UCS, compare the full wire role-4 target to the HEADER-selected control that supplied that record. Keep the typed callback and emit one source-positioned integrity Error with the record, expected control and complete observed handle. The existing strict and explicitly partial DXF admission rejects that source before serialization.",
+    "integrityKind": "TableControlOwnerReference",
+    "integritySchemaVersion": 1
+  },
+  "verification": {
+    "cmakeBuildType": "Release with optimization disabled for the scratch build, existing C++17 and warnings-as-errors intact",
+    "buildTargets": [
+      "dwg2dxf",
+      "libdxfrw_dwg_entity_table_ref_diagnostic_tests",
+      "libdxfrw_dwg_reader_matrix_tests",
+      "libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests"
+    ],
+    "ctestRegex": "^(libdxfrw_dwg_(reader_matrix|ucs_control_count|control_handle_slots|ac1015_ltype_count|ac1027_empty_view_ucs_controls|entity_table_ref_diagnostic)|libdxfrw_ac1027_empty_view_ucs_peer)$",
+    "passed": [
+      "libdxfrw_dwg_reader_matrix",
+      "libdxfrw_dwg_control_handle_slots",
+      "libdxfrw_dwg_ac1015_ltype_count",
+      "libdxfrw_dwg_ucs_control_count",
+      "libdxfrw_dwg_ac1027_empty_view_ucs_controls",
+      "libdxfrw_ac1027_empty_view_ucs_peer",
+      "libdxfrw_dwg_entity_table_ref_diagnostic"
+    ],
+    "ctestLog": {
+      "file": "broad-ctest.log",
+      "sha256": "2aa0571f12abc61aade72060709088625ad658d4a21a2f90c76720c825aa961e"
+    },
+    "focusedCases": "16 same-public-reader invalid/corrected cycles spanning two members of each family, ordinary and wide controls, and exact diagnostic checks. Existing wrong-role controls continue to pass.",
+    "baselineFocusedExit": 7,
+    "baselineFocusedFailure": "AC1024 VIEW/UCS control backlinks and retry failed",
+    "cliMatrix": {
+      "file": "output-matrix.json",
+      "sha256": "25a7738ce553acc972ae5f9d17ff00952161f6fb782bbc75d88eec8a6970ee38"
+    },
+    "cliMatrixResult": "64 cells total. Candidate rejects all 24 invalid source, policy and encoding combinations before publication, preserving exact preexisting destination bytes. Both ordinary and wide positive drawings still publish in all candidate policy and encoding combinations. ezdxf 1.4.5 independently matches VIEW height, UCS origin and the sentinel LINE coordinates in each successful output.",
+    "adapterRetry": {
+      "file": "same-adapter.log",
+      "sha256": "68ff6f2b1bc2a1e801c9e1577f3b0213aaf91d77f9e34f626d5a669530c21a09"
+    },
+    "adapterRetryResult": "12 same-adapter cycles confirm tolerant callback delivery, strict and explicitly partial refusal with the destination preserved, then corrected strict publication and DXF reopen.",
+    "buildCommand": "cmake --build build -j4 --target dwg2dxf libdxfrw_dwg_entity_table_ref_diagnostic_tests libdxfrw_dwg_reader_matrix_tests libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests",
+    "testCommand": "ctest --test-dir build -j4 --output-on-failure -R '^(libdxfrw_dwg_(reader_matrix|ucs_control_count|control_handle_slots|ac1015_ltype_count|ac1027_empty_view_ucs_controls|entity_table_ref_diagnostic)|libdxfrw_ac1027_empty_view_ucs_peer)$'"
+  },
+  "limits": [
+    "The landed candidate is scoped to HEADER-selected AC1024 VIEW and UCS controls.",
+    "The wider targets are checksum-consistent diagnostic controls. The independent producer proves regular role/target identity only.",
+    "This evidence covers these two member backlinks. Neighboring table roles, complete graph closure, native output qualification and other version profiles retain their separate gates.",
+    "Binary and ASCII DXF independent output checks cover the modeled positive VIEW, UCS and LINE values."
+  ]
+}

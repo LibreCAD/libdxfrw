@@ -1,0 +1,202 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "slice": "C0.2.remaining-after-dwg-value-callback.s01.legacy-local-provider",
+  "status": "PASS_LOCAL_PROVIDER_INVENTORY_ONLY",
+  "legacyLocalProvider": {
+    "prefix": "/usr/local",
+    "pkgConfigFile": "/usr/local/lib/pkgconfig/libdxfrw.pc",
+    "pkgConfigFileSha256": "156c188f9434f4eddf73b20b64cb10d9c680b49b9b29cae579bebd8b8af08002",
+    "pkgConfigVersion": "1.0.1",
+    "pkgConfigPrefix": "/usr/local",
+    "pkgConfigLibdir": "|/usr/local/lib",
+    "pkgConfigFlags": "-I/usr/local/include/libdxfrw -L\\|/usr/local/lib -ldxfrw",
+    "pkgConfigNote": "The installed libdir begins with a literal pipe; the focused adapter used the explicit absolute static archive.",
+    "archive": "/usr/local/lib/libdxfrw.a",
+    "archiveSha256": "80d2cd9d292cd05321987c3da15fc512a094b62187a425cc94718b8513ca99e4",
+    "archiveArchitecture": "Non-fat file: /usr/local/lib/libdxfrw.a is architecture: x86_64",
+    "installedPublicHeaders": {
+      "drw_base.h": "00f6655a21f50d53f4e9eed8a21171321b9fe28904a92d642e444c7b70e58302",
+      "drw_classes.h": "8640a0de3985b480f11d8f5fc971e597228c40a0250d9e61f55f0fc9a571b3f4",
+      "drw_entities.h": "6dbd7930983b415cbdc4c3e3a1bb2764016a677cc64c83b3de35179a69ef25ad",
+      "drw_header.h": "1192cec47067159a13fb70c5889c84ff5448ecb02cf6eca4e544ee3b1bcb57bf",
+      "drw_interface.h": "dfab5620b571a9b630db2db8009150697d89babf9cb249e4fe3690c478872293",
+      "drw_objects.h": "d9ff9ffd356d12f7b97589b6dbe3a06c8f034c1c9cd1c3c80b7c2a8a7499e96f",
+      "libdwgr.h": "1ccc89d84aa4f08e291dad07eca92cb6e0533fa74f9683b670732a522fcdcb29",
+      "libdxfrw.h": "74de8fb608c39696aef6f260c1ca7a1b32356ff03b1bbcd11bbbead95cb0720f"
+    },
+    "headerSourceRevision": "d2fd96b9ebe07660a9bfbbd33124eb34aad07ca2",
+    "headerMatchesReleaseTag": [],
+    "exportInventory": {
+      "command": "/usr/bin/nm -gU <archive>; bytewise sort of complete output",
+      "recordLineCountIncludingMemberHeadingsAndSeparators": 15567,
+      "memberHeadingCount": 20,
+      "definedGlobalSymbolRecordCount": 15527,
+      "sortedNmSha256": "765b568947cab51cb4dee3e4692d58bd0384bcafd02beea9ea398db4e9a59cb2",
+      "compressedSortedNm": "docs/research/p0-cxx14-legacy-local-provider-exports-x86_64-2026-12-02.txt.gz",
+      "compressedSha256": "55f91ba9e53cf490315994c5583b4583c63092f964d5f220b33f8a865f4acca2",
+      "compressedBytes": 185672,
+      "compression": "gzip with mtime=0; decompress to recover complete sorted nm text"
+    }
+  },
+  "currentProviderComparison": {
+    "sourceRevision": "0fb26e1a0d2bbe23b0d07f760418072246769982",
+    "library": "/private/tmp/text-shadow-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+    "librarySha256": "6a448231948917c4cc3f4a6f47625dc1ed6ab0f11e5bbe1b1a9c599eef0c8351",
+    "note": "Current provider is the separately inventoried AppleClang arm64 C++17 shared candidate; no binary ABI claim is inferred."
+  },
+  "adapterExperiment": {
+    "command": "bash tools/research/cxx14_abi_probe/run_macos.sh /usr/local /private/tmp/text-shadow-current-provider/install /private/tmp/libdxfrw-cxx14-old-provider-current-20261202 /private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python",
+    "script": "tools/research/cxx14_abi_probe/run_macos.sh",
+    "scriptSha256": "bc131ab28a17d8a1caecee1bb57ffb1a8d1cea59a3107b784fcb1374da0fe619",
+    "legacyAdapterSourceSha256": "49649487d9f07def22041d965ee1b60362c94fe84342981d1d1a5bb199cdcd77",
+    "peerScriptSha256": "23fc06afeb1ecaf85b87c9f7ca49f4b6305cec0779dae4e0658aa080fad02da7",
+    "compilerVersion": [
+      "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "Target: arm64-apple-darwin27.2.0"
+    ],
+    "peerReader": "ezdxf 1.4.5",
+    "runLog": "/private/tmp/libdxfrw-cxx14-old-provider-current-20261202.log",
+    "runLogSha256": "41fe2015b60fe84f388536d97ad08e3b757be073ef51ef06f03e2a299b3fd7d4",
+    "result": "Strict C++14 x86_64 adapter linked the local static archive under Rosetta and wrote/reopened one AC1015 LINE. Same source against current headers failed strict C++14 and passed C++17 with the arm64 shared library. A separate C++14 client used a C ABI sidecar; ezdxf 1.4.5 reopened all three outputs with exact endpoints and no audit errors/fixes.",
+    "headerSizeComparison": {
+      "old": "dxfRW=384 DRW_Line=416 DRW_Header=144 DRW_Interface=8 DRW_Layer=200",
+      "current": "dxfRW=4656 DRW_Line=832 DRW_Header=616 DRW_Interface=8 DRW_Layer=576",
+      "scope": "AppleClang 21 arm64 C++17 same-target source-header size observation; not a link or ABI guarantee for the x86_64 archive."
+    },
+    "selectedOutputSha256": {
+      "old.dxf": "89743ef36d4b3b05d4227a740950a0cceed73acf4b0d3295f9c571f7c367b944",
+      "current.dxf": "201c02beda128d39c6005f4a720ce6bc08f0940342fee47cdb563952d56b3da4",
+      "facade.dxf": "201c02beda128d39c6005f4a720ce6bc08f0940342fee47cdb563952d56b3da4"
+    },
+    "runArtifacts": {
+      "current-consumer": {
+        "sha256": "78c5a7f59004d8697630f70bfeb48deeb96177c6b62df583f13237d957864636",
+        "bytes": 259824
+      },
+      "current-cxx14-errors.txt": {
+        "sha256": "085099462d1d1997a931a1b805e41b0ddc96128a1f60405d340173cbd3db384f",
+        "bytes": 4913
+      },
+      "current-dylib-after.sha256": {
+        "sha256": "ac8b74ec6b2bd70321f593d8032c643cfd8c1d08b8c49a2066d923fa8aa60722",
+        "bytes": 137
+      },
+      "current-dylib-before.sha256": {
+        "sha256": "ac8b74ec6b2bd70321f593d8032c643cfd8c1d08b8c49a2066d923fa8aa60722",
+        "bytes": 137
+      },
+      "current-header-sizes": {
+        "sha256": "b8723324a73811b3ea4e54685fc6e9a3d73ac546846456dae3d8884e135bd5a6",
+        "bytes": 60936
+      },
+      "current-header-sizes.txt": {
+        "sha256": "dd70d53e265876479d1670fcbcb0dbaa51eed57ade26e74457b3cde6b58cc0f3",
+        "bytes": 69
+      },
+      "current-symbols-after.txt": {
+        "sha256": "632e60fa9f3f29a413c65800d5eae9f4423ee63a4891c113bf3fec925b71a007",
+        "bytes": 225736
+      },
+      "current-symbols-before.txt": {
+        "sha256": "632e60fa9f3f29a413c65800d5eae9f4423ee63a4891c113bf3fec925b71a007",
+        "bytes": 225736
+      },
+      "current.dxf": {
+        "sha256": "201c02beda128d39c6005f4a720ce6bc08f0940342fee47cdb563952d56b3da4",
+        "bytes": 9024
+      },
+      "cxx14-facade-consumer": {
+        "sha256": "8227a7e3d4274fe352c81385783bcf5e66203fa082242ed7f66fe8e40fbc2feb",
+        "bytes": 33560
+      },
+      "expected-drw_base.h": {
+        "sha256": "00f6655a21f50d53f4e9eed8a21171321b9fe28904a92d642e444c7b70e58302",
+        "bytes": 15029
+      },
+      "expected-drw_classes.h": {
+        "sha256": "8640a0de3985b480f11d8f5fc971e597228c40a0250d9e61f55f0fc9a571b3f4",
+        "bytes": 1983
+      },
+      "expected-drw_entities.h": {
+        "sha256": "6dbd7930983b415cbdc4c3e3a1bb2764016a677cc64c83b3de35179a69ef25ad",
+        "bytes": 51082
+      },
+      "expected-drw_header.h": {
+        "sha256": "1192cec47067159a13fb70c5889c84ff5448ecb02cf6eca4e544ee3b1bcb57bf",
+        "bytes": 5071
+      },
+      "expected-drw_interface.h": {
+        "sha256": "dfab5620b571a9b630db2db8009150697d89babf9cb249e4fe3690c478872293",
+        "bytes": 6502
+      },
+      "expected-drw_objects.h": {
+        "sha256": "d9ff9ffd356d12f7b97589b6dbe3a06c8f034c1c9cd1c3c80b7c2a8a7499e96f",
+        "bytes": 24620
+      },
+      "expected-facade-symbols.txt": {
+        "sha256": "420d5db5b3d5909cb21f80376942de7e38ab261eea385ad849b548ad9b458835",
+        "bytes": 31
+      },
+      "expected-libdwgr.h": {
+        "sha256": "1ccc89d84aa4f08e291dad07eca92cb6e0533fa74f9683b670732a522fcdcb29",
+        "bytes": 1968
+      },
+      "expected-libdxfrw.h": {
+        "sha256": "74de8fb608c39696aef6f260c1ca7a1b32356ff03b1bbcd11bbbead95cb0720f",
+        "bytes": 5353
+      },
+      "facade-linkage.txt": {
+        "sha256": "e3f1d21a581af7e71e50be8f34c80762942a427be6a2bfe4c4858d1b913022ab",
+        "bytes": 466
+      },
+      "facade-symbol-names.txt": {
+        "sha256": "420d5db5b3d5909cb21f80376942de7e38ab261eea385ad849b548ad9b458835",
+        "bytes": 31
+      },
+      "facade-symbols.txt": {
+        "sha256": "0cca80bf476c5c3012e504d01129cd0344cf68affbbc7ea728da76b023229d18",
+        "bytes": 69
+      },
+      "facade.dxf": {
+        "sha256": "201c02beda128d39c6005f4a720ce6bc08f0940342fee47cdb563952d56b3da4",
+        "bytes": 9024
+      },
+      "libdxf_line_bridge.dylib": {
+        "sha256": "031dd7db4cc1460f676059e65b5e1bff0f76e9801b2fe74ec778a427244ee71b",
+        "bytes": 240840
+      },
+      "old-consumer": {
+        "sha256": "dbc9034ad041df0c12539b1dcf9b11f650ce612300a693f261bf9213a814c949",
+        "bytes": 2078576
+      },
+      "old-header-sizes": {
+        "sha256": "a87b42174b5ba0d294fcfb2eda1aee0a350712ed7bedf3043d7d1b6c27d6e8d5",
+        "bytes": 60928
+      },
+      "old-header-sizes.txt": {
+        "sha256": "83ed210749f057fb98e561e2e3014f696b74258cc5b90733c91e0bf4c7ce84ac",
+        "bytes": 68
+      },
+      "old.dxf": {
+        "sha256": "89743ef36d4b3b05d4227a740950a0cceed73acf4b0d3295f9c571f7c367b944",
+        "bytes": 8154
+      }
+    }
+  },
+  "provenanceDisposition": {
+    "observedFacts": "One local /usr/local static archive, pkg-config 1.0.1 metadata and eight installed headers were measured; all headers match the pinned Git source revision above.",
+    "unknown": [
+      "Archive source commit and build recipe",
+      "Release channel and support status",
+      "Whether this ABI-3 artifact was shipped"
+    ],
+    "rule": "Matching headers and pkg-config metadata do not prove binary provenance or a supported shipped release."
+  },
+  "limits": [
+    "This is one local macOS installation and one generated AC1015 LINE; the old static x86_64 archive and current arm64 dylib differ in architecture.",
+    "No prebuilt old C++ adapter was loaded against the current dylib; the C ABI sidecar is not a replacement DRW_Interface or full C++14 library.",
+    "No released ABI-3 artifact, complete old/new callback model, Windows/Linux ABI, or whole-library C++14 build is qualified.",
+    "C0.2 release provenance, consumer closure and compatible ABI strategy remain open."
+  ]
+}

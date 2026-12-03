@@ -1,0 +1,57 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "771bea2a479a963c8e355d8cbb724763863e631c",
+  "scope": "C0.2 private C++14 hexadecimal conversion for the common DWG entity app-data guard and DXF VIEWPORT layer-override fields.",
+  "productionPaths": {
+    "src/drw_entities.cpp": {
+      "baselineSha256": "80900528c2c3ed8a327fe4431ae29ee2c4a5b47f3f0b2b7e10cdf1d76ab73c84",
+      "candidateSha256": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b"
+    }
+  },
+  "patchSha256": "f23c5df4e7949d0527a5ab0c4ff1efeed61ebb54509c2938a620ddb62e6f3d3f",
+  "behavior": {
+    "replacement": "Reuse DxfHex::parsePrefix for the two remaining std::from_chars calls in this translation unit. The app-data guard keeps its 32-bit output and accepts any representable full spelling, including arbitrarily zero-padded values within the supplied token. The VIEWPORT helper keeps its 64-bit output and validates the same 1-to-16-byte width at group codes 335, 343, and 344.",
+    "failureState": "Malformed suffixes still publish a representable prefix into the private out parameter and return false. A first character that is neither a hexadecimal digit nor a valid prefix, an overflow, or a rejected carrier leaves the previous output unchanged. Empty and overwidth VIEWPORT inputs return before any pointer arithmetic. Neither calling path publishes a partial entity reference or commits DWG bytes on refusal.",
+    "format": "Reader and encoder continue to apply their existing handle roles and version policy. No DWG or DXF wire layout changed. No public declaration or installed header changed."
+  },
+  "strictCxx14": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "compileCommand": "c++ -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -Irepo/src compare-helper.cpp -o cxx14-helper",
+    "projection": "The exact changed function definitions are extracted into includes. The only projected surrounding type is the DRW_Variant accessor surface, so the two helper implementations and actual DxfHex header compile under strict C++14 without importing public C++17 types. The identical baseline harness uses the exact two original function definitions and expects C++14 compilation to fail.",
+    "oldCxx14RejectionSha256": "d2520f684cbd6154b6410798a5e6f8a8068726c299bd2fb3f3165859343cc182",
+    "casesPerHelper": 6680,
+    "additionalInvalidCarriers": 4,
+    "caseScope": "All byte values in several token positions, empty and null metadata, plus/minus and whitespace, explicit 0x, mixed-case digits, embedded NUL, wide leading zeroes, maxima, overflow, trailing junk, and deterministic mixed tokens of lengths 0 through 36. Each comparison records both success and the exact resulting output value.",
+    "differential": "Baseline C++17, candidate C++17 and candidate C++14 runs are byte-identical.",
+    "differentialLogSha256": "b0b52498b6ea7db8dfedc2738442d0bba6c292cc7015b073262cecbc433d18a6",
+    "harnessSha256": "33ea86868451d7f0646c8307c3e5f69ea251f95a15501198c8cd8775a3f0bcba"
+  },
+  "productionCallerDifferential": {
+    "method": "Build shared library at the exact candidate with normal warnings as errors. Compile original drw_entities.cpp extracted from the exact baseline using the same Ninja compile flags, then relink with the same unchanged objects to a separate baseline library. Run the same native harness independently with each shared library and verify loaded paths using DYLD_PRINT_LIBRARIES.",
+    "cases": 303,
+    "scope": "Common entity app-data preflight and encoded buffer bytes at six DWG targets, for both reactor and extension dictionary handles. On refusal the seeded buffer is byte- and bit-identical. Real ASCII and Binary dxfReader inputs exercise VIEWPORT groups 335, 343, and 344, long and malformed values, previous reference retention, and acceptance after refusal.",
+    "result": "Every expected result passed. The old and new logs are byte-identical.",
+    "identicalLogSha256": "9a9e27c6840a2592afde3270849de5f2ec1a17065ab91bf47b91453cd4c84dd4",
+    "harnessSha256": "5e20bda26ac1c550d7ecac98ec09db2171686f0e6d2d3a213ed7c3c92de73fa6",
+    "baselineRelinkHelperSha256": "12f640064aeacab2fa5cec5514d758de4c983d21db1296d89089042099a9bc71"
+  },
+  "ctest": {
+    "configuration": "macOS ARM64 shared Ninja Release at -O0 -DNDEBUG, tests and dwg2dxf enabled, repository warnings as errors.",
+    "selector": "^(dwg_entity_encoder_allocation_rollback_retry|libdxfrw_(dxf_appdata_handle_token_transfer|dxf_appdata_retained_owner_budget|layer_viewport_override_xrecord_transport|viewport_reference_remapping|viewport_original_sources|viewport_dwg_encode_allocation_rollback|dxf_viewport_version_allocation_transaction|surface_viewport_roundtrip|dwg_(table_entry_appdata_guards|object_vectors|viewport_angle_units)))$",
+    "baselinePassed": 12,
+    "candidatePassed": 12,
+    "baselineLogSha256": "49531b9bcd3fa945014242dc53f27d0d382dbd3ae9c8c9fd3fd0f094dc21afe4",
+    "candidateLogSha256": "8039e17873fc728ffb5011346fb11ad76afb2e6b6873011e80fe1e348472d93e"
+  },
+  "abiObservation": {
+    "method": "Compare sorted nm -gU defined global symbol names from the baseline and candidate libraries built with the same configuration.",
+    "identicalSymbolNameCount": 10558,
+    "symbolListSha256": "176c84e618705f60810c76b853e072db73e9dee8cfe5f75cca976ebd6f5994ec",
+    "limit": "This same-configuration comparison is evidence for the change boundary. Shipped release ABI verification remains separate."
+  },
+  "limits": [
+    "Full library and installed consumer C++14 compatibility remain open. Other C++17 types and dependencies in this translation unit remain.",
+    "No support or format qualification changes."
+  ]
+}

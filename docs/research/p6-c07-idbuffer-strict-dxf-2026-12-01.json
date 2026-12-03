@@ -1,0 +1,240 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C0.7 same-version strict DXF projection for generated and independently decoded AC1015 and AC1018 model-space-owned IDBUFFER records whose absolute soft pointers resolve to emitted model-space LINEs.",
+  "source": {
+    "baseCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+    "applyCheckCommit": "93be646929b732e7f906425fa896f9e64686d492",
+    "applyCheck": "git apply --check --index --whitespace=error c07-idbuffer-strict-dxf-live.patch",
+    "patch": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/c07-idbuffer-strict-dxf-live.patch",
+      "sha256": "9272897928d6d8a2ac6caa14e8a067dcc95dff7425e4770c85421fd6f534da5a"
+    },
+    "testSource": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/src/tests/dwg_group_member_role_adapter_tests.cpp",
+      "sha256": "06da5dd18f5bbbd0e59e82e28eff65183523dc3eb07cfe7865c979f8d7f019bf"
+    },
+    "fixtureGenerator": "Existing WidthAuthor/dwgRW generated complete DWG files and their same-version raw-frame variants. CTest regenerates its own fixtures. No external DWG joins the patch.",
+    "inputControls": [
+      {
+        "path": "/private/tmp/libdxfrw-idbuffer-whole.CEjOkv/capture-data/13-valid.dwg",
+        "sha256": "151153ec0f47ea8937d11e1651505353be9230d593badab674b2c0a594416452",
+        "version": "AC1015"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-idbuffer-whole.CEjOkv/capture-data/14-valid.dwg",
+        "sha256": "24c5bb3f1848a5885c13611cb63a0290f889b1c8340823b77df4a7bbbeab8469",
+        "version": "AC1018"
+      }
+    ],
+    "priorReceipt": "docs/research/p6-idbuffer-wide-whole-drawing-2026-11-30.json"
+  },
+  "authority": [
+    {
+      "path": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+      "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+      "document": "Open Design Specification for .dwg files v5.4.1",
+      "sections": [
+        "20.1",
+        "20.4.79"
+      ],
+      "use": "Common nonentity handle tail, object class RC, member count BL and absolute soft member handles."
+    },
+    {
+      "path": "/Users/dli/doc/dwg/autocad_2012_dxf-reference.pdf",
+      "sha256": "fe28e2fc0dbb2acae5d4cbf6df2c52d13b451e0500f2138efa741fd7890f4104",
+      "document": "Autodesk AutoCAD 2012 DXF Reference",
+      "pages": [
+        31,
+        32,
+        33,
+        160,
+        173
+      ],
+      "use": "Default CLASS metadata and distinction between the common 330 owner and the AcDbIdBuffer 330 soft member list."
+    }
+  ],
+  "physicalEvidence": {
+    "sourceProbe": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/source-probe.log",
+      "sha256": "537d2859a58df4c936d80b7df9ccc8aab11b19543ba83728e7f61cbff3c213aa"
+    },
+    "independentDwgReader": "GNU LibreDWG 0.14 dwgread JSON",
+    "jsonCaptures": [
+      {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/peer/input-13.json",
+        "sha256": "9ab167615635318f53ce7195597fa49be613c6543395bd30c6d52f0a04a573aa"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/peer/input-14.json",
+        "sha256": "ff0364d6f5782cf23c1975a146e936492a69298979775a19cf72a199b883f2ca"
+      }
+    ],
+    "class": {
+      "encodedType": 509,
+      "record": "IDBUFFER",
+      "cpp": "AcDbIdBuffer",
+      "DWGAppName": "ACAD",
+      "DWGProxyFlags": 1025,
+      "AC1015InstanceCountFieldValue": 0,
+      "AC1018InstanceCountFieldValue": 2
+    },
+    "sourceOwnerHex": "17",
+    "sourceMembersByObjectHex": {
+      "700": [
+        "701",
+        "702"
+      ],
+      "703": [
+        "702"
+      ]
+    },
+    "firstObjectDataEnds": {
+      "AC1015": 96,
+      "AC1018": 97
+    },
+    "firstObjectBodyBytes": {
+      "AC1015": 21,
+      "AC1018": 22
+    },
+    "firstObjectTail": "4:1:17 owner, canonical 0:0 null xdictionary, 4:2:701 and 4:2:702 members; byte alignment only.",
+    "otherVersions": "AC1021, AC1024, AC1027 and AC1032 have unassigned prehandle bits in these generated frames; their schema and output graph remain open."
+  },
+  "output": {
+    "acceptedGraph": "Strict-complete same-version generated DWG to DXF. Exactly bound source owner and opaque class evidence, retained inline frame bytes, unique live LINE models, reserved object identities, exact OBJECTS group sequence and final emitted owner/member identities.",
+    "liveState": "Source generation, model-space container and owner, source frames and full selected LINE models checked before ENTITIES, before OBJECTS and at finalization. An altered projection fails before staged destination publication.",
+    "class": "Standard DXF CLASS IDBUFFER / AcDbIdBuffer / ObjectDBX Classes, flags 90/280/281 zero. Group 91 is omitted for AC1015 and is 2 on the AC1018 candidate; ezdxf default R2004 controls emit 0 and are verified as an independent field-shape witness.",
+    "ezdxfReadback": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/independent-readback-live.json",
+      "sha256": "37b4163b758c24d7e2234da9281e49c0528feccb1c324c2af205a79217258e48"
+    },
+    "ezdxfWitnessVersion": "ezdxf 1.4.5",
+    "ezdxfScript": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/verify-idbuffer-output.py",
+      "sha256": "e8ffe0608ad1c7684ef2f4532af16e58afe4819419a230cccfabe2446d1b3b24"
+    },
+    "results": [
+      {
+        "path": "candidate/13-ascii.dxf",
+        "sha256": "1d5d5fc6998433fdc0455b0973034269f7c3449d5cf613983d79454bcdd8f097",
+        "binary": false,
+        "modelBlockRecord": "1F",
+        "lines": {
+          "first": "707",
+          "second": "708"
+        },
+        "classInstanceCount": null,
+        "idbuffers": {
+          "700": [
+            "707",
+            "708"
+          ],
+          "703": [
+            "708"
+          ]
+        }
+      },
+      {
+        "path": "candidate/13-binary.dxf",
+        "sha256": "014256f27563f7565c3f202c392520a66fab0822507242bafbb81947ec610cc5",
+        "binary": true,
+        "modelBlockRecord": "1F",
+        "lines": {
+          "first": "707",
+          "second": "708"
+        },
+        "classInstanceCount": null,
+        "idbuffers": {
+          "700": [
+            "707",
+            "708"
+          ],
+          "703": [
+            "708"
+          ]
+        }
+      },
+      {
+        "path": "candidate/14-ascii.dxf",
+        "sha256": "7df631539293a7d7323f2cf5283e3a04baeeabaf06840b81aac7d8c3f4bfe8b0",
+        "binary": false,
+        "modelBlockRecord": "1F",
+        "lines": {
+          "first": "707",
+          "second": "708"
+        },
+        "classInstanceCount": 2,
+        "idbuffers": {
+          "700": [
+            "707",
+            "708"
+          ],
+          "703": [
+            "708"
+          ]
+        }
+      },
+      {
+        "path": "candidate/14-binary.dxf",
+        "sha256": "b5f82ffe421bb9ab6325a616ea99f3bab788c9d5f4bb4fecbead0be562f69ae0",
+        "binary": true,
+        "modelBlockRecord": "1F",
+        "lines": {
+          "first": "707",
+          "second": "708"
+        },
+        "classInstanceCount": 2,
+        "idbuffers": {
+          "700": [
+            "707",
+            "708"
+          ],
+          "703": [
+            "708"
+          ]
+        }
+      }
+    ],
+    "independentChecks": [
+      "Fresh ASCII/Binary parse",
+      "Exact object and CLASS tags",
+      "Two LINE geometries",
+      "Resolved BLOCK_RECORD and LINE targets",
+      "Zero ezdxf audit errors and fixes"
+    ]
+  },
+  "validation": {
+    "build": "cmake -S src -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "compiler": "Apple Clang 21.0.0 (clang-2100.3.34.2), arm64, -std=c++17 -Wall -Wextra -pedantic -Werror; final target build had no warnings.",
+    "targets": "cmake --build build --target dwg2dxf libdxfrw_dwg_group_member_role_adapter_tests libdxfrw_dwg_reader_matrix_tests libdxfrw_dwg_idbuffer_rc_range_tests libdxfrw_dwg_local_roundtrip --parallel 4",
+    "testCommand": "ctest --test-dir build -R 'idbuffer|group_member_role' --output-on-failure --output-log mutation-ctest.log",
+    "passed": [
+      "dwg2dxf_cli_idbuffer_recovery",
+      "libdxfrw_dwg_group_member_role_dispatch",
+      "libdxfrw_dwg_idbuffer_reference_dispatch",
+      "libdxfrw_dwg_group_member_role_adapter",
+      "libdxfrw_dwg_idbuffer_role_adapter",
+      "libdxfrw_dwg_idbuffer_rc_range"
+    ],
+    "ctestLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/mutation-ctest.log",
+      "sha256": "f036285e83fbf63496ed26774512551f94954a8215bcee0221e413d07c1f4d11"
+    },
+    "refusalRetry": [
+      "Both encodings preserve the sentinel output for an overwide source and for a member targeting the existing BLOCK_RECORD instead of a LINE.",
+      "After OBJECTS the test changes LINE geometry, LINE handle, model-space BLOCK_RECORD handle, opaque frame bytes, and opaque frame owner separately. Every attempt preserves the sentinel, and restoring the source on the same writer permits readback-verified retry.",
+      "During ENTITIES the test changes geometry before the base callback and restores it before finalization. The attempt preserves the sentinel, and same-writer retry succeeds.",
+      "The six-version explicit partial omission and RC/width recovery controls remain exercised."
+    ]
+  },
+  "limits": [
+    "The generated fixture is the positive DWG source. GNU LibreDWG independently decodes it, and ezdxf independently writes and reads the corresponding DXF graph. Native AutoCAD/ODA object production and reopening remain open.",
+    "The local original-DWG screen had 225 inputs and zero observed IDBUFFER objects (223 successful JSON decodes, two nonzero exits). GNU LibreDWG DXF output omitted the generated IDBUFFER. Neither observation broadens the profile.",
+    "LAYER_INDEX/xref-owned, non-model-space or non-LINE member graphs, cross-version output, and newer detached/extra-tail layouts remain open.",
+    "This checks represented source state and staged publication through the facade writer. It does not qualify all native IDBUFFER semantics or add a standalone DWG writer profile."
+  ],
+  "localSourceScreen": {
+    "path": "/private/tmp/libdxfrw-c07-idbuffer-output.SW1O2Q/independent-source-screen.json",
+    "sha256": "35e90f4ed4d5080c1e04f5a67cc1591c55711a5fb4aabe905b1e9a872a42561d"
+  }
+}

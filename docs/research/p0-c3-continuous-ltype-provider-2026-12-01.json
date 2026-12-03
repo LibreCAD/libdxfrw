@@ -1,0 +1,177 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-continuous-ltype-provider-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "e97d8cf580adb0206ca802ddc02fcffbaf414999",
+  "scope": "A private, opt-in TABLES inspector composes with the existing AC1024 planar model-space CONTINUOUS LINE entity inspector. It binds one output LTYPE table identity, the uniquely named CONTINUOUS provider, provider self-handle and owner to that table, and the selected solid zero-pattern fields. It is not installed automatically on the ordinary CLI or all writers.",
+  "authority": {
+    "commonDxf": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "ltypeDxf": "https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-F57A316C-94A2-416C-8280-191E34B182AC.htm",
+    "tableCapacity": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-5AB9300F-F0AC-4ADE-89EA-A9D1D152D8B8.htm",
+    "dwg": "ODA v5.4.1 sections 20.2, 20.4.57 and 20.4.58 describe the entity linetype flag, control entries and LTYPE object. No DWG parser was changed. DXF table group 70 is treated as a maximum, not an exact count."
+  },
+  "physicalSource": {
+    "description": "The earlier locally authored ezdxf AC1024 source was converted to DWG and reopened to DXF by ODA File Converter 27.1. GNU LibreDWG 0.14 independently decoded the selected LINE and objects. The production AC1024 section extractor supplied decoded OBJECTS bytes; a separate byte walk bound LibreDWG trace offsets and handle fields and verified each frame CRC. The extractor is not an independent decompression oracle.",
+    "drawing": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg",
+      "sha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06"
+    },
+    "decodedObjects": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.objects.bin",
+      "sha256": "92b4fde2a9f14c50371ba1b06d46de3724ff60849c02f3c4fdcb54c3e8a7317f"
+    },
+    "libredwgJson": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.json",
+      "sha256": "92c36d3e40be30e9132d02a8675a52717ec7349c02738886c834ff8c617a520b"
+    },
+    "libredwgTrace": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.trace",
+      "sha256": "41b490cb1ed47f5d9d4ff6a29ba1693de20a96d58c92d2622ae63a2b8e0ed49c"
+    },
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/verify-physical.py",
+      "sha256": "88f926ce5172be47e39f604774ac722284fc36f26de430693b96aef5e4604fe8"
+    },
+    "observations": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/physical.json",
+      "sha256": "8c1e7fae992c38b7db673882496385ae60c92ace6ffb0ab0c160cc9a2cee4534"
+    },
+    "frames": {
+      "2": {
+        "start": 49,
+        "bodySize": 13,
+        "handleStartBit": 42,
+        "crc16": "c5d1",
+        "frameSha256": "3f6f2d637aabd0039d5a60f00121c09617676e0aa104a3cab6ecf85cb7fb2374"
+      },
+      "26": {
+        "start": 895,
+        "bodySize": 33,
+        "handleStartBit": 240,
+        "crc16": "d07f",
+        "frameSha256": "22ecc70d63c5ed28b3d5535543a493c3c2ed3da3187bfaddcd15b5bfc2ff897c"
+      },
+      "2F": {
+        "start": 2857,
+        "bodySize": 44,
+        "handleStartBit": 329,
+        "crc16": "628f",
+        "frameSha256": "fbf2b4819fe4af6fdf9ff6766838a0745ef13e7cf57131b257179efeb06045c6"
+      },
+      "controlHandles": [
+        {
+          "label": "ownerhandle",
+          "role": 4,
+          "width": 0,
+          "target": 0,
+          "bit": 42
+        },
+        {
+          "label": "entries[0]",
+          "role": 2,
+          "width": 1,
+          "target": 38,
+          "bit": 50
+        },
+        {
+          "label": "byblock",
+          "role": 3,
+          "width": 1,
+          "target": 36,
+          "bit": 66
+        },
+        {
+          "label": "bylayer",
+          "role": 3,
+          "width": 1,
+          "target": 37,
+          "bit": 82
+        }
+      ],
+      "providerHandles": [
+        {
+          "label": "ownerhandle",
+          "role": 4,
+          "width": 1,
+          "target": 2,
+          "bit": 240
+        },
+        {
+          "label": "xref",
+          "role": 5,
+          "width": 0,
+          "target": 0,
+          "bit": 256
+        }
+      ],
+      "lineHandles": [
+        {
+          "label": "layer",
+          "role": 5,
+          "width": 1,
+          "target": 39,
+          "bit": 329
+        }
+      ],
+      "lineLinetypeFlags": 2
+    },
+    "sourceMeaning": "LTYPE_CONTROL 0x2 lists CONTINUOUS 0x26 as its ordinary member with observed role 2; LTYPE 0x26 names Continuous, has owner 0x2 with observed role 4 and zero dashes/length; LINE 0x2F uses linetype flag 2. This witnesses the selected source relationship; it does not resolve the separate LTYPE_CONTROL special-slot conflict or establish complete source census."
+  },
+  "output": {
+    "method": "A source-bound adapter captures the above LINE and LTYPE, composes the private TABLES check before the existing staged LINE ENTITIES check, and emits four combinations of compatibility profile and ASCII/Binary DXF. The writer uses its canonical output handles 0x5 for the LTYPE table and 0x16 for CONTINUOUS; this selection matches the named solid provider, not a claim of unchanged source handle identity. Each control rejects a wrong expected provider without replacing a prior destination, then succeeds on same-writer retry.",
+    "probe": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/source-probe.cpp",
+      "sha256": "38c7c9d4a96525ac83ea1cb662bcc0d8f88fbe94f92e8e2887caa2a7b2459008"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/source-probe.log",
+      "sha256": "342aebbab64cd5ad4741c8900cee9aa717db86276a07d24b38f73e0b18deea2f"
+    },
+    "readback": "Independent ezdxf readback confirms the LINE name and geometry, table handle 0x5, exactly one CONTINUOUS provider at handle 0x16 with owner 0x5 and zero pattern, with no audit errors or fixes.",
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/verify.py",
+      "sha256": "7956dac63ad10add9378a0a10d651691800c9987b4111f4ef257f9c0dae5c42a"
+    },
+    "readbackLog": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/readback.log",
+      "sha256": "2d94928d745a232a0743fa2dc41599d21c9da81969229aff0e0e317175fd3f23"
+    },
+    "outputs": [
+      {
+        "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/staged/ascii-librecad.dxf",
+        "sha256": "1c3f4ab24b792e20f42c088ef7adc6cacc60da6f9fa08690e5e23cd47c33a9ee"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/staged/ascii-standalone.dxf",
+        "sha256": "1c3f4ab24b792e20f42c088ef7adc6cacc60da6f9fa08690e5e23cd47c33a9ee"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/staged/binary-librecad.dxf",
+        "sha256": "8d6e9d0b4ee3675d8b23daed7157f79d0b240169fd915e2a81728a04d2a99eb2"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/staged/binary-standalone.dxf",
+        "sha256": "8d6e9d0b4ee3675d8b23daed7157f79d0b240169fd915e2a81728a04d2a99eb2"
+      }
+    ]
+  },
+  "focusedTest": {
+    "name": "libdxfrw_dxf_staged_image_reference",
+    "result": "PASS",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/ctest.log",
+      "sha256": "01106373dad428e0b5a1ea21cd0a3f58c63c66fce0cb3d3e41138594b3abdf0a"
+    },
+    "controls": "Both encodings and profiles run 30 provider/table mutations and a same-writer corrected retry after each. Refusals cover missing/wrong expected targets, wrong table/row identity or owner, missing, duplicated, wrong-kind or moved provider, competitor name, Unicode and DXF-escape name spoofing, invalid subclass, application group, pattern and count underflow. Valid field reordering, ASCII case variation and capacity above actual count pass. Version, encoding and compatibility-profile mismatches refuse. Prior destinations are preserved on refusals."
+  },
+  "bounds": "The existing independent scanner bounds the input at 256 MiB and one million records. Selected LTYPE table/header/provider shape is narrow, with one name per row, printable ASCII unescaped names and no application groups on LTYPE rows; the selected row requires canonical flags and solid pattern without XDATA. Other profiles fail closed. The check is synchronous and retains no section-sized model.",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous-provider.patch",
+    "sha256": "68fe321fe03d3c7c7396e7fdcb4d1c79d3d51417ed7fd3f7f10e48261ea7290f"
+  },
+  "limits": [
+    "The private helper is deliberately opt-in and is not automatically wired into dx_iface or the general CLI. The focused composition and source probe exercise it, but production consumer adoption remains a separate C3/C4 task.",
+    "The caller must bind the borrowed view to the active writer version, encoding, profile and emitted identities, and separately invoke the selected LINE inspector; a successful TABLES check alone does not establish publication, source provenance or complete graph closure.",
+    "The source LINE uses the dedicated CONTINUOUS flag, not a direct source handle; the output selected provider is bound by the canonical name and observed solid profile. Arbitrary LTYPE references, extra metadata, Unicode names, other source versions, native appearance and the LTYPE_CONTROL special-slot conflict remain open."
+  ]
+}

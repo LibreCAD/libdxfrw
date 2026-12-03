@@ -1,0 +1,122 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c04-pre2004-line-truecolor-refusal-2026-12-02",
+  "date": "2026-12-02",
+  "status": "SELECTED_PRE2004_LINE_TRUECOLOR_REFUSAL",
+  "supportClaimEffect": "none",
+  "baseCommit": "fff504f52",
+  "scopedPlanCommit": "d609f6d8f",
+  "integrationBase": "d609f6d8f",
+  "integrationBaseEquivalence": "git diff --name-only fff504f52 d609f6d8f -- src dwg2dxf tests CMakeLists.txt cmake was empty. The tests were built from fff source plus this patch; no d609-built executable is claimed.",
+  "sourceCommit": "commit containing this receipt; exact source identified by sourceHashes",
+  "planChild": "C0.4.pre2004-line-truecolor-refusal",
+  "scope": "Conservatively refuse ordinary LINE output with explicit truecolor to a DXF version before AC1018 when this writer would omit it. Preserve other entity paths, existing subtype routing and native/output gates.",
+  "authority": [
+    {
+      "name": "Autodesk entity color precedence",
+      "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-AutoLISP-Reference/files/GUID-D47983BA-1E5D-417D-85B8-6F3DE5F506BA.htm",
+      "finding": "In AutoCAD 2004+, group 420 truecolor takes precedence over conflicting group 62 indexed color."
+    },
+    {
+      "name": "Autodesk AutoCAD 2004 launch",
+      "url": "https://investors.autodesk.com/news-releases/news-release-details/autodesk-ships-its-fastest-easiest-autocad-ever-autocad-2004",
+      "finding": "Lists True Color among AutoCAD 2004 features."
+    }
+  ],
+  "baseline": {
+    "candidate": "bbb89ab31",
+    "sourceEquivalence": "The baseline CLI and adapter were built from source-equivalent 5c3ffed67; git diff 5c3ffed67 bbb89ab31 -- src dwg2dxf and the isolated checkout diff against 5c3 were empty. No bbb-built executable is claimed.",
+    "sourceProvenance": "Locally generated AC1018 DXF LINEs, not native producer evidence.",
+    "sources": {
+      "black.dxf": {
+        "sha256": "23a61e039436d33f25de0550f602f6bd8c7727406a553844b9b0faea43882fb0",
+        "contents": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n100\nAcDbEntity\n8\n0\n62\n3\n420\n0\n100\nAcDbLine\n10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n0\nENDSEC\n0\nEOF\n"
+      },
+      "rgb.dxf": {
+        "sha256": "9094cdc6af2342e103daaa2af3b256cf113c23c0a0b658c64b6708e7648431da",
+        "contents": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1018\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n100\nAcDbEntity\n8\n0\n62\n3\n420\n3368601\n100\nAcDbLine\n10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n0\nENDSEC\n0\nEOF\n"
+      }
+    },
+    "observation": "LINE endpoints (1,2,3) and (4,5,6), ACI 3 and explicit truecolor black 0 or RGB 0x336699: source-equivalent CLI AC1009 and AC1015 ASCII/Binary conversions succeed while ezdxf 1.4.5 observes no truecolor. Actual dx_iface AC1014 adapter also succeeds while omitting truecolor, both encodings. AC1018 preserves ACI, truecolor and endpoints. Physical AC1014 was checked separately because ezdxf upgrades R14 to AC1015 in memory.",
+    "cliBinarySha256": "9059edfcc9ce593d3240a9d7f8090cca8185ff33d12f27ab4ddd348cebd027ff",
+    "r14ProbeSource": "#include \"dx_iface.h\"\n#include \"dx_data.h\"\n#include <iostream>\nint main(int argc,char** argv) {\n if(argc!=4)return 2;\n dx_iface adapter; dx_data data;\n if(!adapter.fileImport(argv[1],&data,false)) return 3;\n bool ok=adapter.fileExport(argv[2],DRW::AC1014,argv[3][0]=='1',&data,false);\n std::cout << \"AC1014 export=\" << ok << '\\n'; return ok ? 0 : 4;\n}\n",
+    "r14ProbeSourceSha256": "0da35cb12a262aef67ab602b2f6bcab22cd7246ff8768aadad8dcbae06468900",
+    "r14ProbeBinarySha256": "938de2643e8c4399d77dd11408335fdf0f0aeb9f89f85d2b4156d81dbdc73926",
+    "commands": [
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -R12 [-b] OUTPUT",
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -v2000 [-b] OUTPUT",
+      "BUILD/dwg2dxf/dwg2dxf SOURCE -y -v2004 [-b] OUTPUT",
+      "r14-probe SOURCE OUTPUT 0|1"
+    ],
+    "outputHashes": {
+      "black-R12-0.dxf": "9c41e0a8f2faac7b77540a5134c9e303108c9cbb8baf25db70fafbc4916cf8e2",
+      "black-R12-1.dxf": "9d37a0ed86256d994003ae20fabe7b6b0cbfd9cfb77312c259471baa9d19efd7",
+      "black-r14-0.dxf": "53573e10db25646c95fe5f44508b69ab8071ac9db4d1c77cfab3033d8146cb5b",
+      "black-r14-1.dxf": "b8df324a1dc19379c60dd3941eb7a140e80396e51d78264437b55da984f84aec",
+      "black-v2000-0.dxf": "45932af84f61668afec651010951a0798131e8a168042376cda72e1b0f297f18",
+      "black-v2000-1.dxf": "a9599fa87d61410a078c995281f16e02c216c68a41aac23bbfd85b80fb02d173",
+      "black-v2004-0.dxf": "9fd0d141b409bf1caa090b115c4be98f3fc5be830661db17ff0767e9632e1966",
+      "black-v2004-1.dxf": "3fbb81771dd4acf93275fb5e9bd4bc3e35330bbe5086d3196ef4f16bd98db910",
+      "rgb-v2004-0.dxf": "a47788262fa700e08492b075b9dfe6328c2f3cdf5a17b830c2181cfc1069c832",
+      "rgb-v2004-1.dxf": "40a67882a9717d140026185b2daa6bc209bd9b2b479634e347442f03e820762c"
+    }
+  },
+  "implementation": {
+    "policy": "Inside writeLine, after existing exact-subtype routing, public-tag checks and entity preflight but before the LINE record, reject color24 >= 0 on target versions earlier than AC1018. This writer otherwise omits the truecolor carrier; this conservative policy does not assert every older DXF representation is impossible.",
+    "routing": "Ordinary and caller-derived LINEs route through this guard directly or through their DRW_Point base. Exact in-tree RAY, XLINE, 3DLINE, ELLIPSE, TRACE/SOLID/3DFACE, TEXT and other established subtype branches occur before this guard and keep their existing serializers.",
+    "compatibility": "ACI-only LINE and AC1018+ behavior remain unchanged. The existing R12 linetype-scale/visibility guard is retained. No public API, vtable or layout changes."
+  },
+  "controls": {
+    "direct": "Explicit black 0 and RGB 0x336699: R12/R14/R2000 ASCII/Binary direct LINE, POINT-base and caller-derived LINE via both routes refuse, preserve existing sentinel destination, then succeed immediately with ACI-only correction on the same writer. AC1018 preserves truecolor, ACI and both endpoints. Public tag mismatch and corrected retry are tested.",
+    "adapter": "Actual dx_iface import/export for black and RGB, all three older targets and both encodings: refusal, destination preservation and corrected same-adapter retry. AC1018 retains RGB, ACI and endpoints.",
+    "subtypes": "Existing unrelated RAY through LINE at AC1014 and 3DLINE through LINE at AC1015 succeed as before; typed reader callbacks and geometry are checked. This does not qualify those subtypes truecolor fidelity.",
+    "crossScope": "Earlier POINT and ARC regression tests intentionally expected lossy legacy LINE output through direct/POINT-base routing. The first ASan run failed the old POINT expectation, then the old POINT and ARC checks were updated to assert LINE refusal, destination preservation and corrected same-writer retry. Historical POINT/ARC receipts remain unchanged; final normal and ASan diagnostics reran their updated controls.",
+    "independent": "ezdxf 1.4.5 independently inspected all 80 retained corrected legacy and AC1018 positive outputs for physical version, LINE endpoints, ACI and truecolor. AC1014 upgrades in memory; no native producer or rendering claim."
+  },
+  "validation": {
+    "platform": "macOS arm64, AppleClang 21, Ninja",
+    "normal": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 8.67 s; retained selector PASS.",
+    "sanitizer": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 25.53 s under AddressSanitizer and UndefinedBehaviorSanitizer after updating the intentionally changed legacy LINE expectations described above.",
+    "testTimeout": "120 s",
+    "independentReadback": "PASS 80/80 ezdxf 1.4.5 outputs.",
+    "inventories": "Frozen default CTest inventory PASS 1434; release build inventory PASS 1586 files.",
+    "review": "Independent source/test review found no concrete guard, routing or retry defect; RAY and 3DLINE typed/geometry readback was added."
+  },
+  "integrationRevalidations": [
+    {
+      "scope": "Combined checks on the isolated LINE patch before integration; does not itself rebind R3.3 or HELIX exact-source inventories.",
+      "build": "/private/tmp/libdxfrw-line-color-fff-build; Release -O0 -DNDEBUG; optional AC1024 LINE/LAYER, BLOCK, observation shapes and CLAYER fixtures enabled.",
+      "selector": "ctest --test-dir BUILD --output-on-failure -R '^(libdxfrw_dwg_mline_style_handle_wire|libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_mline_style_objects_allocation|libdxfrw_dwg_header_reference_roles|libdxfrw_dwg_header_current_references|libdxfrw_dwg_ac1024_header_suffix|libdxfrw_dwg_ac1024_layer_source_receipt|libdxfrw_dwg_ac1024_layer_control_source|dwg2dxf_ac1024_layer_control_source_session|libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|libdxfrw_dwg_ac1024_clayer_source_binding|dwg2dxf_ac1024_clayer_destination|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_entity_table_ref_diagnostic)$'",
+      "result": "PASS 18/18 in 25.69 s, including source/layer binding, staged LINE, BLOCK and CLAYER mutation/destination, MLINE, HEADER and entity-table diagnostics.",
+      "fixtures": "External source /private/tmp/libdxfrw-block-fresh/output/continuous.dwg SHA-256 9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7; two copied workspace local samples SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2 and ad2656f141675aeda06ede347f8921516700b60a0f5ba17af042419be5397b4d.",
+      "limits": "Prior receipts remain historical; this WIP run is not a test of any later integration commit. R3.3 four-control and HELIX exact-source revalidations remain separate."
+    }
+  ],
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_entity_table_ref_diagnostic_tests -j 4",
+    "ctest": "ctest --test-dir BUILD --output-on-failure -R '^libdxfrw_dwg_entity_table_ref_diagnostic$'",
+    "retain": "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-old-line-truecolor OUTPUT_DIR",
+    "independentReadbackScript": "from pathlib import Path\nimport ezdxf\nroot=Path('/private/tmp/line-color-fff-retained');count=0\nfor path in sorted(root.glob('*.dxf')):\n    if '-corrected' not in path.name and '-r2004' not in path.name:continue\n    raw=path.read_bytes()\n    revision='AC1009' if '-r12-' in path.name else 'AC1014' if '-r14-' in path.name else 'AC1015' if '-r2000-' in path.name else 'AC1018'\n    assert revision.encode() in raw,(path.name,revision)\n    document=ezdxf.readfile(path);entities=list(document.modelspace())\n    assert len(entities)==1 and entities[0].dxftype()=='LINE',path.name\n    line=entities[0]\n    assert tuple(line.dxf.start)==(1.,2.,3.) and tuple(line.dxf.end)==(4.,5.,6.) and line.dxf.color==3,path.name\n    expected=(0 if path.name.startswith('black-') else 0x336699) if '-r2004' in path.name else None\n    assert line.dxf.get('true_color',None)==expected,(path.name,expected)\n    count+=1\nassert count==80,count\nprint('ezdxf',ezdxf.__version__,'PASS',count,'LINE files; AC1014 upgraded in memory')\n",
+    "independentReadbackScriptSha256": "6c26bf6c1e5302fae189c739e0a2fd0ef23122ce6c0497a55dfd36e7dab6c53e",
+    "sanitizer": "Separate Debug build with CMAKE_CXX_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"."
+  },
+  "sourceHashes": {
+    "src/libdxfrw.cpp": "7f1cd2b6d75e6832ce141eea2a1dc0a05810d4af1a38618604012bdcea088880",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "23e607425153b5b30b2b13d5899a3fd64b2516f884be48ab2b1aa6dfc11219b1"
+  },
+  "testedBinarySha256": "0b69e1f4c0137b404690b48a293562f4014c648a0d78965fae297595283ef442",
+  "retainedArtifactsSha256": {
+    "black-ascii-adapter-r14-corrected.dxf": "53573e10db25646c95fe5f44508b69ab8071ac9db4d1c77cfab3033d8146cb5b",
+    "black-binary-adapter-r14-corrected.dxf": "b8df324a1dc19379c60dd3941eb7a140e80396e51d78264437b55da984f84aec",
+    "rgb-ascii-adapter-r2004.dxf": "a47788262fa700e08492b075b9dfe6328c2f3cdf5a17b830c2181cfc1069c832",
+    "rgb-binary-adapter-r2004.dxf": "40a67882a9717d140026185b2daa6bc209bd9b2b479634e347442f03e820762c"
+  },
+  "limits": [
+    "Generated DXF only; no native producer, rendering, editing or ABI qualification.",
+    "The conservative pre-AC1018 LINE policy is supported by observed writer output and selected Autodesk guidance; no universal older-DXF impossibility claim.",
+    "Subtype paths retain their prior output rules and may have separately unqualified truecolor behavior.",
+    "R14 peer upgrades AC1014 to AC1015 in memory; physical marker checked separately.",
+    "Reopen HELIX and R3.3 source-bound inventories until exact-source revalidation; refresh qualification digest after source integration. Preserve historical receipts."
+  ]
+}

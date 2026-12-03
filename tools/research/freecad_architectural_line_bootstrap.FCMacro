@@ -1,0 +1,72 @@
+"""Load real FreeCAD dependencies before running the DWG handoff check.
+
+Use only for a headless source build whose Python paths are not installed.
+FREECAD_PYSIDE_DIR, FREECAD_3RDPARTY_DIR and FREECAD_DRAFT_MODULE_DIR point
+to the matching real dependencies; LIBDXFRW_FREECAD_HANDOFF_MACRO identifies
+the existing assertion macro. This does not emulate a GUI or importer.
+"""
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+
+for key in ("FREECAD_PYSIDE_DIR", "FREECAD_3RDPARTY_DIR", "FREECAD_DRAFT_MODULE_DIR"):
+    directory = Path(os.environ[key]).resolve(strict=True)
+    if not directory.is_dir():
+        raise RuntimeError(f"{key} is not a directory: {directory}")
+    sys.path.insert(0, str(directory))
+
+sys.path.insert(0, "/private/tmp/freecad-solid-strict-20261130")
+
+sys.path.insert(0, "/private/tmp/freecad-angle-apply-20261129/src/Ext")
+
+from PySide import QtCore, QtGui, QtWidgets  # noqa: F401
+import FreeCAD  # noqa: F401
+material_prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/Resources")
+material_prefs.SetBool("UseBuiltInMaterials", False)
+material_prefs.SetBool("UseMaterialsFromWorkbenches", True)
+material_prefs.SetBool("UseMaterialsFromConfigDir", False)
+material_prefs.SetBool("UseMaterialsFromCustomDir", False)
+local_material = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/Resources/Modules/PinnedSource")
+local_material.SetString("ModuleDir", "/private/tmp/freecad-angle-apply-20261129/src/Mod/Material/Resources/Materials")
+local_material.SetString("ModuleModelDir", "/private/tmp/freecad-angle-apply-20261129/src/Mod/Material/Resources/Models")
+local_material.SetBool("ModuleReadOnly", True)
+import Import
+import Part  # noqa: F401
+import importDWG
+import importDXF
+
+candidate_draft = Path(os.environ["FREECAD_DRAFT_MODULE_DIR"]).resolve(strict=True)
+for module in (importDWG, importDXF):
+    if Path(module.__file__).resolve().parent != candidate_draft:
+        raise RuntimeError("Unexpected Draft module: " + str(module.__file__))
+if Path(Import.__file__).resolve() != Path("/private/tmp/freecad-solid-strict-20261130/Import.so"):
+    raise RuntimeError("Unexpected Import module: " + str(Import.__file__))
+mode = int(os.environ["P8_FREECAD_IMPORT_MODE"])
+preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+preferences.SetBool("dxfImportAsDraft", False)
+preferences.SetBool("dxfImportAsPrimitives", False)
+preferences.SetBool("dxfImportAsFused", mode == 3)
+preferences.SetInt("DxfImportMode", mode)
+print("FREECAD_CANDIDATE_MODULES:", Import.__file__, importDWG.__file__, importDXF.__file__, flush=True)
+
+images = {}
+if sys.platform == "darwin":
+    dyld = ctypes.CDLL(None)
+    dyld._dyld_image_count.restype = ctypes.c_uint32
+    dyld._dyld_get_image_name.argtypes = [ctypes.c_uint32]
+    dyld._dyld_get_image_name.restype = ctypes.c_char_p
+    for index in range(dyld._dyld_image_count()):
+        name = dyld._dyld_get_image_name(index).decode()
+        if ".framework/" in name and "/Qt" in name:
+            key = name.split(".framework/")[0].split("/")[-1] + ".framework"
+            images.setdefault(key, []).append(os.path.realpath(name))
+    if "QtCore.framework" not in images or any(len(set(paths)) != 1 for paths in images.values()):
+        raise RuntimeError("Missing or duplicate Qt frameworks: " + repr(images))
+
+print("FREECAD_HANDOFF_BOOTSTRAP:", QtCore.qVersion(), Import.__file__, images, flush=True)
+macro = Path(os.environ["LIBDXFRW_FREECAD_HANDOFF_MACRO"]).resolve(strict=True)
+__file__ = str(macro)
+exec(compile(macro.read_bytes(), str(macro), "exec"), globals())

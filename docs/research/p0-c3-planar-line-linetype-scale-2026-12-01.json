@@ -1,0 +1,175 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-planar-line-linetype-scale-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "3479c33dfdad66465b166531af13670e4ed10f53",
+  "scope": "The selected planar model-space AC1024 LINE staged output inspector accepts a positive finite expected linetype scale. Group 48 must match exactly and occur once for non-default scales; default 1.0 accepts omission or one explicit value. Other bounded appearance, owner, layer, sidecar and geometry checks remain in force.",
+  "authority": {
+    "dxf": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "positiveScale": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-ActiveX-Reference/files/GUID-203A67F6-12BF-4F10-B8E8-C8B9A12CDCBD.htm",
+    "dwg": "ODA v5.4.1 section 20.2 specifies the R2000+ entity BD linetype scale in the common entity data; no DWG parser was changed."
+  },
+  "producer": {
+    "method": "ezdxf 1.4.5 authored three AC1024 DXFs. ODA File Converter 27.1 converted them to AC1024 DWG and reopened each as AC1024 DXF. GNU LibreDWG 0.14 independently decoded one LINE per DWG with WCS endpoints, BYLAYER linetype flag and scale 1.0, 0.5 and 2.5 respectively.",
+    "commands": [
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter source oda-dwg ACAD2010 DWG 0 0 \"*.dxf\"",
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter oda-dwg oda-dxf ACAD2010 DXF 0 0 \"*.dwg\"",
+      "dwgread -O JSON -o oda-dwg/NAME.json oda-dwg/NAME.dwg"
+    ],
+    "script": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/create.py",
+      "sha256": "878372ff81cf6f3df5ec3c2b9ad395f9d6f92f827a29cae5605bd8b449151fd4"
+    },
+    "models": {
+      "default": {
+        "scale": 1.0,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/source/default.dxf",
+          "sha256": "461e7d9cae4e52446deeb1bbd5bbcfae1f1397b71f9c9254603d6e6432a9dee2"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/default.dwg",
+          "sha256": "96e42b674c0fb11aa133b12c12d3b79cfa8de261e0c6a7e587df637581a75c12"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dxf/default.dxf",
+          "sha256": "1bb811b0c3e736031dde474a8980629551cca1ad035968b75d883f393a2e047f"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/default.json",
+          "sha256": "00b780f6f462afc0e68c90c527b3a24c3411131608b685c62b94265da1e3dbfa"
+        }
+      },
+      "small": {
+        "scale": 0.5,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/source/small.dxf",
+          "sha256": "80fcbcb88d0444c0996819c87df50550f1acc574e41d71e6416ca401b910e8c3"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/small.dwg",
+          "sha256": "c2d6abab4b052818c06007043a9548804b0e1b04ccec82f7f12d414d76c1cd7a"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dxf/small.dxf",
+          "sha256": "e7041bf9b9924aabc8d51bbd5164ccf7fca8916b34120a4dc7e5fb9addf91656"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/small.json",
+          "sha256": "8187cb2da8592d47b6016c1b88777f6b4f6cdfe455aaf04f32a6feffed03eb81"
+        }
+      },
+      "large": {
+        "scale": 2.5,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/source/large.dxf",
+          "sha256": "42e33045e27deedf17ecdce5f8b95d7a7530df99218d437e88ebc44ffb711775"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/large.dwg",
+          "sha256": "7dadfa6b6b406b45fe3384d03deb82b119e7942958d6287a2696dbd4b41d8f25"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dxf/large.dxf",
+          "sha256": "c5c64d78f37d7e633722cecca7bd624e1efdbe89528f1496b3f582bf0c2533b2"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-dwg/large.json",
+          "sha256": "bbf2b9f60620444c3d06dfcf34521e80c6348f1a77d3cdb3117f3773615df8aa"
+        }
+      }
+    }
+  },
+  "staged": {
+    "method": "The native DWG callbacks supply the source LINE to the opt-in staged DXF inspector in both ASCII/Binary encodings and both writer compatibility profiles. Each of 12 controls accepts the stable source, rejects a changed expected scale after staging while preserving a prior destination, and succeeds on a corrected retry through the same writer.",
+    "baseline": "A prior baseline with the same existing visibility implementation accepts four default-scale controls; all four bytes match candidate outputs, and its first 0.5 scale is refused at the inspector.",
+    "readback": "ezdxf independently reopened the 12 staged outputs, three source DXFs and three ODA DXFs with exact scale, layer and WCS endpoints, no audit errors or fixes. Group 48 is physically present only on the two non-default source, mirror and staged cases; staged owners are 0x1F.",
+    "probe": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/oda-stage-probe.cpp",
+      "sha256": "1a3e08c89cefee228dd4e0c520817813ebedc589ba577806103034fb04e18963"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/stage.log",
+      "sha256": "1832fbe25895b2fa6ce5c314dac1ae4052b61711abaf75183e2e59df2e42fd3e"
+    },
+    "baselineLog": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/baseline.log",
+      "sha256": "89be91cc4dfe424cabcd53007a07f21b2e5d529e24e832318cb791a40d8578e4"
+    },
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/verify.py",
+      "sha256": "f82ec05bb5d645dbe2993c8c306ab879197d525ffc7821e8ef2031d048717df6"
+    },
+    "readbackLog": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/readback.log",
+      "sha256": "2a8c7efefe4b171003dfdd888892be170e4a0587a246a7e8e60e53a3b4a54add"
+    },
+    "outputs": [
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/default-librecad-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/default-librecad-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/default-standalone-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/default-standalone-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/large-librecad-ascii.dxf",
+        "sha256": "6b51583978e887cdf4f209df10803c82130fb349a5d8859b8f54de82fa496a89"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/large-librecad-binary.dxf",
+        "sha256": "8b20c5d9c91581e4509c400be60c6916f102a7bb9abf599b0f1e9dd1386f63a4"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/large-standalone-ascii.dxf",
+        "sha256": "6b51583978e887cdf4f209df10803c82130fb349a5d8859b8f54de82fa496a89"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/large-standalone-binary.dxf",
+        "sha256": "8b20c5d9c91581e4509c400be60c6916f102a7bb9abf599b0f1e9dd1386f63a4"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/small-librecad-ascii.dxf",
+        "sha256": "d48274084850187d2d954807a8fa89d90851c955f707ad02a391880aeb29a46b"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/small-librecad-binary.dxf",
+        "sha256": "305ce99f375f00c69a7536fed20490fdf1364190ef289d7081aa2dcfea494f9a"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/small-standalone-ascii.dxf",
+        "sha256": "d48274084850187d2d954807a8fa89d90851c955f707ad02a391880aeb29a46b"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-scale-20261201/staged/small-standalone-binary.dxf",
+        "sha256": "305ce99f375f00c69a7536fed20490fdf1364190ef289d7081aa2dcfea494f9a"
+      }
+    ]
+  },
+  "focusedTest": {
+    "name": "libdxfrw_dxf_staged_image_reference",
+    "result": "PASS",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-scale-20261201/ctest.log",
+      "sha256": "67c02adbf87873bc1a9dfd06f0f7a99e761c9adaadc697e17aaa5b46fa47b011"
+    },
+    "controls": "For each encoding/profile/visibility and scale 1.0, 0.5 and 2.5, generated staged mutations exercise wrong values, omission, duplicates, wrong subclass, zero, invalid expected zero/negative/infinity/NaN, explicit default and valid reordered values. Existing destination preservation, retry, geometry, profile, sidecar and visibility cases also pass."
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-scale-20261201/line-scale.patch",
+    "sha256": "bcdae6afc196f26877d1c40fec8e0ecf133f54292539bdbe361809ad0ecc3b68"
+  },
+  "limits": [
+    "Selected LINE and positive finite values only. Other entity appearances, native pattern rendering, non-planar LINE, source-side unclassified fields, broader graph and whole-drawing support remain open.",
+    "Exact value is compared to decoded staged output; values not round-tripped by the writer representation are conservatively refused rather than normalized. No API or ABI compatibility claim is made."
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw.source-inventory-rebind.v1",
+  "profile": "R1.1.s01.ac1027-spline-bl-publication",
+  "sourceCommit": "e6b3d65f76bf855ed4457bb57f3711d201a2df95",
+  "previousInventoryCommit": "523ffe0148d4aacd0c6534eae4a7ab5e0ff9d5ed",
+  "previousReceipt": "docs/research/r1-ac1027-spline-bl-publication-inventory-2026-12-02.md",
+  "purpose": "Rebind the selected AC1027 SPLINE BL and HELIX publication source inventory after AC1032 MLINE reader changes.",
+  "sourceFiles": [
+    {
+      "path": "src/drw_entities.cpp",
+      "gitBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+      "sha256": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b",
+      "sameBytesAsPriorInventoryCommit": true
+    },
+    {
+      "path": "src/intern/dwgbuffer.cpp",
+      "gitBlob": "3dded0479a3bb0ce7f3366704f81e79c75570229",
+      "sha256": "ab0a63478d8b67c9f84e3f8125b65091d2203b779f93106550145d51ce6ad41a",
+      "sameBytesAsPriorInventoryCommit": true
+    },
+    {
+      "path": "src/intern/dwgsafety.h",
+      "gitBlob": "052db0825f015bb3539cf544e90c8a5ad146a893",
+      "sha256": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+      "sameBytesAsPriorInventoryCommit": true
+    },
+    {
+      "path": "src/intern/dwgreader.cpp",
+      "gitBlob": "ed10057deb4154ef0a0165ae2374c70a84c29852",
+      "sha256": "52141b3463c1a2e9f95a8d9a9ad12a8fe1c4bf958867677636db1ce37d7e4703",
+      "sameBytesAsPriorInventoryCommit": false
+    },
+    {
+      "path": "src/intern/dwgreader.h",
+      "gitBlob": "0a8c48c55d3d2a3d6f61b5a26b35051992f40f91",
+      "sha256": "63215ae33e12222f831f4766472c130324b93766c7b0fd6dad7e8c2f7c00bf53",
+      "sameBytesAsPriorInventoryCommit": false
+    },
+    {
+      "path": "tests/dwg_local_roundtrip_tests.cpp",
+      "gitBlob": "9d16846dcca190d2c28ea29269f9e816000e44b7",
+      "sha256": "935a3a593f1b963ad09902c9d318cb70508e658a0155b27d13aa774563a54777",
+      "sameBytesAsPriorInventoryCommit": true
+    },
+    {
+      "path": "tests/dwg_helix_block_callback_tests.cpp",
+      "gitBlob": "b9d71d1356ef8f455a1b2b224a684c811b7ca5a5",
+      "sha256": "4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818",
+      "sameBytesAsPriorInventoryCommit": true
+    }
+  ],
+  "review": {
+    "method": "Compare git diff 523ffe014..e6b3d65f7 for all pinned inventory files, and inspect changed hunks relative to SPLINE and HELIX dispatch and entryParse/finishEntryParse publication paths.",
+    "findings": [
+      "The selected SPLINE parser and its bounded BL/buffer helpers, and generated body test, are byte-identical to the previously completed inventory.",
+      "The reader source and header changed in AC1032 MLINE style preview state, table capture, preview validation, and reset; the changed hunks do not touch SPLINE/HELIX entity dispatch or entryParse/finishEntryParse. AC1032-specific capture is version-gated.",
+      "The prior inventory remains historical and records the same generated body-level failure distinctions, including direct degree assignment on selector 11."
+    ]
+  },
+  "test": {
+    "configure": "cmake -S . -B /private/tmp/libdxfrw-spline-rebind-e6-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON",
+    "build": "cmake --build /private/tmp/libdxfrw-spline-rebind-e6-build --target libdxfrw_dwg_local_roundtrip -j 6",
+    "run": "ctest --test-dir /private/tmp/libdxfrw-spline-rebind-e6-build -R '^dwg_spline_bitlong_boundary$' --output-on-failure",
+    "result": "1/1 passed; 0.52 seconds real",
+    "compiler": "AppleClang 21.0.0",
+    "controls": "Generated AC1027 scenario/flags/knot/degree values and sentinel, AC1024 version boundary, per-field reserved selector and declared-window cuts, good/poisoned cursor behavior, degree sentinel, fresh-input same-object corrected retry."
+  },
+  "limits": [
+    "The generated window controls retain complete physical backing bytes; they are not physically truncated source streams.",
+    "Selected-field malformed full-record callback suppression and retry are source inspection only, not exercised runtime proof.",
+    "No independent AC1027 producer frame/body or native interoperability, editing, output, rendering, binary ABI or broader version claim is made.",
+    "Other R1.1 callers and scalar sharing remain open; consumer HELIX owner inventory remains separately reopened."
+  ]
+}

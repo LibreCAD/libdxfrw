@@ -1,0 +1,119 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c12-ac1024-linear-dimension-block-role-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PASS_PARTIAL_ACCEPTANCE_OPEN",
+  "supportClaimEffect": "none",
+  "baseCommit": "99af4de768821372efc51d03bd9b5898eb6cc6ac",
+  "sourceCommit": null,
+  "proposedPlanChild": "C1.2.remaining-after-ucs-control.ac1024-linear-dimension-picture-role-diagnostic",
+  "scope": "Report the observed AC1024 LINEAR DIMENSION one-byte absolute nonzero soft-pointer picture-block token while preserving the existing typed callback and record-level read result. This is a diagnostic/refusal profile, not graph closure, general DIMENSION handling or output qualification.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Absolute handle roles and distinct relative encodings.",
+      "20.2": "Common entity frame and handle stream.",
+      "20.4.24": "LINEAR DIMENSION DIMSTYLE and anonymous BLOCK are hard pointers."
+    }
+  },
+  "producer": {
+    "description": "Locally authored DXF converted to AC1024 with ODA File Converter 27.1.0.0 macOS arm64. The earlier DIMSTYLE target-binding receipt describes the input and independent decoder; the archived drawing is external and is not redistributed. Fresh ODA saves may differ in metadata; no fresh hash identity is assumed.",
+    "priorReceipt": "docs/research/p6-c1-dwg-dimension-style-target-binding-2026-12-01.json",
+    "sourceDxf": "/private/tmp/libdxfrw-c1-dimension-style.2bhrfz/oda/in/source.dxf",
+    "sourceDxfSha256": "43001734f5eedf1948c2e13d46069a0146f78a48d51ca5ee8bce4628b0f6dad0",
+    "dwg": "/private/tmp/libdxfrw-c1-dimension-style.2bhrfz/oda/ACAD2010/source.dwg",
+    "dwgSha256": "5a28e44b37b3e87b092e5245e3e3a35ea7eb5fa3775f94d70cf780118ba18fee",
+    "odaSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "libreDwg": "GNU LibreDWG 0.14 dwgread SHA256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "physical": "Independent LibreDWG -v5 observes selected DIMENSION_LINEAR handle 0x30, OBJECTS frame offset 4260, 107-byte body, handle stream starts at bit 801, stored CRC 0xEDE3; layer 5.1.27, DIMSTYLE 5.1.2F and picture BLOCK 5.1.31. Separate selected callback and graph observations do not establish full source ownership."
+  },
+  "baseline": "On exact clean 99af4de76, original and the role mutant both return success/BAD_NONE, publish DIMENSION_LINEAR 0x30 with style REFERENCE_DIM and block *D0, one selected frame publication and zero entity failures in both extrusion modes. Both have two unrelated existing diagnostics; neither has a picture-block role diagnostic. LibreDWG confirms role 4 with unchanged target 0x31 in the mutant.",
+  "wholeFileControl": {
+    "description": "Synthetic scratch mutation of the original compressed whole-DWG source changes only picture-block H role 5 to 4; object CRC and enclosing page checksums are resealed. Pinned verifier checks container, literal origins, full independent decompression and no unintended decoded-byte changes. It is a synthetic mutant, not an ODA-produced drawing.",
+    "mutant": "/private/tmp/dimension-ref-blocksoft-99af.dwg",
+    "mutantSha256": "868579235c624783bd381541f1c2bba55c853c494d814b2fd5817b2a3d4f32fa",
+    "generatorSource": "from pathlib import Path\nfrom collections import Counter\nimport importlib.util, struct\nhelper=Path('/Users/dli/dev/libdxfrw/tools/research/mutate_ac1024_header_suffix_traced.py')\ns=importlib.util.spec_from_file_location('mutator',helper); m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\nr,st=m.load_verifier(Path('/private/tmp/dwg-verifier-pinned-5a7dc5c6')); p=m.load_header_probe()\nsrc=Path('/private/tmp/libdxfrw-c1-dimension-style.2bhrfz/oda/ACAD2010/source.dwg'); raw=src.read_bytes();assert m.sha(raw)=='5a28e44b37b3e87b092e5245e3e3a35ea7eb5fa3775f94d70cf780118ba18fee'\ncheck=st.check_bytes(raw); assert not check.findings and not check.unsupported\nlayout=st.read_layout(raw);section=next(s for s in layout.sections if s.name=='AcDb:AcDbObjects');ref=section.pages[0];page=next(x.address for x in layout.pages if x.number==ref.number);offset=page+32\nout,origins=m.traced_decoder(r)(raw[offset:offset+ref.data_size],section.max_page_size);counts=Counter(origins)\nframe=4260;body=107;crc_at=frame+3+body;assert p.crc16(out[frame:crc_at])==struct.unpack_from('<H',out,crc_at)[0]==0xede3\nfor name,bit in [('soft',820),('target',829),('blocksoft',836)]:\n changed=bytearray(out);changed[frame+3+bit//8]^=0x80>>(bit%8);struct.pack_into('<H',changed,crc_at,p.crc16(changed[frame:crc_at]));indices=[i for i,(a,b) in enumerate(zip(out,changed)) if a!=b];print(name,indices,'origin_counts',[counts[origins[i]] for i in indices]);\n if any(counts[origins[i]]!=1 for i in indices):continue\n result=bytearray(raw)\n for i in indices:result[offset+origins[i]]^=out[i]^changed[i]\n mask=0x4164536b^page;header=bytearray().join(struct.pack('<I',struct.unpack_from('<I',result,page+i)[0]^mask) for i in range(0,32,4));assert struct.unpack_from('<I',header)[0]==0x4163043b\n struct.pack_into('<I',header,28,p.checksum(result[offset:offset+ref.data_size]));struct.pack_into('<I',header,24,0);struct.pack_into('<I',header,24,p.checksum(header,struct.unpack_from('<I',header,28)[0]))\n for i in range(0,32,4):struct.pack_into('<I',result,page+i,struct.unpack_from('<I',header,i)[0]^mask)\n assert r.decompress(result[offset:offset+ref.data_size],section.max_page_size)==changed\n c=st.check_bytes(result);assert not c.findings and not c.unsupported\n path=Path('/private/tmp/dimension-ref-'+name+'-99af.dwg');path.write_bytes(result);print(name,m.sha(result),path)\n",
+    "generatorSha256": "0b520b6b3d464d0a61f91e6cf67eb3e844f723fde23aee4e4ad495d53e406155",
+    "generatorCommand": "python3 -B /private/tmp/dimension-ref-mutate-99af.py",
+    "verifier": "/private/tmp/dwg-verifier-pinned-5a7dc5c6; helper checks the pinned module digests (revision 5a7dc5c6790cd8fece1494c710585019a253dbba).",
+    "generatorLimit": "The separate soft DIMSTYLE role variant cannot be emitted by this literal-only generator because its source byte is shared; its target mutant is exploratory and not part of this implementation."
+  },
+  "implementation": {
+    "change": "Append DimensionBlockRecordHandleRole to the existing uint8 diagnostic enum. For version AC1024 and fixed type LINEAR DIMENSION, report only a nonzero one-byte absolute role-4 block token as error with selected entity, source offset, expected role 5 and observed role 4. Existing typed callbacks, ordinary publication and return status remain unchanged.",
+    "exceptionAndRetention": "No new DRW_Interface virtual or changed public struct layout. Existing optional diagnostic accessors expose the row; callers that ignore them continue their previous behavior and can still consume/write the data. Strict dwg2dxf rejects error diagnostics; bounded-partial policy explicitly refuses this kind even if its linetype-subset exception is enabled.",
+    "truncation": "Default unit fills the internal diagnostic ledger and verifies the new row increments dropped count. Optional real-producer test seeds 16 warning rows, observes extractionOmitted, and verifies the full getter still contains the new row. Existing strict and partial guards refuse incomplete diagnostic observations."
+  },
+  "decodedBufferControl": "The optional producer selector independently changes the role only in the current decoded OBJECTS allocation during an adapter layer callback, reseals the object CRC, and checks a null-free typed selected DIMENSION callback, unchanged name/style, one publication, no raw callback and following DIMENSION in both extrusion modes. Corrected original data read on the same dwgRW removes the diagnostic. This is not a mutated whole-DWG file.",
+  "validation": {
+    "platform": "macOS arm64, AppleClang 21, Ninja",
+    "normal": "Focused CTests PASS 2/2: HEADER/partial-policy 0.00 s and table-reference diagnostics 1.57 s; separately optional ODA selector PASS.",
+    "asanUbsan": "Focused CTests PASS 2/2: HEADER/partial-policy 0.02 s and table-reference diagnostics 4.27 s; separately optional ODA selector PASS.",
+    "cli": "Original and independently resealed whole-file mutant each refuse in ASCII/Binary × strict/partial and preserve seeded destination. The mutant emits new kind 52; original does not. Both also report HEADER unclaimed kind 25, so actual refusal is not isolated to the new kind. The registered partial-policy unit checks the new kind with bounded-linetype exception off and on.",
+    "inventories": "Default CTest inventory PASS 1434, source-release inventory PASS 1580; no default test added.",
+    "normalBuild": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_dwg_ac1024_header_suffix_tests libdxfrw_dwg_entity_table_ref_diagnostic_tests dwg2dxf -j 4",
+    "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_entity_table_ref_diagnostic|libdxfrw_dwg_ac1024_header_suffix)$' --output-on-failure",
+    "optionalProducer": "Verify SHA-256 of producer DWG equals 5a28e44b37b3e87b092e5245e3e3a35ea7eb5fa3775f94d70cf780118ba18fee, then run BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --oda-linear-dim-block SOURCE. Exact physical profile checks are inside the selector; the archived source is not redistributed.",
+    "asan": "Separate Debug build using CMAKE_CXX_FLAGS_DEBUG=\"-O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"; run same CTests and optional selector.",
+    "integratedCandidate": "On plan candidate b475da01a with reviewed source patch: 13/13 combined LINE, CLAYER, MINSERT, MLINE, HEADER and diagnostic controls passed (16.33 s); optional selected ODA dimension selector passed, as did the multi-version ODA MLINE producer (6.62 s). Independent LibreDWG plus ezdxf staged ASCII/Binary readback passed for one and 17 LINEs without audit errors or fixes."
+  },
+  "prototypeHashes": {
+    "dwg2dxf/dx_partial_dwg_integrity.h": "d27fbda73c0d30cf654513f0bf9bb10090b9322e460bed704e5933dfdc1b10a0",
+    "src/intern/dwgreader.cpp": "560d258222f6732a7452ee1b7c7354f9cc780e05a352980f8792b673871880de",
+    "src/intern/dwgreader.h": "f0a1ee1bdfd5400c44ab46202b0e6e3b206096bcd9350e0c46e31949c8fc696d",
+    "src/libdwgr.h": "d29bff4696045e47eb2a1aebbc389dafea603719c465e3e06b67061aa10ba77d",
+    "tests/dwg_ac1024_header_suffix_tests.cpp": "838eee435f560d651826791c76cbbdaae5ec5d44e5ac62435d2f28c3836d5f4c",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "38d442934bd8c1eb9e63bb474e10446b57a02d3ed603d68d67c8e06c61c08794"
+  },
+  "prototypePatchSha256": "bd65421768a9b289da24ce473822170c20ed5912cc69018f4c44daae17e228d0",
+  "limits": [
+    "The selected slice remains open: corrected source conversion success is not established because the producer source also triggers the unclassified HEADER gate.",
+    "Null, multi-byte, wide, relative, other non-hard roles, other versions and DIMENSION subtypes are intentionally not covered.",
+    "Consumers ignoring diagnostics can continue; no guarantee that external independent writers refuse.",
+    "No complete physical source ownership, graph, producer breadth, cross-platform ABI, rendering or output support is established.",
+    "Existing unclassified HEADER suffix and output gates stay in force.",
+    "The archived producer and optional verifier are local external inputs."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "96c6c26ae",
+      "evidence": "docs/research/p0-c06-ac1024-text-style-target-diagnostic-2026-12-01.json",
+      "result": "After the selected TEXT diagnostic, 13 combined normal reader, CLI and diagnostic controls passed, the optional ODA multi-version MLINE and local TEXT selectors passed, and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback had no audit errors or fixes. Original source hashes remain historical. The selected dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

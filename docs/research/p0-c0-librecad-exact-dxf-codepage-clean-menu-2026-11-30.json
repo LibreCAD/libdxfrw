@@ -1,0 +1,109 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C0.5 clean LibreCAD provider builds and offscreen File menu verification for the per-file exact DXF code-page candidate.",
+  "priorReceipt": "docs/research/p0-c0-librecad-exact-dxf-codepage-2026-11-30.json",
+  "inputs": {
+    "libreCadBaseCommit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "libdxfrwCommit": "0130ae5a42ad81a67365efac21ae6fbc0f5d8575",
+    "patch": "docs/patches/librecad-p0-exact-dxf-codepage-2026-11-30.patch",
+    "patchSha256": "8b4f9afe4e3911e34fa62434fe9d60f3104ec8e7287ff6953a5cdefc11923a89",
+    "archiveVerification": {
+      "libreCadEntries": 6055,
+      "libdxfrwEntries": 7556,
+      "method": "Both repositories were extracted from the pinned git archives into empty directories. All standalone file contents and the unpatched LibreCAD file contents matched their archives. These eight LibreCAD files matched an independent replay of the tracked patch.",
+      "patchedLibreCadFiles": [
+        "librecad/src/lib/engine/rs.h",
+        "librecad/src/lib/filters/rs_filterdxfrw.cpp",
+        "librecad/src/lib/filters/rs_filterdxfrw.h",
+        "librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp",
+        "librecad/src/ui/main/init/lc_actionfactory.cpp",
+        "librecad/src/ui/main/init/lc_menufactory_main.cpp",
+        "librecad/src/ui/main/qc_applicationwindow.cpp",
+        "librecad/src/ui/main/qc_applicationwindow.h"
+      ]
+    }
+  },
+  "build": {
+    "platform": "macOS 27.2.1 (26B131), arm64",
+    "toolchain": "Apple Clang 21.0.0, CMake 4.5.1, Ninja 1.13.2, Qt 6.12.0",
+    "configuration": "Independent empty Ninja build directories configured in Release with CMAKE_CXX_FLAGS_RELEASE=-O0 -DNDEBUG. Each downstream build compiled the patched LibreCAD sources and its test target from scratch.",
+    "installedCodec": {
+      "name": "libdxfrw.3.0.0.dylib",
+      "sha256": "c1fa4bf6f6c0bbff48090aad8e3050ae54877c909085a6f74b65f958595eba1e",
+      "implementationDigestSha256": "27ba7fac0c4fd74842238238a2b76217bbd18c83fae48c68b0809b341f5e5308",
+      "implementationDigestInputCount": 809,
+      "provenance": "Fresh shared standalone build and CMake install from the verified libdxfrw archive. CMake selected the installed package for the system provider.",
+      "installLogSha256": "988465c9d7a3d74fa5d7894c51f84b843a05a1660ebb1d424a2cabf65935c3a5"
+    },
+    "applicationTargets": {
+      "target": "librecad",
+      "result": "Both production targets linked LibreCAD.app. otool -L found the standalone codec on the system provider application and confirmed its absence from the bundled provider application.",
+      "systemBuildLogSha256": "0a82f052bb3dc49e28c3981ee05c6d005724ef7349f1d1ad6e181b8ccbb8cf9a",
+      "bundledBuildLogSha256": "a4bfdb54f50495e2a01516a206c41b23da3930d5af966f50d3e8614bada6d694"
+    }
+  },
+  "fileIO": {
+    "selector": "[exact-named],[iso8859-4],[text-loss]",
+    "invocation": "QT_QPA_PLATFORM=offscreen <test executable> \"[exact-named],[iso8859-4],[text-loss]\" --reporter compact",
+    "system": {
+      "target": "librecad_system_codec_tests",
+      "options": [
+        "LIBRECAD_USE_SYSTEM_LIBDXFRW=ON",
+        "LIBRECAD_BUILD_SYSTEM_CODEC_TESTS=ON",
+        "BUILD_TESTS=OFF"
+      ],
+      "result": "44 assertions passed in 3 cases.",
+      "detail": "The installed provider exercised the exact path on independently authored ASCII and Binary AC1015 DXF, ordinary import, canonical ANSI_1252, copy export and fresh reopen, text-loss reporting and source byte retention.",
+      "runtimeIdentity": "DYLD_PRINT_LIBRARIES recorded the installed codec path.",
+      "buildLogSha256": "45faccc5e63edd3be64a10f2a85ee64e0ede071d9ba6d8d88918f2a36b56bcf6",
+      "runtimeLogSha256": "a94dccd1033d00f3128d9f8c05114e245aede7cc9b19ccc3ef23c723bfdea2ea"
+    },
+    "bundled": {
+      "target": "librecad_dxf_fast_tests",
+      "options": [
+        "LIBRECAD_USE_SYSTEM_LIBDXFRW=OFF",
+        "BUILD_TESTS=ON"
+      ],
+      "result": "29 assertions passed in 3 cases.",
+      "detail": "The bundled provider exercised explicit request refusal and ordinary import for independently authored ASCII and Binary AC1015 DXF, including the compatibility alias and text-loss reporting.",
+      "runtimeIdentity": "otool -L showed no standalone libdxfrw dependency.",
+      "buildLogSha256": "65bba8210119b5238958234e6af3666f1ea712bed7298d23b595e2a146b8337c",
+      "runtimeLogSha256": "95b791b1bd723be6a90d2c5f23dc8100024ff5277449aee090d8cd53ca4e6327"
+    }
+  },
+  "fileMenu": {
+    "target": "lc_codepage_menu_smoke",
+    "method": "A scratch CMake project include added a probe target that links the production librecad_lib and Qt resources. With offscreen Qt and application settings in a temporary directory, the probe initialized the actual main window, triggered File menu QActions, selected fixtures through QFileDialog, confirmed QMessageBox prompts, and inspected each active RS_Graphic and its RS_Text.",
+    "fixture": {
+      "format": "ASCII and Binary AC1015 DXF for the exact mode control",
+      "declaredCodePage": "ISO8859-4",
+      "encodedTextHex": "41c042a143",
+      "expectedExactUtf8Hex": "41c48042c48443",
+      "expectedOrdinaryUtf8Hex": "41c4844243",
+      "legacyControl": "ASCII DXF with authored UTF-8 U+00E9 declared as ANSI_1252 retained U+00E9 after the legacy confirmation."
+    },
+    "system": {
+      "result": "The exact File menu action opened both ASCII and Binary DXF through its chooser and decoded each expected string. Reading the source files again returned the original bytes. Ordinary and legacy File menu actions retained their mappings.",
+      "runtimeIdentity": "DYLD_PRINT_LIBRARIES recorded the installed codec path.",
+      "runtimeLogSha256": "be2c992a222fa0175f42451d28729dcd553539c14b1f2e5c9d107414aef3363a"
+    },
+    "bundled": {
+      "result": "The exact File menu action produced one provider-unavailable message, zero chooser events and zero document opens. Ordinary and legacy File menu actions retained their mappings.",
+      "runtimeIdentity": "otool -L showed no standalone libdxfrw dependency.",
+      "runtimeLogSha256": "3c09bc1ef7a8be858d316e6eb17169988802be1a16858c1cc9996fa90c9f65ec"
+    },
+    "scratchReplay": {
+      "directory": "/private/tmp/librecad-exact-clean.vz2OoV",
+      "probeSourceSha256": "c8c8c9fa99864e5a026b8103ae666503afd77ee668bef7de0aaa16b79e43fc3b",
+      "projectIncludeSha256": "6d52e99a73af347016fb8be141273924a63327a058daa899f45e416ee9471db9",
+      "probeTargetSha256": "912df16c3c9ab3d13df5e3415cf181e000f271eb6d65936090e9860f47fdbd3e"
+    }
+  },
+  "open": [
+    "Native dialog verification and installed application runtime validation. Linux and Windows builds and menu behavior.",
+    "Downstream review and acceptance.",
+    "Broader code-page, output and OLE qualification."
+  ],
+  "supportClaimEffect": "none"
+}

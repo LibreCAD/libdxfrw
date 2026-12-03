@@ -1,0 +1,137 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_LINEWEIGHT_CURRENT_PROVIDER_PASS_COMMIT_BINDING_PENDING",
+  "slices": [
+    "C5.2.s02.ac1021-closed-bulge-dual-provider",
+    "P8-D1.input.s01.ac1015-ellipse-elevation-xdata"
+  ],
+  "source": {
+    "baseCommit": "dc37f2e3dba340b6819cefa04c7bfbd119318c95",
+    "construction": "Clean git archive plus exact applied patch, compared path-and-hash against current patched integration tree; no ISO candidate changes included.",
+    "patch": {
+      "path": "/private/tmp/lineweight-source-test-e90.patch",
+      "sha256": "606067d20ccfd5b391419db00f1c8f252c24bef3b13ed98260fb56a7bf068489"
+    },
+    "sourceGitBlob": "825c7bf01b479207c678dad468d215e8d5d0cde4",
+    "testGitBlob": "01eed95996aef36f73a25d839eacc5de0c978d12",
+    "productionManifest": {
+      "path": "/private/tmp/lineweight-current-provider/270-manifest.txt",
+      "sha256": "51daf386e022dbf85b600fcebf5f6272bf1875975c65ed440fc60c4c65288b23",
+      "fileCount": 270
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/lineweight-current-provider/791-manifest.txt",
+      "sha256": "cc5860956912f58e2824fabb11a9bd60644511a73faf6842f309748f15e8a8cb",
+      "fileCount": 791
+    },
+    "exclusions": [
+      "Untracked __pycache__ and .pyc files excluded."
+    ]
+  },
+  "consumer": {
+    "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "tree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "bundledBinary": {
+      "path": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests",
+      "sha256": "078a7a620bc6b6904c59001853ada328d506fa97f00b8da8ccc728e1ecd012d0"
+    },
+    "systemBinary": {
+      "path": "/private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests",
+      "sha256": "76d9dd1cc0e9539719d0ef4e4896e38cc8a88f97d9801789b6eb497df2a27f92"
+    },
+    "library": {
+      "path": "/private/tmp/lineweight-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "c2cf22588055049cda939919454b7405a12552eff5f838e7e969335c0dd9ba50"
+    },
+    "installedHeadersManifest": {
+      "path": "/private/tmp/lineweight-current-provider/headers-manifest.txt",
+      "sha256": "5a8342cc2aa92155be411e9794544a5d6aff232637195b42567c2084f4cfc8a0",
+      "fileCount": 17
+    },
+    "reusedBinary": "Previously fresh-built consumer reused; all 17 installed headers are byte-identical to those used by that build. No fresh consumer build or general ABI qualification claimed.",
+    "loader": "DYLD_PRINT_LIBRARIES in system and ELLIPSE installed logs names the installed library."
+  },
+  "closedBulge": {
+    "bundledLog": {
+      "path": "/private/tmp/lineweight-current-provider/bundled.log",
+      "sha256": "f8914f71dff49a27cbeb36133427e948e23dac9f33d32819f8939299c65a528f"
+    },
+    "installedLog": {
+      "path": "/private/tmp/lineweight-current-provider/system.log",
+      "sha256": "76d9442113abd0198706781ac38a9bebba694cad092f6f8f5bc5b8ea38a182ee"
+    },
+    "processExitCodes": [
+      0,
+      0
+    ],
+    "assertionsPerProvider": 37,
+    "peerReport": {
+      "path": "/private/tmp/lineweight-current-provider/bulge-peer.json",
+      "sha256": "d463e1fe8fd6f5fb6d0b0310572cfc295f242c215b91af298fbd562c167168c4"
+    },
+    "peerLog": {
+      "path": "/private/tmp/lineweight-current-provider/bulge-peer.log",
+      "sha256": "e7eef9b66786de57cc7e45d83c9f8970a5a3ee91d7501bb4f6c2531a63a50844"
+    },
+    "peerExitCode": 0
+  },
+  "ellipse": {
+    "result": {
+      "path": "/private/tmp/lineweight-current-provider/ellipse/result.json",
+      "sha256": "dd67b4a22630c0cac8ccf5ffdae91a5773479f9cd80c5a27c32d263413f5188f"
+    },
+    "log": {
+      "path": "/private/tmp/lineweight-current-provider/ellipse.log",
+      "sha256": "e465a635f89e392bc75225c6d80f21a465635c064bebaf9d2d6bc590cc5cea2c"
+    },
+    "peerVerifier": {
+      "path": "/private/tmp/lineweight-current-provider/verify_ellipse_lineweight.py",
+      "sha256": "cf116a9a8733628f94195edd93d17fc2e40b127b5001476a22e1d212b65c9b95"
+    },
+    "bundledLog": {
+      "path": "/private/tmp/lineweight-current-provider/ellipse/bundled.log",
+      "sha256": "81e07b5286abb111b5bc9a7caed4c9c58c107f2a0f9a3b869d7313b2c6dcacd7"
+    },
+    "installedLog": {
+      "path": "/private/tmp/lineweight-current-provider/ellipse/installed.log",
+      "sha256": "21cd0107af05bafafae1dbbd8f5044c1c43884e733e0f5e0e6c4f6d31db8827e"
+    },
+    "processExitCode": 0,
+    "providerAssertions": [
+      110,
+      110
+    ],
+    "pinChange": "Only manifest and installed library expected hashes changed from prior verifier.",
+    "inputFixture": "Generated AC1015 ASCII; no physical handle/owner tags. Peer checks input; consumer test checks temporary output and removes it."
+  },
+  "buildLogs": [
+    {
+      "path": "/private/tmp/lineweight-current-provider/configure.log",
+      "sha256": "1b5bc7fe463014c733dba7e36c650fcf42f2d1edb94cce0a3eab1da6000f543f"
+    },
+    {
+      "path": "/private/tmp/lineweight-current-provider/build.log",
+      "sha256": "0ff7b2142018250f8d31a2b8de953ba89f99eb823d80c7e39b8e8918d2f8c692"
+    },
+    {
+      "path": "/private/tmp/lineweight-current-provider/install.log",
+      "sha256": "f09cec441d8342cdeeb455a75603b0c46eda416d65727583f4fb894932f6abc8"
+    }
+  ],
+  "commands": {
+    "configure": "cmake -S /private/tmp/lineweight-current-provider/source -B /private/tmp/lineweight-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/lineweight-current-provider/install",
+    "build": "cmake --build /private/tmp/lineweight-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/lineweight-current-provider/build",
+    "bundled": "QT_QPA_PLATFORM=offscreen LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/lineweight-current-provider/bundled-output/polyline /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests \"Closed polylines retain their closing segment across edits and reopening\" --reporter compact",
+    "system": "QT_QPA_PLATFORM=offscreen DYLD_LIBRARY_PATH=/private/tmp/lineweight-current-provider/install/lib DYLD_PRINT_LIBRARIES=1 LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/lineweight-current-provider/system-output/polyline /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests \"Closed polylines retain their closing segment across edits and reopening\" --reporter compact",
+    "bulgePeer": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/lineweight-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py --bundled-0 /private/tmp/lineweight-current-provider/bundled-output/polyline-0.dxf --bundled-1 /private/tmp/lineweight-current-provider/bundled-output/polyline-1.dxf --system-0 /private/tmp/lineweight-current-provider/system-output/polyline-0.dxf --system-1 /private/tmp/lineweight-current-provider/system-output/polyline-1.dxf --output /private/tmp/lineweight-current-provider/bulge-peer.json",
+    "ellipse": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/lineweight-current-provider/verify_ellipse_lineweight.py --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --codec-root /private/tmp/lineweight-current-provider/source --bundled-binary /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests --system-binary /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests --codec-lib /private/tmp/lineweight-current-provider/install/lib/libdxfrw.3.0.0.dylib --output-dir /private/tmp/lineweight-current-provider/ellipse"
+  },
+  "limits": [
+    "Frozen staged source; bind both complete manifests to eventual commit.",
+    "No native GUI, rendering, cross-platform or wider version/entity qualification.",
+    "Closed-bulge input is generated; peer negative files modify decoded output.",
+    "ELLIPSE input is generated; independent peer observes input only."
+  ]
+}

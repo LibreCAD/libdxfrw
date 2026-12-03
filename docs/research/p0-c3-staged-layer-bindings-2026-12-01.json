@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-01",
+  "plan": "C3.1",
+  "baseCommit": "ccf696fe9f6376a261fae9f216f005dee30fb476",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/c3-staged-layer-bindings.patch",
+    "sha256": "699014fa339e216323e8efbbd66650128a7b712acd2bf7a460712aa90c85bb32"
+  },
+  "scope": "One bounded TABLES scan joins each selected LAYER name and emitted identity with material and, when already required, plot-style references. The strict adapter and public inspector reuse the private layer observations. The staged row checks distinguish the common owner 330, application-group reactor 330, AcDbLayerTableRecord groups 347/390 and XDATA. The existing CAD source and provider closure checks still run.",
+  "authority": {
+    "commonSymbolTableEntries": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-5926A569-3E40-4ED2-AE06-6ACCE0EFC813.htm",
+    "layerSubclass": "https://help.autodesk.com/cloudhelp/2020/ENU/AutoCAD-DXF/files/GUID-D94802B0-8BE8-4AC9-8054-17197688AFDB.htm",
+    "dwg": "ODA Open Design Specification for .dwg files v5.4.1 sections 20.4.53 and 20.4.54. No DWG layout code changes.",
+    "dwgEdition": {
+      "path": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+      "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7"
+    },
+    "facts": "Autodesk places the owning 330 in the common symbol record and the optional reactor 330 within the 102 group. It places material 347 and plot style 390 in AcDbLayerTableRecord. ODA defines DWG layer ownership and three scoped handle fields; all six selected DWG LAYERs resolve owner 0x2, material Global 0x98 and plot style Normal 0xF."
+  },
+  "source": {
+    "producerUrl": "https://download.autodesk.com/us/samplefiles/acad/mechanical_example-imperial.dwg",
+    "original": {
+      "path": "/Users/dli/doc/dwg/mechanical_example-imperial.dwg",
+      "sha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858"
+    },
+    "physicalWire": {
+      "path": "/private/tmp/libdxfrw-c3-layer-material.ehdnYz/mechanical-layer-wire.json",
+      "sha256": "f0d84dccef43b0fef06fd507e5157ac5bb58ab298f12809a64e0f2f94920df26"
+    },
+    "headerDerivatives": {
+      "global": {
+        "path": "/private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-global.dwg",
+        "sha256": "9e4c05e2100dbd47e1b6ac224f689f8e707a934316b9dd9dcd3c252dd6073b29"
+      },
+      "byblock": {
+        "path": "/private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-byblock.dwg",
+        "sha256": "4a1074be3cfdef5af0012695c41e20608955498940223f3dfbe69237ad9b7646"
+      },
+      "wrong-kind": {
+        "path": "/private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-wrong-kind.dwg",
+        "sha256": "9defcc8990fc6aefb1437311ad14f93ef992a6526476492d9fd6f93ac7cdf272"
+      }
+    },
+    "observedNames": [
+      "*LayerNameForDynamicConstraint",
+      "0",
+      "Center",
+      "Defpoints",
+      "Object",
+      "View Port"
+    ],
+    "priorEvidence": "docs/research/p0-c3-mechanical-layer-material-2026-12-01.json"
+  },
+  "baseline": {
+    "reproduction": "New test source compiled against an independently built ccf696fe9 library. The first ASCII/StandaloneSafe case accepted the stage whose only owning 330 moved into AcDbLayerTableRecord, causing the explicit refusal/destination assertion to exit 154.",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/baseline-reproduction.log",
+      "sha256": "5ee980d62c51495cef69d0fd11bfd8812349bd6ad7cab03a6cb4d79e0cf6f94f"
+    },
+    "stable": "Both original mechanical outputs on the patched tree match the clean ccf696fe9 strict CLI outputs byte-for-byte."
+  },
+  "verification": {
+    "configure": "cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build build --target dwg2dxf libdxfrw_dwg_ac1024_layer_binding_tests libdxfrw_dxf_sparse_material_raw_tests libdxfrw_dxf_staged_image_reference_tests libdxfrw_dxf_compact_material_graph_tests -j 8",
+    "ctest": "ctest --test-dir build --output-on-failure -R '^libdxfrw_(dwg_ac1024_layer_source_binding|dxf_(sparse_material_raw|staged_image_reference|compact_material_graph))$'",
+    "mechanical": "build/tests/libdxfrw_dwg_ac1024_layer_binding_tests --mechanical-current-material /Users/dli/doc/dwg/mechanical_example-imperial.dwg /private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-global.dwg /private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-byblock.dwg /private/tmp/libdxfrw-c3-producer.wqRS1U/mechanical-current-wrong-kind.dwg mechanical-final",
+    "independent": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python3 verify-mechanical-layer-audit.py > mechanical-readback.json",
+    "testsPassed": [
+      "libdxfrw_dwg_ac1024_layer_source_binding",
+      "libdxfrw_dxf_sparse_material_raw",
+      "libdxfrw_dxf_staged_image_reference",
+      "libdxfrw_dxf_compact_material_graph"
+    ],
+    "ctestLog": {
+      "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/controls-final.log",
+      "sha256": "c6f1d852a5ffb2428dbd9c3bfdf9641c9a92d54c832c5ce38c1ce7c0adcca959"
+    },
+    "mechanicalLog": {
+      "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/mechanical-final.log",
+      "sha256": "4dfd3ae4079c2fc5077e010c47537bc18c3ec3e8a9203ebc1d8701450754e967"
+    },
+    "readbackScript": {
+      "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/verify-mechanical-layer-audit.py",
+      "sha256": "67cf1c4925e60d1358d947e6c740944b5c3e236cd1767c0d67278796fae9bddd"
+    },
+    "readback": {
+      "path": "/private/tmp/libdxfrw-c3-layer-table-audit.pGOKoX/mechanical-readback.json",
+      "sha256": "029d9161e8215a3b1f12cfbcda5c134fb8669bd5e29c67f75bdffe8aabeeabd0"
+    },
+    "generatedControls": "Both encodings and both active profiles reject a misplaced owner and reactor-only owner, preserving an existing destination, and succeed on a corrected same-writer attempt. Separate common owner and application reactor 330 and reordered 347/390 succeed. Existing wrong-kind material targets, wrong transport views, and name aliases retain refusal.",
+    "producerControls": "Strict ASCII/Binary original, two HEADER derivatives, and same-adapter retry all succeeded. Wrong-kind HEADER source and two late live-model Center edits refused without destination replacement. Independent ezdxf 1.4.5 parsed and audited eight DXFs with no fixes or errors. It confirmed the six selected common owners, scoped 347 and 390 links, Global owner/reactor, plot style target object, HEADER variants and material-free synthetic constraint alias."
+  },
+  "limits": [
+    "This is a staged LAYER row audit. Other section indexes, expanded LINE profiles, general owner/reference closure and native reopen remain open.",
+    "The staged placement controls use caller-supplied copies of writer callback views. The producer\u2019s live-model tests are separate and exercise actual file conversion with stable imported evidence."
+  ],
+  "supportClaimEffect": "none"
+}

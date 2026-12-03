@@ -1,0 +1,30 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-dimension-numeric-validation-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "59 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-dimension-numeric-validation-2026-11-28.patch",
+  "patchSha256": "9f7b755b8921927f14cb6a6812ed2895ae7d29f86e7376c0649b7f469feb1490",
+  "authority": [
+    "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-EDD54EAC-A339-4EBA-AEA6-EC8066505E2B.htm",
+    "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-F0004556-493C-48D5-8619-61D6ADF05C04.htm"
+  ],
+  "problem": "The linear/aligned DIMENSION reader accepts malformed numeric prefixes, nonfinite and duplicate fields, and can create document objects with invalid data.",
+  "change": "Reuse complete numeric parsing to validate selected position, text position, rotation, and type fields; reject duplicate selected fields, nonfinite values and unit-conversion overflow. Report DIMENSION invalid numeric data, skip the invalid entity, and continue to the next record. Existing missing-field defaults are unchanged.",
+  "validation": {
+    "baseline": "A scratch-authored test with five invalid DIMENSIONs followed by one valid DIMENSION produced six objects on the preceding candidate in both import modes.",
+    "baselineLogSha256": "1081148bcd8068b508ad8abcff7c1000ab4149625ca7a44959f07381f87624b8",
+    "focused": "On macOS ARM64, both modes reject malformed coordinates, angle and type; an overflowing number; duplicate point, angle and type fields; and finite inches-to-mm overflow. A later valid DIMENSION remains readable. Four selected tests including orientation, text and line controls pass without failures or skips.",
+    "focusedLogSha256": "9639723dfdf6d78046a620332b1205cdd80a4b01d1e6dfdd1021f6e2d66ae316",
+    "macosSelected": "61 selected headless tests pass with zero failures or skips.",
+    "macosLogSha256": "b66f1f466abee07a1fbdacb6e0cce2822e49c04c6c312d3974cc4e5045cfeed9",
+    "importModuleSha256": "f9b5c593be5d37870dbd6eeb56b8d73e4c8e7313a3434e563b018256f8acb052",
+    "patchReplay": "All 59 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "linuxHeadless": "Hosted Linux x86_64 run https://github.com/dxli/libdxfrw/actions/runs/46212983666 passed all 61 selected headless tests without failures or skips; pinned-source patch replay matched. Artifact receipt SHA-256 2acbd994b34b01ea2294986575c5d0573d568c734fab3f94dcbda101c79a7585. This run covers 59 patches only."
+  },
+  "limits": [
+    "Validation is restricted to selected fields in the existing linear/aligned reader; this does not establish full DIMENSION semantics, malformed extrusion handling, other dimensions or output fidelity.",
+    "Linux headless passed for the 59-patch candidate. Windows, native GUI and producer-authored files remain unqualified for it; later patches need their own platform checks.",
+    "No generated DWG or DXF fixture was committed."
+  ]
+}

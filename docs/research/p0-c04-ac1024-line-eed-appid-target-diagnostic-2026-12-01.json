@@ -1,0 +1,197 @@
+{
+  "schema": "libdxfrw-research-evidence-v1",
+  "date": "2026-12-01",
+  "slice": "C0.4.ac1024-line-single-eed-appid-target-diagnostic",
+  "status": "PASS_SCOPED_EED_APPID_DIAGNOSTIC",
+  "candidate": {
+    "parentCommit": "88c9258ea1daa56ff67726e2412d2682c89f2f9f",
+    "workspace": "/private/tmp/libdxfrw-eed-appid-35039-20261201",
+    "workingDiffSha256": "690b8386cbf96c4aca5ce66b31a6830f571f946ee4138ca524a1bb086a093866",
+    "sourceSha256": {
+      "dwg2dxf/dx_partial_dwg_integrity.h": "1d82abb4fe4810c5ffc5f78fed9ccaa41e29ff67ce1fca47e590930a9776c764",
+      "src/intern/dwgreader.cpp": "8e50f6b4049ee33baf016d0f1c40d93f77177d13dc0956fb588f7de6e6f2052b",
+      "src/intern/dwgreader.h": "5a362621460fe80bca4ce22e5e8e8f186cb9a4c1f558d77ae6fd8aea060e68c2",
+      "src/libdwgr.h": "022cb1dfda21301f8dc69bf6ebf9c8f4b87bbe0dd79e6c82fefa0a00d7afd400",
+      "tests/CMakeLists.txt": "f8e9bb355fa29cb89cfde29c546737e996d3d4be2fb7d4193eb7b84915e74caf",
+      "tests/dwg_ac1024_header_suffix_tests.cpp": "8c5a329f0748a226fb85e3d1226ac267ebeadaf92944cb8adf2b1da4bbc4af14",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "434631ac93152dae9654d8145aa8d2ab3d8e90a87d9cf3bce1f3602e1a3273df"
+    },
+    "testTimeoutSeconds": 120,
+    "note": "Hashes bind the then-current uncommitted working files; check them again after any edit. No claim that a commit contains its own hash."
+  },
+  "specification": {
+    "title": "Open Design Specification for .dwg files, v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "20.4.1 Common Entity Data",
+      "28 Extended Entity Data"
+    ],
+    "basis": "EED follows the entity handle; each chunk has a BS length, application table handle and data items; a zero length terminates the sequence. The chosen application reference has role 5, one handle byte and a nonzero absolute target."
+  },
+  "implementation": {
+    "selectedProfile": "AC1024 LINE only after successful typed parse with nonempty EED: exactly one physical nonempty EED chunk, terminating zero, role-5 one-byte nonzero absolute APPID reference in an already CRC-validated frame. A forked independent cursor inspects the same frame without mutating live parser state or EED payload.",
+    "outcome": "If the same read APPID map has no matching target, records LineEedAppIdReference error and preserves typed LINE callback and publication. Strict and partial output refuse the diagnostic. Optional observation exceptions increment dropped-evidence count so output remains fail-closed.",
+    "excluded": "No assertion that absence of this diagnostic validates role-4/null/relative/wider handles, empty or multi-chunk EED, other entities/versions, all APPID frames, EED item payloads, graph closure, native rendering or native save/reopen. Nonselected shapes remain unclassified rather than accepted by this check."
+  },
+  "unknownProvenanceObservation": {
+    "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
+    "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+    "producer": "unknown",
+    "independentObservation": "LibreDWG reports TEXT 0x20b5 with EED APPID reference 0x1fb; this is not the selected LINE profile and is not producer proof."
+  },
+  "odaPositive": {
+    "producer": "ODA File Converter 27.1.0.0, ACAD2010 DWG output from locally authored ezdxf 1.4.5 DXF",
+    "sourceDxf": {
+      "path": "/private/tmp/eid-oda-study/in/source.dxf",
+      "sha256": "ded6c92d9ec75defbb48aaa9ee0fa4eb83a1f18fd6e389909b5be1efa5021478"
+    },
+    "sourceDwg": {
+      "path": "/private/tmp/eid-oda-study/out/source.dwg",
+      "sha256": "6a87e90a2a26a54aee8007a5dd9d15fb60d59851545b977fa46197f40276ca65"
+    },
+    "independentReader": "LibreDWG dwgread 0.14 JSON and verbose trace",
+    "independentJsonSha256": "08f9c01c466511420eb5dd77ec49e0239f3140f857f4e3ee9c11e9e577538252",
+    "independentTraceSha256": "e7b5db085b5dbc8525eb722dc895110559d1506ad64317040684df662766da27",
+    "physicalObservation": "LINE 0x30 type 19, 60-byte body, 459 object data bits, EED BS length 13 and H role 5 size 1 target 0x2f; APPID 0x2f CUSTOMAPP, payload PROBE; following LINE 0x31. LibreDWG independently reports these selected values.",
+    "controls": "With both extrusion modes, same-reader sequence original, wrong-kind, original, missing, original; selected/following typed callbacks and selected frame publication persist, no selected raw callback, exactly one matching diagnostic only for mutations. Mutations alter reader-owned decompressed OBJECTS in memory and reseal the frame CRC, never the producer DWG.",
+    "sourceAndOutputLimits": "The original DXF input is a local external artifact and its authoring script is not retained. The pinned DXF allows another ODA conversion; producer output bytes can vary and exact output SHA is an identity for this run, not a reproducibility promise. The selector checks this exact decoded frame profile; another valid conversion may require fresh inspection. Producer-source output conversion was not independently qualified. Do not infer a specific HEADER suffix or refusal from other samples."
+  },
+  "generatedControl": {
+    "description": "Independent scope controls generated by the local libdxfrw AC1024 author in tests/dwg_entity_table_ref_diagnostic_tests.cpp; these are generated self-consistency tests, not independent producer interoperability. EED LINE 0x32 has 64-byte body/488 object-data bits, 13-byte chunk, role 5 size 1 APPID 0x14 ACAD and text PROBE; next LINE 0x33.",
+    "mutations": "Original target 0x14 -> 0x12 is a real LAYER wrong kind; -> 0x7e is missing; role-4 mutation is outside the selected profile and must not gain this diagnostic. Existing alias APPID names ACAD_12 and ACAD_7E illustrate callback fallback; neither establishes target correctness. The test reseals object CRC and data/page checksums. Bad-frame-CRC control must not publish selected LINE; corrected same-reader retry succeeds.",
+    "transactions": "For wrong-kind and missing, strict/partial policies and ASCII/Binary output each refuse while retaining sentinel destination; corrected same-adapter import/export succeeds, and libdxfrw reopens selected ACAD/PROBE. Eight retained corrected outputs were separately reopened via ezdxf 1.4.5, each with one selected ACAD/PROBE LINE, zero audit errors and zero fixes.",
+    "artifactDirectory": "/private/tmp/eid-exact-transaction-20261201/",
+    "artifactSha256": {
+      "original.dwg": "7726e78787e3ecdcdbe475f9673ee7182ccb91a11e1c907e378af90ae7197dfa",
+      "wrong-kind.dwg": "45e6d1fe1afd43c757df9013cb71c6db61f5c537a7da32ca596046c704a0a759",
+      "missing.dwg": "915d17bc990cc22a34f4dd161b15d44f1c1bab697ce90359f9b29a52cef750b7",
+      "other-role.dwg": "368d66a63ec81a1a8dc5b37685bd993a0b13c1e935d6e0fa5b5879b8bca310b1",
+      "original.json": "4387fc2f2ee0d2e1de5a613a820364789985409d187b6e50a926679b83e29145",
+      "wrong-kind.json": "e3c1225668fe0cc9b9bee165d172d3d1daf1e2f123a12b6aee623a3e8088d73c",
+      "missing.json": "ddea1f0b766e5efc734c3a9eadb7c0fdeb3b48461aa61884f02c9ae5f0f0ab23",
+      "original.log": "8ee2f727e040983bc92c64c8d07112b5e747d8fdfd1a7e5d173f1abd309aff0d",
+      "wrong-kind.log": "b5d03a5a4aea196cf9b60143a12f9817788621cd4768dfad4d797350a62bf754",
+      "missing.log": "ca47ef80e66a982e822973901a7a704a769f00c651c50504332fa238a9aa22ed",
+      "test.log": "9503eb65c754d230f4dc71370056cd0ca8e3b7cffd616f0b0a63a8208d6254e6",
+      "strict-ascii-wrong-kind-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "strict-ascii-missing-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "strict-binary-wrong-kind-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "strict-binary-missing-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "partial-ascii-wrong-kind-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "partial-ascii-missing-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "partial-binary-wrong-kind-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "partial-binary-missing-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094"
+    },
+    "inventoryQualification": "The saved local generated inputs and outputs are evidence artifacts, not checked-in fixtures; regenerate them with the --keep-line-eed-appid selector. Both libdxfrw and LibreDWG inspect these generated files; neither makes the generator independent."
+  },
+  "observationExhaustion": {
+    "realTruncation": "17 CRC-resealed wrong-kind LINE records yield 17 private diagnostics, including handle 0x42, with no private dropped diagnostic. Bounded public projection retains 16 and omits the seventeenth; 18 LINE callbacks remain present. In each strict/partial and ASCII/Binary combination, omitted public evidence refuses output and preserves sentinel.",
+    "injectedOmission": "The test then explicitly mutates the projection to benign warning rows, balances sourceRecorded and leaves extractionOmitted as the only refusal reason; output remains refused and sentinel preserved. Clearing that injected omission permits export. This is a test-injected policy control, distinct from the actual 17-row source."
+  },
+  "allocationFailure": {
+    "direct": "A direct optional replay allocation failure increments dropped evidence without a diagnostic; the same observer then retries and records the missing-target diagnostic.",
+    "live": "The public-import adapter arms allocation failure on the first layer callback and sweeps indices 0..767 until it observes imported selected and following callbacks with ACAD_12/PROBE intact, the selected diagnostic absent and reportedUpstreamDropped positive. The specific successful offset is discovered at runtime and is not asserted to be stable. All four output policy/encoding combinations refuse with sentinel preserved and then succeed on corrected same-adapter retry."
+  },
+  "verification": {
+    "platform": "macOS ARM64, AppleClang 21.0.0.21000334",
+    "normal": "Release -O0 -DNDEBUG: focused CTest 2/2 passed; producer selector passed; exact retained generated-selector test log says PASS. Current normal rerun 2/2 elapsed 10.84 sec.",
+    "sanitizer": "ASan+UBSan Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer: focused CTest 2/2 passed, diagnostic 29.94 sec; producer selector passed. LastTest.log SHA-256 9787bc60e8d13dad924eae1f7038f48b124753ce15d51706bfb77bfd35caf279. Timeout increased from 30 to 120 seconds after the added controls; no new CTest registration.",
+    "baseline": "Other existing tests and unselected outputs do not close native, general producer, broad graph, all-version or output qualification gates."
+  },
+  "commands": {
+    "configureNormal": "cmake -S . -B /private/tmp/libdxfrw-eed-appid-35039-build-20261201 -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DLIBDXFRW_BUILD_TESTS=ON",
+    "buildNormal": "cmake --build /private/tmp/libdxfrw-eed-appid-35039-build-20261201 --target libdxfrw_dwg_ac1024_header_suffix_tests libdxfrw_dwg_entity_table_ref_diagnostic_tests -j 4",
+    "focused": "ctest --test-dir /private/tmp/libdxfrw-eed-appid-35039-build-20261201 -R \"^(libdxfrw_dwg_ac1024_header_suffix|libdxfrw_dwg_entity_table_ref_diagnostic)$\" --output-on-failure",
+    "odaConversion": "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter /private/tmp/eid-oda-study/in /private/tmp/eid-oda-study/out ACAD2010 DWG 0 1 \"*.dxf\"",
+    "odaSelector": "/private/tmp/libdxfrw-eed-appid-35039-build-20261201/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --oda-line-eed-appid /private/tmp/eid-oda-study/out/source.dwg",
+    "generatedAndKeep": "/private/tmp/libdxfrw-eed-appid-35039-build-20261201/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-line-eed-appid /private/tmp/eid-exact-transaction-20261201",
+    "independentDwgs": "for f in original wrong-kind missing; do dwgread -O JSON -o /private/tmp/eid-exact-transaction-20261201/$f.json /private/tmp/eid-exact-transaction-20261201/$f.dwg; done",
+    "ezdxfReadback": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python - <<'PYCODE'\nfrom pathlib import Path\nimport ezdxf\nfiles = sorted(Path('/private/tmp/eid-exact-transaction-20261201').glob('*corrected.dxf'))\nassert len(files) == 8\nfor p in files:\n    document = ezdxf.readfile(p)\n    audit = document.audit()\n    selected = []\n    for line in document.modelspace().query('LINE'):\n        try:\n            if any(t.code == 1000 and t.value == 'PROBE' for t in line.get_xdata('ACAD')):\n                selected.append(line.dxf.handle)\n        except ezdxf.DXFValueError:\n            pass\n    print(p.name, selected, len(audit.errors), len(audit.fixes))\n    assert len(selected) == 1 and not audit.errors and not audit.fixes\nPYCODE",
+    "sanitizerConfigure": "cmake -S . -B /private/tmp/libdxfrw-eed-appid-35039-asan-20261201 -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS_DEBUG=\"-O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer\" -DCMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\" -DLIBDXFRW_BUILD_TESTS=ON",
+    "sanitizerFocused": "ctest --test-dir /private/tmp/libdxfrw-eed-appid-35039-asan-20261201 -R \"^(libdxfrw_dwg_ac1024_header_suffix|libdxfrw_dwg_entity_table_ref_diagnostic)$\" --output-on-failure",
+    "sanitizerOda": "/private/tmp/libdxfrw-eed-appid-35039-asan-20261201/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --oda-line-eed-appid /private/tmp/eid-oda-study/out/source.dwg"
+  },
+  "limits": [
+    "The ODA positive source is external and not shipped; neither it nor the saved generated outputs are release fixtures.",
+    "HEADER parse and strict/partial output policy remain independent gates; no unrelated HEADER suffix value or refusal is inferred for this producer file.",
+    "Reopening corrected generated output does not prove native application rendering, round-trip editing or other entity/version coverage.",
+    "A 120-second test timeout is a runtime allowance, not a claim that all platforms are qualified."
+  ],
+  "independentRetainedRecheck": {
+    "description": "Separate exact keep-selector rerun by the independent reviewing agent, followed by LibreDWG 0.14 JSON/verbose-frame CRC verification for all four selected DWG files and ezdxf 1.4.5 XDATA/audit verification of all eight saved corrected DXFs.",
+    "buildQualification": "The scratch controls executable compiled the current test source directly, but linked the existing normal prototype build adapter object and libdxfrw.a. Source modification times preceded those prototype objects; this is not an independently rebuilt production library or an independent DWG writer. Existing separate normal/sanitizer tests remain described above.",
+    "scratchArtifacts": "/private/tmp/eedi-independent-check",
+    "artifactSha256": {
+      "missing.dwg": "915d17bc990cc22a34f4dd161b15d44f1c1bab697ce90359f9b29a52cef750b7",
+      "missing.json": "ddea1f0b766e5efc734c3a9eadb7c0fdeb3b48461aa61884f02c9ae5f0f0ab23",
+      "missing.log": "69c9d7c05022c812c59f64308f2f04612a0d309487692f6f13ed88b1d596bd54",
+      "original.dwg": "7726e78787e3ecdcdbe475f9673ee7182ccb91a11e1c907e378af90ae7197dfa",
+      "original.json": "4387fc2f2ee0d2e1de5a613a820364789985409d187b6e50a926679b83e29145",
+      "original.log": "0c548cf3508eed3cc13ea64652387ae8c9771fb2b0e20abc9fd32c6ca6a8bccc",
+      "other-role.dwg": "368d66a63ec81a1a8dc5b37685bd993a0b13c1e935d6e0fa5b5879b8bca310b1",
+      "other-role.json": "006ab62e1f6d23334de0dc7f45925e57789086d04a0455d4e04942a4267fd9ba",
+      "other-role.log": "5f58e8cb14f7750034afc5ad6a476319ec29a7065bfa1bbc12989f1a87a3617f",
+      "partial-ascii-missing-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "partial-ascii-wrong-kind-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "partial-binary-missing-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "partial-binary-wrong-kind-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "strict-ascii-missing-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "strict-ascii-wrong-kind-corrected.dxf": "98a31de0225a9b313ed2b6a72947a0c5d09196f1600d7a48460837075b887b70",
+      "strict-binary-missing-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "strict-binary-wrong-kind-corrected.dxf": "7969d28306bc426f64f10165226776e1805dd90921122aee5ca3e5aecfc55094",
+      "wrong-kind.dwg": "45e6d1fe1afd43c757df9013cb71c6db61f5c537a7da32ca596046c704a0a759",
+      "wrong-kind.json": "e3c1225668fe0cc9b9bee165d172d3d1daf1e2f123a12b6aee623a3e8088d73c",
+      "wrong-kind.log": "f3c594cdf6604bbfc5c543eac93f6c884e65c3d40d7c7915740b2928164bfabd"
+    },
+    "buildComponentSha256": {
+      "controls": "de06536258a4c186a5408073457f9ffaaff3b7dd208ba137d3caaccae230099e",
+      "controls.o": "88679733c2205998ddd313bfd9641e320f1cf0cf04a04af5481b4c5ce8be3351",
+      "run.log": "9503eb65c754d230f4dc71370056cd0ca8e3b7cffd616f0b0a63a8208d6254e6",
+      "prototypeAdapterObject": "84b43442343aa4e8cbae5645a7c82af4e0a41b5f8fa098c8d506fc138685540a",
+      "prototypeArchive": "45f9d815b0f95dfc5218b2a203b353fa20aab24c8c387c2792c91015e8862ec4"
+    },
+    "verifier": {
+      "path": "/private/tmp/eedi-independent-check/verify.py",
+      "sha256": "d3539dc544e59131f1c664871ec762cb2714e1211c53643e6ff8c8fe0445f0c6",
+      "sourceUtf8": "from pathlib import Path\nimport hashlib, json, re, sys\nimport ezdxf\nroot=Path(sys.argv[1])\nexpected={'original':([5,1,0x14],'205A'),'wrong-kind':([5,1,0x12],'E0F3'),'missing':([5,1,0x7e],'2642'),'other-role':([4,1,0x14],'1C5B')}\nfor name,(edge,crc) in expected.items():\n    data=json.loads((root/(name+'.json')).read_text())\n    lines=[x for x in data['OBJECTS'] if x.get('entity')=='LINE' and x['handle'][-1]==0x32]\n    assert len(lines)==1 and lines[0]['eed']==[{'size':13,'handle':edge,'code':0,'value':'PROBE'}]\n    objs={x['handle'][-1]:(x.get('object') or x.get('entity'),x.get('name')) for x in data['OBJECTS'] if x.get('handle')}\n    assert objs[0x14]==('APPID','ACAD') and objs[0x12]==('LAYER','0') and 0x7e not in objs\n    assert re.search(r'check_CRC 949-1016\\s*=\\s*67:\\s*'+crc+r'\\s*==\\s*'+crc,(root/(name+'.log')).read_text())\n    print(name,hashlib.sha256((root/(name+'.dwg')).read_bytes()).hexdigest(),'edge',edge,'crc',crc)\noutputs=sorted(root.glob('*-corrected.dxf'))\nassert len(outputs)==8\nfor path in outputs:\n    drawing=ezdxf.readfile(path); lines=[x for x in drawing.modelspace().query('LINE') if x.has_xdata('ACAD')]\n    assert len(lines)==1 and [(v.code,v.value) for v in lines[0].get_xdata('ACAD')]==[(1000,'PROBE')]\n    audit=drawing.audit(); assert not audit.errors and not audit.fixes\n    print(path.name,hashlib.sha256(path.read_bytes()).hexdigest(),'ACAD PROBE, audit 0/0')\n",
+      "reproduction": "Write sourceUtf8 exactly as UTF-8 with its terminal newline to verify.py; install ezdxf 1.4.5 and run python verify.py ARTIFACT_DIRECTORY. Check SHA-256 before execution."
+    },
+    "observed": "PASS. LibreDWG selected LINE 0x32: original edge [5,1,0x14], CRC 205A; wrong-kind edge [5,1,0x12], CRC E0F3; missing edge [5,1,0x7e], CRC 2642; other-role edge [4,1,0x14], CRC 1C5B. All four contain size-13 EED and PROBE, and APPID 0x14 ACAD, LAYER 0x12, absence of 0x7e are checked. All eight corrected DXFs contain exactly one ACAD XDATA sequence [(1000, PROBE)] with zero audit errors and fixes.",
+    "reproductionCommands": {
+      "compile": "cd /private/tmp/libdxfrw-eed-appid-35039-20261201 && clang++ -I src -I dwg2dxf -O0 -DNDEBUG -std=c++17 -Wall -Wextra -pedantic -Werror -c tests/dwg_entity_table_ref_diagnostic_tests.cpp -o /private/tmp/eedi-independent-check/controls.o",
+      "link": "clang++ -O0 -DNDEBUG /private/tmp/libdxfrw-eed-appid-35039-build-20261201/tests/CMakeFiles/libdxfrw_test_adapter.dir/__/dwg2dxf/dx_iface.cpp.o /private/tmp/eedi-independent-check/controls.o /private/tmp/libdxfrw-eed-appid-35039-build-20261201/libdxfrw.a -o /private/tmp/eedi-independent-check/controls",
+      "generate": "/private/tmp/eedi-independent-check/controls --keep-line-eed-appid /private/tmp/eedi-independent-check/artifacts",
+      "libreDwg": "for f in original wrong-kind missing other-role; do dwgread -v4 -O JSON -o /private/tmp/eedi-independent-check/artifacts/$f.json /private/tmp/eedi-independent-check/artifacts/$f.dwg > /private/tmp/eedi-independent-check/artifacts/$f.log 2>&1; done",
+      "verify": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python /private/tmp/eedi-independent-check/verify.py /private/tmp/eedi-independent-check/artifacts"
+    },
+    "limitations": "Producer-generated positive, generated negative controls and test-injected omission remain distinct. Scratch paths are local and transient; code is embedded for durable verifier reproduction, but the saved fixture bytes and executable are not shipped. No ODA output qualification, native semantics or wider profiles are implied."
+  },
+  "integratedValidation": "On plan candidate 88c9258ea with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.00s), ODA LINE EED selector passed, and optional ODA multi-version MLINE passed (6.63s). Independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

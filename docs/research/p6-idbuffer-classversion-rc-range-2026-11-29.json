@@ -1,0 +1,34 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-11-29",
+  "scope": "IDBUFFER DWG classVersion RC representability and transactional writer retry; no support promotion",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "2.1",
+      "20.4.79"
+    ],
+    "note": "The class field is an RC (one raw byte). The specification questions whether it is always zero; this change permits every representable value 0\u2013255 and makes no nonzero semantic claim."
+  },
+  "finding": "Before the change the int classVersion was cast to uint8_t without a range check: -1 encoded as 255, 256 as 0, and 511 as 255 while encoding reported success. The compact scratch probe was generated locally.",
+  "fix": "Reject classVersion outside 0\u2013255 before staging or writing any object data; leave all in-range bytes and the existing caller-controlled failure policy unchanged.",
+  "validation": {
+    "test": "libdxfrw_dwg_idbuffer_rc_range",
+    "command": "ctest --test-dir /private/tmp/libdxfrw-r1-bitshort-20261129 -R '^libdxfrw_dwg_idbuffer_rc_range$' --output-on-failure",
+    "result": "PASS 1/1; AC1015/18/21/24/27/32 invalid -1, 256, INT_MIN, INT_MAX all preserve a pre-existing destination when the author marks object failure; each retries successfully on the same dwgRW instance. Fresh codec readback observes 0, 128 and 255.",
+    "log": "/private/tmp/p5-field-tail-observation-20261129/idbuffer-range-test.log",
+    "logSha256": "498ad9d8dbe31c362fcbf4bef20ea6d7ad9f010e330b3f6a98fb25b8b7e2bee1",
+    "scratchProbe": "/private/tmp/p5-field-tail-observation-20261129/idbuffer-probe.cpp",
+    "scratchProbeSha256": "9f59e7c138583cfc4f23c7ed2c8ee784cf2bc689669e828bb47f43e6b3568a6c"
+  },
+  "sourceHashes": {
+    "src/drw_objects.cpp": "bd9b014b95609abcefd37d2821c766a73befe50a71a63784252539d700dfe46b",
+    "tests/dwg_idbuffer_rc_range_tests.cpp": "b0fbdf7d8ada7257accfd38494b191505962bc4f6aa1eb152f05969c5d3c1892"
+  },
+  "openParserIssue": "Separately, generated AC1018/21/24 controls show IDBUFFER currently accepts wrong member roles and truncates a five-byte ID 0x100000123 to 0x123. The raw-preserving disposition, legacy consumer policy, and strict/partial output handling need a distinct implementation and tests; this writer guard does not fix them.",
+  "limits": [
+    "No independent producer evidence or semantic approval for nonzero class bytes.",
+    "The facade author explicitly calls markDwgWriteFailure on failed object writes; legacy soft-failure policy for callers that ignore a failed callback is unchanged.",
+    "No fixtures or broad format-support claim."
+  ]
+}

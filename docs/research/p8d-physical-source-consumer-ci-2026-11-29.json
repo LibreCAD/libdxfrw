@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "HOSTED_GENERATED_WITNESS_PASS",
+  "consumerCommit": "d3edd08a980004431088fa73ac2a80f242116f77",
+  "codecPinnedCommit": "11edd9548f0705834ab01f3c188210f277ab1502",
+  "scope": "Dedicated Linux system-codec CI job builds the pinned codec and generator, creates the selected AC1024 source and checksum-resealed slot mutation in a temporary directory, and runs the actual consumer physical-receipt and same-filter retry controls. The separately scoped material gate remains refused for the implicit-BYLAYER generator profile.",
+  "localValidation": {
+    "harnessSeconds": 1.93,
+    "logSha256": "15693381a23876c09a67c8bd2cb4b95410d05b90fd3f87c6782874d278a0ca01",
+    "checks": "Exact pinned codec was configured with tests on, dwg2dxf and docs off; generator target built and installed. A relinked system consumer passed the generated-source, mutation and retry harness. No-op mutator, absent receipt, absent selector and missing generator controls failed as intended. actionlint and older-codec syntax checks passed."
+  },
+  "limits": [
+    "The new Ubuntu-hosted workflow has not run; its clean build is estimated at 5\u201315 minutes and has a 30-minute timeout.",
+    "The pin is a reachable fork commit until upstream integration; update it at the final integration and rerun.",
+    "No fixture is committed or uploaded, no output gate is opened, and no semantic or format support claim is promoted."
+  ],
+  "gccRepairFollowup": {
+    "consumerCommit": "85899b3e418428e6dd4191557b569bd1f80a4af5",
+    "codecPinnedCommit": "b41580b922b3517a50baf5798e401e61448fb964",
+    "localResult": "Exact committed codec rebuilt with GCC 16 -O3 -Wall -Wextra -pedantic -Werror, IPO OFF, and separately with AppleClang for the system consumer. Generated source, mutation and same-filter retry harness passed in 2.12 seconds.",
+    "logSha256": "0a6103d0fc9889857a099312cf00bcc82b264f58ca10f505d7785c95c21d61ea",
+    "limits": "The replacement hosted GCC 13 workflow has not yet run; no native semantic or support claim follows."
+  },
+  "hostedTimeoutFollowup": {
+    "consumerCommit": "738fd4244568b09e349c5b3ba6b4f8bb1fd9bad2",
+    "observed": "Replacement GCC 13 codec/generator build passed; consumer build reached 917/1049 tasks at the 30-minute job limit, so the generated witness did not run.",
+    "change": "Use the locally validated Release -O0 -DNDEBUG consumer flags and 45-minute timeout; the codec remains -O3 with IPO off and no warning suppression.",
+    "localEvidence": "The exact-b415 system consumer was previously built with those consumer flags and passed the generated-source, mutation and retry harness.",
+    "limits": "Replacement hosted job is pending; this lane does not establish optimized-consumer qualification."
+  },
+  "hostedPass": {
+    "consumerCommit": "738fd4244568b09e349c5b3ba6b4f8bb1fd9bad2",
+    "codecCommit": "b41580b922b3517a50baf5798e401e61448fb964",
+    "run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46331196153",
+    "job": 141561167475,
+    "result": "success",
+    "total": "24m20s",
+    "consumerBuild": "18m29s",
+    "scope": "Optimized GCC codec and unoptimized system consumer passed generated-source, checksum-resealed mutation and retry. This is not optimized-consumer or LTYPE semantic qualification."
+  }
+}

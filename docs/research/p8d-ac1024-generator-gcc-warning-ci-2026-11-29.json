@@ -1,0 +1,37 @@
+{
+  "scope": "Test-only AC1024 generated source control; no format support promotion.",
+  "trigger": {
+    "run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46325833088",
+    "job": 141544277701,
+    "consumer_head": "d3edd08a980004431088fa73ac2a80f242116f77",
+    "codec_revision": "11edd9548f0705834ab01f3c188210f277ab1502",
+    "failure": "GCC 13 -Werror rejected two enum/integer conditional operands and diagnosed inlined free in the test's malloc-backed replacement new/delete pair."
+  },
+  "change": "Keep the matching replacement operators and allocation-fault countdown, but place them in a dedicated test translation unit. Cast the two conditional enum operands to the same unsigned type. No warning or error is disabled.",
+  "local_validation": {
+    "platform": "macOS ARM64, Homebrew GCC 16.2.0, CMake 4.5.1, Ninja",
+    "flags": "Release -O3 -DNDEBUG -std=c++17 -Wall -Wextra -pedantic -Werror; CMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF; no -flto in target commands",
+    "configuration": "cmake -S /private/tmp/lc-gcc-allocator-src -B /private/tmp/lc-gcc-allocator-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/opt/homebrew/bin/gcc-16 -DCMAKE_CXX_COMPILER=/opt/homebrew/bin/g++-16 -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=OFF",
+    "build": "cmake --build /private/tmp/lc-gcc-allocator-build --target libdxfrw_dwg_ac1024_layer_binding_tests --parallel 4",
+    "generator": "/private/tmp/lc-gcc-allocator-build/tests/libdxfrw_dwg_ac1024_layer_binding_tests --keep /private/tmp/lc-gcc-split-witness",
+    "generator_result": "PASS, including existing physical-capture allocation failure and retry controls",
+    "consumer_harness": "python3 -B scripts/check-dwg-physical-source.py --generator /private/tmp/lc-gcc-allocator-build/tests/libdxfrw_dwg_ac1024_layer_binding_tests --mutator /private/tmp/lc-gcc-allocator-src/tools/research/mutate_ac1024_ltype_control_slots.py --consumer /private/tmp/lc-ci-consumer-exact-20261129/consumer",
+    "consumer_result": "PASS; generated source, checksum-correct swapped mutation, physical-evidence withholding and same-filter retry",
+    "source_comment_note": "The allocator SPDX comment was added after this build; the compiled file otherwise matches the recorded source. Its pre-comment SHA-256 was c2d79988295a36462c1327901bda9e15587c639cf5144ad96d62418767044fa6.",
+    "generated_source_sha256": "2ad554ce827820f465d2185afa335eec28848cad4ad00d368330cbd67d3b7dc9",
+    "generator_sha256": "fbc391df78d802bef44152ce3e660250369af55f12d5c33bd0c72310fc65e896",
+    "build_log_sha256": "8900988a96fe7a9f3fe34652fd3b7117b373921fff7ea8d5226a48c4cdb5277c",
+    "generator_log_sha256": "fd377c40a94587201d15c2be2a03d7f86db6992bc8ff8db539d5a581d8f89359",
+    "consumer_log_sha256": "15693381a23876c09a67c8bd2cb4b95410d05b90fd3f87c6782874d278a0ca01",
+    "source_hashes": {
+      "tests/dwg_ac1024_layer_binding_tests.cpp": "2e1dc2e7e7457fa3c2654b94f05f6f9f752687e100a74e191f36c3b1e89b582c",
+      "tests/dwg_ac1024_layer_binding_allocator.cpp": "773faadf0943549502687bec3413a4e49b88d10209f480dc471fa7502c0bb09f",
+      "tests/CMakeLists.txt": "51a28dcfff0579847f77ad5685586d2392028f9c7cc3724d29fa2c37532f5aaf"
+    }
+  },
+  "limits": [
+    "The hosted Ubuntu GCC 13 job has not yet been rerun against this fix.",
+    "This validation explicitly disables interprocedural optimization; LTO is not qualified.",
+    "The drawing is locally generated and remains outside the repository; physical evidence does not establish LTYPE slot semantics or output graph closure."
+  ]
+}

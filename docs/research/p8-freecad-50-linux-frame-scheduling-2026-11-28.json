@@ -1,0 +1,31 @@
+{
+  "candidateHead": "3097c70fd9013c84dafddad4d30cbd4e1121f5ac",
+  "change": "Request an explicit redraw and run a bounded Qt event loop after fitting and each visibility change, before capturing. Keep visibility checks and independent image thresholds unchanged.",
+  "checks": [
+    "The new delayed-render mock fails with the prior capture helper and passes when every redraw is followed by a render wait. Nine GUI diagnostic and capture unit tests pass, including unchanged blank/stale-image rejection and visibility restoration."
+  ],
+  "failure": "Linux GUI pixel analysis failed with mesh=0, line=0, restored=2520 changed pixels; the macro itself completed. The first three captured images show a blank scene and the final restored image shows the face and line.",
+  "id": "p8-freecad-50-linux-frame-scheduling-2026-11-28",
+  "imageSha256": {
+    "pixel-all-hidden.png": "2575a55675013e05d7d347cff72bbf8ea3d5f9739db1ec4d60f93a7e8a29bed5",
+    "pixel-mesh-hidden.png": "070e75e289f29489ddd32fd2d4ba7192bd65b3175595a94a58dc84b546181dcc",
+    "pixel-restored.png": "7fcb7fbed9a2170e6290fe39195b313523622c3fff7dcca21493907ddc93e5ca",
+    "pixel-visible.png": "e0bf439ebf3df44feef34cb5245a642fc85cc5cf9cb46f825be07b73ae3616e0"
+  },
+  "inference": "The visible/restored asymmetry and the FreeCAD source frame-rate timer are consistent with captures occurring before deferred redraws. They do not prove timing is the only cause.",
+  "job": "https://github.com/dxli/libdxfrw/actions/runs/46186978935/job/141108964870",
+  "limitations": [
+    "The 50-patch Linux GUI framebuffer profile remains failed until a new hosted run verifies the changed probe.",
+    "The Windows job from this run remains pending; no platform qualification or support claim is inferred from the hypothesis."
+  ],
+  "linuxHeadless": {
+    "importModuleSha256": "0060269d2ce69e3a067216ee0765085fa2f96d261c58b58e84a5e9050681650a",
+    "ok": true,
+    "patchCount": 50,
+    "testsRun": 52
+  },
+  "run": "https://github.com/dxli/libdxfrw/actions/runs/46186978935",
+  "schema": "libdxfrw.research-receipt.v1",
+  "sourceEvidence": "https://github.com/FreeCAD/FreeCAD/blob/477a7041803823a1fcae528133cb07ee5533b1b2/src/Gui/Quarter/QuarterWidgetP.cpp#L130",
+  "supportClaimEffect": "none"
+}

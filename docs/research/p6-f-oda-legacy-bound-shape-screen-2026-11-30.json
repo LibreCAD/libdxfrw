@@ -1,0 +1,287 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-f-oda-legacy-bound-shape-screen-2026-11-30",
+  "gate": "P6-F",
+  "date": "2026-11-30",
+  "status": "ODA_BOUND_SHAPE_PARSES_AND_LATER_LINE_PUBLISHES_NO_ORGANIC_LOSS",
+  "supportClaimEffect": "none",
+  "scope": "Producer-authored AC1014 and AC1015 SHAPE files screened for an organic partial-conversion witness, each paired with a no-SHAPE drawing.",
+  "candidateCommit": "96e1c57d08cae9d45f15812aede4b91d8731b6f5",
+  "authoring": {
+    "method": "Use ezdxf 1.4.5 to author R2000 DXF with two unique lines on layer WITNESS and a shape-file STYLE in both variants. Insert BOX between the lines in the selected variant. Use ODA File Converter 27.1.0.0 macOS ARM64 with audit enabled to save AC1014 and AC1015 DWGs and reopen each as R2000 DXF.",
+    "saveCommand": "ODAFileConverter <in> <out> ACAD14|ACAD2000 DWG 0 1 \"*.dxf\"",
+    "reopenCommand": "ODAFileConverter <out> <reopen> ACAD2000 DXF 0 1 \"*.dwg\"",
+    "shapeResource": "Local ezdxf examples/ltypeshp.shx supplies BOX at index 132. The STYLE in each source points to the copied, hash-matched scratch resource.",
+    "odaExecutableSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "sourceFileSha256": {
+      "baseline.dxf": "f814884a85e43e4095989151d2587ff155d8418f81008b89be1b96c3bf51b5ac",
+      "box.dxf": "35243cf040f4a5b3638ab18833a3a0a83b8f9a34dc915e0321dd597d77a792a3",
+      "ltypeshp.shx": "5adf4e3ee833bb0d4276a1ee1499cf122f7bcb9e1eeaec1757c5bc17d5c89f29"
+    }
+  },
+  "physicalChecks": {
+    "authority": "ODA Open Design Specification for .dwg files v5.4.1 §§2.13, 20.4.1, 20.4.37 and 20.4.56.",
+    "method": "GNU LibreDWG 0.14 minJSON-equivalent JSON and verbose trace identify the selected physical frame offsets, roles and values. Recompute frame CRC16 independently for the STYLE and modelspace entities in all four sources. Decode the fixed SHAPE body and terminal role-5 reference at the declared data/handle boundary independently of both DWG readers.",
+    "editionLimits": "The exact native glyph appearance and AutoCAD reopen were not measured.",
+    "modelSpaceBlockHandle": 23,
+    "layerHandle": 48,
+    "styleHandle": 47,
+    "shape": {
+      "name": "BOX",
+      "insertion": [
+        13,
+        17,
+        19
+      ],
+      "size": 2.5,
+      "rotationDegrees": 30,
+      "handle": 50,
+      "shapeno": 132
+    },
+    "modelspaceLines": [
+      {
+        "start": [
+          2,
+          3,
+          4
+        ],
+        "end": [
+          5,
+          7,
+          11
+        ]
+      },
+      {
+        "start": [
+          -23,
+          29,
+          31
+        ],
+        "end": [
+          37,
+          -41,
+          43
+        ]
+      }
+    ],
+    "order": "Both versions with BOX link the modelspace endpoints through LINE 0x31, SHAPE 0x32 with implicit neighbours, and LINE 0x33. The no-SHAPE control links LINE 0x31 directly to LINE 0x32.",
+    "odaReopen": "ezdxf audits all four ODA-returned DXFs with zero errors or fixes, independently matching the entity order, both line endpoints, and the BOX name, insertion, size and rotation where present."
+  },
+  "candidateChecks": {
+    "callback": "The bound SHAPE and later LINE both publish, in source order. The SHAPE leads with a typed callback and has a typed-and-raw frame receipt; the LINE has a typed callback and receipt. Receipt locations match the physical frame starts. The shape file reference resolves to the independently checked hard-pointer STYLE.",
+    "cliCommand": "dwg2dxf <source.dwg> -y -o <existing.dxf> [-b] [--allow-partial-dwg-read]",
+    "read": "All four reads succeed with zero entity or object parse failures, zero failed, quarantined or unresolved frames, and complete frame coverage. AC1014 publishes 207/208 frames without/with BOX. AC1015 publishes 186/187 frames without/with BOX.",
+    "strict": "Both encodings refuse all four sources at strict-complete read disposition. Each source reports one skipped CELLSTYLEMAP object.",
+    "partial": "Both encodings refuse the AC1014 sources at the unbound-or-changed R13/R14 LAYOUT source graph. Both refuse the AC1015 sources at extension-object graph validation, with VISUALSTYLE carrier coverage in the detailed diagnostic.",
+    "destination": "All 16 CLI invocations exit 1 and preserve exactly the existing destination bytes.",
+    "cliSha256": "91badad415cfe694c513061d412735859d05be117c3c37f6a2b17ff6ac244411"
+  },
+  "observations": {
+    "AC1014": {
+      "baseline": {
+        "version": "AC1014",
+        "dwgSha256": "d398a7816951965a29e1ed9ae475f5fd5ad7185c00eaea36b93b474b90c44d15",
+        "odaReopenDxfSha256": "eb42d41fc78b5565baedf6dd4192b946fdf4204a1621b5e66479f0c3cd706af5",
+        "libreDwgJsonSha256": "fae5b6a1ba08f0c27359e252d356098d4e6c06eeacd5360e92f38a0bde23f722",
+        "libreDwgTraceSha256": "658953950d0c4c3a3c55756ff816cedad93661a632039b9253c408cd2cee5cb0",
+        "styleFrame": {
+          "handle": 47,
+          "type": 53,
+          "fileFrameStart": 3689,
+          "bodyBytes": 83,
+          "bodySha256": "24960731b75bc4cfed399728d83dc777d8a00c7d4656249bce1f35dd370de210",
+          "frameCRC16": "abdd"
+        },
+        "entityFrames": [
+          {
+            "handle": 49,
+            "type": 19,
+            "fileFrameStart": 6863,
+            "bodyBytes": 65,
+            "bodySha256": "303c310ce2c07f8d414e60cb9a731d5dcede80db8a0e5f7287cbda035235b0d6",
+            "frameCRC16": "9267"
+          },
+          {
+            "handle": 50,
+            "type": 19,
+            "fileFrameStart": 6932,
+            "bodyBytes": 65,
+            "bodySha256": "0ae875886f5d423b46791c3881fc7ebc056783bf3ad8da6da3d2378b2103d0e4",
+            "frameCRC16": "123d"
+          }
+        ],
+        "cliLogSha256": {
+          "strict-ascii": "2c5cc5e367db6d87857d7de34fa52def8c52a28ae80755faaf220fbb8233da8d",
+          "strict-binary": "2c5cc5e367db6d87857d7de34fa52def8c52a28ae80755faaf220fbb8233da8d",
+          "partial-ascii": "92ff74da1e9ca492c0013b34c732df002331882e56d14e5a5ec9879e449dfe55",
+          "partial-binary": "92ff74da1e9ca492c0013b34c732df002331882e56d14e5a5ec9879e449dfe55"
+        }
+      },
+      "box": {
+        "version": "AC1014",
+        "dwgSha256": "9775c32394f523dc9b11ff50c08d651c5a6991fd1338dc276b5bbff72350f983",
+        "odaReopenDxfSha256": "816ec6d9c3e01ab7630b712c3a7aff08897f306031ff739c6d7f28e7b61914cf",
+        "libreDwgJsonSha256": "91b54270eb6c8bd20e104221cbfc37fe1267947bf259a9bdf2eb2daf8523b7fc",
+        "libreDwgTraceSha256": "7a8d3ba61819020774272e61c96bcd888fba6115ad57d885b96569cdbd0d7d21",
+        "styleFrame": {
+          "handle": 47,
+          "type": 53,
+          "fileFrameStart": 3689,
+          "bodyBytes": 83,
+          "bodySha256": "24960731b75bc4cfed399728d83dc777d8a00c7d4656249bce1f35dd370de210",
+          "frameCRC16": "abdd"
+        },
+        "entityFrames": [
+          {
+            "handle": 49,
+            "type": 19,
+            "fileFrameStart": 6863,
+            "bodyBytes": 65,
+            "bodySha256": "303c310ce2c07f8d414e60cb9a731d5dcede80db8a0e5f7287cbda035235b0d6",
+            "frameCRC16": "9267"
+          },
+          {
+            "handle": 50,
+            "type": 33,
+            "fileFrameStart": 6932,
+            "bodyBytes": 59,
+            "bodySha256": "56a34da98d665db339835dd20eb788b680c05ecbb46a7fd5e53ff0a95caa9937",
+            "frameCRC16": "4416",
+            "dataEndBit": 425,
+            "shapeno": 132,
+            "style": {
+              "role": 5,
+              "length": 1,
+              "value": 47
+            }
+          },
+          {
+            "handle": 51,
+            "type": 19,
+            "fileFrameStart": 6995,
+            "bodyBytes": 65,
+            "bodySha256": "51121196451757e87d0d6134237fd2b65b24e4fedeb790b89230281c00128184",
+            "frameCRC16": "d203"
+          }
+        ],
+        "cliLogSha256": {
+          "strict-ascii": "05646b10570be162c997937cd7e9fc557df9433200118b59d06ee043f8c53f70",
+          "strict-binary": "05646b10570be162c997937cd7e9fc557df9433200118b59d06ee043f8c53f70",
+          "partial-ascii": "769182309c94973158698a5a321622e876850c25665ac840ce3f161eb922fbd5",
+          "partial-binary": "769182309c94973158698a5a321622e876850c25665ac840ce3f161eb922fbd5"
+        }
+      }
+    },
+    "AC1015": {
+      "baseline": {
+        "version": "AC1015",
+        "dwgSha256": "32b796dd86de1102d6eb189f84962880622e7f32bfe25f8572c61f8f1c6842b5",
+        "odaReopenDxfSha256": "7d111adca7f785eb2bea7e159854bfd1b821d0a0f05ea35adbad6073c23e2f07",
+        "libreDwgJsonSha256": "3727dc6bbac1c0c596081d8adfc542213c3cdd6a6dbb918ac71518f5ae7301ab",
+        "libreDwgTraceSha256": "e1ee6518bf868ac34b35bc15e42a07c114659905e46537b328343030ede3df53",
+        "styleFrame": {
+          "handle": 47,
+          "type": 53,
+          "fileFrameStart": 3682,
+          "bodyBytes": 83,
+          "bodySha256": "bbc51036c5251029848e4773fff859597ada15dfbe9aa11b5bdd756028636be5",
+          "frameCRC16": "2528"
+        },
+        "entityFrames": [
+          {
+            "handle": 49,
+            "type": 19,
+            "fileFrameStart": 6318,
+            "bodyBytes": 65,
+            "bodySha256": "1c9fb99f5ae98ce490dc997aa50746e50baab81f6c324c44d231c4866f17b7c8",
+            "frameCRC16": "9b6c"
+          },
+          {
+            "handle": 50,
+            "type": 19,
+            "fileFrameStart": 6387,
+            "bodyBytes": 65,
+            "bodySha256": "2892f316fdd846eaabbbacd47118dfa27d54e1c59f760f3ce76727c41c2e5921",
+            "frameCRC16": "b1a0"
+          }
+        ],
+        "cliLogSha256": {
+          "strict-ascii": "c9d26e95db1705409adf213366ebb51cd2789d2c5ad3de93e3aee0ef9008098f",
+          "strict-binary": "c9d26e95db1705409adf213366ebb51cd2789d2c5ad3de93e3aee0ef9008098f",
+          "partial-ascii": "fdf4f4d42c66a2ba2a312db3e16be402ed399be2cfc8e76b0098d817806e2a85",
+          "partial-binary": "fdf4f4d42c66a2ba2a312db3e16be402ed399be2cfc8e76b0098d817806e2a85"
+        }
+      },
+      "box": {
+        "version": "AC1015",
+        "dwgSha256": "65c3dc821305b16ef88d24b27c4e286b8689e73c43229df3733881abcc9d9747",
+        "odaReopenDxfSha256": "a7f57450cef7bf55c8d0bdd5df88aafc402ce810a021977c86948241531e2e63",
+        "libreDwgJsonSha256": "ac4549660b568aa19f6ca7936f41755d94dd96a2a2a376189ee7faa9d0ce19d7",
+        "libreDwgTraceSha256": "31c858a92ea7a15fdfc8d91c96c08758f887ea30749dd56e663144c2f8980d3c",
+        "styleFrame": {
+          "handle": 47,
+          "type": 53,
+          "fileFrameStart": 3682,
+          "bodyBytes": 83,
+          "bodySha256": "bbc51036c5251029848e4773fff859597ada15dfbe9aa11b5bdd756028636be5",
+          "frameCRC16": "2528"
+        },
+        "entityFrames": [
+          {
+            "handle": 49,
+            "type": 19,
+            "fileFrameStart": 6318,
+            "bodyBytes": 65,
+            "bodySha256": "1c9fb99f5ae98ce490dc997aa50746e50baab81f6c324c44d231c4866f17b7c8",
+            "frameCRC16": "9b6c"
+          },
+          {
+            "handle": 50,
+            "type": 33,
+            "fileFrameStart": 6387,
+            "bodyBytes": 60,
+            "bodySha256": "c66550fa2c3ab4a4c26522729b409565a079b65e75da704994b1fe6496a2a927",
+            "frameCRC16": "365b",
+            "dataEndBit": 436,
+            "shapeno": 132,
+            "style": {
+              "role": 5,
+              "length": 1,
+              "value": 47
+            }
+          },
+          {
+            "handle": 51,
+            "type": 19,
+            "fileFrameStart": 6451,
+            "bodyBytes": 65,
+            "bodySha256": "e246c38c6fafcb5782f79c3cc314c4645ef41235da76758cc9dddf1e76ab56b9",
+            "frameCRC16": "f16f"
+          }
+        ],
+        "cliLogSha256": {
+          "strict-ascii": "b93835f2b2688789c5d0915cbf95ee194f53ac0b2c0db93c42e251bf97a6937b",
+          "strict-binary": "b93835f2b2688789c5d0915cbf95ee194f53ac0b2c0db93c42e251bf97a6937b",
+          "partial-ascii": "c0d9be12dbe6d581321d0bdad4045e4123f65c67e6600232fb06a4c4e5c4e534",
+          "partial-binary": "c0d9be12dbe6d581321d0bdad4045e4123f65c67e6600232fb06a4c4e5c4e534"
+        }
+      }
+    }
+  },
+  "reproducibility": {
+    "scratch": "/private/tmp/libdxfrw-p6f-oda-shape.MIEzmV",
+    "scratchSha256": {
+      "author.py": "8e16360963498c4025ad56e464c3c9bc74fb427689f2fe2cc4a0dafb7b22063a",
+      "audit.py": "d46abb217f33c10dbb7c5e3e47d07e13ad7c877a06f531ba3aa01668727c3733",
+      "audit.json": "bbbfc2ba6206b5bce0d903af457747bfbfd9125a9a4d632e14286d581b43d579",
+      "capture.cpp": "8aaacfdee9b87c260e98e85c9d046be64817442bf9ef31761a232f273878af8f"
+    },
+    "repoHelperSha256": {
+      "legacy_dwg_dictionary_wire.py": "00a6bcd750534525324fd7f61cd27e80d4548e4fdd790557089f6b7622b48056",
+      "audit_ac1024_sortents_boundary.py": "a5e6a086437856702a0904329967d7a107929dddfaadb449ac7187124460a89c"
+    },
+    "fixturesCommitted": false
+  },
+  "disposition": "A bound BOX supplies a producer-authored legacy SHAPE reference with a later LINE. It produces no entity loss and cannot close P6-F. The same exporter gate is reached by each matching no-SHAPE control. The earlier null-SHAPEFILE control remains unvalidated as producer-valid.",
+  "next": "Start with a native legacy-producer drawing containing only two distinguishable lines. Require whole-source normal open plus exact-digest CLI output before adding one valid unsupported entity between the two. Bind the selected entity and its referenced resources independently, then check strict and explicit-partial ASCII/Binary output and reopen. This branch needs a native producer whose baseline closes the observed LAYOUT or VISUALSTYLE graph gate."
+}

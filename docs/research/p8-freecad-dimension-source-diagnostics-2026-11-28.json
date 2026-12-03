@@ -1,0 +1,25 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-dimension-source-diagnostics-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "62 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-dimension-source-diagnostics-2026-11-28.patch",
+  "patchSha256": "42c86fd05d2aa8deaa78d68a92e20400a02dae388fef5c0b6980f0b65de3dccd",
+  "problem": "After deferred block DIMENSION expansion, loss reports for an unsupported or overflowing transform used the current INSERT handle rather than the source DIMENSION handle.",
+  "change": "Capture the DIMENSION source location when creating its deferred builder and reuse the existing UnsupportedFeatureAt helper for delayed transform-loss reports.",
+  "validation": {
+    "baseline": "In both modes the unsupported-transform control reported BB instead of source AA, and the overflow control reported B1 instead of source A1.",
+    "baselineLogSha256": "2faa7d61a05d82109e262daac10bd359c7f9ecb64c065b6ead3dd7313154b73b",
+    "focused": "Nine selected macOS ARM64 headless tests pass with zero failures or skips. Both controls now report their source DIMENSION handles in both modes; translation, nested-array, annotation-only and direct-dimension controls also pass.",
+    "focusedLogSha256": "2f4fb3d706a122d58a95fad42436a1f39493a5e47c545d8d03cb753a3f0d66fc",
+    "importModuleSha256": "c383081f18f06bf3845c00c7778d3e48ced172fef0d605fa7f53f62a25251cd7",
+    "patchReplay": "All 62 patches replay on the pinned source archive and match all five candidate files; three replay-tool unit tests pass.",
+    "linuxHeadless": "Hosted Linux x86_64 run https://github.com/dxli/libdxfrw/actions/runs/46213855338 passed all 66 selected headless tests with zero failures or skips; pinned-source replay matched. Artifact receipt SHA-256 2c7e69d43179327b7402c5e1916db701e9a40cbfdad136f36855da563d66f6aa. This run covers 62 patches only."
+  },
+  "limits": [
+    "This checks source handles for two selected transform refusals, not all annotation diagnostics.",
+    "The 66-test macOS selection was run on the preceding 61-patch candidate; only the nine affected focused tests were rerun after this change.",
+    "Linux headless passed for the 62-patch candidate; Windows and native GUI remain unqualified for it, and later patches need their own platform checks.",
+    "No generated DWG or DXF fixture was committed."
+  ]
+}

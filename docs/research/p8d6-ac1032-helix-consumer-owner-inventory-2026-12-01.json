@@ -1,0 +1,127 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "slice": "P8-D6.input.s01.ac1032-helix-consumer-owners",
+  "status": "SELECTED_PRODUCER_AND_CONSUMER_OWNER_INVENTORY",
+  "supportClaimEffect": "none",
+  "candidate": "5e9462022710eff40d2eedb3c7e1238897563c8e",
+  "scope": "One ODA-generated AC1032 HELIX in a named block with one INSERT, the exact codec typed/fallback callbacks, and pinned LibreCAD callback/model/save source owners. This is an input/source inventory, not a consumer runtime, save, native or ABI qualification.",
+  "producer": {
+    "seed": "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "generator": "tests/run_dwg_helix_block_control.py make_block_source",
+    "generatedDxfSha256": "e017392236036d4dc5d7b2d6d3e28dd836a0d385478a6b0aa844f230d3416f3e",
+    "converter": "ODA File Converter 27.1.0.0, macOS ARM64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "producedDwgSha256": "b2d1817cc50ceb9be9fc2582df6a9880cceb76a807cd0c5b56b2a0a5da87497d",
+    "libreDwg": "GNU LibreDWG dwgread 0.14",
+    "libreDwgSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "libreDwgJsonSha256": "1de9da72814927d72fb8471ac6c9e7a0cd02d1bf82a9d8e13f6a72c7ccc87f70",
+    "regenerationPolicy": "Locally generated DXF/DWG and JSON remain scratch-only; the tracked seed and generator reproduce semantic controls, not necessarily identical ODA bytes. The following source comparison binds the reported run, not all producer output."
+  },
+  "independentObservation": {
+    "identities": "HELIX 0x22 owner BLOCK_HEADER 0x24 (HELIX_TEST) with its only entity HELIX 0x22; INSERT 0x27 targets that block; modelspace 0x1 contains the INSERT and ordinary SPLINE 0x23.",
+    "helix": "LibreDWG reports degree 3, 13 control points with Z values from 0 to 4, radius 1, turns 1, turn height 4, handedness 1 and constraint 2. The inventory independently compares every decoded control-point Z with the locally authored seed, tolerance 1e-10.",
+    "limits": "LibreDWG decodes this producer output; membership is a semantic source observation, not independent physical-bit, decompression or complete object-graph proof."
+  },
+  "codecControl": {
+    "result": "At candidate 5e9462022, libdxfrw_dwg_helix_block_oda passed both AC1027 and AC1032, including named-block typed and spline-only exactly-once callbacks, both extrusion modes, modelspace wrong-profile, truncated-input and callback-exception same-reader retries. Separate libdxfrw_dxf_spline_helix_dispatch passed. The retained AC1032 produced DWG passed the exact callback executable again.",
+    "successfulVerboseCtestLogSha256": "3bb2b4802506c16378aa605ce43174628275d998931a179fbac943c5b2433780",
+    "failedInitialAttempts": "At previous candidate 0be5857b2, sandboxed ODA CTest aborted at converter startup with macOS PasteBoard/hiservices errors before creating the drawing; offscreen retry failed because the installed ODA package provides only cocoa. The unchanged exact-head 5e9462022 test passed with macOS GUI services available.",
+    "boundary": "Callback sinks are test adapters, not the LibreCAD application; no downstream delivery claim follows."
+  },
+  "pinnedConsumer": {
+    "repository": "LibreCAD/LibreCAD",
+    "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "tree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "filterGitBlob": "7a30419b66fa043bb16f46c3ad1f91c6c8467bca",
+    "priorArchiveVerification": "docs/research/p8d-librecad-pr106-clean-provider-recheck-2026-11-30.json: 6,055 exact archived files compared; docs/research/r61-filter-seam-inventory-2026-12-01.md documents this pinned candidate.",
+    "sourcePath": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-src",
+    "providerConfigurations": "Historical clean bundled codec tree 65953d8616e7b08efb7b90c8f608590b2cf9742f and installed system codec 01af58eb2087d89cdec3d86c2797169d27c2420c are detailed in the prior clean-provider receipt. They are not new consumer runs of this selected ODA input."
+  },
+  "comparison": {
+    "codec": "DWG typed dispatch calls addHelix; default adapter fallback calls addSpline. The C++ callback controls use a typed and a spline-only sink, not RS_FilterDXFRW.",
+    "consumerImportSource": "addHelix calls addSpline. For degree 3 with control points, makeSplineFromDrw transfers x and y into RS_Vector; the z constructor argument defaults to zero. The selected seed has nonzero control-point z values.",
+    "consumerModelAndSaveSource": "RS_SplineData records spline controls/knots/weights and has no HELIX trailer fields; the EntitySpline save route uses writeSpline, with an R12 polyline branch. These are source observations, not a tested consumer save.",
+    "tests": "helix_tests.cpp registers typed codec capture/direct-writer tests; its HelixCapture is not RS_FilterDXFRW. Existing tests do not establish that this ODA input was imported, saved, rendered, or edited by the pinned consumer."
+  },
+  "owners": {
+    "codec": "src/drw_interface.h default addHelix fallback, src/intern/dwgreader.cpp typed dispatch, src/libdxfrw.cpp DXF reader and direct spline/HELIX writers, src/drw_entities.h DRW_Helix/DRW_Spline",
+    "consumer": "librecad/src/lib/filters/rs_filterdxfrw.cpp addHelix/addSpline, makeSplineFromDrw, entity-type save dispatch and writeSpline; librecad/src/lib/engine/document/entities/rs_spline.h RS_SplineData; librecad/src/lib/engine/rs_vector.h constructor defaults",
+    "tests": "tests/dwg_helix_block_callback_tests.cpp and tests/dxf_spline_helix_dispatch_tests.cpp test codec callbacks. Pinned LibreCAD librecad/src/lib/filters/tests/helix_tests.cpp uses HelixCapture and direct dxfRW/dwgRW, not RS_FilterDXFRW for this producer; its hard-coded LibreDWG 2007 fixture test can skip. The source inventory does not execute those consumer tests."
+  },
+  "sourceEvidence": {
+    "inventoryTool": "tools/research/inventory_p8d6_helix_owners.py",
+    "inventoryToolSha256": "3b1700222eaa0d2590fc3321db105d2d54d7263c4670529bc06b9cc2f18d7dce",
+    "reproductionOutputSha256": "69d730dfd847be6292d3aba50a075f34a70119450642cd6e5179abd2ec075455",
+    "codecSourceSha256": {
+      "src/drw_interface.h": "53c301a7f22ad6d94bc334ab4977628aea616f47e9fdf0048547a2ef9e828e15",
+      "src/libdxfrw.cpp": "73f80549eae191630c613e4d41555f589237ac50c30f183b188378b06611dc62",
+      "src/intern/dwgreader.cpp": "8e50f6b4049ee33baf016d0f1c40d93f77177d13dc0956fb588f7de6e6f2052b",
+      "src/drw_entities.h": "5d8b29af8957f5d87e58aa523b72c03a73f51d433f5a4306d5b6227f5767c0d0",
+      "tests/dwg_helix_block_callback_tests.cpp": "4cbc07d4075f7a996f7e673db75fdbe5144974943fe42bf82f2c517093c6a818",
+      "tests/dxf_spline_helix_dispatch_tests.cpp": "748d089854b498870ae319b1c4832dca1a773a48911983672bc3d0b41b5c644c",
+      "tests/run_dwg_helix_block_control.py": "38d5eac228d5257829458653181da5d5c1c1df7858473120e16b0e8c9a428160",
+      "tests/fixtures/dxf/ac1015_helix_freecad_control.dxf": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f"
+    },
+    "consumerSourceSha256": {
+      "librecad/src/lib/filters/rs_filterdxfrw.cpp": "ae598fb0c9d6ac9ed6d0bca3766bf4a2764972e5cbe4f35920509af1f8bf249b",
+      "librecad/src/lib/filters/rs_filterdxfrw.h": "7af86b4df4a940e578159c2e77d458cdd7104d4edcd1d367bf7e09a060ba5894",
+      "librecad/src/lib/engine/document/entities/rs_spline.h": "0fdcea9ba1e849616c813322a3317b5e662e65c5b6f5cec74a684bc9bda15ecf",
+      "librecad/src/lib/engine/rs_vector.h": "1f5020c83738a606c0fcb64a03f5d89fedf58710b40c39a83ef7dc70854bdfc9",
+      "librecad/src/lib/filters/tests/helix_tests.cpp": "6d29ef5ce348bdd95cd81d9bd17c010cc324e04e7541ef942690f11d3a4155c4",
+      "CMakeLists.txt": "d84fa53415e720e2e2190f3594dbe3d7816919c389084e2cbfb5e65ca172d95d"
+    },
+    "selectedSeed": {
+      "degree": 3,
+      "controlCount": 13,
+      "sourceControlZ": [
+        0.0,
+        0.3333333333333333,
+        0.6666666666666667,
+        1.0,
+        1.3333333333333333,
+        1.6666666666666667,
+        2.0,
+        2.3333333333333335,
+        2.6666666666666665,
+        3.0,
+        3.3333333333333335,
+        3.6666666666666665,
+        4.0
+      ],
+      "odaLibreDwgControlZ": [
+        0.0,
+        0.33333333333333,
+        0.66666666666667,
+        1.0,
+        1.33333333333333,
+        1.66666666666667,
+        2.0,
+        2.33333333333333,
+        2.66666666666667,
+        3.0,
+        3.33333333333333,
+        3.66666666666667,
+        4.0
+      ],
+      "libreDwgJsonSha256": "1de9da72814927d72fb8471ac6c9e7a0cd02d1bf82a9d8e13f6a72c7ccc87f70"
+    },
+    "negativeControl": "A copied LibreDWG JSON with the second control Z changed by 1 was rejected by the inventory as a source/witness mismatch; this is a test-only mutation of decoded JSON, not a malformed DWG test."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B /private/tmp/libdxfrw-p8d6-helix-5e-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON -DLIBDXFRW_ENABLE_ODA_HELIX_BLOCK_CONTROL=ON -DLIBDXFRW_HELIX_BLOCK_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_HELIX_BLOCK_DWGREAD=/opt/homebrew/bin/dwgread",
+    "build": "cmake --build /private/tmp/libdxfrw-p8d6-helix-5e-build --target libdxfrw_dwg_helix_block_callback_tests libdxfrw_dxf_spline_helix_dispatch_tests -j 4",
+    "tests": "ctest --test-dir /private/tmp/libdxfrw-p8d6-helix-5e-build -R \"^(libdxfrw_dwg_helix_block_oda|libdxfrw_dxf_spline_helix_dispatch)$\" -V --output-on-failure (ODA requires access to macOS GUI services on this host)",
+    "produceSelectedDxf": "python3 -B -c \"from pathlib import Path; import sys; sys.path.insert(0,'tests'); from run_dwg_helix_block_control import make_block_source; make_block_source(Path('tests/fixtures/dxf/ac1015_helix_freecad_control.dxf'), Path('/private/tmp/p8d6-helix-5e-evidence/in/named.dxf'))\"",
+    "oda": "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter /private/tmp/p8d6-helix-5e-evidence/in /private/tmp/p8d6-helix-5e-evidence/out ACAD2018 DWG 0 1 \"*.dxf\"",
+    "decode": "dwgread -O JSON -o /private/tmp/p8d6-helix-5e-evidence/named.json /private/tmp/p8d6-helix-5e-evidence/out/named.dwg",
+    "recheck": "python3 -B tools/research/inventory_p8d6_helix_owners.py --codec-root . --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --dwgread-json /private/tmp/p8d6-helix-5e-evidence/named.json"
+  },
+  "limits": [
+    "No live LibreCAD import or output, native save/reopen, rendering, edits, exact 3D geometry or binary ABI behavior were tested.",
+    "Named-block typed/fallback callback controls do not qualify all versions, producers, downstream adapters or full source graph.",
+    "The pinned consumer source was examined without applying or crediting the unintegrated R6.2 extraction patch.",
+    "The decoded JSON and producer DWG are transient local artifacts, not shipped fixtures; ODA output can be nondeterministic."
+  ]
+}

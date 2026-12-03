@@ -1,0 +1,39 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-librecad-r12-block-trace-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_CONSUMER_FIX",
+  "supportClaimEffect": "none",
+  "consumerCommit": "a0b296530e1c69ab1ff66a3f529bc87c54bd5e45",
+  "problem": "A generated R12 DXF named block containing SOLID then TRACE reopened through LibreCAD and saved as SOLID then SOLID on both bundled and system codecs. The DXF block writer used the ordinary RS_Solid fallback without invoking the existing TRACE sidecar reconstruction.",
+  "change": "Share the existing typed-conversion implementation at per-entity granularity. For R12 DXF output, reconstruct a recognized named-block TRACE at its original block position and fail on malformed selected metadata. Other entity routes and DWG output retain their prior handling.",
+  "validation": {
+    "system": {
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests 'R12 model SOLID and TRACE survive alongside dimension blocks' --reporter compact",
+      "log": "/private/tmp/r12-solid-probe/block-trace-system2.log",
+      "sha256": "e14ff7b772010271425a1a27de78c42fb8ef1cd826753beb37d3cd60c03db9dd",
+      "result": "29 assertions passed"
+    },
+    "bundled": {
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests 'R12 model SOLID and TRACE survive alongside dimension blocks' --reporter compact",
+      "log": "/private/tmp/r12-solid-probe/block-trace-bundled2.log",
+      "sha256": "3b9dcc767e6999cc15c6e386375d5bd7ab2445e95dfe162a32364f5c5f105996",
+      "result": "29 assertions passed"
+    },
+    "coverage": "Locally authored R12 ASCII input checks named-block SOLID/TRACE source order, a translated TRACE, thickness and application XDATA, ordinary model shapes, source dimension and arrow block, malformed selected sidecar with prior-destination preservation, corrected same-filter retry and fresh reopen.",
+    "peer": {
+      "reader": "ezdxf 1.4.5",
+      "result": "Independently reads a separate no-edit system-provider output as named-block SOLID followed by TRACE with all four original corners, and model SOLID/TRACE plus the existing two INSERTs.",
+      "log": "/private/tmp/r12-solid-probe/block-trace-peer.log",
+      "sha256": "01a1e52a8eb4c881911eea0aadc1b664d085a7cdd7702d9fbb823b976c958bc0",
+      "output": "/private/tmp/r12-solid-probe/resaved.dxf",
+      "outputSha256": "ffb9a24bba8fcd60a340cba1e871ff50559bb821c6d3fff83372e5c9b84d2ebd"
+    },
+    "fixtureFilesAdded": 0
+  },
+  "limitations": [
+    "The change is bounded to recognized TRACE sidecars in ordinary named blocks when writing R12 DXF. Other target versions, malformed unrecognized markers, unnamed generated blocks, rotations, reflection and scaling remain separate work.",
+    "Native rendering and independent producer interoperability remain unqualified; peer inspection is an independent parser readback, not a rendering witness.",
+    "The pre-existing R12 dimension-as-INSERT behavior and pre-R13 DWG source suppression remain unchanged."
+  ]
+}

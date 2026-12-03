@@ -1,0 +1,205 @@
+{
+  "base": "83497b4ef25049e86092fea006bb40a8433df87d",
+  "workDirectory": "/private/tmp/libdxfrw-cxx14-appdata-834.PYu1D4",
+  "patch": {
+    "file": "cxx14-dxf-appdata-handles.patch",
+    "sha256": "00adf2ec3a68d2a6b93d8e7c26596d25756298b1cca7ecdcd95893c6c7761143"
+  },
+  "affectedCode": {
+    "file": "src/libdxfrw.cpp",
+    "method": "dxfRW::writeAppData",
+    "twoConversions": [
+      "Recognized ACAD_REACTORS and ACAD_XDICTIONARY string-handle preflight and resolver planning.",
+      "Generic translated string-handle remapping during emission when the resolver does not preserve the application reference."
+    ],
+    "baselineBlob": "61f9390e38582478550595812d3c80e6e5d931d4",
+    "candidateBlob": "8a6834d11a01c3e391523155cfcf87260e40de49",
+    "sharedPrivateHexBlob": "38f9d4ee608b716b22d653e4904f9aaa6233ccdd",
+    "equivalence": "Both callers require a full hexadecimal token representable as uint32_t. The previous temporary used uint64_t and narrowed after checking range. Both reject empty, malformed, signed, whitespace-padded, 0x-prefixed, partial and overwide tokens. Both accept upper/lower case, representable long leading-zero tokens and parsed zero. The string helper leaves the caller destination untouched on failure. Field-specific zero rejection/remapping, integer and null checks, literal malformed routing, callback timing and structural validation remain the surrounding caller’s responsibility.",
+    "abi": "No header or declaration changes. The 2,943 global defined names in the old and new libdxfrw.cpp objects match."
+  },
+  "commands": {
+    "configure": "cmake -S repo -B build -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF",
+    "build": "cmake --build build --parallel 7 --target libdxfrw_dxf_fixture_tests",
+    "projection": [
+      "python3 project.py",
+      "clang++ -std=c++14 -Wall -Wextra -Werror -pedantic-errors -Irepo/src/intern projection.cpp -o projection-cxx14",
+      "clang++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors -DPROJECTION_COMPARE -Irepo/src/intern projection.cpp -o projection-cxx17",
+      "./projection-cxx14 > projection-cxx14.log",
+      "./projection-cxx17 > projection-cxx17.log",
+      "cmp projection-cxx14.log projection-cxx17.log"
+    ],
+    "normalCaller": [
+      "clang++ -std=c++17 -Wall -Wextra -pedantic-errors -Werror -Irepo/src -Irepo/src/intern -Irepo/dwg2dxf -c caller.cpp -o caller.o",
+      "clang++ caller.o build/CMakeFiles/libdxfrw_root_test_adapter.dir/dwg2dxf/dx_iface.cpp.o baseline/libdxfrw.a -o baseline/caller",
+      "clang++ caller.o build/CMakeFiles/libdxfrw_root_test_adapter.dir/dwg2dxf/dx_iface.cpp.o candidate/libdxfrw.a -o candidate/caller",
+      "baseline/caller baseline/drawings > caller-baseline.log 2> caller-baseline.err",
+      "candidate/caller candidate/drawings > caller-candidate.log 2> caller-candidate.err",
+      "cmp caller-baseline.log caller-candidate.log",
+      "cmp caller-baseline.err caller-candidate.err",
+      "diff -rq baseline/drawings candidate/drawings",
+      "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python wire-check.py baseline > wire-baseline.log",
+      "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python wire-check.py candidate > wire-candidate.log",
+      "cmp wire-baseline.log wire-candidate.log"
+    ],
+    "focused": [
+      "python3 run-focused.py baseline > focused-baseline.log 2>&1",
+      "python3 run-focused.py candidate > focused-candidate.log 2>&1"
+    ]
+  },
+  "projection": {
+    "sourceExtraction": {
+      "file": "project.py",
+      "sha256": "2d96aaf4079815b0b06ec8e465bf4e97cdedae9902240a3c40573289f4e7b7c5"
+    },
+    "extractedFunctions": {
+      "file": "projected.inc",
+      "sha256": "822c85f05f28810520daa20e0fb322c03584715f1794822fa2a4a73236e04593"
+    },
+    "harness": {
+      "file": "projection.cpp",
+      "sha256": "e7bd343d478d6edaf2ba96ab4e6e8b5baa981b14b1f77a086ea325e3fddd4951"
+    },
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "cxx14Log": {
+      "file": "projection-cxx14.log",
+      "sha256": "ce9f58659cc0829d9bfc118d7933f64eba6c8921701b24ed41b95879181844f9"
+    },
+    "cxx17Log": {
+      "file": "projection-cxx17.log",
+      "sha256": "ce9f58659cc0829d9bfc118d7933f64eba6c8921701b24ed41b95879181844f9"
+    },
+    "samples": 985822,
+    "outcome": "The strict C++14 candidate and C++17 comparison produced identical summaries. The C++17 harness compared both expressions on 98,578 byte strings, including every one- and two-byte spelling and deterministic longer cases, plus integer and null/invalid variant states. Exact parser return and destination state and generic remapping outcomes matched. The harness stand-ins represent the necessary variant fields and remap boundary."
+  },
+  "caller": {
+    "harness": {
+      "file": "caller.cpp",
+      "sha256": "09f02da814ab74367ab6b102fddb70726e079111c99da21d2bd5285ae1865f44"
+    },
+    "observer": {
+      "file": "wire-check.py",
+      "sha256": "3cf6ae430220497fcd1e92bbcc77f193e3f16325d24fda46f1b9a59f44675304"
+    },
+    "observerVersion": "ezdxf 1.4.5",
+    "attempts": 460,
+    "successfulOriginal": 404,
+    "refusedAndPreservedDestination": 56,
+    "transactionRetriesPassed": 56,
+    "resolverInvocationsInOriginalAttempts": 24,
+    "physicalReadbacks": 436,
+    "byteComparisonsOnly": 24,
+    "hashedArtifactsCompared": 516,
+    "matrix": "AC1027 ASCII/Binary with/without resolver, 23 token spellings and five group shapes. The independent reader checked exact group spellings, mapping or omission, nesting and following LINE. The 24 readback exclusions were original attempts with record delimiter case inputs. Diagnostics, callback/record results and destination bytes still compared in those cases."
+  },
+  "baseline": {
+    "archive": {
+      "file": "baseline/libdxfrw.a",
+      "sha256": "5e7b3ab74d04872991681af1a7a5ffb9f40a190689fefe91277842c7933ac9ec"
+    },
+    "libdxfrwObject": {
+      "file": "baseline/libdxfrw.cpp.o",
+      "sha256": "8ef2a89516adbfc98f6d15c038b64ea56ae842fc65a69f2e450fc8dd8bb964ab"
+    },
+    "fixtureRunner": {
+      "file": "baseline/libdxfrw_dxf_fixture_tests",
+      "sha256": "6ff6646c029ec8203a112801bb8a93b8f851a1d8a0fa4d8684ac748b9c60726f"
+    },
+    "caller": {
+      "file": "baseline/caller",
+      "sha256": "e0a84fe0b67893f7e4473094cb7c2021cee51f436b1aacfd97bcf80b73603039"
+    },
+    "binarySymbolNames": {
+      "file": "baseline-symbols.txt",
+      "sha256": "321636a31f822a8a94e3b41aca861f775be235a71d9d72cf8125b00e412b2efc"
+    },
+    "outputManifest": {
+      "file": "baseline/drawings.sha256",
+      "sha256": "c7fd193fd516713afd3508e958b51b3747e6c7789f680c89b6a0c39631ed7d83"
+    },
+    "callerOutput": {
+      "file": "caller-baseline.log",
+      "sha256": "15566f3f4157215ec6d9bb1f42c7d2f76e134df80760b2c89853ea583c52c91d"
+    },
+    "callerDiagnostics": {
+      "file": "caller-baseline.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "wireResults": {
+      "file": "wire-baseline.log",
+      "sha256": "c4820164585a594f1db8d2a14eb5e5cacdcee28dd97731ff68828f1330e4232d"
+    },
+    "focusedSummary": {
+      "file": "focused-baseline.log",
+      "sha256": "743374661c1d0dc5c1e72ff878f73efc25697b94581e5301cf015d2220b22033"
+    },
+    "focusedExit": 0,
+    "buildLog": {
+      "file": "baseline-build.log",
+      "sha256": "f33c2eef068da83e65a135519d25275c1ae241c7ceb57ffe2602066e9716bb89"
+    }
+  },
+  "candidate": {
+    "archive": {
+      "file": "candidate/libdxfrw.a",
+      "sha256": "41558c5573d6fe38aed3de2ac9a60db1dbcf5238a05cc13c48abda1101deeea9"
+    },
+    "libdxfrwObject": {
+      "file": "candidate/libdxfrw.cpp.o",
+      "sha256": "5ad1bc3511c48f271b893d451d7901622cca91bcafecd0c8841c13ca2f6539ad"
+    },
+    "fixtureRunner": {
+      "file": "candidate/libdxfrw_dxf_fixture_tests",
+      "sha256": "c443be4c792a6531ccbc533666e9845f2523e2a7d330b92d6552ab30fb7057ab"
+    },
+    "caller": {
+      "file": "candidate/caller",
+      "sha256": "ed6cd1e799cb9c3edf670c28b9041144419f9e54fe23d15cbf8838df39c03f62"
+    },
+    "binarySymbolNames": {
+      "file": "candidate-symbols.txt",
+      "sha256": "321636a31f822a8a94e3b41aca861f775be235a71d9d72cf8125b00e412b2efc"
+    },
+    "outputManifest": {
+      "file": "candidate/drawings.sha256",
+      "sha256": "c7fd193fd516713afd3508e958b51b3747e6c7789f680c89b6a0c39631ed7d83"
+    },
+    "callerOutput": {
+      "file": "caller-candidate.log",
+      "sha256": "15566f3f4157215ec6d9bb1f42c7d2f76e134df80760b2c89853ea583c52c91d"
+    },
+    "callerDiagnostics": {
+      "file": "caller-candidate.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "wireResults": {
+      "file": "wire-candidate.log",
+      "sha256": "c4820164585a594f1db8d2a14eb5e5cacdcee28dd97731ff68828f1330e4232d"
+    },
+    "focusedSummary": {
+      "file": "focused-candidate.log",
+      "sha256": "743374661c1d0dc5c1e72ff878f73efc25697b94581e5301cf015d2220b22033"
+    },
+    "focusedExit": 0,
+    "buildLog": {
+      "file": "candidate-build.log",
+      "sha256": "a43f0495d5a7ae92bc136ea820760ce11f5631c24ff68fa3bcd33c5b8c2183a9"
+    }
+  },
+  "selectors": [
+    "--reference-resolver-appdata 0",
+    "--xdata-writer-validation 0",
+    "--block-record-xdata-roundtrip 0",
+    "--block-xref-path-roundtrip 0",
+    "--xrecord-xdata-channels 0",
+    "--classic-vertex-xdata 0",
+    "--resolved-write-reference-setter-bounds 0",
+    "--dxf-handle-remap-setter-bound 0",
+    "--dxf-source-table-metadata-setter-bounds 0",
+    "--mline-style-authority 0",
+    "--mline-style-body-transactions 0",
+    "--mline-ltype-appid-xdata 0",
+    "--mline-style-xdata 0"
+  ],
+  "limits": "The C++14 projection covers the replaced private expressions only. The installed headers, surrounding writer and complete library still compile under the existing C++17 build. Verification used generated AC1027 ASCII/Binary files and focused repository selectors. There is no new native CAD producer or interoperability qualification."
+}

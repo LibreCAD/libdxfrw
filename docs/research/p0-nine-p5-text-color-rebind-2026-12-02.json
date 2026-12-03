@@ -1,0 +1,112 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_SNAPSHOT_PENDING_CLEAN_COMMIT_ARCHIVE_BINDING",
+  "baseCommit": "cd35c5f26",
+  "candidate": {
+    "sourceSha256": "821f98e004cd1ceb0ee58a83e060e3b5b75ff8fe7678a1dc59f1dbf7eac46f01",
+    "testSha256": "edd67b9d2b2470f2a4577dd466ee70e7baddca1c99a267020d3caccc97894c9a",
+    "productionManifestSha256": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+    "sourceTestManifestSha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1"
+  },
+  "priorNineSliceReceipt": "docs/research/p0-nine-slice-lineweight-rebind-2026-12-02.json",
+  "nineSlices": [
+    "C1.2.remaining-after-ucs-control.s05.ac1024-clayer",
+    "P8-D6.input.s01.ac1032-helix-consumer-owners",
+    "R1.1.s01.ac1027-spline-bl-publication",
+    "R1.1.s02.ac1027-spline-imagedef-bl",
+    "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+    "R2.4.s01.staged-raster-cursor-comparison",
+    "R3.3.s01.ac1032-underlay-planned-image-lifecycle",
+    "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.ac1024-architectural-dependencies",
+    "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.ac1024-layer-material"
+  ],
+  "nineControls": {
+    "ctests": "PASS 23/23 named controls in one batch, including allocation, with no timeout.",
+    "clayer": "Generated one/17 LINE source roles and geometry independently verified by LibreDWG; ASCII/Binary outputs checked with ezdxf.",
+    "helix": "Retained ODA AC1032 callback/retry and source/owner inventory pass; separately named source checker rejects changed-Z and newline source mutants.",
+    "mline": "Retained ODA distinct two-LTYPE callback/retry and independent decoded-frame role/CRC/owner walk pass; libdxfrw decompression.",
+    "architectural": "Strict full-export source mutation and same-adapter corrected retry pass; separate CLI and harness ASCII/Binary outputs match LibreDWG/ezdxf on 22 LINE, 12 INSERT and 14 DIMENSION tuples, with zero audit errors/fixes.",
+    "lifecycle": "Named cursor, UNDERLAY/IMAGE and spline controls pass; earlier independent output remains historical."
+  },
+  "p5Slices": [
+    "P5-D.1.s01.ac1024-inline-generated",
+    "P5-D.1.s01.remaining.generated-object-tags"
+  ],
+  "p5Controls": [
+    "Source inventory and extra-newline refusal; AC1024 vectors CTest; standalone TABLECONTENT Compatible NUL/LF/CR and RequireLossless malformed UTF-8 controls with preserved destination and retry; ezdxf independent ASCII/Binary groups 1/300, owner and absence of linked TABLE. Compatible accepts the selected malformed UTF-8 as recorded by the standalone test."
+  ],
+  "writerControls": [
+    "Direct/adapter legacy LINE and POINT/CIRCLE/ARC color name, three-carrier alpha and lineweight retained controls and independent peers pass; lineweight peer covers 4896 outputs.",
+    "Prior R12 TEXT linetype and R14 LWPOLYLINE controls and independent peers pass.",
+    "New ordinary TEXT guard routine CTest and 96-output independent peer pass. Specialised TEXT subtype baseline/candidate status, diagnostics and bytes match across 204 cases.",
+    "Earlier primitive color-name subtype baseline includes ordinary TEXT, which is intentionally changed in this scope; do not claim that row remains identical."
+  ],
+  "commands": {
+    "configure": "The original exact configure command and historical compiler flags are unavailable; retained configure log /private/tmp/text-color-impl-configure.log and subsequent external-fixture configure log /private/tmp/text-color-rebind-configure.log are recorded. The cache was later changed and is not evidence of historical flags.",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_ac1024_layer_binding_tests libdxfrw_dwg_local_roundtrip libdxfrw_mline_preview_cache_allocation_tests dwg2dxf libdxfrw_image_writer_version_allocation_tests libdxfrw_staged_underlay_link_tests libdxfrw_dwg2dxf_adapter_tests libdxfrw_dxf_staged_image_reference_tests libdxfrw_dwg_helix_block_callback_tests libdxfrw_dwg_tilted_mline_callback_tests libdxfrw_dwg_object_vectors_tests libdxfrw_dxf_spline_helix_dispatch_tests -j 4",
+    "named": "ctest --test-dir BUILD -j 2 -R '^(libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_mline_style_preview|libdxfrw_dwg_mline_style_handle_wire|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_ac1024_clayer_source_binding|dwg2dxf_ac1024_clayer_destination|dwg2dxf_raster_observer_profiles|dwg2dxf_raster_observer_profile_faults|dwg2dxf_raster_xrecord_scope_framing|dwg2dxf_native_xrecord_application_scope|dwg2dxf_native_xrecord_scope_faults|libdxfrw_dxf_staged_image_reference|libdxfrw_staged_underlay_links|dwg2dxf_underlay_definition_graph|libdxfrw_image_writer_version_allocation|libdxfrw_dwg_proxy_object_bitlong_selectors|dwg_spline_bitlong_boundary|libdxfrw_dictionary_item_wire_role|libdxfrw_dxf_spline_helix_dispatch)$' --output-on-failure",
+    "retained": "BUILD/tests/libdxfrw_dwg_helix_block_callback_tests HELIX_DWG; BUILD/tests/libdxfrw_dwg_tilted_mline_callback_tests TWO_LTYPE_DWG AC1032 distinct --objects OBJECTS.bin; invoke retained LibreDWG verifier per prior R2.1 receipt.",
+    "architectural": "BUILD/tests/libdxfrw_dwg2dxf_adapter_tests --ac1024-architectural-full-export-controls ARCHITECTURAL.dwg MECHANICAL.dwg NEW_DIR; BUILD/dwg2dxf/dwg2dxf ARCHITECTURAL.dwg -y [-b] -v2010 NEW_OUTPUT.dxf; python -B tools/research/pr106_architectural_peer_compare.py LIBREDWG.json ASCII.dxf BINARY.dxf",
+    "clayer": "BUILD/tests/libdxfrw_dwg_ac1024_layer_binding_tests --keep NEW_DIR 3; use the independent verifierSource in docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json with LibreDWG JSON.",
+    "checker": "python3 tools/research/inventory_p8d6_helix_lineweight_rebind.py --codec-root . --consumer-root CONSUMER --dwgread-json /private/tmp/table-appdata-helix-independent.json; require rejection of changed-Z and extra-newline source mutants."
+  },
+  "additionalCommands": [
+    "python3 -B /private/tmp/text-color-rebind-scripts/helix.py --codec-root CANDIDATE --consumer-root LIBRECAD_ARCHIVE --dwgread-json /private/tmp/table-appdata-helix-independent.json",
+    "python3 -B /private/tmp/text-color-rebind-scripts/p5d.py --root CANDIDATE",
+    "ctest --test-dir BUILD -R ^libdxfrw_ac1024_table_content_spec_vectors$ --output-on-failure",
+    "tools/research/run_tablecontent_standalone_tags.sh BUILD SCRATCH EZDXF_PYTHON",
+    "see focused probe source and verifier for exact direct/adapter and peer matrix"
+  ],
+  "evidenceSha256": {
+    "/private/tmp/text-color-nine-ctest.log": "85205435a3bde8fbd7c9d4701e9a094ad0cd13e096a2f2468d47e4b9c8fc9444",
+    "/private/tmp/text-color-clayer.log": "3b44a60b492a6f4ed6b8d448fb7b18e047b357b797261b7f7edea5b9799aae92",
+    "/private/tmp/text-color-clayer-peer.log": "ac4f03bd473bc060f5c14cf5374e9a4b9aa8aa7f9a8292d0b0307b6b7c3fbea5",
+    "/private/tmp/text-color-helix-control.log": "5095068999cb7efdd24cfe2b997d0b7473ea1c49ed9524d2de11deb5e3f81395",
+    "/private/tmp/text-color-helix-inventory.json": "600e4746a7afd27eb000fe46f5ee67a74e01f25abd7fc99e4c43815f9ae4b8ce",
+    "/private/tmp/text-color-helix-source-mutant.log": "db2258ddb85c32cf13791dd046063289eebd024e341467357e0fcf25003e60cb",
+    "/private/tmp/text-color-helix-z-mutant.log": "fd77cbd36f29867cfceeb243931a7d0b7c1559047f6fbf58f566ae0fc3c5b561",
+    "/private/tmp/text-color-mline-control.log": "36168c24f83e498d093e9b3a6a962e3e47967d3fcbb100727a8e2cf60b33ebd9",
+    "/private/tmp/text-color-architectural-controls.log": "65645fd12207ea1fa8972ba28d4d33721cbe45269e43d99d5a0e2b1fc8d9e546",
+    "/private/tmp/text-color-architectural-peer.log": "ccaeb81d76ff7788815e1761fba9d4c6413ade0298839a782b2dec23007b4881",
+    "/private/tmp/text-color-architectural-harness-peer.log": "df12ad7d8904093806f797feedd3163df392bed31809d557174a4ff07d2cbd95",
+    "/private/tmp/text-color-p5-vectors.log": "7d36bf596fd244c281bdb0773d228ba9822d4e6a4ae52d7e736b11ddc24f9874",
+    "/private/tmp/text-color-p5d-inventory.json": "973bafc5acd53872170d842dacd8a9cb7222c48c467f28f789a952c76ffd0d01",
+    "/private/tmp/text-color-p5d-mutant.log": "5de672b30777e0d113ac0b90656b73e74609990fabb9735d0825289233fb1b99",
+    "/private/tmp/text-color-tablecontent.log": "5efb0706a3f9ac7a2a2f34d3a028c7533fce403ba1af0afe51e3d550a38bf820",
+    "/private/tmp/text-color-impl-ctest.log": "533c0d7fc48bcbcabc6f06fa2aa51e6db3c8d39f0d1b1eee066eb2fb61006ec0",
+    "/private/tmp/text-color-impl-focused.log": "a3b8224a0122e877bdcf31f14acb6961f98b06ab86d9def872f750000e0c4df8",
+    "/private/tmp/text-color-impl-peer.json": "c86d0b22d0c845302234cd1b3d1fec66fc5b36a4bdac1557370ccf39c476e776",
+    "/private/tmp/text-color-subtype-baseline.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-color-subtype-candidate.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-rebind-pre2004_line_color_name_refusal_probe.log": "f1e7d583cebfe6efea29db10c52d8a0b5621637096205b93a327761ee46925d0",
+    "/private/tmp/text-rebind-pre2004_line_color_name_refusal_probe-peer.log": "4af3a6f826d0772f6322eb6163cbb4902fd0b53adc12a82e2278c222271fca9b",
+    "/private/tmp/text-rebind-pre2004_primitive_color_name_refusal_probe.log": "5d01fbd3ea73489863f4daee49c541735d2ea6273466a43775cac78af0882d11",
+    "/private/tmp/text-rebind-pre2004_primitive_color_name_refusal_probe-peer.log": "7f05f2c10362899c2465c1afcfec3cb8c5fd1341cccbe3672ac9ae2d4e55c8ab",
+    "/private/tmp/text-rebind-pre2004_primitive_alpha_refusal_probe.log": "e9f2f1f6dcbab2b14b7ad026e3c581234a02b12b4b5158cb3ef0deeb2d62141c",
+    "/private/tmp/text-rebind-pre2004_primitive_alpha_refusal_probe-peer.log": "06ce971abcf485584f1fec5b2d28f09e643c5bce58a8ea79e4f98066437f2af9",
+    "/private/tmp/text-rebind-legacy_primitive_lineweight_refusal_probe.log": "90b390fa71eac858b246e2b9b60de2be52fd684b3ce5dcdb93fd328601815b45",
+    "/private/tmp/text-rebind-legacy_primitive_lineweight_refusal_probe-peer.log": "e092437dfa938903ecafe10b3a3179182cd3bdf752bc34cc00840e4d6cff3644",
+    "/private/tmp/text-rebind-r12-text.log": "4fafd4e1ed689a90b20bdd04ea7782b2bf97e6d4e457adce3f3042e6f2757aa8",
+    "/private/tmp/text-rebind-r12-text-peer.log": "a763d3b08817d248f006180916379d627e59f55e64f4a14cca49ca242d8ca5e8",
+    "/private/tmp/text-rebind-r14-polyline.log": "3a57f7231153833c6685483aa330d2f132ba30b5290a4f06d40826b7acc0c28f",
+    "/private/tmp/text-rebind-r14-polyline-peer.log": "3e808d94ef9302707fd5a5e42e434b2e50d25ca6377f90b55ff001a2c43530bd",
+    "/private/tmp/text-color-rebind-scripts/helix.py": "126deddb9d0e6f586b1c4b4931bc454cbbbbee805437cca1313198d8154e6a72",
+    "/private/tmp/text-color-rebind-scripts/p5d.py": "dbaacddb4cb1bbba8bf74db2d314f0fd8da8d8d9c52fe474809b9895c271686a",
+    "/private/tmp/text-color-clayer-verifier.py": "b441b390291c3bff76c2be5b10f731f0356122c9cf5d7f06425fe2a1000c725b",
+    "/private/tmp/text-color-270-manifest.txt": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+    "/private/tmp/text-color-791-manifest.txt": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+    "/private/tmp/text-color-impl-build/dwg2dxf/dwg2dxf": "b66a708b579095502b591095210a34a8c7413159e9aac365f08075898356545f",
+    "/private/tmp/text-color-impl-build/libdxfrw.3.0.0.dylib": "2f2b530eb820749a3850e300901b6d8fcf00af96dc0574581da59f49e20f1c6d",
+    "/private/tmp/libdxfrw-text-color-implementation/tools/research/verify_pre2004_text_color_name_refusal.py": "386a55bc265148e52ba9de89b67c1fe5bde15eca6d0834f8133410f5636edcab",
+    "/private/tmp/libdxfrw-text-color-implementation/tools/research/pre2004_text_color_name_subtype_probe.cpp": "9eb6f781a0a4058c9e7a0c91b0a9437e9e61b0b7ac2b7908af446bf11d713259",
+    "/private/tmp/text-color-impl-configure.log": "994b10295e6c8a8decdc41694be8a267ca3d5b43c2a95713095147566dfa0ffa",
+    "/private/tmp/text-color-rebind-configure.log": "a53cdafcbc120823081a6dbc05a79313deb4f52708f6fb9be175624c3d3f14cd"
+  },
+  "buildProvenanceLimit": "Bound runtime executable and library hashes and exact candidate source/test manifests. The shared build cache was later changed; do not infer historical compiler flags from its current cache. No Werror result is asserted by this receipt.",
+  "limits": [
+    "Only selected controls above; historical production/input/physical role and native/rendering limitations remain.",
+    "Strict output graph, general DWG support, ABI and linked TABLECONTENT parent gates remain open.",
+    "Before reuse, compare every manifest entry and tool hash against a clean final commit archive; snapshot itself is not a commit."
+  ]
+}

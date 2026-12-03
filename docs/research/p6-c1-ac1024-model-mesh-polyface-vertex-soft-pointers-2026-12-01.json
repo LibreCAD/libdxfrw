@@ -1,0 +1,71 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 AC1024 model MESH/PFACE ordered vertex roles after direct membership closure",
+  "baseCommit": "93be646929b732e7f906425fa896f9e64686d492",
+  "prerequisites": [
+    "AC1024 synthesized typed-null LAYER",
+    "AC1024 model MESH/PFACE direct BLOCK_RECORD membership"
+  ],
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "\u00a72.13 role 4 soft pointer and role 3 hard ownership",
+      "\u00a7\u00a720.4.33\u201334 modern ordered VERTEX soft pointers and role-3 SEQEND"
+    ],
+    "producerDiscrepancy": "Previously recorded actual ODA AC1024 source frames use role 3 on vertices too. The specification remains authoritative for choosing the writer role."
+  },
+  "factorial": {
+    "wire": {
+      "file": "role-factorial-raw.json",
+      "sha256": "6cc391dba7cd3406461b4e5b440c66d4610d4c104b9e07bbf53e6287aec1f766"
+    },
+    "native": {
+      "file": "role-factorial-native.json",
+      "sha256": "9c68bfba139c2ab80a85219b1afc8240fb591dd91dae9850322e99ec9c143a2c"
+    },
+    "method": "For each of four plot-style/material graph configurations compare role 3 (producer), role 4 (specification) and role 5 (earlier libdxfrw). Replace only the eight four-bit vertex-role values, resealing the two parent object CRC16 fields and containing page checksums. Keep the role-3 terminators, role-4 child backlinks, direct BLOCK_RECORD member list and both adjacent LINEs constant.",
+    "independentEvidence": "GNU LibreDWG 0.14 decodes each raw mutation to exactly its recorded vertex role and unchanged graph after normalization. Installed ODA 27.1.0.0 produces complete same-version AC1024 DXF with no .err for all 12 variants. ezdxf 1.4.5 verifies identical ordered geometry and vertex fields and zero audit findings."
+  },
+  "writer": {
+    "patch": {
+      "file": "ac1024-model-mesh-polyface-vertex-soft-pointers.patch",
+      "sha256": "caa484a0eba7b08473158c70b81bafdbea9412d9f61b5addb10826f9a070fdda"
+    },
+    "change": "Pass the established AC1024 scoped model-space compound condition through the facade into the internal writer. Emit role-4 ordered vertices for that built-in populated MESH/PFACE profile only. Preserve the dedicated role-3 SEQEND and the usual direct and out-of-scope encoding paths.",
+    "physicalAndNativeProof": {
+      "file": "role-writer-native-matrix.json",
+      "sha256": "0448af752c30ee29e492bef507d5229d5663b2f649fe6454c9c59dba77a03113"
+    },
+    "result": "All four exact role-4 writer DWGs are byte-identical to the independently validated controls. Each exact emitted DWG reopens to warning-file-free same-version DXF, and matches the corresponding controlled geometry after ezdxf readback. Four LINE-only outputs remain byte-identical to membership-only output.",
+    "historicalReadback": {
+      "file": "role-candidate-read.log",
+      "sha256": "ac8f13e94a27629afcf842fecefd174c5bd8eac667fb71536647b48cb15f7768"
+    },
+    "historicalResult": "The current reader succeeds with complete frame coverage, both four-child compounds and the following LINE on all 16 inputs, including the role-3/role-5 cases and the four exact role-4 writer outputs."
+  },
+  "regressions": {
+    "focusedCommand": "ctest --test-dir build -j2 --output-on-failure -R '^libdxfrw_dwg_polyline_(1018_1024_membership|owned_handle_roles)$'",
+    "focusedPassed": 2,
+    "focusedLog": {
+      "file": "role-writer-ctest.log",
+      "sha256": "809d376f172ef9541e5556fae158677d36d78f182bf5b51b92624cb25b948528"
+    },
+    "cohortCommand": "ctest --test-dir build -j5 --output-on-failure -R 'polyline'",
+    "cohortPassed": 25,
+    "cohortLog": {
+      "file": "role-cohort-ctest.log",
+      "sha256": "d22a05395394a678d18f7b77965aaad681c46370eadc57df72f3f0cfe08f88c3"
+    },
+    "membershipOnlyRejection": {
+      "file": "membership-only-role-reject.log",
+      "sha256": "07988c5353f836d347a0d06124d8d7255c12fb076904edbf7138b252ee639fab"
+    },
+    "scope": "Implicit/explicit model parent paths check each recorded member, SEQEND and child backlink, injected refusal, rollback and corrected retry. Direct standalone encoder vectors preserve their previous roles across all six tested revisions."
+  },
+  "limits": [
+    "Only the proven AC1024 model-space writer profile selects the specified modern role.",
+    "The native result covers the scoped authored mesh/polyface values. Other revisions, owner scopes, read/write formats and broad native application coverage remain separate."
+  ]
+}

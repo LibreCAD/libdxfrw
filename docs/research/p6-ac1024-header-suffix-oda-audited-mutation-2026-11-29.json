@@ -1,0 +1,65 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-ac1024-header-suffix-oda-audited-mutation-2026-11-29",
+  "date": "2026-11-29",
+  "status": "ODA_AUDITED_CONVERSION_EQUAL_FOR_ONE_SOURCE_SUFFIX_ROLE_UNCLASSIFIED",
+  "supportClaimEffect": "none",
+  "source": {
+    "origin": "Locally generated DXF with 3DFACE, TEXT, P6E_SAMPLE layer and nondefault INSBASE, independently converted to AC1024 by ODA 27.10; see prior receipt.",
+    "path": "/private/tmp/p6e-tablestyle-oda-peer/in/section-headers.dwg",
+    "sha256": "3e2732452a4b669c5b3dce4d145e5249a73548400d80ded8bd8d0a1e98632ff2",
+    "priorReceipt": "docs/research/p6-ac1024-header-stream-suffix-authority-2026-11-24.json",
+    "fixturesCommitted": false
+  },
+  "physicalDecode": {
+    "decoder": "realDragonium/dwg-verifier commit 5a7dc5c6790cd8fece1494c710585019a253dbba, hash-pinned modules as in prior receipt",
+    "url": "https://github.com/realDragonium/dwg-verifier/tree/5a7dc5c6790cd8fece1494c710585019a253dbba",
+    "method": "Unmask the data page header at file offset 16480, decompress its 1590 payload bytes with r2004.decompress using section-map max page size 29696, and take the first 1626 bytes per declared logical section length.",
+    "pageBytes": 29696,
+    "logicalBytes": 1626,
+    "logicalSha256": "07942fac3769fa24fc9e3c4c391fd76d46587c854f7c0c42cf3c754849d45004",
+    "endSentinelEnd": 887,
+    "unknownSpan": [
+      887,
+      1626
+    ],
+    "unknownSha256": "3f841c402344cc07c25ede3d7284824b68ad3e463316adad4b456d80beb9ecdd",
+    "outsideLogicalZeroBytes": 28070,
+    "observation": "The unknown suffix lies inside the declared logical section, before the all-zero decompressed page tail. Its first 12 bytes were not found in the first 100000 bytes of the independent spec 4.1 seed-1 LCG padding sequence; that negative match does not identify its meaning."
+  },
+  "mutation": {
+    "tool": "tools/research/mutate_ac1024_header_suffix_traced.py",
+    "toolSha256": "03a083f3760ffedd9c65a229506908deaca72eed672f888fa0489a39dace0d4f",
+    "method": "The tool traces compressed literal provenance and changes the entire bounded suffix, with 735 literal roots for 739 bytes, then reseals the page checksums and independently validates container structure.",
+    "sourceSha256": "3e2732452a4b669c5b3dce4d145e5249a73548400d80ded8bd8d0a1e98632ff2",
+    "zeroDwGSha256": "03b0c02a138937153e6986a1f5b3666b9279bbb44e74ce4767704d4c2d148b72",
+    "xorA5DwGSha256": "f980f79b14c661460279b7f2bf27685bd0822a3fe3f20b8678f5e5696ca34749",
+    "mutationCommand": "python3 tools/research/mutate_ac1024_header_suffix_traced.py <input.dwg> <decoded-header.bin> <mutant.dwg> --verifier /private/tmp/dwg-verifier-pinned-5a7dc5c6 --source-sha256 3e2732452a4b669c5b3dce4d145e5249a73548400d80ded8bd8d0a1e98632ff2 --variant {zero,xor}"
+  },
+  "converter": {
+    "name": "ODA File Converter 27.10.0.0 Linux AMD64",
+    "binaryPath": "/private/tmp/ac1012-linux-oda-20261125/runtime/usr/bin/ODAFileConverter_27.10.0.0/ODAFileConverter",
+    "binarySha256": "bda7c79a901be17d4e0a76ea6e9dfddb24b83601e98cf41d66c158a9c428ca24",
+    "runtime": "Docker image libdxfrw-p6h-oda-linux-runtime:20261118 (c8bf2d80c87c), Linux AMD64 emulated on macOS ARM64; Xvfb; no network; binary mount read-only",
+    "command": "xvfb-run -a /oda/usr/bin/ODAFileConverter_27.10.0.0/ODAFileConverter <variant/in> <variant/out> ACAD2010 DXF 0 1 \"*.dwg\"",
+    "auditFlag": 1,
+    "result": "Three converter invocations exited successfully; each produced one DXF and no .err file. Scratch inputs and outputs are under /private/tmp/p6e-native-suffix-20261129/{original,zero,xor}; no drawing fixture is committed."
+  },
+  "comparison": {
+    "originalDxfSha256": "b28df7e2e642a6539817b57c26c25a26c7e1cee16ae3c25f066ce8e7d7a688a4",
+    "zeroDxfSha256": "95966efdcafb93a1218fd57ebda8d246cb26cd3fd634932ae8e4c867ae2cec7e",
+    "xorDxfSha256": "236514cdbc4c9bf7fd53caa64bb31e690599dfe13f79d99d845af8a1c843b967",
+    "rawDiff": "The only output differences were the values of HEADER $TDUPDATE and $TDUUPDATE, both timestamps varying with conversion time.",
+    "normalization": "Split the ASCII DXF into group-code/value pairs, strip whitespace from the group-code line, and replace only the 40 values following the unique HEADER names $TDUPDATE and $TDUUPDATE with <volatile>. Require both names exactly once; retain all other values and ordering.",
+    "normalizedSha256AllThree": "d168119f6e6125871e3697489f5fbb509be3ed915ca5116d644f61dd45eb534e",
+    "lineCountEach": 17932,
+    "independentDxfReader": "ezdxf 1.4.5 readfile + audit",
+    "independentAudit": "All three outputs have 0 audit errors, 0 fixes and identical modelspace census: one 3DFACE and one TEXT."
+  },
+  "limits": [
+    "The converter is from the same ODA implementation family that produced the source; it is independent of libdxfrw but not an independent producer. Its DXF output does not expose all native DWG semantics.",
+    "One simple generated source and two suffix mutations cannot establish that every byte is semantically irrelevant in other drawings, versions, consumers or operations.",
+    "The suffix remains unclassified, distinct from the zero page tail. Keep strict and explicit-partial refusal and do not promote support claims."
+  ],
+  "next": "Obtain versioned primary authority or an independent native AutoCAD/ObjectARX open/edit/save/reopen discriminator for the original and checksum-valid mutated copies, including semantic state not exposed by DXF; retain fail-closed behavior meanwhile."
+}

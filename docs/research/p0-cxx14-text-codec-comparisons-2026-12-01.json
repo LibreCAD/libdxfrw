@@ -1,0 +1,65 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-text-codec-comparisons-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "d39c6d88a3083c5436fa6b3a77649ffa1ef26108",
+  "candidateCommit": "a43858f54c53b27e532bbb8347488e78cb995f0f",
+  "scope": "C0.2 eliminate 30 temporary string_view constructions for comparisons of already NUL-terminated code-page names, and make two private code-page/UTF8 helper parameters generic borrowed references. Existing null guards, public/internal codec interfaces and mapping policies remain unchanged.",
+  "supportClaimEffect": "none",
+  "progressEffect": "Partial C0.2: codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%); no completed-unit delta.",
+  "source": {
+    "patchSha256": "421d24eeba7f73061f98dd1763197ae12a2a170cae583074d6685ca8676941fe",
+    "candidateFileSha256": "ccfddccc7da16ce9bc8b87b3006f9733d0e05d5255a8bbee45c5fba59624cf65",
+    "sourceReview": "Committed-tree triage classifies this shared source as changed_stale_adaptation on both base and candidate. It is not a reviewed standalone extra; no source-parity closure or standalone-review rebind is asserted."
+  },
+  "contracts": {
+    "comparison": "strcmp compares the same NUL-terminated pointer values as the former string_view(const char*) expressions; existing non-null checks precede every call. Exact comparison remains case-sensitive; the separately generic classification helper retains ASCII-only case folding.",
+    "borrow": "Generic helper references are used synchronously with no added copy or allocation; UTF8 scalar consumption, invalid-byte handling and null consumed-pointer behavior are unchanged.",
+    "limits": "This private change does not establish full-library C++14, installed-header compatibility or release ABI."
+  },
+  "verification": {
+    "helperDifferential": {
+      "sourceSha256": "ffa379fcaddcfe86bc70376f16d54571c793af14c4e86e246fc674eb241f1a95",
+      "generatorSha256": "9070f83875b8e2d2268fd4c587f11aa4a664980763bebc3f8b922dab975ddbf7",
+      "method": "Extract exact original and candidate helper bodies and compare owned and borrowed inputs, UTF8 scalar results/consumed count including null output, ASCII-folded keys, and old string_view/C-string versus strcmp literal equality. Exercise empty input, all one- and two-byte inputs, five directed names and 200000 deterministic mixed-byte strings.",
+      "command": "c++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors -fsanitize=address,undefined -fno-omit-frame-pointer /private/tmp/libdxfrw-stage17-differential.cpp -o /private/tmp/libdxfrw-stage17-differential && ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-stage17-differential",
+      "result": "265798 inputs matched; instrumented run passed."
+    },
+    "cxx14Snippet": {
+      "sourceSha256": "1efb9d5870145d4884a6f38ca02940187ad7956a46189d3d7ee52f9ed7850f2a",
+      "command": "c++ -std=c++14 -Wall -Wextra -Werror -pedantic-errors -fsanitize=address,undefined -fno-omit-frame-pointer /private/tmp/libdxfrw-stage17-cxx14.cpp -o /private/tmp/libdxfrw-stage17-cxx14-asan && ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-stage17-cxx14-asan",
+      "result": "Extracted candidate helpers compile and pass with C++14, including a four-byte scalar and case-folded page name. This is not a full-library C++14 build."
+    },
+    "productionDifferential": {
+      "controlSha256": "f13bfe52ab37edededeb15da9a38ad6728a10116dcce4d58076416188cd7f1b7",
+      "method": "Compile the same control against independently built exact-base and candidate libraries. Compare 31 declarations including canonical, alias, unknown and embedded-NUL names; both resolution policies; 22 available exact converters over each of 256 single-byte values plus selected Unicode encodes; and DXF selection, decoded bytes and issue observations over both policies, both legacy-recovery choices and five input shapes.",
+      "baseCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage17-codec.cpp /private/tmp/libdxfrw-stage17-base-build/libdxfrw.a -o /private/tmp/libdxfrw-stage17-codec-base && /private/tmp/libdxfrw-stage17-codec-base > /private/tmp/libdxfrw-stage17-codec-base.out",
+      "candidateCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage17-codec.cpp /private/tmp/libdxfrw-stage17-build/libdxfrw.a -o /private/tmp/libdxfrw-stage17-codec && /private/tmp/libdxfrw-stage17-codec > /private/tmp/libdxfrw-stage17-codec-candidate.out",
+      "comparison": "cmp /private/tmp/libdxfrw-stage17-codec-base.out /private/tmp/libdxfrw-stage17-codec-candidate.out",
+      "traceSha256": "018ea3165a6820797c7d23ce76573d8372e00817bab0486262c0193eb57f3c49",
+      "result": "788 output lines match exactly; candidate library and control compiled with address/undefined sanitizers emitted the same trace."
+    },
+    "ctest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-stage17-build -R '^(libdxfrw_(gbk_codepage|declared_utf8_policy|xrecord_writer_codepage|text_decode_issue_accumulation|xrecord_per_value_codepage|mac_roman_codepage|iso8859_[0-9]+_codepage))$' --output-on-failure",
+      "result": "18/18 passed, including GBK, UTF8, Mac Roman, the registered ISO8859 variants, XRECORD and issue accumulation.",
+      "logSha256": "68018a7456807c12bed0b70f0c1134d2fe7b81087eb46a0e4a2ef484cc6ae225"
+    },
+    "instrumentation": {
+      "flags": "-fsanitize=address,undefined -fno-omit-frame-pointer on candidate library and production codec control",
+      "command": "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-stage17-codec-asan > /private/tmp/libdxfrw-stage17-codec-asan.out && cmp /private/tmp/libdxfrw-stage17-codec-base.out /private/tmp/libdxfrw-stage17-codec-asan.out",
+      "result": "Passed; LeakSanitizer is unavailable on this macOS host, so no leak-detection claim."
+    },
+    "inventories": {
+      "commands": [
+        "python3 tools/generate_build_inventory.py --check",
+        "python3 tools/run_native_qualification.py check-inventory --build-dir /private/tmp/libdxfrw-stage17-build",
+        "python3 tools/check_qualification_workflow.py"
+      ],
+      "result": "PASS: 1563 release files, 1432 CTests, workflow contract. No registered tests or release paths changed; integrated implementation digest must be refreshed separately."
+    }
+  },
+  "limits": [
+    "Generated comparisons prove behavior consistency for the selected inputs, not exhaustive mappings or independent native interoperability.",
+    "The codec interfaces, whole library, installed headers and release ABI remain outside this C++14 evidence."
+  ]
+}

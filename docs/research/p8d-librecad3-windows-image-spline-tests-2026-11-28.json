@@ -1,0 +1,29 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad3-windows-image-spline-tests-2026-11-28",
+  "supportClaimEffect": "none",
+  "image": {
+    "pullRequest": "https://github.com/LibreCAD/LibreCAD_3/pull/461",
+    "oldHead": "cbc7f12e745d5c6e4993041056c41488ca233a1e",
+    "failingJob": "https://github.com/LibreCAD/LibreCAD_3/actions/runs/46091979094/job/140814745596",
+    "newHead": "487d6a5d",
+    "finding": "Three image round-trip tests fail on Windows: two try to remove files while their input streams remain open; binary-mode reads also compare CRLF output to LF-only strings, causing the source-key and XDATA checks to fail. Mode 16 has additional reads that would remain open during subsequent output replacement.",
+    "change": "Close streams before deletion or replacement and use text-mode reads where assertions parse ASCII line endings. Preserve existing identity, graph, loss and retry assertions.",
+    "localValidation": "All three affected tests pass on macOS ARM64 using the rebuilt current consumer test target.",
+    "windowsValidation": "Hosted BuildWindows job https://github.com/LibreCAD/LibreCAD_3/actions/runs/46211255552/job/141185255046 passed at head 487d6a5d. Its log explicitly records all three affected image tests as passing. Log SHA-256 c91c5e3361fcae26768e74aed2bab42f2e4571802523e4cfcfaf35993079af6b. BuildWindowsPersistence also passed."
+  },
+  "spline": {
+    "pullRequest": "https://github.com/LibreCAD/LibreCAD_3/pull/462",
+    "oldHead": "5f4f265141eb2c1bc767ab267e62264978cf133b",
+    "failingJob": "https://github.com/LibreCAD/LibreCAD_3/actions/runs/46007387505/job/140533895640",
+    "newHead": "fd24aac0",
+    "finding": "The rational SPLINE test keeps its input stream open when rewriting and deleting the file; the failed-output retry test keeps its destination input stream open while the writer tries to replace it.",
+    "change": "Close those streams before the rewrite and retry; preserve the original weight, failure, destination and readback assertions.",
+    "localValidation": "Both affected tests pass on macOS ARM64 using the rebuilt consumer test target.",
+    "windowsValidation": "Hosted BuildWindows job https://github.com/LibreCAD/LibreCAD_3/actions/runs/46211222017/job/141185147833 passed at head fd24aac0. Its log explicitly records RationalSplineKeepsWeightsOnSave and InvalidSplineWeightsPreserveDestinationAndAllowRetry as passing. Log SHA-256 3254e8d237262d11c694fb6bb5351e628afe66f7eef6271d614bc19252ba5d50. BuildWindowsPersistence also passed."
+  },
+  "limits": [
+    "These are targeted test-harness changes, not production format changes. Both PR 461 and 462 Windows builds passed. Wider Windows qualification is separate.",
+    "PRs 461 and 462 still depend on PR 460 as documented by the plan."
+  ]
+}

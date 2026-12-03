@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "700d0939aafc265ac35f65b24ae10363355d018f",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+  "scope": "Rebind the previously reviewed staged TABLES symbol helper after combining selected LAYER identity and reference inspection. The pinned bundled comparison is documented in the earlier review.",
+  "relatedEvidence": [
+    "docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json",
+    "docs/research/p0-c3-staged-layer-bindings-2026-12-01.json",
+    "docs/research/p0-c3-layer-common-self-handle-review-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_symbol_output.h",
+      "candidateBlob": "1c89a46324622d2f6c8e246dbdf521dacec2bb4f",
+      "candidateMode": "100644",
+      "candidateSha256": "0311bf0cec3d7616a57e3e019c580586a6f7af3bba9eb84a8e0d994522e51321",
+      "lockedTargetBlob": null,
+      "classification": "staged TABLES physical witness for selected symbol identities and LAYER references",
+      "facts": [
+        "One bounded cursor can now join each selected LAYER name and emitted handle with its common owner and optional material/plot fields. It distinguishes reactor application groups and XDATA from the physical owner, preserves selected reference ordering freedom, and rejects duplicate or subclass-positioned identities.",
+        "The reviewed target has table callbacks and writers but no corresponding selected staged TABLES helper. The helper itself remains a source/output witness, not complete target graph or native display proof."
+      ],
+      "open": [
+        "Other table records, producer variation, native collation and complete graph closure remain separate."
+      ]
+    }
+  ],
+  "validation": {
+    "focusedTests": "11 combined CTests, physical AC1024 mechanical-source derivative controls and corrected retries; see related evidence for individual fault and ordering checks.",
+    "logSha256": "5181e440b0b34fcbce78953006cb811ab9f09bfc15a07917afd858545382575c"
+  },
+  "supportClaimEffect": "No format claim or producer profile is promoted."
+}

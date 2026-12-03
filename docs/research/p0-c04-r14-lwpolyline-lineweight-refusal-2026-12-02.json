@@ -1,0 +1,82 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02",
+  "date": "2026-12-02",
+  "status": "SELECTED_R14_LWPOLYLINE_LINEWEIGHT_REFUSAL",
+  "supportClaimEffect": "none",
+  "baseCommit": "304633b61",
+  "scopedPlanCommit": "0ab5891cb",
+  "sourceCommit": "commit containing this receipt; exact source identified by sourceHashes",
+  "planChild": "C0.4.r14-lwpolyline-lineweight-refusal",
+  "scope": "A conservative refusal of AC1014 LWPOLYLINE output when the modeled lineweight maps to a nonnegative DXF value that this writer would omit. Preserve existing negative-sentinel behavior, unrelated entity paths and other output gates.",
+  "authority": {
+    "document": "Autodesk Field Survey User Guide, AutoCAD 2000 generation, SAVEAS compatibility guidance",
+    "url": "https://download.autodesk.com/WebPub/fieldsurvey/FieldSurvey-UG.pdf#page=124",
+    "observation": "The version-specific R14 save guidance says lineweight information is unavailable. The tested implementation also shows its own AC1014 entity writer omits group 370. This is a conservative policy and does not assert that every conceivable R14 representation is impossible."
+  },
+  "baseline": {
+    "commit": "97b6be3a0",
+    "source": "/private/tmp/97b6-lwpoly-lineweight.dxf",
+    "sourceSha256": "a367061a1ae37edd45cef78728de6174699428bd558a0cb7ca997de1de00afaf",
+    "profile": "Generated AC1015 DXF with one LWPOLYLINE, group 370=35, and vertices (1,2),(5,6). Not a native-producer witness.",
+    "observation": "Exact-head dx_iface fileImport/fileExport returned success for AC1014 ASCII and Binary while independent ezdxf inspection found no group 370; AC1015 retained 35 and both vertices. Original physical header was checked separately because ezdxf 1.4.5 upgrades AC1014 to AC1015 in memory.",
+    "probeSourceSha256": "0da35cb12a262aef67ab602b2f6bcab22cd7246ff8768aadad8dcbae06468900",
+    "probeSource": "#include \"dx_iface.h\"\n#include \"dx_data.h\"\n#include <iostream>\nint main(int argc,char** argv) {\n if(argc!=4)return 2;\n dx_iface adapter; dx_data data;\n if(!adapter.fileImport(argv[1],&data,false)) return 3;\n bool ok=adapter.fileExport(argv[2],DRW::AC1014,argv[3][0]=='1',&data,false);\n std::cout << \"AC1014 export=\" << ok << '\\n'; return ok ? 0 : 4;\n}\n",
+    "probeBinarySha256": "dd3dd4e23a4c2b1d2fcb00279ec325e97123ec3c97f0455d55fd3d2f992f00f5",
+    "build": "c++ -std=c++17 -I CODEC/src -I CODEC/dwg2dxf probe.cpp BUILD/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_iface.cpp.o BUILD/libdxfrw.a -o probe",
+    "commands": [
+      "probe source.dxf r14-ascii.dxf 0",
+      "probe source.dxf r14-binary.dxf 1",
+      "BUILD/dwg2dxf/dwg2dxf source.dxf -y -v2000 r2000-ascii.dxf",
+      "BUILD/dwg2dxf/dwg2dxf source.dxf -y -v2000 -b r2000-binary.dxf"
+    ],
+    "r14AsciiSha256": "7cb7a1b34b46b2e1f0b609b50735ee25b7d69f49bf37ccd8ff9ff40df8c411c6",
+    "r14BinarySha256": "5dd741f5f40efa9df0109454cb184164ee34cbefac88f3394b1c11e2f559d848"
+  },
+  "implementation": {
+    "policy": "Before writing a LWPOLYLINE record, AC1014 refuses any modeled lineweight mapping to a nonnegative group-370 value. All 24 valid nonnegative modeled widths are covered by the conservative guard; focused execution sampled 0, 35 and 211, while the independent pre-change loss observation used 35. The version-AC1009 unsupported guard remains first and AC1015+ remains unchanged.",
+    "sentinels": "ByLayer (-1), ByBlock (-2) and ByDefault (-3) continue through the existing writer. Existing AC1014 omission makes all three read back as ByLayer; these sentinel distinctions are not claimed to survive. AC1015 retains each modeled sentinel.",
+    "abi": "No public API, interface vtable or model layout change; no unrelated entity policy changed."
+  },
+  "controls": {
+    "direct": "Plain and caller-derived DRW_LWPolyline selected through a checked DRW_Entity pointer, actual writeLWPolyline and same dxfRW; R14 explicit 0/35/211 refusal, preserved sentinel destination, immediately corrected retry; existing R12 unsupported behavior, three negative sentinels and AC1015 positives, both encodings. An unrelated CIRCLE remains on its existing R14 path.",
+    "adapter": "Actual dx_iface generated source import/export, ASCII and Binary, explicit 0/35/211 each refused with preserved sentinel destination and corrected retry on the same adapter; AC1015 retained value; all three negative sentinels exercised on both R14 and AC1015.",
+    "independent": "The retained selector emitted 36 R14 corrected and AC1015 positive direct/derived/adapter files. ezdxf 1.4.5 independently checked geometry and expected weights for every file, physical AC1014 or AC1015 byte markers, and absence of the group-370 attribute for corrected R14 files. The R14 parser upgrades AC1014 to AC1015 in memory; no native rendering or plotting claim."
+  },
+  "validation": {
+    "platform": "macOS arm64, AppleClang 21, Ninja",
+    "normal": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 6.95 s, plus retained selector PASS.",
+    "sanitizer": "PASS registered libdxfrw_dwg_entity_table_ref_diagnostic 1/1, 20.44 s, AddressSanitizer and UndefinedBehaviorSanitizer.",
+    "readback": "PASS 36/36 ezdxf 1.4.5 independent output checks.",
+    "testTimeout": "120 s for the registered diagnostic CTest",
+    "inventories": "Build inventory PASS 1583 released files; frozen default CTest inventory PASS 1434 tests."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_entity_table_ref_diagnostic_tests -j 4",
+    "ctest": "ctest --test-dir BUILD --output-on-failure -R '^libdxfrw_dwg_entity_table_ref_diagnostic$'",
+    "retain": "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r14-polyline-weight OUTPUT_DIR",
+    "readback": "Use ezdxf 1.4.5 on the retained selector directory; the following independent script was run with OUTPUT_DIR=/private/tmp/libdxfrw-lwpoly-weight-evidence-304.",
+    "independentReadbackScript": "from pathlib import Path\nimport ezdxf\nroot = Path('/private/tmp/libdxfrw-lwpoly-weight-evidence-304')\ncount = 0\nfor path in sorted(root.glob('*.dxf')):\n    if '-corrected' not in path.name and '-r2000' not in path.name:\n        continue\n    raw = path.read_bytes()\n    r14 = '-corrected' in path.name\n    assert (b'AC1014' if r14 else b'AC1015') in raw, path\n    document = ezdxf.readfile(path)\n    entities = list(document.modelspace())\n    assert len(entities) == 1 and entities[0].dxftype() == 'LWPOLYLINE', path\n    polyline = entities[0]\n    assert [(float(point[0]), float(point[1])) for point in polyline.get_points()] == [(1., 2.), (3., 4.)], path\n    expected = -1 if r14 else int(path.name.split('-')[-2])\n    assert polyline.dxf.get('lineweight', -1) == expected, path\n    assert not r14 or not polyline.dxf.hasattr('lineweight'), path\n    count += 1\nassert count == 36, count\nprint('ezdxf', ezdxf.__version__, 'PASS', count, 'files; AC1014 upgraded in memory')\n",
+    "independentReadbackScriptSha256": "3fb5d9721407c223c64c8d3767e93e5e7530780335a3afc4cfcb0dd6279c7dce",
+    "sanitizer": "Separate Debug build with CMAKE_CXX_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"."
+  },
+  "sourceHashes": {
+    "src/libdxfrw.cpp": "05aba00b97d0f5dda0f3e8dd0d297cff355763ca9665ee02ce538381a78b8cff",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "963f25d2ea316f1b4f036e222c0b6e69d7341b628d768ea91e0734a218fc3473"
+  },
+  "testedBinarySha256": "c266998af02e51814a82ffc312f154300af0161f13b4565847bda2c6be6d3bf4",
+  "retainedArtifactsSha256": {
+    "ascii-adapter-35-corrected.dxf": "b8e7aef5b189a939341c72442b6fb17c73630abf15a803affa9a296335e41ffd",
+    "binary-adapter-35-corrected.dxf": "e62ad4bcfc84c06ddcd9b2f415e5069bbd8755d64bf5a03d058e35cbe94625ce",
+    "ascii-adapter-35-r2000.dxf": "7406eec8ffd8e36e7c43d49432f0c19c3a0c6415c85d9c3f6cf187975608200f",
+    "binary-adapter-35-r2000.dxf": "ce0528a4b683bdb2797fc1d62a595e2b30b14a0d0d4d5def181b1b3b259750ef"
+  },
+  "limits": [
+    "This is generated DXF evidence, not native CAD plotting, display, or a claim about all R14 representations.",
+    "The selected baseline is explicit 35; the wider guard follows the observed serializer behavior. 0, 35 and 211 are sampled; other mapped widths are not individually witnessed.",
+    "Negative-sentinel distinctions are still lost by existing AC1014 output and remain outside this selected fix.",
+    "Other entities and all parent output and qualification gates remain open.",
+    "The source-bound HELIX owner inventory must reopen in the source integration commit, and the qualification digest must be refreshed after source integration. Historical receipts remain unchanged."
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "P8-D5 macOS installed converter CLI and generated AC1021 LINE handoff to FreeCAD's Draft open and insert operations.",
+  "libdxfrwCommit": "7c1a1eb441c560f1617338a597eec6901d12ac34",
+  "implementationDigest": "b4c6c43ddb142b983684a34058629f1a81a2fdbf1a2813eac009846cd04719a4",
+  "platform": "macOS 27.2.1 (26B131), ARM64",
+  "build": {
+    "source": "git archive of the exact libdxfrw commit, separate from all workspace edits",
+    "configuration": "Ninja Debug, AppleClang 21.0.0.21000334, BUILD_SHARED_LIBS=ON, LIBDXFRW_BUILD_TESTS=ON, LIBDXFRW_BUILD_DOC=OFF",
+    "installedConverterSha256": "242e6946a7e5708c1a8278f7d12bd81d7377273c7937992f431d3ff4e776c58f",
+    "installedLibrarySha256": "95e1e1635b3284b08c82b0421cf43cb927dc268be55b971687a4770f9a5214f8",
+    "converterDependency": "@rpath/libdxfrw.3.dylib"
+  },
+  "freecad": {
+    "baseCommit": "477a7041803823a1fcae528133cb07ee5533b1b2",
+    "reportedVersion": "27.1.0 Dev Build",
+    "patchCount": 67,
+    "sourceArchiveSha256": "efd717b80f82d6c4ba10debc3c4fca5408cf57cb63fc9cccd8c594fb4fb040e7",
+    "sourceReplay": "The tracked 67-patch replay matched all six candidate output files byte for byte.",
+    "sourceReplayLogSha256": "22ea09465cb728f07578745acb2e9faf3debb44141701be9271ee0d1b64fb1c7",
+    "freecadCmdSha256": "a03b6f9fec9123e47895687462c81808f99b52bf84bdaefa3e82672be5f85e2d",
+    "importModuleSha256": "f4b1c712a36fffa5f42a74d6f0452397071ad2bc2cf28fbc125ec1793461133f",
+    "draftImportDwgSha256": "8311a76f3544cf691273da1dbe3891e4abfad939ecc9d9f62d394f260c040f87",
+    "draftImportDxfSha256": "122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5",
+    "buildProvenance": "Existing headless executable with the incrementally relinked Import.so identified by the SOLID strict-corners receipt. The bootstrap verified the loaded module and Draft import paths."
+  },
+  "checks": {
+    "cli": {
+      "testsPassed": ["dwg2dxf_freecad_cli_compat", "dwg2dxf_freecad_installed_cli_compat"],
+      "scope": "Exact FreeCAD command form, generated AC1021 conversion and readback, APPID, strict AC1027 refusal, and RTEXT/MPOLYGON cases. Installed test uses an isolated prefix with loader overrides unset.",
+      "logSha256": "79f45c39704c9d54eab5da17bd67342f8e510f9a0a46fefd18646a594102cfed"
+    },
+    "app": {
+      "runner": "tests/run_freecad_installed_3d_line_test.cmake with tests/freecad_dwg2dxf_import_check.FCMacro and a scratch headless bootstrap based on tools/research/freecad_dwg_handoff_bootstrap.FCMacro",
+      "discovery": "Isolated Draft preferences, converter found via PATH, DWGConversion=1 (LibreDWG only)",
+      "converterArguments": ["installed dwg2dxf", "input DWG with spaces and non-ASCII characters", "-o", "temporary DXF"],
+      "converterReturnCode": 0,
+      "profilesPassed": ["open, individual shapes (2)", "insert, individual shapes (2)", "open, fused shapes (3)", "insert, fused shapes (3)"],
+      "inputRecipe": "libdxfrw_dwg_local_roundtrip --generate-cli-batch-source <input.dwg> AC1021",
+      "inputSha256": "e122938076749350aeffcb165c74c1b61a006d13544c9ba2c1ece7c42858c83f",
+      "convertedDxfSha256": "b553bf23fb3920f14567b9b5d6b7883fc0588ab6b3a01c30bee6feef380bff3f",
+      "geometry": "Each run produced one valid B-rep LINE edge with endpoints (1,2,3) and (4,5,6), including nonzero Z. LINE had no unsupported-feature diagnostic. The macro verified the real DXF handoff from the attributed converter invocation.",
+      "setupControls": "Use the authored AC1021 coordinates registered by the generated LINE tests. FreeCAD's Draft preference bridge derives the import mode from the dxfImportAsFused boolean, so the bootstrap sets that preference as well as DxfImportMode and checks the reported mode."
+    },
+    "refusal": {
+      "runner": "tests/run_freecad_dwg2dxf_failure_test.cmake with the same installed converter and FreeCAD modules",
+      "inputDescription": "Local truncated AC1027 drawing control",
+      "inputSha256": "90fd7991f0c24e8cebceba2d2d77224846e7fb456aac66bd7c3cc6bbf4f345a1",
+      "result": "Draft open observed converter exit 1, no output, and no DXF importer handoff.",
+      "logSha256": "4a5293f842d1b883e036b1d3606f42987929131b944e645ae8bdbdddac303944"
+    }
+  },
+  "scratchEvidence": "/private/tmp/libdxfrw-p8-installed-head.9BQQ2M",
+  "limits": "Local macOS headless results for the exact converter commit and the incremental 67-patch FreeCAD build. The DWG is locally generated. A clean FreeCAD build, native GUI and rendering, downstream acceptance, independent drawing producers and other platforms remain open.",
+  "supportClaimEffect": "none"
+}

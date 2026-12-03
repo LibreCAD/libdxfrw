@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "13152d5d9267f770862834006b00cf9448220a09",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "scope": "Bounded source-file classification only. No allowlist update, implementation equivalence or support promotion. Git blobs were inspected; drawing payloads and dirty working-tree content were not used. Test names are entry points, not claims that those tests were run for this receipt. Triage counts and stale-adaptation checks retain their original candidate; the dxfnumber.h reviewed blob was updated after the narrowly reviewed C++14 formatting change.",
+  "triageCounts": {
+    "byStatus": {
+      "changed_matching_adaptation": 1,
+      "changed_missing_adaptation": 25,
+      "changed_stale_adaptation": 34,
+      "extra_allowlisted": 1,
+      "extra_unreviewed": 84,
+      "unchanged": 25
+    },
+    "candidateSourceFiles": 170,
+    "issueRows": 143,
+    "modeChanges": 0,
+    "orphanAdaptationPaths": 0,
+    "targetSourceFiles": 85
+  },
+  "family": "DXF transport / numeric and value primitives",
+  "specReferences": [
+    "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm",
+    "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-FC1C3C69-DBC2-49E4-893A-000D6538C0FE.htm"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_hex.h",
+      "candidateBlob": "133932e797a5cd7a2336de775860d4a13ae4c1e3",
+      "candidateSha256": "1b9654cc55297641b55eaf8b301d399ef2bfb0d6610adfbea6e24cb1e39aaa44",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "private DXF handle transport and C++14-compatible integer primitive",
+      "usage": [
+        "src/intern/dxfreader.cpp",
+        "src/drw_header.cpp"
+      ],
+      "facts": [
+        "Parses complete bounded hexadecimal spans into unsigned integers without mutating output on failure.",
+        "Callers retain independent 32-bit typed, 64-bit raw, and maximum-16-character policies."
+      ],
+      "evidence": [
+        "docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json"
+      ],
+      "open": [
+        "Other integer conversions, the installed API, and the library still require C++17."
+      ]
+    },
+    {
+      "path": "src/intern/dxfnumber.h",
+      "candidateBlob": "61ef2012ec4a708e1f67b79f5b9f4d0e11b548e3",
+      "candidateSha256": "4b3ca6f4b8851d1ba5d2179b9ab83bcc589f5ec8bb6bf14eaf7addf49f321cc9",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "private DXF numeric transport and locale-independent formatting",
+      "usage": [
+        "src/intern/dxfreader.cpp",
+        "src/intern/dxfwriter.cpp",
+        "src/drw_entities.cpp",
+        "src/libdxfrw.cpp"
+      ],
+      "facts": [
+        "Uses a private C numeric locale for parsing and classic-locale stream formatting; callers retain field-specific value, sign, finite and overflow policies.",
+        "Hex formatting uses a bounded C++14 nibble conversion, checked against the prior C++17 formatter."
+      ],
+      "evidence": [
+        "libdxfrw_numeric_locale",
+        "libdxfrw_numeric_process_locale",
+        "docs/research/p0-cxx14-private-dxf-hex-format-2026-11-30.json"
+      ],
+      "open": [
+        "Requalify platform locale creation, unavailable-locale behavior and full transport profiles independently; this file is not a complete C++14 conversion."
+      ]
+    },
+    {
+      "path": "src/intern/dxfvalue.h",
+      "candidateBlob": "8e3415d6cd67cfbfca773bbebb490802a2fcae6d",
+      "candidateSha256": "ef3ac87ae7b35e79d205a903228952ea82de08c74c58a781457b208eaf4a8208",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "private DXF value binary-payload mechanics shared by FIELD and TABLE",
+      "usage": [
+        "src/intern/dxffield.h",
+        "src/drw_entities.cpp"
+      ],
+      "facts": [
+        "Validates complete hexadecimal byte pairs, bounded aggregate allocation, and appends payload bytes.",
+        "The generic helper does not itself prove a 127-byte per-group limit: ASCII and Binary readers check each binary group and TABLE also applies its own explicit per-chunk limit."
+      ],
+      "evidence": [
+        "libdxfrw_dxf_group_310_direct_decode",
+        "libdxfrw_field_cadvalue_date_payload"
+      ],
+      "open": [
+        "Retain schema, per-group, aggregate and rollback policies at each caller; a typed value callback does not establish FIELD/TABLE graph closure."
+      ]
+    },
+    {
+      "path": "src/intern/dxfcode.h",
+      "candidateBlob": "1f6959013d7f3e8b8382abd3db7ff1da0e990d7d",
+      "candidateSha256": "8aa76f24875757f84e7e89a3107e0f6a026608dc7058968b548e436db43b477c",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_allowlisted",
+      "classification": "private DXF group type and handle-role classifier",
+      "usage": [
+        "src/intern/dxfreader.h",
+        "src/intern/dxfwriter.h",
+        "src/libdxfrw.cpp",
+        "src/drw_header.cpp"
+      ],
+      "facts": [
+        "Distinguishes self, literal, pointer and owner handle roles; exposes standalone-safe and explicit legacy classifier profiles.",
+        "The existing path-level allowlist records this exact path but does not bind its content hash."
+      ],
+      "evidence": [
+        "metadata/adaptation-allowlist.json"
+      ],
+      "open": [
+        "Audit profile/version-dependent group classification and role uses independently; dispatch classification alone is not semantic or round-trip support."
+      ]
+    }
+  ],
+  "staleAdaptationChecks": [
+    {
+      "path": "src/intern/dxfreader.cpp",
+      "status": "changed_stale_adaptation",
+      "lockedTargetBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e",
+      "candidateBlob": "bf547e4b3755e3963b1e81ea1a782933b2b3aa6b",
+      "candidateSha256": "fbbbefa730de0a8147c061e051bc3531a43c7a42091ffee6dce9d78cab59c6f5",
+      "recordedAdaptedSha256": "a1ce34a5131f5321577245b46784155966d9c5fdcb8daaac49ff2e21679a3e6f",
+      "diffAddedLines": 381,
+      "diffDeletedLines": 153,
+      "disposition": "The old reason covers classifier/profile changes but omits the shared hex parser, physical/raw observations, read-budget and numeric conversion changes; review each remaining delta before refreshing the whole-file adaptation hash."
+    },
+    {
+      "path": "src/drw_header.cpp",
+      "status": "changed_stale_adaptation",
+      "lockedTargetBlob": "74625fc34f9d7fedcc754bdc68fe11d4c0b53b42",
+      "candidateBlob": "5ab8499428ac1bda9916a9b737a4874dec78f537",
+      "candidateSha256": "18387c07a09fdbe532864bd8579d1fedee9b04b971f38b231398bde5e014f1b8",
+      "recordedAdaptedSha256": "3cc1d6b0e09bc74d17ace57a4079e8205a6bb06f648352a31dbfdced63453c4a",
+      "diffAddedLines": 2124,
+      "diffDeletedLines": 381,
+      "disposition": "The old reason only describes ACADVER monotonicity; the much larger remaining HEADER source, transport, graph and version changes need separate review before refreshing the whole-file adaptation hash."
+    }
+  ],
+  "inventoryLimitation": "Current allowedPaths records exact or prefix paths without binding a content digest or a reviewed family. Entries with adaptedSha256 are interpreted as changed locked-target blobs and cannot represent standalone-only files. Do not resolve unreviewed extras by simply adding paths or refreshing whole-file hashes.",
+  "remainingWork": [
+    "Design a distinct hash-bound standalone-only disposition schema with path, mode, blob or SHA-256, reviewed family and evidence; teach the import-scope checker, route extractor and committed-blob triage to validate it without blanket prefixes.",
+    "Compare reader and HEADER changed hunks against target and peer behavior, splitting family-specific evidence; preserve stale state until every relevant delta is accounted for.",
+    "Re-run committed-blob triage and invalidate review entries whenever candidate blob or target lock changes."
+  ],
+  "triageCountsCandidateCommit": "9f39359ac07ea707204d365c77e5743bab8d9bd1"
+}

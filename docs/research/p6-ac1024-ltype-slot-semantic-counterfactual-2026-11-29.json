@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "SPECIFICATION_PRODUCER_CONFLICT_OPEN",
+  "scope": "LTYPE_CONTROL special-slot ordering and entity built-in linetype encoding for the selected AC1024 source; no support claim is promoted.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": {
+      "20.4.57": "Counted soft-owned entries, followed by hard-owned BYLAYER then BYBLOCK.",
+      "20.4.1": "Entity linetype flags 00=BYLAYER, 01=BYBLOCK, 10=CONTINUOUS, 11=handle."
+    },
+    "limit": "The specified control order conflicts with ODA 27.10 producer and consumer evidence; the format specification remains the local authority."
+  },
+  "producer_control": {
+    "dxf_sha256": "c62e3aff31413b1cb39b9c766c773dcc80aa1a900a96e86601e07007687bc1e6",
+    "dxf_provenance": "ezdxf 1.4.5 authored from scratch with a custom dashed linetype and LINEs",
+    "converter": "ODA File Converter 27.10 Linux in network-disabled container; ACAD2010 DWG, audit off",
+    "dwg_sha256": "a7a9cbc5636cefd27b1587dce61957cf068128bcb02abc506f6016dfac751ed4",
+    "frame_body_hex": "0e0040aa81100849884bcc490c4940",
+    "physical_frame_location": "AcDbObjects offset 51; 15-byte body; handle stream starts bit 42",
+    "independent_walk": "4.0.0, 2.1.26, 2.1.2F, 3.1.24, 3.1.25, six zero pad bits",
+    "named_targets": "LibreDWG 0.14 reports LTYPE 0x24 ByBlock and 0x25 ByLayer; physical special order is ByBlock then ByLayer.",
+    "limits": "libdxfrw extracts the decompressed object page; bit walk and LibreDWG name observations are separate. This is ODA producer behavior, not an AutoCAD producer witness."
+  },
+  "explicit_counterfactual": {
+    "input_sha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+    "input_line": "LINE 0x36 explicit hard pointer to 0x10, LTYPE name BYLAYER",
+    "original_oda_dxf_sha256": "ccb3d2dfa60acd8ac93b6fe6fd8eb886f260b4c684eb8678f33c5590178881e4",
+    "original_line_group_6": "ByBlock",
+    "swapped_sha256": "7e0d89ea33720a2528252acbf5ec2e0efa9a1282532b60a7785e21870a0a2afc",
+    "swapped_oda_dxf_sha256": "aef870afca7ca40fddaf39c825ab0f98f20ce7956dbbf29dd4ae478c013c13e3",
+    "swapped_line_group_6": "omitted, DXF default BYLAYER",
+    "mutation": "Swap only the two 16-bit special handle tokens; recompute frame CRC and enclosing object-page/header checksums. Layer, LINE handle and coordinates match.",
+    "limits": "The checksum-correct swapped sample is a local mutation, not an independent producer; ODA conversion audit off."
+  },
+  "implicit_counterfactual": {
+    "input_sha256": "2ad554ce827820f465d2185afa335eec28848cad4ad00d368330cbd67d3b7dc9",
+    "input_line": "LINE 0x36 has ltype flags 0 and no LTYPE handle per LibreDWG",
+    "original_oda_dxf_sha256": "76b66215ae2ce69955fb2e9912e381b7489b12c35ad98dcd43d92bb0ed69ead6",
+    "original_line_group_6": "ByBlock",
+    "swapped_sha256": "bc8f980ae902c18a18e11102457d2371d1ef6b0c04d8c3c867d024975f88fa8f",
+    "swapped_oda_dxf_sha256": "006eae992b9ac193dcafe3700865be3d5f907cf32e125fad1257ab0358a1268d",
+    "swapped_line_group_6": "omitted, DXF default BYLAYER",
+    "conclusion": "Correct implicit flag encoding does not by itself resolve ODA semantic inversion while the control slots retain spec order."
+  },
+  "candidate_change": {
+    "scope": "Reuse one built-in-name resolver in writer15/24, preserve explicit caller handles, fail on unrepresentable 64-bit references, restore original linetype handle/flags, and retain both selected implicit and explicit LINE source-proof profiles.",
+    "focused_tests": "libdxfrw_dwg_ac1024_material_wire and libdxfrw_dwg_ac1024_layer_source_binding passed 2/2; local writer/readback exercised BYLAYER/BYBLOCK/CONTINUOUS/registered custom on AC1015/AC1024/AC1027, explicit handle precedence, wide refusal, destination preservation and corrected same-facade retry.",
+    "independent_peer": "LibreDWG 0.14 decoded expected flags and handle targets for 13 generated test drawings; no fixture committed.",
+    "limits": "Named linetypes absent from the writer table retain prior behavior and require a separate compatibility/refusal task. Existing selected explicit frame remains recognized as source evidence only; ODA output semantics are not qualified."
+  },
+  "remaining": [
+    "Resolve the normative special-slot wording against independently witnessed producer/consumer behavior before enabling strict output.",
+    "Choose a compatibility policy for unresolved named linetypes and invalid flags-3/null-handle states.",
+    "Qualify staged output and full graph separately; tests here do not prove native application behavior."
+  ]
+}

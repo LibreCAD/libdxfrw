@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "426e6f433fa5186112f7e2a23bdfacd506a30ca0",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG/DXF modeler minimum SAB framing",
+  "scope": "Compare the private minimum SAB-header predicate with the pinned bundled modeler writer text/binary classification; generated header bytes only. Neither predicate establishes a valid SAB body or complete output.",
+  "targetComparison": {
+    "samePathAtTarget": null,
+    "bundledWriter": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledWriterBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "The pinned bundled tree has no same-path SAB minimum-header helper. Its modeler DXF writer classifies raw payloads as text or binary with isTextAcisPayload; that classifier serves a different purpose from the standalone minimum SAB framing predicate.",
+      "The standalone helper accepts exactly the ASCII signature and at least four additional 32-bit fields; it does not validate their values, terminal records or a modeler graph. The DWG writer and AC1027/AC1032 ACDSDATA output paths apply additional owner and payload checks.",
+      "An isolated C++14 probe compiled with -Wall -Wextra -Werror and address/undefined sanitizers compared the actual pinned bundled text-classifier body with the standalone helper. A 31-byte signature-plus-zero header passes the minimum check and is classified as binary by the bundled classifier; a 15-byte signature fails the minimum check and is classified as text. These are different predicates, not a whole-writer parity claim.",
+      "The probe rejects all 15 one-byte signature mutations and every length below 31, accepts all tested lengths 31–64 with a matching signature, and accepts a change to each of the 16 following header bytes. This explicitly demonstrates that the helper does not validate header field semantics."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/sabheader.h",
+      "candidateBlob": "19907762c7c264340ac252cf7e861c14b6d2791b",
+      "candidateMode": "100644",
+      "candidateSha256": "7e75f53df370f4d4a96b7b0f633d79538cbb8db56ee385a3bc5963b66978cf91",
+      "lockedTargetBlob": null,
+      "classification": "private minimum SAB signature and fixed-header length predicate",
+      "facts": [
+        "The pinned bundled tree has no same-path SAB minimum-header helper. Its modeler DXF writer classifies raw payloads as text or binary with isTextAcisPayload; that classifier serves a different purpose from the standalone minimum SAB framing predicate.",
+        "The standalone helper accepts exactly the ASCII signature and at least four additional 32-bit fields; it does not validate their values, terminal records or a modeler graph. The DWG writer and AC1027/AC1032 ACDSDATA output paths apply additional owner and payload checks.",
+        "An isolated C++14 probe compiled with -Wall -Wextra -Werror and address/undefined sanitizers compared the actual pinned bundled text-classifier body with the standalone helper. A 31-byte signature-plus-zero header passes the minimum check and is classified as binary by the bundled classifier; a 15-byte signature fails the minimum check and is classified as text. These are different predicates, not a whole-writer parity claim.",
+        "The probe rejects all 15 one-byte signature mutations and every length below 31, accepts all tested lengths 31–64 with a matching signature, and accepts a change to each of the 16 following header bytes. This explicitly demonstrates that the helper does not validate header field semantics."
+      ]
+    }
+  ],
+  "validation": {
+    "probeSource": "#include \"sabheader.h\"\n#include <algorithm>\n#include <cassert>\n#include <cstdint>\n#include <iostream>\n#include <vector>\nbool isTextAcisPayload(const std::vector<std::uint8_t>& data) {\n    return std::all_of(data.begin(), data.end(), [](std::uint8_t byte) {\n        return byte == '\\n' || byte == '\\r' || byte == '\\t' ||\n               (byte >= 0x20 && byte < 0x7f);\n    });\n}\n\nint main() {\n const char sig[]=\"ACIS BinaryFile\";\n std::vector<std::uint8_t> exact(sig,sig+15); exact.resize(31,0);\n assert(drw_hasSabMinimumHeader(exact)); assert(!isTextAcisPayload(exact));\n for(std::size_t n=0;n<31;++n){auto v=exact;v.resize(n);assert(!drw_hasSabMinimumHeader(v));}\n auto shortSig=exact;shortSig.resize(15);assert(isTextAcisPayload(shortSig));\n for(std::size_t i=0;i<15;++i){auto v=exact;v[i]^=1u;assert(!drw_hasSabMinimumHeader(v));}\n for(std::size_t i=15;i<31;++i){auto v=exact;v[i]=255u;assert(drw_hasSabMinimumHeader(v));}\n for(std::size_t n=31;n<=64;++n){auto v=exact;v.resize(n,255u);assert(drw_hasSabMinimumHeader(v));}\n auto ascii=exact;std::fill(ascii.begin()+15,ascii.end(),'X');\n assert(drw_hasSabMinimumHeader(ascii));assert(isTextAcisPayload(ascii));\n std::cout<<\"minimum_binary=1 bundled_text=0 short_minimum=0 bundled_text=1 \"\n          <<\"field_mutations_accepted=16 signature_mutations_rejected=15 lengths=65\\n\";\n}\n",
+    "probeSha256": "2fc0bf3a2bc1d4e895bff8dc9a894e39cb0930a606f2382fe69c6086fb3516ac",
+    "procedure": [
+      "Read the exact bundled source at the pinned commit and extract the isTextAcisPayload function body unchanged; compile the embedded probe against the candidate header with c++ -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I src/intern.",
+      "Run the probe against the generated signature, short, mutated signature, field-byte and length cases. The target function is a text/binary classifier, not the same validation gate; no target whole-writer output is asserted."
+    ],
+    "result": "PASS: minimum_binary=1 bundled_text=0 short_minimum=0 bundled_text=1 field_mutations_accepted=16 signature_mutations_rejected=15 lengths=65."
+  },
+  "supportClaimEffect": "No support promotion. The probe does not decode SAB fields or body, verify ACIS semantics, prove whole-file graph closure, or qualify producer/native interoperability."
+}

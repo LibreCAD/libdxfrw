@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "cdea08ba18f3655ed9760d168bcfd79de0a272a1",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG selected DATATABLE raw-body observation",
+  "scope": "Compare the standalone paired AC1018 DATATABLE raw-body observer with the pinned bundled DATATABLE parser and dispatch using generated selected-profile bodies. This is not general DATATABLE semantics or output qualification.",
+  "targetComparison": {
+    "headersAtTarget": null,
+    "bundledObjectParserFile": "libraries/libdxfrw/src/drw_objects.cpp",
+    "bundledObjectParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "bundledDispatcherFile": "libraries/libdxfrw/src/intern/dwgreader.cpp",
+    "bundledDispatcherBlob": "ae471df1928269fb8b81009bcd1821d304a003de",
+    "facts": [
+      "The target contains a DATATABLE typed parser and a custom-class dispatch path that emits typed and raw callbacks only when its typed parse succeeds; it has no same-named selected raw-body observer pair.",
+      "Standalone retains ordinary typed parsing and additionally has a separate bounded raw-only recovery for a selected AC1018 class when its common shell is readable. The opt-in observer is a distinct raw projection and does not turn the direct typed-parser failures in these controls into typed success."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_datatable_ac1018_candidate.h",
+      "candidateBlob": "f78f22394912f8800578a185e673e5cf464cad48",
+      "candidateMode": "100644",
+      "candidateSha256": "e9b8b9de5fd70830e52615eee0f63f28e0f8edcd36690bafb3702340de02f862",
+      "lockedTargetBlob": null,
+      "classification": "private AC1018 selected DATATABLE raw-body observer contract",
+      "facts": [
+        "The pair inspects a limited four-column [BD, BL, BL, owned-handle] raw profile with empty table/column names, bounded rows and selected handle roles. Its result is candidate evidence only and does not authenticate provenance, certify full semantics or authorize output.",
+        "For generated three- and nine-row bodies, both bundled and standalone ordinary DATATABLE typed parsers returned failure and cleared their models. The standalone explicitly invoked raw observer matched the selected three data columns and owned-child handles; it rejected a generated wrong-child-role body and cleared its result."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_datatable_ac1018_candidate.cpp",
+      "candidateBlob": "e34260fa9cfc93d72452ee41b1dba166c9d5dcb2",
+      "candidateMode": "100644",
+      "candidateSha256": "c13877f188dd4251b7b259d70f058a4b928e76557d42084e0679dd8b8b61f684",
+      "lockedTargetBlob": null,
+      "classification": "private AC1018 selected DATATABLE raw-body observer implementation",
+      "facts": [
+        "The pair inspects a limited four-column [BD, BL, BL, owned-handle] raw profile with empty table/column names, bounded rows and selected handle roles. Its result is candidate evidence only and does not authenticate provenance, certify full semantics or authorize output.",
+        "For generated three- and nine-row bodies, both bundled and standalone ordinary DATATABLE typed parsers returned failure and cleared their models. The standalone explicitly invoked raw observer matched the selected three data columns and owned-child handles; it rejected a generated wrong-child-role body and cleared its result."
+      ]
+    }
+  ],
+  "validation": {
+    "generator": "Build libdxfrw_dwg_datatable_ac1018_candidate_tests from the candidate test source and run --emit-body, --emit-nine or --emit-bad-role with a destination path. Each body is also embedded below as hex; bad-role changes the owned-child handle role in the otherwise same three-row profile.",
+    "frames": {
+      "datatable": {
+        "hex": "0140a6404000006f6a8120881c81400000000000000200000000000000108000000000000008202032c8b2acc80ce4392e520d20de18df18df98e000",
+        "sha256": "674e06cecba2920018ee2501382f03dae224374d53dfac27f6820d277299b3df",
+        "bytes": 60
+      },
+      "datatable-nine": {
+        "hex": "0140a740c000006f6a8120884c8140000000000000020000000000000010800000000000000820000000000000028800000000000000c200000000000000388000000000000010200000000000000448000000000000012202032c8b2accb3ad0b4ad4b5ad880ce4392e5396e639ae739ee820d20de18df18df98e018e098e118e198e218e298e30",
+        "sha256": "04de4f0dcb39737d660a752f3ef882780cbd520b32b72c95a7cae08dadc03c36",
+        "bytes": 136
+      },
+      "datatable-role": {
+        "hex": "0140a6404000006f6a8120881c81400000000000000200000000000000108000000000000008202032c8b2acc80ce4392e520d20de20df20dfa0e000",
+        "sha256": "f4e1605561bb24fe68c0e940d87e2bd073d61707bf7f4ac7949509890028c651",
+        "bytes": 60
+      }
+    },
+    "probeSource": "#include \"drw_objects.h\"\n#ifdef STANDALONE\n#include \"intern/dwg_datatable_ac1018_candidate.h\"\n#endif\n#include \"intern/dwgbuffer.h\"\n#include \"intern/drw_textcodec.h\"\n#include <fstream>\n#include <iostream>\n#include <iterator>\n#include <vector>\nclass Probe final:public DRW_DataTable {public:using DRW_DataTable::parseDwg;};\nint main(int argc,char**argv){if(argc!=2)return 2;std::ifstream in(argv[1],std::ios::binary);std::vector<std::uint8_t>b((std::istreambuf_iterator<char>(in)),{});DRW_TextCodec codec;codec.setVersion(DRW::AC1018,false);dwgBuffer buf(b.data(),b.size(),&codec);Probe p;bool ok=p.parseDwg(DRW::AC1018,&buf,0);std::cout<<\"parse=\"<<ok<<\" good=\"<<buf.isGood()<<\" handle=\"<<std::hex<<p.handle<<\" owner=\"<<p.parentHandle<<std::dec<<\" cols=\"<<p.columnCount<<\" rows=\"<<p.rowCount<<\" typedCols=\"<<p.columns.size()<<\" pos=\"<<(buf.getPosition()*8u+buf.getBitPos())<<\"\\n\";\n#ifdef STANDALONE\n DRW_UnsupportedObject raw;raw.m_version=DRW::AC1018;raw.m_isCustomClass=true;raw.m_hasClassDefinition=true;raw.m_recordName=\"DATATABLE\";raw.m_className=\"AcDbDataTable\";raw.m_objectType=517;raw.m_handle=0xbd;raw.m_rawBytes=b;raw.m_objectSize=static_cast<std::uint32_t>(b.size());DwgDataTableAc1018Candidate::Result r;bool match=DwgDataTableAc1018Candidate::inspect(raw,r);std::cout<<\"inspect=\"<<match<<\" header=\"<<r.rawHeaderValue<<\" dataEnd=\"<<r.dataEndBit<<\" handleEnd=\"<<r.handleEndBit<<\" owner=\"<<std::hex<<r.parentHandle<<std::dec<<\" first=\";for(auto v:r.firstColumn)std::cout<<v<<\",\";std::cout<<\" second=\";for(auto v:r.secondColumn)std::cout<<v<<\",\";std::cout<<\" third=\";for(auto v:r.thirdColumn)std::cout<<v<<\",\";std::cout<<\" children=\";for(auto v:r.ownedChildren)std::cout<<std::hex<<v<<\",\";std::cout<<std::dec<<\"\\n\";\n#endif\n}\n",
+    "procedure": "Compile probeSource with clang++ -std=c++17 against pinned bundled headers and target prebuilt library, then with STANDALONE defined against standalone headers and an earlier isolated static library; run on each embedded body. Target parser/dispatcher source blobs match the pinned target; its prebuilt library was reused. The standalone observer pair and its test blobs match current candidate and the tested DATATABLE parser/dispatch regions are unchanged, but unrelated later reader, DWG writer and encoder edits mean the complete current candidate was not rebuilt.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "standaloneLibrarySha256": "d8414c1a4b694242e757f25e7c9b259979a8e34c911b9ea8225692c65a17a86a",
+    "results": {
+      "threeRows": {
+        "bothTypedParsers": "parse=0 good=0 handle=0 owner=0 cols=0 rows=0 typedCols=0 pos=333",
+        "standaloneRawObserver": "inspect=1 header=2 dataEnd=409 handleEnd=473 owner=bc; first=[2,3,4] second=[100,101,102] third=[200,201,202] children=[be,bf,c0]"
+      },
+      "nineRows": {
+        "bothTypedParsers": "parse=0 good=0 handle=0 owner=0 cols=0 rows=0 typedCols=0 pos=623",
+        "standaloneRawObserver": "inspect=1 header=2 dataEnd=925 handleEnd=1085 owner=bc; first=[2..10] second=[100..108] third=[200..208] children=[be..c6]"
+      },
+      "wrongChildRole": {
+        "bothTypedParsers": "parse=0 good=0 handle=0 owner=0 cols=0 rows=0 typedCols=0 pos=333",
+        "standaloneRawObserver": "inspect=0 header=0 dataEnd=0 handleEnd=0 owner=0 and all result vectors empty"
+      }
+    },
+    "owningControls": [
+      "libdxfrw_dwg_datatable_ac1018_candidate passed in earlier isolated build, including generated profiles, every-byte truncation, role/metadata/value mutations and allocation-failure retries",
+      "libdxfrw_persistent_manager_prefix_dispatch passed in earlier isolated build, including AC1018 raw-shell-only recovery, malformed-shell refusal, following-frame delivery and corrected retry",
+      "13 parity-extra source unit tests and build inventory check passed on candidate clone"
+    ]
+  },
+  "relatedEvidence": [
+    "docs/research/p5-ac1018-datatable-candidate-observer-2026-11-11.json",
+    "docs/research/p6-ac1018-datatable-raw-only-shell-recovery-2026-11-09.json",
+    "tests/dwg_datatable_ac1018_candidate_tests.cpp"
+  ],
+  "supportClaimEffect": "Inventory review of two source files only. These generated bodies do not establish producer provenance, the meaning of the raw header, all DATATABLE data semantics, source authentication, complete child/reference graph, native behavior or output support; no promotion."
+}

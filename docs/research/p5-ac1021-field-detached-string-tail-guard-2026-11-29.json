@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-11-29",
+  "scope": "P5-B FIELD detached string-stream closure safety; no source-profile or output support promotion",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "2",
+      "20.1",
+      "20.4.76",
+      "20.4.99"
+    ],
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "note": "R2007+ object string data is bounded separately from body and handle streams; FIELD and CadValue specify the ordered known strings. The rule alone does not classify unknown suffixes or their native meaning."
+  },
+  "gap": "Prior bounded FIELD parser checked the detached string cursor was at most the end, but not whether unmodeled remaining data existed. The complete typed callback and complete source receipt could be issued despite a further encoded string. The existing strict FIELD output gate was not changed.",
+  "independentFrameReproducer": {
+    "probe": "/private/tmp/standard-allocation-investigation-20261129/field-extra-string-probe.cpp",
+    "probeSha256": "295465ec2245a9a817ad7717c2554825c79cd24d17f78fc1a9b0d5c5334619fb",
+    "bitWalker": "/private/tmp/standard-allocation-investigation-20261129/check-field-string-frame.py",
+    "bitWalkerSha256": "dcfe4fd67bcb46cf0d72972ec11b46d7001cfa7bf1cd3f0b48ff7c1ab1733208",
+    "controlFrameSha256": "59927fa13ab05ff998f5d15cc8eeb5adecd5888b26ec1c25923f5a6088970d08",
+    "extraFrameSha256": "747130ce37862e323d458020c7c9c171632c66516f7ce9c9076f898fc9368db3",
+    "observations": "Generated CRC-valid AC1021 control and extra-TU envelopes were independently bit-walked. Both share nine modeled strings ending at bit 1146. Control declared stream ends at 1159, extra stream at 1551; the latter contains UNCLAIMED_DETACHED_TEXT and 11 zero bits. The old parser returned complete for the extra-TU frame. The prior control 13-zero suffix is an artifact of its old scratch builder, not native padding evidence.",
+    "command": "python3 /private/tmp/standard-allocation-investigation-20261129/check-field-string-frame.py"
+  },
+  "fix": "Allow at most seven zero bits after modeled strings, matching current production appendR2007StringStream alignment; otherwise retain an incomplete raw FIELD shell with validated common handles. Reuse the existing bounded zero-padding utility; no new string decoding, support claim or output path. At most seven zeros is a conservative compatibility disposition based on this writer and local observations, not a universal ODA/native semantic proof.",
+  "generatedValidation": {
+    "selectorsLog": "/private/tmp/standard-allocation-investigation-20261129/field-final-selectors.log",
+    "sha256": "4bf100ba394b9855d5aef54947edf59da833d9387746ce2864d12590d8f96bdf",
+    "result": "18/18 pass: every CTest using object-vectors FIELD selector plus graph export-refusal test. FIELD unit12 target includes object frame CRC mismatch and same-frame retry.",
+    "cases": [
+      "AC1021 and AC1024 exact logical-string bit framing",
+      "explicit calculated seven-zero-bit and eight-zero-bit boundary",
+      "18 zero bits that could encode noncanonical empty TU",
+      "800 zeros, late nonzero, extra valid TU",
+      "incomplete shell retains common owner and clean same-object retry",
+      "CRC corruption refusal and same-frame retry"
+    ],
+    "builder": "makeFieldFrame now copies logical string bits and 0\u20137 trailer alignment zeros like current production writer; no sample fixture is committed."
+  },
+  "physicalCompatibility": {
+    "before": "Temporary read-only cursor instrumentation of 12 local AC1021 files: 96 metric, 86 imperial, and 29 architectural annotation typed FIELDs had cursor equal to declared string end; seven additional successful files had none, two files failed import and provided no observations.",
+    "beforeCensus": "/private/tmp/standard-allocation-investigation-20261129/field-source-tail-census.json",
+    "beforeCensusSha256": "33dcc74c8f6af2072478c7903a9777dfa19d903cef4d70aa5024ba49f11ca43f",
+    "after": "Fresh production-linked import of the same three sources retains identical typed counts and one FIELDLIST each.",
+    "afterCensus": "/private/tmp/standard-allocation-investigation-20261129/field-import-final.json",
+    "afterCensusSha256": "812aa386cfdf88968c194fd5424189766026e7b1e7b54984d296908e0ed0c830"
+  },
+  "limits": [
+    "No claim that \u22647 zeros proves semantic completeness or all >7-zero tails are invalid; longer tails remain raw because unclassified.",
+    "A missing expected string replaced by another syntactically valid string may be indistinguishable and is not detected by this tail check.",
+    "The handle-stream tail after the declared references remains separately unqualified; m_dwgPayloadComplete must not be treated as complete FIELD graph or native semantic evidence.",
+    "This change does not interpret the 66 AC1021 raw-only FIELD bodies, resolve the ODA versus peer in-body string discrepancy, close FIELDLIST graph output or admit strict/partial output.",
+    "The source corpus is limited, and local scratch artifacts are not checked in."
+  ],
+  "changedFiles": {
+    "src/drw_objects.cpp": "e4ad4ce3fd8e50eb1e1fadb0c1585616cce1e40b448d93d3339ead4556211b7b",
+    "tests/dwg_object_vectors_tests.cpp": "7865a79c1a1389bb5268ebe92fcc45048c1143c4305f4f5b4c221937ee6a5d71"
+  }
+}

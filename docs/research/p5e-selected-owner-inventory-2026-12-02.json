@@ -1,0 +1,253 @@
+{
+  "schema": "p5-e-selected-owner-inventory-v1",
+  "head": "5f3835d3d5bc4550eedf3dd02c508a882b9746cc",
+  "sourceSha256": "9c40870a93a299f9d0ddbc1b35da363e1cf2dbed112d7413423643182eb97142",
+  "files": {
+    "src/intern/dwgreader.cpp": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce",
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_objects.h": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41",
+    "src/libdxfrw.cpp": "285d31f07f0bcb5fb8ab3280a6c677795ee5f278136ad605305077cc0217c3b5",
+    "src/libdwgr.cpp": "221cb808fb75dc9bb6a2b1270b35ce8f8dd32156584dd0089b0b1d9512277f86",
+    "src/libdwgr.h": "07261c424b7afecde57bf3ac4de552a3a41255b4990bf25d3f641ef08c11323b",
+    "src/drw_interface.h": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec",
+    "src/intern/dwgwriter15.cpp": "5ee655b6f9508d68ee5622eac0529fe7adcd449be4518839e7f5d04257908df2",
+    "src/intern/dwgwriter15.h": "8fd523baa520b42589baeb32c71c995a058b3ee0e32b350fd5c02e1cf2400788",
+    "src/intern/dwgwriter.h": "febfc7e26eded23fe6f132d8f10a2473cb609c476caa240e75ca4272010166a4",
+    "dwg2dxf/dx_iface.cpp": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a",
+    "dwg2dxf/dx_iface.h": "ede1593ccad29560d6b935846c4d8a2055fe29f226cfa1bf256f8c7fbcf82b6e"
+  },
+  "owners": {
+    "dictionary_dispatch": {
+      "file": "src/intern/dwgreader.cpp",
+      "line": 15949,
+      "anchor": "case dwgObjType::DICTIONARY:",
+      "checks": [
+        "parseTableEntry(e)",
+        "publishValidatedCommonLinks(e)",
+        "hasCompleteDwgEntries()",
+        "intfa.addNamedObjectDictionary(e)",
+        "intfa.addDictionary(e)",
+        "intfa.addUnsupportedObject(makeRawObject(oType))"
+      ]
+    },
+    "table_style_dispatch": {
+      "file": "src/intern/dwgreader.cpp",
+      "line": 16765,
+      "anchor": "if (rn == \"TABLESTYLE\"",
+      "checks": [
+        "parseTableEntry(e)",
+        "intfa.addTableStyle(e)",
+        "m_typedPayloadValidated = true",
+        "intfa.addUnsupportedObject(raw)"
+      ]
+    },
+    "cell_map_dispatch": {
+      "file": "src/intern/dwgreader.cpp",
+      "line": 16854,
+      "anchor": "if (rn == \"CELLSTYLEMAP\"",
+      "checks": [
+        "parseTableEntry(e)",
+        "intfa.addCellStyleMap(e)",
+        "m_typedPayloadValidated = true",
+        "isCellStyleMapRawOnlyProfile",
+        "intfa.addUnsupportedObject"
+      ]
+    },
+    "dictionary_reader": {
+      "file": "src/drw_objects.cpp",
+      "line": 11539,
+      "anchor": "bool DRW_Dictionary::parseDwgImpl("
+    },
+    "table_style_reader": {
+      "file": "src/drw_objects.cpp",
+      "line": 20504,
+      "anchor": "bool DRW_TableStyle::parseDwg("
+    },
+    "cell_map_reader": {
+      "file": "src/drw_objects.cpp",
+      "line": 22046,
+      "anchor": "bool DRW_CellStyleMap::parseDwgImpl(",
+      "checks": [
+        "DRW_TableEntry::parseDwg",
+        "resolveR2007StreamBounds",
+        "readTableStyleCellStyle("
+      ]
+    },
+    "cell_nested_format": {
+      "file": "src/drw_objects.cpp",
+      "line": 2595,
+      "anchor": "bool readTableStyleCellStyle(",
+      "checks": [
+        "readTableStyleContentFormat("
+      ]
+    },
+    "format_reader": {
+      "file": "src/drw_objects.cpp",
+      "line": 2486,
+      "anchor": "bool readTableStyleContentFormat("
+    },
+    "format_model": {
+      "file": "src/drw_objects.h",
+      "line": 6148,
+      "anchor": "struct DRW_TableStyleContentFormat {"
+    },
+    "dictionary_model": {
+      "file": "src/drw_objects.h",
+      "line": 3732,
+      "anchor": "class DRW_Dictionary : public DRW_TableEntry {"
+    },
+    "style_model": {
+      "file": "src/drw_objects.h",
+      "line": 6310,
+      "anchor": "class DRW_TableStyle : public DRW_TableEntry {"
+    },
+    "cell_model": {
+      "file": "src/drw_objects.h",
+      "line": 6446,
+      "anchor": "class DRW_CellStyleMap : public DRW_TableEntry {"
+    },
+    "adapter_import": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 83064,
+      "anchor": "bool dx_iface::fileImport("
+    },
+    "cell_adapter_capture": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 72303,
+      "anchor": "void dx_iface::addCellStyleMap("
+    },
+    "style_adapter_capture": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 72269,
+      "anchor": "void dx_iface::addTableStyle("
+    },
+    "dictionary_adapter_capture": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 72655,
+      "anchor": "void dx_iface::addDictionary("
+    },
+    "extension_graph_validation": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 14597,
+      "anchor": "CELLSTYLEMAP owner, identity, or canonical edge is ambiguous"
+    },
+    "output_source_selector": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 17079,
+      "anchor": "// Keep immutable source/output bindings only for independently",
+      "checks": [
+        "ACAD_TABLESTYLE",
+        "exactChildrenRoomGraph",
+        "handle == 0x7Fu",
+        "candidate.xDictHandle == 0x162u",
+        "cellStyleMaps.find(0x3C3F7u)",
+        "m_dwgTableStyleOutputSources.emplace",
+        "m_dwgTableStyleOutputSourceGeneration"
+      ]
+    },
+    "source_currentness": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 61383,
+      "anchor": "bool dx_iface::hasUnchangedDwgTableStyleOutputSources() const noexcept"
+    },
+    "staged_objects_inspection": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 62172,
+      "anchor": "bool dx_iface::inspectDwgTableStylesOutput("
+    },
+    "strict_read_preflight": {
+      "file": "dwg2dxf/dx_iface.cpp",
+      "line": 92508,
+      "anchor": "strict-complete conversion requires successful, complete DWG read disposition"
+    },
+    "objects_writer_route": {
+      "file": "dwg2dxf/dx_iface.h",
+      "line": 3116,
+      "anchor": "objectWritePhase = \"TABLESTYLE records\"",
+      "checks": [
+        "writeTableStyle(",
+        "writeCellStyleMap(",
+        "writeTableStyleRaw(",
+        "writeCellStyleMapRaw("
+      ]
+    },
+    "dxf_dictionary_writer": {
+      "file": "src/libdxfrw.cpp",
+      "line": 36301,
+      "anchor": "bool dxfRW::writeDictionaryRecord("
+    },
+    "dxf_style_writer": {
+      "file": "src/libdxfrw.cpp",
+      "line": 15503,
+      "anchor": "bool dxfRW::writeTableStyle("
+    },
+    "dxf_cell_writer": {
+      "file": "src/libdxfrw.cpp",
+      "line": 16180,
+      "anchor": "bool dxfRW::writeCellStyleMap("
+    },
+    "dwg_format_encoder": {
+      "file": "src/drw_objects.cpp",
+      "line": 21019,
+      "anchor": "void putCellStyleMapContentFormat("
+    },
+    "dwg_style_encoder": {
+      "file": "src/drw_objects.cpp",
+      "line": 21164,
+      "anchor": "bool DRW_TableStyle::encodeDwg("
+    },
+    "dwg_cell_encoder": {
+      "file": "src/drw_objects.cpp",
+      "line": 22200,
+      "anchor": "bool DRW_CellStyleMap::encodeDwg("
+    },
+    "dwg_api_graph_transaction": {
+      "file": "src/libdwgr.cpp",
+      "line": 4713,
+      "anchor": "bool dwgRW::writeTableStyleCellStyleMapGraph(",
+      "checks": [
+        "getVersion() != DRW::AC1021",
+        "extensionDictionary->parentHandle != tableStyleHandle",
+        "cellStyleMap->parentHandle != dictionaryHandle",
+        "canonicalKeyCount != 1",
+        "targetHandleCount != 1",
+        "writeObjectTransaction(",
+        "writeTableStyle(*tableStyle)",
+        "writeDictionary(*extensionDictionary)",
+        "writeCellStyleMap(*cellStyleMap)"
+      ]
+    },
+    "dwg_style_writer": {
+      "file": "src/intern/dwgwriter15.cpp",
+      "line": 4804,
+      "anchor": "bool dwgWriter15::writeTableStyle(",
+      "checks": [
+        "prepareDwgCommonObjectState",
+        "prepareTableEntryEed",
+        "registerTableStyleObjectClass",
+        "emitTableStyleObject"
+      ]
+    },
+    "dwg_cell_writer": {
+      "file": "src/intern/dwgwriter15.cpp",
+      "line": 4868,
+      "anchor": "bool dwgWriter15::writeCellStyleMap(",
+      "checks": [
+        "m_version != DRW::AC1021",
+        "writeTypedObject(",
+        "registerCellStyleMapObjectClass",
+        "emitCellStyleMapObject"
+      ]
+    },
+    "dwg_class_registration": {
+      "file": "src/intern/dwgwriter.h",
+      "line": 1140,
+      "anchor": "bool registerCellStyleMapObjectClass("
+    }
+  },
+  "limits": [
+    "Static text and anchor checks identify code locations and explicit references, not branch execution or complete graph/output proof.",
+    "Peer/callback observation, detached controls, strict refusal and producer-provenance limits remain in receipt.md.",
+    "Existing AC1021 child-room snapshot uses fixed handle roles and is not evidence that pool output passes."
+  ]
+}

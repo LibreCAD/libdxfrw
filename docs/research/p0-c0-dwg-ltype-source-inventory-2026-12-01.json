@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Hash-bound source reconciliation for the selected AC1018 and AC1024 DWG linetype-control observers and the public AC1024 receipt facet.",
+  "authority": "Local ODA Open Design Specification for .dwg files v5.4.1 sections 20.4.57 and 20.4.58, PDF SHA-256 1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7. The observed producer order conflict remains open.",
+  "targetComparison": {
+    "treeCheck": "All four paths are absent from the locked LibreCAD tree and from the local b7bd6b692804bb657b050c6a5652a231d3b566b6 merged-candidate tree.",
+    "lockedBlobs": {
+      "libraries/libdxfrw/src/intern/dwgreader.cpp": "ae471df1928269fb8b81009bcd1821d304a003de",
+      "libraries/libdxfrw/src/intern/dwgwriter15.cpp": "7c52152889fcb7da812493324003cdcbf629eb59",
+      "libraries/libdxfrw/src/intern/dwgwriter24.cpp": "851837e1cc26558975431671a4b4cb109dd2c82d"
+    },
+    "behavior": [
+      "The locked bundled writer places the two built-in linetypes before Continuous, emits every child as a soft owner, and still excludes the two phantoms from its declared count.",
+      "The standalone writer emits ordinary soft-owned linetypes first and hard-owned ByLayer then ByBlock last. Its reader recognizes this selected form separately from legacy all-soft or reversed-hard-owned variants.",
+      "The bundled generic control parser reads ordinary count plus two members into the list without the standalone selected physical adjacency proof or the separate source receipt facet."
+    ],
+    "evidenceLevel": "Committed pinned-source inspection plus generated standalone assertions. No bundled app run in this slice."
+  },
+  "buildInventory": "All four files are present in the standalone canonical CMake, Automake and release source lists. The public opt-in facet is listed as an installed header; the bounded observers are private source units.",
+  "validation": {
+    "testCommand": "ctest --test-dir build --output-on-failure -j 3 -R '^(libdxfrw_dwg_(ac1024_(material_wire|layer_source_binding)|physical_source_file_retry|ltype_(control_byblock_ac1018_candidate|multiversion_count|ac1021_count|table_ticket))|p5_ltype_generated_reader_ticket)$'",
+    "testsPassed": 8,
+    "testsFailed": 0,
+    "elapsedSeconds": 2.52,
+    "testLogSha256": "c6a0e0cd3820440d39ef81f63d8ed1bf7a1b5ad03e8543beddaddb0b7fb8bad5",
+    "scope": "Clean AppleClang macOS arm64 build. Covers generated order and count boundaries, separate AC1018 order projections, selected AC1024 control evidence, mutation/refusal and corrected physical-source retry, and same-import AC1018 tickets."
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/drw_dwg_physical_source.h",
+      "candidateBlob": "33481be46b96e3903f4be60096af5e541b4e9e21",
+      "candidateSha256": "2ba795171dcc3c4835c413c38501ee29ede7b7369450f0a14b978e21c7452200",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "installed opt-in physical source receipt facet",
+      "facts": [
+        "Publishes the selected AC1024 LTYPE_CONTROL and adjacent LTYPE numeric identities, decoded-buffer offsets and source ordinal through a separate interface facet.",
+        "The reader selects a schema/kind, binds both adjacent identities to the object map, and delivers only after complete finalized frame coverage and exactly one publication for each frame.",
+        "The borrow is callback-local. Source identity remains separate from linetype names, graph closure and output authority."
+      ],
+      "evidence": [
+        "docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json",
+        "docs/research/p8d-physical-source-consumer-ci-2026-11-29.json"
+      ],
+      "open": [
+        "Additional source profiles and semantic output require independent producer evidence and graph qualification."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ac1024_ltype_control_wire.h",
+      "candidateBlob": "e1f358bd2bdd729c04f5d8a7730134071bc9619a",
+      "candidateSha256": "47ffbadad40ea2aa662fa8f5008fe8306e750364b785188dbc82c7ddd6448085",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "bounded AC1024 LTYPE_CONTROL and following LTYPE wire observer",
+      "facts": [
+        "Checks the selected 14-byte control frame, exact scalar and handle windows, ordinary count 1 and ordered absolute handle roles and targets. The AC1024 writer's generated profile has Continuous followed by hard-owned ByLayer and ByBlock.",
+        "Checks the immediately following 29-byte LTYPE frame, including decoded fixed type, self identity 0x0F and CRC-valid framing. The caller confirms the object-map position and retained control publication.",
+        "Other valid control shapes and ambiguous source slot semantics remain outside this receipt."
+      ],
+      "evidence": [
+        "docs/research/p5-ltype-writer-normative-phantom-order-2026-11-11.json",
+        "docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json"
+      ],
+      "open": [
+        "Resolve the specification and producer order conflict independently before generic semantic assignment or export."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.cpp",
+      "candidateBlob": "491132fc3e7409724d15157afba3760c1b70a9e4",
+      "candidateSha256": "27a9b04c103c8efc2afc20bec9c35a0395e78cff1b7892676d7f469c1047f1c1",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "AC1018 selected legacy LTYPE_CONTROL/ByBlock bounded body comparator",
+      "facts": [
+        "Validates the supplied control and row windows, common fields, role and target spans, ByBlock typed fields, signed zero and the 256-byte string area.",
+        "Keeps the observed source's ByBlock-then-ByLayer ordering and the generated normative ByLayer-then-ByBlock ordering in separate entry points. The generated entry uses an uppercase raw BYBLOCK spelling.",
+        "The core library builds this observer. Tracked callers are generated and research controls. The runtime reader's separate same-import tickets provide independent provenance."
+      ],
+      "evidence": [
+        "docs/research/p5-ac1018-ltype-control-byblock-source-observer-2026-11-11.json",
+        "docs/research/p5-ltype-writer-normative-phantom-order-2026-11-11.json"
+      ],
+      "open": [
+        "Further sibling resolution, whole-source closure and native semantics remain separate."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.h",
+      "candidateBlob": "2105e527f9b30c44261e5503a83536d3603d6901",
+      "candidateSha256": "5d32bf8273481564a3a0ee18f5e7799765aa6cbf00074475c27dde14c98a1806",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "private observation contract for the two selected AC1018 style-control order profiles",
+      "facts": [
+        "Returns bounded raw handle spans and selected identities for the supplied raw and typed pair. Refusals clear the result.",
+        "Caller-supplied bodies carry no source or CRC provenance. Both order profiles are scoped to this selected control and ByBlock row."
+      ],
+      "evidence": [
+        "docs/research/p5-ac1018-ltype-control-byblock-source-observer-2026-11-11.json"
+      ],
+      "open": [
+        "A matched pair still needs reader-issued provenance and independent graph checks for output use."
+      ]
+    }
+  ]
+}

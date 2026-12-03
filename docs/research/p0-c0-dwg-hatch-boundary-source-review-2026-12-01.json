@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "f5bf79c3e9704668c56da3727263375c778fed5a",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG HATCH and MPOLYGON boundary reference partitioning",
+  "scope": "Compare the internal DWG HATCH/MPOLYGON boundary-handle helper and its production callers with the pinned bundled source, with a local AC1021 read comparison and focused generated controls. This classifies a source delta; it does not qualify native associative behavior.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledEntityBlob": "bb6bae561077c273241670843137e10b4c3e9ba1",
+    "facts": [
+      "The pinned bundled HATCH and MPOLYGON DWG readers accumulate the total number of boundary handles across loops, read that many bounded handle tokens after the common entity handles, and do not store the decoded tokens on the loops. The source retains a total rather than the per-loop counts.",
+      "The standalone reader retains a count per loop, calls this helper after the common entity handles, resolves selected soft-pointer forms against the owning entity handle, and publishes per-loop handle lists after all reads succeed. Its source DWG writer serializes stored per-loop counts and emits code-4 absolute soft-pointer handles.",
+      "The helper validates count/loop correspondence, non-null loops, aggregate count and 32-bit resolved handles. It refuses wrong-role or truncated tokens before replacing any loop list; it does not promise to rewind the input buffer after a failed multi-token attempt."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwghatchboundary.h",
+      "candidateBlob": "505c8628b0225e682cc1d1a7bd834a63804e98bd",
+      "candidateMode": "100644",
+      "candidateSha256": "d7855c97177c1eec524779e052b5429a7a8f6ae6ddd88bdcea33f9b454585f86",
+      "lockedTargetBlob": null,
+      "classification": "internal seam for bounded per-loop HATCH and MPOLYGON DWG boundary handle decoding",
+      "facts": [
+        "The declared readBoundaryHandles wrapper delegates to the same per-loop decoder used in standalone HATCH and MPOLYGON production readers; the tests use this seam to exercise raw valid and malformed handle streams.",
+        "A selected local AC1021 source read completed under both implementations. Both delivered 24 HATCH entities and 30 non-null loops; the bundled callback had no populated loop reference lists while the standalone callback had 32 references across 15 loops."
+      ],
+      "open": [
+        "The selected file is from a local user corpus with unverified producer provenance; the probe counts references but does not independently verify target identities, geometric agreement or native edit/recompute. The helper and per-loop delivery do not establish complete drawing graph closure or arbitrary HATCH/MPOLYGON interoperability."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceDrawing": "local user corpus tests/samples/AC1021/tablet.dwg; the drawing is not added by this review",
+    "sourceDrawingSha256": "7f203649dc8434ef7cf7a46f7f6def2a0192a1163ba34ebcf88ebfe69635ccd4",
+    "sourceDrawingProvenance": "Unauthenticated local corpus; no producer or repository provenance claimed.",
+    "comparison": "Read the same file through each library with extrusion disabled using separate matching-header adapters. Both read returns succeeded with error 0. Bundled: 24 HATCH, 30 loops, zero nonempty lists and zero references. Standalone: 24 HATCH, 30 loops, 15 nonempty lists and 32 references. Totals alone do not prove any reference resolves to the intended target.",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdwgr.h\"\n#include <cstddef>\n#include <iostream>\nstruct Probe : NoOpAdapter {\n  std::size_t hatches=0, loops=0, nonempty=0, refs=0;\n  void addDimArc(const DRW_DimArc*) override {}\n  void addHatch(const DRW_Hatch* hatch) override {\n    if (!hatch) return;\n    ++hatches;\n    for (const auto& loop : hatch->looplist) {\n      if (!loop) continue;\n      ++loops;\n      refs += loop->m_boundaryHandles.size();\n      nonempty += !loop->m_boundaryHandles.empty();\n    }\n  }\n};\nint main(int argc, char** argv) {\n  if (argc != 2) return 2;\n  Probe probe;\n  dwgRW input(argv[1]);\n  const bool success=input.read(&probe,false);\n  std::cout << \"read=\" << success << \" error=\" << static_cast<int>(input.getError())\n            << \" hatches=\" << probe.hatches << \" loops=\" << probe.loops\n            << \" nonempty=\" << probe.nonempty << \" refs=\" << probe.refs << '\\n';\n  return 0;\n}\n",
+    "probeSourceSha256": "b79d07b3ff58905394d29df5aadb435931e9fb66429955fcb4e5e20d9eab5a87",
+    "probeNoOpAdapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "probeNoOpAdapterSha256": "e0051594f2b3a9c52336965771fd7e2191104fdfc7e6fc04ea96d85711ef00ee",
+    "bundledLogSha256": "80287734616a76a99d25989acc23b38af8d262548c4358cec5a0b1e659299c7a",
+    "candidateLogSha256": "b45d5ac3e9069a193f96c9d7d268a8d884bea14f6c55a0325f42a2ba4ac335b5",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "ed61e3913edde0e5d2135012369002813b90012521514a9e1e33261cccc22201",
+    "buildScope": "The copied-source candidate build has drw_entities.cpp and the reviewed helper identical to candidate f5bf. It is not asserted that every build input matches that revision.",
+    "focusedCTest": "dwg_hatch_dwg_boundary_references passed 1/1 on the copied-source build. Current test source covers generated HATCH/MPOLYGON controls at AC1018/AC1021/AC1024/AC1027 and ASCII/Binary handoff, per-loop partitions and identity; it separately exercises wrong-role, truncation, 32-bit width and count rejection. The test executable was built before the latest source snapshot; the relevant drw_entities.cpp, helper and test source match the reviewed candidate.",
+    "focusedTestExecutableSha256": "5a2ca47fb844a4b733491b561b54f6ae0fbc62d48e8d6fcffe098f46033432fa",
+    "focusedLogSha256": "ede49680ccf39420faf3bb10a8db92e4a2ef088efd81456ae51b20b06641ca0d"
+  },
+  "relatedEvidence": [
+    "docs/research/par-140-hatch-dwg-boundary-reference-fast-slice-2026-10-20.json",
+    "docs/research/p8-ac1021-hatch-source-handle-restoration-regression-2026-11-10.json"
+  ],
+  "supportClaimEffect": "No consumer, native associativity, complete graph or interoperability profile is promoted."
+}

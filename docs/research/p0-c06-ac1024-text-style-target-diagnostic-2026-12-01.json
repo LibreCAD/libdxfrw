@@ -1,0 +1,123 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1024-text-style-target-diagnostic-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PASS_SELECTED_DIAGNOSTIC",
+  "baseCommit": "0ed2f7f82075c7ec1e39617ff8576b7a282622a2",
+  "planScopeCommit": "96c6c26ae",
+  "planChild": "C0.6.remaining-after-mline-style-wire.ac1024-text-style-target-diagnostic",
+  "supportClaimEffect": "none",
+  "scope": "AC1024 TEXT, nonzero one-byte absolute role-5 STYLE pointer: emit an integrity error when the same-read style table has no matching STYLE record while preserving tolerant typed callbacks. Other entity types, pointer roles, widths, nulls, versions, source graph closure, native rendering and output qualification remain open.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Handle encodings and roles.",
+      "20.4.3": "TEXT has a STYLE hard-pointer H in common handle data.",
+      "20.4.56": "STYLE record."
+    }
+  },
+  "producerPositive": {
+    "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
+    "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+    "provenance": "Local user-supplied AC1024 drawing. Its exact authoring application/version and redistribution rights were not established; no drawing bytes are included.",
+    "independentTrace": "GNU LibreDWG 0.14 dwgread -v5 -O JSON observes TEXT 0x20B5 text Scale, owner BLOCK_HEADER 0x20A8, STYLE role 5 length 1 target 0x29 named Roman, decoded OBJECTS frame offset 21375, size 75, stored and independently checked CRC 0x7DF6. These observations do not establish full source ownership or production lineage.",
+    "commands": [
+      "shasum -a 256 /Users/dli/doc/dwg/title_block-iso.dwg",
+      "dwgread -v5 -O JSON -o /private/tmp/text-sample-study-trace.json /Users/dli/doc/dwg/title_block-iso.dwg > /private/tmp/text-sample-study-trace.log 2>&1",
+      "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --producer-text-style /Users/dli/doc/dwg/title_block-iso.dwg"
+    ],
+    "callback": "Optional selector observes the named TEXT exactly once with Roman style, one publication, no raw callback, no selected-target diagnostic and successful read for both extrusion modes.",
+    "mutationLimit": "No producer negative is claimed: the compressed origin for the target byte is shared by 30 decoded locations, so a literal-only whole-file change cannot isolate it."
+  },
+  "generatedControls": {
+    "description": "Existing registered diagnostic test authors three synthetic AC1024 whole-DWG inputs: TEXT STYLE hard pointers to STYLE 0x13, wrong-kind LAYER 0x12 and absent 0x7E. Both negatives retain TEXT and following LINE callbacks; diagnostic records selected TEXT and missing target, and same reader alternates bad and corrected sources in both extrusion modes.",
+    "independentObservation": "GNU LibreDWG 0.14 JSON independently decoded the three scratch generated inputs: role-5 one-byte targets 0x13, 0x12 and 0x7E respectively; it reports 0x13 as STYLE STANDARD and 0x12 as LAYER 0. These are generated controls, not producer-derived mutations.",
+    "scratchHarness": "/private/tmp/text-style-target-study.cpp",
+    "scratchHarnessSha256": "e5b5096735a5d0a9f5ce2e0c15b187ec236a88bf3a9ded2efbbd1c1697350497",
+    "scratchFiles": [
+      {
+        "path": "/private/tmp/text-style-target-19.dwg",
+        "sha256": "0834657dc38eb283df97b02dcfa9d85ddb3ae4eaa52a1f9f07f096a7da72c433"
+      },
+      {
+        "path": "/private/tmp/text-style-target-18.dwg",
+        "sha256": "7549516978545b98299f4a6daecd5201d4c129876d620f1fc8c4de547f25bc2b"
+      },
+      {
+        "path": "/private/tmp/text-style-target-126.dwg",
+        "sha256": "d0b8bad6e8694461cfcaa558b786d457a75980954118bdae8d1610c3d361b2ac"
+      }
+    ],
+    "output": "The registered control reuses the same dx_iface adapter to import each invalid source then corrected source, across ASCII and Binary DXF and strict/explicit-partial policies. Invalid export refuses and preserves sentinel; corrected export succeeds, clears the diagnostic, and libdxfrw DXF readback finds exactly one TEXT with STANDARD style. Readback is a local consistency check, not an independent native rendering proof.",
+    "truncation": "Unit control fills diagnostic ledger and confirms the new diagnostic increments dropped count; existing incomplete-observation guards stay in force. Null, non-hard, relative, wide and AC1021 tokens remain outside scope."
+  },
+  "tests": {
+    "platform": "macOS arm64, AppleClang 21, Ninja; static library builds.",
+    "normal": "Focused libdxfrw_dwg_entity_table_ref_diagnostic and libdxfrw_dwg_ac1024_header_suffix: 2/2 PASS, 2.94 s; optional real-sample selector PASS.",
+    "asanUbsan": "Separate Debug build with -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer and matching linker flags: focused 2/2 PASS, 6.72 s; optional real-sample selector PASS.",
+    "dedupOn": "LIBDXFRW_DEDUP_TEST_ADAPTER=ON normal and sanitizer profiles tested.",
+    "dedupOff": "Clean unchanged base 0ed2f7f82 fails configure before build because four pre-existing tests refer to $<TARGET_OBJECTS:libdxfrw_test_adapter> when that target is absent. In a separate scratch clone only, replacing those four references with the existing _libdxfrw_test_adapter_source variable permits OFF configure; focused diagnostic CTest 1/1 and optional sample selector PASS. This baseline workaround is not included in the proposed patch.",
+    "windows": "Windows/shared-library allocator interception and MSVC were not tested; the existing diagnostic test overrides global allocation. No Windows binary compatibility claim.",
+    "inventory": "Frozen default CTest inventory PASS 1434; build/source-release inventory PASS 1581.",
+    "digest": "Temporary-index implementation digest 5f02ed50286aadfed8212fdcc1b895492220e04d58bd5794f8ff2aec8d7de732 for 827 inputs; requires recomputation after integration.",
+    "focusedSelector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_entity_table_ref_diagnostic|libdxfrw_dwg_ac1024_header_suffix)$' --output-on-failure",
+    "integrated": "On candidate 96c6c26ae with reviewed patch: 13/13 combined LINE, CLAYER, MLINE, MINSERT, HEADER and diagnostic tests passed (16.43 s); local-sample TEXT selector and multi-version ODA MLINE selector passed; independent LibreDWG and ezdxf staged ASCII/Binary one- and 17-LINE readback passed with no audit errors or fixes."
+  },
+  "patch": {
+    "path": "/private/tmp/text-style-target-diagnostic-0ed2f7f82.patch",
+    "sha256": "60fee994bf0e265b3ecb43e0eb9fd9e9072c7ccebf05fa575aeec6b19a71a974",
+    "sourceFileSha256": {
+      "dwg2dxf/dx_partial_dwg_integrity.h": "0d435e3338404c98a2bafd0cf8bbb6d594c57b692fbe3dc7ebf80b55a7264f04",
+      "src/intern/dwgreader.cpp": "d825e009b117da4c7d276be9e1b53161bdd5f9415370bf1a3cccb0389cc7911e",
+      "src/intern/dwgreader.h": "dc394b18261e2297f12f2a345ba1f9dde6af03fe19b45fc4b3a6477a031cf371",
+      "src/libdwgr.h": "133919001cebf0d2062daad56e564fefb95578833d00f899b5b99a911778be35",
+      "tests/CMakeLists.txt": "f47e4f89b56c816cfe88994445a9be9e2aaa261811ea74448fb255797c7ee1df",
+      "tests/dwg_ac1024_header_suffix_tests.cpp": "257b072ad5adf63761c34a80d8c6eac2894eacb2ed55f3fe0cee316052440a93",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "42b983263a5e064cab37818c21d08a532708fdedee453d3336eebc2f6a421f26"
+    }
+  },
+  "limits": [
+    "The local sample is externally supplied, with unverified authoring product/version; producer-positive support is limited to its selected physical and callback observations.",
+    "Wrong-kind/missing target and conversion retry evidence uses generated controls; no independent producer mutant or generalized target-graph closure is claimed.",
+    "No general version, width, role, glyph/rendering, native CAD, or platform qualification.",
+    "Existing unrelated source and HEADER/output gates remain in force."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

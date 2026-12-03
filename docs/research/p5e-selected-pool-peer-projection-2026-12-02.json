@@ -1,0 +1,948 @@
+{
+  "OBJECTS": [
+    {
+      "object": "DICTIONARY",
+      "index": 9,
+      "type": 42,
+      "handle": [
+        0,
+        1,
+        12
+      ],
+      "size": 623,
+      "bitsize": 4556,
+      "is_xdic_missing": 1,
+      "ownerhandle": [
+        4,
+        0,
+        0,
+        0
+      ],
+      "numitems": 16,
+      "cloning": 1,
+      "is_hardowner": 0,
+      "items": {
+        "ACAD_COLOR": [
+          2,
+          2,
+          12682,
+          12682
+        ],
+        "ACAD_GROUP": [
+          2,
+          1,
+          13,
+          13
+        ],
+        "ACAD_LAYOUT": [
+          2,
+          2,
+          10728,
+          10728
+        ],
+        "ACAD_MATERIAL": [
+          2,
+          2,
+          12681,
+          12681
+        ],
+        "ACAD_MLEADERSTYLE": [
+          2,
+          3,
+          489548,
+          489548
+        ],
+        "ACAD_MLINESTYLE": [
+          2,
+          1,
+          27,
+          27
+        ],
+        "ACAD_PLOTSETTINGS": [
+          2,
+          2,
+          10729,
+          10729
+        ],
+        "ACAD_PLOTSTYLENAME": [
+          2,
+          2,
+          10726,
+          10726
+        ],
+        "ACAD_SCALELIST": [
+          2,
+          3,
+          489530,
+          489530
+        ],
+        "ACAD_TABLESTYLE": [
+          2,
+          2,
+          13277,
+          13277
+        ],
+        "ACAD_VISUALSTYLE": [
+          2,
+          2,
+          13260,
+          13260
+        ],
+        "ACDB_RECOMPOSE_DATA": [
+          2,
+          3,
+          490433,
+          490433
+        ],
+        "ACDBVARIABLEDICTIONARY": [
+          2,
+          2,
+          4858,
+          4858
+        ],
+        "AEC_CLASSIFICATION_SYSTEM_DEFS": [
+          2,
+          3,
+          463826,
+          463826
+        ],
+        "AEC_PROPERTY_SET_DEFS": [
+          2,
+          3,
+          463827,
+          463827
+        ],
+        "ASE_INDEX_DICTIONARY": [
+          2,
+          3,
+          487495,
+          487495
+        ]
+      }
+    },
+    {
+      "object": "STYLE",
+      "index": 12,
+      "type": 53,
+      "handle": [
+        0,
+        1,
+        15
+      ],
+      "size": 90,
+      "bitsize": 692,
+      "eed": [
+        {
+          "size": 22,
+          "handle": [
+            5,
+            1,
+            16
+          ],
+          "code": 0,
+          "value": "Verdana"
+        },
+        {
+          "code": 71,
+          "value": 34
+        }
+      ],
+      "is_xdic_missing": 1,
+      "ownerhandle": [
+        4,
+        1,
+        3,
+        3
+      ],
+      "name": "STANDARD",
+      "is_xref_resolved": 0,
+      "xref": [
+        5,
+        0,
+        0,
+        0
+      ],
+      "is_shape": 0,
+      "is_vertical": 0,
+      "text_size": 0.0,
+      "width_factor": 1.0,
+      "oblique_angle": 0.0,
+      "generation": 0,
+      "last_height": 0.33832445596045,
+      "font_file": "verdana.ttf",
+      "bigfont_file": ""
+    },
+    {
+      "object": "DICTIONARY",
+      "index": 64,
+      "type": 42,
+      "handle": [
+        0,
+        2,
+        13277
+      ],
+      "size": 40,
+      "bitsize": 262,
+      "is_xdic_missing": 1,
+      "ownerhandle": [
+        4,
+        1,
+        12,
+        12
+      ],
+      "reactors": [
+        [
+          4,
+          1,
+          12,
+          12
+        ]
+      ],
+      "numitems": 1,
+      "cloning": 1,
+      "is_hardowner": 0,
+      "items": {
+        "Standard": [
+          2,
+          2,
+          13278,
+          13278
+        ]
+      }
+    },
+    {
+      "object": "TABLESTYLE",
+      "index": 65,
+      "type": 508,
+      "handle": [
+        0,
+        2,
+        13278
+      ],
+      "size": 280,
+      "bitsize": 2123,
+      "is_xdic_missing": 0,
+      "ownerhandle": [
+        8,
+        0,
+        0,
+        13277
+      ],
+      "reactors": [
+        [
+          4,
+          2,
+          13277,
+          13277
+        ]
+      ],
+      "xdicobjhandle": [
+        3,
+        3,
+        490431,
+        490431
+      ],
+      "num_unknown_bits": 2153,
+      "unknown_bits": "A0000000000003E0FC000000000000F83F0000000000000124040A0000003040201C00030C007F7FE00000030400FEFFC00000060801FDFF8000000C1003FBFF000000182007F7FE00000030400FEFFC00000060800000400010000000000000308082C0000006080403800061800FEFFC00000060801FDFF8000000C1003FBFF000000182007F7FE00000030400FEFFC00000060801FDFF8000000C10000008000200000000000004901058000000C1008070000C3001FDFF8000000C1003FBFF000000182007F7FE00000030400FEFFC00000060801FDFF8000000C1003FBFF000000182000001000048429803A00308037003200308039003200552001804233DD33077BBF510F510F510FF01",
+      "_subclass": "AcDbTableStyle",
+      "name": "Standard",
+      "flow_direction": 0,
+      "flags": 0,
+      "horiz_cell_margin": 1.5,
+      "vert_cell_margin": 1.5,
+      "is_title_suppressed": 0,
+      "is_header_suppressed": 0,
+      "rowstyles": [
+        {
+          "text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "text_height": 4.5,
+          "text_alignment": 2,
+          "text_color": {
+            "rgb": "c1000000"
+          },
+          "fill_color": {
+            "index": 256,
+            "rgb": "c3000007"
+          },
+          "has_bgcolor": 0,
+          "borders": [
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            },
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            },
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            },
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            },
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            },
+            {
+              "linewt": -2,
+              "visible": 1,
+              "color": {
+                "rgb": "c1000000"
+              }
+            }
+          ]
+        },
+        {
+          "text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "text_height": 0.0,
+          "text_alignment": 0,
+          "text_color": {
+            "index": 256,
+            "rgb": "c2000005"
+          },
+          "fill_color": {
+            "index": 256,
+            "rgb": "c28000c1"
+          },
+          "has_bgcolor": 0,
+          "borders": [
+            {
+              "linewt": -32671,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2000100"
+              }
+            },
+            {
+              "linewt": 0,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2fffd01"
+              }
+            },
+            {
+              "linewt": 12288,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2fffd01"
+              }
+            },
+            {
+              "linewt": 12288,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2fffd01"
+              }
+            },
+            {
+              "linewt": 12288,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2fffd01"
+              }
+            },
+            {
+              "linewt": 12288,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2fffd01"
+              }
+            }
+          ]
+        },
+        {
+          "text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "text_height": 0.0,
+          "text_alignment": 0,
+          "text_color": {
+            "index": 256,
+            "rgb": "c2900400"
+          },
+          "fill_color": {
+            "index": 256,
+            "rgb": "c208100c"
+          },
+          "has_bgcolor": 0,
+          "borders": [
+            {
+              "linewt": 6150,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2000100"
+              }
+            },
+            {
+              "linewt": 0,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2f8df1f"
+              }
+            },
+            {
+              "linewt": 1027,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2000100"
+              }
+            },
+            {
+              "linewt": 0,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2f8df1f"
+              }
+            },
+            {
+              "linewt": 1027,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2000100"
+              }
+            },
+            {
+              "linewt": 0,
+              "visible": 0,
+              "color": {
+                "index": 256,
+                "rgb": "c2f8df1f"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "object": "DICTIONARY",
+      "index": 6154,
+      "type": 42,
+      "handle": [
+        0,
+        3,
+        490431
+      ],
+      "size": 110,
+      "bitsize": 822,
+      "is_xdic_missing": 1,
+      "ownerhandle": [
+        4,
+        2,
+        13278,
+        13278
+      ],
+      "numitems": 1,
+      "cloning": 1,
+      "is_hardowner": 1,
+      "items": {
+        "ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP": [
+          2,
+          3,
+          490432,
+          490432
+        ]
+      }
+    },
+    {
+      "object": "CELLSTYLEMAP",
+      "index": 6155,
+      "type": 514,
+      "handle": [
+        0,
+        3,
+        490432
+      ],
+      "size": 721,
+      "bitsize": 5536,
+      "is_xdic_missing": 1,
+      "ownerhandle": [
+        8,
+        0,
+        0,
+        490431
+      ],
+      "reactors": [
+        [
+          4,
+          3,
+          490431,
+          490431
+        ]
+      ],
+      "_subclass": "AcDbCellStyleMap",
+      "cells": [
+        {
+          "cellstyle.type": 5,
+          "cellstyle.data_flags": 1,
+          "cellstyle.property_override_flags": 0,
+          "cellstyle.merge_flags": 32768,
+          "cellstyle.bg_color": {
+            "rgb": "c8000000"
+          },
+          "cellstyle.content_layout": 1,
+          "cellstyle.content_format.property_override_flags": 0,
+          "cellstyle.content_format.property_flags": 0,
+          "cellstyle.content_format.value_data_type": 512,
+          "cellstyle.content_format.value_unit_type": 0,
+          "cellstyle.content_format.value_format_string": "",
+          "cellstyle.content_format.rotation": 0.0,
+          "cellstyle.content_format.block_scale": 1.0,
+          "cellstyle.content_format.cell_alignment": 5,
+          "cellstyle.content_format.content_color": {
+            "rgb": "c1000000"
+          },
+          "cellstyle.content_format.text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "cellstyle.content_format.text_height": 6.0,
+          "cellstyle.margin_override_flags": 1,
+          "cellstyle.vert_margin": 1.5,
+          "cellstyle.horiz_margin": 1.5,
+          "cellstyle.bottom_margin": 1.5,
+          "cellstyle.right_margin": 1.5,
+          "cellstyle.margin_horiz_spacing": 0.18,
+          "cellstyle.margin_vert_spacing": 0.18,
+          "cellstyle.num_borders": 6,
+          "cellstyle.borders": [
+            {
+              "index_mask": 1,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 2,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 4,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 8,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 16,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 32,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            }
+          ],
+          "id": 1,
+          "type": 1,
+          "name": "_TITLE"
+        },
+        {
+          "cellstyle.type": 5,
+          "cellstyle.data_flags": 1,
+          "cellstyle.property_override_flags": 0,
+          "cellstyle.merge_flags": 0,
+          "cellstyle.bg_color": {
+            "rgb": "c8000000"
+          },
+          "cellstyle.content_layout": 1,
+          "cellstyle.content_format.property_override_flags": 0,
+          "cellstyle.content_format.property_flags": 0,
+          "cellstyle.content_format.value_data_type": 512,
+          "cellstyle.content_format.value_unit_type": 0,
+          "cellstyle.content_format.value_format_string": "",
+          "cellstyle.content_format.rotation": 0.0,
+          "cellstyle.content_format.block_scale": 1.0,
+          "cellstyle.content_format.cell_alignment": 5,
+          "cellstyle.content_format.content_color": {
+            "rgb": "c1000000"
+          },
+          "cellstyle.content_format.text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "cellstyle.content_format.text_height": 4.5,
+          "cellstyle.margin_override_flags": 1,
+          "cellstyle.vert_margin": 1.5,
+          "cellstyle.horiz_margin": 1.5,
+          "cellstyle.bottom_margin": 1.5,
+          "cellstyle.right_margin": 1.5,
+          "cellstyle.margin_horiz_spacing": 0.18,
+          "cellstyle.margin_vert_spacing": 0.18,
+          "cellstyle.num_borders": 6,
+          "cellstyle.borders": [
+            {
+              "index_mask": 1,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 2,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 4,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 8,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 16,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 32,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            }
+          ],
+          "id": 2,
+          "type": 1,
+          "name": "_HEADER"
+        },
+        {
+          "cellstyle.type": 5,
+          "cellstyle.data_flags": 1,
+          "cellstyle.property_override_flags": 0,
+          "cellstyle.merge_flags": 0,
+          "cellstyle.bg_color": {
+            "rgb": "c8000000"
+          },
+          "cellstyle.content_layout": 1,
+          "cellstyle.content_format.property_override_flags": 0,
+          "cellstyle.content_format.property_flags": 0,
+          "cellstyle.content_format.value_data_type": 512,
+          "cellstyle.content_format.value_unit_type": 0,
+          "cellstyle.content_format.value_format_string": "",
+          "cellstyle.content_format.rotation": 0.0,
+          "cellstyle.content_format.block_scale": 1.0,
+          "cellstyle.content_format.cell_alignment": 2,
+          "cellstyle.content_format.content_color": {
+            "rgb": "c1000000"
+          },
+          "cellstyle.content_format.text_style": [
+            5,
+            1,
+            15,
+            15
+          ],
+          "cellstyle.content_format.text_height": 4.5,
+          "cellstyle.margin_override_flags": 1,
+          "cellstyle.vert_margin": 1.5,
+          "cellstyle.horiz_margin": 1.5,
+          "cellstyle.bottom_margin": 1.5,
+          "cellstyle.right_margin": 1.5,
+          "cellstyle.margin_horiz_spacing": 0.18,
+          "cellstyle.margin_vert_spacing": 0.18,
+          "cellstyle.num_borders": 6,
+          "cellstyle.borders": [
+            {
+              "index_mask": 1,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 2,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 4,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 8,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 16,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            },
+            {
+              "index_mask": 32,
+              "border_overrides": 0,
+              "border_type": 1,
+              "color": {
+                "rgb": "c1000000"
+              },
+              "linewt": -2,
+              "ltype": [
+                5,
+                0,
+                0,
+                0
+              ],
+              "visible": 0,
+              "double_line_spacing": 0.045
+            }
+          ],
+          "id": 3,
+          "type": 2,
+          "name": "_DATA"
+        }
+      ]
+    }
+  ]
+}

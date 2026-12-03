@@ -1,0 +1,60 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-nonaxial-ellipse-observed-loss-lifetime-2026-11-30",
+  "supportClaimEffect": "none; design investigation only",
+  "consumer": {
+    "repository": "https://github.com/LibreCAD/LibreCAD",
+    "checkout": "/private/tmp/librecad-parity-20261130",
+    "head": "18980012860335fe0f58f334cdee52b339a05e02",
+    "sourceState": "The filter file had concurrent uncommitted changes at inspection; the source hash identifies the inspected snapshot, not a committed release.",
+    "filterSha256": "78515c95100d4f835dd7532e6d320e29304c3bc50a785bc780d0fca113efd6f1"
+  },
+  "trigger": "RS_FilterDXFRW::addEllipse calls canCreatePlanarEntity and returns without creating an entity when the supplied extrusion is not normalized axial. A debug warning is issued, but the skipped entity has no entity-side metadata to preserve its loss. An ordinary save therefore needs an independently verified persistent refusal path; selected material-source gates do not establish coverage for all inputs.",
+  "affectedOwners": [
+    {
+      "path": "librecad/src/lib/filters/rs_filterdxfrw.cpp",
+      "areas": "canCreatePlanarEntity/addEllipse; addBlock/setBlock/endBlock owner selection; embedXref; fileImport; fileExport preflight"
+    },
+    {
+      "path": "librecad/src/lib/engine/document/blocks/rs_block.h",
+      "areas": "RS_BlockData and existing unretainedXrefOle marker"
+    },
+    {
+      "path": "librecad/src/lib/engine/document/blocks/rs_block.cpp",
+      "areas": "RS_Block::clone copies RS_BlockData"
+    },
+    {
+      "path": "librecad/src/lib/engine/document/rs_graphic.h",
+      "areas": "graphic-owned loss state with document lifetime"
+    },
+    {
+      "path": "librecad/src/lib/engine/document/rs_graphic.cpp",
+      "areas": "initForNewDocument resets a truly cleared document"
+    },
+    {
+      "path": "librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp",
+      "areas": "generated import/export, block and XREF controls"
+    }
+  ],
+  "design": [
+    "Record observed skipped ELLIPSE loss against a known live owning block; for top-level, dummy, unknown or ambiguous ownership retain a conservative graphic-level loss marker. Never infer unique ownership from an overwritten block-handle map.",
+    "Use a compact reason-distinguishing extension of the existing block loss pattern, preserving the OLE reason and its diagnostic; do not mislabel ellipse loss as OLE. Keep graphic loss outside per-import metadata cleared by fileImport, because importing again into the same populated graphic must not erase previous observed loss.",
+    "On the actual whole-document reset clear graphic loss. Block clone and rename must retain its reason; deleting an affected block permits a later save only when no other observed loss remains. Before the existing special *D block removal, conservatively promote a loss unless that removal is independently shown safe.",
+    "During XREF embedding transfer loss from the external graphic and nested blocks to the containing block, including loss already observed on partial import; preserve reasons on namespaced copies and treat collisions conservatively. Do not infer anything about unread records.",
+    "Reject DXF and available DWG output before either writer touches the destination; report the relevant observed loss. A same-filter retry with a clean graphic must succeed when otherwise supported. No new public codec callback is needed."
+  ],
+  "proposedFastTests": [
+    "Generate axial and non-axial ELLIPSE DXF sources in ASCII and binary; exercise top-level, named-block, dummy/paper, unknown and special *D contexts with bundled and system providers.",
+    "For both applicable output formats verify rejection, diagnostic and unchanged destination sentinel; verify a clean same-filter retry and retention of the marker when an existing graphic is imported into again.",
+    "Check clone, rename, deletion and undo/reinstatement of marked blocks; exercise direct and nested XREFs, name collision, and partial read after an observed skipped ellipse versus failure before observation.",
+    "Ensure unrelated or axial content remains eligible, and use generated DWG controls only where the provider can actually produce and import the selected profile."
+  ],
+  "limitations": [
+    "This is a read-only source-lifetime investigation; the proposed implementation and test matrix have not been run as part of this receipt.",
+    "The design prevents silent saving after an observed omission; it does not preserve, render, edit or establish support for non-axial ellipses.",
+    "Reader callback context and physical source coverage may be incomplete or ambiguous; such cases must not be promoted to known ownership. The marker cannot establish whether unread content exists after a failed import.",
+    "A graphic-level marker intentionally may refuse saving after an ambiguous loss until the document is reset or the source is reopened cleanly. Native CAD and platform interoperability are not qualified."
+  ],
+  "supersededOnDirectOwnership": "Implementation cf12e005 uses document-level loss for all directly skipped ellipses until independent physical owner proof exists; the proposed direct named-block attribution below is not implemented.",
+  "implementationReceipt": "p0-c0-librecad-nonaxial-loss-refusal-2026-11-30.json"
+}

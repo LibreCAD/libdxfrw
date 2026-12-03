@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target": {
-    "commit": "512d8bd86612f17158d4d222fcdc8a7c2b052c57",
+    "commit": "2043e5254fbf71729e97bd54e48a184153161ff2",
     "repository": "git@github.com-librecad:LibreCAD/LibreCAD.git"
   },
   "fixturePolicy": "no-drawing-payloads; source-and-metadata-only",

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "1baa49a112ebbd8fb541d9464d8021cbbc3d28bb",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF selected source-bound staging composition",
+  "scope": "One private opt-in selected AC1024 typed LINE/Continuous source and staged DXF transaction composer.",
+  "targetComparison": "No same-named source is present in the pinned bundled target manifest. The composer uses existing standalone source-census and staged inspectors and is not installed into an ordinary CLI route.",
+  "evidence": [
+    "docs/research/p0-c3-selected-continuous-source-transaction-2026-12-01.json",
+    "docs/research/p0-c3-continuous-provider-source-projection-2026-12-01.json",
+    "docs/research/p6-c1-ac1024-continuous-selected-frame-census-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_source_continuous_transaction.h",
+      "candidateMode": "100644",
+      "candidateBlob": "f7846eb6c932006476b17c727d770dc783a9bdc5",
+      "candidateSha256": "887e0cf8c5116a8f6009e07e3d01532adf65687a7ffd2b0b7cf1b521d6bad1b5",
+      "lockedTargetBlob": null,
+      "classification": "private selected source and staged DXF transaction composer",
+      "facts": [
+        "Joins caller-stamped selected source census and LINE publication to canonical source LTYPE predeclaration and synchronous TABLES/LINE checks.",
+        "Checks both output mappings and current generation/source projection again at finalization. Caller owns and must preserve borrowed input lifetime and generation lifecycle.",
+        "The selected source LINE physical bytes and source owner, HEADER, unrelated edges, native display and CLI support remain outside this observer."
+      ],
+      "open": [
+        "Independently qualify source LINE and owner, special-slot and HEADER semantics, full graph and native output before promotion."
+      ]
+    }
+  ]
+}

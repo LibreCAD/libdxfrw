@@ -1,0 +1,9 @@
+FIELD changed DWG rejected, destination preserved
+TABLECONTENT changed DXF rejected, destination preserved
+FIELD optimized Python rejected, destination preserved
+TABLECONTENT optimized Python rejected, destination preserved
+FIELD wrong flags cache rejected, destination preserved
+FIELD wrong shared cache rejected, destination preserved
+TABLECONTENT wrong flags cache rejected, destination preserved
+TABLECONTENT wrong shared cache rejected, destination preserved
+PASS negative controls; original source and candidate unchanged

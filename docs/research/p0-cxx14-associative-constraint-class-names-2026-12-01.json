@@ -1,0 +1,66 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-associative-constraint-class-names-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "7a94e00b175d8cafa831b7a11a0e09daab963996",
+  "candidateCommit": "709101b1cc08061d0756d18755be9cd60402569e",
+  "scope": "C0.2 remove private string_view classifier signatures and a view array from associative-constraint class-name dispatch shared by DXF and DWG object handling. No parser body or wire format changes.",
+  "supportClaimEffect": "none",
+  "progressEffect": "Partial C0.2: codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%); no completed-unit delta.",
+  "source": {
+    "patchSha256": "31c5b9eb0440192586599d62562909192e88ef13f28a83ce40f061383041f598",
+    "candidateFileSha256": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "sourceReview": "Committed-tree triage classifies the shared source as changed_stale_adaptation; it is not a reviewed standalone extra. This partial change does not close source parity or rebind a standalone review."
+  },
+  "contracts": {
+    "comparison": "Compare exactly the same static class names, with ASCII-only case folding and full-length matching. The classifier accepts existing borrowed or owned text without copying; literals remain NUL-terminated.",
+    "lifetime": "The any_of predicate borrows its classifier argument by reference only during the synchronous algorithm; no reference escapes. The DXF node-kind lambda also borrows its existing local string for the duration of the call.",
+    "limits": "This private change does not establish full-library C++14, installed-header compatibility or release ABI."
+  },
+  "verification": {
+    "differential": {
+      "sourceSha256": "d14ee32a5a644219d950f5469513baf501fc7745afd033f25ebb3b4658c6b412",
+      "generatorSha256": "5a56c4f6b7b6679b3145ba8a48e15c9e7de1c48f271b87d8ff1d47c6d58ef436",
+      "method": "Extract exact old and new classifier bodies. Compare all 11 classifications for owned string and string_view forms across the 27 named classes, empty input, lowercase variants, embedded NUL/suffix, every byte at every class-name position, and 200000 deterministic mixed-byte names.",
+      "command": "c++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors -fsanitize=address,undefined -fno-omit-frame-pointer /private/tmp/libdxfrw-stage18-differential.cpp -o /private/tmp/libdxfrw-stage18-differential && ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-stage18-differential",
+      "result": "353172 names matched for both owned and borrowed inputs; instrumented run passed."
+    },
+    "cxx14Snippet": {
+      "sourceSha256": "f1235cac564a8ca461a7ab5d4200da3557a9b9a97a875ba729ec47b12a012bbb",
+      "command": "c++ -std=c++14 -Wall -Wextra -Werror -pedantic-errors /private/tmp/libdxfrw-stage18-cxx14.cpp -o /private/tmp/libdxfrw-stage18-cxx14 && /private/tmp/libdxfrw-stage18-cxx14",
+      "result": "Extracted candidate helpers compile and pass selected C++14 classification controls. This is not a full-library C++14 build."
+    },
+    "productionDifferential": {
+      "controlSha256": "a33ad2e17bec9eafd8c2bd40129ac2553b2c1e40b0dad868b51580b5f19c62ef",
+      "method": "Use a temporary copy of the committed associative allocation test with only hex dumping of its calibration output added. Link identical test source separately against exact-base and candidate libraries; compare ASCII/Binary constraint-group, variable and network bytes, allocation counts and rollback/retry/readback results.",
+      "baseCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage18-allocation-wire.cpp /private/tmp/libdxfrw-stage18-base-build/libdxfrw.a -o /private/tmp/libdxfrw-stage18-allocation-wire-base && /private/tmp/libdxfrw-stage18-allocation-wire-base > /private/tmp/libdxfrw-stage18-wire-base.out",
+      "candidateCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage18-allocation-wire.cpp /private/tmp/libdxfrw-stage18-build/libdxfrw.a -o /private/tmp/libdxfrw-stage18-allocation-wire && /private/tmp/libdxfrw-stage18-allocation-wire > /private/tmp/libdxfrw-stage18-wire-candidate.out",
+      "comparison": "cmp /private/tmp/libdxfrw-stage18-wire-base.out /private/tmp/libdxfrw-stage18-wire-candidate.out",
+      "traceSha256": "2a89e70da1873d32b4decfe6f4f2ccaac18dcff83d00902cddab281321bb0331",
+      "result": "Six generated ASCII/Binary routes matched bytes and 52 allocation-failure rollback/retry/readback positions."
+    },
+    "ctest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-stage18-build -R '^(libdxfrw_associative_constraint_group_generated|libdxfrw_associative_constraint_group_allocation_retry|libdxfrw_constraint_group_candidate_api|libdxfrw_constraint_group_ac1032_candidate_generated)$' --output-on-failure",
+      "result": "4/4 passed, including generated DWG constraint-group profiles, candidate API and DXF allocation retries.",
+      "logSha256": "6b3a1f82a51129ab10310d2f499513607347486cac61f1651b077b7fd6e619a4"
+    },
+    "instrumentation": {
+      "flags": "-fsanitize=address,undefined -fno-omit-frame-pointer on candidate library and all four focused tests",
+      "command": "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-stage18-asan -R '^(libdxfrw_associative_constraint_group_generated|libdxfrw_associative_constraint_group_allocation_retry|libdxfrw_constraint_group_candidate_api|libdxfrw_constraint_group_ac1032_candidate_generated)$' --output-on-failure",
+      "result": "4/4 passed, including actual DXF/DWG classifiers and allocation retry. LeakSanitizer is unavailable on this macOS host; no leak-detection claim.",
+      "logSha256": "a2afb4f9ff4f8c717d1987c3ca8721d972146136d117a03c7144b6e6c01c4982"
+    },
+    "inventories": {
+      "commands": [
+        "python3 tools/generate_build_inventory.py --check",
+        "python3 tools/run_native_qualification.py check-inventory --build-dir /private/tmp/libdxfrw-stage18-build",
+        "python3 tools/check_qualification_workflow.py"
+      ],
+      "result": "PASS: 1564 release files, 1432 CTests, workflow contract. No registered tests or release paths changed; integrated implementation digest must be refreshed separately."
+    }
+  },
+  "limits": [
+    "Generated controls compare current behavior and do not establish native associative evaluation, new wire formats or full-file interoperability.",
+    "Full-library C++14, installed headers, source parity and release ABI remain open."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "BOUNDED_2D_PROJECTION_ONLY",
+  "consumerCommit": "c47f7896cd9f1e1ca943984a3a93351ffd789943",
+  "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+  "input": "DXF authored from scratch in a temporary directory; no fixture committed.",
+  "scope": "Bounded deferred MLINESTYLE resolution for LibreCAD 2D decomposition. Retains model/block owner, order and existing missing-style fallback; top and bottom use actual extrema. Retained source state and generated-vertex work are bounded, failures refuse the import.",
+  "focusedTest": {
+    "assertions": 165,
+    "logSha256": "3361d321422a30efc5f4e69cb2b354985b20870517a31f9dce67a4b219eaf735",
+    "coverage": "Style before/after and mixed ordering, same-sign extrema, case normalization, missing-style fallback, model/block ownership and ordering, material/source-owner metadata, late malformed partial read, resource limit and same-filter retry."
+  },
+  "compatibility": "Bundled/system and partial-capability builds passed. Existing selected AC1024 material control passed 508 assertions.",
+  "limits": [
+    "Allocation-failure handling is present but direct allocation-fault injection was not run.",
+    "Missing styles retain the existing fallback. This does not establish whole-graph MLINE export, native GUI editing, Copy, or 3D semantics.",
+    "This does not promote any format or consumer support claim."
+  ]
+}

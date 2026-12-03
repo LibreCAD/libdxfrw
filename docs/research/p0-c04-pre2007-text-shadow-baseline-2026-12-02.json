@@ -1,0 +1,379 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "GENERATED_ORDINARY_TEXT_SHADOW_BASELINE_NO_SUPPORT_PROMOTION",
+  "source": {
+    "commit": "6df6515f1f2b3cf84f1f026168f95d9cff498452",
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/791-manifest.txt",
+      "sha256": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d"
+    },
+    "sourceTestCount": 791,
+    "productionManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/270-manifest.txt",
+      "sha256": "8f3835718b60004000f72ca902f505866c8a29845ff28e7426b423a595cc1136"
+    },
+    "productionCount": 270,
+    "snapshot": "Clean archive of 11b36df6a plus exact grouped TEXT source/test patch; all 791 tracked source/build/test paths and bytes match 6df6515f1.",
+    "buildSource": "/private/tmp/text-appearance-current-provider/source",
+    "library": {
+      "path": "/private/tmp/text-appearance-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "df96b6c953718f5e485ae86a3d7bc44293348c060ecd5a6792bbc29fa2a0247d"
+    },
+    "loaderLog": {
+      "path": "/private/tmp/shadow-text-scope-validation/loader.log",
+      "sha256": "aea497922b83432bd841fdf8cd2b494d673887eed247f087c0ad8124dc0f2147"
+    },
+    "compiler": "Apple Clang c++ -std=c++17 -Wall -Wextra -pedantic -Werror"
+  },
+  "probe": {
+    "source": "tools/research/pre2007_text_shadow_baseline.cpp",
+    "sourceSha256": "35fc86d7e2f995e61a499860d72e506aa3e0285e9e7548b8cdb144e6bed3fcd2",
+    "binary": {
+      "path": "/private/tmp/shadow-text-scope-validation/modes-probe",
+      "sha256": "19e601b7c36f37827ea7509d3146e131bd6009263485e063826511edd188afc4"
+    },
+    "stdout": {
+      "path": "/private/tmp/shadow-text-scope-validation/modes.log",
+      "sha256": "d24031ab2e7a511357c3dddc7313eed0465fdd638883f2e0fe1eacfca86092be"
+    },
+    "peerVerifier": "tools/research/verify_pre2007_text_shadow_baseline.py",
+    "peerVerifierSha256": "c436bf2de6fc720cc55736c1ecc1ecaae8a47c4bd0f30e94d4255e4558bc9309",
+    "peerResult": {
+      "path": "/private/tmp/shadow-text-scope-validation/peer-replay.json",
+      "sha256": "72d725f2e9880b1be400c9f56bf7b02c6498ef78547cae9b3d8065033a6db04f"
+    },
+    "peerVersion": "ezdxf 1.4.5",
+    "commands": [
+      "mkdir -p /private/tmp/shadow-text-scope-validation/modes",
+      "c++ -std=c++17 -Wall -Wextra -pedantic -Werror -I tests -I src tools/research/pre2007_text_shadow_baseline.cpp -L /private/tmp/text-appearance-current-provider/install/lib -ldxfrw -Wl,-rpath,/private/tmp/text-appearance-current-provider/install/lib -o /private/tmp/shadow-text-scope-validation/modes-probe",
+      "DYLD_PRINT_LIBRARIES=1 /private/tmp/shadow-text-scope-validation/modes-probe /private/tmp/shadow-text-scope-validation/modes > /private/tmp/shadow-text-scope-validation/modes.log 2> /private/tmp/shadow-text-scope-validation/loader.log",
+      "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/verify_pre2007_text_shadow_baseline.py --root /private/tmp/shadow-text-scope-validation --output /private/tmp/shadow-text-scope-validation/peer-replay.json"
+    ]
+  },
+  "observations": {
+    "cases": 40,
+    "versions": [
+      "AC1009",
+      "AC1014",
+      "AC1015",
+      "AC1018",
+      "AC1021"
+    ],
+    "encodings": [
+      "ASCII",
+      "Binary"
+    ],
+    "allWritesSucceeded": true,
+    "modes": {
+      "0": "default cast-and-receive; group 284 omitted at all selected targets",
+      "1": "cast-only; group 284 omitted pre-AC1021, emitted as 1 at AC1021",
+      "2": "receive-only; group 284 omitted pre-AC1021, emitted as 2 at AC1021",
+      "3": "ignore; group 284 omitted pre-AC1021, emitted as 3 at AC1021"
+    },
+    "scope": "Single locally generated ordinary TEXT with shadowHandle zero, empty color-name and default visibility, scale, truecolor, alpha and lineweight; text, insertion and height preserved by peer.",
+    "sourcePolicy": "src/libdxfrw.cpp writeEntity emits group 284 only for version > AC1018; writeText applies existing subtype and preflight routing before emission.",
+    "physicalHeaders": "Checked group $ACADVER directly; ezdxf normalizes AC1014 to AC1015 in memory."
+  },
+  "peerOutputs": [
+    {
+      "mode": 0,
+      "version": "AC1009",
+      "binary": false,
+      "group284": [],
+      "sha256": "c5cf94c6c2fe40e55cd9995e74c7c42c304de1c90c0c903533f0e61d382e48a6"
+    },
+    {
+      "mode": 0,
+      "version": "AC1009",
+      "binary": true,
+      "group284": [],
+      "sha256": "d9692410f723b299d6400739fec26251b0f4ce3d062cc58fb71b8137a6c8e5cb"
+    },
+    {
+      "mode": 0,
+      "version": "AC1014",
+      "binary": false,
+      "group284": [],
+      "sha256": "47be9d31d58567f510e7aa05823a3350ede273c4e6b50da35f0f319b3805b0c3"
+    },
+    {
+      "mode": 0,
+      "version": "AC1014",
+      "binary": true,
+      "group284": [],
+      "sha256": "c70f21a4dbe0806fd8a5497024388bdce312931e9bbfbbf1526b8ab29b0eee25"
+    },
+    {
+      "mode": 0,
+      "version": "AC1015",
+      "binary": false,
+      "group284": [],
+      "sha256": "3f12e261a02bd4d65c18a52dc113ec59fe350e39e5f501ca568284ac45734b2f"
+    },
+    {
+      "mode": 0,
+      "version": "AC1015",
+      "binary": true,
+      "group284": [],
+      "sha256": "7437fde8a2f49cca9a98f27815dc2a868fbde6e798644152ce55885b4ad81c78"
+    },
+    {
+      "mode": 0,
+      "version": "AC1018",
+      "binary": false,
+      "group284": [],
+      "sha256": "54c040ed31ebaa105a0469abfdc692cee6c03c3f8669533c256987f513d896b8"
+    },
+    {
+      "mode": 0,
+      "version": "AC1018",
+      "binary": true,
+      "group284": [],
+      "sha256": "87692a33e88d20ddf213477db66a1ef7d15087294d8641cffc5d55524615eb5f"
+    },
+    {
+      "mode": 0,
+      "version": "AC1021",
+      "binary": false,
+      "group284": [],
+      "sha256": "d36c7a79a2cdf4aeb15d3dbd530b45de77fae941a2297faaf202254a8e4e207d"
+    },
+    {
+      "mode": 0,
+      "version": "AC1021",
+      "binary": true,
+      "group284": [],
+      "sha256": "01dbdb9fa056da9a8230fdabb67d6455966fc6f313354293e16f83cde004ceca"
+    },
+    {
+      "mode": 1,
+      "version": "AC1009",
+      "binary": false,
+      "group284": [],
+      "sha256": "c5cf94c6c2fe40e55cd9995e74c7c42c304de1c90c0c903533f0e61d382e48a6"
+    },
+    {
+      "mode": 1,
+      "version": "AC1009",
+      "binary": true,
+      "group284": [],
+      "sha256": "d9692410f723b299d6400739fec26251b0f4ce3d062cc58fb71b8137a6c8e5cb"
+    },
+    {
+      "mode": 1,
+      "version": "AC1014",
+      "binary": false,
+      "group284": [],
+      "sha256": "47be9d31d58567f510e7aa05823a3350ede273c4e6b50da35f0f319b3805b0c3"
+    },
+    {
+      "mode": 1,
+      "version": "AC1014",
+      "binary": true,
+      "group284": [],
+      "sha256": "c70f21a4dbe0806fd8a5497024388bdce312931e9bbfbbf1526b8ab29b0eee25"
+    },
+    {
+      "mode": 1,
+      "version": "AC1015",
+      "binary": false,
+      "group284": [],
+      "sha256": "3f12e261a02bd4d65c18a52dc113ec59fe350e39e5f501ca568284ac45734b2f"
+    },
+    {
+      "mode": 1,
+      "version": "AC1015",
+      "binary": true,
+      "group284": [],
+      "sha256": "7437fde8a2f49cca9a98f27815dc2a868fbde6e798644152ce55885b4ad81c78"
+    },
+    {
+      "mode": 1,
+      "version": "AC1018",
+      "binary": false,
+      "group284": [],
+      "sha256": "54c040ed31ebaa105a0469abfdc692cee6c03c3f8669533c256987f513d896b8"
+    },
+    {
+      "mode": 1,
+      "version": "AC1018",
+      "binary": true,
+      "group284": [],
+      "sha256": "87692a33e88d20ddf213477db66a1ef7d15087294d8641cffc5d55524615eb5f"
+    },
+    {
+      "mode": 1,
+      "version": "AC1021",
+      "binary": false,
+      "group284": [
+        1
+      ],
+      "sha256": "e3fcabaa870fc9814dc5b944865dbd56c9f59f4eedfb663f4ed5391696367da3"
+    },
+    {
+      "mode": 1,
+      "version": "AC1021",
+      "binary": true,
+      "group284": [
+        1
+      ],
+      "sha256": "c0b7812ffc03f06f1101f195433e741bb7b8d3ddbcc6902cd7babe2a73d707e0"
+    },
+    {
+      "mode": 2,
+      "version": "AC1009",
+      "binary": false,
+      "group284": [],
+      "sha256": "c5cf94c6c2fe40e55cd9995e74c7c42c304de1c90c0c903533f0e61d382e48a6"
+    },
+    {
+      "mode": 2,
+      "version": "AC1009",
+      "binary": true,
+      "group284": [],
+      "sha256": "d9692410f723b299d6400739fec26251b0f4ce3d062cc58fb71b8137a6c8e5cb"
+    },
+    {
+      "mode": 2,
+      "version": "AC1014",
+      "binary": false,
+      "group284": [],
+      "sha256": "47be9d31d58567f510e7aa05823a3350ede273c4e6b50da35f0f319b3805b0c3"
+    },
+    {
+      "mode": 2,
+      "version": "AC1014",
+      "binary": true,
+      "group284": [],
+      "sha256": "c70f21a4dbe0806fd8a5497024388bdce312931e9bbfbbf1526b8ab29b0eee25"
+    },
+    {
+      "mode": 2,
+      "version": "AC1015",
+      "binary": false,
+      "group284": [],
+      "sha256": "3f12e261a02bd4d65c18a52dc113ec59fe350e39e5f501ca568284ac45734b2f"
+    },
+    {
+      "mode": 2,
+      "version": "AC1015",
+      "binary": true,
+      "group284": [],
+      "sha256": "7437fde8a2f49cca9a98f27815dc2a868fbde6e798644152ce55885b4ad81c78"
+    },
+    {
+      "mode": 2,
+      "version": "AC1018",
+      "binary": false,
+      "group284": [],
+      "sha256": "54c040ed31ebaa105a0469abfdc692cee6c03c3f8669533c256987f513d896b8"
+    },
+    {
+      "mode": 2,
+      "version": "AC1018",
+      "binary": true,
+      "group284": [],
+      "sha256": "87692a33e88d20ddf213477db66a1ef7d15087294d8641cffc5d55524615eb5f"
+    },
+    {
+      "mode": 2,
+      "version": "AC1021",
+      "binary": false,
+      "group284": [
+        2
+      ],
+      "sha256": "a25a8ae5dbb555cb61ef253311110f99dfebd668a5db9f5fee7ba72d1be9cdb9"
+    },
+    {
+      "mode": 2,
+      "version": "AC1021",
+      "binary": true,
+      "group284": [
+        2
+      ],
+      "sha256": "41c4c2118ea7f416017e7674c29750b2115e78d1ff6e3fff7716a960b93e35d5"
+    },
+    {
+      "mode": 3,
+      "version": "AC1009",
+      "binary": false,
+      "group284": [],
+      "sha256": "c5cf94c6c2fe40e55cd9995e74c7c42c304de1c90c0c903533f0e61d382e48a6"
+    },
+    {
+      "mode": 3,
+      "version": "AC1009",
+      "binary": true,
+      "group284": [],
+      "sha256": "d9692410f723b299d6400739fec26251b0f4ce3d062cc58fb71b8137a6c8e5cb"
+    },
+    {
+      "mode": 3,
+      "version": "AC1014",
+      "binary": false,
+      "group284": [],
+      "sha256": "47be9d31d58567f510e7aa05823a3350ede273c4e6b50da35f0f319b3805b0c3"
+    },
+    {
+      "mode": 3,
+      "version": "AC1014",
+      "binary": true,
+      "group284": [],
+      "sha256": "c70f21a4dbe0806fd8a5497024388bdce312931e9bbfbbf1526b8ab29b0eee25"
+    },
+    {
+      "mode": 3,
+      "version": "AC1015",
+      "binary": false,
+      "group284": [],
+      "sha256": "3f12e261a02bd4d65c18a52dc113ec59fe350e39e5f501ca568284ac45734b2f"
+    },
+    {
+      "mode": 3,
+      "version": "AC1015",
+      "binary": true,
+      "group284": [],
+      "sha256": "7437fde8a2f49cca9a98f27815dc2a868fbde6e798644152ce55885b4ad81c78"
+    },
+    {
+      "mode": 3,
+      "version": "AC1018",
+      "binary": false,
+      "group284": [],
+      "sha256": "54c040ed31ebaa105a0469abfdc692cee6c03c3f8669533c256987f513d896b8"
+    },
+    {
+      "mode": 3,
+      "version": "AC1018",
+      "binary": true,
+      "group284": [],
+      "sha256": "87692a33e88d20ddf213477db66a1ef7d15087294d8641cffc5d55524615eb5f"
+    },
+    {
+      "mode": 3,
+      "version": "AC1021",
+      "binary": false,
+      "group284": [
+        3
+      ],
+      "sha256": "87f52ccd7022196c014a2eff8d1a9c4c5be02bfa67304136cedce4b6512b9cdb"
+    },
+    {
+      "mode": 3,
+      "version": "AC1021",
+      "binary": true,
+      "group284": [
+        3
+      ],
+      "sha256": "2fd4279c587bc5fdbd6bd5149aa5bcb0b49b454ab51eb09897f44e4063280880"
+    }
+  ],
+  "limits": [
+    "Locally generated direct writer controls only; no native producer, GUI, renderer or universal representability claim.",
+    "No invalid or out-of-range shadow enum was tested; preserve its current policy and do not infer handling from the four valid values.",
+    "Existing shadowHandle and other source fields are separate from the selected mode; no object-reference or native visual behavior claim.",
+    "No adapter, derived subtype, failure/sentinel or retry control was run by this baseline; these are required for the future leaf.",
+    "No generated DWG/DXF drawing or binary is committed. Source 270/791-byte identity is historical to this baseline, and future code changes require revalidation."
+  ]
+}

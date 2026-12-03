@@ -1,0 +1,28 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-nonsimple-color-guard-2026-11-28",
+  "supportClaimEffect": "selected diagnostic and refusal only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "07df14b4b1db0b2ff6da0fd6bc8f2b7fa4d3d170",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "observations": [
+    "A generated model-space POINT with a valid non-default lineweight caused the simple-profile scan to return before checking color. In injected mismatched typed ACI controls, explicit replay replaced the sentinel destination on all four selected versions; the pre-fix control had eight failed assertions.",
+    "An explicit block LINE with true color also replaced the destination for both matching and injected mismatched typed ACI. The pre-fix block control had four failed assertions.",
+    "The shared source scan now refuses explicit replay for true color in unvalidated non-simple model-space and block-child records. Import remains readable; destination preservation and retry using supported corrected input pass. The existing bounded simple true-color profiles remain admitted.",
+    "The final selected MATERIAL suite passed 26 cases and 7803 assertions on macOS ARM64 against the current shared codec; a separate selected block run confirmed the loaded codec path. The bundled-codec filter translation unit compiled. Direct generated CMake object targets and the existing archive/link command were used after a whole-project Qt metadata refresh; this is focused local validation.",
+    "A test-only isolated-settings macOS ARM64 application built from the latest consumer and loaded with the hash-identified current shared codec opened and saved the selected generated AC1024 LINE inputs with explicit conflicting and omitted fallbacks. Each output reopened and rendered in a fresh application process. Independent ezdxf 1.4.5 readback confirms the ACI (1 or canonicalized 256), RGB 660510, endpoints, MATERIAL dictionary ownership and membership, with zero audit errors or repairs."
+  ],
+  "sha256": {
+    "finalTestExecutable": "27c1befd82869fdca1337aeb5f28d2c99c61af98f0d1fd0e12d5909ec3267cba",
+    "sharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "testApplication": "f91ffc43515e17721fab815cc21ccc689fc028ea07cc58663b8f2e91916e26a6",
+    "explicitInput": "ca0488cc9fd29d0036c945af10a4fc9b67f4053b9fabb9ed06c4c1f92a974dac",
+    "explicitNativeOutput": "84a518bcb5cb470113ed4719ef1bb077dba61e9bd33ed47e20114aee4ec9cbb8",
+    "omittedInput": "07501957bc8f746a494930929c0be28fac34efe9a5c3381175817a1fafb20041",
+    "omittedNativeOutput": "3993ed8ab15a72df3c49fe677494d1858486efbcad2994c34a93c96a99046eef"
+  },
+  "limitations": [
+    "This is fail-closed handling, not support for non-simple or block true-color replay; matching valid inputs in those profiles are refused until independently checked.",
+    "Only two locally generated native LINE color profiles were tested on macOS; native producer semantics, color edits, other entities and platforms, and hosted checks remain open. The isolated application was linked from existing candidate objects with a test-only settings-organization substitution. No DWG/DXF fixture was committed."
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-librecad-3289-ci-3ae13642-2026-11-28",
+  "supportClaimEffect": "none",
+  "pullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "headCommit": "3ae1364291a256e6fa6b39a12dc592d037b2fd6c",
+  "baseCommit": "b91fbdcf1adeee764938a183018978416d0a8c90",
+  "draft": true,
+  "mergeable": "MERGEABLE",
+  "mergeState": "BLOCKED",
+  "checks": [
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761314/job/141098950391",
+      "name": "Analyze (cpp, none)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761252/job/141098950040",
+      "name": "VerifyDwgDxfFast",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761371/job/141098950625",
+      "name": "build_with_pixi (windows-latest)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761215/job/141098950021",
+      "name": "Headless (ON)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761371/job/141098950561",
+      "name": "build_with_pixi (ubuntu-latest)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761215/job/141098950304",
+      "name": "Headless (OFF)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761371/job/141098950622",
+      "name": "build_with_pixi (ubuntu-24.04-arm)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761371/job/141098950538",
+      "name": "build_with_pixi (macos-latest)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761371/job/141098950629",
+      "name": "build_with_pixi (macos-15-intel)",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761314/job/141098951659",
+      "name": "Security scan",
+      "state": "SKIPPED",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761252/job/141098950273",
+      "name": "VerifyDwgDxfWindows (windows-2022, windows, win64_msvc2022_64, x64, x64, x64, qt3d qt5compat qtim...",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/actions/runs/46183761252/job/141098950353",
+      "name": "VerifyDwgDxfWindows (windows-11-arm, windows_arm64, win64_msvc2022_arm64, ARM64, arm64, arm64, qt...",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    },
+    {
+      "link": "https://github.com/LibreCAD/LibreCAD/runs/141118020951",
+      "name": "CodeQL",
+      "state": "SUCCESS",
+      "status": "COMPLETED"
+    }
+  ],
+  "checksJsonSha256": "466a51b1ec67e01b2fe30dab87f140efcc7cdae2f3e130386317228f373b868f",
+  "scope": "Hosted checks at this consumer PR head: the focused DWG/DXF Linux and Windows x64/ARM64 lanes, headless ON/OFF, Linux/macOS/Windows builds and CodeQL passed; the security-scan job was skipped.",
+  "limitations": [
+    "The consumer PR remains draft and depends on codec PR #106. These checks do not prove final codec/consumer input identity or native editing, rendering and producer behavior.",
+    "Requalify affected integration profiles after candidates are frozen; no support claim is promoted."
+  ],
+  "changeSincePreviousReceipt": "The one new consumer commit changes model-layout tab selection to use an unambiguous imported model layout handle and adds tab tests. The selected native profile switched tabs, saved and reopened; see p8d-librecad-model-layout-tabs-reopen-2026-11-28. Margins and broader profiles remain to be checked on final inputs."
+}

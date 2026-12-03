@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1024-continuous-provider-body-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "59c049bec",
+  "status": "PRIVATE_SELECTED_PROVIDER_BODY_AND_CALLBACK_OBSERVER",
+  "supportClaimEffect": "none",
+  "authority": {
+    "source": "Open Design Specification for .dwg files v5.4.1",
+    "sections": "\u00a720.1 common object/string stream and \u00a720.4.58 LTYPE",
+    "note": "The selected R2010 provider has a separate Unicode string stream and an ordinary LTYPE body with name, description, pattern length, alignment and dash count; this profile tests the exact observed boundaries. See existing source-edge receipt for control role."
+  },
+  "physicalSource": {
+    "drawing": "/private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg",
+    "sha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+    "origin": "Locally authored ezdxf drawing converted by ODA 27.1, independently traced with LibreDWG; see prior receipt.",
+    "decodedObjectsSha256": "92b4fde2a9f14c50371ba1b06d46de3724ff60849c02f3c4fdcb54c3e8a7317f",
+    "memberHandle": "0x26",
+    "controlHandle": "0x02",
+    "decodedOffsets": [
+      49,
+      895
+    ],
+    "memberBodyBytes": 33,
+    "memberObjectDataBits": 240,
+    "memberHandleBits": 24,
+    "memberFrameCrc16": "d07f",
+    "spans": {
+      "commonPrefix": [
+        0,
+        31
+      ],
+      "scalar": [
+        31,
+        51
+      ],
+      "unicodeStringData": [
+        51,
+        223
+      ],
+      "stringSize": [
+        223,
+        239
+      ],
+      "stringPresent": [
+        239,
+        240
+      ],
+      "handles": [
+        240,
+        264
+      ]
+    },
+    "decoded": "Scalar bitshort 0; bitdouble zero tag; alignment 65; dash count 0. Unicode stream has BS 10, ten UTF-16LE units spelling Continuous, then empty description BS 0; little-endian string-size footer 172, present bit 1. No dash text area is present.",
+    "priorReceipts": [
+      "docs/research/p0-c3-continuous-ltype-provider-2026-12-01.json",
+      "docs/research/p6-c1-ac1024-ltype-member-physical-edge-2026-12-01.json"
+    ]
+  },
+  "implementation": {
+    "file": "src/intern/dwg_ac1024_ltype_member_wire.h",
+    "edgeOnly": "Existing inspect retains the original edge-only result and intentionally does not inspect provider body.",
+    "selectedBody": "New inspectContinuous first composes the edge observer, then independently checks the complete selected scalar/string/footer fields and compares the selected typed DRW_LType handle, owner, name, flags, empty description/pattern, alignment, xref and common metadata. It clears proof on every failure and leaves the buffer cursor untouched.",
+    "scope": "This is a narrow exact frame and stream shape; different encodings, names or profiles are refused. Caller-supplied frames, offsets, expected handles and typed record must refer to a stable source. It does not authenticate that they came from the same live map/read generation, prove special-slot semantic order, close the entire source graph or admit any CLI output."
+  },
+  "validation": {
+    "build": "cmake -S . -B <build> -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON; cmake --build <build> --target libdxfrw_dwg_ac1024_ltype_member_wire_tests -j 3; ctest --test-dir <build> -R ^libdxfrw_dwg_ac1024_ltype_member_wire$ --output-on-failure",
+    "result": "PASS 1/1. All 209 individual provider body/footer bit positions [31,240) are mutated separately, CRC-resealed, refused with cleared proof, and followed by a valid retry. Ten typed-callback field changes refuse and retry, including name, owner and negative zero; a same-buffer corrected body retry succeeds. Prior edge-role/target mutation controls remain passing.",
+    "realSourceProbe": "Capture the real producer drawing\u2019s typed LTYPE 0x26 using dwgRW, separately extract its OBJECTS section using the production page decoder, then run inspectContinuous at prior traced offsets with those captured values. Exact candidate build reports observed=1 name=Continuous member=38 owner=2. This source probe is not a live object-map binding.",
+    "independentReadback": "Prior receipt records LibreDWG source object/edge decode and ezdxf readback of producer-derived staged output in ASCII and Binary, including zero-dash Continuous and audit 0; no new CLI output is claimed.",
+    "inventory": "No CTest registration change; canonical build inventory --check passes."
+  },
+  "next": "Authenticate the pair of source frames and callback to the same live reader/object-map generation and publish atomically only after complete coverage; verify nonselected records and special slots separately. Compose that source proof with staged output only after all graph and HEADER gates qualify."
+}

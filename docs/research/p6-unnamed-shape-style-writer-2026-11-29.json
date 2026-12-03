@@ -1,0 +1,51 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-unnamed-shape-style-writer-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_GENERATED_ROUNDTRIP_AND_PEER_READ",
+  "scope": "Port the LibreCAD bundled writer's unnamed shape-file STYLE admission: each flags-1 unnamed row gets a distinct generated handle and a STYLE_CONTROL entry, without adding an empty key to the named text-style map. Ordinary unnamed text STYLE remains rejected.",
+  "sourceBaseline": "e93289342bf7ff6b5eaf816c4f29450992f1336d plus the four source/test changes hashed below",
+  "reference": "ODA Open Design Specification v5.4.1 sections 20.4.55–56 model the STYLE_CONTROL membership, STYLE entry name and separate shape-file flag; the shipped LibreCAD bundled writer already admits the unnamed flags-1 case. This does not claim that the specification alone establishes every producer's naming convention.",
+  "guardScope": "The shared version-aware writer guard rejects a currently admitted unnamed flags-1 shape STYLE when a serialized text-family styleH.ref targets its handle; pending STYLE handles are monotonically appended, so lookup uses lower_bound. TEXT, MTEXT, RTEXT, ATTDEF, and R2018 nested ATTDEF have live negative/corrected controls; the marker and ATTRIB nested gating are component controls only. ARCALIGNEDTEXT's inherited handle is not serialized and is not rejected. A stale styleH.ref64 alone retains existing behavior because these encoders serialize ref. Named shape STYLEs, unknown or forward handle targets, other reference-bearing entities and full graph closure remain separate compatibility work.",
+  "focusedTest": {
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2), macOS arm64, C++17",
+    "build": "Ninja Release; CMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG; LIBDXFRW_BUILD_TESTS=ON; static library",
+    "commands": [
+      "cmake --build /private/tmp/libdxfrw-planar-capture-20261129 --target libdxfrw_dwg_text_style_resolution_tests -j 4",
+      "ctest --test-dir /private/tmp/libdxfrw-planar-capture-20261129 -R '^libdxfrw_dwg_text_style_resolution$' --output-on-failure"
+    ],
+    "result": "PASS, 1/1 CTest; generated AC1015, AC1018, AC1021, AC1024, AC1027 and AC1032 controls check two distinct unnamed shape STYLEs, STYLE_CONTROL membership and owners, SHAPE target handles, ordinary text STYLE refusal, a known wrong-kind TEXT target, sentinel-preserving failure, explicit admission rollback with injected allocation failure, same-facade retry and valid text-style readback. SHAPE parsing requires the hard-pointer role.",
+    "limits": "The unused injected allocation can reserve a skipped handle; public writer checkpoints intentionally do not recycle handles. No assertion claims numeric handle reuse. Existing downstream DXF adapter TEXT-to-shape-STYLE rejection was not relaxed.",
+    "additionalControl": "PASS: libdxfrw_dwg_mtext_rotation_direction, built with cmake --build /private/tmp/libdxfrw-planar-capture-20261129 --target libdxfrw_dwg_mtext_rotation_direction_tests -j 4, and run with ctest --test-dir /private/tmp/libdxfrw-planar-capture-20261129 -R '^libdxfrw_dwg_(text_style_resolution|mtext_rotation_direction)$' --output-on-failure (2/2 total)."
+  },
+  "peer": {
+    "tool": "GNU LibreDWG dwgread 0.14",
+    "command": "dwgread -O JSON /private/tmp/libdxfrw-unnamed-shape-style-peer-20261129.dwg -o /private/tmp/libdxfrw-unnamed-shape-style-peer-20261129.json",
+    "result": "SUCCESS; generated AC1024 source: STYLE_CONTROL 0x03 has soft-owned entries 0x13, 0xED03 and 0xED04. The latter two STYLE rows have empty names, is_shape=1, owner soft-pointer role 4 to 0x03, and fonts first.shx/second.shx. SHAPE indices 130 and 131 carry hard-pointer role 5 to 0xED03 and 0xED04 respectively.",
+    "dwgSha256": "91ba6b2c52e4e2baa52673e4870b574cb5b7011e95eff6f16de089ebb48940c9",
+    "jsonSha256": "e7e6685d43c5efac6286e8d9bf1c4735f6893a7d1a705af72846da0a4e7d3f0e",
+    "probeSourceSha256": "9f86c517bfbc015e0649ff930472f9cff78e11b1cd6003c62b3ce1a6718c8637",
+    "limit": "The drawing and probe source are locally generated scratch files, not committed fixtures or independent producer data. The independent peer read does not prove native SHX glyph rendering or semantics."
+  },
+  "consumer": {
+    "libreCADCommit": "34823b67e1c3a33c2c551849f7234266ae67a4e3",
+    "selector": "[shape][shx]",
+    "result": "PASS: 363 assertions, 12 cases, clean system-codec consumer relinked with the archive hashed below. Previously failing existing DWG Save As tests pass. LibreCAD's filter emits ASCII DXF only; Binary DXF consumer output is not qualified.",
+    "log": "/private/tmp/p0-shx-indexed-names-20261129/system-codec-final-test.log",
+    "logSha256": "008b9e1f4fe63503d9dfc6675636c93d4b8196553003460382f0f42bc3a7dd97",
+    "codecArchiveSha256": "f7ae17c2dc1e9335b4aef8d5d7a81f371d0d848e5bca01cb96d90cbac3865d3c",
+    "command": "QT_QPA_PLATFORM=offscreen /private/tmp/p0-shx-indexed-names-20261129/shape_tests_codec_final '[shape][shx]' --reporter compact > /private/tmp/p0-shx-indexed-names-20261129/system-codec-final-test.log 2>&1",
+    "build": "Clean system-codec consumer build /private/tmp/lc-facet-system-clean-20261129, C++17, -O0 -DNDEBUG, DWGSUPPORT, LIBRECAD_SYSTEM_CODEC_TESTS=1; relink with the codec static archive. Original includes and flags are in scratch /private/tmp/p0-shx-indexed-names-20261129/build-commands.txt."
+  },
+  "sourceSha256": {
+    "src/intern/dwgwriter15.cpp": "12d6c4628ff0a51e89fd5971919fbd5edbcc8434e9aebcc9aacd0e3aa2d2167b",
+    "src/intern/dwgwriter15.h": "02e4bca35de5617fdadcaa0f6eb96bf9c3a95bed4dc46facb897278305c97855",
+    "src/intern/dwgwriter24.cpp": "e1f58b8c523848219b2f5bd3225695c99b2e302ff69f7cb5b296b9fb818a9149",
+    "tests/dwg_text_style_resolution_tests.cpp": "2de2c2419c12e4cbe8514a9027f7f75b4e5a503ddec1d29c19226b9b9b97dd49"
+  },
+  "nonClaims": [
+    "No format support, native application, platform-wide or external-only qualification is promoted.",
+    "No DWG/DXF fixture is added; peer output and probe are scratch-only.",
+    "The standalone adapter's existing TEXT-to-shape-STYLE preflight remains strict; this change does not claim complete low-level STYLE target-type validation."
+  ]
+}

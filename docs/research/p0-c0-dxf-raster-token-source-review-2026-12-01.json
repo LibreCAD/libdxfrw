@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "c9d74a4946a60662e1b9b446b7ebb15616916b90",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF staged token observer and legacy width profiles",
+  "scope": "Compare the independent staged DXF token observer and its explicit legacy transport profile to the pinned bundled reader; correct the observed group-1009 width mismatch. This is a finite token-framing comparison, not a group-1009 semantic or native application support claim.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledReaderBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e",
+    "bundledFacadeBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "The bundled reader has its own group dispatch and no standalone staged token observer. Its pinned dispatch treats group 1008 as a string and group 1009 as a double; the observer is a distinct token/framing implementation and deliberately validates finite numeric output.",
+      "Before this change the explicit LibreCadMasterLegacy observer classified 1009 as text. A generated binary double with a following ENDSEC marker was decoded by the pinned reader as one double and the marker, but the observer consumed the first sentinel byte as a string terminator and then lost alignment. The default StandaloneSafe observer refused this binary group.",
+      "The corrected legacy observer classifies 1006..1008 as text and 1009 as a double. It does not change StandaloneSafe binary refusal or its existing opaque ASCII handling, and does not claim that every possible double or unassigned group is semantically supported."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_raster_output.h",
+      "candidateBlob": "70ac4e16d005796f93e77493123f7de9370d154f",
+      "candidateMode": "100644",
+      "candidateSha256": "e75ddc27e327879dc2004a4011842a91b7cda58a1ed3aec2c20f11b8c3e83ff7",
+      "lockedTargetBlob": null,
+      "classification": "private independent staged DXF scalar-token observer with explicit transport profiles",
+      "facts": [
+        "The observer scans staged ASCII/Binary tokens and rejects unknown binary widths in StandaloneSafe; explicit legacy widths are limited transport compatibility rules. It is used by selected output inspections and is not the production DXF reader or a target-resolution proof.",
+        "For a generated 1008 text, 1009 finite double 4.25 and ENDSEC sequence, the corrected legacy observer and pinned bundled reader each consumed all three in order in both ASCII and Binary. The default observer still treats ASCII 1009 as opaque text and refuses Binary 1009."
+      ],
+      "open": [
+        "The result concerns selected finite values and transport framing. It does not establish group-1009 schema validity, arbitrary unassigned-code behavior, nonfinite parity, source graph closure, native rendering or broad application compatibility."
+      ]
+    }
+  ],
+  "validation": {
+    "differentialProbeSource": "#include \"intern/dxfreader.h\"\n#include \"intern/dxf_raster_output.h\"\n#include <cstring>\n#include <iostream>\n#include <sstream>\n#include <string>\nvoid word(std::string& s,std::uint64_t value,unsigned width){for(unsigned i=0;i<width;++i)s.push_back(static_cast<char>((value>>(8*i))&255));}\nint main(){\n for(bool binary:{false,true}){\n  std::string bytes;\n  if(binary){word(bytes,1008,2);bytes+=\"scope\";bytes.push_back('\\0');word(bytes,1009,2);word(bytes,UINT64_C(0x4011000000000000),8);word(bytes,0,2);bytes+=\"ENDSEC\";bytes.push_back('\\0');}\n  else bytes=\"1008\\nscope\\n1009\\n4.25\\n0\\nENDSEC\\n\";\n  std::istringstream stream(bytes);std::unique_ptr<dxfReader> reader(binary?static_cast<dxfReader*>(new dxfReaderBinary(&stream)):static_cast<dxfReader*>(new dxfReaderAscii(&stream)));\n  int code=-1;if(!reader->readRec(&code)||code!=1008||reader->getString()!=\"scope\")return 1;\n  if(!reader->readRec(&code)||code!=1009||reader->getDouble()!=4.25)return 2;\n  if(!reader->readRec(&code)||code!=0||reader->getString()!=\"ENDSEC\")return 3;\n  dx_raster_output::Cursor legacy(bytes,binary,dx_raster_output::Profile::LibreCadMasterLegacy);dx_raster_output::Token token;\n  if(!legacy.next(token)||token.code!=1008||token.type!=dx_raster_output::Kind::Text||token.text!=\"scope\")return 4;\n  if(!legacy.next(token)||token.code!=1009||token.type!=dx_raster_output::Kind::Double||token.real!=4.25)return 5;\n  if(!legacy.next(token)||token.code!=0||token.text!=\"ENDSEC\"||!legacy.done())return 6;\n  std::string numeric;if(binary){word(numeric,1009,2);word(numeric,UINT64_C(0x4011000000000000),8);}else numeric=\"1009\\n4.25\\n\";\n  dx_raster_output::Cursor safe(numeric,binary);bool got=safe.next(token);\n  if(binary?got:(!got||token.code!=1009||token.type!=dx_raster_output::Kind::Text||token.text!=\"4.25\"||!safe.done()))return 7;\n  std::cout<<(binary?\"binary\":\"ascii\")<<\" bundled=scope,4.25,ENDSEC legacy=scope,4.25,ENDSEC safe1009=\"<<(binary?\"reject\":\"opaque-text\")<<'\\n';\n }\n}\n",
+    "differentialProbeSha256": "3d3422d728db6e87870741c318fc55f6113b7c8f8e1d2987420526ad59ade92e",
+    "differentialLogSha256": "904ee64fd2097df265ff7916ae8dae8a052ceb2047f6287757d0a535a58cabf0",
+    "baselineProbeSource": "#include \"intern/dxfreader.h\"\n#include \"intern/dxf_raster_output.h\"\n#include <cstring>\n#include <iomanip>\n#include <iostream>\n#include <sstream>\n#include <string>\nint main(){\n std::string bytes;\n for(unsigned v:{0xF1u,0x03u,1u,2u,3u,4u,5u,6u,7u,0x40u,0u,0u})bytes.push_back(static_cast<char>(v));\n bytes.append(\"ENDSEC\",6);bytes.push_back('\\0');\n std::istringstream in(bytes);dxfReaderBinary reader(&in);int code=-1;bool a=reader.readRec(&code);double val=reader.getDouble();std::uint64_t bits=0;std::memcpy(&bits,&val,8);int next=-1;bool b=reader.readRec(&next);\n std::cout<<\"bundled first=\"<<a<<\" code=\"<<code<<\" bits=\"<<std::hex<<bits<<std::dec<<\" next=\"<<b<<\" nextCode=\"<<next<<\" nextText=\"<<reader.getString()<<'\\n';\n for(auto profile:{dx_raster_output::Profile::StandaloneSafe,dx_raster_output::Profile::LibreCadMasterLegacy}){\n  dx_raster_output::Cursor cursor(bytes,true,profile);dx_raster_output::Token t;bool first=cursor.next(t);auto code1=t.code;auto type=t.type;auto size=t.text.size();auto pos=cursor.position();bool second=cursor.next(t);\n  std::cout<<\"observer profile=\"<<(profile==dx_raster_output::Profile::StandaloneSafe?\"safe\":\"legacy\")<<\" first=\"<<first<<\" code=\"<<code1<<\" type=\"<<static_cast<int>(type)<<\" textSize=\"<<size<<\" pos=\"<<pos<<\" next=\"<<second<<\" nextCode=\"<<t.code<<'\\n';\n }\n}\n",
+    "baselineProbeSha256": "a678edcc76cafaef188cfe5e14cbcfde01548d6a0774001e75cecd559256c49a",
+    "baselineLogSha256": "04ff6d642c6e5f77b107c7960932c6b76a677054379bc2414ecf8b27e51821d9",
+    "matrix": "Updated hand-encoded ASCII/Binary matrix checks 318 legacy text, 2152 double and 60 Boolean transport cells, 1265 StandaloneSafe binary refusals, 4 invalid-profile cases and 24001 partial-token refusals. Added adjacent 1008/1009/sentinel and default-profile controls.",
+    "matrixLogSha256": "7f0faa6e8f70f34c5a80b69aa69db22d7872c9103c6eba5871e26416cacfb566",
+    "focused": "Six CTests passed: raster token width, observer profiles and fault controls, legacy profile token matrix, standard output framing, and staged IMAGE references.",
+    "focusedLogSha256": "769d532adfb34206a3214eac6bd8fd7194f7af0a8f74e98853e73a36e42b65c6",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "e1cc624309252e2cdbbcf8623017555874a34a0984f1efee33027412e1d7c855",
+    "buildScope": "Copied-source candidate build based on f5bf79c3e with source/test deltas through e97d8cf58 and this change overlaid. It is not asserted that every non-source build input matches the candidate.",
+    "baselineObserverCommit": "e97d8cf580adb0206ca802ddc02fcffbaf414999",
+    "baselineObserverBlob": "c06718f917e255837c382f05a560702b2a134893",
+    "baselineObserverSha256": "f1a1628486db446c724d29612de34d4ce457b71ba489233104a2886cc6ce9e9d"
+  },
+  "relatedEvidence": [
+    "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json"
+  ],
+  "supportClaimEffect": "No group-1009 semantic, native application, whole-graph, or format profile is promoted."
+}

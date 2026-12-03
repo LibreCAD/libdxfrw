@@ -1,0 +1,110 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PASS_SELECTED_R12_LINE_LOSS_REFUSAL",
+  "sourceCommit": null,
+  "baseCommit": "02fe37f26307aeee68159718c7c58fee4fccc070",
+  "planChild": "C0.4.r12-line-linetype-scale-visibility-refusal",
+  "supportClaimEffect": "none",
+  "scope": "R12 LINE output only: nondefault per-entity linetype scale or invisible state must refuse instead of silently dropping the field. All LINE-compatible subclasses with LINE entity tag are included. R12 defaults, non-LINE entity types and other versioned paths are unchanged. No broader R12 or native rendering qualification.",
+  "authority": {
+    "r12": "https://damassets.autodesk.net/content/dam/autodesk/www/developer-network/platform-technologies/autocad-dxf-archive/acad_r12_dxf.pdf",
+    "r12Sections": "Table 15 on page 20, Table A-2 on page 47 and LINE entity listing: common/LINE fields do not assign group 48 or 60; $LTSCALE is drawing-global. No lossless per-LINE scale or invisible field is identified in the R12 reference.",
+    "modern": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "modernSections": "Common entity groups: 48 is per-entity linetype scale and 60 is visibility."
+  },
+  "baseline": {
+    "description": "A minimal locally authored AC1015 LINE source with BYBLOCK, coordinates (1,2,0) to (3,4,0), nondefault values 48=2.5 and/or 60=1 was exported by exact HEAD 02fe37f26 CLI to R12 ASCII and Binary. Each conversion reported success while both nondefault fields were omitted. Modern AC1015 exports independently retain each field alone and both together.",
+    "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n100\nAcDbEntity\n8\n0\n6\nBYBLOCK\n48\n2.5\n60\n1\n100\nAcDbLine\n10\n1.0\n20\n2.0\n30\n0.0\n11\n3.0\n21\n4.0\n31\n0.0\n0\nENDSEC\n0\nEOF\n",
+    "sourceSha256": "5837e9325823b26d03172669a4c00ddd9bbcf5d64384ac233ba25a98042e4059",
+    "scaleOnlySha256": "ab4391dcbfa6d674132e6d653080391216f9569f168e6c3134f75eefe634e060",
+    "invisibleOnlySha256": "e0c2ce28afd9a9fa7f5e8dba39907f7ab52b59cd39169c51eaa24efe409236fa",
+    "defaultsSha256": "106f14658af58feeba26a1655d9003a36444da78436b2d42c339e155c4ae2b22",
+    "independent": "ezdxf 1.4.5 read source and all eight original R12 outputs, observing the omitted values and preserved BYBLOCK; modern outputs retained the independent fields. Zero audit errors/fixes do not imply preservation of absent properties."
+  },
+  "implementation": {
+    "files": [
+      "src/libdxfrw.cpp",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp"
+    ],
+    "details": "dxfRW::preflightEntity refuses version AC1009 when eType is LINE, the object is a DRW_Line-compatible instance, and ltypeScale differs from 1 or visible is false. The refusal uses existing writer error propagation and transaction handling. No public ABI changes. Other entity tags and versions are deliberately unaffected."
+  },
+  "validation": {
+    "platform": "macOS arm64 AppleClang 21, Ninja",
+    "normalConfiguration": "Release -O0 -DNDEBUG, LIBDXFRW_DEDUP_TEST_ADAPTER=ON and CMake policy minimum 3.5",
+    "normal": "Combined libdxfrw_dwg_entity_table_ref_diagnostic CTest 1/1 passed 6.03 s, timeout 120 s; this existing test also executes previously registered DWG/EED controls.",
+    "asanUbsanConfiguration": "Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer and matching linker flags, LIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "asanUbsan": "Same combined CTest 1/1 passed 17.79 s, timeout 120 s.",
+    "testSelector": "ctest --test-dir BUILD -R '^libdxfrw_dwg_entity_table_ref_diagnostic$' --output-on-failure",
+    "controls": "Both ASCII/Binary: scale only, invisibility only and both refuse while preserving sentinel; correcting the same object allows same dxfRW writer and same dx_iface adapter to retry successfully. A caller-derived LINE also refuses and retries; R12 nondefault CIRCLE and DRW_Trace retain their existing path. R14 and R2000 each preserve scale only, invisibility only and both in both encodings; default R12 LINE retains BYBLOCK and geometry. The test does not qualify behavior of non-LINE property loss.",
+    "inventory": "Default CTest inventory 1434, unchanged. No new source file or registered test."
+  },
+  "independentReadback": {
+    "selector": "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r12-line-loss FRESH_DIR",
+    "verifyCommand": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python VERIFY_SCRIPT FRESH_DIR",
+    "verifyScript": "from pathlib import Path\nimport sys,hashlib,ezdxf\nroot=Path(sys.argv[1]); outputs=sorted(root.glob('*-corrected-*.dxf'));r14=sorted(root.glob('*-r14-direct-*.dxf'));r2000=sorted(root.glob('*-r2000-direct-*.dxf'))\nassert (len(outputs),len(r14),len(r2000))==(12,6,6)\nfor p in outputs+r14+r2000:\n raw=p.read_bytes(); d=ezdxf.readfile(p); audit=d.audit(); lines=list(d.modelspace().query('LINE'))\n assert not audit.errors and not audit.fixes and len(lines)==1\n ent=lines[0];mode=int(p.stem.rsplit('-',1)[1]);modern=p in r14 or p in r2000\n scale=(2.5 if mode&1 else 1.0) if modern else 1.0\n invis=(1 if mode&2 else 0) if modern else 0\n assert ent.dxf.get('ltscale',1.)==scale and ent.dxf.get('invisible',0)==invis\n assert ent.dxf.linetype=='BYBLOCK' and tuple(ent.dxf.start)==(1.,2.,0.) and tuple(ent.dxf.end)==(3.,4.,0.)\n if p in r14: assert b'AC1014' in raw[:256] and d.dxfversion=='AC1015'\n if p in r2000: assert b'AC1015' in raw[:256] and d.dxfversion=='AC1015'\n if p in outputs: assert b'AC1009' in raw[:256] and d.dxfversion=='AC1009'\n print(p.name,hashlib.sha256(raw).hexdigest(),'scale',scale,'invisible',invis,'audit 0/0')\n",
+    "verifyScriptSha256": "38fff1ef257ab36d39de7fa175cb6117d6fc7c1eb6bdf6b96a43c64ba7b19823",
+    "result": "ezdxf 1.4.5 reopened all twelve R12 corrected direct/adapter outputs and all twelve modern direct outputs with correct values, endpoints and BYBLOCK; all audits 0 errors and 0 fixes. All six R14 files physically carry AC1014, but ezdxf upgrades them to AC1015 in memory; the independent verification of those files is restricted to the retained values after that upgrade. It is not native R14 application evidence.",
+    "files": {
+      "ascii-adapter-corrected-1.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-adapter-corrected-2.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-adapter-corrected-3.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-direct-corrected-1.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-direct-corrected-2.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-direct-corrected-3.dxf": "6d5ade6a729a2f71d0ac696785e3b69e3b8a4dbb450834f32ce5c73254c9438c",
+      "ascii-r14-direct-1.dxf": "68c2813d4bfbb86df9d473df05e7af10a04784360c2d77fd9b569ee6dabc5db3",
+      "ascii-r14-direct-2.dxf": "a4fb99d2622719dc177721a9d93762cfa7624fcf112461ca4225d8a9adbdc591",
+      "ascii-r14-direct-3.dxf": "069e8e908dce3bf8d3de84d594162a4e2ebaa8fa3683989c15f2c3e4bd66e3d6",
+      "ascii-r2000-direct-1.dxf": "d7e8bc17668484ee5f0b46accd3e0a7b0a48efc99757494b3dc1acf572cefe24",
+      "ascii-r2000-direct-2.dxf": "2765d93acdf200cb4d315eccf428b382128b3c13acc622f495892d4dba1b5c57",
+      "ascii-r2000-direct-3.dxf": "498609d6da6493a4a453e1728872bc84e7d77d2f12b02d110c34996f8197f9af",
+      "binary-adapter-corrected-1.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-adapter-corrected-2.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-adapter-corrected-3.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-direct-corrected-1.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-direct-corrected-2.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-direct-corrected-3.dxf": "cb6721bd834db34559d60bdd22ca318eb1c616ecefa56ecdd3d28739183854d2",
+      "binary-r14-direct-1.dxf": "58e17dc31de0f8cc3a70b078031d4c80d21489c9abfdee66dea89b003fc2c031",
+      "binary-r14-direct-2.dxf": "d02c15913d5cabca2b8f724284a589c134a4a2dbb256afa21aa17bf935b4d400",
+      "binary-r14-direct-3.dxf": "a26e5a0554b9aa4669c9ac05df3ae819f674cffe391bb7e8c3ca4584bb20899d",
+      "binary-r2000-direct-1.dxf": "2d67e0f7f6c6451874d58842600c43227e6c3813079657a1bfb9904cf2110d1f",
+      "binary-r2000-direct-2.dxf": "268a75998b1cd6e92f78a2144a9484fa5e03a71c11c01f68c9fd3fe8cff1bc2e",
+      "binary-r2000-direct-3.dxf": "89532b87e9a93067a8556ee078ac09ba5162bd068ff5809e1066a9c1f154f20e",
+      "source.dxf": "5837e9325823b26d03172669a4c00ddd9bbcf5d64384ac233ba25a98042e4059"
+    }
+  },
+  "sourceHashes": {
+    "src/libdxfrw.cpp": "1af2a13565aab456afc7ed810794e8f4f78ebfb7354ff29055a4f856ada2d3dd",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "9f10b75b234c5df3cfe9812c808d4196f0e5d98cc9d9696c1828ca702cf0b054"
+  },
+  "limits": [
+    "Only LINE tag with a DRW_Line-compatible runtime object is in scope; non-LINE entities and other unrepresented properties remain open.",
+    "No native R12 or R14 application rendering/edit/reopen claim.",
+    "R14 value check uses ezdxf after its documented in-memory upgrade to AC1015.",
+    "The checked-in adaptation-allowlist src/libdxfrw.cpp hash was already stale against baseline 02fe37f26; broader source-family reconciliation remains open."
+  ],
+  "integratedValidation": "On plan candidate 40f6301c2 with reviewed patch: 13/13 combined normal reader/CLI/diagnostic controls passed (19.28s), optional ODA multi-version MLINE passed (6.76s), and independently read 24 exact R12/R14/R2000 controls passed. R14 physical headers are AC1014; ezdxf upgrades them in memory. Independent LibreDWG and ezdxf staged one- and 17-LINE ASCII/Binary readback passed with no audit errors or fixes.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

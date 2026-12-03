@@ -1,0 +1,37 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-omitted-aci-fallback-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "parent": "p8d-librecad-material-conflicting-aci-fallback-2026-11-28",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "0681d2df1558f0b4bd5563926594c7385511e7b5",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "codecImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
+  "scope": "Locally authored ASCII same-version sparse MATERIAL graphs with explicit non-palette RGB and omitted entity group 62, for six selected planar entity types and AC1021, AC1024, AC1027 and AC1032.",
+  "change": "Accept the existing DXF default BYLAYER when group 62 is absent and serialize explicit group 62 value 256. Preserve RGB and the selected material graph; output is canonicalized, not byte-identical.",
+  "authority": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+  "checks": [
+    "The focused MATERIAL suite passes 7526 assertions in 26 cases on macOS ARM64 with the freshly built current shared codec; the bundled-codec filter compile check passes. It covers 24 omitted-fallback variants, same-version save/reopen, graph identities, existing edited-color, malformed input, destination-preservation and corrected-retry controls.",
+    "ezdxf 1.4.5 independently checks all 24 outputs for DXF version, type, explicit 256, true color and MATERIAL target with no audit errors or fixes. For each output an independently recreated scratch control omits group 62; ezdxf reads the same effective ACI 256 and RGB and audits it cleanly. No DXF fixture was committed."
+  ],
+  "sha256": {
+    "consumerTestBinary": "8b08d1f771599445c9d58b434c8ce4e7ea3071f8261af62a1c7d16881cb295da",
+    "currentSharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "focusedTestLog": "544ffb4bfca2301d9f6de3d7cb57abfadeadb9325e03007665b5d3357118c62c",
+    "peerReport": "eecf483ec7a7dae37c141618fc68e1372c9b8c64a69f57255e7655331449535d",
+    "bundledCompileLog": "5422acc6cc5b44b9ee4ad07455d4e2f019db35b9e4fb3d4a7ecf8f39666849ab"
+  },
+  "peerSummary": {
+    "ezdxf": "1.4.5",
+    "files": 24,
+    "auditErrors": 0,
+    "auditFixes": 0,
+    "independentlyRecreatedAbsentControls": 24
+  },
+  "limitations": [
+    "Independent recreated controls demonstrate parser default behavior rather than an AutoCAD producer or a native rendering witness.",
+    "Palette-coincident RGB, contextual ACI 7 without true color, other entities and graphs, cross-version replay and other platforms remain unqualified.",
+    "Hosted consumer CI must run on the new consumer head.",
+    "The later typed-ACI consistency correction at consumer commit 580470a6 is required; this earlier commit alone accepted an injected typed/physical ACI mismatch."
+  ]
+}

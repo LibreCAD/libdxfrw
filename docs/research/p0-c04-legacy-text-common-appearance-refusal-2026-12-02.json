@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_TEXT_APPEARANCE_CANDIDATE_PENDING_SOURCE_REVALIDATION_AND_COMMIT_BINDING",
+  "slices": [
+    "C0.4.s05.pre2004-text-truecolor",
+    "C0.4.s05.pre2004-text-alpha",
+    "C0.4.s05.legacy-text-lineweight"
+  ],
+  "baseCommit": "11b36df6a",
+  "sourceBlob": "c459a20586c8d47a3c95c1ff2dee9d70ff2272a7",
+  "sourceSha256": "68c47ac0e265a40c509837ee0c1c3c4a1ed56d809e5793e8892c3c4e0448b4b2",
+  "testBlob": "80a9cdba1e4711df0dc09d6a610a6233308b3f68",
+  "testSha256": "ea44a2daa29c2bbf722da6842a35cb4da46085aca6e365cada18f8045cd72c0e",
+  "productionManifestSha256": "8f3835718b60004000f72ca902f505866c8a29845ff28e7426b423a595cc1136",
+  "sourceTestManifestSha256": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d",
+  "priorBaseline": "docs/research/p0-c04-legacy-text-common-appearance-baseline-2026-12-02.json",
+  "implementation": "Ordinary TEXT only: after existing visibility/scale/color-name checks and before emission, reject truecolor and helper-recognized explicit alpha below AC1018 and modeled explicit lineweights in AC1009/AC1014. Preserve prior subtype dispatch, preflight, ByLayer/ByBlock, malformed alpha and invalid/sentinel lineweight policies.",
+  "controls": [
+    "Registered CTest 1/1; direct TEXT, exact base LINE/POINT and matching-tag derived direct, mismatched tag and derived base-route refusal/retry; actual dx_iface under compatible and strict policies; ASCII/Binary, compatible and RequireLossless text policies. Representative state checks compare modeled public scalar, string, coordinate and handle fields and require tested sidecars empty.",
+    "Existing diagnostic priority visibility -> scale -> color name -> truecolor -> explicit alpha -> lineweight, with destination preservation and same-writer corrected retry.",
+    "Independent physical HEADER and entity groups 420/440/370 plus ezdxf 1.4.5 selected value/geometry checks pass 288 generated direct and adapter outputs. AC1014 is separately checked physically because ezdxf normalizes it in memory.",
+    "264 direct truecolor/recognized-alpha/valid-width refusal controls include truecolor zero, all 24 modeled widths, sentinel preservation, selected caller fields and corrected same-writer retry; this exhaustive probe is not a full object-state comparison.",
+    "352 selected alpha/lineweight value differential cases have exactly 114 newly refused cases; all other statuses/diagnostics and successful output bytes match the prior source. Includes inherited low-byte forms, malformed values and invalid/sentinel weights. The 204 selected specialized subtype/base-route cases have identical statuses, diagnostics and output bytes; these controls do not qualify full subtype behavior."
+  ],
+  "commands": [
+    "ctest --test-dir /private/tmp/text-appearance-impl-build -R ^libdxfrw_dwg_entity_table_ref_diagnostic$ --output-on-failure",
+    "/private/tmp/text-appearance-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-legacy-text-appearance /private/tmp/text-appearance-final-retained",
+    "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/verify_legacy_text_appearance_controls.py /private/tmp/text-appearance-final-retained --output /private/tmp/text-appearance-final-peer.json",
+    "Compile the three research probes with c++ -std=c++17 -Wall -Wextra -pedantic -Werror and candidate/baseline shared libraries, then invoke verify_legacy_text_appearance_differential.py --help for required retained paths.",
+    "Compile tools/research/legacy_text_appearance_all_values_retry.cpp against the candidate library with -Wall -Wextra -pedantic -Werror and run it with a writable DXF output path."
+  ],
+  "artifactsSha256": {
+    "/private/tmp/text-appearance-final-ctest.log": "538922b11c00d9c83e1d33008b42225680887112524d43be54edcafb50ece31d",
+    "/private/tmp/text-appearance-final-retained.log": "af505f64a3f797c0ddc137206fc2c44ff0e99f0b163a1154225aa9e7475ecd14",
+    "/private/tmp/text-appearance-final-peer.json": "45b3478618b593fb2df736c05579213c78a1ce937ba2672d22ac411a04ef9337",
+    "/private/tmp/text-appearance-all-values-retry.log": "25e609c734ca36f26a53e71e2c411e876398f8c563a88df51d57cfbaa4e4a733",
+    "/private/tmp/text-appearance-all-values-retry": "0e1dde8381e508629be05f5d72072101eb65f767d48f52ef9fc7ed5130be5620",
+    "/private/tmp/text-appearance-differential.json": "1911eb615c7936921bcb8ed4826d65fcb2420f6699ed33d205069a911a1575a6",
+    "/private/tmp/text-appearance-value-baseline.log": "fec8c8f654bba235f80095d8d0fb9a606e6995b6c7e1c823a32f9db06307df9f",
+    "/private/tmp/text-appearance-value-candidate.log": "8940878a5dc47404b8bd21dfb71707134be8af26444cd51ca01a8a09de9b3d6e",
+    "/private/tmp/text-appearance-subtype-baseline.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-appearance-subtype-candidate.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-appearance-270-manifest.txt": "8f3835718b60004000f72ca902f505866c8a29845ff28e7426b423a595cc1136",
+    "/private/tmp/text-appearance-791-manifest.txt": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d",
+    "/private/tmp/text-appearance-source-test-11b.patch": "e919102e14958146a7d2397692279d5d5fbb7e88d0d86bca5037e1c9d590242e",
+    "/private/tmp/text-appearance-impl-build/CMakeCache.txt": "896f59c589f80f530faedbdc637c816df5159dd985c1107a9b0acdcbed587859",
+    "/private/tmp/text-appearance-impl-build/build.ninja": "eb73618434799e2e188595e96913e11b4d6f076b1b7a3cead61a54520994024c",
+    "/private/tmp/text-appearance-impl-build/libdxfrw.3.0.0.dylib": "df96b6c953718f5e485ae86a3d7bc44293348c060ecd5a6792bbc29fa2a0247d",
+    "/private/tmp/text-appearance-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests": "4b9d3bb3e2d9c3b6095c6ef32d30e05f19bb949475b469e92b715ddb90a8e2af",
+    "/private/tmp/text-appearance-evidence/tools/research/legacy_text_appearance_all_values_retry.cpp": "3cf74d7c5a050896ace113887b9e627cf354710bd703a7eb0ea99bed9e0d1080",
+    "/private/tmp/text-appearance-evidence/tools/research/legacy_text_appearance_subtype_probe.cpp": "6854263539526854a84a7f8c9fa95820a57b2f6ab378794e6d748fc798ce74e3",
+    "/private/tmp/text-appearance-evidence/tools/research/legacy_text_appearance_value_probe.cpp": "7f4b8d68aa10497520d147a27f9173dfd489209696d8c06ba3da13bcb05712e2",
+    "/private/tmp/text-appearance-evidence/tools/research/verify_legacy_text_appearance_controls.py": "5aaa0ed10b60966880854cfa249e7c52019f68a113365c32af280ba80238c4c5",
+    "/private/tmp/text-appearance-evidence/tools/research/verify_legacy_text_appearance_differential.py": "3730ab13da15227ab8bee5db8b2ece2f81add9f34bbc0ce05a372bf8bd2f8021"
+  },
+  "buildFlags": "Production source compiled with -O3 -DNDEBUG -std=c++17 -fPIC -Wall -Wextra -pedantic -Werror; test CMake flags and cache pinned by hash.",
+  "limits": [
+    "Generated selected writer controls, not physical producer source, native rendering or general DXF representability.",
+    "Source-bound codec and consumer revalidations and final clean-commit archive binding are mandatory before closing slices; preserve all original C0.4 and native gates."
+  ]
+}

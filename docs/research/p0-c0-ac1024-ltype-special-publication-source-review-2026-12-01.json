@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "47f40d7421e1a4885cb44dd465325eb6feda7e51",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Rebind the private selected LTYPE observer after adding an opt-in same-generation special-target publication join.",
+  "targetComparison": "The pinned bundled target manifest has no same-named source; see prior LTYPE source reviews.",
+  "previousReview": "docs/research/p0-c0-ac1024-ltype-special-census-source-review-2026-12-01.json",
+  "evidence": [
+    "docs/research/p6-c1-ac1024-ltype-special-publication-join-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "c620b3f632c4d8622963074a5b8233fc3c24fd13",
+      "candidateSha256": "fe4adbd390f99816dbc495ff83bb8c3d9432549501ae88e51af0086f6fe5abf9",
+      "lockedTargetBlob": null,
+      "classification": "private selected source observation and caller-stamped census/publication join",
+      "facts": [
+        "The optional second-stage join binds both special target handles to same-generation fixed LTYPE/owner publications and their coverage locations.",
+        "The original census interface remains separate, and swapping the two recorded slots consistently still passes.",
+        "The scans are bounded and allocation-free; DWG parsing, CLI admission and output behavior do not change."
+      ],
+      "open": [
+        "Caller-managed generation provenance, target bodies and names, slot semantics, unrelated graph identities, HEADER, full source/output closure and native qualification remain separate."
+      ]
+    }
+  ]
+}

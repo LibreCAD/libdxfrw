@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-29",
+  "scope": "Selected generated AC1024 LINE material source: decoded non-null VIEW_CONTROL and UCS_CONTROL callback membership only.",
+  "consumer_commit": "526e0ce4453458351d8ed99b522ba4aaef717454",
+  "codec_commit": "b41580b922b3517a50baf5798e401e61448fb964",
+  "generated_dwg_sha256": "2ad554ce827820f465d2185afa335eec28848cad4ad00d368330cbd67d3b7dc9",
+  "checks": [
+    "Expected control names and empty delivered non-null membership",
+    "Mutated members, names, duplicate and missing controls fail the existing census",
+    "Injected callback mutation preserves destination and corrected same-filter import retries",
+    "Generated current-codec test passes; bundled and older system providers recompile affected targets",
+    "Explicit-BYLAYER generated control: graph-resolvable injected member keeps source graph complete but blocks finalization; corrected same-filter import reaches finalization; both preserve destination (543 assertions).",
+    "CI harness locally passed implicit and explicit generated controls using the current system test; a capability guard refuses a staged request if any required feature is missing. Hosted rerun is pending.",
+    "Hosted Linux generated-source lane passed on LibreCAD 491dd85e with codec e06103559, including both implicit and explicit profiles.",
+    "Hosted Linux generated-source lane also passed on consumer 4c96ff0e with codec e06103559."
+  ],
+  "local_logs": {
+    "system_harness_sha256": "15693381a23876c09a67c8bd2cb4b95410d05b90fd3f87c6782874d278a0ca01",
+    "system_build_sha256": "ff0fc1566e989de08002930e42deca5e1b979f4eea65089eee99c1014a099041",
+    "bundled_and_older_build_sha256": "7bfcfe42efbddd776796129c884e4da51d11a5af1e01c280dc8fffb86522bfe3",
+    "explicit_staged_harness_sha256": "f34723ea6ababe5b5f02b93967896368987e03c3ba0fde03580c79e35b99b776",
+    "both_profiles_harness_sha256": "d44027ce2fdc7efecf0e6a61eb3bc57baa8518309f93c77acecaf88ac4c3c709"
+  },
+  "limitations": [
+    "Empty decoded non-null membership does not establish physical count, handle roles, semantics or output graph closure.",
+    "The existing strict output finalizer remains rejecting.",
+    "Generated sample is scratch-only; this is not independent native interoperability qualification.",
+    "The implicit-BYLAYER export control is independently refused before the finalizer. The explicit-BYLAYER control independently isolates the census failure from that earlier refusal."
+  ],
+  "consumer_test_commit": "6133746fd0fc4c1114a2af669a2d28ee84169c07",
+  "explicit_bylayer_generated_dwg_sha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+  "consumer_ci_commit": "523ccbc7",
+  "codec_ci_pin": "e061035597c3a03a788246647075b74829869aff",
+  "hosted_run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46339679563/job/141588122736",
+  "hosted_followup_run": "https://github.com/LibreCAD/LibreCAD/actions/runs/46356689982/job/141642346550"
+}

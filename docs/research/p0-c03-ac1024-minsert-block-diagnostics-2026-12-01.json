@@ -1,0 +1,132 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c03-ac1024-minsert-block-diagnostics-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PASS_SCOPED_DIAGNOSTIC",
+  "supportClaimEffect": "none",
+  "baseCommit": "cc54d91cb2154ae4c81c350b8e2b0a1c54b845d7",
+  "sourceCommit": null,
+  "planChild": "C0.3.s02.ac1024-block-reference-diagnostic",
+  "scope": "Diagnose two selected nonzero one-byte absolute AC1024 MINSERT block-reference defects while retaining tolerant typed/publication behavior. Refuse these diagnostics in strict and bounded-partial dwg2dxf paths, including the linetype-subset exception. No graph, output, native-edit or broad-version qualification.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "Codes 2-5 express absolute typed relations; relative codes use separate offset semantics.",
+      "20.2": "Common entity frame and handle data.",
+      "20.4.10": "MINSERT has a hard-pointer BLOCK_HEADER reference.",
+      "20.4.51": "BLOCK_CONTROL count and ordinary/model/paper slots.",
+      "20.4.52": "BLOCK_HEADER ownership and insert handle tail."
+    }
+  },
+  "producer": {
+    "description": "Locally authored ezdxf MINSERT DXF converted to AC1024 by ODA File Converter 27.1.0.0 on macOS arm64; archived external input, not redistributed. See docs/research/p0-minsert-ac1024-producer-callback-regression-2026-12-01.json for authoring and full command. Fresh ODA byte identity is not promised.",
+    "source": "/private/tmp/libdxfrw-minsert-producer-20261201/out/minsert.dwg",
+    "sha256": "ab74496b6f9d92557a1a7358cf9b1b46922c20451f8bd632b34239bd8a15767e",
+    "authoredDxfSha256": "3b2c6dae4eb5ffc8c1196797b476e15acb117c19651ad6cfc0f3478760485a53",
+    "odaSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "independentDecoder": "GNU LibreDWG 0.14 dwgread SHA256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "physical": "Pinned dwg-verifier 5a7dc5c6790cd8fece1494c710585019a253dbba independently decompresses OBJECTS (SHA256 69d2b5f4d2ddeb149db26fd8b74e8bd75e54ae7b1d139a073df6007bfbdc8ff1) with no container findings. Independent bit walk: MINSERT 0x8E frame offset 13229, body 50 bytes, CRC 0x3660; bit 363 role 5 layer 0x27, bit 379 role 5 BLOCK_HEADER 0x8A. BLOCK_CONTROL 0x9 has four ordinary role-2 slots and 0x8A at ordinary index 3; named BLOCK_HEADER 0x8A has control role 4 to 0x9, hard-owner BLOCK 0x8B, LINE 0x8D, ENDBLK 0x8C and reverse INSERT role 4 to 0x8E; model BLOCK_HEADER 0x17 owns MINSERT 0x8E then LINE 0x90. MINSERT entmode=2 denotes model space; no explicit owner H is inferred. Graph facts do not authorize output."
+  },
+  "baseline": "At exact base, original and CRC-valid role 5→4 mutant both returned success/BAD_NONE, published one typed 4x3 MINSERT named M_ARRAY and the following model LINE in both modes; no raw MINSERT callback. A role-5 wrong-kind target 0x8A→0x8B returned success/BAD_NONE and published MINSERT with empty block name. LibreDWG independently reported role/target [4,1,138,138] and [5,1,139,139]. Parser rejection alone was tested and discarded: it silently suppresses MINSERT on a successful softened read.",
+  "implementation": {
+    "diagnostics": "Append MInsertBlockRecordReference and MInsertBlockRecordHandleRole to existing uint8_t enum. For AC1024 MINSERT only: nonzero one-byte absolute role 4 reports expected 5, observed 4; nonzero one-byte absolute role 5 with absent same-read BLOCK_RECORD map target reports the target. Both use error severity and source location/entity identity. Typed callback, raw/publication behavior and aggregate read status remain unchanged.",
+    "consumer": "No new DRW_Interface virtual, changed object layout or callback opt-in. Existing diagnostic getter/observations expose rows; consumers which do not inspect them retain current behavior and may ignore the defect. Generic independent DXF writing cannot be forced to honor these diagnostics.",
+    "output": "Existing dwg2dxf strict path rejects error rows; partial policy explicitly rejects the two kinds even with bounded linetype subset enabled. Single and batch CLI use dx_iface::fileExport. No output gate is weakened."
+  },
+  "wholeFileMutations": {
+    "description": "Synthetic controls change compressed whole-DWG bytes and reseal selected object-frame CRC16 and page checksums, leaving all other decompressed bytes unchanged. Pinned dwg-verifier checks container and independent decompression. These are not producer-made drawings.",
+    "generatorSource": "from pathlib import Path\nfrom collections import Counter\nimport importlib.util, struct\nhelper=Path('/private/tmp/libdxfrw-minsert-role-cc54-20261201/tools/research/mutate_ac1024_header_suffix_traced.py')\ns=importlib.util.spec_from_file_location('mutator',helper); m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\nr,st=m.load_verifier(Path('/private/tmp/dwg-verifier-pinned-5a7dc5c6')); p=m.load_header_probe()\nsrc=Path('/private/tmp/libdxfrw-minsert-producer-20261201/out/minsert.dwg'); raw=src.read_bytes();assert m.sha(raw)=='ab74496b6f9d92557a1a7358cf9b1b46922c20451f8bd632b34239bd8a15767e'\ncheck=st.check_bytes(raw); assert not check.findings and not check.unsupported\nlayout=st.read_layout(raw);section=next(s for s in layout.sections if s.name=='AcDb:AcDbObjects');ref=section.pages[0];page=next(x.address for x in layout.pages if x.number==ref.number);offset=page+32\nout,origins=m.traced_decoder(r)(raw[offset:offset+ref.data_size],section.max_page_size);counts=Counter(origins)\nframe=13229;body=50;crc_at=frame+3+body;assert p.crc16(out[frame:crc_at])==struct.unpack_from('<H',out,crc_at)[0]==0x3660\nfor name,bit in [('soft',382),('target',394)]:\n changed=bytearray(out);changed[frame+3+bit//8]^=0x80>>(bit%8);struct.pack_into('<H',changed,crc_at,p.crc16(changed[frame:crc_at]));indices=[i for i,(a,b) in enumerate(zip(out,changed)) if a!=b];print(name,indices,'origin_counts',[counts[origins[i]] for i in indices]);\n if any(counts[origins[i]]!=1 for i in indices):continue\n result=bytearray(raw)\n for i in indices:result[offset+origins[i]]^=out[i]^changed[i]\n mask=0x4164536b^page;header=bytearray().join(struct.pack('<I',struct.unpack_from('<I',result,page+i)[0]^mask) for i in range(0,32,4));assert struct.unpack_from('<I',header)[0]==0x4163043b\n struct.pack_into('<I',header,28,p.checksum(result[offset:offset+ref.data_size]));struct.pack_into('<I',header,24,0);struct.pack_into('<I',header,24,p.checksum(header,struct.unpack_from('<I',header,28)[0]))\n for i in range(0,32,4):struct.pack_into('<I',result,page+i,struct.unpack_from('<I',header,i)[0]^mask)\n assert r.decompress(result[offset:offset+ref.data_size],section.max_page_size)==changed\n c=st.check_bytes(result);assert not c.findings and not c.unsupported\n path=Path('/private/tmp/minsert-role-'+name+'-cc54.dwg');path.write_bytes(result);print(name,m.sha(result),path)\n",
+    "generatorSha256": "3587cd6e463cf56a7619b011d0829d0c36e49c3391a86d74c3d6d2422f6714c4",
+    "generatorCommand": "python3 -B /private/tmp/minsert-role-mutate-cc54.py",
+    "verifierCheckout": "/private/tmp/dwg-verifier-pinned-5a7dc5c6",
+    "role": {
+      "path": "/private/tmp/minsert-role-soft-cc54.dwg",
+      "sha256": "839309c339536bd89d7b46988725567fc95d70007eb6182073627ce6f57f4ebb",
+      "change": "absolute 5.1.8A to 4.1.8A"
+    },
+    "target": {
+      "path": "/private/tmp/minsert-role-target-cc54.dwg",
+      "sha256": "7959b661b402a942aff591c225447a3298813c74744bd35f05cbdd6068b88d72",
+      "change": "absolute 5.1.8A to 5.1.8B (BLOCK, not BLOCK_HEADER)"
+    }
+  },
+  "decodedBufferControls": "The opt-in producer callback CTest separately mutates the decoded OBJECTS frame during an adapter layer callback and reseals object CRC; it does not modify the source DWG or compressed pages. Both modes retain typed MINSERT/publication and following LINE, expose exactly the expected diagnostic, then the same dwgRW succeeds on corrected original without the diagnostic. Default unit control covers target/role and intentionally undiagnosed null, wide, relative, other roles and versions.",
+  "validation": {
+    "platform": "AppleClang 21 macOS arm64, Ninja",
+    "normal": "PASS 4/4: producer callbacks 0.72 s, LibreDWG 0.08 s, HEADER/partial policy 0.07 s, table-reference diagnostics 1.65 s.",
+    "asanUbsan": "PASS 4/4: producer callbacks 2.09 s, LibreDWG 0.08 s, HEADER/partial policy 0.09 s, table-reference diagnostics 4.59 s. External LibreDWG is not instrumented.",
+    "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_ac1024_minsert_producer_callbacks|libdxfrw_dwg_ac1024_minsert_libredwg|libdxfrw_dwg_ac1024_header_suffix|libdxfrw_dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+    "build": "Configure tests with LIBDXFRW_ENABLE_EXTERNAL_AC1024_MINSERT_CONTROL=ON and LIBDXFRW_AC1024_MINSERT_SOURCE pointing to archived source. Build libdxfrw_dwg_ac1024_minsert_callback_tests, libdxfrw_dwg_ac1024_header_suffix_tests and libdxfrw_dwg_entity_table_ref_diagnostic_tests. Sanitizers: Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer and matching linker flags.",
+    "cli": "Both whole-DWG mutants, ASCII/Binary times strict/partial (8 combinations) exit 1, report matching new kind and preserve seeded destination. Original also has unrelated unclassified HEADER suffix refusal, so these CLI outcomes alone do not isolate the new gate. Registered partial-policy test directly verifies both kinds refuse with bounded linetype exception off and on.",
+    "inventories": "Default CTest inventory PASS 1434; producer-enabled option adds two tests and is not frozen default. Release inventory PASS 1580. git diff --check passes.",
+    "finalCallbackRerun": "After adding explicit selected raw/publication counts, producer callback CTest PASS 1/1: normal 0.67 s and ASan/UBSan 2.05 s; other files are unchanged from the 4/4 runs.",
+    "integratedCandidate": "After applying the reviewed patch to plan candidate fb551ee4a, the final producer callbacks, independent LibreDWG, HEADER policy and table-reference diagnostic controls passed 4/4 in 2.16 s.",
+    "integratedNeighborControls": "PASS 11/11 normal combined MLINE, LINE, CLAYER and MINSERT controls (13.61 s), optional multi-version ODA MLINE producer (6.71 s), and independent LibreDWG plus ezdxf staged ASCII/Binary one- and 17-LINE readback with zero audit errors/fixes."
+  },
+  "prototypeHashes": {
+    "src/libdwgr.h": "1695b8800512465355ed4a5754670f9755ec5ff9a31861b3c0cfcdf2a6d77ebe",
+    "src/intern/dwgreader.h": "83a60026208a016fc3bf992c393a8583ae6beb083ca4f4eb5faff197af21a2e7",
+    "src/intern/dwgreader.cpp": "e8247839136421e522db1b9f14978663be3e7373e3ef978b07cf278418d31852",
+    "dwg2dxf/dx_partial_dwg_integrity.h": "56847f0b0dbd591e933880a14480390eddbf80da0d128a3e73f2002612acb1c5",
+    "tests/dwg_ac1024_header_suffix_tests.cpp": "a1103e501f913ee9656961e3c2080ad1958f4bb79d638d72d8fb7f05a48d0c5b",
+    "tests/dwg_ac1024_minsert_callback_tests.cpp": "138b4ddc3b18b00f2d99c2118560dcc131cdbd471f182efffb1b7d8eaa856df2",
+    "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "dddc5730fe31666cabe89d1f5858ee25c894f588bd5ac6c1d93bcf7538e6c04a"
+  },
+  "prototypePatchSha256": "b2578dc49d9c3914b97d091ef95a5793ea95ce0bb1273128ef19d24c63711ea1",
+  "limits": [
+    "Relative, null, wide, role 2/3, non-AC1024 and ordinary INSERT reference profiles are outside new diagnostics.",
+    "Consumers ignoring diagnostics may continue; no general producer or output guarantee.",
+    "No complete same-read source-graph proof, full R2010/R2018 support, output readback, native editing or rendering qualification.",
+    "The 739-byte HEADER suffix and its existing gate remain unclassified and unchanged.",
+    "Whole-file control depends on an archived local producer input and pinned external verifier; default tests do not require them.",
+    "Appending enum values preserves underlying size and existing numeric values; full binary/platform interoperability is not established."
+  ],
+  "integrationRevalidations": [
+    {
+      "baseCommit": "b475da01a",
+      "evidence": "docs/research/p0-c12-ac1024-linear-dimension-block-role-2026-12-01.json",
+      "result": "After the partial dimension-role diagnostic, 13 combined normal MLINE, LINE, CLAYER, MINSERT, HEADER and diagnostic controls passed; optional ODA multi-version MLINE and selected dimension producer controls passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical; corrected dimension conversion remains open."
+    },
+    {
+      "baseCommit": "96c6c26ae",
+      "evidence": "docs/research/p0-c06-ac1024-text-style-target-diagnostic-2026-12-01.json",
+      "result": "After the selected TEXT diagnostic, 13 combined normal reader, CLI and diagnostic controls passed, the optional ODA multi-version MLINE and local TEXT selectors passed, and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback had no audit errors or fixes. Original source hashes remain historical. The selected dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

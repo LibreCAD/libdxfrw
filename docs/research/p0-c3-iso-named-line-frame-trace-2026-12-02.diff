@@ -1,0 +1,88 @@
+diff --git a/src/intern/dwgreader.cpp b/src/intern/dwgreader.cpp
+index 136abf673..e15db026c 100644
+--- a/src/intern/dwgreader.cpp
++++ b/src/intern/dwgreader.cpp
+@@ -8828,6 +8828,16 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
+       recordObjectFrameFailure(object, offsetSpace);
+       return false;
+     }
++    if (object.handle == 1u || object.handle == 0x127u || object.handle == 0x1bu || object.handle == 0x1fbu || object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-LINE-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
++    if (object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     dwgBuffer buffer(frame.body().data(), frame.body().size(), &decoder);
+     if (buffer.getObjType(version) != descriptor.controlType ||
+         !buffer.isGood())
+@@ -9183,6 +9193,16 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
+       recordObjectFrameFailure(object, offsetSpace);
+       return false;
+     }
++    if (object.handle == 1u || object.handle == 0x127u || object.handle == 0x1bu || object.handle == 0x1fbu || object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-LINE-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
++    if (object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     dwgBuffer typeBuffer(frame.body().data(), frame.body().size(), &decoder);
+     if (typeBuffer.getObjType(version) != descriptor.recordType ||
+         !typeBuffer.isGood()) {
+@@ -13086,6 +13106,16 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
+       DRW_DBG(" Warning: readDwgEntity, invalid object frame\n");
+       return false;
+     }
++    if (obj.handle == 0x2159u) {
++      std::fprintf(stderr, "ISO-LINE-FRAME handle=%x offset=%u size=%zu handles=%u data=", obj.handle, obj.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
++    if (obj.handle == 0x2103u) {
++      std::fprintf(stderr, "ISO-EED-FRAME offset=%u size=%zu handles=%u data=", obj.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     const std::uint32_t bs = frame.bodyBitSize();
+     auto &tmpByteStr = frame.body();
+     const std::size_t size = tmpByteStr.size();
+@@ -13820,6 +13850,17 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
+       case dwgType::LINE: {
+         DRW_Line e;
+         if (entryParse(e, buff, bs, ret)) {
++          if (obj.handle == 0x2159u) {
++            std::fprintf(stderr, "ISO-LINE-TYPED handle=%x owner=%x layer=%llx role=%u eed=%zu pending=%zu\n", e.handle, e.parentHandle, static_cast<unsigned long long>(e.dwgLayerHandle64()), static_cast<unsigned>(e.dwgLayerHandleRole()), e.extData.size(), e.pendingAppIdResolutions.size());
++            for (const auto &value : e.extData) {
++              if (!value) { std::fprintf(stderr, "ISO-LINE-TYPED-EED null\n"); continue; }
++              if (value->type() == DRW_Variant::INTEGER) std::fprintf(stderr, "ISO-LINE-TYPED-EED code=%d int=%d\n", value->code(), value->i_val());
++              else if (value->type() == DRW_Variant::STRING && value->content.s) std::fprintf(stderr, "ISO-LINE-TYPED-EED code=%d text=%s\n", value->code(), value->content.s->c_str());
++              else std::fprintf(stderr, "ISO-LINE-TYPED-EED code=%d other\n", value->code());
++            }
++            for (const auto &pending : e.pendingAppIdResolutions)
++              std::fprintf(stderr, "ISO-LINE-TYPED-APP index=%zu handle=%x raw=%llx useRaw=%u\n", pending.indexInExtData, pending.handleRef, static_cast<unsigned long long>(pending.rawHandleRef), static_cast<unsigned>(pending.useRawHandleRef));
++          }
+           // Revisit only the CRC-checked frame already parsed into this LINE;
+           // a fresh cursor preserves parser/callback and tolerant EED behavior.
+           if (version == DRW::AC1024 && !e.extData.empty())
+@@ -15700,6 +15741,14 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
+       DRW_DBG(" Warning: readDwgObject, invalid object frame\n");
+       return false;
+     }
++    if (obj.handle == 0x05u || obj.handle == 0x06u || obj.handle == 0x07u
++        || obj.handle == 0x56u || obj.handle == 0x81u || obj.handle == 0x82u
++        || obj.handle == 0x83u || obj.handle == 0x102u || obj.handle == 0x103u
++        || obj.handle == 0x107u || obj.handle == 0x108u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", obj.handle, obj.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     DwgFrameClassification classification;
+     if (!classifyDwgSourceFrame(dbuf, obj, classification)) {
+       recordObjectFrameFailure(obj, offsetSpace);

@@ -1,0 +1,51 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1018-synthetic-layer-reopen-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "44571c42927149019f30cf0e060ee6378696d216",
+  "scope": "AC1018 graph-disabled synthesized LAYER 0 PLOTSTYLE pointer encoding and native reopen of a LINE drawing.",
+  "authority": {
+    "edition": "Open Design Specification for .dwg files v5.4.1 §§2.13 and 20.4.54",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "layout": "R2000+ LAYER PLOTSTYLE is a hard pointer. The separate MATERIAL slot starts in R2007 and is absent in AC1018."
+  },
+  "producer": {
+    "application": "ODA File Converter 27.1.0.0",
+    "sourceDxfSha256": "fae61624fb30dc5ff1cbf3b5d1f71d2325b67f091974b593a20292655098c399",
+    "sourceDxfProvenance": "Prior independent ODA native readback of the minimal LINE control with its default graphs.",
+    "authoringCommand": "ODAFileConverter native/producer-in native/producer-out ACAD2004 DWG 0 1 '*.dxf'",
+    "dwgSha256": "b7bdeb4ddbbc94d8d542021a5268664904c3135d9121d8a6b835ac02efd20e17",
+    "layerPeerRead": "GNU LibreDWG 0.14 reports LAYER 0 at handle 0x12, owner role 4 -> 0x2, XREF role 5 width 0, PLOTSTYLE role 5 -> 0x31, LTYPE role 5 -> 0x11, no MATERIAL slot."
+  },
+  "isolation": {
+    "original": "Generated graph-disabled AC1018 LAYER 0 has role-0 width-0 PLOTSTYLE. ODA fails readFile at AcDbLayerTableRecord 0x12 and publishes a .dxf.err only.",
+    "graphEnabledControl": "With default plot-style graph selected, PLOTSTYLE is role 5 -> 0x31. ODA writes complete same-version DXF.",
+    "method": "From the independent peer trace, identify the unique uncompressed Objects page and LAYER record by map address, length, CRC16 and original page checksums. Decode the role fields directly and vary the four-bit PLOTSTYLE role at object bit 179, retaining width zero. Recompute record CRC, page data checksum and encrypted header checksum. GNU LibreDWG verifies all decoded OBJECTS state is identical after restoring the selected role value.",
+    "physicalOffset": 1347,
+    "objectBodyBytesChanged": [22],
+    "hardPointer": "Role 5 width 0 reopens without .err. This is the pointer role specified for the slot.",
+    "softPointerControl": "Role 4 width 0 also reopens without .err. Native admission alone does not establish the required role.",
+    "readbackCommand": "ODAFileConverter role-controls native/role-only ACAD2004 DXF 0 0 '*.dwg'",
+    "nativeDXF": "All four successful comparison DXFs end at EOF, declare AC1018 and contain one LINE with endpoints (21,22,0) and (23,24,0)."
+  },
+  "candidate": {
+    "patch": "ac1018-synthetic-layer-role.patch",
+    "patchSha256": "e06fecf6fa587c4a2f8c9650cfdd191504b33a317c54078f7127da26128ec3e3",
+    "behavior": "Adds AC1018 to the existing synthesized layer selection and pointer null handling. The existing AC1018 encoder includes PLOTSTYLE and omits MATERIAL. The generated graph-disabled file is exactly the independent role-5 control. The graph-enabled file is identical to the existing generated output.",
+    "graphDisabledDwgSha256": "3716ddd3ebdd46a8fba3e7f27d646a208dd72d74b60154a95acac3b79894eb9f",
+    "graphEnabledDwgSha256": "88d48991546cc49c6cc1c0d603e4c29c9e5ece810eadb50c6fb29193299f16ea"
+  },
+  "validation": {
+    "command": "ctest --test-dir build --output-on-failure -R '^libdxfrw_dwg_(reader_matrix|header_writer_sealing)$'",
+    "passed": 2,
+    "testLogSha256": "fdd646857f55cb1b2905dda190675432f51397fb10628a3243413052149d7cca",
+    "roleIsolationArtifact": "role-isolation.json",
+    "roleIsolationSha256": "112eb6dc3f2f42b20e8e55488cf549a5ee0ea5f477e9492aa34d486cf129fe9e",
+    "nativeReadbackArtifact": "native/line-readback.json",
+    "nativeReadbackSha256": "c0d9b1717c2e7209ac840a0a175c33f7cb8a506e74ac44bb8440e58be58024b9"
+  },
+  "limits": [
+    "The producer proof and role-isolation control cover the synthesized AC1018 LAYER 0 and one LINE. Caller-supplied LAYER records, other fields, other producer versions, compound entities and broader graph qualification remain separate.",
+    "This is an AC1018-only scratch patch. The combined AC1018/AC1021 patch can share the same predicates and keep plot-style and material test expectations separate."
+  ]
+}

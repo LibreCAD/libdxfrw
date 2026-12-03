@@ -1,0 +1,251 @@
+{
+  "date": "2026-11-29",
+  "testFile": "tests/dwg_local_roundtrip_tests.cpp",
+  "testSha256": "e433f7fef9d86fcf56077c0e0100214ed31a5760247aa26c3159ad7b49e1915e",
+  "independentReader": "ezdxf 1.4.5",
+  "finalValidation": {
+    "build": "cmake --build /private/tmp/libdxfrw-r1-bitshort-20261129 --target libdxfrw_dwg_local_roundtrip libdxfrw_dwg2dxf_adapter_tests -j 2",
+    "command": "ctest --test-dir /private/tmp/libdxfrw-r1-bitshort-20261129 -R '^(libdxfrw_rooted_standard_dwg_output_proof|libdxfrw_rooted_standard_dwg_xrecord_eed|libdxfrw_rooted_standard_dwg_layer_reference|dwg2dxf_standard_dwg_binary_transport)$' --output-on-failure",
+    "result": "4/4 passed after final completed rebuild",
+    "log": "/private/tmp/standard-allocation-investigation-20261129/layer-final-focused.log",
+    "sha256": "e2cbc842e6ba12bf22d4eb2238407f29006915e16a3e1ebe6718a6db2cdd1b90"
+  },
+  "qualificationLimits": [
+    "Generated DWG sources and emitted DXFs are local controls, not native producer witnesses.",
+    "Independent physical/tag and ezdxf checks cover the final partial-mode outputs only. Earlier strict bytes were overwritten; strict acceptance is supported by the local staged-output proof only.",
+    "No promotion of native CAD interoperability, general version support, whole-file completeness, or unexamined graph/data profiles."
+  ],
+  "purpose": "Correct generated direct-root EED-plus-ASCII-LAYER matrix assertions while preserving source, output and transactional safety gates.",
+  "scope": "AC1021/AC1024/AC1032 DWG -> AC1015/AC1018/AC1021/AC1024/AC1027 DXF, ASCII/Binary, 30 cells; independent final partial-mode outputs.",
+  "independent": {
+    "script": "/private/tmp/standard-allocation-investigation-20261129/verify-layer-ezdxf-tags.py",
+    "scriptSha256": "39cbee3b28c35ea7e5ee5beae5a71bde3ac2844af71def11e66920e9a1c6e62c",
+    "command": "PYTHONPATH=/private/tmp/p8d-ezdxf-20261126 python3 /private/tmp/standard-allocation-investigation-20261129/verify-layer-ezdxf-tags.py > /private/tmp/standard-allocation-investigation-20261129/layer-ezdxf-tags.json",
+    "resultsSha256": "50523c0ed7b321c5baf08799e882385b4cc960c94f7552939d33733c8a8d5efc",
+    "checks": [
+      "Low-level physical tags verify NOD and GROUP dictionary owner/key/handle relationships, ordered GROUP 340 references, ordered XRECORD payload including group 330, EED APPID and values including group 1003 LAYER name.",
+      "Independent reader verifies revision, APPID, matching named LAYER and no audit errors. ASCII decoding is CP1252 through AC1018 and UTF-8 for AC1021+; binary decoding uses ezdxf version/codepage detection."
+    ],
+    "cells": [
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1015",
+        "binary": false,
+        "outputSha256": "88487c85d2c9a1ba46bbbdd51d57910f29b157f97b5a77fa1eaaf0e9021dc66a"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1015",
+        "binary": true,
+        "outputSha256": "0f251d9113a7ab8205f8490a33e9788a5852e4469910b0f8db9d1e68ea584435"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1018",
+        "binary": false,
+        "outputSha256": "e377f34f1367259e5b07b942b1d132bbd71ace0860a4203e57b2ad66286eb166"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1018",
+        "binary": true,
+        "outputSha256": "96fd840b1486511409248b60b0d40a9c5bfa008095b5c411445e3e9c34fdfc00"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1021",
+        "binary": false,
+        "outputSha256": "e355f682b2779259df64c07cc5695abc60ac4db78837b9ea752b8fd3f722de28"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1021",
+        "binary": true,
+        "outputSha256": "f933c0349f773fd13fae97aa5d87a9eac8763d7e5611a9649dfa5279939bb53f"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1024",
+        "binary": false,
+        "outputSha256": "1f5d3c5849c667b4c812bfefb4877e660e3efe400677033752e0b169ae8c7550"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1024",
+        "binary": true,
+        "outputSha256": "c051f03aaae1441aeaaac04c2b32a27ebe0bd7e6d3dc8f39b0f95cf98753aca7"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1027",
+        "binary": false,
+        "outputSha256": "8f30105849bccafd93dcbbf99c6818d6176d986c13f608b7069959d74af46f8b"
+      },
+      {
+        "sourceVersion": "AC1021",
+        "sourceSha256": "1e325a143a549eb68c6d1a5cdc151b918111761d695b8b96aba497b119eeb1f5",
+        "targetVersion": "AC1027",
+        "binary": true,
+        "outputSha256": "977f536dbdba51e5345b79928b7dcdcfbddce186bf69a484c1975a57b751131e"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1015",
+        "binary": false,
+        "outputSha256": "88487c85d2c9a1ba46bbbdd51d57910f29b157f97b5a77fa1eaaf0e9021dc66a"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1015",
+        "binary": true,
+        "outputSha256": "0f251d9113a7ab8205f8490a33e9788a5852e4469910b0f8db9d1e68ea584435"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1018",
+        "binary": false,
+        "outputSha256": "e377f34f1367259e5b07b942b1d132bbd71ace0860a4203e57b2ad66286eb166"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1018",
+        "binary": true,
+        "outputSha256": "96fd840b1486511409248b60b0d40a9c5bfa008095b5c411445e3e9c34fdfc00"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1021",
+        "binary": false,
+        "outputSha256": "e355f682b2779259df64c07cc5695abc60ac4db78837b9ea752b8fd3f722de28"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1021",
+        "binary": true,
+        "outputSha256": "f933c0349f773fd13fae97aa5d87a9eac8763d7e5611a9649dfa5279939bb53f"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1024",
+        "binary": false,
+        "outputSha256": "1f5d3c5849c667b4c812bfefb4877e660e3efe400677033752e0b169ae8c7550"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1024",
+        "binary": true,
+        "outputSha256": "c051f03aaae1441aeaaac04c2b32a27ebe0bd7e6d3dc8f39b0f95cf98753aca7"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1027",
+        "binary": false,
+        "outputSha256": "8f30105849bccafd93dcbbf99c6818d6176d986c13f608b7069959d74af46f8b"
+      },
+      {
+        "sourceVersion": "AC1024",
+        "sourceSha256": "6661a6022eef6fa2a621181a8045de97fc1ddb978bc0d0c7969f39329d7f5ee4",
+        "targetVersion": "AC1027",
+        "binary": true,
+        "outputSha256": "977f536dbdba51e5345b79928b7dcdcfbddce186bf69a484c1975a57b751131e"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1015",
+        "binary": false,
+        "outputSha256": "88487c85d2c9a1ba46bbbdd51d57910f29b157f97b5a77fa1eaaf0e9021dc66a"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1015",
+        "binary": true,
+        "outputSha256": "0f251d9113a7ab8205f8490a33e9788a5852e4469910b0f8db9d1e68ea584435"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1018",
+        "binary": false,
+        "outputSha256": "e377f34f1367259e5b07b942b1d132bbd71ace0860a4203e57b2ad66286eb166"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1018",
+        "binary": true,
+        "outputSha256": "96fd840b1486511409248b60b0d40a9c5bfa008095b5c411445e3e9c34fdfc00"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1021",
+        "binary": false,
+        "outputSha256": "e355f682b2779259df64c07cc5695abc60ac4db78837b9ea752b8fd3f722de28"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1021",
+        "binary": true,
+        "outputSha256": "f933c0349f773fd13fae97aa5d87a9eac8763d7e5611a9649dfa5279939bb53f"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1024",
+        "binary": false,
+        "outputSha256": "1f5d3c5849c667b4c812bfefb4877e660e3efe400677033752e0b169ae8c7550"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1024",
+        "binary": true,
+        "outputSha256": "c051f03aaae1441aeaaac04c2b32a27ebe0bd7e6d3dc8f39b0f95cf98753aca7"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1027",
+        "binary": false,
+        "outputSha256": "8f30105849bccafd93dcbbf99c6818d6176d986c13f608b7069959d74af46f8b"
+      },
+      {
+        "sourceVersion": "AC1032",
+        "sourceSha256": "d7af6a39fea06b9ede5775aca2fb2f482650e85119474a2eaed1354f54e22066",
+        "targetVersion": "AC1027",
+        "binary": true,
+        "outputSha256": "977f536dbdba51e5345b79928b7dcdcfbddce186bf69a484c1975a57b751131e"
+      }
+    ]
+  },
+  "baselineFailureMap": {
+    "log": "/private/tmp/standard-allocation-investigation-20261129/layer-map.log",
+    "sha256": "2b86f86c17f86e3e197f2090f1ce63a12e7f4cb933f3e0d324ec398fd9e06d95",
+    "legacyHeader": "Four AC1015/AC1018 -> AC1014 cells correctly refuse because imported HEADER contains INSUNITS and other post-R14 variables. The test explicitly checks canWriteDxfInsunits and sentinel preservation; the output gate is unchanged.",
+    "matrix": "50 strict/partial assertions expected refusal despite actual four-fact successful output for the 30 independently screened cells.",
+    "faults": "20 staged LAYER-fault assertions expected output, while LTYPE_CONTROL layer identity/dependency closure now correctly refuses faults 1-6 and 12-15 in both encodings. Test confirms injection, exact diagnostic, zero retained output, sentinel, and clean retry.",
+    "unicode": "80 cascading assertions followed an observed HeaderCurrentLayerReference severity Error. The source contains distinct layer 0 and a non-ASCII layer; current conservative collation policy cannot certify current-layer uniqueness. Test asserts that specific observation and strict/partial sentinel refusals. Unicode alias fault 18 and staged TABLES/name/proof-budget checks do not run."
+  },
+  "generation": "Scratch copy of the existing generated test with temporary cleanup disabled. Its broader test run contained the baseline failures described above; the screened final partial output files were retained in /var/folders/dk/82sygs213tx480lrhplhmmmm0000gp/T/libdxfrw-rooted-source-output-860993421417041. No fixtures are committed. The verifier and artifacts exist only while scratch remains available."
+}

@@ -1,0 +1,221 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-wide-dictionary-hex-2026-11-30",
+  "date": "2026-11-30",
+  "baseCommit": "011276dda52a0803ff262721226c3d52782dc395",
+  "scope": "C0.2 hexadecimal input and alias output in the private selected AC1027 DXF dictionary/XRECORD source normalizer.",
+  "supportClaimEffect": "none",
+  "source": {
+    "path": "dwg2dxf/dx_wide_dictionary_source.h",
+    "beforeSha256": "7276fcaa769d7a517b90e7f0a7662b6d0e57b51635123d43d39b906cf3255dcd",
+    "afterSha256": "1bc26a22e5dc4b4c084c8e76024be37bc38dfdeb659f66ec7dde11c340b55327",
+    "patchSha256": "ce22b95e1e1f8ce07d035b77167d844bf157f83886820aa8be220fce8f582b15",
+    "buildProvenance": "Clean Git archive of the base with only this change. Built on macOS 27.2.1 arm64 and Apple Clang 21.0.0 with CMake Release -O0 -DNDEBUG and the existing warnings-as-errors policy."
+  },
+  "contracts": {
+    "input": "Reuse DxfHex::parsePrefix and still require the returned position to reach the original bound. Empty tokens and tokens over 16 bytes still leave the incoming output untouched. Inside the length window the output still resets to zero before parsing. A parsed in-range prefix still reaches output when the suffix is malformed and the call returns false. Successful numeric identity and lexical width rules remain the same.",
+    "output": "Reuse DxfNumeric::formatHex to emit the same uppercase minimal digits for a planned uint32 alias or HANDSEED. Every such old std::to_chars input fit in its eight-byte conversion buffer. The old path built one string and uppercased it in place. The shared formatter still yields one string with those exact digits. Preserve the original group code, owned edit, validated span and surrounding record bytes.",
+    "graph": "The existing selected source and graph policy remains in charge of capture, alias collisions, named versus discovery scope, remapped references, malformed input and retry. Only numeric leaf calls changed."
+  },
+  "verification": {
+    "ctest": {
+      "passed": 4,
+      "names": [
+        "libdxfrw_dxf_compact_material_graph",
+        "libdxfrw_dxf_default_plotstyle_graph",
+        "libdxfrw_dxf_hex_cxx14",
+        "libdxfrw_dxf_hex_cxx17"
+      ],
+      "logSha256": "6859b29523321af5d142fdfcc34cd0181585fb4a97ce1fbdd4f17a4391c61f42"
+    },
+    "numericalComparison": {
+      "source": "Compile the exact old and new headers in distinct namespaces. Compare bool and uint64 output from the direct source normalization hex helper using sentinel-initialized output, including directed boundaries, NUL, prefixes and generated tokens of length 0 through 32. Compare the original to_chars-plus-uppercase formatter with the reused formatter on uint32 endpoints and 100,000 generated values.",
+      "lexemeStates": 132012,
+      "failedWithNonzeroPrefix": 36023,
+      "formatterValues": 100002,
+      "mismatches": 0
+    },
+    "graphComparison": {
+      "source": "Extract the 19 candidate fixture variants from the unmodified compact material graph test. Compare capture and normalized results from the exact old and new planners, including all source fields and raw values, byte spans, aliases and final bytes. Include seeded output before both refusal and success, explicit key selection and discovery. Test ASCII LF, ASCII CRLF and Binary.",
+      "captureCases": 57,
+      "normalizationCases": 114,
+      "admittedNormalizations": 27,
+      "mismatches": 0,
+      "probeSourceSha256": "a852bcfe260b7e9d74175a18ae07ef0019cd2ba109180af6e9869391fe0ca28a",
+      "fixtureSourceSha256": "9e4dbb744d1f389f888a4fd12282ce43077afb0e7071788879e90cef2285c8eb",
+      "probeLogSha256": "bc00734b912b42778445cf940e6b907993dd538418343c2b6fcece6d249cdf7d"
+    },
+    "independentReadback": {
+      "reader": "ezdxf 1.4.5",
+      "checks": "Reopen every normalized output and inspect target root, dictionary and XRECORD identities and ownership, reference group 340, multiple selected graph targets, untouched literal numeric-looking text, and the uppercase HANDSEED. An independent physical tag pass checks 350 versus 360 on the root dictionary entry and exact text for the remapped target.",
+      "outputs": [
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 0,
+          "discovery": false,
+          "normalizedSha256": "4e96bab9a96319c179d556094ac84010cf6663b36157e85dc6581a42ead45aab"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 0,
+          "discovery": true,
+          "normalizedSha256": "4e96bab9a96319c179d556094ac84010cf6663b36157e85dc6581a42ead45aab"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 5,
+          "discovery": false,
+          "normalizedSha256": "2adc4bdd12e83cf44b1818e1b2dc361f31899ea03b9cf7e1715137d50e113518"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 5,
+          "discovery": true,
+          "normalizedSha256": "2adc4bdd12e83cf44b1818e1b2dc361f31899ea03b9cf7e1715137d50e113518"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 13,
+          "discovery": false,
+          "normalizedSha256": "a2ff57e841b8bcf41e9b6ee5d5fa4d612f4d38a9cb0e3f23ccd2bdc125d60989"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 13,
+          "discovery": true,
+          "normalizedSha256": "a2ff57e841b8bcf41e9b6ee5d5fa4d612f4d38a9cb0e3f23ccd2bdc125d60989"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 14,
+          "discovery": false,
+          "normalizedSha256": "74315033f69b6f98afa5400824bce95fa2a58ce15d90c3a0e5e7c1ba5765c850"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 14,
+          "discovery": true,
+          "normalizedSha256": "74315033f69b6f98afa5400824bce95fa2a58ce15d90c3a0e5e7c1ba5765c850"
+        },
+        {
+          "mode": "ascii-lf",
+          "sourceVariant": 18,
+          "discovery": true,
+          "normalizedSha256": "9613fad5c16d3eeee78c305e5c3f8a368d38da2413ae734ee866e02b7fa49bc4"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 0,
+          "discovery": false,
+          "normalizedSha256": "81c77b2961aae151aa1a9f1bdd4fee4bbe01c2456ffee0d4f04a53dd6b59dd8d"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 0,
+          "discovery": true,
+          "normalizedSha256": "81c77b2961aae151aa1a9f1bdd4fee4bbe01c2456ffee0d4f04a53dd6b59dd8d"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 5,
+          "discovery": false,
+          "normalizedSha256": "c52bed8f991eceba6b5be8f528f7b4eadb7236d69e98f5a76925de736f4128c6"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 5,
+          "discovery": true,
+          "normalizedSha256": "c52bed8f991eceba6b5be8f528f7b4eadb7236d69e98f5a76925de736f4128c6"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 13,
+          "discovery": false,
+          "normalizedSha256": "83224da0fed64f6b3b4a998e1b7d8294426272dd2fbc6668cbabadd3ca2fb9c0"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 13,
+          "discovery": true,
+          "normalizedSha256": "83224da0fed64f6b3b4a998e1b7d8294426272dd2fbc6668cbabadd3ca2fb9c0"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 14,
+          "discovery": false,
+          "normalizedSha256": "afd6d88ccb5a57c97296d7fdcaa55f4c09be77cd5870e80a9747130930ee3aa8"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 14,
+          "discovery": true,
+          "normalizedSha256": "afd6d88ccb5a57c97296d7fdcaa55f4c09be77cd5870e80a9747130930ee3aa8"
+        },
+        {
+          "mode": "binary",
+          "sourceVariant": 18,
+          "discovery": true,
+          "normalizedSha256": "bbe33f8bd017e1c34f8c145638d2d34202a463fb490d6948a71faafd1213f36a"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 0,
+          "discovery": false,
+          "normalizedSha256": "e63ba3e8afb8a49da4f131af473554300ccfdf1b6398ebcdbeca47e2c7f27139"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 0,
+          "discovery": true,
+          "normalizedSha256": "e63ba3e8afb8a49da4f131af473554300ccfdf1b6398ebcdbeca47e2c7f27139"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 5,
+          "discovery": false,
+          "normalizedSha256": "0a013bf16c632cb6c8341ee7a9f79f389a4a5c30c4a13601a69387e3eea80fe0"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 5,
+          "discovery": true,
+          "normalizedSha256": "0a013bf16c632cb6c8341ee7a9f79f389a4a5c30c4a13601a69387e3eea80fe0"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 13,
+          "discovery": false,
+          "normalizedSha256": "c7452dd9bcebca40f15348e3b51f7de8ff5f9c03e74ae4d996529b38eb4b9354"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 13,
+          "discovery": true,
+          "normalizedSha256": "c7452dd9bcebca40f15348e3b51f7de8ff5f9c03e74ae4d996529b38eb4b9354"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 14,
+          "discovery": false,
+          "normalizedSha256": "ab13af13d3c19f506752bce785125041c0d0ecc836133bb8f1957f1da6eaa087"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 14,
+          "discovery": true,
+          "normalizedSha256": "ab13af13d3c19f506752bce785125041c0d0ecc836133bb8f1957f1da6eaa087"
+        },
+        {
+          "mode": "ascii-crlf",
+          "sourceVariant": 18,
+          "discovery": true,
+          "normalizedSha256": "f567b19f87a7b298f231c1cd5d507bedbce9d887e9e3523903e0c0fb14f6b08e"
+        }
+      ],
+      "oracleSourceSha256": "f9e909e8dbbe318ab6591fe1e92031e78c982a00c0b0cf013aaa2db4b43cf2f8",
+      "logSha256": "3954667b6d19bc88c42d9cb7f30ba3e940493cfbf7969822f089f72f86494b07"
+    }
+  },
+  "limits": "Generated controls establish equivalent behavior for the selected source normalizer. The full source format, native CAD operations and C++14 library/ABI qualification remain separate. The header still uses existing C++17 types such as std::string_view.",
+  "scratch": "/private/tmp/libdxfrw-c02-wide-hex.bl4JJu"
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "8ad4ddb424d3e47028d49ac59c3686fb3a761d15",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Rebind the private selected LTYPE census join after requiring each recorded special target handle in the finalized published frame report.",
+  "targetComparison": "The pinned bundled target manifest has no same-named source; see prior LTYPE family reviews.",
+  "previousReview": "docs/research/p0-c0-ac1024-ltype-collision-source-review-2026-12-01.json",
+  "evidence": [
+    "docs/research/p6-c1-ac1024-ltype-special-target-census-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "61d8b88e5b5d7675b7f758947a9a53636fc96510",
+      "candidateSha256": "65194bb3343d17ff401a0a6445a7d80094cc19999633557ceb12875c581bcb79",
+      "lockedTargetBlob": null,
+      "classification": "private selected source observation and caller-stamped census join",
+      "facts": [
+        "The bounded allocation-free scan requires exactly one published coverage entry for each recorded nonzero special target.",
+        "A consistent slot swap still passes; the helper does not label or interpret either slot.",
+        "DWG parsing, special-target type/body inspection, CLI and output eligibility are unchanged."
+      ],
+      "open": [
+        "Caller-managed generation provenance, special-target type/body/owner checks, slot-order semantics, unrelated frame identities, HEADER, complete graph/output and native qualification remain separate."
+      ]
+    }
+  ]
+}

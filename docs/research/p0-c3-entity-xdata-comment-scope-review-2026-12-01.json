@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-01",
+  "plan": "C3.1",
+  "review": "Staged common entity scope",
+  "parentReceipt": "p0-c3-staged-common-entity-context-2026-12-01.json",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-entity-context.pslsV9/scope-review/c3-entity-ascii-xdata-comments.patch",
+    "sha256": "fe4cb1cbc83a3431dc0ebe57bbdf290a1c7a3d88437106ab859ca25ceff74967"
+  },
+  "autodeskBinaryDxf": "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-FC1C3C69-DBC2-49E4-893A-000D6538C0FE.htm",
+  "autodeskXdata": "https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-DXF/files/GUID-A2A628B0-3699-4740-A215-C560E7242F63.htm",
+  "finding": "Binary DXF excludes group 999. The prior converter scanner refused it after XDATA; the former public scanner and the initial shared scoped scanner allowed it there. The corrected shared scope keeps the general pre-XDATA token handling and allows ignored comments after XDATA only in ASCII. The writer emits its own preamble comment only for ASCII.",
+  "counterfactual": {
+    "path": "/private/tmp/libdxfrw-c3-entity-context.pslsV9/scope-review/initial-regression.log",
+    "sha256": "967af8034a55e8815d70a55ee20c3a28363cf4e198567e3ccad304be8389cf13"
+  },
+  "controls": {
+    "ctest": {
+      "path": "/private/tmp/libdxfrw-c3-entity-context.pslsV9/scope-review/controls.log",
+      "sha256": "329000b85e0ee0979dc246ac8cba4acccb7ee14e9a6f1046a796c192a3d583bc"
+    },
+    "independentReadback": {
+      "path": "/private/tmp/libdxfrw-c3-entity-context.pslsV9/scope-review/independent-readback.json",
+      "sha256": "58020c73597fe8f59ea5535ea547fc8db37cf4a85ca87789df3cead64943534d"
+    },
+    "outcomes": "Both profiles and encodings keep valid nested app context independent of the common owner and material scope, and reject unfinished groups, missing selected common markers, repeat markers after a derived scope, and application groups after terminal XDATA. The ASCII comment control passes, the Binary counterpart refuses and preserves the destination, and the corrected writer retry passes. All four focused tests pass."
+  },
+  "sourceResult": "Both stable and legal reordered/terminal-XDATA AC1024 source variants retain their previous byte-identical outputs and independent ezdxf results. No source profile was extended."
+}

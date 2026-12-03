@@ -116,7 +116,8 @@ def validate_source_fact(path: str, source_text: str) -> None:
         require(len(parser) == 1 and "angle = parsedAngle * ARAD;" in parser[0],
                 "RTEXT DWG rotation decode fact changed")
         require(len(writer) == 1
-                and "buf->putBitDouble(angle / ARAD);" in writer[0],
+                and "return encodeEntityDwgTransaction(" in writer[0]
+                and "body->putBitDouble(angle / ARAD);" in writer[0],
                 "RTEXT DWG rotation encode fact changed")
     elif path == "src/drw_base.h":
         require(re.search(r"^#define ARAD 57\.29577951308232\s*$",
@@ -817,19 +818,15 @@ def self_test(manifest_path: Path, base: Any) -> None:
     require(predecessor["claims"] != resolved["claims"],
             "v2 did not replace the predecessor claims")
 
-    source_mutations = {
-        "tests/dwg_local_roundtrip_tests.cpp": (
-            "rtext.angle = 15.0;", "rtext.angle = 16.0;"),
-        "src/drw_entities.cpp": (
-            "angle = parsedAngle * ARAD;", "angle = parsedAngle / ARAD;"),
-        "src/drw_base.h": (
-            "#define ARAD 57.29577951308232",
-            "#define ARAD 57.29577951308231"),
-        "tests/semantic_differential_adapter.cpp": (
-            'doubleField("rotation", value->angle)',
-            'doubleField("rotation", value->height)'),
-    }
-    for source_path, (expected, replacement) in source_mutations.items():
+    source_mutations = (
+        ("tests/dwg_local_roundtrip_tests.cpp", "rtext.angle = 15.0;", "rtext.angle = 16.0;"),
+        ("src/drw_entities.cpp", "angle = parsedAngle * ARAD;", "angle = parsedAngle / ARAD;"),
+        ("src/drw_entities.cpp", "body->putBitDouble(angle / ARAD);", "body->putBitDouble(angle);"),
+        ("src/drw_base.h", "#define ARAD 57.29577951308232", "#define ARAD 57.29577951308231"),
+        ("tests/semantic_differential_adapter.cpp", 'doubleField("rotation", value->angle)',
+         'doubleField("rotation", value->height)'),
+    )
+    for source_path, expected, replacement in source_mutations:
         source_text = (ROOT / source_path).read_text(encoding="utf-8")
         validate_source_fact(source_path, source_text)
         validate_source_fact(

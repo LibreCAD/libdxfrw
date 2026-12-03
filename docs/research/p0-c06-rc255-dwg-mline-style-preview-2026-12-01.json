@@ -1,0 +1,109 @@
+{
+  "scope": "Bounded DWG MLINE style preview of nonzero RC counts, with per-read cumulative accounted snapshot storage; not general DWG, native rendering, graph closure, or output qualification.",
+  "baseCommit": "12f7de12f64c66c9a4b029c5e25ddeb0e80dd665",
+  "sourceCommits": [
+    "3ea2f485f1816b64a9c4dea644525d60728df108",
+    "71a395ccfce31c9b7ab992ac2cfd82a54b85af1e"
+  ],
+  "sourceSha256": {
+    "src/drw_interface.h": "7e5dff607fe0582df3cc8bab8a3ad9d7d9c46854c88f6111bff55df48c9f7fab",
+    "src/intern/dwgreader.cpp": "62df0d832a0b1c955e0bc14685cd0e6d52e8c6b0cf8bb572243fbeffb1114918",
+    "src/intern/dwgreader.h": "a71a9f638f7388e140f0aaab865dd73f7b17cf670e91e089fca276698dd785fc",
+    "tests/dwg_local_roundtrip_tests.cpp": "554d736962dbef54d67dad7091895eaaecae1ada5646d2c687f9749dfb990b99",
+    "tests/dwg_mline_preview_cache_allocation_tests.cpp": "b9b317a23326f879d3bb451d4c845c998aa1bfd753d570ef2a259c641500adeb",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "71367eb01e4fcd0be8197908369767c29a5bfe94a1526967d9173cb78c7cee92",
+    "tests/run_dwg_tilted_mline_control.py": "109def7563c0d26c2e7ef2b8f645d84ca74872cbc234045b325f8ef3430369f8",
+    "tests/run_mline_style_preview_cli.cmake": "d1d353f6dc7801f09dcde471109b859d89e19eb599b8c35f1cf4b74625094255"
+  },
+  "specification": "Open Design Specification for .dwg files v5.4.1 sections 20.4.50 and 20.4.73 use RC for MLINE and MLINESTYLE line counts. Nonzero values 1–255 are numerically admitted when other preview conditions hold.",
+  "behavior": {
+    "retainedLimits": "Maximum style frame 4096 bytes; per-read 4096 preview attempts and 512 cache misses; existing source/frame identity, type, CRC, string, and payload checks remain. A valid 4137-byte generated 255-element style is refused for frame size, not because count 255 is invalid; corrected compact bytes succeed on the same reader.",
+    "budget": "32 MiB monotonic per-read accounted admitted snapshot storage; checked multiplication/addition, no refund for displaced snapshots or failed cache insertion. Existing verified hits remain usable after exhaustion; noncontiguous fallback is charged; new reads reset the counter.",
+    "accounting": "Includes object, conservative frame/cache allowance, owned vector and string capacities, codec names and linetype spans. Retained DXF lease is rejected; nonempty extData and appData are rejected. Capacities can overcount inline data. Old journal-held snapshots remain charged after replacement.",
+    "limitations": "Accounted snapshot storage is not an absolute heap, RSS or transient allocation cap. In particular common-object parsing can reserve reactor storage before preview admission; neither the budget nor the 4096-byte frame cap alone bounds parser allocation. Journal event allocations, including one per cached hit, are outside this counter; the block journal has its own event limit. The per-read attempt/miss limits remain independently enforced."
+  },
+  "producerWitness": {
+    "authorship": "Locally authored DXF using tests/run_dwg_tilted_mline_control.py; converted by ODA File Converter 27.1.0.0 macOS arm64 (binary SHA-256 21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783). The optional test regenerates files; DWG hashes can vary and are observations, not fixed gates.",
+    "baseline255": {
+      "authoredDxfSha256": "b14279aad5698ec1d3cd5e27400a50839079f44fd58987fe2985dcbd9e1b510c",
+      "odaDwgSha256": "130a37dc45c3e08b1a32d9fa389c775f105654281532a3f81bcbe507f6110efb",
+      "baseline": "At base commit, one typed MLINE with 255 per-vertex arrays and one typed style with 255 elements were observed, but preview was unavailable, in both extrusion modes."
+    },
+    "regenerated255": {
+      "authoredDxfSha256": "b14279aad5698ec1d3cd5e27400a50839079f44fd58987fe2985dcbd9e1b510c",
+      "odaDwgSha256": "8afb291ebfd45e958ac40607b2b4b2afe325a8181eb0b06d986e5b427710cc66",
+      "libreDwgJsonSha256": "82950ef07cdd7b7b15b88d3b297bc06786725693576eeba88694ef55932b29f3",
+      "libdxfrwDecodedObjectsSha256": "f542e39f45342636271234434b178bb6720d9a98fb58d4b248193c2809020ac7"
+    },
+    "otherBaselineProducers": {
+      "16": {
+        "dxfSha256": "554b119ac25bf1edbc1babc46fcb5f60021fc00860fa3eaa8aa76881d506a43f",
+        "dwgSha256": "e543e9d46bba9d355f09ca0f904b57e556083609c8a6626691a3b728c26ecfe6"
+      },
+      "17": {
+        "dxfSha256": "6ce1ee795b1b1a7571cafabcb401fdf21a541d2b70b9f2ce0de29d032da52cc3",
+        "dwgSha256": "2cc4c80dcd5139d0b1dcd01910eba419044ca45d7386708b885f16ea3e93c2a8"
+      }
+    },
+    "independentChecks": "LibreDWG dwgread 0.14 (SHA-256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff) checks style elements and dictionary/modelspace identities. Its MLINE decoder hits its REPEAT_CHKCOUNT guard after the first vertex at this count, so its JSON does not independently verify the full MLINE.",
+    "frameWalk": "Opt-in Python bit walker independently verifies frame CRC, 3 vertices and all 765 element parameter/fill blocks, layer role 5 target 0x21 and style role 5 target 0x41. It uses libdxfrw-decompressed OBJECTS, so decompression is not independent. MLINE count begins at selected bit 97, located with LibreDWG trace, not a general common-header proof; style count begins at bit 209. On the pinned initial 255 file the MLINE frame offset/body/data bits/CRC were 2611/1700/13562/0x5096 and style 4432/3619/28934/0xb30e."
+  },
+  "controls": [
+    "Generated 5, 6, 17 and 255 matching counts accepted; 5/6 and 255/254 mismatches unavailable, AC1018/AC1021/AC1024 and both extrusion modes; callback exception and retry.",
+    "Three repeated 255 references share a validated cache entry. Actual adapter events exercise cached hit after exhaustion then a changed, CRC-resealed frame refusal: test-only injection sets the counter at the cap in wantsDwgMLineStylePreview between probes. The file is unchanged and same-reader retry succeeds. This is not a claim of naturally exhausting the budget under current limits.",
+    "Near-cap exact admission and overflow arithmetic, file-backed noncontiguous fallback, retained earlier journal snapshots across replacement, source restore and same-reader reset are checked.",
+    "An injected initial cache insertion allocation failure still delivers the valid preview and charges it. Cache replacement allocation failure is not directly injected. The injection test has its existing Windows shared-library gate.",
+    "Five and 255 bad CRC, corrected same-reader retry, 4137-byte style refusal and compact correction; CLI positive and mismatch/CRC/frame refusal with destination preservation."
+  ],
+  "resourceObservation": "A scratch -O0 AppleClang arm64 probe retained 512 copies of the selected 255-element style and frames in 357 ms; measured peak RSS increased by 19,906,560 bytes. This is one repeated witness, not 512 distinct styles or a worst-case reader, and does not establish a memory bound.",
+  "validation": {
+    "normalConfigure": "cmake -S . -B /private/tmp/libdxfrw-rc255-exact-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=-O0\\ -DNDEBUG -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "buildTargets": "libdxfrw_dwg_local_roundtrip dwg2dxf libdxfrw_mline_preview_cache_allocation_tests",
+    "focusedSelector": "^(libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_mline_style_handle_wire)$",
+    "normal": "3/3 passed, 4.59 s; ctest --test-dir /private/tmp/libdxfrw-rc255-exact-build -R SELECTOR --output-on-failure",
+    "sanitizer": "3/3 passed, 14.88 s; same selector in /private/tmp/libdxfrw-rc255-asan-build; -O0 -g -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer and sanitizer link flags.",
+    "odaOptional": "libdxfrw_dwg_tilted_mline_oda 1/1 passed, 6.79 s with LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL=ON and explicit ODA and dwgread paths; generator and semantic/frame walk are durable. This run precedes the adapter-only follow-up; it exercises unchanged producer test code.",
+    "inventory": "With optional ODA test OFF: tools/run_native_qualification.py check-inventory PASS 1434 tests; tools/generate_build_inventory.py --check PASS 1580 release files; no new registered test or release source.",
+    "platform": "macOS arm64 only; no claim of Windows execution."
+  },
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-rc255-dwg-mline-style-preview-2026-12-01",
+  "date": "2026-12-01",
+  "supportClaimEffect": "none",
+  "integration": {
+    "baseCommit": "49e16a666",
+    "normal": "PASS 12/12 combined LINE, CLAYER, MLINE and MINSERT controls on integrated candidate in 12.13 seconds.",
+    "oda": "PASS 1/1 opt-in regenerated ODA 255-element producer and selected-frame control on integrated candidate in 4.11 seconds.",
+    "asanUbsan": "PASS 10/10 combined LINE/CLAYER/MLINE controls on the integrated candidate.",
+    "readback": "Independent LibreDWG and ezdxf source and ASCII/Binary readback passed for fresh one- and 17-LINE generated outputs, zero audit errors/fixes.",
+    "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
+    "sourceHashesNote": "Original sourceSha256 records the isolated source; integratedSourceSha256 records the merged candidate. Git history identifies the integration commit."
+  },
+  "integratedSourceSha256": {
+    "src/drw_interface.h": "7e5dff607fe0582df3cc8bab8a3ad9d7d9c46854c88f6111bff55df48c9f7fab",
+    "src/intern/dwgreader.cpp": "6ed535f71b0092db766a98ab4c5d2e0aa0c9b15dc82e2002f29d8e121569d8d6",
+    "src/intern/dwgreader.h": "1f3b499eeb031a2dbaeba772e07853bd165f6c446828130ae1e3e2c0c7e74da3",
+    "tests/dwg_local_roundtrip_tests.cpp": "554d736962dbef54d67dad7091895eaaecae1ada5646d2c687f9749dfb990b99",
+    "tests/dwg_mline_preview_cache_allocation_tests.cpp": "b9b317a23326f879d3bb451d4c845c998aa1bfd753d570ef2a259c641500adeb",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "71367eb01e4fcd0be8197908369767c29a5bfe94a1526967d9173cb78c7cee92",
+    "tests/run_dwg_tilted_mline_control.py": "109def7563c0d26c2e7ef2b8f645d84ca74872cbc234045b325f8ef3430369f8",
+    "tests/run_mline_style_preview_cli.cmake": "d1d353f6dc7801f09dcde471109b859d89e19eb599b8c35f1cf4b74625094255"
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "f4f21f391",
+      "evidence": "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional ODA producer and independent generated ASCII/Binary readback pass after larger-frame preview integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "c12f27d1f",
+      "evidence": "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional AC1027/AC1024 producer checks and independent generated ASCII/Binary readback pass after AC1027 integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "9dc029ff3",
+      "evidence": "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional multi-version ODA producer normally and under sanitizers, and independent generated ASCII/Binary readback pass after selected AC1032 preview integration. Original source hashes remain historical."
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "P8-D5 downstream FreeCAD importer candidate: constrain numeric and missing SOLID corners using existing 3DFACE bounded field mechanics.",
+  "freecadBase": "477a7041803823a1fcae528133cb07ee5533b1b2",
+  "baselinePatchCount": 66,
+  "candidatePatchCount": 67,
+  "sourceArchiveSha256": "efd717b80f82d6c4ba10debc3c4fca5408cf57cb63fc9cccd8c594fb4fb040e7",
+  "reference": {
+    "url": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E0C5F04E-D0C5-48F5-AC09-32733E8848F2.htm",
+    "localDocument": "AutoCAD 2012 DXF reference, SOLID group table",
+    "localDocumentSha256": "fe28e2fc0dbb2acae5d4cbf6df2c52d13b451e0500f2138efa741fd7890f4104",
+    "relevantMeaning": "SOLID defines four corners; for a triangle the fourth repeats the third. The table does not assert that missing Z or fourth fields are optional."
+  },
+  "defect": "SOLID used the generic permissive numeric parser, which accepts a numeric prefix and maps malformed/overflow fields to zero, while missing and duplicate fields can silently create different geometry. A headless FreeCAD candidate test observed zero unsupported diagnostics for malformed, duplicate or missing fields.",
+  "change": "Reuse and factor the bounded 3DFACE/mesh coordinate parser for SOLID, checking complete finite values, duplicates and missing x/y. Refuse absent or partial fourth SOLID corner; preserve the established omitted-Z=0 fallback as a tolerant unqualified compatibility behavior, and retain the previously supported 3DFACE omitted-fourth behavior. An explicit repeated third/fourth corner remains triangular.",
+  "validation": [
+    {
+      "type": "baseline-reproduction",
+      "command": "/private/tmp/freecad-477a704-headless-build-20261127/bin/FreeCADCmd --user-cfg /private/tmp/freecad-solid-strict-20261130/user.cfg --system-cfg /private/tmp/freecad-solid-strict-20261130/system.cfg /private/tmp/freecad-solid-strict-20261130/probe.py",
+      "logSha256": "37cf0fd128b4cd120df30d9181743d9ff3294bc6ee54a936189b0b1f84e98587",
+      "result": "New invalid/valid continuation test failed against the existing candidate: expected four unsupported diagnostics, observed zero; SOLID OCS and 3DFACE controls passed."
+    },
+    {
+      "type": "focused-runtime",
+      "command": "SOLID_IMPORT_DIR=/private/tmp/freecad-solid-strict-20261130 /private/tmp/freecad-477a704-headless-build-20261127/bin/FreeCADCmd --user-cfg /private/tmp/freecad-solid-strict-20261130/user-fast.cfg --system-cfg /private/tmp/freecad-solid-strict-20261130/system-fast.cfg /private/tmp/freecad-solid-strict-20261130/quick-probe.py",
+      "logSha256": "63a77ccac7a3f9eebadc947c13f984a7772d4b10ca23abab0f522322113c897b",
+      "result": "2/2 tests pass without skips in individual and fused modes; ten malformed/duplicate/missing/scaled-overflow cases refuse, a subsequent valid SOLID and LINE remain present; explicitly repeated triangular fourth corner and prior zero-Z fallback pass."
+    },
+    {
+      "type": "regression-runtime",
+      "command": "SOLID_IMPORT_DIR=/private/tmp/freecad-solid-strict-20261130 /private/tmp/freecad-477a704-headless-build-20261127/bin/FreeCADCmd --user-cfg /private/tmp/freecad-solid-strict-20261130/user-final4.cfg --system-cfg /private/tmp/freecad-solid-strict-20261130/system-final4.cfg /private/tmp/freecad-solid-strict-20261130/probe.py",
+      "logSha256": "e6d7e435d31239e17be4a3375092f43e0ed883697cc3e01e9fbf9447c265a13a",
+      "result": "6/6 tests pass without skips, covering the new SOLID cases plus tilted and signed/nonunit OCS, 3DFACE, POLYFACE and polygon-mesh prior controls; the separately run focused test adds scaled-overflow after this suite."
+    },
+    {
+      "type": "independent-expectations",
+      "source": "Locally generated from-scratch ASCII DXF; no drawing fixture committed.",
+      "expected": "Inch-unit rectangle corners (0,0), (4,0), (0,3), (4,3) give analytic area 12*25.4^2 mm^2; following line endpoints are 9*25.4 and 11*25.4 mm. The explicit 4-by-3 mm right triangle has area 6 mm^2. These arithmetic expectations do not establish native CAD semantics."
+    },
+    {
+      "type": "patch-replay",
+      "command": "python3 -B tools/research/replay_freecad_import_patches.py --source-archive /private/tmp/freecad-477a704-codeload-20261127.tar.gz --output-dir /private/tmp/freecad-solid-strict-20261130/replay-done-comment",
+      "result": "67 patches applied; three outputs match the previous candidate, and the three intentionally changed files byte-match the scratch compiled source, CRLF header and tests."
+    },
+    {
+      "type": "tooling",
+      "command": "python3 -B tests/freecad_patch_replay_tests.py",
+      "result": "7/7 pass; historical 20-patch and current distinct replay profiles remain tested."
+    },
+    {
+      "type": "release-inventory",
+      "command": "python3 -B tools/generate_build_inventory.py --write; python3 -B tools/generate_build_inventory.py --check; python3 -B tools/generate_build_inventory.py --self-test",
+      "result": "PASS in clean isolated libdxfrw clone with patch staged; 1556 release files and 18 inventory refusal controls."
+    }
+  ],
+  "build": {
+    "kind": "incremental isolated object and module relink; not a clean FreeCAD build",
+    "freecadExecutable": "/private/tmp/freecad-477a704-headless-build-20261127/bin/FreeCADCmd",
+    "freecadExecutableSha256": "a03b6f9fec9123e47895687462c81808f99b52bf84bdaefa3e82672be5f85e2d",
+    "compilerCommand": "/usr/bin/c++ -DBOOST_DATE_TIME_DYN_LINK -DBOOST_DATE_TIME_NO_LIB -DBOOST_PP_VARIADICS=1 -DBOOST_PROGRAM_OPTIONS_DYN_LINK -DBOOST_PROGRAM_OPTIONS_NO_LIB -DBOOST_REGEX_DYN_LINK -DBOOST_REGEX_NO_LIB -DBOOST_THREAD_DYN_LINK -DBOOST_THREAD_NO_LIB -DGL_SILENCE_DEPRECATION -DHAVE_CONFIG_H -DHAVE_FREETYPE -DHAVE_OPENGL_EXT -DHAVE_RAPIDJSON -DHAVE_TBB -DHAVE_TK -DImport_EXPORTS -DMINIMUM_CPLUSPLUS_VERSION=202302L -DOCC_CONVERT_SIGNALS -DPYCXX_6_2_COMPATIBILITY -DQT_CONCURRENT_LIB -DQT_CORE_LIB -DQT_NO_DEBUG -DQT_NO_KEYWORDS -DQT_XML_LIB -D_OCC64 -I/private/tmp/freecad-477a704-headless-build-20261127/src/Mod/Import/App/Import_autogen/include -I/private/tmp/freecad-477a704-headless-build-20261127 -I/private/tmp/freecad-477a704-headless-build-20261127/src -I/private/tmp/freecad-plan-current-20261127/src -I/private/tmp/freecad-477a704-headless-build-20261127/src/Mod/Import/App -I/private/tmp/freecad-plan-current-20261127/src/Mod/Import/App -I/private/tmp/freecad-plan-current-20261127/src/3rdParty/FastSignals/libfastsignals/include -isystem /opt/homebrew/opt/opencascade/include/opencascade -isystem /opt/homebrew/include/freetype2 -isystem /opt/homebrew/opt/qt/include/QtCore -iframework /opt/homebrew/opt/qt/lib -isystem /opt/homebrew/opt/qt/include/QtXml -isystem /opt/homebrew/Cellar/boost@1.85/1.85.0_3/include -isystem /private/tmp/freecad-plan-current-20261127/src/3rdParty/PyCXX -isystem /opt/homebrew/opt/python@3.12/Frameworks/Python.framework/Versions/3.12/include/python3.12 -isystem /private/tmp/freecad-477a704-deps-20261127/include -isystem /private/tmp/freecad-plan-current-20261127/src/3rdParty -isystem /opt/homebrew/opt/icu4c@78/include -isystem /opt/homebrew/opt/qt/share/qt/mkspecs/macx-clang -isystem /opt/homebrew/opt/qt/include/QtConcurrent -isystem /opt/homebrew/include/harfbuzz -Wall -Wextra -Wpedantic -Wno-write-strings -fdiagnostics-color  -Wno-undefined-var-template -O3 -DNDEBUG -std=c++23 -arch arm64 -fPIC -idirafter /opt/homebrew/opt/qt/include -MD -MT src/Mod/Import/App/CMakeFiles/Import.dir/dxf/dxf.cpp.o -MF /private/tmp/freecad-solid-strict-20261130/dxf.cpp.o.d -o /private/tmp/freecad-solid-strict-20261130/dxf.cpp.o -c /private/tmp/freecad-solid-strict-20261130/dxf.cpp",
+    "linkerCommand": ": && /usr/bin/c++ -Wall -Wextra -Wpedantic -Wno-write-strings -fdiagnostics-color  -Wno-undefined-var-template -O3 -DNDEBUG -arch arm64 -dynamiclib -Wl,-headerpad_max_install_names  -Wl,-undefined,dynamic_lookup -o /private/tmp/freecad-solid-strict-20261130/Import.so -install_name @rpath/Import.so src/Mod/Import/App/CMakeFiles/Import.dir/Import_autogen/mocs_compilation.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/AppImport.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/AppImportPy.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ExportOCAF.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ExportOCAF2.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ImportOCAF.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ImportOCAF2.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ReaderGltf.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ReaderIges.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/ReaderStep.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/StepShape.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/StepShapePyImp.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/Tools.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/WriterGltf.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/WriterIges.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/WriterStep.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/SketchExportHelper.cpp.o src/Mod/Import/App/CMakeFiles/Import.dir/dxf/ImpExpDxf.cpp.o /private/tmp/freecad-solid-strict-20261130/dxf.cpp.o -F/opt/homebrew/opt/qt/lib  -L/opt/homebrew/opt/opencascade/lib   -L/private/tmp/freecad-477a704-deps-20261127/lib -Wl,-rpath,/opt/homebrew/opt/opencascade/lib -Wl,-rpath,/private/tmp/freecad-477a704-deps-20261127/lib -Wl,-rpath,/private/tmp/freecad-477a704-headless-build-20261127/Mod/Part -Wl,-rpath,/private/tmp/freecad-477a704-headless-build-20261127/Mod/Material -Wl,-rpath,/private/tmp/freecad-477a704-headless-build-20261127/lib -Wl,-rpath,/opt/homebrew/opt/qt/lib  Mod/Part/Part.so  /opt/homebrew/opt/opencascade/lib/libTKBin.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKBinL.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKMeshVS.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKOffset.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKFillet.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKFeat.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKExpress.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKDESTEP.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKDEIGES.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKXSBase.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKBool.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKDEGLTF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKRWMesh.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKDESTL.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKXCAF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKVCAF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKDE.7.9.3.dylib  Mod/Material/Materials.so  lib/libFreeCADApp.dylib  lib/libFreeCADBase.dylib  /private/tmp/freecad-477a704-deps-20261127/lib/libxerces-c.dylib  /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib/libz.tbd  /opt/homebrew/opt/icu4c@78/lib/libicuuc.dylib  /opt/homebrew/opt/icu4c@78/lib/libicui18n.dylib  src/3rdParty/FastSignals/libfastsignals/liblibfastsignals.a  /opt/homebrew/Cellar/boost@1.85/1.85.0_3/lib/libboost_program_options-mt.dylib  /opt/homebrew/Cellar/boost@1.85/1.85.0_3/lib/libboost_regex-mt.dylib  /opt/homebrew/Cellar/boost@1.85/1.85.0_3/lib/libboost_thread-mt.dylib  /opt/homebrew/Cellar/boost@1.85/1.85.0_3/lib/libboost_date_time-mt.dylib  /opt/homebrew/opt/qt/lib/QtXml.framework/Versions/A/QtXml  /opt/homebrew/opt/qt/lib/QtConcurrent.framework/Versions/A/QtConcurrent  /opt/homebrew/opt/qt/lib/QtCore.framework/Versions/A/QtCore  -framework IOKit  -framework DiskArbitration  -framework UniformTypeIdentifiers  /private/tmp/freecad-477a704-deps-20261127/lib/libyaml-cpp.0.8.0.dylib  /opt/homebrew/lib/libfreetype.dylib  /opt/homebrew/lib/libharfbuzz.dylib  /opt/homebrew/opt/opencascade/lib/libTKCAF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKBO.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKPrim.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKLCAF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKCDF.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKV3d.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKService.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKMesh.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKShHealing.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKHLR.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKTopAlgo.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKGeomAlgo.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKBRep.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKGeomBase.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKG3d.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKG2d.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKMath.7.9.3.dylib  /opt/homebrew/opt/opencascade/lib/libTKernel.7.9.3.dylib && :",
+    "compiledImporterSha256": "f4b1c712a36fffa5f42a74d6f0452397071ad2bc2cf28fbc125ec1793461133f",
+    "compiledObjectSha256": "eef940207c1e6d45f9656d8a1bd34478bc690b0def5240f1f82d49ea77bca13a"
+  },
+  "artifacts": {
+    "docs/patches/freecad-p8-solid-strict-corners-2026-11-30.patch": "1770aefa92f1706f6eaa5d121b45d60d360569f949da9c05f856b95dcf957cd9",
+    "tools/research/replay_freecad_import_patches.py": "a22f5c0efd769f2f3d88cafc82751d66591b003079e7a025f5001836d5571830",
+    "tools/research/freecad_candidate_headless_probe.py": "5a10daff0e370db26f491d6dccdae95517984d19bb62cb5f0ff39fee4018751f"
+  },
+  "candidateOutputSha256": {
+    "src/Mod/Draft/importDXF.py": "122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5",
+    "src/Mod/Import/App/dxf/ImpExpDxf.cpp": "54c82808981e49dde887708f36df600ffdac8b8c8359c5f9dfe7766edc188c46",
+    "src/Mod/Import/App/dxf/ImpExpDxf.h": "dc946dbece2b17293b1add7544c912883b170c94c0187e6cc81fc12bdfd18af1",
+    "src/Mod/Import/App/dxf/dxf.cpp": "d16a7c9e80cb89d74aae97220b2d338963b6b6964594cc0b65936c86b31077f5",
+    "src/Mod/Import/App/dxf/dxf.h": "11672e019aa9d6ce8ad33b310b651752e2224d392145384c6b25b403707edeaa",
+    "src/Mod/Import/importtests/TestImportDXF.py": "0902790d64d602564596865e873a54d9461de8d4fde602b543750cdae8ff092d"
+  },
+  "limits": [
+    "Omitted-Z compatibility remains unqualified; the official group table does not mark it optional.",
+    "SOLID extrusion direction validation, nonzero thickness, whole-document malformed input, native producer/readback, GUI and Linux/Windows remain separate open work.",
+    "A different Import object is created for each read; invalid-then-valid continuation and repeat reads were exercised, not a same-reader retry.",
+    "Runtime uses a locally rebuilt dxf.cpp object and relinked Import.so with the other objects from the previous macOS ARM64 FreeCAD build; it is not a clean frozen-candidate build.",
+    "The initial scratch test file was later extended; baseline failure is preserved as the hash-bound log rather than as a separately pinned test source.",
+    "Recompilation after a comment-only clarification produced identical object and module hashes, so the prior runtime observations bind to the same binary.",
+    "No public format-support or downstream-merge claim."
+  ],
+  "supportClaimEffect": "none"
+}

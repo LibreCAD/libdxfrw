@@ -1,0 +1,275 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "C0.1 full ASCII and Binary DXF comparison of STYLE table ownership and font XDATA between standalone libdxfrw and pinned LibreCAD bundled libdxfrw.",
+  "reconciledSourceReview": "docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json",
+  "sources": {
+    "standaloneCommit": "23a095fecab562c4de73871521f43282bd49268d",
+    "bundledRepository": "LibreCAD/LibreCAD",
+    "bundledCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+    "bundledSourceRoot": "libraries/libdxfrw",
+    "lockedTargetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+    "referencePages": [
+      {
+        "title": "Autodesk Common Group Codes for Symbol Table Entries",
+        "url": "https://help.autodesk.com/cloudhelp/2016/ENU/AutoCAD-DXF/files/GUID-5926A569-3E40-4ED2-AE06-6ACCE0EFC813.htm",
+        "scope": "Common group 330 denotes the record owner. Group 330 inside a 102 application group has a separate role."
+      },
+      {
+        "title": "Autodesk STYLE (DXF)",
+        "url": "https://help.autodesk.com/cloudhelp/2021/ENU/AutoCAD-DXF/files/GUID-EF68AF7C-13EF-45A1-8175-ED6CE66C8FC9.htm",
+        "scope": "Documents STYLE geometry, font filenames and the modeled 1071 family flag."
+      }
+    ]
+  },
+  "build": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "target": "arm64-apple-darwin27.2.0",
+    "generator": "Ninja, shared Release",
+    "standaloneFlags": "-O0 -DNDEBUG -std=c++17 -fPIC -Wall -Wextra -pedantic -Werror",
+    "bundledFlags": "-O0 -DNDEBUG -std=gnu++17 -fPIC -Wall -Wextra -pedantic",
+    "probeFlags": "-std=c++17 -Wall -Wextra -Werror -pedantic",
+    "bundledConfiguration": "The locked bundled archive lacks the cmake/libdxfrwConfig.cmake input referenced by its package target. A scratch wrapper built its unchanged committed libdxfrw_sources.cmake list with the archived target CMake warning and dialect settings.",
+    "bundledOriginalLogSha256": "96a645bc8ce30452c98c4ab7202bb52f6f97e905dbb3f0647cb1063fd103ba77",
+    "bundledWarnings": [
+      {
+        "path": "src/intern/dwgreader.cpp",
+        "line": 8164,
+        "column": 14,
+        "message": "unused variable 'hasExplicitLink' [-Wunused-variable]"
+      },
+      {
+        "path": "src/intern/dwgreader.cpp",
+        "line": 8972,
+        "column": 10,
+        "message": "variable 'unresolvedCustomClass' set but not used [-Wunused-but-set-variable]"
+      },
+      {
+        "path": "src/intern/dwgreader.cpp",
+        "line": 2569,
+        "column": 6,
+        "message": "unused function 'rawObjectHasDataStorage' [-Wunused-function]"
+      },
+      {
+        "path": "src/drw_datastorage.cpp",
+        "line": 727,
+        "column": 52,
+        "message": "unused parameter 'segment' [-Wunused-parameter]"
+      },
+      {
+        "path": "src/drw_entities.cpp",
+        "line": 2598,
+        "column": 16,
+        "message": "unused variable 'textBuf' [-Wunused-variable]"
+      },
+      {
+        "path": "src/drw_entities.cpp",
+        "line": 12685,
+        "column": 10,
+        "message": "unused variable 'parsedReallyLocked' [-Wunused-variable]"
+      },
+      {
+        "path": "src/drw_entities.cpp",
+        "line": 519,
+        "column": 6,
+        "message": "unused function 'skipTableRawChar8' [-Wunused-function]"
+      },
+      {
+        "path": "src/drw_objects.cpp",
+        "line": 4651,
+        "column": 16,
+        "message": "unused variable 'fitsSignedShort' [-Wunused-variable]"
+      },
+      {
+        "path": "src/drw_objects.cpp",
+        "line": 8056,
+        "column": 37,
+        "message": "lambda capture 'this' is not used [-Wunused-lambda-capture]"
+      },
+      {
+        "path": "src/drw_objects.cpp",
+        "line": 18086,
+        "column": 37,
+        "message": "lambda capture 'kMatrixValueCount' is not required to be captured for this use [-Wunused-lambda-capture]"
+      },
+      {
+        "path": "src/drw_objects.cpp",
+        "line": 22503,
+        "column": 30,
+        "message": "lambda capture 'this' is not used [-Wunused-lambda-capture]"
+      },
+      {
+        "path": "src/drw_objects.cpp",
+        "line": 835,
+        "column": 6,
+        "message": "unused function 'readCmColorWithinBody' [-Wunused-function]"
+      }
+    ],
+    "bundledStrictWarningControl": "Forcing the standalone -Werror policy on the unchanged bundled drw_datastorage.cpp fails at line 727 for unused parameter segment. The pinned bundled CMake warns on the listed findings. All findings predate the scratch owner correction."
+  },
+  "method": {
+    "api": "One C++ probe compiled independently against the exact headers and library of each provider. Writer callbacks emit a registered PROBE_APP, a named STYLE and a model-space LINE. Both reader callbacks inspect every complete drawing.",
+    "profiles": {
+      "default": "fontFamily 0, no XDATA",
+      "bare": "fontFamily 5570578, no XDATA",
+      "foreign": "fontFamily 0 and PROBE_APP 1000 preserve / 1071 -1234567",
+      "scoped": "fontFamily and ACAD 1071 both 50331682, followed by the foreign application",
+      "scoped-edit": "fontFamily 50331682 and prior ACAD 1071 value 17, followed by the foreign application"
+    },
+    "drawingGeometry": "STYLE_PROBE uses Example.ttf, Legacy.shx, width 1.25, last height 2.5 and oblique angle 12.5. The LINE endpoints are (11, 12, 13) and (21, 22, 23). Both writers insert a Standard STYLE separately.",
+    "versions": [
+      "AC1009",
+      "AC1014",
+      "AC1015",
+      "AC1024"
+    ],
+    "encodings": [
+      "ASCII",
+      "Binary"
+    ],
+    "independentReader": "ezdxf 1.4.5 ASCII/Binary low-level tag loaders and full model readback. Checks HEADER $ACADVER, physical TABLES membership and 330, both scoped XDATA values, primary STYLE fields and LINE coordinates."
+  },
+  "results": {
+    "writerAttempts": 80,
+    "completeDrawings": 78,
+    "readerCallbackReadbacks": 156,
+    "independentWireAndModelChecks": 78,
+    "modernOwner": "In all 30 modern bundled drawings, the STYLE table is physically 3 while Standard and STYLE_PROBE group 330 values point to 2, the actual LAYER table. Both rows point to STYLE table 3 in all 30 modern standalone drawings. ezdxf reports the respective wire owners without repairing them. R12 has no physical STYLE 330 in either writer.",
+    "scopedRead": "For the 48 complete drawings that include PROBE_APP, the bundled reader treats the trailing foreign 1071 as fontFamily and omits scoped 1071 values from the typed XDATA sequence. The standalone reader preserves the full XDATA and selects the scoped ACAD font flag when present. Foreign-only standalone input retains fontFamily zero.",
+    "scopedWrite": "For scoped-edit in all four versions and both encodings, the standalone writer emits ACAD 1071 value 50331682 and the bundled writer emits the prior 17. The paired standalone reader therefore reports 17 on bundled output. The foreign 1071 remains -1234567 on the wire for both writers.",
+    "legacyBare": "Bundled R12 bare writes return success in both encodings. The nondefault 5570578 has no physical carrier and both readers report zero. Standalone R12 refuses the request and preserves the existing destination. Corrected same-writer retries with an ACAD carrier succeed in both encodings.",
+    "representativeAc1024ScopedEdit": {
+      "standalone": {
+        "styleTableHandle": "3",
+        "rowOwner330": "3",
+        "bare1071": 50331682,
+        "fontXdata1071": 50331682,
+        "foreignXdata1071": -1234567,
+        "standaloneReadFontFamily": 50331682,
+        "bundledReadFontFamily": -1234567
+      },
+      "bundled": {
+        "styleTableHandle": "3",
+        "rowOwner330": "2",
+        "bare1071": 50331682,
+        "fontXdata1071": 17,
+        "foreignXdata1071": -1234567,
+        "standaloneReadFontFamily": 17,
+        "bundledReadFontFamily": -1234567
+      }
+    },
+    "retryDrawings": [
+      {
+        "encoding": "ascii",
+        "observations": "write=0 style=0 app=0 line=0 priorKept=1\nretry=1 style=1 app=1 line=1",
+        "sha256": "c8e55a0a88c01ff8c39f2be3802c611c8d8c7df97b6a5c51b93b502f0d8be2a8"
+      },
+      {
+        "encoding": "binary",
+        "observations": "write=0 style=0 app=0 line=0 priorKept=1\nretry=1 style=1 app=1 line=1",
+        "sha256": "72673914d1570151cd5166cd0f2b5018a89d56a1add14513fc741a1acb888f99"
+      }
+    ]
+  },
+  "compatibilityFix": {
+    "owner": "The bundled writeTextstyle owner group should reference its emitted STYLE table handle 3. A scratch one-line patch changes this group value at the existing version guard.",
+    "ownerPatchSha256": "b97e787496559c3c2c0474776b77f73dabca765c450e0563b3eb4cf9cd478eed",
+    "ownerMatrixSha256": "6f915c1608e395823a0331c0142abf37fcd89e238220c4def87d5c29ed91c125",
+    "ownerPatchVerification": "The patched bundled codec completed all 40 writer cases. All 30 modern files changed exactly two bytes, each the owner 2 to 3 on one STYLE row, with the same file length. ezdxf verified both corrected owners. All ten R12 files were byte identical.",
+    "fontReadFollowUp": "Port the existing STYLE scope rule for bare pre-XDATA 1071 and the recognized ACAD font carrier. Retain every application 1071 in generic XDATA and select only the ACAD carrier for the typed model.",
+    "fontWriteFollowUp": "Overlay the selected carrier with the edited fontFamily while preserving foreign application values. Reuse the standalone refusal, existing destination preservation and corrected retry when R12 cannot carry the nondefault field."
+  },
+  "artifacts": {
+    "localDirectory": "/private/tmp/libdxfrw-style-cross-codec.yMRUsl",
+    "probeSourceSha256": "dfa1303aa8d36e686dabf22473aad26756126b74941eced4df9c2b5cd85c3a3c",
+    "matrixDriverSha256": "d8f028c1e49bd7f31929c816b2c5dc2fbfbc939ededeaeb39cc5fc6f85af5f65",
+    "allCasesSha256": "d069b3c9ff80e517443d062a1244717e11a1e98c79e53f5c4fc5cedd1274dbae",
+    "drawingSha256": {
+      "candidate-AC1009-ascii-default": "dbfe42d0fe70f0699d7cfc2c37cb84c6ca5bbcb1f3b5e4298bce581840931a97",
+      "candidate-AC1009-ascii-foreign": "8183291e72027e7ef746281ae655e1003ecbad358660e5fc2caeac2192776fad",
+      "candidate-AC1009-ascii-scoped": "c8e55a0a88c01ff8c39f2be3802c611c8d8c7df97b6a5c51b93b502f0d8be2a8",
+      "candidate-AC1009-ascii-scoped-edit": "c8e55a0a88c01ff8c39f2be3802c611c8d8c7df97b6a5c51b93b502f0d8be2a8",
+      "candidate-AC1009-binary-default": "d9d8c0c757ed3719481f7cf15eefb9ad5999b5151609b505e59e26eccefc9caf",
+      "candidate-AC1009-binary-foreign": "84cf67437bafde937b33df4fe1d6a52ab98d213a9db245521e0b9ec18ce29614",
+      "candidate-AC1009-binary-scoped": "72673914d1570151cd5166cd0f2b5018a89d56a1add14513fc741a1acb888f99",
+      "candidate-AC1009-binary-scoped-edit": "72673914d1570151cd5166cd0f2b5018a89d56a1add14513fc741a1acb888f99",
+      "candidate-AC1014-ascii-default": "62910f89475b46fc40b7249e5a632603a00416a302bd593ce59e48c907b428a0",
+      "candidate-AC1014-ascii-bare": "f79419ea7315157d24386d0001238002fd3251746938c22c65a644da074d68d5",
+      "candidate-AC1014-ascii-foreign": "524447d5ab3ebfcfb318c77ce173db86bb8339d329258b59735ddd234a83ae64",
+      "candidate-AC1014-ascii-scoped": "8d91f8da17d9a85d9faf61faaf33505a495b68a62270aeae9996eed44da5518a",
+      "candidate-AC1014-ascii-scoped-edit": "8d91f8da17d9a85d9faf61faaf33505a495b68a62270aeae9996eed44da5518a",
+      "candidate-AC1014-binary-default": "5df2ec285fd66dc9f587775ae58a345c35246e50a0e252a3b571ace8d3f673f8",
+      "candidate-AC1014-binary-bare": "90a9df2c81e9fda1f64dfa8f7101f62a1d4c982775db75d4d49ccbec793e6437",
+      "candidate-AC1014-binary-foreign": "f699d33f61d243da0251460cef8b68dedf9890ce1f5082b2b48a123b2931eab5",
+      "candidate-AC1014-binary-scoped": "91029c0d00579140e156f79bb2914ec4d5e44586c61443ed6777a859e164622e",
+      "candidate-AC1014-binary-scoped-edit": "91029c0d00579140e156f79bb2914ec4d5e44586c61443ed6777a859e164622e",
+      "candidate-AC1015-ascii-default": "b944309257c27e74434d29b7527ea6633eef5e1c7f53a14ce56971c8eb7ab200",
+      "candidate-AC1015-ascii-bare": "74909f42ea8700d047562283f85d42484965d882243dd66d36120424846c1d2f",
+      "candidate-AC1015-ascii-foreign": "3588d5ba36305c05922d1c0484d2ae68498a2c91ad72902261f76dc12f4b257b",
+      "candidate-AC1015-ascii-scoped": "0146ab61d277e9030d990f0f43df420f1fe0ea9e391134c98d6e3153283f8b9e",
+      "candidate-AC1015-ascii-scoped-edit": "0146ab61d277e9030d990f0f43df420f1fe0ea9e391134c98d6e3153283f8b9e",
+      "candidate-AC1015-binary-default": "ce9acc746fa644f1bd8c2deecb2ee4d1e3adcc7564d64b81fde9ffa4d4ff87e3",
+      "candidate-AC1015-binary-bare": "3fb140ccc885a3836796759ac0fd0d4c4021f5b141a1822bd54107b82a0df206",
+      "candidate-AC1015-binary-foreign": "29b7e461376bcc3d6751e6d83881091a2e6538174234c72afbf47e5b0bcd28f8",
+      "candidate-AC1015-binary-scoped": "a67a7ccf544c0139854698c785147255c736ce6ddd99152fe10101c9cafc5286",
+      "candidate-AC1015-binary-scoped-edit": "a67a7ccf544c0139854698c785147255c736ce6ddd99152fe10101c9cafc5286",
+      "candidate-AC1024-ascii-default": "60bac488bd255acdb8cc4c55e6949740a1cbbe80ae9946012bb3752870de8117",
+      "candidate-AC1024-ascii-bare": "cfa0e07a7c6ca6904a59d712a9e5d3693a246af1a5a2fa5ad38dd034c5015fcb",
+      "candidate-AC1024-ascii-foreign": "a9e90fb942375e2d68a086c9e0c94d24cacdb92258c3bb4fde6fb3d833bb3651",
+      "candidate-AC1024-ascii-scoped": "c6a630eed60d1eb5aafcb3fff5140c366e9536dc237a43880efe93ac4acea00e",
+      "candidate-AC1024-ascii-scoped-edit": "c6a630eed60d1eb5aafcb3fff5140c366e9536dc237a43880efe93ac4acea00e",
+      "candidate-AC1024-binary-default": "22e00ab7231af1ceb29cddf533c96f31ddf8b0895f1c6e69fe0b5df27df0ecb1",
+      "candidate-AC1024-binary-bare": "fa15e0adaf86b9b91cf5ba003b57dcb502676626a9b4d8a211f9cb2424fe235f",
+      "candidate-AC1024-binary-foreign": "49956452b42f0d1e3f2d82716868c7a81be6c134e557d15d7c8e837b6871a034",
+      "candidate-AC1024-binary-scoped": "39fe21371db6cd292fb3e89cf0641f1b4a434e1bf75a7bda34a06a8e333de48a",
+      "candidate-AC1024-binary-scoped-edit": "39fe21371db6cd292fb3e89cf0641f1b4a434e1bf75a7bda34a06a8e333de48a",
+      "target-AC1009-ascii-default": "e1710b0d193783adc9496fb29d1ffd99aed6bd420cf3c69980a1f1aa400f2e55",
+      "target-AC1009-ascii-bare": "e1710b0d193783adc9496fb29d1ffd99aed6bd420cf3c69980a1f1aa400f2e55",
+      "target-AC1009-ascii-foreign": "e9595d71879eee4b79a219ce535f8115602fbad271a06e6e4b0f5db05fee93cd",
+      "target-AC1009-ascii-scoped": "1d875696e4fb6121a8a4f5c81cb6825f8bfe07719515c90040614f4a1eb109d8",
+      "target-AC1009-ascii-scoped-edit": "c590d38ac96c8cdbce803f0a8bc7ac8462a13f58b9a229a1ed3d899968f09f0c",
+      "target-AC1009-binary-default": "a1f33263561386fcf2f3ddc9549ac1e6da037e880a2abed152ed442d291daac5",
+      "target-AC1009-binary-bare": "a1f33263561386fcf2f3ddc9549ac1e6da037e880a2abed152ed442d291daac5",
+      "target-AC1009-binary-foreign": "431fb47678c8367f8c906f411f66264805ff17d89c0ffe564939c830ade705c7",
+      "target-AC1009-binary-scoped": "594814d00676d9cda6fa8cf2b40ed207fad4362aa418d3b3b0e581d31ef04612",
+      "target-AC1009-binary-scoped-edit": "7e1e04037c1c242bed5c1733949d9f83dc9e7621a1f6dcfbbf5d698fe9018574",
+      "target-AC1014-ascii-default": "220f0a4ee581c340b38a08dab70a34d70d6bfe4e366beb2cb9fc47c1f9d5178d",
+      "target-AC1014-ascii-bare": "292836d8a1e35368b03260c6a9dac4a45b42ba6bb839948def8b814afb9cc398",
+      "target-AC1014-ascii-foreign": "3671be0b37c438d68a59b6534f98cecf99498e7556a2a8c8cf28d7d8ab0bb966",
+      "target-AC1014-ascii-scoped": "a789e1d2288e3822ec5590d59da6e363620626b7fa650620a9a2cfaf4c1e670d",
+      "target-AC1014-ascii-scoped-edit": "d0d934161a458af0e821724f7e93e0b5a4a1d118e61013f9bb635a3719a866ee",
+      "target-AC1014-binary-default": "4b3966aee77ce1d06fab6d9ef81804a1678a76ac94f9c5aefcf7267ec89dc5b4",
+      "target-AC1014-binary-bare": "15a7e3834f47404774b7bb8b0bd462533e1aef3d4f03155983d3d8e2730fd281",
+      "target-AC1014-binary-foreign": "10499de87a5984bc0886b7f38189c79c2caf087d5bfb3176a5d85f7d3dbd0024",
+      "target-AC1014-binary-scoped": "bfa99475ec9bdeef49735c7972da73313271835f65e3bdb292772f7b7561e31b",
+      "target-AC1014-binary-scoped-edit": "2dbf6a13976426199ae577ca0ba872ba2cf02adf620cf45ef87636bc831caefc",
+      "target-AC1015-ascii-default": "c7f0a3cf34da47c20b7221bb3693ef7abccada25cd40c5bfec4314969f74c238",
+      "target-AC1015-ascii-bare": "8a655c26abfa491d7f8eb162c50176ee67222317adafb4a15ee97475e91fc438",
+      "target-AC1015-ascii-foreign": "37fb1f0bf66ec2e1927470ce911b76cb0a894483e674c273c45050bf70e78f45",
+      "target-AC1015-ascii-scoped": "43094ca1aa2e1bac0a581959de81cc406d74dcfdaa8b7fc9c7204b0ad51afaae",
+      "target-AC1015-ascii-scoped-edit": "8a77c8f9033b6f60c2fc09fe09a11c05b5e16d7e18a854ba552dd2a52d27e727",
+      "target-AC1015-binary-default": "2cf57076e7141efe7f82a0a0cf5020a65eea7b9118054fb9684929a02c65e631",
+      "target-AC1015-binary-bare": "dae734f847c64db4895e1e8acf88f7c5591ad58f269edd0b0c933192da830c9d",
+      "target-AC1015-binary-foreign": "aa3fb4de57b55955060d8f0cf6e7859153f274aade159ceb6a87e082c572d903",
+      "target-AC1015-binary-scoped": "d60820c40b118a5e739047b3258d8a9710c625e33cc3ee90481201c94263abe2",
+      "target-AC1015-binary-scoped-edit": "ec476ed83946c9584f9cfb705c18b504d929fdf37532f4aed82bfcd2d0acd7fb",
+      "target-AC1024-ascii-default": "64d2557f06c9b5412055a789f7b1e478df8e69ab2b5b361fb07d785f006d2ffe",
+      "target-AC1024-ascii-bare": "72d773dec1327bf04441dc391e00301117d768886bfabf434ad93f5ec8fc410b",
+      "target-AC1024-ascii-foreign": "7e228de67f5d1adf37f02f8e2c715ded0395374f7d5c48fe2fcb674bea7e60d8",
+      "target-AC1024-ascii-scoped": "6a020f9a361502e1ef9342f906964f8654b87b81a47b17795ac7bab5425daca5",
+      "target-AC1024-ascii-scoped-edit": "5a53f5df70663c57124656d7a53f1640440fa11241e854d69dc072978b41ec90",
+      "target-AC1024-binary-default": "a825c6a96e84e4313b1f8d9f728a3affd89d76567f92960411e225bd224e2e79",
+      "target-AC1024-binary-bare": "33be16c30ed9ec0689248d8e871c6948f8b25ed87201e0026b439297d95842a6",
+      "target-AC1024-binary-foreign": "bbe6a82ee4df890f4114b838ff57352a6e5ec896b08d76de6789641507a0044a",
+      "target-AC1024-binary-scoped": "5d00c8fe3673d3702cbeed8e0460ea8dc2a3194daa33d01354d4fcfe51d8d8db",
+      "target-AC1024-binary-scoped-edit": "2ea41f8779cec0959273fe011c0361a8e43fa8739c0f921f29ae1cb773a1e57d"
+    }
+  },
+  "limits": [
+    "The owner recheck covers AC1014, AC1015 and AC1024. AC1012 remains outside this fixture matrix.",
+    "These generated drawings establish DXF wire and callback behavior for the exact codec pair. Installed LibreCAD runtime, native font lookup, rendering and DWG conversion require separate qualification.",
+    "The bundled baseline keeps its archival compiler settings. Its pre-existing warnings block a strict standalone-policy build, as confirmed by the separate -Werror compile.",
+    "The owner difference is corrected only in the scratch prototype. Bundled XDATA behavior remains a separate compatibility fix."
+  ],
+  "supportClaimEffect": "none"
+}

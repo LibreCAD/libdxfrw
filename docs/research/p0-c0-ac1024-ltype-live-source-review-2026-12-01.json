@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "f1a389305c9465a2693977d9c9ce2af2f1be9ce0",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "Rebind the private selected LTYPE source observer after addition of a private current-read sink and typed-model comparison helper.",
+  "targetComparison": "The pinned bundled target manifest has no same-named source; see prior LTYPE source family reviews.",
+  "previousReview": "docs/research/p0-c0-ac1024-ltype-member-body-source-review-2026-12-01.json",
+  "evidence": [
+    "docs/research/p6-c1-ac1024-ltype-member-physical-edge-2026-12-01.json",
+    "docs/research/p6-c1-ac1024-continuous-provider-body-2026-12-01.json",
+    "docs/research/p6-c1-ac1024-continuous-live-source-binding-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "90b5fa47a3fc367985c987e3e2b8d6880ca8e616",
+      "candidateSha256": "b320bc1120e469e04430fadf3eae9597bd2537f992a5c74a2dacd530a1b05d1c",
+      "lockedTargetBlob": null,
+      "classification": "private LTYPE edge/body and completed-read receipt interface",
+      "facts": [
+        "The original edge-only and separate selected body checks retain their distinct scopes.",
+        "The new private sink carries selected edge and source-map identities; reader-side finalization independently requires both source publications and the post-callback selected model.",
+        "The receipt remains scoped to the current read and does not promote strict or partial output.",
+        "Reader-side pending evidence uses a default-constructed value and explicit presence/failure flags, with no new std::optional."
+      ],
+      "open": [
+        "Broader source graphs, special-slot order, the selected HEADER warnings and output qualification remain separate."
+      ]
+    }
+  ]
+}

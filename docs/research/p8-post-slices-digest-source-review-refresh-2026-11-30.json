@@ -1,0 +1,19 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "sourceCommit": "13152d5d9267f770862834006b00cf9448220a09",
+  "oldImplementationDigestSha256": "0a1bec86a64a16825be924bdf952b90ec109fe05984d0456c6515146aebb3288",
+  "newImplementationDigestSha256": "46dea745bac2b420a12deb736400c17963aedce98e20a934f0b62435a52c6515",
+  "inputCount": 808,
+  "scope": "Rebind the experimental status overlay to the clean staged tracked implementation after the C++14 formatting, FreeCAD replay, bounded-range and AC1021 producer-profile slices. Rebind the reviewed dxfnumber.h blob to its narrowly updated transport review.",
+  "validation": [
+    "Clean local clone; staged digest checker --skip-status produced the new digest.",
+    "Standalone-source provenance and triage self-tests passed 13/13 and 10/10; after a temporary validation commit the source triage records 4 reviewed and 81 unreviewed extras, 25 missing and 34 stale shared-file adaptations.",
+    "Build inventory check passes on the candidate."
+  ],
+  "limits": [
+    "Implementation digest is an input identifier, not evidence of qualification.",
+    "Earlier receipts and hosted checks remain bound to their original source or digest; run applicable qualification again for this candidate.",
+    "No claim statuses, blockers or receipt references were promoted."
+  ]
+}

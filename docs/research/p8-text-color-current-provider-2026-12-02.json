@@ -1,0 +1,122 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "PASS_FROZEN_TEXT_COLOR_CANDIDATE",
+  "slices": [
+    "C5.2.s02.ac1021-closed-bulge-dual-provider",
+    "P8-D1.input.s01.ac1015-ellipse-elevation-xdata"
+  ],
+  "source": {
+    "baseCommit": "cd35c5f265c14e30a6e9a811ae997b277171affb",
+    "construction": "Clean git archive plus frozen source/test patch; exact candidate path sets and bytes compared.",
+    "patch": {
+      "path": "/private/tmp/text-color-source-test-cd35.patch",
+      "sha256": "2c37742ffbb1185a0107e0d52eb419c142c3f8066a4184b6b3884a6c4c9d9984"
+    },
+    "sourceBlob": "cf20c97216050f7e3c1af9c6b7800ff8bb1837d6",
+    "testBlob": "82675fe56508ca409bfbbf2fd106c29b9d9cdfcd",
+    "buildInputManifest": {
+      "path": "/private/tmp/text-color-current-provider/270-manifest.txt",
+      "sha256": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4"
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-color-current-provider/791-manifest.txt",
+      "sha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1"
+    },
+    "sourceSnapshot": "/private/tmp/text-color-current-provider/source",
+    "manifestCounts": [
+      270,
+      791
+    ],
+    "library": {
+      "path": "/private/tmp/text-color-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "2f2b530eb820749a3850e300901b6d8fcf00af96dc0574581da59f49e20f1c6d"
+    },
+    "converter": {
+      "path": "/private/tmp/text-color-current-provider/install/bin/dwg2dxf",
+      "sha256": "19bf9cdeb4bbb0fe050809b6ab0bfcd3293007a1494682d20d6f1368aa68b613"
+    },
+    "configureLog": {
+      "path": "/private/tmp/text-color-current-provider/configure.log",
+      "sha256": "6710b6f9ced35ca180537377a82a19f55ae9883def5a0da73d1592862a044a5e"
+    },
+    "buildLog": {
+      "path": "/private/tmp/text-color-current-provider/build.log",
+      "sha256": "403092e12b7969d638c0b4bad552c144d28672e3044d7f7e1b71c4ec821f5749"
+    },
+    "installLog": {
+      "path": "/private/tmp/text-color-current-provider/install.log",
+      "sha256": "34fd746e7d10e5e6f4ddf60694b3db56ebb28600cfeddd099ac552933f75de3b"
+    }
+  },
+  "consumer": {
+    "historicalCommit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "historicalTree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "identityBasis": "Previously built consumer per p8-lineweight-current-provider-2026-12-02.json; owner source hashes rechecked by ELLIPSE verifier.",
+    "bundledBinary": {
+      "path": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests",
+      "sha256": "078a7a620bc6b6904c59001853ada328d506fa97f00b8da8ccc728e1ecd012d0"
+    },
+    "systemBinary": {
+      "path": "/private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests",
+      "sha256": "76d9dd1cc0e9539719d0ef4e4896e38cc8a88f97d9801789b6eb497df2a27f92"
+    },
+    "installedHeadersManifest": {
+      "path": "/private/tmp/text-color-current-provider/headers-manifest.txt",
+      "sha256": "5a8342cc2aa92155be411e9794544a5d6aff232637195b42567c2084f4cfc8a0"
+    },
+    "installedHeaders": "All 17 current headers byte-identical to previously recorded consumer-build headers.",
+    "loader": "Actual system logs confirm current installed dylib; the two binaries were reused, not rebuilt."
+  },
+  "closedBulge": {
+    "bundledLog": {
+      "path": "/private/tmp/text-color-current-provider/bundled.log",
+      "sha256": "c25d278975c271b412228cfb2655553800f7b35d9024578e702ca91cdd697048"
+    },
+    "systemLog": {
+      "path": "/private/tmp/text-color-current-provider/system.log",
+      "sha256": "604934d0ccac592c44e8c49885787796c3fd4885e0678de1c4604589db402d75"
+    },
+    "peerReport": {
+      "path": "/private/tmp/text-color-current-provider/bulge-peer.json",
+      "sha256": "3a4161b41e55d18b941e85a06bdfffa4f86c49069460cb59aa69bf7200b6d5eb"
+    },
+    "peerScript": {
+      "path": "/private/tmp/text-color-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py",
+      "sha256": "5fd15dea8f80f05b93f8bc00d511b118369ba09a68200c5002444355f4ab4889"
+    },
+    "result": "Both providers passed; four output DXFs independently checked by ezdxf 1.4.5, including decoded-bulge peer mutations and unchanged retry."
+  },
+  "ellipse": {
+    "verifier": {
+      "path": "/private/tmp/text-color-current-provider/verify_ellipse.py",
+      "sha256": "0ab3a9cef058d9d1a06c65716d8ab8fca88bf79b737f18cb8773abdcb4eae08f"
+    },
+    "report": {
+      "path": "/private/tmp/text-color-current-provider/ellipse/result.json",
+      "sha256": "224a8009b7cd49b3b324009736b99e5d68f51437489d1a2d5edd16d9b31ded68"
+    },
+    "log": {
+      "path": "/private/tmp/text-color-current-provider/ellipse.log",
+      "sha256": "e465a635f89e392bc75225c6d80f21a465635c064bebaf9d2d6bc590cc5cea2c"
+    },
+    "result": "Both providers passed 110 assertions; independent generated input and geometry/XDATA mutant controls passed."
+  },
+  "buildCommands": {
+    "configure": "cmake -S /private/tmp/text-color-current-provider/source -B /private/tmp/text-color-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/text-color-current-provider/install",
+    "build": "cmake --build /private/tmp/text-color-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/text-color-current-provider/build"
+  },
+  "commands": {
+    "bundled": "QT_QPA_PLATFORM=offscreen LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-color-current-provider/bundled-output/polyline /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "system": "QT_QPA_PLATFORM=offscreen DYLD_LIBRARY_PATH=/private/tmp/text-color-current-provider/install/lib DYLD_PRINT_LIBRARIES=1 LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-color-current-provider/system-output/polyline /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "ellipse": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-color-current-provider/verify_ellipse.py --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --codec-root /private/tmp/text-color-current-provider/source --bundled-binary /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests --system-binary /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests --codec-lib /private/tmp/text-color-current-provider/install/lib/libdxfrw.3.0.0.dylib --output-dir /private/tmp/text-color-current-provider/ellipse",
+    "bulgePeer": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-color-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py --bundled-0 /private/tmp/text-color-current-provider/bundled-output/polyline-0.dxf --bundled-1 /private/tmp/text-color-current-provider/bundled-output/polyline-1.dxf --system-0 /private/tmp/text-color-current-provider/system-output/polyline-0.dxf --system-1 /private/tmp/text-color-current-provider/system-output/polyline-1.dxf --output /private/tmp/text-color-current-provider/bulge-peer.json"
+  },
+  "limits": [
+    "Candidate remains staged; bind exact manifests to eventual source commit.",
+    "Closed-bulge geometry is generated in memory; peer-saved mutants do not prove consumer input refusal or native rendering.",
+    "ELLIPSE input is generated AC1015 ASCII; peer checks input, while the consumer checks and deletes temporary output. Native and Binary qualification remain open.",
+    "Reused consumer binary, not a clean new build or general ABI qualification."
+  ]
+}

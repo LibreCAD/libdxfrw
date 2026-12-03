@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "1ea6d821fb43116b0a07941f7bc02b420e5bbe39",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "ISO-8859-4 exact-input conversion table",
+  "scope": "Compare this standalone exact-name ISO-8859-4 table with the pinned bundled codec and the standalone compatibility selection, including complete single-byte probe results. This source-family review does not establish whole-drawing or native application support.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledTextCodecBlob": "edb717da0452ac1ab5e4cf7b7ee8de3d121d12eb",
+    "bundledCodePageTablesBlob": "d79f08bbc3dc2e24ef44a7593d36f7f633294f67",
+    "facts": [
+      "The pinned bundled codec normalizes compact ISO8859-4 to ANSI_1257 and uses its Windows-1257 converter. It does not have the separate standalone ISO-8859-4 table.",
+      "For an AC1015 DXF codec and this declaration, the standalone DeclaredUtf8 compatibility policy also selects ANSI_1257. The independent exact-named factory selects the ISO table only when explicitly requested; no change to the default compatibility selection is inferred."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/drw_cptable_iso8859_4.h",
+      "candidateBlob": "356ca50774ed8a607f161248ca31dcd6933cf56e",
+      "candidateMode": "100644",
+      "candidateSha256": "f766bf321345437b4a1cf0e673fe8c421585656392809bf230f2b424637629bc",
+      "lockedTargetBlob": null,
+      "classification": "generated 128-entry ISO-8859-4 upper-byte table for explicit exact-name codec selection",
+      "facts": [
+        "ASCII 00..7F is handled by DRW_ConvTable; the header supplies 80..FF, including identity C1 entries and ISO graphic mappings. Its generator and Unicode attribution are recorded in the prior mapping receipt.",
+        "Pinned bundled versus standalone DeclaredUtf8 compatibility decoding matched 256/256 individual bytes in the selected AC1015 codec probe. Exact-name decoding matched Python 3.15.2 iso8859_4 on all 256 bytes.",
+        "For byte A1, the compatible outputs were empty while exact decoding produced UTF-8 c484 (U+0104). For A2, compatible produced c2a2 (U+00A2) and exact produced c4b8 (U+0138). For C0, compatible produced c484 (U+0104) and exact produced c480 (U+0100). Byte FF produced cb99 (U+02D9) under both."
+      ],
+      "open": [
+        "Single-byte codec results include NUL and controls and do not assert their admission as physical DXF text fields. Exact-name selection must be explicitly chosen; mixed-source framing, producer behavior, broader codepages, native GUI and platform qualification remain independent."
+      ]
+    }
+  ],
+  "validation": {
+    "probeSource": "#include \"intern/drw_textcodec.h\"\n#include <iomanip>\n#include <iostream>\n#include <string>\nint main() {\n DRW_TextCodec codec; codec.setVersion(DRW::AC1015, true);\n#ifdef USE_STANDALONE\n codec.setDxfCodePagePolicy(DRW::DxfCodePagePolicy::DeclaredUtf8);\n#ifdef USE_EXACT\n auto exact=DRW_TextCodec::createExactCodePageConverter(\"ISO8859-4\");\n if(!exact)return 2;\n#endif\n#endif\n codec.setCodePage(\"ISO8859-4\",true);\n for(int i=0;i<256;++i){const char b=static_cast<char>(i);\n#ifdef USE_EXACT\n auto s=exact->toUtf8(std::string(1,b));\n#else\n auto s=codec.toUtf8(std::string(1,b));\n#endif\n std::cout<<i<<':';for(unsigned char x:s)std::cout<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(x);std::cout<<std::dec<<'\\n';}\n}\n",
+    "probeSourceSha256": "1e85f0712631f360954a16eaedb91c63b4ee7e5e99058d0b93c968cfaa5a1fc0",
+    "probeMethod": "Build the same program separately with the pinned bundled library and matching header; with the standalone library define USE_STANDALONE for the legacy compatibility case, and additionally USE_EXACT for the opt-in case. Compare the 256 output rows, and compare exact rows with Python strict iso8859_4 decoding. The local source images are not drawing fixtures.",
+    "bundledOutputSha256": "6f1e322ace37575b811c2517537e6e0712e08b82faa0c182d3394a9e33f8bd87",
+    "compatibleOutputSha256": "6f1e322ace37575b811c2517537e6e0712e08b82faa0c182d3394a9e33f8bd87",
+    "exactOutputSha256": "c0baf65aeef0d911a8ab37a0563b53220d330706b3f00e067843eea42db7962d",
+    "oracle": "CPython 3.15.2 iso8859_4, one byte at a time, UTF-8 output",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "de55feef3e4ea2519ffc6d52c6aff25b71dc83cb3a8c72efa1ccbaa097003ee8",
+    "candidateBuildScope": "Static build based on f5bf79c3e; the codec, table and focused test sources are unchanged at candidate 1ea6d821f. Other source files may differ.",
+    "focused": "libdxfrw_gbk_codepage_tests --iso8859-4 passed: 1,024 byte/inverse pairs across four name forms, CP1257 defined/undefined controls, batch and factory lifecycle, and separate resolution/selection metadata controls.",
+    "focusedLogSha256": "faa326472d15ba0394aa805eadb44d8461789e27703324ad3c72ee347e5657ab"
+  },
+  "relatedEvidence": [
+    "docs/research/p0-c0-iso8859-4-consumer-parity-2026-11-29.json",
+    "docs/research/codec-iso8859-4-3-3b-2026-10-15.json",
+    "docs/research/codec-exact-reader-3-3c-1-2026-10-15.json"
+  ],
+  "supportClaimEffect": "No complete text, consumer, GUI, format or platform profile is promoted."
+}

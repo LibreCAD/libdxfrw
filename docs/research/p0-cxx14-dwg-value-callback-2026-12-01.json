@@ -1,0 +1,91 @@
+{
+  "base_commit": "bd4c12ffce4ed3138c52b0962c52a75ae5c289c9",
+  "scope": "C0.2 private DWG copied-value callback selection and deferred event replay.",
+  "format_reference": "Open Design Specification for .dwg files v5.4.1, local copy OpenDesign_Specification_for_.dwg_files (1).pdf, sections 20.1\u201320.2. The change is post-decode event delivery and keeps byte layout and source framing behavior.",
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/dwg-value-callback.patch",
+    "sha256": "de9d33ffa99138a5eaa00372880106ce8ea99d56cbdc63a7c21ef8d85161dca0"
+  },
+  "paths": {
+    "src/intern/dwgreader.cpp": {
+      "baseline": {
+        "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/original.cpp",
+        "sha256": "d3f866071817f82d4cb152ed05b12b30a0a59d4b0c36705a1b051d410bbe733c"
+      },
+      "candidate": {
+        "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/candidate.cpp",
+        "sha256": "2b7dd0c17c1be05b0f181bf6eef41957676dcf7806f4eda673a76dd73615e1be"
+      }
+    }
+  },
+  "behavior": "A single private event retains the prior value, callback and optional source fields. C++14 callable overloads adapt member pointers with std::mem_fn and prefer reference delivery before the pointer form. The same event copy order, virtual hooks, source flags, replay success, exception propagation and append return handling apply to existing callbacks.",
+  "strict_cxx14": {
+    "compiler": "AppleClang 21.0.0.21000334",
+    "command": "/usr/bin/c++ -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined -DTEST_CXX14 '-DEVENT_SOURCE=\"candidate-cxx14-events.inc\"' compare.cpp -o compare-cxx14",
+    "projection": "Uses exact changed dispatch helpers and copied-event body. A scratch optional-source type implements the pre-existing source-snapshot interface. The test constructs the source scope directly to isolate the unchanged guaranteed-copy-elision factory.",
+    "unmodified_dispatch_failure": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/original-strict-cxx14.log",
+      "sha256": "9beb6dfbd24bb8b4db51b6fe20998ef2ad4846c29641844cf85d2fec057ea718"
+    },
+    "candidate_executed": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/cxx14-summary.log",
+      "sha256": "175db5d318b82b2b083520457979cc1fe9aded851657d33cd1f73a1c50b368fc"
+    }
+  },
+  "differential": {
+    "harness": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/compare.cpp",
+      "sha256": "4dc2e6414a407ada4705d22ab7fc8cbd3c150ba210d32731e194e6a2ffae1a06"
+    },
+    "cases": 6912,
+    "matrix": "64 copied values, 3 source scopes, 6 callback types including virtual references and pointers, derived values, overload priority, nonvoid lambda, and explicit unsupported object, 6 success and failure scenarios.",
+    "failure_state": "Queue refusal and throw, payload copy throw, event allocation throw, callback throw with replay retry. Matched attempts, payload copies, sink presence, source identity, source completion flag, callbacks, replay and value lifetime.",
+    "results": "Exact extracted baseline and candidate C++17 event bodies and projected strict C++14 candidate produce byte-identical logs, including all results and failures.",
+    "baseline": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/original-events.log",
+      "sha256": "54704eb950b3a9535cf074a63e9101a2d1bcceef969bfbb2184314da15ecc5b4"
+    },
+    "candidate": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/candidate-events.log",
+      "sha256": "54704eb950b3a9535cf074a63e9101a2d1bcceef969bfbb2184314da15ecc5b4"
+    },
+    "cxx14": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/cxx14-events.log",
+      "sha256": "54704eb950b3a9535cf074a63e9101a2d1bcceef969bfbb2184314da15ecc5b4"
+    }
+  },
+  "ctest": {
+    "configuration": "Clean git archive, CMake/Ninja Release at -O0 -DNDEBUG, shared lib, tests and deduplicated adapter enabled, qualification/docs/extended oracles disabled.",
+    "test_log_baseline": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/baseline-test.log",
+      "sha256": "80fde533d153cf5e74858c498c5fa212dac464e97ae6238e7a7a405a14b79e8e"
+    },
+    "test_log_candidate": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/test.log",
+      "sha256": "1a4ff0590acbd9b9d728add227c01806c901b84dad62c2510bc7d1731dc51332"
+    },
+    "matched_test_statuses": {
+      "path": "/private/tmp/libdxfrw-c02-dwg-value-callback.J1cLse/test-status.txt",
+      "sha256": "fb3f23b1f3633c98a7aceaf9874d356b1abc18034070387355e2d734215b9ae7"
+    },
+    "each_run": {
+      "passed": 18,
+      "failed": 2
+    },
+    "preexisting_failures": [
+      {
+        "test": "libdxfrw_dwg_polyline_cross_scope",
+        "output": ""
+      },
+      {
+        "test": "libdxfrw_dwg_ac1021_polyline_block_membership",
+        "output": "unchanged mesh/polyface ownership failed, flags=16"
+      }
+    ]
+  },
+  "abi_observation": {
+    "method": "nm -gU on shared builds with each exact source; compare sorted defined global symbol names",
+    "identical_symbol_count": 10548
+  },
+  "limits": "Full-library/installed-header C++14, optional source snapshots and the separate RAII return-by-value requirement remain open. The two native polyline expectations fail identically on the exact unmodified base."
+}

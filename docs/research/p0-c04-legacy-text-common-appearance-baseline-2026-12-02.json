@@ -1,0 +1,378 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "GENERATED_TEXT_APPEARANCE_BASELINE_NO_IMPLEMENTATION_CREDIT",
+  "sourceCommit": "fec317e873b16760e7662a4870dfa6413eb48eec",
+  "buildProvenance": "The shared Release library was built from the frozen TEXT color-name snapshot later committed as e1d06309d; git diff --quiet e1d06309d fec317e87 for src, dwg2dxf, tests, cmake and top-level build inputs passes. Every one of 791 build/source/test file hashes at the actual build source equals both the previously bound e1 manifest and this fec archive. The actual build-source working tree is not represented as a clean cd35 commit.",
+  "sourceTestManifest": {
+    "path": "/private/tmp/text-color-791-manifest.txt",
+    "fileCount": 791,
+    "sha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1"
+  },
+  "library": {
+    "path": "/private/tmp/text-color-p6f-build/libdxfrw.3.0.0.dylib",
+    "sha256": "2f2b530eb820749a3850e300901b6d8fcf00af96dc0574581da59f49e20f1c6d",
+    "loaderLog": "/private/tmp/fec-text-common-loss/loader.log",
+    "loaderLogSha256": "ef5d02458863dfa35726eef379a0987b61f3a6aa0479285b7bf9af0131d7d0aa",
+    "loader": "DYLD_PRINT_LIBRARIES confirms the selected shared library; DYLD_LIBRARY_PATH removed."
+  },
+  "probe": {
+    "source": "tools/research/pre2004_text_common_loss_baseline.cpp",
+    "sourceSha256": "867879e66b2ca17e03e33cbf03e3255524beed2fc7d26cf7837d5fe8f1a58d5c",
+    "binary": "/private/tmp/fec-text-common-loss/probe",
+    "binarySha256": "4d3304caea3608d67706ef4b0b4dd6a14975a0bba0f6d21b4b0860f52e7f7142",
+    "runLog": "/private/tmp/fec-text-common-loss/run.log",
+    "runLogSha256": "a232d5e76480e0e028e26c7ff102f028cac913b8a80a14cd6897243bfc817124",
+    "operation": "Locally constructed ordinary DRW_Text, direct dxfRW::writeText callback; only one appearance field differs per case. All 24 writer calls and callbacks return success."
+  },
+  "independentPeer": {
+    "checker": "tools/research/inspect_text_common_loss_baseline.py",
+    "checkerSha256": "9eac3a4bc3475389d193d993984c18ad99bb8a5aac37c6983511624182270555",
+    "name": "ezdxf",
+    "version": "1.4.5",
+    "results": [
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "ascii",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "7ca6f7c96a7d0a8129b483d88d180dd680f317e87dc32724a428952f28992986",
+        "path": "/private/tmp/fec-text-common-loss/0-10-0.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "binary",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "3c0dd0c3c96c7270a1d5101b4716dbdd8cb50de67c1af417a0b9ff6163524f28",
+        "path": "/private/tmp/fec-text-common-loss/0-10-1.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "77ddc34b8521d02a7cb9485d49deb7f383e21b9a81d72d50e0f4d5a7b8f90852",
+        "path": "/private/tmp/fec-text-common-loss/0-12-0.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "9969cb6ebfaec9ad944bccb2697c9b06526828ab04cd6cc22b5dc2392d9e5a18",
+        "path": "/private/tmp/fec-text-common-loss/0-12-1.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "f49b95c9a8a2af5c7e614276652c0fe2f881fca6c5fd21ba417bc448c1d0b6d1",
+        "path": "/private/tmp/fec-text-common-loss/0-13-0.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 420,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "5ecc4b34183fe8d969ba2f31862c1f19b72727459bc5e70d514981ec52804d76",
+        "path": "/private/tmp/fec-text-common-loss/0-13-1.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "ascii",
+        "physicalGroup": 420,
+        "physicalValues": [
+          1210027
+        ],
+        "peerValue": 1210027,
+        "sha256": "d0622513aa648fc9b37d58af3d390d3cfd91d72a1d3309c866e66a5720f9fdc2",
+        "path": "/private/tmp/fec-text-common-loss/0-14-0.dxf"
+      },
+      {
+        "field": "truecolor",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "binary",
+        "physicalGroup": 420,
+        "physicalValues": [
+          1210027
+        ],
+        "peerValue": 1210027,
+        "sha256": "1b7ae9ce1d17d5d4fd3115cd9623405fa46e3500369382c2a9f896bb55ce140a",
+        "path": "/private/tmp/fec-text-common-loss/0-14-1.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "ascii",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "7ca6f7c96a7d0a8129b483d88d180dd680f317e87dc32724a428952f28992986",
+        "path": "/private/tmp/fec-text-common-loss/1-10-0.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "binary",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "3c0dd0c3c96c7270a1d5101b4716dbdd8cb50de67c1af417a0b9ff6163524f28",
+        "path": "/private/tmp/fec-text-common-loss/1-10-1.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "77ddc34b8521d02a7cb9485d49deb7f383e21b9a81d72d50e0f4d5a7b8f90852",
+        "path": "/private/tmp/fec-text-common-loss/1-12-0.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "9969cb6ebfaec9ad944bccb2697c9b06526828ab04cd6cc22b5dc2392d9e5a18",
+        "path": "/private/tmp/fec-text-common-loss/1-12-1.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "f49b95c9a8a2af5c7e614276652c0fe2f881fca6c5fd21ba417bc448c1d0b6d1",
+        "path": "/private/tmp/fec-text-common-loss/1-13-0.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 440,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "5ecc4b34183fe8d969ba2f31862c1f19b72727459bc5e70d514981ec52804d76",
+        "path": "/private/tmp/fec-text-common-loss/1-13-1.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "ascii",
+        "physicalGroup": 440,
+        "physicalValues": [
+          33554560
+        ],
+        "peerValue": 33554560,
+        "sha256": "a46b8aa1e1acdb1e42e542db18371d2b5e2ae2a6a9bc273fdfa45c7c52970222",
+        "path": "/private/tmp/fec-text-common-loss/1-14-0.dxf"
+      },
+      {
+        "field": "transparency",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "binary",
+        "physicalGroup": 440,
+        "physicalValues": [
+          33554560
+        ],
+        "peerValue": 33554560,
+        "sha256": "2376ff0aec8dbde0b4128d86573227da12204f74dbb93e451aa5f031f52aefe1",
+        "path": "/private/tmp/fec-text-common-loss/1-14-1.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "ascii",
+        "physicalGroup": 370,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "7ca6f7c96a7d0a8129b483d88d180dd680f317e87dc32724a428952f28992986",
+        "path": "/private/tmp/fec-text-common-loss/2-10-0.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1009",
+        "peerVersion": "AC1009",
+        "encoding": "binary",
+        "physicalGroup": 370,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "3c0dd0c3c96c7270a1d5101b4716dbdd8cb50de67c1af417a0b9ff6163524f28",
+        "path": "/private/tmp/fec-text-common-loss/2-10-1.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 370,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "77ddc34b8521d02a7cb9485d49deb7f383e21b9a81d72d50e0f4d5a7b8f90852",
+        "path": "/private/tmp/fec-text-common-loss/2-12-0.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1014",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 370,
+        "physicalValues": [],
+        "peerValue": null,
+        "sha256": "9969cb6ebfaec9ad944bccb2697c9b06526828ab04cd6cc22b5dc2392d9e5a18",
+        "path": "/private/tmp/fec-text-common-loss/2-12-1.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "ascii",
+        "physicalGroup": 370,
+        "physicalValues": [
+          25
+        ],
+        "peerValue": 25,
+        "sha256": "dee96154961dc58e46a57b8af96a6b4686384eace4322edb7da13987793bcf21",
+        "path": "/private/tmp/fec-text-common-loss/2-13-0.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1015",
+        "peerVersion": "AC1015",
+        "encoding": "binary",
+        "physicalGroup": 370,
+        "physicalValues": [
+          25
+        ],
+        "peerValue": 25,
+        "sha256": "2af987d8cbbf5f712b9664052a8629d4e2e23d58f9e71219996078c59239f873",
+        "path": "/private/tmp/fec-text-common-loss/2-13-1.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "ascii",
+        "physicalGroup": 370,
+        "physicalValues": [
+          25
+        ],
+        "peerValue": 25,
+        "sha256": "528475bf6b6b0dd3c069116864792d9110148eb7858875e69cab786b0ad63891",
+        "path": "/private/tmp/fec-text-common-loss/2-14-0.dxf"
+      },
+      {
+        "field": "lineweight",
+        "physicalVersion": "AC1018",
+        "peerVersion": "AC1018",
+        "encoding": "binary",
+        "physicalGroup": 370,
+        "physicalValues": [
+          25
+        ],
+        "peerValue": 25,
+        "sha256": "571728dd548751808d976742746d88c5686c2439679f4810a78dcf9e34cf41f6",
+        "path": "/private/tmp/fec-text-common-loss/2-14-1.dxf"
+      }
+    ],
+    "physicalHeader": "Parse actual HEADER $ACADVER group 1 and entity-local group 420, 440 or 370, independently of ezdxf normalization.",
+    "peerReport": "/private/tmp/fec-text-common-loss/peer.json",
+    "peerReportSha256": "066b57167a177b20d8a38372b1c7d6ae4e9e9117ecdea8684489bf37abd010bb"
+  },
+  "observedLosses": [
+    {
+      "field": "truecolor",
+      "input": 1210027,
+      "lostOn": [
+        "AC1009",
+        "AC1014",
+        "AC1015"
+      ],
+      "retainedOn": [
+        "AC1018"
+      ],
+      "group": 420
+    },
+    {
+      "field": "explicit transparency",
+      "inputDwgStyle": "0x03000080",
+      "expectedDxfGroup440": "0x02000080",
+      "lostOn": [
+        "AC1009",
+        "AC1014",
+        "AC1015"
+      ],
+      "retainedOn": [
+        "AC1018"
+      ],
+      "group": 440
+    },
+    {
+      "field": "lineweight",
+      "input": "DRW_LW_Conv::width07, 0.25 mm",
+      "lostOn": [
+        "AC1009",
+        "AC1014"
+      ],
+      "retainedOn": [
+        "AC1015",
+        "AC1018"
+      ],
+      "group": 370
+    }
+  ],
+  "commands": [
+    "c++ -std=c++17 -Wall -Wextra -pedantic -Werror -I BUILD_SOURCE/src -I BUILD_SOURCE/tests -I BUILD_SOURCE/dwg2dxf tools/research/pre2004_text_common_loss_baseline.cpp -L /private/tmp/text-color-p6f-build -ldxfrw -Wl,-rpath,/private/tmp/text-color-p6f-build -o PROBE",
+    "mkdir -p OUTPUT_DIR; env -u DYLD_LIBRARY_PATH DYLD_PRINT_LIBRARIES=1 PROBE OUTPUT_DIR",
+    "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/inspect_text_common_loss_baseline.py OUTPUT_DIR --output PEER_JSON"
+  ],
+  "limits": [
+    "Generated single-property ordinary TEXT direct-writer controls only; no actual consumer runtime or native rendering claim.",
+    "Legacy output omission is observed writer behavior, not a universal assertion of DXF format impossibility.",
+    "ezdxf upgrades AC1014 to AC1015 in memory; actual physical header is separately parsed.",
+    "The broader original C0.4 source, output and native parent gates remain open."
+  ],
+  "independentSentinelSweep": {
+    "receipt": "docs/research/p0-c04-legacy-text-appearance-sentinel-baseline-2026-12-02.json",
+    "observation": "Independent 160-case sweep records writer status and physical/peer fields; it does not assert a classification for every row. Representative observations: -1 and recognized 0x02/0x03 explicit alpha are omitted pre-AC1018; ByBlock and malformed alpha retain existing prior behavior; valid nonnegative lineweight omissions and sentinel/invalid width behavior are distinguished.",
+    "peerChecker": "tools/research/inspect_legacy_text_appearance_sentinels.py",
+    "probe": "tools/research/legacy_text_appearance_sentinel_probe.cpp"
+  }
+}

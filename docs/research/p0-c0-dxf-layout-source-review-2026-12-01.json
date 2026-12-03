@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "ee30ac93a2e764fb497e3ac9841835f142febe0b",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF LAYOUT source capture and subclass routing",
+  "scope": "Compare standalone private LAYOUT production/replay decoder and its optional original-source delivery to the pinned bundled parser, with a locally authored overlapping-subclass-code comparison. This is a source review, not complete graph or native plotting qualification.",
+  "targetComparison": {
+    "headerAtTarget": null,
+    "bundledObjectParserBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+    "bundledDxfReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "facts": [
+      "The pinned bundled LAYOUT object reader calls DRW_Layout::parseCode and delivers addLayout after the object boundary. Its model distinguishes overlapping groups 1, 70, 76 and 330 according to the AcDbPlotSettings versus AcDbLayout subclass state.",
+      "The standalone decoder forwards production fields to the corresponding DRW_Layout parser; its additional observation records subclass and pending XDATA state, and its equality helper compares selected modeled fields. Independent source/role admission and output proof remain separate.",
+      "The standalone reader offers a separate opt-in original LAYOUT source handler. When selected, it publishes the borrowed source/model pair immediately before the existing typed callback. A disabled facet retains the ordinary callback path; a delivered prefix does not establish successful full import or correct target links."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxflayout.h",
+      "candidateBlob": "1ada1fb15b9d18566ad34af618a915ed77139765",
+      "candidateMode": "100644",
+      "candidateSha256": "625f2f46b1f7749f205fc977d094ab4985c8673e2521e8618dafbd723b4dff8d",
+      "lockedTargetBlob": null,
+      "classification": "private shared LAYOUT DXF parsing and source-model observation helper",
+      "facts": [
+        "On the selected AC1027 ASCII LAYOUT input, both bundled and standalone readers completed and published one typed LAYOUT with page PAGE_A, layout SHEET_B, plot/layout flags 7/3, shade/ortho values 5/2, owner D0 and block pointer B100.",
+        "The standalone facet-disabled path delivered only typed callback T. With the facet enabled it delivered source callback S before typed callback T and retained the 11 original body groups, including ordered group-330 values D0 and B100."
+      ],
+      "open": [
+        "The experiment covers one locally generated ASCII input and selected fields; target identity/graph closure, malformed-body behavior, other versions/transports, native rendering/plotting and whole-document interoperability are independent qualification steps. Source observation is borrowed and is not a support certificate."
+      ]
+    }
+  ],
+  "validation": {
+    "sourceRecipe": "Generated ASCII DXF text embedded below, no drawing fixture is committed.",
+    "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n0\nLAYOUT\n5\nE701\n330\nD0\n100\nAcDbPlotSettings\n1\nPAGE_A\n70\n7\n76\n5\n100\nAcDbLayout\n1\nSHEET_B\n70\n3\n76\n2\n330\nB100\n0\nENDSEC\n0\nEOF\n",
+    "sourceSha256": "e23fcc637e1f18547c08a7b8ae7176e826426a03bd46cf979c83874512547507",
+    "independentTagCheck": "ezdxf 1.4.5 ascii_tags_loader independently read the 11 raw groups in order, including both AcDbPlotSettings/AcDbLayout markers and D0/B100 group-330 lexemes. This is a physical tag check, not native CAD interpretation.",
+    "probeSource": "#include \"no_op_adapter.h\"\n#include \"libdxfrw.h\"\n#include <iostream>\n#include <string>\nstruct Probe : NoOpAdapter\n#ifdef USE_STANDALONE\n, DRW_DxfLayoutSourceHandler\n#endif\n{\n bool selected=false;int typed=0;std::string events;DRW_Layout value;\n#ifdef USE_STANDALONE\n int source=0;std::size_t groups=0;std::string sourceHandles;\n bool wantsDxfLayoutSource() const override { return selected; }\n void addDxfLayoutSource(const DRW_Layout&,const DRW_RawDxfObject& raw) override {\n   ++source;events+='S';groups=raw.groups.size();\n   for(const auto& f:raw.groups)if(f.code()==330){if(!sourceHandles.empty())sourceHandles+=',';sourceHandles+=f.c_str()?f.c_str():\"\";}\n }\n#endif\n void addDimArc(const DRW_DimArc*) override {}\n void addLayout(const DRW_Layout& layout) override {++typed;events+='T';value=layout;}\n};\nint main(int argc,char** argv){\n if(argc!=3)return 2;Probe p;p.selected=std::string(argv[2])==\"source\";dxfRW r(argv[1]);const bool ok=r.read(&p,false);\n std::cout<<\"read=\"<<ok<<\" error=\"<<static_cast<int>(r.getError())<<\" events=\"<<p.events<<\" typed=\"<<p.typed;\n#ifdef USE_STANDALONE\n std::cout<<\" source=\"<<p.source<<\" groups=\"<<p.groups<<\" raw330=\"<<p.sourceHandles;\n#endif\n if(p.typed)std::cout<<\" page=\"<<p.value.pageSetupName<<\" layout=\"<<p.value.name<<\" plotFlags=\"<<p.value.plotLayoutFlags<<\" layoutFlags=\"<<p.value.layoutFlags<<\" shade=\"<<p.value.shadePlotMode<<\" ortho=\"<<p.value.orthoViewType<<\" owner=\"<<p.value.parentHandle<<\" block=\"<<p.value.paperSpaceBlockRecordHandle.ref;\n std::cout<<'\\n';\n}\n",
+    "probeSourceSha256": "a67b2e64506a2de9845c21ecd0e90002c81c00b5242e11d416d025a2a1bc58cc",
+    "probeNoOpAdapterSource": "#pragma once\n\n#include <drw_interface.h>\n\nclass NoOpAdapter : public DRW_Interface {\npublic:\n    void addHeader(const DRW_Header*) override {}\n    void addLType(const DRW_LType&) override {}\n    void addLayer(const DRW_Layer&) override {}\n    void addDimStyle(const DRW_Dimstyle&) override {}\n    void addVport(const DRW_Vport&) override {}\n    void addTextStyle(const DRW_Textstyle&) override {}\n    void addAppId(const DRW_AppId&) override {}\n    void addBlock(const DRW_Block&) override {}\n    void setBlock(const int) override {}\n    void endBlock() override {}\n    void addPoint(const DRW_Point&) override {}\n    void addLine(const DRW_Line&) override {}\n    void addRay(const DRW_Ray&) override {}\n    void addXline(const DRW_Xline&) override {}\n    void addArc(const DRW_Arc&) override {}\n    void addCircle(const DRW_Circle&) override {}\n    void addEllipse(const DRW_Ellipse&) override {}\n    void addLWPolyline(const DRW_LWPolyline&) override {}\n    void addPolyline(const DRW_Polyline&) override {}\n    void addSpline(const DRW_Spline*) override {}\n    void addKnot(const DRW_Entity&) override {}\n    void addInsert(const DRW_Insert&) override {}\n    void addTrace(const DRW_Trace&) override {}\n    void add3dFace(const DRW_3Dface&) override {}\n    void addSolid(const DRW_Solid&) override {}\n    void addMText(const DRW_MText&) override {}\n    void addText(const DRW_Text&) override {}\n    void addDimAlign(const DRW_DimAligned*) override {}\n    void addDimLinear(const DRW_DimLinear*) override {}\n    void addDimRadial(const DRW_DimRadial*) override {}\n    void addDimDiametric(const DRW_DimDiametric*) override {}\n    void addDimAngular(const DRW_DimAngular*) override {}\n    void addDimAngular3P(const DRW_DimAngular3p*) override {}\n    void addDimOrdinate(const DRW_DimOrdinate*) override {}\n    void addLeader(const DRW_Leader*) override {}\n    void addHatch(const DRW_Hatch*) override {}\n    void addViewport(const DRW_Viewport&) override {}\n    void addImage(const DRW_Image*) override {}\n    void linkImage(const DRW_ImageDef*) override {}\n    void addComment(const char*) override {}\n    void addPlotSettings(const DRW_PlotSettings*) override {}\n\n    void writeHeader(DRW_Header&) override {}\n    void writeBlocks() override {}\n    void writeBlockRecords() override {}\n    void writeEntities() override {}\n    void writeLTypes() override {}\n    void writeLayers() override {}\n    void writeTextstyles() override {}\n    void writeVports() override {}\n    void writeDimstyles() override {}\n    void writeAppId() override {}\n    void writeObjects() override {}\n};\n",
+    "probeNoOpAdapterSha256": "e0051594f2b3a9c52336965771fd7e2191104fdfc7e6fc04ea96d85711ef00ee",
+    "bundledLogSha256": "82f6613af86e943daa47b23864b944eadf3d8fa23418963778600071acccfab1",
+    "candidateNoFacetLogSha256": "eca54be87eb73164ecea7b779d14607e41e8021e2cc3d51e49d8e66b312c9683",
+    "candidateFacetLogSha256": "0dc6227bac05114f9a2c4b059f2007aa985759bfff365a0a29d463117b279a37",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateStaticLibrarySha256": "de55feef3e4ea2519ffc6d52c6aff25b71dc83cb3a8c72efa1ccbaa097003ee8",
+    "buildScope": "Candidate static build based on f5bf79c3e; dxflayout.h, libdxfrw.cpp, drw_objects.cpp and drw_interface.h are unchanged at ee30ac93a. The test tree additionally contains the separate render-preset fixture repair; no claim is made that every build input matches the candidate.",
+    "focused": "libdxfrw_layout_source_proof passed on the copied-source build, exercising generated source and physical field/role controls; see prior source-proof receipt for the detailed profile and limits.",
+    "focusedLogSha256": "9978dbe5d0f3d19515e673b0ece3841eb42d41e28dfe1eefb3d513c2b31ba5c0"
+  },
+  "relatedEvidence": [
+    "docs/research/rpp5ej-original-layout-source-proof-and-render-preset-reservation-2026-10-26.json",
+    "docs/research/p4-layout-plotsettings-reference-remapping-2026-11-03.json"
+  ],
+  "supportClaimEffect": "No complete LAYOUT graph, output, native plotting or consumer profile is promoted."
+}

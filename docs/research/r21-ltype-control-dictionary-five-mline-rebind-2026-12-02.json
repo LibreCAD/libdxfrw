@@ -1,0 +1,54 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "candidateCommit": "28c1b1b359d4972b7dbdbdcf2d5efe0e9d8882be",
+  "testedWorktreeBase": "549dce8b1ed0ed814f4d8a63cfd38383fccb6ffc",
+  "scope": "Source-rebind evidence only; previous pinned receipt remains historical.",
+  "sourceSha256": {
+    "src/intern/dwgreader.cpp": "961b81132815221038761a716af048346a27e52607910d84b8475ca83654a231",
+    "src/intern/dwgreader.h": "63215ae33e12222f831f4766472c130324b93766c7b0fd6dad7e8c2f7c00bf53",
+    "src/drw_interface.h": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec",
+    "src/libdxfrw.cpp": "47590ec34dfb74400be7908333439537416a2843241ead4732dae290354c47aa",
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_entities.cpp": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b",
+    "src/intern/dwgbuffer.cpp": "ab0a63478d8b67c9f84e3f8125b65091d2203b779f93106550145d51ce6ad41a",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "d15bd63390e1d1c76888a8a76b788caf581c545cfc395ceab671731a061dd693",
+    "tests/run_dwg_tilted_mline_control.py": "4fc3b350574858d2c39d04fab9287cbaba133c8681e883037b55c10eac286d35",
+    "tests/dwg_object_vectors_tests.cpp": "da85473f7f69188d86f03b56634a1008de470b94ea74aceb202fc538f5988164",
+    "tools/research/inventory_p8d6_helix_owners.py": "017828419f455b9a455c5333d4dde2b6916926e574b2cd8264be00f6b4ff83d2"
+  },
+  "testConfiguration": "Isolated Release AppleClang 21 build of a source-equivalent snapshot; all src, tests, dwg2dxf and top-level build source files match the committed candidate. Selected producer and registered controls were rerun.",
+  "buildDirectory": "/private/tmp/libdxfrw-five-inventory-rebind-build",
+  "candidateLimit": "Compiled from isolated 549-based working tree; git diff against 28c1b1b35 is empty for src, tests, dwg2dxf, CMakeLists.txt and libdxfrw_sources.cmake. Rebind checker is intentionally edited separately.",
+  "nativeLimit": "No native rendering, GUI editing, ABI or broad producer qualification.",
+  "slice": "R2.1.s01.ac1032-ltype-control-ac1024-dictionary",
+  "previousReceipt": "docs/research/r21-ac1032-ltype-control-ac1024-dictionary-inventory-2026-12-02.json",
+  "comparisonUpdate": "Existing two-distinct-target AC1032 control walk remains selected for the comparison; it checks contiguous same-read captured frame identity/CRC, complete raw 64-bit roles and slots, exactly one counted soft-owner member per target, target frame/type/name and full-width owner, with quota on each distinct target. New selected five-element preview additionally requires all five non-null role-5 pointers to share one target and now applies the same strict control membership and owner check for that profile. Existing shared two-element profile retains its pre-existing narrower control policy. AC1024 DICTIONARY source unchanged: bounded fork/probe, role and full-width validation, staged entries/reset and corrected retry; do not infer identical whole wrappers.",
+  "producerWitness": "Retained ODA AC1032 distinct-LTYPE sample and independent LibreDWG JSON, not newly generated. Frame CRC and handle role/target checks use independent Python after libdxfrw decompression.",
+  "dwg": {
+    "path": "/private/tmp/mline-two-ltype-3b/out/two.dwg",
+    "sha256": "bf6b3a200e4b7dc315c575af093f8e7ed8f89486872a6ea9618d80db39b446b6"
+  },
+  "json": {
+    "path": "/private/tmp/mline-two-ltype-3b/two.json",
+    "sha256": "7a21e94a18eafcbc7250a4e01535156565e547d0c6d434160eee6f9d056fad0f"
+  },
+  "decodedObjectsSha256": "c652a512e352ac38ecd477783b0c0433dd675c1e8a2c7d32c1456e6b3bbb9d97",
+  "checks": [
+    "Retained ODA distinct two-LTYPE callbacks, public unavailable and corrected retry controls pass both extrusion modes (0.16 s).",
+    "Independent decoded-frame role/CRC/owner walk and CRC-resealed negative controls pass, with original retry; decompression is libdxfrw.",
+    "Registered libdxfrw_dictionary_item_wire_role passes generated role and same-object retry control (0.01 s)."
+  ],
+  "commands": [
+    "BUILD/tests/libdxfrw_dwg_tilted_mline_callback_tests /private/tmp/mline-two-ltype-3b/out/two.dwg AC1032 distinct --objects /private/tmp/five-inventory-two-objects-28.bin",
+    "python3 -B -c \"import sys;from pathlib import Path;sys.path.insert(0,'tests');from run_dwg_tilted_mline_control import verify,verify_distinct_frames;verify(Path('/private/tmp/mline-two-ltype-3b/two.json'),'AC1032',distinct=True);verify_distinct_frames(Path('/private/tmp/mline-two-ltype-3b/two.json'),Path('/private/tmp/five-inventory-two-objects-28.bin'))\"",
+    "ctest --test-dir BUILD -R ^libdxfrw_dictionary_item_wire_role$ --output-on-failure"
+  ],
+  "limitations": [
+    "Retained ODA producer source and decoded JSON; no fresh producer invocation this run.",
+    "Decoded buffer/admission mutations are not whole compressed-DWG mutations.",
+    "No general common-walker equivalence, broad source or native/output claim."
+  ],
+  "integrationParent": "1c4ac2adf42ecd76bdd2dde9b856b820bbf9c006",
+  "integrationParentEquivalence": "git diff 28c1b1b35 1c4ac2adf -- src tests dwg2dxf CMakeLists.txt libdxfrw_sources.cmake is empty."
+}

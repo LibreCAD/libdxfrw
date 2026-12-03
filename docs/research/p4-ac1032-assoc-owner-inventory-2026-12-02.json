@@ -1,0 +1,369 @@
+{
+  "ac1032Candidate": {
+    "parserStatus": "The bounded parser completes both prefixes. AC1032 remains writer-unqualified; m_networkFieldsParsed is false.",
+    "peer": {
+      "agreement": "Peer JSON agrees on class version 2, distinct base/network indexes, owner dictionaries, owning-network relation and action target/ownership roles for both records. This peer is not independent producer provenance and does not qualify native semantics or output.",
+      "command": "dwgread -O JSON -o /tmp/libredwg-example2018-assoc.json /Users/dli/dev/libredwg/test/test-data/example_2018.dwg",
+      "jsonSha256": "db8e7821c7d04f9bbf4c51339e38607e5583ec0a6cea6fa55e0a33e2c02aed59",
+      "revision": "6d6a33987a1a97095b069c799c3d8a793320f812",
+      "tool": "LibreDWG 0.14 dwgread"
+    },
+    "peerLimit": "The peer executable is from the same LibreDWG source revision as the sample; field agreement is not independent producer provenance, normative class schema, native semantic validation, or output qualification.",
+    "producerProvenance": "Not established.",
+    "records": [
+      {
+        "actionIndex": 0,
+        "actions": [
+          {
+            "handle": "0x38E",
+            "owned": false
+          }
+        ],
+        "classVersion": 2,
+        "handle": "0x390",
+        "networkActionIndex": 1,
+        "networkVersion": 0,
+        "owningNetwork": "0",
+        "parentDictionary": "0x38F",
+        "prefixes": [
+          {
+            "bitSize": 26,
+            "kind": "AcDbAssocAction",
+            "startBit": 48,
+            "status": "Complete"
+          },
+          {
+            "bitSize": 25,
+            "kind": "AcDbAssocNetwork",
+            "startBit": 74,
+            "status": "Complete"
+          }
+        ]
+      },
+      {
+        "actionIndex": 1,
+        "actions": [
+          {
+            "handle": "0x391",
+            "owned": true
+          }
+        ],
+        "classVersion": 2,
+        "handle": "0x38E",
+        "networkActionIndex": 1,
+        "networkVersion": 0,
+        "owningNetwork": "0x390",
+        "parentDictionary": "0x38D",
+        "prefixes": [
+          {
+            "bitSize": 34,
+            "kind": "AcDbAssocAction",
+            "startBit": 48,
+            "status": "Complete"
+          },
+          {
+            "bitSize": 25,
+            "kind": "AcDbAssocNetwork",
+            "startBit": 82,
+            "status": "Complete"
+          }
+        ]
+      }
+    ],
+    "sha256": "7bc7721224003062b237845842b7a976e46771c37eba6833b9ed3712e7a5a65a",
+    "sourcePath": "/Users/dli/dev/libredwg/test/test-data/example_2018.dwg",
+    "version": "AC1032"
+  },
+  "commands": {
+    "reproduce": "python3 -B tools/research/p4_ac1032_assoc_owner_inventory.py",
+    "scope": "Read-only source and hash inventory. It does not parse a DWG, run a native producer, change source, or qualify any output profile."
+  },
+  "date": "2026-12-02",
+  "evidence": {
+    "docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json": {
+      "sha256": "6040574523d411fcc629d751a37ad5404710e30f2350c3d9159531d2ba9fda48"
+    },
+    "docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json": {
+      "sha256": "ba9bef4bcde1a4fa53c948c77cd7b2f762a6658caae0d0ba693676e4b963aae8"
+    }
+  },
+  "id": "p4-ac1032-assoc-owner-inventory-2026-12-02",
+  "normativeFinding": {
+    "classSchema": "No class-specific ACDBASSOCNETWORK schema was found in the supplied ODA v5.4.1 extraction. Primitive bit definitions do not qualify the inferred class-specific AC1032 schema.",
+    "odaSpecSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7"
+  },
+  "owners": {
+    "classMetadata": "src/libdxfrw.cpp registry declares ACDBASSOCNETWORK/AcDbAssocNetwork and sibling class names for DXF class metadata.",
+    "commonDwgHeader": "DRW_AssociativeObject::parseDwg delegates the common object/table header to DRW_TableEntry::parseDwg before class-specific bodies.",
+    "consumerCallback": "DRW_Interface::addAssociativeObject is non-pure with an empty default, preserving existing subclass source compatibility; it does not itself admit serialization.",
+    "dwgDispatch": "src/intern/dwgreader.cpp resolves the custom class record, routes ACDBASSOC* to DRW_AssociativeObject, publishes addAssociativeObject and retains the corresponding raw unsupported carrier.",
+    "dxfOutput": "dxfRW::writeAssociativeNetwork in src/libdxfrw.cpp admits target AC1024, m_networkFieldsParsed, class version 1 and a bounded closed record profile. AC1032 class-version-2 candidates fail this writer gate.",
+    "networkBody": "src/drw_objects.cpp owns the AcDbAssocAction and AcDbAssocNetwork body prefixes, transactional handle-stream decoding, class-version checks, action role retention, bounded body checks, and parse-status publication.",
+    "rawReplayGate": "src/intern/dxf_staged_output.h requires m_networkFieldsParsed for ACDBASSOCNETWORK raw replay eligibility."
+  },
+  "remainingGates": [
+    "Bind AC1032 class-version-2 network fields and action roles to versioned authority or an independently produced, fully attributed native source.",
+    "Resolve the ACDBASSOC2DCONSTRAINTGROUP body and full network/action/dependency owner graph; do not infer missing references from unattributed peer warnings.",
+    "Keep m_networkFieldsParsed false for AC1032; strict writer and raw staged output remain closed to the unqualified profile.",
+    "Require graph closure, staged ASCII/Binary identity checks, refusal with destination preservation, corrected retry, independent readback and native consumer evidence before output or support claims."
+  ],
+  "schema": "libdxfrw-research-receipt-v1",
+  "scope": "Current source-owner inventory for associative custom-object class resolution, ACDBASSOC* DWG dispatch, DRW_AssociativeObject prefix parsing, callback/raw carrier delivery, and the AC1024-only network writer profile. No AC1032 wire, graph, writer, or native support claim.",
+  "secondSourceObservation": {
+    "limit": "The forum owner chain is reported by a contributor and does not attest wire fields or a complete graph. The missing-handle warning has no attributed originating reference and is not evidence of a proven dangling edge.",
+    "nativeOwnerObservation": {
+      "chain": "ASSOCGEOMDEPENDENCY 0x2A9 -> ASSOC2DCONSTRAINTGROUP 0x2A8 -> ACDBASSOCNETWORK 0x2A5 -> DICTIONARY 0x2A4 -> DICTIONARY 0x1CE -> BLOCK_HEADER *Model_Space 0x1F -> BLOCK_CONTROL 0x1",
+      "limits": "This is a published native owner-chain observation; it does not independently attest the binary fields or complete graph.",
+      "reportedBy": "forum contributor using ObjectARX ArxDbg SNOOPENTS"
+    },
+    "networkPrefixes": [
+      {
+        "actionEnd": 82,
+        "actionStart": 48,
+        "handle": "0x2A5",
+        "networkEnd": 107,
+        "networkStart": 82
+      },
+      {
+        "actionEnd": 74,
+        "actionStart": 48,
+        "handle": "0x2A7",
+        "networkEnd": 99,
+        "networkStart": 74
+      }
+    ],
+    "peer": {
+      "command": "dwgread -v5 -O minJSON -o /private/tmp/p4-forum-libredwg-v5.json /private/tmp/p4-autodesk-forum-constraints.dwg",
+      "errors": "LibreDWG emits an invalid BL code and impossible connections count in ACDBASSOC2DCONSTRAINTGROUP, plus Object handle not found 0x2B5. The current libdxfrw map ends at 0x2B4 and HEADER HANDSEED is 0x2B5; no object with 0x2B5 is mapped. Peer warning has no attributed originating reference, so it must not be characterized as a proven dangling object-graph edge.",
+      "executableSha256": "ffb9e557674a3a10a6b242c645873e83771b9c8744cbd8b89a11cda22d7a0083",
+      "jsonSha256": "1ad1aa1677c56ff001ef676be3c810a7cd2c5b18c94e5be2fa1f426f62d14b87",
+      "logSha256": "251a5dab9102a7ad440ef0f60d3f3fcee81e9768e6df427a7ffc0b9eeb32878a",
+      "networkComparison": "Both networks agree with libdxfrw on class version, owner, owning-network, action indexes, owned flags and target handles. Verbose field end positions match the independent BS/BL walker; action H codes are 3 for the owned 0x2A8 edge and 4 for the unowned 0x2A5 edge. Each network record CRC passes in the peer trace.",
+      "tool": "LibreDWG dwgread 0.13.3.553_6d6a_dirty",
+      "workingTreeRevision": "6d6a33987a1a97095b069c799c3d8a793320f812"
+    },
+    "source": {
+      "attachment": "https://forums.autodesk.com/autodesk/attachments/autodesk/objectarx-forum-en/1817/1/constraints.dwg",
+      "bytes": 33490,
+      "dwgVersion": "AC1032",
+      "provenance": "Public 2023-04-13 ObjectARX forum post by drawing contributor reports native SNOOPENTS ownership for this named attachment. LibreDWG-decoded APPINFO reports AutoCAD build U.61.0.0(x64), registry version 24.3; APPINFOHISTORY reports AutoCAD 2024. These are source-embedded claims, not signed attestation of authoring or every object.",
+      "publication": "https://forums.autodesk.com/t5/objectarx-forum/how-to-give-constrains-with-c-net/td-p/11874110",
+      "sha256": "685bf22ed533121238c62c07357bf03fa6ddb40983cff7967c481fbb244b6b4f",
+      "sourcePath": "/private/tmp/p4-autodesk-forum-constraints.dwg"
+    }
+  },
+  "slice": "P4-B.1.s01",
+  "source": {
+    "anchors": {
+      "ac1032_candidate_not_semantically_admitted": {
+        "lineNumbers": [
+          33511
+        ],
+        "needle": "m_networkFieldsParsed stays",
+        "path": "src/drw_objects.cpp"
+      },
+      "ac1032_class_version2_handle_role_gate": {
+        "lineNumbers": [
+          33439,
+          33471,
+          33507,
+          35304
+        ],
+        "needle": "m_classVersion == 2u",
+        "path": "src/drw_objects.cpp"
+      },
+      "callback_contract": {
+        "lineNumbers": [
+          778
+        ],
+        "needle": "virtual void addAssociativeObject(",
+        "path": "src/drw_interface.h"
+      },
+      "class_registry_network": {
+        "lineNumbers": [
+          35874
+        ],
+        "needle": "{\"ACDBASSOCNETWORK\", \"AcDbAssocNetwork\"",
+        "path": "src/libdxfrw.cpp"
+      },
+      "dxf_network_writer_ac1024_gate": {
+        "lineNumbers": [
+          20880,
+          41731
+        ],
+        "needle": "if (version != DRW::AC1024)",
+        "path": "src/libdxfrw.cpp"
+      },
+      "dxf_network_writer_owner": {
+        "lineNumbers": [
+          41721
+        ],
+        "needle": "bool dxfRW::writeAssociativeNetwork(",
+        "path": "src/libdxfrw.cpp"
+      },
+      "dxf_network_writer_requires_qualified_class1": {
+        "lineNumbers": [
+          41735
+        ],
+        "needle": "if (!ent->m_networkFieldsParsed || ent->m_classVersion != 1u",
+        "path": "src/libdxfrw.cpp"
+      },
+      "dynamic_custom_class_associative_route": {
+        "lineNumbers": [
+          16938
+        ],
+        "needle": "rn.rfind(\"ACDBASSOC\", 0) == 0",
+        "path": "src/intern/dwgreader.cpp"
+      },
+      "network_dwgbuffer_parser": {
+        "lineNumbers": [
+          33354,
+          35927
+        ],
+        "needle": "if (rn == \"ACDBASSOCNETWORK\") {",
+        "path": "src/drw_objects.cpp"
+      },
+      "parallel_raw_object_delivery": {
+        "lineNumbers": [
+          16216,
+          16226,
+          16236,
+          16246,
+          16256,
+          16267,
+          16277,
+          16287,
+          16297,
+          16307,
+          16318,
+          16329,
+          16370,
+          16378,
+          16426,
+          16437,
+          16448,
+          16460,
+          16480,
+          16550,
+          16559,
+          16595,
+          16597,
+          16642,
+          16661,
+          16669,
+          16692,
+          16702,
+          16749,
+          16761,
+          16777,
+          16805,
+          16815,
+          16837,
+          16866,
+          16881,
+          16903,
+          16909,
+          16924,
+          16933,
+          17011,
+          17062,
+          17073,
+          17109,
+          17112,
+          17131,
+          17137,
+          17149,
+          17159,
+          17169,
+          17179,
+          17188,
+          17200,
+          17210,
+          17221,
+          17236,
+          17241,
+          17256,
+          17261,
+          17274,
+          17290,
+          17299,
+          17321,
+          17340,
+          17382,
+          17405,
+          17423,
+          17440,
+          17461,
+          17489,
+          17499,
+          17509,
+          17519,
+          17529,
+          17538,
+          17548
+        ],
+        "needle": "makeRawObject(oType, cit->second",
+        "path": "src/intern/dwgreader.cpp"
+      },
+      "raw_replay_network_gate": {
+        "lineNumbers": [
+          457
+        ],
+        "needle": "if (m_recordName == \"ACDBASSOCNETWORK\")",
+        "path": "src/intern/dxf_staged_output.h"
+      },
+      "shell_class": {
+        "lineNumbers": [
+          7912
+        ],
+        "needle": "class DRW_AssociativeObject : public DRW_TableEntry",
+        "path": "src/drw_objects.h"
+      },
+      "typed_callback_delivery": {
+        "lineNumbers": [
+          16969
+        ],
+        "needle": "intfa.addAssociativeObject(e);",
+        "path": "src/intern/dwgreader.cpp"
+      }
+    },
+    "dynamicTypeDisposition": "ACDBASSOC* objects enter the custom-class route through a class record resolved by classesmap and are dispatched by the resolved record name. This source path does not hardcode an AC1032 associative numeric oType. A real AC1032 trace remains required before claiming any numeric type code.",
+    "revision": "fa22f1dc67438d9b40a74900b4b1e5d80a969752",
+    "trackedSourceFiles": {
+      "src/drw_interface.h": {
+        "gitBlob": "9b7753c95693c6dc94781126fb7053edef7d2ce5",
+        "sha256": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec"
+      },
+      "src/drw_objects.cpp": {
+        "gitBlob": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+        "sha256": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5"
+      },
+      "src/drw_objects.h": {
+        "gitBlob": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+        "sha256": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41"
+      },
+      "src/intern/dwgreader.cpp": {
+        "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+        "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce"
+      },
+      "src/intern/dwgreader.h": {
+        "gitBlob": "c6612cae7e684f0a4a9236d8c5d5b16bedfef983",
+        "sha256": "d3b89c8b899f677cfe9d599cb8b807450c96d516a0e7a89e8fd92877a59e495f"
+      },
+      "src/intern/dxf_staged_output.h": {
+        "gitBlob": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+        "sha256": "c353c2f263a92b5ea7a3a7c970bdb100f8c80435da5292b270d0af920bddfcbd"
+      },
+      "src/libdxfrw.cpp": {
+        "gitBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+        "sha256": "285d31f07f0bcb5fb8ab3280a6c677795ee5f278136ad605305077cc0217c3b5"
+      },
+      "src/libdxfrw.h": {
+        "gitBlob": "6b599b079cdff2ee2a4fbdcaa0a89e917a9e2697",
+        "sha256": "e8e7bf2c0dbcf3c226fd0d9b7de5c46372877f6ffc4e741a2e0d8c78defadef0"
+      }
+    }
+  },
+  "status": "CURRENT_SOURCE_OWNER_INVENTORY_COMPLETE_WIRE_AND_OUTPUT_GATES_OPEN",
+  "supportClaimEffect": "none"
+}

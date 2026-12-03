@@ -1,0 +1,68 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-draft-dimension-postprocess-angle-2026-11-29",
+  "supportClaimEffect": "none",
+  "freecadSourceCommit": "477a7041803823a1fcae528133cb07ee5533b1b2",
+  "candidatePatch": "docs/patches/freecad-p8-draft-dimension-angle-radians-2026-11-29.patch",
+  "patchSha256": "90f14bc311e926b4dd06d4bcad1ed89e9eb6c09565fde07b8055db71d5b937b9",
+  "hostedRun": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46223770498",
+    "result": "failed",
+    "reason": "The original DIMENSION probe called low-level ImportGui.readDXF and captured its unpostprocessed, non-rendering App::FeaturePython placeholder. Both dimension modes produced zero changed dimension pixels and 484 changed line pixels. The existing mesh control independently reports 2440 mesh pixels, 80 line pixels and zero restoration changes. The result does not establish a native FreeCAD dimension rendering failure.",
+    "guiReceiptSha256": "55c1275f40b6e7de915f1851a3d64803967722d5f8d483fb0f34fa2b64d8a6aa",
+    "macroStdoutSha256": "4054a180aeb8bd9c41d7c25d6a9a8b7e3ba260e7ea63f125e53e83d141ca7c59",
+    "postprocessing": "The normal DXF route runs DxfDraftPostProcessor after the low-level importer; the revised probe executes that same postprocessor before capture."
+  },
+  "angleDefect": {
+    "before": "The postprocessor passed PropertyAngle.Value, a degree value, directly to math.cos/sin as radians. For a 120-degree input the observed direction was (0.81418097052657, 0.5806111842123027, 0).",
+    "after": "Convert the degree value to radians before computing the direction. The actual postprocessor returned (-0.5, 0.8660254037844387, 0) for modes 2 and 3.",
+    "probeSha256": "c873f64a41ce5e5ca2e2d12cb95cb79ab5b0e59d46d224034533d700f52969cf",
+    "redLogSha256": "f3b3d11b7772e0cd5a72ffc639d4a58e944dfa79ddede71a96254549c304ffe3",
+    "greenLogSha256": "efc6318e32827bb4dd4ec2d5a470e48474205a74f40d6b26ff49fa4f834d0d6f",
+    "scope": "Local macOS ARM64 FreeCADCmd used a scratch PySide shim and two Qt library copies, and ran without GUI; this establishes only the selected in-process Python calculation and is not platform or rendering qualification."
+  },
+  "verification": {
+    "patchReplay": "66 ordered patches against the hash-bound 477a704 codeload source; six candidate source files match. Receipt SHA-256 0692e366dcc9930f4b9a8df115d2990caf9191122d8e1c33408fd022a7dfb6b2.",
+    "cleanApply": "Applied all six replayed files to a clean disposable pinned checkout with byte-for-byte replay match. Receipt SHA-256 54898ebfba2533f985f3cc12e916d3507906235d561e76a418b1eef876209885.",
+    "headless": "69 candidate tests pass on the 66-patch source with exact source replay and Git-base checks. Receipt SHA-256 7e3a3bd6938b8b25a4eac07129108c98e928e5cb7b5c7f53497f5ff6c8d1dd77.",
+    "guards": "Four replay tests and ten GUI diagnostic tests pass; altered direction and missing postprocessing are rejected. The older five-file archive is refused because it lacks the required Draft source.",
+    "fixtures": "The locally authored DXF control and CI artifacts remain outside the repository."
+  },
+  "limits": [
+    "Linux and Windows passed only the selected hosted GUI/framebuffer profiles; interactive native desktop workflows remain open.",
+    "The selected profile does not qualify other dimension types, tilted planes, non-rigid transformations, or broad FreeCAD support."
+  ],
+  "pendingGuiQualification": {
+    "candidateCommit": "6b1c25c93",
+    "linux": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
+    "windows": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
+    "status": "Linux and corrected Windows runs passed the bounded GUI/framebuffer profile; broader native qualification remains open.",
+    "windowsRetry": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
+    "windowsRetryCommit": "926e460c4"
+  },
+  "windowsCheckoutFix": {
+    "failedRun": "https://github.com/dxli/libdxfrw/actions/runs/46228124374",
+    "failure": "The candidate application stopped before build because the Windows checkout contained CRLF for the newly included Draft source while the pinned archive contained LF.",
+    "change": "Check the archive against the exact HEAD Git blob, then accept either identical checkout bytes or an exclusively CRLF checkout of that LF-only blob. Check unstaged, staged and untracked paths separately before applying.",
+    "tests": "Five focused replay tests pass. In a disposable pinned checkout, a CRLF Draft file applies and replays all 66 patches. Changed tracked content and an untracked file were refused with original bytes intact; after correction, a CRLF retry succeeded. Refusal/retry log SHA-256 21c39852fa4668a45341d2c3ca09e4adb86eeb604bc0753591cd56bac546d3ad.",
+    "limits": "The original Windows run failed before building; the subsequent corrected run passed only the bounded profile below."
+  },
+  "linuxGuiQualification": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46228124419",
+    "result": "passed",
+    "scope": "Hosted Ubuntu 24.04 x86_64, Xvfb/xcb, pinned 477a704 candidate and 66 replayed patches. Locally generated rotated linear DIMENSION inside a rigidly rotated INSERT, in C++ import modes 2 and 3; this tests the Draft postprocessor and framebuffer, not broad native CAD parity.",
+    "headless": "69 selected tests passed without failures or skips; receipt SHA-256 d5668e2086de18643ba105303be2cd46602026137b893473ad4032768c78a531.",
+    "gui": "Both modes produce start (15,16,0), end (15,19,0), dimension line (13,17,0), source angle 120 degrees and direction (-0.5,0.8660254037844387,0). Each dimension visibility transition changes 1106 pixels; an independent line changes 86; restoration changes zero. GUI receipt SHA-256 697cad61c01be8d122262ba72d5a117c625a4bb6c83addecd09428e9d0a6dc4a.",
+    "identity": "Six source files matched replay; candidate source and Git base were verified. Draft postprocessor SHA-256 122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5; GUI macro SHA-256 ba6312889f6b300305d0f7630fdaef0e6190214cfdfce6edfe9c02314c4402ba.",
+    "limits": "The framebuffer proves visibility changes for this constructed case, not independent text/layout accuracy, other dimension forms, native AutoCAD semantics or an interactive desktop workflow."
+  },
+  "windowsGuiQualification": {
+    "url": "https://github.com/dxli/libdxfrw/actions/runs/46228505516",
+    "result": "passed",
+    "scope": "Hosted Windows Server 2022 x86_64 with Qt Windows platform and software OpenGL, pinned 477a704 candidate and 66 replayed patches. Locally generated rotated linear DIMENSION inside a rigidly rotated INSERT, C++ import modes 2 and 3.",
+    "headless": "69 selected tests passed with no failures, errors or skips; receipt SHA-256 75b7fc7c4604cf47631913caf50776a8361ffcaaf570359c855af9e1f37123bb.",
+    "gui": "Both modes produced start (15,16,0), end (15,19,0), dimension line (13,17,0), source angle 120 degrees and direction (-0.5,0.8660254037844387,0). Each dimension visibility transition changed 1118 pixels; an independent line changed 88; restoration changed zero. GUI receipt SHA-256 fd3deae9110ffa145e089cf3786cabce98364a05737d3a0950da409340b117d0.",
+    "identity": "Six source files matched the replay; candidate source and Git base were verified. Draft postprocessor SHA-256 122932f1a980b020377a52b7376ee67ca012184d64df7a7bc360590ca77688e5; GUI macro SHA-256 ba6312889f6b300305d0f7630fdaef0e6190214cfdfce6edfe9c02314c4402ba; required software OpenGL SHA-256 b49b87248f6bb496318a7cbde469dd60c9ff6938b2a11bdb01fd9777c1d884a3.",
+    "limits": "The framebuffer establishes visibility changes for this constructed case, not independent text/layout accuracy, other dimension forms, native AutoCAD semantics or an interactive desktop workflow."
+  }
+}

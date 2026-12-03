@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-29",
+  "scope": "Generated ASCII DXF legacy OLEFRAME in an embedded XREF",
+  "consumerCommit": "00dce413b6f9583f49fede4b9fad587ed863fbb3",
+  "baseCommit": "4e5b0963ad13400cccd1b59b5a20b5e1d9636a43",
+  "implementation": "Test-only extension of the existing XREF OLE-loss refusal control. The generated leaf is independently imported to verify one legacy OLEFRAME delivery and no OLE2FRAME delivery, then imported as an XREF. The existing assertions check the loss marker, DXF and enabled DWG destination-preserving refusal, clone/rename/removal and corrected same-filter DXF retry.",
+  "environment": "macOS arm64, Release builds, QT_QPA_PLATFORM=offscreen",
+  "tests": [
+    {
+      "provider": "installed system libdxfrw static archive",
+      "archive": "/private/tmp/lc-facet-codec-install-20261129/lib/libdxfrw.a",
+      "archiveSha256": "b1fb5c0e321c1439262a0c6e2b20e699fdb6ecbb864faefceab88e388307561c",
+      "build": "cmake --build /private/tmp/lc-facet-system-clean-20261129 --target librecad_system_codec_tests -j 4",
+      "run": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests '[ole][xref]'",
+      "result": "90 assertions passed in one test case",
+      "log": "/private/tmp/c0-legacy-xref-system-test.log",
+      "logSha256": "779dc9cc636fb8055f60c3fc2d76725d24ebd5c69d4140603e82b5c9db76c4b8"
+    },
+    {
+      "provider": "LibreCAD bundled libdxfrw",
+      "build": "cmake --build /private/tmp/librecad-pr3289-bundled-check-20261125 --target librecad_tests -j 4",
+      "run": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_tests '[ole][xref]'",
+      "result": "90 assertions passed in one test case",
+      "log": "/private/tmp/c0-legacy-xref-bundled-test.log",
+      "logSha256": "d2d0a6a453f491075e2906ac707e744d31b7a6b3f00a5dec671375c4fcc04de0"
+    }
+  ],
+  "limits": "The bundled build ran while an unrelated VPORT edit existed in the shared checkout; this evidence concerns only the selected XREF test. No externally sourced fixture was added. This is a generated ASCII input and refusal control, not OLE transfer, native rendering, independent producer qualification, or broad format support. Partial-read and nested cases in this selector use OLE2FRAME, not the new legacy record."
+}

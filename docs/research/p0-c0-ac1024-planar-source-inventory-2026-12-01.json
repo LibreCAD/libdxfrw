@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "0c16b6d626524c9bdf7532963a998383b3f6b230",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+  "scope": "Hash-bound source ownership comparison of the standalone AC1024 selected planar LINE and model/paper-space BLOCK_RECORD proof and framing helpers. It records source differences and does not promote a format or native support claim.",
+  "targetComparison": {
+    "method": "Compare committed trees with git ls-tree/git grep and inspect the pinned bundled ordinary LINE and BLOCK_RECORD decode paths and AC1024 frame assembler. The three standalone paths and their proof entry points are absent from the locked bundled source. The same paths are also absent in a local check of the merged LibreCAD candidate.",
+    "lockedSources": {
+      "libraries/libdxfrw/src/drw_entities.cpp": "bb6bae561077c273241670843137e10b4c3e9ba1",
+      "libraries/libdxfrw/src/drw_objects.cpp": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932",
+      "libraries/libdxfrw/src/intern/dwgwriter24.cpp": "851837e1cc26558975431671a4b4cb109dd2c82d"
+    },
+    "mergedCandidatePresenceCheck": "b7bd6b692804bb657b050c6a5652a231d3b566b6",
+    "observableDifference": "The locked bundled R2010 frame assembler always uses its ordinary string-footer assembly and a separately byte-aligned handle section. The standalone selected LINE and BLOCK_RECORD paths merge the qualified handle bits at the witnessed positions, with separate bounded input checks. Ordinary encoding stays available outside those standalone profiles."
+  },
+  "buildInventory": "All three paths are listed in the standalone CMake, Automake and release source inventories. The source-qualification module and both headers are linked to the owning reader or writer source. No build lists or public declarations change in this reconciliation.",
+  "validation": [
+    "Clean 0c16b6d62 AppleClang macOS arm64 shared build ran libdxfrw_dwg_ac1024_layer_source_receipt, libdxfrw_dwg_ac1024_material_wire and libdxfrw_dwg_ac1024_layer_source_binding. All three passed.",
+    "The material-wire test exercises selected explicit and implicit BYLAYER LINE assembly, near misses, other-version handling, replacement refusal and rollback. The layer source-binding test exercises the borrowed LINE/BLOCK_RECORD reports and mismatched raw/typed state and publication controls.",
+    "python3 -B tools/research/triage_parity_source_files.py --candidate 0c16b6d626524c9bdf7532963a998383b3f6b230 reproduced the committed inventory without local untracked fixtures."
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/dwg_ac1024_planar_source.cpp",
+      "candidateBlob": "375019879617ff7953bbc6c1e37fd8c577477e49",
+      "candidateSha256": "9ec8955bf7aa05d3dfcc0b1c0618a27c3b0638217fee1f6a41d5bb936f0a71b0",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "standalone AC1024 selected LINE and space BLOCK_RECORD physical source observation",
+      "facts": [
+        "Binds each candidate to one typed frame publication using version, handle, offset space, byte offset, source ordinal and carrier before inspecting physical bytes.",
+        "The LINE member qualifies only the selected planar layer-0/default-appearance wire shapes with implicit or explicit BYLAYER LTYPE. It compares emitted coordinates bit for bit and independently checks the no-string flag and zero tail padding.",
+        "The BLOCK_RECORD members classify exact terminated and unterminated model/paper name windows. The full-record member combines bounded raw checks with a typed reparse and exact owner, layout, BLOCK, ENDBLK and entity-membership handle roles.",
+        "The members moved from drw_entities.cpp and drw_objects.cpp with their declarations retained. The module itself does not dispatch entities, resolve graph closure or authorize output."
+      ],
+      "evidence": [
+        "docs/research/r4-ac1024-planar-source-extraction-2026-11-30.json"
+      ],
+      "open": [
+        "Wider source identities, nondefault appearance, arbitrary BLOCK_RECORDs, graph and output closure remain separate gates."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ac1024_planar_line_wire.h",
+      "candidateBlob": "72955a4b4790e6e7bd757e766762a23fc3a03f49",
+      "candidateSha256": "ec75d5dba065e02bec6ae562d6926007fb8e2424848c93fd15e34ea5626d1fb5",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "shared bounded LINE byte observer for a selected AC1024 framing profile",
+      "facts": [
+        "Checks the fixed LINE object type, scalar positions, default flags, finite full-width X/Y values, exact end-of-window consumption and the selected LAYER/LTYPE handle roles.",
+        "Preserves the distinction between an implicit BYLAYER LTYPE and an explicit BYLAYER handle. Source proof requests strict scalar widths, while the writer retains its pre-existing bounded acceptance mode.",
+        "The standalone writer keeps the no-string flag adjacent to the selected handle bits before final padding. The pinned bundled writer uses the generic data/string assembly and separately byte-aligns the handle stream."
+      ],
+      "evidence": [
+        "docs/research/r4-ac1024-planar-source-extraction-2026-11-30.json"
+      ],
+      "open": [
+        "No qualification is inferred for differing LINE geometry, appearances, versions or external producer variants."
+      ]
+    },
+    {
+      "path": "src/intern/dwg_ac1024_space_block_wire.h",
+      "candidateBlob": "7604a4b4a6e6e229289363505cb8473234b47291",
+      "candidateSha256": "6729d4b3d52c211e0fbca0292ee0ce8167314d9e6ce3599ecdd81352f6ac207f",
+      "candidateMode": "100644",
+      "lockedTargetBlob": null,
+      "triageStatus": "extra_unreviewed",
+      "classification": "bounded scalar-prefix recognizer for the selected AC1024 model/paper BLOCK_RECORD shapes",
+      "facts": [
+        "Compares 75-bit model and 67-bit paper prefixes and distinguishes explicit versus absent XDictionary encoding. Its optional self-byte mask leaves identity to the source observer.",
+        "Reader-side callers separately qualify names, string footer, handle stream and record identity. The writer matches its own exact prefix and companion fields before emitting the witnessed unterminated, unpadded name variant.",
+        "The pinned bundled writer has no matching prefix or selected TU rewrite and retains its general string-footer assembly."
+      ],
+      "evidence": [
+        "docs/research/r4-ac1024-planar-source-extraction-2026-11-30.json"
+      ],
+      "open": [
+        "The constants describe selected observed prefixes and do not classify general BLOCK_RECORD field layouts or establish native geometry behavior."
+      ]
+    }
+  ]
+}

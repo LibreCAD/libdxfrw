@@ -1,0 +1,51 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-ac1032-table-dwg-handle-graph-peer-2026-11-28",
+  "gate": "P6-C",
+  "supportClaimEffect": "none",
+  "source": {
+    "dwgSha256": "348b4f0a33c4d97d1a78a695b189a0a6223a43fd64c0615f3b7a5e967c9224c8",
+    "attribution": "GeometryHelper AutoCAD 2021 pair; original API state unavailable",
+    "specification": "ODA Open Design Specification for .dwg Files v5.4.1 section 2.13",
+    "specificationSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7"
+  },
+  "peer": {
+    "program": "LibreDWG dwgread 0.14",
+    "executableSha256": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "jsonSha256": "0b0b2e7a5424d59d7bc23f2254e9c9815b88550cca485b6c0e0be6ab8d1fe9c4",
+    "probe": "tools/research/p6_ac1032_table_dwg_owner_peer.py",
+    "probeSha256": "b27cb88e17a199e6112212675ac6c8ed084a55ba19835d7cd8ff8f0dc8537e10",
+    "receiptSha256": "4cc9e679d5792053f8757be0ae98b565dbded0c0b38b16f7cff3c2f371ff6fc6",
+    "result": "Selected DWG graph 7C -> extension dictionary 9D -> roundtrip XRECORD 9E -> TABLECONTENT 9B and TABLEGEOMETRY 9C; both child owner slots resolve to 9E. Eight mutated peer JSON edges fail and original input passes on retry. Dynamic types 508/509/510 checked; LibreDWG exposes content as UNKNOWN_OBJ."
+  },
+  "localReader": {
+    "probe": "tools/research/p6_ac1032_table_local_graph_probe.cpp",
+    "probeSha256": "98764f02608dc3b57e7d3066eff4a7baa0c57636505a0860760ceb8a920a33a1",
+    "librarySha256": "905eef1815d16719239ec3b809bcb9988d4ecf0b3170469e34ce8e1f9d14e3d3",
+    "logSha256": "db023503c2b9d6c2af812d009816757e3194388d50ce5ce66d079416f0b3cfd3",
+    "result": "Freshly rebuilt matching source/library and callback object agree on selected identities and owner links. Dictionary and XRECORD are typed; TABLECONTENT and TABLEGEOMETRY are raw, not output-qualified. Seven in-memory callback snapshot mutations fail and the original succeeds on retry. Verify source SHA before executing probe.",
+    "initialAttempt": "A prior probe linked a stale build object and library against newer headers and crashed at deallocation. Matching rebuild succeeds; version mismatch is a strong explanation, not a proven unique cause."
+  },
+  "selectedHandleBits": {
+    "extractor": "tools/research/dwg_rs_object_frame_probe.rs",
+    "extractorSha256": "872821b2f84497344e508a924ff7fc208072cd05177167d1ab2f1c1ec32551d3",
+    "extractorBase": "dwg-rs 51d9c1854293d9d5863a416a3cbc634f0cc43725; no-string frames are now accepted",
+    "checker": "tools/research/p6_ac1032_table_handle_bits.py",
+    "checkerSha256": "83e3c5686809062f3ee5f2d19e76b6413d8f8ac3c80a250f7cb7f833b3058448",
+    "logSha256": "32ef47932ef317fb9e7b3a70d464c83ad723a387605107d432eea8cd22ef2dfc",
+    "spans": [
+      "9B bit 6285: A1 03 (relative +3 -> 9E)",
+      "9C bit 2307: A1 02 (relative +2 -> 9E)",
+      "9D bit 399: C1 21 (relative -0x21 -> 7C), then 21 9E (code 2 entry)",
+      "9E bit 1157: 80 (relative -1 -> 9D), then 41 9D (code 4 reactor)"
+    ],
+    "validation": "Each byte span matches the peer-derived object boundary and bit offset in a hash-bound frame. One bit mutation per frame is rejected and original passes on retry."
+  },
+  "limits": [
+    "Paired DXF uses different intermediate handles AC and AD; do not substitute them into the DWG graph or infer why they differ.",
+    "Wire codes and owner slots are distinct: relative codes are described as soft pointers by ODA section 2.13; a relative encoding alone does not prove hard-owner semantics.",
+    "Bit offsets and extraction come from peer decoders; these selected bytes are not independent full object framing, complete graph closure, checksums or native semantics.",
+    "Peer comparison reported two uncounted comparator differences; ODA Unicode string-stream conflict remains unresolved. Keep raw retention and strict output refusal.",
+    "No external drawing or extracted frame was committed."
+  ]
+}

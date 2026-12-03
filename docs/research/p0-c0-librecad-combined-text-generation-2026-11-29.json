@@ -1,0 +1,52 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-librecad-combined-text-generation-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_CONSUMER_FIX",
+  "supportClaimEffect": "none",
+  "consumerCommit": "fd1e3e0b75a85acc83399797821aa3fd685550bc",
+  "authority": "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-62E5383D-8A14-47B4-BFC4-35824CAE8363.htm",
+  "problem": "An imported single-line TEXT with generation flags 6 was represented as None and subsequently written as 0. Attached ATTRIB previously retained 6 in a private source snapshot, which could not distinguish unchanged input from an explicit edit to None.",
+  "change": "Add one value to the existing text-generation enum, retaining the numeric values and layout of its three existing values. Map 0,2,4,6 through shared TEXT and single-line ATTRIB helpers; expose the combined state in existing property, selection and quick-info descriptors. An explicit edit to None now writes 0. No new entity field, sidecar, or method was added.",
+  "baseline": {
+    "result": "Both system and bundled providers imported 6 as None; ezdxf 1.4.5 read saved values 0,2,4,0 for source 0,2,4,6.",
+    "systemLog": "/private/tmp/text-generation-probe/both-system.log",
+    "systemSha256": "ac52aeca471af27b12f5a217473203aea1118dad5bebb45d7e33f843986a48a1",
+    "bundledLog": "/private/tmp/text-generation-probe/both-bundled.log",
+    "bundledSha256": "1631cd07525e9eb5fa34c4da6d1c96e57ed8e824a7eafc8b1ebec1acb8a6519e",
+    "peerLog": "/private/tmp/text-generation-probe/both-ezdxf.log",
+    "peerSha256": "73776dad81578dd0fb9155208d4042c3ae1a736775b4491ad2ae7fa7e40e3275"
+  },
+  "validation": {
+    "text": {
+      "systemTest": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests '[text][generation]' --reporter compact",
+      "systemLog": "/private/tmp/text-generation-probe/both-system-final.log",
+      "systemSha256": "93df5ab8341f37b0b921f4fc27d7e0f03d663adb18cd8a689a2141aeb6e19e47",
+      "bundledTest": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests '[text][generation]' --reporter compact",
+      "bundledLog": "/private/tmp/text-generation-probe/both-bundled-final.log",
+      "bundledSha256": "02f8cf316f4d74a385965d79f2c364cc36874f75774867afbd848605af01c449",
+      "result": "27 assertions passed on each provider: 0,2,4,6 import, clone and changed state, physical output, fresh reopen and clone-based edit undo/redo."
+    },
+    "attribute": {
+      "selector": "an attribute keeps its own width factor and text generation flags",
+      "result": "The focused real-ATTRIB suite compiled against each provider passed 237 assertions on each, including unchanged 6, edits 6 to 0/2/4 and 0 to 6, and generated DXF and DWG output/readback.",
+      "systemLog": "/private/tmp/text-generation-probe/attrib.log",
+      "systemSha256": "daf06a0ab17457e46bdd4aff2cb9c34356407771fd9edacbf06b973ae32eb6a9",
+      "bundledLog": "/private/tmp/text-generation-probe/attrib-bundled.log",
+      "bundledSha256": "dc5bb3b99598d282d1cde23002b2709800554180c725ecfd194a8c78a6ed6af9",
+      "buildScripts": ["/private/tmp/text-generation-probe/build-attrib.py", "/private/tmp/text-generation-probe/build-attrib-bundled.py"]
+    },
+    "peer": {
+      "reader": "ezdxf 1.4.5",
+      "result": "Independently reads emitted system-provider TEXT flags 0,2,4,6.",
+      "log": "/private/tmp/text-generation-probe/both-peer.log",
+      "sha256": "14677281557eccbc83089c7472b953542ce7aeb7a656886912b8caafba66a9c7"
+    },
+    "fixtureFilesAdded": 0
+  },
+  "limitations": [
+    "Existing rendering, mirror and other geometric transformation behavior do not qualify visual semantics of these flags; native application rendering, interactive property UI and platform behavior remain to be tested independently.",
+    "Flags outside the selected exact values 0,2,4,6 remain represented as None, and may lose unknown bits; this slice does not qualify their preservation.",
+    "Generated-codec ATTRIB DWG readback is not independent native producer evidence; binary DXF, other version profiles and independent DWG semantics remain open."
+  ]
+}

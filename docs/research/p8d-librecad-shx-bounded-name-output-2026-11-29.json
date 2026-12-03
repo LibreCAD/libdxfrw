@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "BOUNDED_NAME_AND_RESOURCE_POLICY",
+  "consumerCommit": "34823b67e1c3a33c2c551849f7234266ae67a4e3",
+  "sourceProvenance": "SHX files and DXF/DWG cases are locally authored from scratch; no fixture committed.",
+  "scope": "Validate all SHX record bounds and duplicate indices, use a selected ASCII indexed name despite an unrelated unclassifiable high-byte name, and refuse to decode selected high-byte names by guesswork. Reverse DWG lookup refuses missing, malformed or unclassifiable candidate resources; a STYLE cannot bind conflicting canonical files. Fully classified STYLE paths remain reachable across Save As independently of glyph ambiguity.",
+  "bundled": {
+    "assertions": 363,
+    "cases": 12,
+    "logSha256": "eac89c9bb7400a00bd883fdab9a05d3f587f9c3c624bb8b470c251735e29fa74",
+    "coverage": "Parser, source/index selection, ambiguous and missing resources, first-existing precedence, distinct-directory Save As, conflicting paths, destination preservation and same-filter retries."
+  },
+  "systemDxf": {
+    "codecCommit": "4324047073e3c45754d402ccfdbd24c154316d3a",
+    "assertions": 111,
+    "cases": 3,
+    "logSha256": "7d869a57fcd79c184caecfc600498f3b87c1d940a0c728b486ced11fc7c4b959"
+  },
+  "systemDwgBaseline": {
+    "consumerCommit": "db19ac9c44c998ab3463bb44aeab799cbb713316",
+    "logSha256": "2049ebd0d317e8324c17c4b2edeed0625fc413122bfa4b4ba987e63bf915f41f",
+    "result": "Four unchanged DWG Save As cells fail on a pre-existing rejection of an unnamed shape-file STYLE; PLOTSETTINGS diagnostics are downstream of the first failure. This is not counted as a successful SHX test."
+  },
+  "limits": [
+    "The selected high-byte glyph remains unresolved; no SHX encoding is guessed.",
+    "LibreCAD consumer DXF output is ASCII only; Binary consumer export is unqualified.",
+    "Native SHX glyph rendering, bytecode semantics and editing are not established.",
+    "No format support claim is promoted."
+  ],
+  "systemDwgFollowup": {
+    "codecSource": "unnamed shape-file STYLE writer patch, exact source hashes in linked writer receipt",
+    "consumerCommit": "34823b67e1c3a33c2c551849f7234266ae67a4e3",
+    "assertions": 363,
+    "cases": 12,
+    "logSha256": "008b9e1f4fe63503d9dfc6675636c93d4b8196553003460382f0f42bc3a7dd97",
+    "archiveSha256": "f7ae17c2dc1e9335b4aef8d5d7a81f371d0d848e5bca01cb96d90cbac3865d3c",
+    "result": "The previously failing existing system DWG cases and the new bounded SHX refusal, destination preservation and corrected retry controls pass with the updated static codec archive. This is not native glyph qualification."
+  }
+}

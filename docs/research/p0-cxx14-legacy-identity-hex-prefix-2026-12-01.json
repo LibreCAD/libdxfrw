@@ -1,0 +1,42 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-legacy-identity-hex-prefix-2026-12-01",
+  "baseCommit": "7c1f6415b1ac0b5ea88b4bbe757c2ef55fd1e68a",
+  "codeCommit": "4ebbcfa452ec168df5a8a344e92d38365bd85656",
+  "scope": "Replace only dwg2dxf/dx_legacy_identity_join.h hexadecimal wrapper's std::from_chars dependency with the existing private C++14-capable prefix helper. The wrapper still uses std::string_view and this does not establish full-library C++14 or ABI compatibility.",
+  "sources": {
+    "oldHeaderBlob": "ec24f5336baa0627fc60df010ffa0a3846f5f676",
+    "oldHeaderSha256": "0e54a55e8136d4e1eb6c57dbd129cd16f2d97e61557b83ae4b7318532faa9ebc",
+    "newHeaderBlob": "56ff829a8428943c288f45149139f34ea556495f",
+    "newHeaderSha256": "75e3c8e85d5ab4be0dcfa7f648c18a5c64b03557c876efaa49410ac50d9666df",
+    "helperBlob": "38f9d4ee608b716b22d653e4904f9aaa6233ccdd",
+    "helperSha256": "16462ff825214836e479f9ec56b4d905d23f716b8a651950eb04ca321888adab"
+  },
+  "behavior": [
+    "Use DxfHex::parsePrefix directly, not the full-token parse helper: the previous wrapper returns false but publishes a valid prefix when followed by non-hex text, e.g. 1z updates output to 1 and 0x1 updates output to 0.",
+    "Empty input, no valid digits and overflow return false with output unchanged; leading zeros are allowed without an artificial width limit. The caller continues to precharge the lexical size. The wrapper exposes boolean and output only; the helper can stop scanning earlier after overflow, and no consumed pointer is exposed by this wrapper."
+  ],
+  "validation": {
+    "differentialSource": "#include \"dx_legacy_identity_join.h\"\n#include <charconv>\n#include <cstdint>\n#include <iostream>\n#include <limits>\n#include <random>\n#include <string>\n#include <string_view>\n#include <vector>\nstd::uint64_t count=0;\nbool original(std::string_view v,std::uint64_t& out){if(v.empty())return false;auto p=std::from_chars(v.data(),v.data()+v.size(),out,16);return p.ec==std::errc{}&&p.ptr==v.data()+v.size();}\nvoid check(const std::string& s){for(auto seed:{std::uint64_t{0},std::uint64_t{0x123456789abcdef0ULL},(std::numeric_limits<std::uint64_t>::max)()}){auto a=seed,b=seed;bool x=original(s,a),y=dx_legacy_identity_join::hex(s,b);++count;if(x!=y||a!=b){std::cerr<<\"mismatch size=\"<<s.size()<<\" results=\"<<x<<\",\"<<y<<\" outputs=\"<<a<<\",\"<<b<<\"\\n\";std::exit(1);}}}\nvoid enumerate(std::string& s,const std::string& alphabet,unsigned depth){check(s);if(!depth)return;for(char c:alphabet){s.push_back(c);enumerate(s,alphabet,depth-1);s.pop_back();}}\nint main(){const std::vector<std::string> cases={\"\",\"0\",\"1z\",\"0x1\",\"+1\",\"-1\",\" 1\",\"FFFFFFFFFFFFFFFF\",\"10000000000000000\",\"10000000000000000z\",std::string(4096,'0')+\"1\",std::string(4096,'0')+\"FFFFFFFFFFFFFFFF\",std::string(4096,'0')+\"10000000000000000z\",std::string(\"1\\0a\",3)};for(const auto& s:cases)check(s);std::string s;enumerate(s,\"019aAfFz+ -x\",5);std::mt19937_64 gen(0x2da9f1u);for(unsigned i=0;i<100000;++i){s.clear();const auto n=gen()%160;for(std::uint64_t j=0;j<n;++j)s.push_back(static_cast<char>(gen()%256));check(s);}std::cout<<\"old/new bool and output comparisons=\"<<count<<\" passed\\n\";}\n",
+    "cxx14HelperSource": "#include \"intern/dxf_hex.h\"\n#include <cstdint>\n#include <iostream>\n#include <limits>\n#include <string>\nbool check(const std::string& s,bool complete,std::uint64_t expected){std::uint64_t out=0xdeadbeef;const char* end=s.data()+s.size();const char* p=DxfHex::parsePrefix(s.data(),end,out);return (p==end&&p!=nullptr)==complete&&out==expected;}\nint main(){const auto max=(std::numeric_limits<std::uint64_t>::max)();if(!check(\"\",false,0xdeadbeef)||!check(\"FFFFFFFFFFFFFFFF\",true,max)||!check(\"1z\",false,1)||!check(\"0x1\",false,0)||!check(\"10000000000000000z\",false,0xdeadbeef)||!check(\"+1\",false,0xdeadbeef)||!check(std::string(1000,'0')+\"f\",true,15))return 1;std::cout<<\"C++14 hex prefix behavior passed\\n\";}\n",
+    "commands": [
+      "c++ -std=c++17 -Wall -Wextra -Werror -I src -I dwg2dxf DIFFERENTIAL.cpp -o DIFF && DIFF",
+      "c++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I src -I dwg2dxf DIFFERENTIAL.cpp -o DIFF_SAN && DIFF_SAN",
+      "c++ -std=c++14 -Wall -Wextra -Werror -I src HELPER.cpp -o HELPER && HELPER",
+      "c++ -std=c++14 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I src HELPER.cpp -o HELPER_SAN && HELPER_SAN",
+      "cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_attdef_source_tests libdxfrw_legacy_entities_compound_join_tests libdxfrw_legacy_blockref_relation_tests libdxfrw_table_content_dxf_tests -j 6; ctest --test-dir BUILD -R '^libdxfrw_(legacy_attdef_scope_join|original_attdef_roles|identity_source_namespace|legacy_entities_compound_join|legacy_blockref_relation)$' --output-on-failure"
+    ],
+    "results": {
+      "oldNew": "PASS 1,114,401 comparisons of boolean and output, including 12-character-alphabet exhaustive strings up to length 5, deterministic arbitrary-byte random strings, three initial output seeds and targeted boundaries",
+      "sanitizers": "PASS same 1,114,401 actual wrapper comparisons under ASan+UBSan, and C++14 helper under ASan+UBSan",
+      "cxx14": "PASS isolated DxfHex::parsePrefix behavior under -std=c++14, including partial, overflow, empty and long-zero cases",
+      "focusedCTest": "PASS 5/5 in fresh -Werror candidate build",
+      "inventory": "The existing modified header is already in source-release-files.txt and source-release-files.am; no new permanent source or test file or CTest was added. No standalone-source ledger rebind is needed for this dwg2dxf path; the earlier ATTDEF source hash is historical and remains unchanged."
+    }
+  },
+  "limitations": [
+    "The wrapper still exposes std::string_view; testing the shared helper under C++14 does not establish the wrapper or full library as C++14-compatible.",
+    "No ABI, output support, external CAD consumer or full graph qualification is claimed. The focused tests cover selected generated legacy identity and ATTDEF scenarios."
+  ],
+  "integration": "The tested isolated code commit is recorded above; the identical header blob is integrated in the same Git commit as this receipt and its progress update. Git history identifies the integration commit."
+}

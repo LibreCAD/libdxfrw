@@ -1,0 +1,136 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c06-ac1032-mline-style-preview-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_AC1032_MLINE_STYLE_PREVIEW",
+  "supportClaimEffect": "none",
+  "baseCommit": "a277da21895b353a0b923b5886451539ad9f0b05",
+  "sourceCommit": "bc3b6e08b0f8664ad9bd79fdc350194cac047ffe",
+  "testCommit": "fb1d9d810cb96c27eab43d358bea10541b6290a1",
+  "planChild": "C0.6.remaining-after-mline-style-wire.s01.remaining.remaining.remaining.remaining.remaining.remaining.remaining.remaining.ac1032-preview",
+  "scope": "Selected AC1032 non-consuming opt-in MLINESTYLE preview with exactly two non-null role-5 linetype handles to one same-read LTYPE; no general R2018, graph or output claim.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": {
+      "2.13": "H role and handle representation",
+      "20.4.50": "MLINE style is a hard-pointer H",
+      "20.4.73": "MLINESTYLE elements use H linetype references starting R2018",
+      "8": "R2018 file format organization; the repository reader32 remains a pass-through stub."
+    }
+  },
+  "baseline": "At a277da218, an exact-head observer on a separate ODA tilted source saw typed MLINE, ordinary MLINESTYLE, raw style and frame publication in both extrusion modes, but unavailable preview because AC1032 was outside the gate.",
+  "implementation": {
+    "identity": "Capture bounded exact frame bytes at CRC-validated LTYPE table admission. Each preview/cache hit checks the same decoded OBJECTS allocation and size, published HANDLE-map identity and same-read LTYPE table record, then revalidates CRC, exact frame, type, self-handle and name. Both style H tokens must have hard-pointer role, full-width nonzero equal targets.",
+    "bounds": "Up to 512 captured frames and 2 MiB sum of frame byte lengths; container/transient allocations extra. Separate 1024 target-check limit applies to cache hits. Facet-implementing adapters can incur capture while opted out; wants queried only per MLINE. Canonical null unavailable, not declared invalid. Existing preview limits apply.",
+    "failure": "Capture and final backing-identity failures are caught; optional evidence remains unavailable without deliberately failing table read. Header and table phases reset state. No public interface vtable/layout or output gate changed."
+  },
+  "producer": {
+    "recipe": "tests/run_dwg_tilted_mline_control.py author() derives the tilted profile from a tracked GPL DXF fixture and generates ODA drawings in temporary storage. Drawing bytes vary with metadata; tests check semantic/physical profile and do not redistribute producer DWGs.",
+    "seedSha256": "c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f",
+    "authoredDxfSha256": "70df3e164b518165eec1f65a191093d945f1d02270fb0503bae599160b6e0130",
+    "converter": "ODA File Converter 27.1.0.0 macOS arm64",
+    "converterSha256": "21a8f029e7d41af64088f65492404d97ffec0d2f7886703b3b725f5ac4a55783",
+    "command": "ODAFileConverter INPUT_DIR OUTPUT_DIR ACAD2018 DWG 0 1 *.dxf",
+    "observedDwg": "/private/tmp/mline-ac1032-feasibility-20261201/tilted.dwg",
+    "observedDwgSha256": "7b774ae51dd351639d4482842ac10d574428a8981dd4dfeb824082ea24270cde",
+    "independentDecoder": "GNU LibreDWG 0.14 dwgread SHA256 536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "profile": "MLINE 0x42 references style 0x41 role 5; style owner 0x44 role 4; both element handles role 5 target CONTINUOUS LTYPE 0x20. LibreDWG independently identifies target and ordinary control membership, graph and three tilted vertices.",
+    "physical": "Python bit/CRC walk checks MLINE, style and LTYPE frames, roles, targets and owner; resealed role/target and CRC-negative cases alter decoded buffers. CTest decompression uses libdxfrw. Separately pinned dwg-verifier 5a7dc5c6790cd8fece1494c710585019a253dbba decompressed the retained source with no container findings; independent OBJECTS SHA256 4789466204c9c2695ebcac305b34c252d154adf14a64a5d42fa9e92a31ff5ffb. This separate observation is not the CTest decompressor."
+  },
+  "validation": {
+    "platform": "AppleClang 21 macOS arm64, Ninja",
+    "normal": "PASS 3/3: wire 1.55 s, preview 9.07 s, CLI 4.39 s. Generated AC1032 shared LTYPE, null, wrong-kind, missing, distinct targets, both extrusion modes and same-reader/exception retry.",
+    "producer": "PASS 1/1 optional ODA test 11.46 s at test commit; AC1018/21/24/27/32 and AC1024 five/255/named-color controls. Public preview=null after CRC-resealed same-name target mutation in decoded buffer, followed by typed MLINE and ordinary style/raw/frame callbacks, with corrected same-reader retry in both extrusion modes. Test-seeded 1023 then 1024 checks use public outcomes on separate reads, with a same-read private re-probe and unseeded same-reader retry. Positive preview immediately precedes MLINE.",
+    "sanitizer": "PASS 3/3 on source commit: wire 5.66 s, preview 35.33 s, CLI 14.01 s, address and undefined behavior sanitizers; optional ODA producer PASS 1/1 10.47 s on test follow-up commit (source-commit run 25.65 s).",
+    "cli": "Two ODA AC1032 sources, with and without --require-dwg-mline-style and --allow-partial-dwg-read: seeded destinations unchanged. -v2010 refuses at existing ModelDocViewStyle exact-version preflight; -v2018 refuses at existing partial-read disposition preflight. No successful producer output claimed.",
+    "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
+    "timeouts": "CTest timeouts: wire 30 s, preview 60 s, CLI 60 s, optional producer 300 s. The 35.33 s sanitizer preview used about 59% of its timeout; slower CI may need monitoring."
+  },
+  "reproduction": {
+    "configure": "cmake -S . -B BUILD -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON",
+    "build": "cmake --build BUILD --target libdxfrw_dwg_local_roundtrip libdxfrw_mline_preview_cache_allocation_tests dwg2dxf -j 4",
+    "selector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_mline_style_preview|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_mline_style_handle_wire)$' --output-on-failure",
+    "oda": "Add -DLIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL=ON -DLIBDXFRW_TILTED_MLINE_ODA=/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter -DLIBDXFRW_TILTED_MLINE_DWGREAD=/opt/homebrew/bin/dwgread; build libdxfrw_dwg_tilted_mline_callback_tests and libdxfrw_dwg_tilted_mline_objects_probe; ctest --test-dir BUILD -R ^libdxfrw_dwg_tilted_mline_oda$ --output-on-failure -V. ODA requires macOS GUI services.",
+    "sanitizer": "Separate Debug build: CMAKE_CXX_FLAGS_DEBUG=\"-O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer\" and CMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\"."
+  },
+  "sourceHashes": {
+    "src/drw_interface.h": "53c301a7f22ad6d94bc334ab4977628aea616f47e9fdf0048547a2ef9e828e15",
+    "src/intern/dwgreader.cpp": "2f4a7e31d22bc4c869cac97ef74141191e5378fcb764fa64757981787e51aea9",
+    "src/intern/dwgreader.h": "7830bf8e2c458c704f08e5df1a8e3c388e0cc3a99991c4f49d46b40f014cd2dd",
+    "tests/CMakeLists.txt": "5fbbd474e2cb44ec75818432d4ce9f8e6c903b94a4ff4575428cfd4699bde1e9",
+    "tests/dwg_local_roundtrip_tests.cpp": "b5926d308d9508522b9ad26e21883d82dc3aaef6afc3514a20db6087f865ae51",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "167b55e57f8a8a7c719f68661da2470b023ac9e692f4675012ad650d3a3a4ce3",
+    "tests/run_dwg_tilted_mline_control.py": "c823309e467d35410eef419789e30ca267cacc101a0637de674ea8be24ee56f8",
+    "tests/run_mline_style_preview_cli.cmake": "5278b0992920c39869cb383d26334aa744396852292210ba117b38c396dfee83"
+  },
+  "limits": [
+    "No full AC1032/R2018, arbitrary style, graph, native CAD edit/render, cross-platform or output qualification.",
+    "Canonical null meaning remains unestablished.",
+    "Allocation or throwing-stream failure at the exact optional capture point was not injected; catch-all fallback reviewed but not tested at that boundary.",
+    "Mutations above change decoded OBJECTS buffers, not whole compressed producer DWG pages.",
+    "Existing unclassified HEADER suffix and strict/partial output gates remain unchanged.",
+    "Merged integration must revalidate affected LINE/CLAYER/MLINE controls and refresh qualified implementation digests; prior receipts remain historical."
+  ],
+  "integration": {
+    "baseCommit": "9dc029ff3",
+    "normal": "PASS 12/12 combined LINE, CLAYER, MLINE and MINSERT controls on integrated source in 31.10 seconds.",
+    "sanitizer": "PASS 10/10 combined LINE, CLAYER and MLINE controls in 39.84 seconds.",
+    "producer": "PASS 1/1 regenerated ODA producer/callback controls normally in 6.63 seconds and under ASan/UBSan in 10.97 seconds; includes the selected AC1032 callback order and seeded target-check boundary.",
+    "readback": "Fresh generated one- and 17-LINE ASCII/Binary source/owner/geometry checks pass LibreDWG and ezdxf with zero audit errors/fixes.",
+    "inventory": "Default CTest inventory PASS 1434; release inventory PASS 1580.",
+    "sourceHashesNote": "The isolated source hashes match the integrated implementation; Git history identifies the integration commit."
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "fb551ee4a",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json",
+      "result": "After integrating the MINSERT diagnostics, 11 combined normal MLINE, LINE, CLAYER and MINSERT controls passed; the optional multi-version ODA MLINE producer passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical. Sanitizer evidence for the MINSERT-focused controls is recorded separately."
+    },
+    {
+      "baseCommit": "b475da01a",
+      "evidence": "docs/research/p0-c12-ac1024-linear-dimension-block-role-2026-12-01.json",
+      "result": "After the partial dimension-role diagnostic, 13 combined normal MLINE, LINE, CLAYER, MINSERT, HEADER and diagnostic controls passed; optional ODA multi-version MLINE and selected dimension producer controls passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical; corrected dimension conversion remains open."
+    },
+    {
+      "baseCommit": "96c6c26ae",
+      "evidence": "docs/research/p0-c06-ac1024-text-style-target-diagnostic-2026-12-01.json",
+      "result": "After the selected TEXT diagnostic, 13 combined normal reader, CLI and diagnostic controls passed, the optional ODA multi-version MLINE and local TEXT selectors passed, and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback had no audit errors or fixes. Original source hashes remain historical. The selected dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

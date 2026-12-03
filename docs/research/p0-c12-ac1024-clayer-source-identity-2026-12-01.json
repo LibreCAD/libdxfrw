@@ -1,0 +1,195 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c12-ac1024-clayer-source-identity-2026-12-01",
+  "date": "2026-12-01",
+  "status": "SELECTED_SOURCE_ONLY_HEADER_LAYER_WITNESS",
+  "sourceCommit": "d5a943b44a638cad5a639ed5df4d9c14f05155d2",
+  "baseCommit": "12f7de12f64c66c9a4b029c5e25ddeb0e80dd665",
+  "supportClaimEffect": "none",
+  "scope": "One ODA 27.1 AC1024 LINE source, selected HEADER CLAYER, reader-issued same-read LINE/LAYER/control identity. The test-only composition also uses the existing physical layer/control membership validation. No HEADER suffix disposition or export admission.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "5.9",
+      "9",
+      "2.13"
+    ],
+    "finding": "Section 9 identifies CLAYER as a hard pointer, orders it first in the HEADER handle stream, and describes byte-boundary data padding before the CRC and ending sentinel. Section 5.9 separates handle and string streams. The specification does not classify the bytes following the ending sentinel."
+  },
+  "source": {
+    "producer": "ODA File Converter 27.1 macOS arm64; locally authored LINE source, external fixture",
+    "path": "/private/tmp/libdxfrw-block-fresh/output/continuous.dwg",
+    "sha256": "9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7",
+    "logicalHeaderBytes": 1582,
+    "clayerByteRange": [
+      739,
+      741
+    ],
+    "physicalH": "51 27: hard pointer code 5, size 1, target 0x27",
+    "storedAndCalculatedCRC16": "0x3a94",
+    "crcByteRange": [
+      825,
+      827
+    ],
+    "crcInputByteRange": [
+      16,
+      825
+    ],
+    "endSentinel": [
+      827,
+      843
+    ],
+    "unclassifiedSuffix": [
+      843,
+      1582
+    ],
+    "suffixBytes": 739,
+    "independentObservation": "Pinned dwg-verifier independently decompresses and validates the source container; GNU LibreDWG 0.14 -v5 traces CLAYER at 739.0 and decodes layer target 0x27, layer name 0 and LAYER_CONTROL owner 0x1. Independent bit/CRC walk verifies selected offsets and 16-bit CRC. Logical HEADER extraction and observations do not qualify whole-source output."
+  },
+  "implementation": "A reader-private optional witness is captured only after same-backing HEADER/handle buffer identity, valid CRC and envelope, the selected version/maintenance/size/bit-offset profile, and independent re-read of the exact H matching the parser result. The reader attaches it only to the same-reader finalized LINE/LAYER/control ticket when the LINE layer equals HEADER target. The test composes this with the existing actual dx_iface layer/control physical source validator; it is not an output capability and does not alter strict or partial gates.",
+  "controls": {
+    "sourceSha256": "9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7",
+    "roleSha256": "d465f0a4e593e56a3a2791bdd10a7086f0595ec782103acb25ad9bfa35d0e2a8",
+    "targetSha256": "ec00782e5aded7cbac4102a118d8f84eff8f47eaddb46cf860eb6021dcbcba40",
+    "crcSha256": "1db119bf6ac72c33216989cb15e86a9d971674dae2b881bb75a1afc52778aeab",
+    "role": "51 27 -> 41 27, inner HEADER CRC and outer checksums resealed; reader reports HeaderCurrentLayerReference and no HEADER witness.",
+    "target": "51 27 -> 51 25, inner HEADER CRC and outer checksums resealed; reader reports HeaderCurrentLayerReference and no HEADER witness.",
+    "crc": "Stored HEADER CRC low byte flips, with only outer page checksums resealed; alternative excluded-size-word envelope admission reports HeaderSectionBounds and no witness. This is not a HeaderSectionCrc diagnostic for this profile.",
+    "retry": "After every negative, corrected original succeeds on same dwgRW reader and on same dx_iface adapter. Retained prior reader token remains immutable and distinct from retry token.",
+    "destination": "Original and all three mutants fail strict and explicit-partial CLI conversion with sentinel output bytes preserved; refusal cannot be attributed solely to CLAYER because the suffix and other gates remain."
+  },
+  "mutantGenerator": {
+    "verifierRepository": "https://github.com/realDragonium/dwg-verifier",
+    "verifierCommit": "5a7dc5c6790cd8fece1494c710585019a253dbba",
+    "helper": "tools/research/mutate_ac1024_header_suffix_traced.py",
+    "helperSha256": "be0efa92d4a14be19c951607cdec2d340d89bcb23ce5b1619f47063c8df69f1a",
+    "probe": "tools/mutate_r2004_header_suffix_probe.py",
+    "probeSha256": "c9a995134c2eeb3cb6e674d97aa7a479e070bc0328dd3d9616720f8415e40fe6",
+    "method": "Script validates pinned source and dependency hashes, independently decodes exact logical bounds, checks unique compressed literal origins, applies selected changes and inner CRC where appropriate, independently decompresses the entire changed page and compares bytes, reseals outer page checksums, and reruns pinned structural checker. No drawing redistributed.",
+    "sourceSha256": "b1dd76bed8e6732936a313f308d120a3cbf93e55e5a95bda545ccfb0552dcfe0",
+    "source": "import importlib.util\nfrom pathlib import Path\nimport struct\nimport sys\n\nif len(sys.argv) != 5:\n    raise SystemExit('usage: script REPO VERIFIER SOURCE OUTPUT_DIR')\nrepo, verifier, source, out = map(Path, sys.argv[1:])\nspec = importlib.util.spec_from_file_location('header_mutator', repo / 'tools/research/mutate_ac1024_header_suffix_traced.py')\nm = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(m)\nr, structural = m.load_verifier(verifier)\nprobe = m.load_header_probe()\noriginal = source.read_bytes()\nassert m.sha(original) == '9d1ee36593e6b82a29dc78be8f487b7e0d9ac25665bc0a67bf9da19d01e8b8c7'\nassert original[:6] == b'AC1024'\ncheck = structural.check_bytes(original)\nassert not check.findings and not check.unsupported\nlayout = structural.read_layout(original)\nsections = [s for s in layout.sections if s.name == 'AcDb:Header']\nassert len(sections) == 1 and len(sections[0].pages) == 1\nsection = sections[0]\nref = section.pages[0]\nassert section.compressed == 2 and ref.start_offset == 0 and section.max_page_size <= m.MAX_WINDOW\npages = [p for p in layout.pages if p.number == ref.number]\nassert len(pages) == 1\npage = pages[0]\nat = page.address + 32\npayload = original[at:at + ref.data_size]\ndecoded, origins = m.traced_decoder(r)(payload, section.max_page_size)\nsize = m.logical_header_size(original, layout, structural, r)\nassert size == 1582 and decoded[739:741] == bytes.fromhex('5127')\nassert decoded[827:843] == probe.END\nassert probe.crc16(decoded[16:825]) == int.from_bytes(decoded[825:827], 'little') == 0x3a94\nout.mkdir(parents=True, exist_ok=True)\nfor variant, replacement in [('role', bytes.fromhex('4127')), ('target', bytes.fromhex('5125')), ('crc', None)]:\n    changed = bytearray(decoded)\n    if replacement is None:\n        changed[825] ^= 1\n    else:\n        changed[739:741] = replacement\n        struct.pack_into('<H', changed, 825, probe.crc16(changed[16:825]))\n    patch = bytearray(payload)\n    for i, (before, after) in enumerate(zip(decoded, changed)):\n        if before != after:\n            assert origins.count(origins[i]) == 1\n            patch[origins[i]] = after\n    assert r.decompress(patch, section.max_page_size) == changed\n    drawing = bytearray(original)\n    drawing[at:at + len(patch)] = patch\n    header = bytearray(r.unmask_data_page_header(original[page.address:at], page.address))\n    page_crc = r.page_checksum(patch)\n    struct.pack_into('<II', header, 24, 0, page_crc)\n    struct.pack_into('<I', header, 24, r.page_checksum(header, page_crc))\n    mask = 0x4164536b ^ page.address\n    for i in range(0, 32, 4):\n        struct.pack_into('<I', drawing, page.address + i, struct.unpack_from('<I', header, i)[0] ^ mask)\n    check = structural.check_bytes(drawing)\n    assert not check.findings and not check.unsupported\n    path = out / ('clayer-' + variant + '.dwg')\n    with path.open('xb') as stream:\n        stream.write(drawing)\n    print(variant, m.sha(drawing), path)\n",
+    "command": "python3 /private/tmp/clayer-producer-mutants-repro-20261201.py /private/tmp/libdxfrw-clayer-header-20261201 /private/tmp/dwg-verifier-pinned-5a7dc5c6 /private/tmp/libdxfrw-block-fresh/output/continuous.dwg /private/tmp/libdxfrw-clayer-repro-20261201",
+    "reproduction": "Write source verbatim to the command script path. Use a fresh output directory and the exact pinned external source and verifier checkout; the script refuses to overwrite output files. Three produced hashes match controls above."
+  },
+  "validation": {
+    "platform": "AppleClang 21 macOS arm64, Ninja",
+    "normal": "10/10 focused CTests pass on sourceCommit, 9.89 seconds, Release -O0 -DNDEBUG",
+    "sanitizer": "10/10 pass, 32.43 seconds, Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer, same linker sanitizers",
+    "testSelector": "ctest --test-dir BUILD -R '^(libdxfrw_dwg_ac1024_layer_source_binding|libdxfrw_dwg_ac1024_line_layer_reader_identity|libdxfrw_dwg_ac1024_block_source_mutants|libdxfrw_dwg_ac1024_observation_shapes|dwg2dxf_ac1024_line_layer_debug_projection|libdxfrw_dwg_mline_style_preview|libdxfrw_dwg_mline_style_handle_wire|dwg2dxf_mline_style_preview_cli|libdxfrw_dwg_ac1024_clayer_source_binding|dwg2dxf_ac1024_clayer_destination)$' --output-on-failure",
+    "cmakeInputs": {
+      "LIBDXFRW_ENABLE_EXTERNAL_AC1024_LINE_LAYER_CONTROL": "ON",
+      "LIBDXFRW_AC1024_LINE_LAYER_SOURCE": "/private/tmp/libdxfrw-block-fresh/output/continuous.dwg",
+      "LIBDXFRW_AC1024_LINE_LAYER_ROLE_MUTANT": "/private/tmp/libdxfrw-block-fresh/mutants/line-layer-role.dwg",
+      "LIBDXFRW_AC1024_LINE_LAYER_TARGET_MUTANT": "/private/tmp/libdxfrw-block-fresh/mutants/line-layer-target.dwg",
+      "LIBDXFRW_AC1024_BLOCK_MUTANT_DIR": "/private/tmp/libdxfrw-block-fresh/mutants",
+      "LIBDXFRW_AC1024_OBSERVATION_SHAPES_DIR": "/private/tmp/libdxfrw-block-shapes/output",
+      "LIBDXFRW_AC1024_CLAYER_MUTANT_DIR": "/private/tmp/libdxfrw-clayer-mutants-20261201"
+    },
+    "buildTargets": [
+      "libdxfrw_dwg_ac1024_layer_binding_tests",
+      "libdxfrw_dwg_local_roundtrip",
+      "libdxfrw_mline_preview_cache_allocation_tests",
+      "dwg2dxf"
+    ],
+    "independentGeneratedReadback": "LibreDWG source graph and ezdxf 1.4.5 reopened ASCII and binary 1-LINE and 17-LINE generated outputs; owner/modelspace and LINE counts correct, zero audit errors/fixes. Reuse verifierSource in docs/research/p0-c3-ac1024-generated-line-staged-output-2026-12-01.json.",
+    "inventory": "Default CTest inventory 1434 unchanged, release inventory 1580 unchanged."
+  },
+  "sourceHashes": {
+    "src/intern/dwg_verified_line_layer_source.h": "1d00a51e4636aedf4ce374350bea302a76264e9f0d568d8ffacd1514deef86a9",
+    "src/intern/dwgreader.cpp": "5a86ae650ebf517cf2a81c6030b37acf879f71f43ac94c99d836238eab128879",
+    "src/intern/dwgreader.h": "f2193e6495e44a5e613e2a335fa81cf32bcad55b2e0f8cf0b89edf24ff18c3ff",
+    "tests/CMakeLists.txt": "7bf827c6d07a830e1ff4261d023eac2bd538c5c4601f3e5c6dac994908da864f",
+    "tests/dwg_ac1024_layer_binding_tests.cpp": "c51f94ca937abe74ca246c1787bccbe4073c69127f77bf7e14e38a7c2ba4d520",
+    "tests/run_dwg_ac1024_line_layer_debug.cmake": "2bec13fe25eb41dbfeca7307396171325d9fb1ffc076455be5b29d5ae420e6cd",
+    "tools/research/mutate_ac1024_header_suffix_traced.py": "be0efa92d4a14be19c951607cdec2d340d89bcb23ce5b1619f47063c8df69f1a",
+    "tools/mutate_r2004_header_suffix_probe.py": "c9a995134c2eeb3cb6e674d97aa7a479e070bc0328dd3d9616720f8415e40fe6"
+  },
+  "integrationRequirements": [
+    "Re-review/rebind completed C1.2.remaining-after-ucs-control.s04 and C3.1.remaining-after-mechanical-header.s03.source to changed private header blob eb8cc944d9eafa5d2159c08313f64dca051a53c8; preserve prior receipt as historical.",
+    "Re-review/rebind the completed generated staged-output child and its source digest after integration; rerun staged mutations, readback and combined LINE/MLINE controls. Update qualification digest without expanding support claims."
+  ],
+  "limits": [
+    "This selected 0x27 HEADER witness is source evidence only; sink-proposed control handles are independently verified by the existing consumer physical body and membership checks.",
+    "The post-sentinel 739-byte span remains unclassified. No native CAD, complete HEADER semantics, strict output or other producer/version is qualified.",
+    "Producer inputs and mutation files remain external; the optional tests do not run in default offline CI."
+  ],
+  "integration": {
+    "mergedSourceCommit": "d5155a953a5c77ca404b39095a9cd1dbe7f433d0",
+    "normal": "PASS 12/12 combined LINE, MLINE, MINSERT and CLAYER controls on integrated candidate in 17.66 seconds.",
+    "sanitizer": "PASS 10/10 selected LINE/MLINE/CLAYER tests in 32.43 seconds on isolated candidate with all eight compared source/test blobs identical.",
+    "independentReadback": "Fresh integrated generated one- and 17-LINE ASCII/Binary outputs passed LibreDWG and ezdxf source, owner and geometry checks with zero audit errors/fixes."
+  },
+  "integrationRevalidations": [
+    {
+      "baseCommit": "49e16a666",
+      "evidence": "docs/research/p0-c06-rc255-dwg-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 focused normal and 10 sanitized controls, plus independent generated ASCII/Binary readback, passed after RC-range preview integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "f4f21f391",
+      "evidence": "docs/research/p0-c06-wide-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional ODA producer and independent generated ASCII/Binary readback pass after larger-frame preview integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "c12f27d1f",
+      "evidence": "docs/research/p0-c06-ac1027-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional AC1027/AC1024 producer checks and independent generated ASCII/Binary readback pass after AC1027 integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "9dc029ff3",
+      "evidence": "docs/research/p0-c06-ac1032-mline-style-preview-2026-12-01.json",
+      "result": "Combined 12 normal and 10 sanitized controls, optional multi-version ODA producer normally and under sanitizers, and independent generated ASCII/Binary readback pass after selected AC1032 preview integration. Original source hashes remain historical."
+    },
+    {
+      "baseCommit": "fb551ee4a",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-block-diagnostics-2026-12-01.json",
+      "result": "After integrating the MINSERT diagnostics, 11 combined normal MLINE, LINE, CLAYER and MINSERT controls passed; the optional multi-version ODA MLINE producer passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical. Sanitizer evidence for the MINSERT-focused controls is recorded separately."
+    },
+    {
+      "baseCommit": "b475da01a",
+      "evidence": "docs/research/p0-c12-ac1024-linear-dimension-block-role-2026-12-01.json",
+      "result": "After the partial dimension-role diagnostic, 13 combined normal MLINE, LINE, CLAYER, MINSERT, HEADER and diagnostic controls passed; optional ODA multi-version MLINE and selected dimension producer controls passed. Independent LibreDWG source and ezdxf ASCII/Binary staged readback passed for one and 17 LINEs with no audit errors or fixes. Original source hashes remain historical; corrected dimension conversion remains open."
+    },
+    {
+      "baseCommit": "96c6c26ae",
+      "evidence": "docs/research/p0-c06-ac1024-text-style-target-diagnostic-2026-12-01.json",
+      "result": "After the selected TEXT diagnostic, 13 combined normal reader, CLI and diagnostic controls passed, the optional ODA multi-version MLINE and local TEXT selectors passed, and independent LibreDWG plus ezdxf staged one- and 17-LINE ASCII/Binary readback had no audit errors or fixes. Original source hashes remain historical. The selected dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9163bbe70",
+      "evidence": "docs/research/p0-c03-ac1024-minsert-two-byte-role-2026-12-01.json",
+      "result": "After the two-byte MINSERT diagnostic, 13 combined normal reader and CLI controls passed; the corrected final producer and diagnostic tests, optional ODA multi-version MLINE and wide MINSERT selectors, and independent staged LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "88c9258ea",
+      "evidence": "docs/research/p0-c04-ac1024-line-eed-appid-target-diagnostic-2026-12-01.json",
+      "result": "After the selected LINE EED APPID diagnostic, 13 combined normal reader, CLI and diagnostic controls, ODA LINE EED and multi-version MLINE selectors, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "40f6301c2",
+      "evidence": "docs/research/p0-c04-r12-line-linetype-scale-visibility-refusal-2026-12-01.json",
+      "result": "After the R12 LINE loss refusal, 13 combined normal reader, CLI and diagnostic controls, optional multi-version ODA MLINE and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "faa3196d7",
+      "evidence": "docs/research/p0-c04-r12-ray-xline-refusal-2026-12-01.json",
+      "result": "After R12 RAY/XLINE refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "270310292",
+      "evidence": "docs/research/p0-c04-pre2004-circle-truecolor-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 CIRCLE truecolor refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; the dimension corrected-conversion gate remains open."
+    },
+    {
+      "baseCommit": "bcca4e4be",
+      "evidence": "docs/research/p0-c04-pre2004-point-explicit-alpha-refusal-2026-12-01.json",
+      "result": "After selected pre-2004 POINT explicit-alpha refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    },
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

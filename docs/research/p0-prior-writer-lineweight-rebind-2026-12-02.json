@@ -1,0 +1,90 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_LINEWEIGHT_SNAPSHOT_PENDING_COMMIT_BINDING",
+  "baseCommit": "dc37f2e3d",
+  "sourceSha256": "d12b33e2294a91c40c2c3d967b4acf9ec7f73453cdbcccbc3c67b87648286ceb",
+  "testSha256": "3564f8f5d91fcdd9cd0dcf152745113f1b4e2c865f13d60e96f52bdc9504eb58",
+  "productionManifest": {
+    "fileCount": 270,
+    "sha256": "51daf386e022dbf85b600fcebf5f6272bf1875975c65ed440fc60c4c65288b23",
+    "path": "/private/tmp/lineweight-270-manifest.txt",
+    "method": "regular src,dwg2dxf,cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "sourceTestManifest": {
+    "fileCount": 791,
+    "sha256": "cc5860956912f58e2824fabb11a9bd60644511a73faf6842f309748f15e8a8cb",
+    "path": "/private/tmp/lineweight-791-manifest.txt",
+    "method": "tracked src,dwg2dxf,tests,cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "toolSha256": {
+    "tools/research/legacy_primitive_lineweight_refusal_probe.cpp": "1a6c2e7a90497e250244179d170700134df4aaa27ca09933d7389196e5fb209c",
+    "tools/research/verify_legacy_primitive_lineweight_refusal.py": "a8d56e5beb6b3f148e6567640f0b7a2d3c695eb82c841a81f4d1a0f19afacf74",
+    "tools/research/legacy_primitive_lineweight_policy_differential.cpp": "20810248e1ef12736383170798f4bf5c08fbbee5deb7a49f1e287981fe82f0f5",
+    "tools/research/legacy_primitive_lineweight_subtype_differential.cpp": "d29b376ccccae51c3011fde4f13a648d1090e6974bdfb4525c338cc3779f755f",
+    "tools/research/verify_r14_lwpolyline_lineweight_rebind.py": "146dee5bc7105870abb080bc990528d54fc4f41357e5c9baa81157c20abd86e7",
+    "tools/research/inventory_p5d_ac1024_inline_tablecontent_lineweight_rebind.py": "b763434241a9e86c538936e30a114e260ba0e19844a04909f9b06ea268d79fd5",
+    "tools/research/inventory_p8d6_helix_lineweight_rebind.py": "33f0f395669a0efd3f4fac6ff43bd95c21a866e4aa64d58d3824e31cb7bdc1f0",
+    "tools/research/pre2004_line_color_name_refusal_probe.cpp": "3ace21ba6209f907366d121c09e9dcb3036149d5bff2ca1679abf7b9d3383bb1",
+    "tools/research/verify_pre2004_line_color_name_refusal.py": "dc44c04be642cf5202c239babd1ddf0317f8ac16b9acaaec80373c9d664d498a",
+    "tools/research/pre2004_primitive_color_name_refusal_probe.cpp": "99eeaa8a1434df206baf3dabd602f95240e03decccaa364b5c733c9ada2e279d",
+    "tools/research/verify_pre2004_primitive_color_name_refusal.py": "4576dd55c8af4ef27971952888c8807b7ca89b43d55445f673340be130899622",
+    "tools/research/pre2004_primitive_alpha_refusal_probe.cpp": "4e2a3f899d2cdc6647140b2218e7d9952e03c470b00a2c37faefbbe371a69805",
+    "tools/research/verify_pre2004_primitive_alpha_refusal.py": "939734d294e3f6c447fdd4166c88469b60490809792a208791b84d083e22f22d",
+    "tools/research/verify_r12_text_ltype_scale_controls.py": "add7c3c0529e5c3d318ec5bb18d1e058710ccff27e009b40722c95edad3b361b",
+    "tools/research/pre2004_line_color_name_subtype_probe.cpp": "4d5e3c22cfe963f88dc9c62cb5d2a70f055e056db4a6e5632d3b42d6f0f06255",
+    "tools/research/pre2004_primitive_color_name_subtype_probe.cpp": "b7202a3e26f90ab0d6d377b379277f3c353279fb6283da13f78b952c7d35d8dd",
+    "tools/research/pre2004_primitive_alpha_subtype_differential.cpp": "538c06106769ca586b4d2d55a337df8e209641f9794601340376a40f52472bab",
+    "tools/research/r12_text_ltype_scale_subtype_probe.cpp": "65c41a5dd0f2525702e429dc58df7bf69d54b1e05313943beacdcc291813c302"
+  },
+  "bindingRequirement": "Compare final clean commit archive byte-for-byte with both manifest path/hash lists and each relevant research-tool hash; current-source closure remains pending integration.",
+  "slices": [
+    "C0.4.pre2004-line-color-name-refusal",
+    "C0.4.remaining-color-name-profiles.pre2004-point-circle-arc",
+    "C0.4.s05.r12-text-linetype-scale",
+    "C0.4.s05.remaining.pre2004-line-circle-arc-alpha",
+    "C0.4.r14-lwpolyline-lineweight-refusal"
+  ],
+  "priorReceipts": [
+    "docs/research/p0-prior-primitives-text-alpha-rebind-2026-12-02.json",
+    "docs/research/p0-c04-r14-lwpolyline-lineweight-refusal-2026-12-02.json"
+  ],
+  "controls": [
+    "The previous LINE and primitive color-name, alpha, and TEXT retained controls and independent peers pass for 96/256/1632/72 generated outputs.",
+    "Prior R14 LWPOLYLINE retained selector passes; 36 independent peer outputs verify physical HEADER/group 370 and geometry.",
+    "The prior test also expected a separate R14 CIRCLE with explicit width09 to succeed; new selected behavior intentionally refuses that lossy CIRCLE, so its separate cross-control now uses ByLayer. Earlier explicit-width CIRCLE success is historical; no LWPOLYLINE width coverage was removed.",
+    "Prior LINE name, primitive color name, alpha and TEXT subtype differentials compare 84/84/84/204 prior/candidate status/diagnostic rows and every output byte; all match."
+  ],
+  "evidenceSha256": {
+    "/private/tmp/lineweight-prior-line.log": "f1e7d583cebfe6efea29db10c52d8a0b5621637096205b93a327761ee46925d0",
+    "/private/tmp/lineweight-prior-line-peer.json": "4af3a6f826d0772f6322eb6163cbb4902fd0b53adc12a82e2278c222271fca9b",
+    "/private/tmp/lineweight-prior-color.log": "5d01fbd3ea73489863f4daee49c541735d2ea6273466a43775cac78af0882d11",
+    "/private/tmp/lineweight-prior-color-peer.json": "7f05f2c10362899c2465c1afcfec3cb8c5fd1341cccbe3672ac9ae2d4e55c8ab",
+    "/private/tmp/lineweight-prior-alpha.log": "e9f2f1f6dcbab2b14b7ad026e3c581234a02b12b4b5158cb3ef0deeb2d62141c",
+    "/private/tmp/lineweight-prior-alpha-peer.json": "06ce971abcf485584f1fec5b2d28f09e643c5bce58a8ea79e4f98066437f2af9",
+    "/private/tmp/lineweight-prior-text.log": "4fafd4e1ed689a90b20bdd04ea7782b2bf97e6d4e457adce3f3042e6f2757aa8",
+    "/private/tmp/lineweight-prior-text-peer.json": "b1fd22755207f8d6f9a3f0138877f03a2d8cf27cd64cd0983fe84fe119fbbdf1",
+    "/private/tmp/lineweight-lwpolyline.log": "3a57f7231153833c6685483aa330d2f132ba30b5290a4f06d40826b7acc0c28f",
+    "/private/tmp/lineweight-lwpolyline-peer.json": "3e808d94ef9302707fd5a5e42e434b2e50d25ca6377f90b55ff001a2c43530bd",
+    "/private/tmp/lineweight-routine-final.log": "8294a6c0d478c00bcfc76af00ec119c17bf66949f2e8cd000ecc753f4540ec24",
+    "/private/tmp/lineweight-prior-line-before.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-line-after.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-primitive-before.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-primitive-after.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-alpha-before.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-alpha-after.log": "0d381eff2b581b1fccc2b2c1ff5ca785a3033c2eb3fe8a2dc3abd4ae8dc15552",
+    "/private/tmp/lineweight-prior-text-before.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/lineweight-prior-text-after.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94"
+  },
+  "commands": [
+    "Run previous named direct/adapter probes with candidate BUILD and their named independent peer verifiers.",
+    "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r12-text-scale TEXT_DIR; run tools/research/verify_r12_text_ltype_scale_controls.py TEXT_DIR.",
+    "BUILD/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-r14-polyline-weight POLYLINE_DIR; run tools/research/verify_r14_lwpolyline_lineweight_rebind.py POLYLINE_DIR.",
+    "Compile each of the four named prior subtype probes against pre-change and candidate static libraries; run in fresh separate directories and compare all rows and bytes."
+  ],
+  "limits": [
+    "Generated selected profiles; retain prior producer/native and subtype limits.",
+    "No claim that the historical CIRCLE explicit-width success remains supported.",
+    "These are revalidations, not additional completion credit."
+  ]
+}

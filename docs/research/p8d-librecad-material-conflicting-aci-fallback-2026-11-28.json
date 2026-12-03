@@ -1,0 +1,37 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-conflicting-aci-fallback-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "737d3ca43442717a95e0d512a5fba7da2570c562",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "codecImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
+  "scope": "Locally authored ASCII same-version sparse MATERIAL graphs with explicit true color and indexed fallback for POINT, LINE, CIRCLE, ARC, ELLIPSE and LWPOLYLINE on AC1021, AC1024, AC1027 and AC1032.",
+  "change": "Capture validated source ACI and RGB by entity identity; emit the original ACI only for the validated same-version automatic graph when effective RGB is unchanged. Edited RGB uses the normal computed color; reverting RGB restores the captured fallback. Missing group 62 and unqualified sources remain refused.",
+  "checks": [
+    "The previous consumer regression expected rejection for conflicting ACI/RGB and passed 409 assertions; the new four-version profile, six types, altered-and-restored colors, malformed/duplicate fields, corrupted typed/physical fields, destination preservation and corrected same-adapter retry pass within 7278 assertions across 26 MATERIAL cases.",
+    "The macOS ARM64 test process loaded the freshly built current shared codec; bundled-codec filter compile check passes.",
+    "ezdxf 1.4.5 independently checks 48 original-fallback and 24 edited-output DXFs: version, entity type, RGB, explicit ACI for original outputs, target MATERIAL existence and clean audit. Generated files remain outside the repository.",
+    "Additional test-only POINT controls exercise explicit ACI 7, 42 and 256 with true color for each version. These are not independent native rendering checks."
+  ],
+  "sha256": {
+    "consumerTestBinary": "fabcc842aa08f4f05171f7e33c85a93239481f450f7451796af3cf975ca33bb4",
+    "currentSharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "focusedTestLog": "32e4406f19a287b53d7a943fb58374cb1a7357510dabc9736bed54f3d0bfc9c9",
+    "peerReport": "c82d7eb94a5cbee490df88a0e8ee1f2475ee8c636f4bf4930bf67648705ccf42",
+    "bundledCompileLog": "5422acc6cc5b44b9ee4ad07455d4e2f019db35b9e4fb3d4a7ecf8f39666849ab"
+  },
+  "peerSummary": {
+    "ezdxf": "1.4.5",
+    "sourceFallbackFiles": 48,
+    "editedFiles": 24,
+    "auditErrors": 0,
+    "auditFixes": 0
+  },
+  "limitations": [
+    "Headless generated sources and independent DXF readback do not establish native AutoCAD semantics, contextual ACI 7 without true color, other consumers, other platforms, or broad DWG/DXF support.",
+    "Missing source group 62 is still refused. Palette-coincident RGB, unsupported entities and all unqualified graphs remain guarded; cross-version graph replay is not admitted.",
+    "Hosted consumer CI must run on the new consumer head.",
+    "The later typed-ACI consistency correction at consumer commit 580470a6 is required; this earlier commit alone accepted an injected typed/physical ACI mismatch."
+  ]
+}

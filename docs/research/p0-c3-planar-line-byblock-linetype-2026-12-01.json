@@ -1,0 +1,141 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-planar-line-byblock-linetype-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "f20d3b00c678b9b91f0eb7d38c0ae51a1e2c1044",
+  "scope": "The selected model-space planar AC1024 LINE staged output inspector accepts the BYBLOCK linetype in addition to BYLAYER. Exactly one explicit group 6 with the matching BYBLOCK builtin name is required; omission means BYLAYER and refuses an expected BYBLOCK. ASCII case variants of these two special names are compared case-insensitively. Arbitrary linetype names, other appearances, owner and sidecar checks remain outside or unchanged.",
+  "authority": {
+    "commonDxf": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "dwg": "ODA v5.4.1 section 20.2 specifies R2000+ two-bit linetype flags 00 BYLAYER and 01 BYBLOCK, versus 11 for a stored linetype handle. No DWG parser was changed."
+  },
+  "producer": {
+    "method": "ezdxf 1.4.5 authored two AC1024 DXFs with model-space LINE BYLAYER and BYBLOCK linetype. ODA File Converter 27.1 converted them to AC1024 DWG and reopened each as AC1024 DXF. GNU LibreDWG 0.14 independently decodes linetype flags 0 and 1 with matching WCS endpoints. Both original and ODA-reopened BYBLOCK DXFs explicitly carry group 6; ODA emits spelling ByBlock.",
+    "commands": [
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter source oda-dwg ACAD2010 DWG 0 0 \"*.dxf\"",
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter oda-dwg oda-dxf ACAD2010 DXF 0 0 \"*.dwg\"",
+      "dwgread -O JSON -o oda-dwg/NAME.json oda-dwg/NAME.dwg"
+    ],
+    "script": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/create.py",
+      "sha256": "10cf9f0d04dca491c4ff4030c5e383c654bbc473a8dd595ed50db27a71dc1094"
+    },
+    "models": {
+      "default": {
+        "linetype": "BYLAYER",
+        "dwgLinetypeFlags": 0,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/source/default.dxf",
+          "sha256": "f41b16147204b92458f39bd97ec422b1e45f60d4ee4315e8c8d2d97dd1bf1698"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dwg/default.dwg",
+          "sha256": "a7f266c579e0a8dd3f9e6cf18c42d13b5a60bbc7174aed9247e7cadca021ee3a"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dxf/default.dxf",
+          "sha256": "bc47239531c42a840f84f3cfa1f16bba2ec388c9f4e87265b48776b78e7532d0"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dwg/default.json",
+          "sha256": "def467cf4c8eab7dcd4c5055ac64a2fe4b63dcfb7fcaf8730cc7109a27752202"
+        }
+      },
+      "byblock": {
+        "linetype": "BYBLOCK",
+        "dwgLinetypeFlags": 1,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/source/byblock.dxf",
+          "sha256": "2ef526cb99621ffc9330cbbb2b69009e3fcafb9475063ad069670237986021eb"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dwg/byblock.dwg",
+          "sha256": "bd7fb86dd5cf58309860e8618e384fa8842ab75652a1dccf371c9f258f9fe02a"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dxf/byblock.dxf",
+          "sha256": "b81cac129cbc45234137db7db86a5f281d2c57eea63e517e0ba04ef3cd19e4f8"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-dwg/byblock.json",
+          "sha256": "65eaf0e1f5c80df3ab08bf10e9989cb464817e3a7bb8c33b38967667970f45e7"
+        }
+      }
+    }
+  },
+  "staged": {
+    "method": "The native DWG callbacks supply the source LINE to the opt-in staged DXF inspector in both ASCII/Binary encodings and both writer compatibility profiles. Each of 8 controls accepts the stable source, rejects a changed expected linetype after staging while preserving a prior destination, and succeeds on a corrected retry through the same writer.",
+    "baseline": "A prior baseline with the same existing visibility implementation accepts four BYLAYER controls; all four bytes match candidate outputs, and its first BYBLOCK linetype is refused at the inspector.",
+    "readback": "ezdxf independently reopened the 8 staged outputs, two source DXFs and two ODA DXFs with exact builtin linetype, layer and WCS endpoints, no audit errors or fixes. BYBLOCK group 6 is physically present and staged owners are 0x1F.",
+    "probe": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/oda-stage-probe.cpp",
+      "sha256": "1c6f10c4da53e1e434f279882c58c27e83df09442dd4574a11a8aa253d060bab"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/stage.log",
+      "sha256": "aa00ea0fadb80c3efdac20b846c65a94818736976936c5411d727261f3756f55"
+    },
+    "baselineLog": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/baseline.log",
+      "sha256": "e891444bbabe9d1b11941f1863a678e9b8b021f771a34a4d068afed0928068a0"
+    },
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/verify.py",
+      "sha256": "a8afc0b930358025e6747bddcb9f4b498cc14da885689577853de41ef584dc8f"
+    },
+    "readbackLog": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/readback.log",
+      "sha256": "527c2e529651fc7e6cefa31c650ea0f8e1c84f255bfb8b9c8076b74544edd233"
+    },
+    "outputs": [
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/byblock-librecad-ascii.dxf",
+        "sha256": "bb2dc7d68661dce5c5f76e5291bbf68b29f8f7f0619c53b254bcccc761909dea"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/byblock-librecad-binary.dxf",
+        "sha256": "60a1e3aa7d3630f1e1f08b560724dc224cb9e99da0bc45ca4d815b25439705b9"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/byblock-standalone-ascii.dxf",
+        "sha256": "bb2dc7d68661dce5c5f76e5291bbf68b29f8f7f0619c53b254bcccc761909dea"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/byblock-standalone-binary.dxf",
+        "sha256": "60a1e3aa7d3630f1e1f08b560724dc224cb9e99da0bc45ca4d815b25439705b9"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/default-librecad-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/default-librecad-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/default-standalone-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/staged/default-standalone-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      }
+    ]
+  },
+  "focusedTest": {
+    "name": "libdxfrw_dxf_staged_image_reference",
+    "result": "PASS",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/ctest.log",
+      "sha256": "04aab696808664fb26b17f9e073634623135d7f09dcab890ffb48eefd4736ff1"
+    },
+    "controls": "Both encodings and profiles exercise BYLAYER across the existing visibility, scale and color matrix, and BYBLOCK with visible default scale and both BYBLOCK and BYLAYER colors. Changed, omitted, duplicated, misplaced and reordered group 6, unsupported CONTINUOUS, and mismatched expected builtin values are checked. Lowercase variants pass. BYBLOCK requires a single matching field; omission, wrong value or subclass, duplicates, and changed expectation refuse while preserving the destination, followed by corrected same-writer retry. Existing lineweight, color, scale, visibility, geometry, profile and sidecar controls pass."
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-byblock-ltype-20261201/line-byblock-ltype.patch",
+    "sha256": "1fea55412410586d06dd7b9455c66f12c2e69df394a84ba612390bdcd7ee23f6"
+  },
+  "limits": [
+    "Only the model-space LINE linetype carrier is assessed. Inheritance and native displayed pattern inside INSERTs and other block or paper-space profiles require independent qualification.",
+    "Arbitrary LTYPE references and their graph closure are not enabled. No whole-drawing, consumer or API/ABI compatibility claim is made."
+  ]
+}

@@ -1,0 +1,55 @@
+diff --git a/src/intern/dwgreader.cpp b/src/intern/dwgreader.cpp
+index 136abf673..4ddd254bd 100644
+--- a/src/intern/dwgreader.cpp
++++ b/src/intern/dwgreader.cpp
+@@ -8828,6 +8828,11 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
+       recordObjectFrameFailure(object, offsetSpace);
+       return false;
+     }
++    if (object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     dwgBuffer buffer(frame.body().data(), frame.body().size(), &decoder);
+     if (buffer.getObjType(version) != descriptor.controlType ||
+         !buffer.isGood())
+@@ -9183,6 +9188,11 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
+       recordObjectFrameFailure(object, offsetSpace);
+       return false;
+     }
++    if (object.handle == 4u || object.handle == 0x10u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", object.handle, object.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     dwgBuffer typeBuffer(frame.body().data(), frame.body().size(), &decoder);
+     if (typeBuffer.getObjType(version) != descriptor.recordType ||
+         !typeBuffer.isGood()) {
+@@ -13086,6 +13096,11 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
+       DRW_DBG(" Warning: readDwgEntity, invalid object frame\n");
+       return false;
+     }
++    if (obj.handle == 0x2103u) {
++      std::fprintf(stderr, "ISO-EED-FRAME offset=%u size=%zu handles=%u data=", obj.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     const std::uint32_t bs = frame.bodyBitSize();
+     auto &tmpByteStr = frame.body();
+     const std::size_t size = tmpByteStr.size();
+@@ -15700,6 +15715,14 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
+       DRW_DBG(" Warning: readDwgObject, invalid object frame\n");
+       return false;
+     }
++    if (obj.handle == 0x05u || obj.handle == 0x06u || obj.handle == 0x07u
++        || obj.handle == 0x56u || obj.handle == 0x81u || obj.handle == 0x82u
++        || obj.handle == 0x83u || obj.handle == 0x102u || obj.handle == 0x103u
++        || obj.handle == 0x107u || obj.handle == 0x108u) {
++      std::fprintf(stderr, "ISO-GRAPH-FRAME handle=%x offset=%u size=%zu handles=%u data=", obj.handle, obj.loc, frame.body().size(), frame.bodyBitSize());
++      for (const auto byte : frame.body()) std::fprintf(stderr, "%02x", static_cast<unsigned>(byte));
++      std::fprintf(stderr, "\n");
++    }
+     DwgFrameClassification classification;
+     if (!classifyDwgSourceFrame(dbuf, obj, classification)) {
+       recordObjectFrameFailure(obj, offsetSpace);

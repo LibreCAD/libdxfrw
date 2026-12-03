@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "11c82dac62d95d79afc1f5e243484f7d2d910eec",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF named-block records and child delivery",
+  "scope": "C0.2 replace two private std::optional<const T> BLOCK snapshots with an immutable in-place reader helper and rebind the previously reviewed standalone helpers.",
+  "relatedEvidence": [
+    "docs/research/p0-c0-dxf-block-source-review-2026-11-30.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfblockchildren.h",
+      "candidateBlob": "e2271090199144950fe1d288c1c6e8b6430a57b5",
+      "candidateMode": "100644",
+      "candidateSha256": "f5c4fc8bc3fdb0a9ef2d1cccfae980eed2d0d3585ca71dfd7af7a532ca37a763",
+      "lockedTargetBlob": null,
+      "classification": "Immutable physical BLOCK child capture and publication",
+      "facts": [
+        "The frozen physical source remains an in-place const object; freeze first detaches its observer and moves the collected source exactly once.",
+        "The existing pinned-target comparison and source/graph qualification limits remain as documented in the prior review."
+      ],
+      "open": [
+        "Native application and whole-file graph qualification remain separate."
+      ]
+    },
+    {
+      "path": "src/intern/dxfblockdelivery.h",
+      "candidateBlob": "67aa3cc6e683e0cdfc07db2c716c9aca40d897e3",
+      "candidateMode": "100644",
+      "candidateSha256": "8444a68cd2afcfbf1472f0fe0972fc6fa454925ebf140b1218b6f14848fc87c8",
+      "lockedTargetBlob": null,
+      "classification": "Immutable BLOCK child callback delivery snapshot",
+      "facts": [
+        "The collected delivery manifest is moved once to an in-place const object; repeated freeze leaves the original object in place and callback publication still observes const data.",
+        "The retained-byte quota is charged against the source object and is not changed by the private storage wrapper."
+      ],
+      "open": [
+        "Native consumer behavior, complete graph closure and release ABI remain separate."
+      ]
+    }
+  ],
+  "validation": {
+    "baseCommit": "ee30ac93a2e764fb497e3ac9841835f142febe0b",
+    "patchSha256": "94c0adc59404f3a87c87df321149fda63153b7faa84544620abb88545d74774f",
+    "sharedReaderBaseSha256": "b04aa825e8953a4dfd236a4f198b35dbce74364f28fb10afa8f27f69a7ea1e4d",
+    "sharedReaderCandidateSha256": "07ff8505603f3ee1c603727b4570b347cd06a8dad54d8ca394319a31446ce5be",
+    "build": "Isolated macOS arm64 build, Apple Clang 21.0.0, CMake Release with -O0 -DNDEBUG and warnings treated as errors.",
+    "lifetimeControl": {
+      "commands": [
+        "clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror /private/tmp/libdxfrw-frozen-cxx14-control.cpp -o /private/tmp/libdxfrw-frozen-cxx14-control && /private/tmp/libdxfrw-frozen-cxx14-control",
+        "clang++ -std=c++17 -pedantic-errors -Wall -Wextra -Werror /private/tmp/libdxfrw-frozen-cxx14-control.cpp -o /private/tmp/libdxfrw-frozen-cxx17-control && /private/tmp/libdxfrw-frozen-cxx17-control"
+      ],
+      "sourceSha256": "dbc06c36b18cbd2aca570e7846046e8e5e5cc252c81ce01d5985547a09eb82d9",
+      "method": "Extract the exact helper from the committed candidate header; check const-only access, first move, guarded repeated freeze, stable address, exception before engagement and balanced construction/destruction. In C++17 compare the same capture sequence and counters to std::optional<const Item>.",
+      "result": "Both controls passed. The production snapshot types additionally require nothrow move construction at compile time.",
+      "artifactNote": "The standalone lifetime probe is temporary and identified by its hash; it is not a committed test."
+    },
+    "ctest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-next-slice6-build --output-on-failure -R '^(libdxfrw_block_source_capture|libdxfrw_block_source_proof|libdxfrw_block_children_source|libdxfrw_block_child_delivery|libdxfrw_block_original_membership)$'",
+      "passed": 5,
+      "logSha256": "62024b1e3db475c31bf134e8d9638211ddd8da01661b2db14547c32b3a2ae7ba",
+      "coverage": "The existing controls exercise generated ASCII and binary BLOCK sources, physical captures, immutable delivery, callback order, limits, injected failures and corrected retries."
+    },
+    "instrumentedOwnership": {
+      "configuration": "CMake Release -O0 -DNDEBUG with CMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer' and CMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'; Apple Clang 21.0.0, macOS arm64.",
+      "buildCommand": "cmake --build /private/tmp/libdxfrw-next-slice6-sanitized-build --target libdxfrw_attdef_source_tests -j 3",
+      "testCommand": "UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-next-slice6-sanitized-build --output-on-failure -R '^(libdxfrw_block_source_capture|libdxfrw_block_source_proof|libdxfrw_block_children_source|libdxfrw_block_child_delivery|libdxfrw_block_original_membership)$'",
+      "testsPassed": 5,
+      "logSha256": "5160ca0379c0059869a39a3bfdfcd2759a470db179af06f547595a5b34324910",
+      "coverage": "The actual instrumented library and generated drawing controls exercised physical BLOCK source capture, child snapshots, delivery and membership, quota/allocator faults, callback exceptions, retained publications and corrected retries.",
+      "helperControl": "The extracted actual helper was separately compiled and passed in C++14 and C++17 with -fsanitize=address,undefined -fno-omit-frame-pointer and UBSAN_OPTIONS=halt_on_error=1, including the std::optional comparison in C++17.",
+      "limits": "These are bounded macOS test cases. They do not establish complete ABI, platform or whole-library C++14 compatibility."
+    }
+  },
+  "progressEffect": "Partial C0.2 slice; codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%) remain unchanged.",
+  "supportClaimEffect": "No format claim or producer profile is promoted. The private capture object representation and copyability change; installed-header compatibility and release ABI are not qualified."
+}

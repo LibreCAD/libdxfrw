@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-private-source-render-names-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "f5bf79c3e9704668c56da3727263375c778fed5a",
+  "candidateCommit": "898dd8cc5b365d5f5ffd8fb3244b2a347840a811",
+  "scope": "C0.2: remove private string_view signatures in DXF object physical-source capture and render-subclass selection.",
+  "supportClaimEffect": "none",
+  "source": {
+    "method": "Isolated CMake Release build, macOS arm64, Apple Clang 21.0.0, warning-as-error policy retained. An initial test compilation exposed a direct test-only string_view constructor use; the candidate was amended to supply an existing owned string outside the allocation-failure scope.",
+    "patchSha256": "31575bbfe85c94329d4390ea16ca7ff62ffd0cef4c33fb22ecb7cb12d1a8d676",
+    "baseFilesSha256": {
+      "src/intern/dxfobjectphysicalsource.h": "e171bb03660489dfdef2a44c974edd0cbb96d0be476c1732eb6ec7d485e4d76e",
+      "src/intern/dxfrendersettings.h": "47427e8f262d5af809077528993eceadbff21e17330a860a999050a61aa1b72d",
+      "tests/object_physical_controls.h": "3df31801df22b7cf8f703bfa890010048c56f6fc97abce1be3142384c536d1f5"
+    },
+    "candidateFilesSha256": {
+      "src/intern/dxfobjectphysicalsource.h": "63f7507c40359b24d51399a7603231ffe2a2e0fc65fe9986925e960b05365c24",
+      "src/intern/dxfrendersettings.h": "dd5d1cd325cdaa78d348034456b258f2e0d1e9600455d860b2e5ae659a6ad7fa",
+      "tests/object_physical_controls.h": "9e814a7f4c64bb3a9f2d7946c71ceac0a98000c7dc4ab2b730a42d800e377ef1"
+    }
+  },
+  "contracts": {
+    "sourceCapture": "All four production call sites pass nextentity, an existing std::string. Capture still checks the complete name size against quotas, then makes an owned byte-preserving copy before publishing. The focused allocation control supplies the string before enabling allocation-failure injection.",
+    "renderSubclass": "The private decoder returns a pointer to the same static NUL-terminated literals; the existing string_view comparison still compares the same complete literal against the reader-provided subclass bytes.",
+    "limits": "Dependencies and public interfaces still use C++17 types. This private change does not establish complete library, installed-header or ABI compatibility."
+  },
+  "verification": {
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror /private/tmp/libdxfrw-private-names-differential.cpp -o /private/tmp/libdxfrw-private-names-differential && /private/tmp/libdxfrw-private-names-differential",
+      "probeSourceSha256": "917778dc42ea70394d3a61a2db8c6356a250b23a584906c16965ab94037f3cc7",
+      "method": "Compare old string_view-to-string and new string-to-string owned byte copies for 200000 inputs. Compare string_view-versus-view and string_view-versus-literal subclass equality for all four supported names and random byte strings, including embedded NUL. Compare the preexisting quota formula at the exact boundary and two smaller limits. Random inputs use mt19937_64 seed 0x708d52a. The input is mutated after copying to test owned output.",
+      "result": "1400000 subclass/quota comparisons and 200000 owned byte-copy controls passed",
+      "artifactNote": "The direct comparison probe is local temporary source identified by its hash; it is not a committed test."
+    },
+    "focusedCtest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-next-slice3-build --output-on-failure -R '^(libdxfrw_objects_physical_sources|libdxfrw_rendering_original_sources|libdxfrw_rendering_model_failures|libdxfrw_rendering_input_failures|libdxfrw_render_preset_sources|libdxfrw_render_preset_output|libdxfrw_render_preset_graph_output|libdxfrw_render_preset_transactions|libdxfrw_render_preset_edits)$'",
+      "candidatePassed": 6,
+      "candidateLogSha256": "e13cbc06d4ca0cec67c8b0c58edc0c2dcaad0578d98a31ca1881ac8264eaa20f",
+      "passedTests": [
+        "libdxfrw_objects_physical_sources",
+        "libdxfrw_rendering_original_sources",
+        "libdxfrw_rendering_model_failures",
+        "libdxfrw_rendering_input_failures",
+        "libdxfrw_render_preset_transactions",
+        "libdxfrw_render_preset_edits"
+      ],
+      "candidateFailuresAndExactBase": [
+        "libdxfrw_render_preset_sources: line 153, profiles=240, exports=1, refusals=36",
+        "libdxfrw_render_preset_output: line 97, profiles=1",
+        "libdxfrw_render_preset_graph_output: line 161, profiles=0, refused=0"
+      ],
+      "exactBaseMethod": "Restore the three candidate files to baseCommit in the otherwise unchanged candidate checkout, rebuild the same target, and rerun the three failed selectors. All fail at the same source lines and counters.",
+      "exactBaseLogSha256": "a440b49e16f97a9885700ef25ddbfeb89202de39ac2a329cb40eb2b6b0d9e4ec"
+    }
+  },
+  "limits": [
+    "This evidence does not qualify full C++14, installed API, release ABI or native application rendering.",
+    "Generated/reference controls do not broaden qualified format status.",
+    "Three render preset selectors failed identically on the exact base commit and are not counted as passing in this historical control. Later test fixture corrections and passing selectors are recorded in p0-c3-render-preset-test-fixture-correction-2026-12-01.json."
+  ]
+}

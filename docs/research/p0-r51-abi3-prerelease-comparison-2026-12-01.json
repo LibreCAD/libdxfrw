@@ -1,0 +1,97 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-r51-abi3-prerelease-comparison-2026-12-01",
+  "date": "2026-12-01",
+  "status": "PRERELEASE_ABI_INCOMPATIBILITY_CONFIRMED_SHIPPED_BASELINE_OPEN",
+  "scope": "R5.1 macOS ARM64 installed shared-package comparison. The runtime uses prebuilt consumers compiled or linked before the target library build or substitution.",
+  "releaseEvidence": {
+    "locallyInstalledRelease": "/usr/local/lib/libdxfrw.a and both its pkg-config and CMake metadata identify static 1.0.1. Archive SHA-256 80d2cd9d292cd05321987c3da15fc512a094b62187a425cc94718b8513ca99e4.",
+    "git": "The first collected ABI-3 ancestor is 0eeec30f7fb5b8311e174d82dfaa00cda0104fe1, Separate incompatible shared ABI from 2.x. The local tag set has no tag containing that commit.",
+    "hostedCache": "Local shared/static package receipt caches cover runs 45952820318 and 45954792258 on macOS, Linux and Windows. The caches contain per-file hashes and install-test receipts. The hosted evidence indicates package relocation and major-version selection testing of development commits. Their tested package binaries were unavailable in these caches.",
+    "localPrerelease": "The chosen baseline dylibs are source-bound local research installs. Other scratch packages and a LibreCAD application bundle also carry ABI 3, with their observed location showing local qualification artifacts. A tagged or otherwise documented shipped ABI-3 artifact and supported historical adapter binary remain to be established."
+  },
+  "installs": {
+    "earliestRuntime": {
+      "source": "0eeec30f7fb5b8311e174d82dfaa00cda0104fe1",
+      "path": "/private/tmp/libdxfrw-abi3-baseline-install-20261129",
+      "sha256": "4fbe360e5e014ad09dc2cfbf2a5a97f4d9839f9a6d1e26fd9a2f5acd913b432d",
+      "flags": "Release -O3 -DNDEBUG, AppleClang 21.0.0, prerelease baseline retained from November 29"
+    },
+    "earliestMatchedFlags": {
+      "source": "0eeec30f7fb5b8311e174d82dfaa00cda0104fe1",
+      "path": "earliest-install",
+      "sha256": "1a217331bf4c7e7aa7577a59a487db515942043f2d8be0e56ebb0297d3d1e94e",
+      "flags": "Exact git archive, Release -O0 -DNDEBUG, AppleClang 21.0.0, shared, library only"
+    },
+    "near": {
+      "source": "0130ae5a42ad81a67365efac21ae6fbc0f5d8575",
+      "path": "/private/tmp/librecad-exact-clean.vz2OoV/codec-install",
+      "sha256": "c1fa4bf6f6c0bbff48090aad8e3050ae54877c909085a6f74b65f958595eba1e",
+      "flags": "Release -O0 -DNDEBUG, AppleClang 21.0.0, verified archive and prebuilt system-codec LibreCAD consumer from the November 30 research receipt"
+    },
+    "current": {
+      "source": "70637d19bee229ea6a9baf431e79e1a0545d1d24",
+      "path": "/private/tmp/libdxfrw-cxx14-public.Kn1IAN/install",
+      "sha256": "9d80e2b816dc815fea9a52656af7737d703be624918ccb313578773c87009dab",
+      "flags": "Exact git archive, Release -O0 -DNDEBUG, AppleClang 21.0.0, shared, library only"
+    },
+    "identity": "All packages report @rpath/libdxfrw.3.dylib with Mach-O compatibility and current version 3.0.0. The matched packages expose CMake package 3.0.0 and cxx_std_17."
+  },
+  "sourceAndAbi": {
+    "probe": "Strict C++17 builds against each installed header tree used the same layout and signature probe. Clang compiled the same concrete adapter with -Xclang -fdump-vtable-layouts. nm -gjU sorted unique raw Mach-O exports; raw exports include implementation symbols and C++ library instantiations.",
+    "layout": "All 15 selected sizes and alignments match from 0130ae5a to 70637d19b. From 0eeec30f, dxfRW grows from 4576 to 4656 bytes and dwgR/dwgRW from 1472 to 1480. All sampled alignments are 8; the other 12 sampled sizes match.",
+    "vtable": "The normalized DRW_Interface vtable dump is byte-identical for the three versions, 183 entries including two ABI metadata entries. SHA-256 dba2524c125311304de3343e81845fd25b1982c7b4fbf15d5a8654046a2315a8.",
+    "signatures": "DXF read/write, DWG read, and LINE/HELIX/SPLINE callback types compile identically in the three header trees. The old and new constructor symbol names match. A separate protected table-member linker control proves a concrete symbol removal.",
+    "rawExportCounts": {
+      "earliest": 9994,
+      "near": 10539,
+      "current": 10555,
+      "earliestToCurrentAdded": 653,
+      "earliestToCurrentRemoved": 92,
+      "nearToCurrentAdded": 18,
+      "nearToCurrentRemoved": 2
+    },
+    "nearRemovedSymbols": "One dwgReader::entryParse<DRW_MLine> instantiation from a private header and one libc++ std::map::try_emplace instantiation. Neither appears in the tested LibreCAD executable's import list."
+  },
+  "crossBinaryEvidence": {
+    "earliestGuard": {
+      "path": "proof/nov29-guard",
+      "sha256": "429918c71b01e313ae1fc1cb1aa63304206b3c7afdd56360539c0f3d1fd0f3d7",
+      "result": "Same November 29 binary. The baseline exits 0 and leaves both guards intact. Exact current exits 10, changing 1 byte after the old dwgRW allocation and 80 bytes after the old dxfRW allocation, both beginning at offset 0. dyld logs record each distinct dylib.",
+      "limit": "An intentionally incompatible C++ memory-layout substitution isolated to a scratch subprocess. Extra backing bytes let the probe observe the constructor/destructor writes."
+    },
+    "earliestCallbackPlugin": {
+      "path": "proof/nov29-old-adapter.dylib",
+      "sha256": "e83236a4f2310b4f2b080de43f1f6507961d5c4fe2d85a476eb1dd6ac460f154",
+      "result": "Separately built hosts use their matching headers for their dxfRW instance and load the unchanged old adapter. Both dylibs deliver two SPLINEs to the SPLINE-only adapter and one SPLINE plus one HELIX to the typed adapter with extrusion disabled and enabled. The tracked AC1015 fixture SHA-256 is c465b3699cf24b14f4d9ac96a3b8010a069f664a5d93749aa0de57e2b4ceea1f.",
+      "limit": "One callback route in which the host owns and allocates the reader."
+    },
+    "protectedSubclass": {
+      "path": "proof/protected-member-old.dylib",
+      "sha256": "87931c07b3e8407769a69674ef2b040dd85e28d9aa7de75cf811a68d17ec8d6d",
+      "result": "A subclass exposes the protected DRW_TableEntry::readDwgObjectCommonHandles member and stores its address, without invoking the parser. The old plugin binds against the original dylib and fails dlopen with the old mangled symbol missing against current. Rebuilding the same source against current headers and dylib resolves the added bool parameter and succeeds."
+    },
+    "nearLibreCad": {
+      "path": "/private/tmp/librecad-exact-clean.vz2OoV/system-build/librecad_system_codec_tests",
+      "sha256": "b92393a12acb4853b246710f5e55be327723f1c28289c54a6ee101e3bd47679e",
+      "result": "The actual prebuilt LibreCAD system-codec test passed 44 assertions in three cases with both the 0130ae5a and exact current dylibs, with the same executable SHA-256 before and after. dyld logged the intended library for each run.",
+      "selector": "[exact-named],[iso8859-4],[text-loss]",
+      "limit": "Three CAD text tests using the existing Qt offscreen standalone-codec consumer. Full LibreCAD app, other adapters, DWG, Linux and Windows cross-binary substitutions remain unqualified."
+    }
+  },
+  "migrationConstraints": [
+    "Consumers that own dxfRW or dwgRW objects compiled against the earliest local ABI-3 snapshot require a rebuild against current headers before using the current dylib. A matching SONAME and constructor symbol still allow the new constructor to write outside the old object's allocation.",
+    "Keeping the earliest subclass ABI would also require retaining the exported old protected-member signature. A source-level default on the new parameter changes the symbol used by a rebuilt consumer and cannot restore old binding.",
+    "Current ability to serve the near prebuilt LibreCAD tests and early callback plugin is bounded by the exercised cases. R5.1 remains open pending actual release evidence and a supported ABI baseline decision."
+  ],
+  "artifacts": {
+    "replay": "bash proof/replay-cross-binaries.sh",
+    "fixedBinaryHashes": "logs/fixed-binaries.sha256",
+    "installHashes": "logs/install-hashes.txt",
+    "layouts": "logs/layout-{earliest,near,current}.tsv",
+    "exports": "logs/exports-*.txt",
+    "vtables": "logs/vtable-interface-{earliest,near,current}.txt",
+    "runtime": "logs/replay-*.log",
+    "probeSources": ["proof/layout.cpp", "proof/signatures.cpp", "proof/protected-member.cpp", "proof/load-member.cpp", "proof/guard.cpp", "proof/adapter.cpp", "proof/host.cpp"]
+  }
+}

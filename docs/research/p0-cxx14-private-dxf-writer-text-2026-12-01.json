@@ -1,0 +1,71 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-private-dxf-writer-text-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "59c049becd6dacf67b0cf957033e3fc1471d05a6",
+  "candidateCommit": "f7095cfd818fa99d3d5abb7a0c2a2b06c535cbed",
+  "scope": "C0.2 remove explicit string_view parameters from six private DXF writer text and record helpers through generic const-reference inputs; no writer API, lifetime, allocation or output policy changes.",
+  "supportClaimEffect": "none",
+  "progressEffect": "Partial C0.2: codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%); completed-unit deltas zero.",
+  "source": {
+    "patchSha256": "2a1e100e58eb9326e632845ca9af2274cf2702ab6fd68c83aec8943f2b8cd1bf",
+    "candidateFileSha256": "1c619e2f6bf3dacf1a5ababdbba78134b668fedd8edbed0dd472658788cd68c0",
+    "sourceReview": "Committed-tree source triage reports dxfwriter.cpp changed_missing_adaptation, not a reviewed standalone extra; this partial change does not close source parity or rebind a standalone review."
+  },
+  "contracts": {
+    "borrow": "The helpers borrow each argument by const reference synchronously. The generic input supports the existing string_view and string caller forms without making a string copy. Public/internal writer string_view interfaces remain unchanged.",
+    "behavior": "ASCII and binary framing admission, ASCII control detection, case-folded record and section identity, and parse-handle prefix outputs on malformed input use the previous algorithm.",
+    "limits": "This does not establish full-library C++14, installed-header compatibility or release ABI."
+  },
+  "verification": {
+    "differential": {
+      "sourceSha256": "2ce1286006c7095a5ed2533298e78af77e2317b7f37db807cb3d38220443e95d",
+      "generatorSha256": "4b306e67482e2493810f353d23d023b4bffdd4737b7247cccbf70a31af6d992d",
+      "method": "Extract exact original and candidate helper bodies; compare owned strings and string_view for empty input, all one-byte and two-byte strings, 12 directed record and handle boundaries, and 200000 deterministic mixed-byte strings. Compare framing, control detection, case-insensitive keyword matches, normalized bytes and handle success/prefix output with two initial output values.",
+      "command": "c++ -std=c++17 -Wall -Wextra -Werror -pedantic-errors /private/tmp/libdxfrw-stage16-differential.cpp -o /private/tmp/libdxfrw-stage16-differential && /private/tmp/libdxfrw-stage16-differential",
+      "result": "265805 input strings matched in both owned and borrowed forms. Repeated with -fsanitize=address,undefined -fno-omit-frame-pointer, ASAN_OPTIONS=detect_leaks=0, UBSAN_OPTIONS=halt_on_error=1; passed."
+    },
+    "cxx14Snippet": {
+      "sourceSha256": "c36374c78504e3c85bba919d1441a32a044b5a298c12fcbc9dccc4c570c18b37",
+      "command": "c++ -std=c++14 -Wall -Wextra -Werror -pedantic-errors /private/tmp/libdxfrw-stage16-cxx14.cpp -o /private/tmp/libdxfrw-stage16-cxx14 && /private/tmp/libdxfrw-stage16-cxx14",
+      "result": "The extracted candidate helpers compile and pass a C++14 owned-string control with embedded NUL and malformed-handle prefix. The whole library and writer interfaces were not compiled under C++14."
+    },
+    "productionDifferential": {
+      "controlSha256": "e985da519d49f19226a7bd5cdb7d48c4e2641818f2521c7c64c0a61b9188ed12",
+      "method": "Compile the same control against independently built exact-base and candidate static libraries. Compare successful/refused results, text failure code, emitted bytes, and record inventory identity metadata over ASCII/Binary, raw/semantic text, six text shapes and six handle shapes.",
+      "baseCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage16-wire.cpp /private/tmp/libdxfrw-stage16-base-build/libdxfrw.a -o /private/tmp/libdxfrw-stage16-wire-base && /private/tmp/libdxfrw-stage16-wire-base > /private/tmp/libdxfrw-stage16-wire-base.out",
+      "candidateCommand": "c++ -std=c++17 -Wall -Wextra -Werror -I src /private/tmp/libdxfrw-stage16-wire.cpp /private/tmp/libdxfrw-stage16-build/libdxfrw.a -o /private/tmp/libdxfrw-stage16-wire && /private/tmp/libdxfrw-stage16-wire > /private/tmp/libdxfrw-stage16-wire-candidate.out",
+      "comparison": "cmp /private/tmp/libdxfrw-stage16-wire-base.out /private/tmp/libdxfrw-stage16-wire-candidate.out",
+      "traceSha256": "1bf29bfa7197e5cde9728a95b557a320f0eb7053df122f66599022ba73e0ab16",
+      "result": "144 cases matched exactly. Candidate instrumented library/control with address and undefined sanitizers emitted the same trace."
+    },
+    "ctest": {
+      "commands": [
+        "ctest --test-dir /private/tmp/libdxfrw-stage16-build -R '^(libdxfrw_dxf_writer_emitted_handle_inventory|libdxfrw_declared_utf8_policy|libdxfrw_gbk_codepage)$' --output-on-failure",
+        "ctest --test-dir /private/tmp/libdxfrw-stage16-build -R '^libdxfrw_wave1$' --output-on-failure"
+      ],
+      "result": "3/3 plus 1/1 passed. Full wave1 includes ASCII/Binary type, control-framing, inventory and rollback controls.",
+      "logSha256": [
+        "4635e2989b6ba367c867a6db1eb745b09dc9acdb318addcd9cf0e7b4ff7d1310",
+        "044c779a604263d742a2266658402bf2ea9171be3700d0cbe632202237d8ccd6"
+      ]
+    },
+    "instrumentation": {
+      "flags": "-fsanitize=address,undefined -fno-omit-frame-pointer for production library and direct control",
+      "command": "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-stage16-wire-asan > /private/tmp/libdxfrw-stage16-wire-asan.out && cmp /private/tmp/libdxfrw-stage16-wire-base.out /private/tmp/libdxfrw-stage16-wire-asan.out",
+      "result": "Passed. LeakSanitizer is unavailable on this macOS host; no leak-detection claim."
+    },
+    "inventories": {
+      "commands": [
+        "python3 tools/generate_build_inventory.py --check",
+        "python3 tools/run_native_qualification.py check-inventory --build-dir /private/tmp/libdxfrw-stage16-build",
+        "python3 tools/check_qualification_workflow.py"
+      ],
+      "result": "PASS: 1563 release files, 1432 CTests and workflow contract. No registered tests or release paths changed; integrated implementation digest must be refreshed separately."
+    }
+  },
+  "limits": [
+    "Generated projection and writer controls compare current implementation behavior; they do not establish independent native interoperability.",
+    "This change makes no full-library C++14, installed-header or release ABI claim."
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8d-librecad-material-explicit-aci-consistency-2026-11-28",
+  "supportClaimEffect": "selected profile only",
+  "consumerPullRequest": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "consumerCommit": "6592cece543796b8fa93e3422787d3736d826cd6",
+  "codecCommit": "2df1699c7781ca80b298beb9aee1d8f51f4e45fc",
+  "codecImplementationDigest": "1a1edb452c682efd61e93e4e006dc3f63352a46e2ddbfb48ef22017c608e06d2",
+  "finding": "The earlier typed-color correction protected automatic replay, but an explicitly opted-in replay could still accept an injected typed/physical ACI mismatch and replace the destination.",
+  "redControl": "The explicit-policy mismatch reproduced on four versions, causing eight failing assertions for refusal and destination preservation.",
+  "change": "For the selected simple-entity source profile, detected typed/physical ACI or RGB conflicts, duplicate/malformed physical color fields, and exceptions invalidate the material source snapshot for both replay policies while import remains readable.",
+  "checks": [
+    "The MATERIAL suite passes 7670 assertions in 26 cases using the freshly built current shared codec. Both policies refuse typed ACI/RGB and physical ACI/RGB mismatches atomically, and corrected retry uses the same policy; omitted-group fallback is checked under both policies.",
+    "Bundled-codec filter compilation passes. ezdxf 1.4.5 independently checks 48 explicit, 24 edited and 24 omitted-fallback outputs and recreates 24 omitted-group controls with clean audits. No DXF fixture was committed."
+  ],
+  "sha256": {
+    "consumerTestBinary": "55ca9df7bce6e5045a988b9f37476b003b3436768353eb83769e5268fc6765b8",
+    "currentSharedCodec": "5a2250e597d0f2399607d4f2c67de907a39c5a754d2ec797058f7f490fc2e1de",
+    "redTestLog": "c5907a2fe935ee516319d65e013577fe303d1c05db8cd9b88f12ddd00231eab1",
+    "fixedTestLog": "80ce10b80a217925192e1bf730fa6b97fefee8040ef1736d07dd36df2cb36a28",
+    "peerReport": "b6e401bcc356a5e6254c8320966335f71923db0a8027e6f66c627ac214175ed6",
+    "bundledCompileLog": "5422acc6cc5b44b9ee4ad07455d4e2f019db35b9e4fb3d4a7ecf8f39666849ab"
+  },
+  "peerSummary": {
+    "ezdxf": "1.4.5",
+    "counts": {
+      "explicit": 48,
+      "edited": 24,
+      "omitted": 24
+    },
+    "auditErrors": 0,
+    "auditFixes": 0
+  },
+  "limitations": [
+    "The earlier 580470a6 correction alone does not close the explicit-replay bypass.",
+    "The generated, headless profile does not qualify native producer behavior, palette-coincident RGB, other entities or platforms, or all explicit-replay graphs. Hosted consumer CI must run on the corrected head."
+  ]
+}

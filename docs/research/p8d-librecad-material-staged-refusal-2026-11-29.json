@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "kind": "librecad-dwg-material-staged-refusal",
+  "date": "2026-11-29",
+  "consumerCommit": "e4dde43efa69e6f19f57a979fedff72ab449eeeb",
+  "codecCommit": "cab5ebbeb",
+  "sourceSha256": "5c3449a34995b10dab8d60bb4b16a439f48c3885c9e5c4824583d8470b416f6a",
+  "sourceProvenance": "Locally authored generated DWG; no fixture committed.",
+  "selector": "[.dwg-planar-material-source]",
+  "result": {
+    "assertions": 470,
+    "cases": 1,
+    "logSha256": "a02c8c33942ed00d8edaa9d741db26a0fb7366f6b5eb8c001b5066e2a85e9cd8",
+    "observed": "ENTITIES LINE and OBJECTS material, source plot dictionary/placeholder reactors, root, group, and material dictionary checks pass before a deliberately rejecting finalizer. Source corruption and late reactor mutation refuse with destination preservation and corrected/unrelated same-filter retry."
+  },
+  "olderCodecFallback": {
+    "codecCommit": "1d477ab32",
+    "assertions": 459,
+    "cases": 1,
+    "logSha256": "5b2810b019e7128077308cfb439a3bc3711ae1ee81f4d322f9b7115ffb4cc9b6",
+    "observed": "Missing staged LINE API refuses at ENTITIES; destination and retry tests pass."
+  },
+  "compatibility": "Bundled and older-system filter+helper CMake builds, partial 8d4 three-TU and simulated missing-plot-capability two-TU compile checks pass; qmake project generation lists the helper.",
+  "limits": [
+    "The finalizer intentionally rejects publication. This is not whole-drawing closure, native interoperability, or a support claim.",
+    "The test input is local, not an automatic consumer CI fixture.",
+    "The ODA LTYPE_CONTROL producer/specification conflict remains open."
+  ],
+  "next": "Requalify with the final codec revision; automate the generated positive witness; close LTYPE/HEADER and whole-source dispositions before enabling publication.",
+  "newerCodecRequalification": {
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "consumerCommit": "e4dde43efa69e6f19f57a979fedff72ab449eeeb",
+    "assertions": 470,
+    "cases": 1,
+    "selector": "[.dwg-planar-material-source]",
+    "logSha256": "ab7233962b22d501fb364d1c73cfe309863c0b8627a84fbdb74acd7dcc4e9c5d",
+    "observed": "Staged checks reach the deliberately rejecting finalizer; mutation, destination preservation and same-filter retries pass.",
+    "additionalControls": [
+      {
+        "profile": "older generated terminated-tail source",
+        "selector": "[.dwg-planar-material-source]",
+        "assertions": 449,
+        "cases": 1,
+        "logSha256": "9e3edf8ce0fe6a33fad496eee80a30102e6e73998f81778d7ae0ba363211380b"
+      },
+      {
+        "profile": "ODA-resaved BLOCK name source",
+        "selector": "[.dwg-block-name-oda]",
+        "assertions": 9,
+        "cases": 1,
+        "logSha256": "e25a166a8e47ffadfc32c08a9489943c255c4c69aa0ba61373e735da069f9a8f"
+      }
+    ]
+  },
+  "identityFollowup": {
+    "consumerCommit": "209f72fea9cb978d6b40d2987bca815a00e24f8b",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 482,
+    "cases": 1,
+    "logSha256": "6dc828af869f184797b299feb49d6d0b90e94bb19a1d782fde4e8e7e4d2e22f6",
+    "observed": "Final inventory checks source-to-output identity and owner for LINE, material dictionary, three materials, plot dictionary and placeholder; wrong owner/type/source, nonidentity material remap, destination preservation and retries are covered. Final publication remains refused.",
+    "limits": "Root/group source bindings and nonidentity named-dictionary binding remain unqualified."
+  },
+  "rootGroupFollowup": {
+    "consumerCommit": "8aabdf07b9a9c182c5be9d02731d502aae35acee",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 492,
+    "cases": 1,
+    "logSha256": "2a4fa168f19fe30228977ba7b9428b25a1a0a206882ff04bf27c419857a0552f",
+    "observed": "Source root/group registration and final identity checks plus nonidentity named-dictionary remap, collision refusal, destination preservation and retry pass in ASCII/Binary controls. Root zero-owner is independently checked by the staged inspector because inventory owner zero is a wildcard.",
+    "limits": "Real consumer output remains refused; source field completeness, full graph closure and LTYPE semantics remain open."
+  },
+  "currentMaterialHeaderFollowup": {
+    "consumerCommit": "248a130a7942f65fa8186afc8c1a12afe675199e",
+    "codecCommit": "1aef9ed75144ef7c11e1a0512dd621e792d9b711",
+    "selector": "[.dwg-planar-material-source]",
+    "assertions": 508,
+    "cases": 1,
+    "logSha256": "4119be25717147c2e9143417e072c4c2a962d685e10af77a65ea7d4dcf1a4e81",
+    "observed": "The selected source current-material target is projected into staged HEADER when the live variable is absent; a matching explicit value is accepted and conflicting or late-mutated values are refused. ASCII and Binary controls verify remapped group 347 and wrong or absent output, destination preservation and retries. Bundled, system and partial/no-plot compilation passed.",
+    "limits": "This closes the selected source-to-staged HEADER edge only; physical HEADER completeness, whole graph, LTYPE semantics and real consumer publication remain open."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "completed_bounded_generated_test_slice",
+  "scope": "DIMSTYLE and MLINESTYLE callers of the bounded signed BITSHORT reader",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": ["2.2 BITSHORT", "20.4.68 DIMSTYLE", "20.4.73 MLINESTYLE"],
+    "finding": "The selector-01 byte is unsigned; DIMLWD and DIMLWE are R2000+ BS fields, and MLINESTYLE uses inline BS linetype indices before R2018 and handles thereafter."
+  },
+  "controls": {
+    "dimstyle": "Generated AC1015/1018/1021/1024/1027/1032 frames cover lineweight pairs 140/158, 200/211, -1/-2, -3/0 and 128/255, following named hard-pointer fields and a truncated handle tail followed by a corrected parse on the same model.",
+    "mlinestyle": "Generated AC1015/1018/1021/1024/1027 frames cover inline indices 0, 127, 128, 200, 255, 256, -1, -2, -32768 and 32766, common owner, null extension handle, following handle sentinel and truncated-tail/same-model retry. Existing AC1032 handle-only controls remain in their original target.",
+    "scope": "Tests only; no production code, public API or committed DWG/DXF fixture changed."
+  },
+  "validation": {
+    "command": "ctest --test-dir /private/tmp/libdxfrw-r1-bitshort-20261129 -R '^(libdxfrw_mlinestyle_cmc_retention|libdxfrw_ac1015plus_dimstyle_body_handle_roles|libdxfrw_ac1032_mlinestyle_handle_roles)$' --output-on-failure",
+    "result": "3/3 passed on macOS ARM64 with AppleClang 21",
+    "log_sha256": "f52bbcc2aa5205e6ee21fd0761fea0fc8e2c8b9fdf306e25788adee4f08f540e",
+    "test_source_sha256": "777ca5808deea786187a3afbe7452248d4a4566d3fe0f81c3e0d3612571b5f24"
+  },
+  "limits": [
+    "Generated codec and frame checks do not establish native producer output, a linetype-index mapping, independent graph closure, platform qualification or any support claim.",
+    "Truncation controls cover the handle tail, not an exact one-bit-short body-field window."
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-dxf-writer-hex-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "fa81fcdd0b37925a83e291fefb2e335fb971f434",
+  "candidateCommit": "793a8a525f59c6389e0cc3b3e28e215704c01f57",
+  "scope": "C0.2: replace the remaining charconv operations in libdxfrw.cpp for three strict DXF handle paths and the default-material staged inspector formatter.",
+  "supportClaimEffect": "none",
+  "source": {
+    "method": "Isolated clone, macOS arm64, Apple Clang 21.0.0, CMake Release; repository warnings remain errors.",
+    "baseLibdxfrwCppSha256": "0c3f7ce99f82294b6dcd7e97f911a9ba0b6717ff735acea30437b9bbdcf4e0eb",
+    "candidateLibdxfrwCppSha256": "1add808346fe26e82d656af6704d8c026c3441640e6adb73cbcff72eb3824c7a",
+    "patchSha256": "be27a5c3f5970b7a5fc6211731c93379674c93bac56db2c1f1a4479013bfc0a3",
+    "dxfHexSha256": "16462ff825214836e479f9ec56b4d905d23f716b8a651950eb04ca321888adab",
+    "dxfNumberSha256": "693cb8fb4ded455a2d647d6a4ee0623150abbfe5d366f752444e21b783105c61"
+  },
+  "contracts": {
+    "imageDefinitionReactor": "Minted IMAGEDEF reactor strings remain unsigned, unprefixed, fully consumed uint32 hexadecimal values; zero, duplicates and excessive reactor counts remain separately refused.",
+    "lightListApplication": "LIGHTLIST accepts the preexisting optional 0x prefix for string application handles, requires a complete uint64 hexadecimal token and subsequently rejects zero and values above uint32.",
+    "blockRepresentationReactor": "The application reactor remains an unsigned, complete, unprefixed uint32 hexadecimal token and must match the parent and typed reactor.",
+    "materialInspector": "The private uppercase formatter is converted to lowercase ASCII to match the previous std::to_chars spelling exactly.",
+    "unchangedScope": "This does not alter the independent staged raster observer, DXF graph admission policy, public declarations, native CAD rendering, or overall minimum library standard."
+  },
+  "verification": {
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror -Isrc /private/tmp/libdxfrw-next-slice-charconv-differential.cpp -o /private/tmp/libdxfrw-next-slice-charconv-differential && /private/tmp/libdxfrw-next-slice-charconv-differential",
+      "probeSourceSha256": "876f6f6b33e3cdc796b9316f5f14225a485d616bdd2a040413523049a38caabf",
+      "method": "Compare full-token std::from_chars base 16 acceptance and value with DxfHex::parse for directed empty, signed, whitespace, prefix, boundary and overflow cases and 200000 deterministic mt19937_64 strings (seed 0x2db529f31) in each uint32 and uint64 domain. Compare 200000 deterministic random uint32 values formatted by std::to_chars with the uppercase helper converted to lowercase. Random strings include mixed hex case, x/X, signs, whitespace and embedded NUL.",
+      "result": "400032 parse comparisons and 200000 format comparisons passed",
+      "artifactNote": "The comparison probe was run from the local temporary directory and its source hash is recorded; it is not committed as a test."
+    },
+    "helperCxx14": {
+      "command": "clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror -Isrc /private/tmp/libdxfrw-next-slice-cxx14.cpp -o /private/tmp/libdxfrw-next-slice-cxx14 && /private/tmp/libdxfrw-next-slice-cxx14",
+      "probeSourceSha256": "b19734f5eae956e98f778eed537f9b099828b661a1caf1d19cbfe078cdf98af8",
+      "result": "pass; direct uint32 maximum parse and lowercase formatting control",
+      "limit": "Only private helpers are compiled as C++14; the installed headers and complete library remain C++17 and are not qualified by this control."
+    },
+    "focusedCtest": {
+      "firstCommand": "ctest --output-on-failure -R '^(libdxfrw_dwg_default_material_optin|libdxfrw_dxf_sparse_material_raw|libdxfrw_dxf_staged_image_reference)$'",
+      "firstTests": [
+        "libdxfrw_dwg_default_material_optin",
+        "libdxfrw_dxf_sparse_material_raw",
+        "libdxfrw_dxf_staged_image_reference"
+      ],
+      "firstPassed": 3,
+      "firstLogSha256": "0dae5bae1a4fc3e7c65310edcf7b659948d47b1f1ce206dafd21d73ef52d0980",
+      "ownerCommand": "ctest --test-dir /private/tmp/libdxfrw-next-slice-build-20261201 --output-on-failure -R '^(libdxfrw_dxf_lightlist_reference|libdxfrw_dxf_lightlist_resolver_snapshot|libdxfrw_blockrepresentation_objects_allocation)$'",
+      "ownerTests": [
+        "libdxfrw_dxf_lightlist_reference",
+        "libdxfrw_dxf_lightlist_resolver_snapshot",
+        "libdxfrw_blockrepresentation_objects_allocation"
+      ],
+      "ownerPassed": 3,
+      "ownerLogSha256": "bd142410e71b8f68637b491fbd69e7617935948ca79b7a05f7676b836495455f"
+    }
+  },
+  "limits": [
+    "No whole-library C++14, installed API or release ABI qualification is claimed.",
+    "Generated/reference controls do not by themselves establish native application rendering or broaden any qualified format."
+  ]
+}

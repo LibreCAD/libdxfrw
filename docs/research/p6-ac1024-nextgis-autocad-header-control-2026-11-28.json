@@ -1,0 +1,44 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-ac1024-nextgis-autocad-header-control-2026-11-28",
+  "supportClaimEffect": "none",
+  "purpose": "Compare the physical AC1024 HEADER envelope of a source-distinct AutoCAD-produced sample with the existing ODA-produced suffix case.",
+  "autocadSource": {
+    "repository": "https://github.com/nextgis/dwg_samples",
+    "commit": "ff05d5a89ce123da511ed93c5fe5e6df85e02ab8",
+    "file": "arc_2010.dwg",
+    "url": "https://github.com/nextgis/dwg_samples/blob/ff05d5a89ce123da511ed93c5fe5e6df85e02ab8/arc_2010.dwg",
+    "producerQualification": "The repository README attributes its drawings to trial AutoCAD 2016 M.49.0.0; this is the repository's producer claim, not independent authentication of this file's full save history. The AC1024 magic identifies the format, not the executable version.",
+    "sha256": "fd87187b435062cb15e0f6a88c2b23546768162f54ffae83a3f51788503ec262",
+    "logicalHeaderSha256": "7e9e7edc5bda316f26b0a14c9b57c6ecb3318b8b40587381b8e81e0d3e8d43bc",
+    "logicalBytes": 852,
+    "declaredSize": 810,
+    "zeroHighSizeWord": true,
+    "storedAndCalculatedCrc16": "0xbbfa",
+    "endSentinelOffset": 836,
+    "endSentinelCount": 1,
+    "endOfEnvelope": 852,
+    "postSentinelBytes": 0
+  },
+  "odaControl": {
+    "sourceReceipt": "docs/research/p6-ac1024-oda-macos-linux-header-2026-11-27.json",
+    "sourceSha256": "3e2732452a4b669c5b3dce4d145e5249a73548400d80ded8bd8d0a1e98632ff2",
+    "logicalHeaderSha256": "07942fac3769fa24fc9e3c4c391fd76d46587c854f7c0c42cf3c754849d45004",
+    "logicalBytes": 1626,
+    "declaredSize": 845,
+    "zeroHighSizeWord": true,
+    "storedAndCalculatedCrc16": "0x1feb",
+    "endSentinelOffset": 871,
+    "endSentinelCount": 1,
+    "endOfEnvelope": 887,
+    "postSentinelBytes": 739,
+    "postSentinelSha256": "3f841c402344cc07c25ede3d7284824b68ad3e463316adad4b456d80beb9ecdd"
+  },
+  "method": "The existing hash-pinned realDragonium/dwg-verifier at 5a7dc5c6790cd8fece1494c710585019a253dbba checks each container without findings, reads its section map and decompresses its single HEADER page. Logical section length comes from the section map. The existing header probe verifies the beginning/end sentinels and CRC16. Both sources use the validated zero-high-word-excluded size profile.",
+  "result": "The AutoCAD-attributed control has no bytes after its validated HEADER end sentinel; the ODA-generated control has 739. This is consistent with a producer or profile difference and rules out assuming that this suffix is required in every AC1024 file. The inputs differ in more than producer, so this comparison does not identify causality or the meaning of the ODA suffix.",
+  "limits": [
+    "The AutoCAD sample is not a matched transformation of the ODA input and is not a producer-side API or native-open witness.",
+    "No independent decoder here assigns meaning to the ODA suffix. Keep its raw bytes and strict-output refusal; do not infer that they can be dropped.",
+    "Both the downloaded DWG and the derived logical headers remained under /private/tmp. No DWG or DXF was added to the repository."
+  ]
+}

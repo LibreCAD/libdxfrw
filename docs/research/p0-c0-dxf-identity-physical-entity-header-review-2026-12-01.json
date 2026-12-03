@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "a191762dcf083634e58491ca75dace5014caa807",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF physical identity and entity observations",
+  "scope": "Review exact DXF physical identity and entity observers against the locked bundled parser. Generated controls concern CAD record observations, not complete identity namespace, graph or output support.",
+  "targetComparison": {
+    "samePathsAtTarget": null,
+    "bundledReader": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledReaderBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "bundledInterfaceBlob": "cea88281e86cddda28c8c1d4a7d2bf1ee245e552",
+    "bundledDxfReaderBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e",
+    "facts": [
+      "The locked bundled source has neither private header nor corresponding physical-identity and entity-source observation facets. Its ordinary DXF parser reads scalar groups and dispatches typed entity callbacks.",
+      "The identity observer records section/record framing, scoped physical group 5/105 candidates and actual parser admission status. It preserves unobserved or ambiguous candidates instead of inferring that all are database identities; it is not an independent payload parser or source-graph resolution.",
+      "The physical observer records bounded entity scalar groups, raw ASCII spellings and spans, including compound subrecords and in-scope ignored comments; it does not infer roles from callbacks. Both observers chain and restore earlier observers and keep a retained lease for captured data. Completion marks a bounded physical interval or EOF, not whole-import success or semantic qualification.",
+      "For one generated AC1018 ASCII POINT, bundled and standalone readers deliver the same handle 0x101 and coordinates (1,2). Candidate optional observation reports a physical entity record with seven groups, plus an outer 0x101 candidate marked Accepted and an application-scoped 0xFF candidate marked Unobserved. Opt-out retains the ordinary callback sequence."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxfidentitysource.h",
+      "candidateBlob": "919f215bfd1a481c2dafb3864b7e2e90be86504e",
+      "candidateMode": "100644",
+      "candidateSha256": "3f0c60b69046c6ba910dd45836c8e4cdd7b9674e7d64085dde07ebc2bc9f5153",
+      "lockedTargetBlob": null,
+      "classification": "private whole-read scoped identity candidate observer",
+      "facts": [
+        "The locked bundled source has neither private header nor corresponding physical-identity and entity-source observation facets. Its ordinary DXF parser reads scalar groups and dispatches typed entity callbacks.",
+        "The identity observer records section/record framing, scoped physical group 5/105 candidates and actual parser admission status. It preserves unobserved or ambiguous candidates instead of inferring that all are database identities; it is not an independent payload parser or source-graph resolution.",
+        "The physical observer records bounded entity scalar groups, raw ASCII spellings and spans, including compound subrecords and in-scope ignored comments; it does not infer roles from callbacks. Both observers chain and restore earlier observers and keep a retained lease for captured data. Completion marks a bounded physical interval or EOF, not whole-import success or semantic qualification.",
+        "For one generated AC1018 ASCII POINT, bundled and standalone readers deliver the same handle 0x101 and coordinates (1,2). Candidate optional observation reports a physical entity record with seven groups, plus an outer 0x101 candidate marked Accepted and an application-scoped 0xFF candidate marked Unobserved. Opt-out retains the ordinary callback sequence."
+      ]
+    },
+    {
+      "path": "src/intern/dxfphysicalentities.h",
+      "candidateBlob": "f72961fc6512a1a7c08f497e2e90a3ebd5d05fae",
+      "candidateMode": "100644",
+      "candidateSha256": "02dc387de216cc9431a52e6f3ecc3824ed8bf532df441a7afb48190a6e5ff3a1",
+      "lockedTargetBlob": null,
+      "classification": "private bounded physical entity scalar and record observer",
+      "facts": [
+        "The locked bundled source has neither private header nor corresponding physical-identity and entity-source observation facets. Its ordinary DXF parser reads scalar groups and dispatches typed entity callbacks.",
+        "The identity observer records section/record framing, scoped physical group 5/105 candidates and actual parser admission status. It preserves unobserved or ambiguous candidates instead of inferring that all are database identities; it is not an independent payload parser or source-graph resolution.",
+        "The physical observer records bounded entity scalar groups, raw ASCII spellings and spans, including compound subrecords and in-scope ignored comments; it does not infer roles from callbacks. Both observers chain and restore earlier observers and keep a retained lease for captured data. Completion marks a bounded physical interval or EOF, not whole-import success or semantic qualification.",
+        "For one generated AC1018 ASCII POINT, bundled and standalone readers deliver the same handle 0x101 and coordinates (1,2). Candidate optional observation reports a physical entity record with seven groups, plus an outer 0x101 candidate marked Accepted and an application-scoped 0xFF candidate marked Unobserved. Opt-out retains the ordinary callback sequence."
+      ]
+    }
+  ],
+  "validation": {
+    "comparisonProbeSource": "#include \"libdxfrw.h\"\n#include \"drw_interface.h\"\n#include <iostream>\n#include <string>\nclass Receiver:public DRW_Interface\n#ifdef STANDALONE\n,public DRW_DxfEntitiesSourceHandler,public DRW_DxfEntitiesDeliveryHandler,public DRW_DxfIdentitySourceHandler\n#endif\n{public: int points=0;bool observe=true;std::string order;\nvoid addHeader(const DRW_Header *) override {}\nvoid addLType(const DRW_LType &) override {}\nvoid addLayer(const DRW_Layer &) override {}\nvoid addDimStyle(const DRW_Dimstyle &) override {}\nvoid addVport(const DRW_Vport &) override {}\nvoid addTextStyle(const DRW_Textstyle &) override {}\nvoid addAppId(const DRW_AppId &) override {}\nvoid addBlock(const DRW_Block &) override {}\nvoid setBlock(int) override {}\nvoid endBlock() override {}\nvoid addPoint(const DRW_Point& p) override {++points;order+=\"P\";std::cout<<\"point=\"<<std::hex<<p.handle<<std::dec<<\",\"<<p.basePoint.x<<\",\"<<p.basePoint.y<<\" \";}\nvoid addLine(const DRW_Line &) override {}\nvoid addRay(const DRW_Ray &) override {}\nvoid addXline(const DRW_Xline &) override {}\nvoid addArc(const DRW_Arc &) override {}\nvoid addCircle(const DRW_Circle &) override {}\nvoid addEllipse(const DRW_Ellipse &) override {}\nvoid addLWPolyline(const DRW_LWPolyline &) override {}\nvoid addPolyline(const DRW_Polyline &) override {}\nvoid addSpline(const DRW_Spline *) override {}\nvoid addKnot(const DRW_Entity &) override {}\nvoid addInsert(const DRW_Insert &) override {}\nvoid addTrace(const DRW_Trace &) override {}\nvoid add3dFace(const DRW_3Dface &) override {}\nvoid addSolid(const DRW_Solid &) override {}\nvoid addMText(const DRW_MText &) override {}\nvoid addText(const DRW_Text &) override {}\nvoid addDimAlign(const DRW_DimAligned *) override {}\nvoid addDimLinear(const DRW_DimLinear *) override {}\nvoid addDimRadial(const DRW_DimRadial *) override {}\nvoid addDimDiametric(const DRW_DimDiametric *) override {}\nvoid addDimAngular(const DRW_DimAngular *) override {}\nvoid addDimAngular3P(const DRW_DimAngular3p *) override {}\nvoid addDimOrdinate(const DRW_DimOrdinate *) override {}\nvoid addDimArc(const DRW_DimArc *) override {}\nvoid addLeader(const DRW_Leader *) override {}\nvoid addHatch(const DRW_Hatch *) override {}\nvoid addViewport(const DRW_Viewport &) override {}\nvoid addImage(const DRW_Image *) override {}\nvoid linkImage(const DRW_ImageDef *) override {}\nvoid addComment(const char *) override {}\nvoid addPlotSettings(const DRW_PlotSettings *) override {}\nvoid writeHeader(DRW_Header &) override {}\nvoid writeBlocks() override {}\nvoid writeBlockRecords() override {}\nvoid writeEntities() override {}\nvoid writeLTypes() override {}\nvoid writeLayers() override {}\nvoid writeTextstyles() override {}\nvoid writeVports() override {}\nvoid writeDimstyles() override {}\nvoid writeObjects() override {}\nvoid writeAppId() override {}\n#ifdef STANDALONE\nbool wantsDxfIdentitySource() const override {return observe;}\nvoid addDxfIdentitySource(const DRW_DxfIdentitySource& v) override {order+=\"I\";std::cout<<\"identityComplete=\"<<(v.status==DRW_DxfIdentitySource::Status::Complete)<<\" sections=\"<<v.sections.size()<<\" identityRecords=\"<<v.records.size()<<\" candidates=\"<<v.candidates.size();for(const auto& c:v.candidates)std::cout<<\" identity=\"<<c.lexeme<<\":\"<<static_cast<int>(c.scope)<<\":\"<<static_cast<int>(c.admission);std::cout<<\" \";}\nbool wantsDxfEntitiesSource() const override {return observe;}\nbool wantsDxfEntitiesDeliverySource() const override {return observe;}\nvoid addDxfEntitiesSource(const DRW_DxfEntitiesSource& v) override {order+=\"S\";std::cout<<\"records=\"<<v.records.size()<<\" groups=\"<<v.groups<<\" comments=\"<<v.ignoredComments<<\" sourceComplete=\"<<(v.status==DRW_DxfEntitiesSource::Status::Complete)<<\" \";}\nvoid beginDxfEntitiesDelivery(std::uint64_t,std::size_t,const DRW_DxfEntitiesDeliveryEvent&) override {order+=\"B\";}\nvoid endDxfEntitiesDelivery(std::uint64_t,std::size_t,const DRW_DxfEntitiesDeliveryEvent&) override {order+=\"E\";}\nvoid addDxfEntitiesDeliverySource(const DRW_DxfEntitiesDeliverySource& v) override {order+=\"M\";std::cout<<\"dispatches=\"<<v.dispatches.size()<<\" events=\"<<v.events.size()<<\" completed=\"<<v.completedEvents<<\" manifestComplete=\"<<(v.status==DRW_DxfEntitiesDeliverySource::Status::Complete)<<\" \";}\n#endif\n};\nint main(int argc,char**){std::string data=\"0\\nSECTION\\n2\\nHEADER\\n9\\n$ACADVER\\n1\\nAC1018\\n0\\nENDSEC\\n0\\nSECTION\\n2\\nENTITIES\\n0\\nPOINT\\n5\\n101\\n102\\n{APP\\n5\\nFF\\n102\\n}\\n8\\n0\\n10\\n1.0\\n20\\n2.0\\n0\\nENDSEC\\n0\\nEOF\\n\";Receiver r;r.observe=(argc==1);dxfRW reader(\"unused\");bool ok=reader.readAscii(&r,false,data);std::cout<<\"ok=\"<<ok<<\" points=\"<<r.points<<\" order=\"<<r.order<<'\\n';return ok&&r.points==1?0:1;}\n",
+    "procedure": [
+      "Archive exact target using git -C /Users/dli/dev/LibreCAD archive 2043e5254fbf71729e97bd54e48a184153161ff2 libraries/libdxfrw and extract to a fresh directory. Its CMake references an untracked cmake/libdxfrwConfig.cmake; create an empty placeholder solely for configuration. Configure and build dxfrw from archived source. Its default CMake flags emitted pre-existing unused-code warnings and do not enable -Werror; no warning suppression was applied.",
+      "Configure fresh candidate: cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_DEDUP_TEST_ADAPTER=ON; cmake --build BUILD --target libdxfrw_table_content_dxf_tests -j 6; ctest --test-dir BUILD -R '^libdxfrw_(identity_source_namespace|entities_source_transport)$' --output-on-failure. Candidate build uses -Werror.",
+      "Compile comparisonProbeSource against each tree and its own static library: c++ -std=c++17 -Wall -Wextra -Werror -I SRC PROBE LIBDXFRW_A -o BIN; add -DSTANDALONE for candidate only. Run target and candidate without arguments for opt-in and candidate with any argument for opt-out. Candidate identity codes scope 0=Outer, 1=Application; admission 1=Accepted, 0=Unobserved. B/P/E/S/M/I denote begin-event, POINT callback, end-event, physical-entity report, delivery manifest and identity-source report."
+    ],
+    "testBlobs": {
+      "tests/table_content_dxf_tests.cpp": "a8398d8cc078eccf6e0a923108565409271a5653",
+      "tests/entities_source_controls.h": "1be718dada7b9313470885f60673eb7bcefb85a0",
+      "tests/identity_source_controls.h": "d8c18e97ee210767bf0feea9670714930832cad7"
+    },
+    "results": {
+      "focusedCTest": "PASS 2/2",
+      "bundled": "point=101,1,2 ok=1 points=1 order=P",
+      "candidateOptIn": "point=101,1,2 records=1 groups=7 comments=0 sourceComplete=1 dispatches=1 events=1 completed=1 manifestComplete=1 identityComplete=1 sections=2 identityRecords=1 candidates=2 identity=101:0:1 identity=FF:1:0 ok=1 points=1 order=BPESMI",
+      "candidateOptOut": "point=101,1,2 ok=1 points=1 order=P",
+      "focus": "Generated controls check ASCII/binary source scalar sequences and spans, compound subrecords, scoped identities and parser admission, independent physical walk, quotas, callbacks and retries. These are bounded local controls."
+    }
+  },
+  "limitations": [
+    "Generated controls do not establish all entities, all producer implementations or a complete qualified namespace.",
+    "Observed section and EOF completion do not alone establish successful whole import, semantic identity, source graph closure or output authorization.",
+    "The bundled normal build uses its own default warning flags and emits existing unused-code warnings; no warning suppression was used. The probe and fresh candidate build use -Werror."
+  ]
+}

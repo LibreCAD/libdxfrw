@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "p8d-underlay-staged-link-inspector-2026-11-29",
+  "supportClaimEffect": "none",
+  "scope": "Shared active staged-DXF output observer for PDF, DGN and DWF underlay entity definition links and definition owner, kind and optionally literal ASCII path/sheet fields.",
+  "checks": "Unique primary handles; required owner and definition reference; type-specific minimum version; bounded record and scalar sizes; active writer/version/binary/classifier context; unique expected and observed records; optional exact ASCII path/sheet. Separate dictionary membership and consumer graph proof remains required.",
+  "validation": {
+    "cells": "AC1021 DWF-only, and AC1024/AC1032 PDF, DGN and DWF; ASCII/Binary and standalone/LibreCAD legacy classifier profiles: twelve generated cells.",
+    "negativeControls": "Nineteen wrong or malformed cases per cell include wrong identity, definition target, kind and owner; missing and duplicate expectations; altered path/subclass/physical handle; duplicate identity/reference; missing owner; invalid null target; wrong classifier and non-ASCII scalar expectation. Every failed write preserves the previous destination and a corrected same-writer retry succeeds.",
+    "tests": "The staged UNDERLAY and IMAGE inspectors and dwg2dxf_underlay_definition_graph pass; log SHA-256 35b26a2802ee5046db33e1c1f7b583a6f19a6ab8f99061535d5a807c18e98f04.",
+    "testSourceSha256": "17b0df7db86169e808e62e237362e91eee2cae8fb46c88d38eeb79283dd556a0"
+  },
+  "limits": [
+    "dwg2dxf and the bounded LibreCAD typed-graph profile use the observer; broader consumer integration remains open. See p8d-librecad-typed-underlay-2026-11-29.json.",
+    "No independent proof of dictionary membership, unselected non-underlay graph, source provenance, entity geometry, external file rendering or final publication.",
+    "No generated DWG/DXF fixture is committed."
+  ],
+  "adapterIntegration": "dwg2dxf invokes the definition observer on staged OBJECTS for current-generation sets of 1 to 4096 definitions, with output-remapped handles and owners. The literal ASCII path/sheet check is applied only when its supported encoding preconditions hold; larger sets retain the previous path. The existing typed root/dictionary graph test passes with this inspection enabled.",
+  "adapterEntityIntegration": {
+    "scope": "For up to 4096 current-generation UNDERLAY entities with distinct nonzero source handles and no raw UNDERLAY carrier, dwg2dxf checks emitted definition links and kinds in both BLOCKS and ENTITIES against the writer source-to-output identity map. Unqualified source-less or raw-carrier sets keep the prior route without this assertion.",
+    "validation": "Existing PDF/DGN/DWF graph controls pass with staged entity and definition inspection enabled, including new model/block section checks, ASCII/Binary reopen and source-less fallback; targeted inspector, adapter graph and IMAGE observer tests pass. Log SHA-256 458517ad0600daf57abc42ec9c494ba50bd403ba5134e62c7d4d1ed7382c0871.",
+    "independent": "ezdxf 1.4.4 reads four scratch-only generated 2010/2018 ASCII/Binary outputs and checks all three entity kinds, definition and named-dictionary links, insertion, scale, rotation, flags, contrast, fade, path and sheet; audit reports zero errors and fixes. Receipt SHA-256 80d7b052fcaf02e42f8ac82465148001553d4809423b3a0c6bea94e6f7595185. Inverse clipping and native DWG producer semantics were not checked."
+  },
+  "ciInventoryRepair": {
+    "sourceReleaseFiles": 1526,
+    "frozenTestInventoryCount": 1411,
+    "inventoryChange": "Only libdxfrw_staged_underlay_links was added to the hosted-profile test-name inventory.",
+    "implementationDigestSha256": "aa94ef75953e04ccc4aa6a16632c37a48ffcfa79e0b1b083ef12ae54fd1fc728",
+    "validation": "A clean checkout passed source-release inventory, implementation digest, qualification workflow contract and hosted-profile CTest inventory checks.",
+    "supportClaimEffect": "none; prior qualification receipts remain bound to their own digests."
+  }
+}

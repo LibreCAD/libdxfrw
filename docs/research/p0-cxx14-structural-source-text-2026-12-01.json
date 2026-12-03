@@ -1,0 +1,55 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-cxx14-structural-source-text-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "bba9624fcde9f1275e7fa7af6a8500034a1d6b75",
+  "candidateCommit": "2bd8f4a0c2aaedbaee64897d747e2abc332e2c3a",
+  "scope": "C0.2 remove direct std::string_view references from the private DXF structural-source observer while preserving keyword matching and source-byte accounting.",
+  "supportClaimEffect": "none",
+  "progressEffect": "Partial C0.2 slice; codec 27/82 (32.9%), consumer 2/49 (4.1%), refactoring 6/22 (27.3%) remain unchanged.",
+  "source": {
+    "path": "src/intern/dxfidentitysource.h",
+    "baseSha256": "f84ad22e816cbc428536b78c8c145ba2f9201691f340af6d410978f9d79034a5",
+    "candidateSha256": "3f0c60b69046c6ba910dd45836c8e4cdd7b9674e7d64085dde07ebc2bc9f5153",
+    "patchSha256": "991230de384b0be90924821752b11baf73b64185e6f6856fd7b52966ea6993a9",
+    "sourceReview": "Triage classifies this as an extra_unreviewed standalone header; no existing reviewed-source entry was rebound or promoted."
+  },
+  "contracts": {
+    "keywords": "All expected names are existing static literals. The candidate compares the existing borrowed or owned text with the literal, folds ASCII lowercase only and preserves exact-length and embedded-NUL behavior.",
+    "accounting": "Pass the same text and raw byte lengths to the existing quota/lease charge operation; binary input still charges zero raw bytes. Overflow before charging and failure status remain unchanged.",
+    "ownership": "No source text storage, callback lifetime, lease or public API changes are made. The borrowed reader interface, public headers and ABI remain outside this partial slice."
+  },
+  "verification": {
+    "build": "Isolated macOS arm64, Apple Clang 21.0.0, CMake Release -O0 -DNDEBUG with warnings treated as errors.",
+    "differential": {
+      "command": "clang++ -std=c++17 -O2 -Wall -Wextra -Werror /private/tmp/libdxfrw-identity-source-differential.cpp -o /private/tmp/libdxfrw-identity-source-differential && /private/tmp/libdxfrw-identity-source-differential",
+      "sourceSha256": "8bb18e51db73ec971a885f6879f92f3c08c95e7c0ec81a4d44e1fac90ff84df7",
+      "method": "Extract the previous actual keyword comparator and candidate comparator plus actual new charge method. Compare 2024400 owned-string and borrowed-view keyword results against the previous method for all 13 actual literals and an empty control, all byte substitutions, embedded NUL and 50000 deterministic mixed-byte strings. Check 200000 candidate charge/overflow outcomes against the compiler checked-add oracle, including size_t maximum boundaries. Repeat under address/undefined instrumentation with UBSAN_OPTIONS=halt_on_error=1.",
+      "result": "Both runs passed.",
+      "artifactNote": "The comparator is temporary source identified by hash; it is not a committed test."
+    },
+    "cxx14": {
+      "command": "clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror /private/tmp/libdxfrw-identity-source-cxx14.cpp -o /private/tmp/libdxfrw-identity-source-cxx14 && /private/tmp/libdxfrw-identity-source-cxx14",
+      "sourceSha256": "cce95ec251e2c4653318204c14a3e6fe4014eae19f40773156b3db0d58b9a212",
+      "method": "Extract the actual keyword and charge methods into a minimal stub, check case, suffix, exact accounting and size_t overflow; repeat with address/undefined instrumentation.",
+      "result": "Both passed; this does not compile the complete observer, reader, installed headers or library as C++14."
+    },
+    "ctest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-next-slice10-build --output-on-failure -R '^(libdxfrw_identity_source_namespace|libdxfrw_structural_source_origins|libdxfrw_dictionary_source_origins|libdxfrw_resource_original_publications|libdxfrw_symbol_original_publications)$'",
+      "passed": 5,
+      "logSha256": "5e9bd5de5ecf680bf9d70d9cb024e824cd0e4ab50aa575fc5220a012a772e295",
+      "coverage": "Generated source-capture, quota, origin, dictionary, resource and symbol publication controls."
+    },
+    "instrumentedCtest": {
+      "command": "UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-next-slice10-sanitized-build --output-on-failure -R '^(libdxfrw_identity_source_namespace|libdxfrw_structural_source_origins|libdxfrw_dictionary_source_origins|libdxfrw_resource_original_publications|libdxfrw_symbol_original_publications)$'",
+      "flags": "-O0 -DNDEBUG -fsanitize=address,undefined -fno-omit-frame-pointer on library and tests, with matching sanitizer linker flags.",
+      "passed": 5,
+      "logSha256": "27a3efd0eaf499318dbaa311c8950e50123190939f27931d4cf59f2cf63b9a09",
+      "limit": "Selected macOS controls only; no full-library C++14 or ABI qualification."
+    }
+  },
+  "limits": [
+    "No source review, format support or native application qualification is promoted.",
+    "Full-library C++14, installed API and release ABI remain open."
+  ]
+}

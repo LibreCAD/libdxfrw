@@ -1,0 +1,46 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-librecad-text-generation-2026-11-29",
+  "date": "2026-11-29",
+  "status": "BOUNDED_CONSUMER_FIX",
+  "supportClaimEffect": "none",
+  "consumerCommit": "6c2c6940a8c83f1563076fea77143506e98515a3",
+  "authority": "https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-DXF/files/GUID-62E5383D-8A14-47B4-BFC4-35824CAE8363.htm",
+  "problem": "Both codec providers import TEXT group 71 values 0,2,4 into the respective editable LibreCAD properties, but the previous writeText path left textgen at zero; saving lost the reversed or upside-down flag.",
+  "change": "Use the existing textGenerationFlags helper for the current TEXT property before DXF or DWG write. The helper maps the three modeled states to 0,2,4.",
+  "baseline": {
+    "systemLog": "/private/tmp/text-generation-probe/system.log",
+    "systemSha256": "7064d324ab20d5c4dedc3a7a7d71db66b79aa65fadd7818c21865de08a38aeb3",
+    "bundledLog": "/private/tmp/text-generation-probe/bundled.log",
+    "bundledSha256": "10656b9da83b413e228520c8a0ec9d61c06dc0eb64b143fe627bb5f0f2ca2109",
+    "result": "Generated AC1015 input imported the three live states; both saved DXFs decoded via ezdxf as 0,0,0."
+  },
+  "validation": {
+    "system": {
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/lc-facet-system-clean-20261129/librecad_system_codec_tests 'DXF TEXT generation follows imported and edited properties' --reporter compact",
+      "log": "/private/tmp/text-generation-probe/system-final.log",
+      "sha256": "3d20e571f3058eae11dc7b92c6f13650698f047ad5cabfe41696a6f5b8bbb44b",
+      "result": "12 assertions passed"
+    },
+    "bundled": {
+      "build": "cmake --build /private/tmp/librecad-pr3289-bundled-check-20261125 --target librecad_dxf_roundtrip_tests --parallel 2",
+      "test": "QT_QPA_PLATFORM=offscreen /private/tmp/librecad-pr3289-bundled-check-20261125/librecad_dxf_roundtrip_tests 'DXF TEXT generation follows imported and edited properties' --reporter compact",
+      "log": "/private/tmp/text-generation-probe/bundled-final.log",
+      "sha256": "4ca8bdf0a94a5777972441438bf2f8ea12e2be60d768051a5d904fcd8f470564",
+      "result": "12 assertions passed"
+    },
+    "peer": {
+      "reader": "ezdxf 1.4.5",
+      "result": "Reads the system-provider saved TEXT generation flags as 0,2,4.",
+      "log": "/private/tmp/text-generation-probe/ezdxf.log",
+      "sha256": "c36bcb1508ebb30c7dd5492764d18bbf70892ee75c68bd0aa718d521da955662"
+    },
+    "coverage": "Locally generated ASCII AC1015 input, ASCII AC1024 output, unchanged live states and edited states, physical group checks and fresh LibreCAD reopen for edits.",
+    "fixtureFilesAdded": 0
+  },
+  "limitations": [
+    "Combined group 71 value 6 is outside the current single-valued LibreCAD property and remains unqualified; this change does not preserve that combination.",
+    "The adapter assignment also reaches the DWG writer; independent DWG output/readback and native rendering have not been qualified.",
+    "The existing renderer's visual use of these properties and binary DXF, other versions and external native application behavior remain separate work."
+  ]
+}

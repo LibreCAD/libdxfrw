@@ -1,0 +1,48 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "status": "FROZEN_SOURCE_TEST_SNAPSHOT_PENDING_COMMIT_BINDING",
+  "slice": "C0.4.s05.pre2004-text-color-name",
+  "baseCommit": "cd35c5f26",
+  "sourceSha256": "821f98e004cd1ceb0ee58a83e060e3b5b75ff8fe7678a1dc59f1dbf7eac46f01",
+  "testSha256": "edd67b9d2b2470f2a4577dd466ee70e7baddca1c99a267020d3caccc97894c9a",
+  "sourceBlob": "cf20c97216050f7e3c1af9c6b7800ff8bb1837d6",
+  "testBlob": "82675fe56508ca409bfbbf2fd106c29b9d9cdfcd",
+  "sourceTestManifestSha256": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+  "productionManifestSha256": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+  "behavior": "Before an ordinary TEXT record, refuse nonempty colorName for AC1009, AC1014 and AC1015 after subtype dispatch and existing preflight/R12 guards. AC1018 retains the selected name.",
+  "controls": [
+    "Registered libdxfrw_dwg_entity_table_ref_diagnostic CTest passes. Ordinary TEXT direct, LINE/POINT route, caller-derived direct, public-tag mismatch, ASCII/Binary, compatible and RequireLossless text policy, direct and adapter refusal, atomic destination and immediate corrected same-writer/adapter retry; existing R12 combined-loss diagnostic precedence.",
+    "Caller comparator covers modeled public scalar/string/coordinate/handle fields and requires tested sidecars empty; it is not a universal private-object snapshot.",
+    "ezdxf 1.4.5 and physical HEADER/group 430 checks pass for 96 retained direct/adapter outputs; ezdxf normalizes AC1014 to AC1015 in memory.",
+    "204 dispatched ATTRIB, ATTDEF, MTEXT, RTEXT, ARCALIGNEDTEXT and caller-derived via base-route cases have identical logs and output bytes against baseline; direct ordinary-derived route is tested separately and intentionally excluded from this differential."
+  ],
+  "baselineReceipt": "docs/research/p0-c04-pre2004-text-color-name-baseline-2026-12-02.json",
+  "commands": [
+    "ctest --test-dir /private/tmp/text-color-impl-build -R ^libdxfrw_dwg_entity_table_ref_diagnostic$ --output-on-failure",
+    "/private/tmp/text-color-impl-build/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-old-text-color-name /private/tmp/text-color-impl-controls",
+    "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B tools/research/verify_pre2004_text_color_name_refusal.py /private/tmp/text-color-impl-controls --output /private/tmp/text-color-impl-peer.json",
+    "Retained subtype probe executables /private/tmp/text-color-subtype-baseline/probe and /private/tmp/text-color-subtype-candidate/probe each accept their output directory; compare 204 log lines and each output byte."
+  ],
+  "evidenceSha256": {
+    "/private/tmp/text-color-impl-ctest.log": "533c0d7fc48bcbcabc6f06fa2aa51e6db3c8d39f0d1b1eee066eb2fb61006ec0",
+    "/private/tmp/text-color-impl-focused.log": "a3b8224a0122e877bdcf31f14acb6961f98b06ab86d9def872f750000e0c4df8",
+    "/private/tmp/text-color-impl-peer.log": "51354e9b84ac3f138d5b19c4d1c4b9e414ddda46f3f0d28666fbf54c3d8e2610",
+    "/private/tmp/text-color-impl-peer.json": "c86d0b22d0c845302234cd1b3d1fec66fc5b36a4bdac1557370ccf39c476e776",
+    "/private/tmp/text-color-subtype-baseline.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-color-subtype-candidate.log": "c38e6298f98c8d7ca82810a00493ce917ba50d2b24090675d2482f9ae4a67b94",
+    "/private/tmp/text-color-subtype-baseline/probe": "fa590c560048d9e2faa80e949ac29866f11b3f64bc5bfce5092942a9053ca814",
+    "/private/tmp/text-color-subtype-candidate/probe": "cc8af9ffafa7e782ad259c28d0c3499abbd719adac0fd969111b464b520cc8eb",
+    "/private/tmp/text-color-evidence-package/docs/research/p0-text-color-subtype-output-manifest-2026-12-02.txt": "54e87d41db720ed597fb838a87b8386254e73989f58dce529b8a135e16ab0e04",
+    "/private/tmp/text-color-270-manifest.txt": "f99239a433de89d5d5304d1b1c5d0fc5cf0c013417ee35175feacaacd3e965e4",
+    "/private/tmp/text-color-791-manifest.txt": "773db0e9a2a579fcc5dd363c2a5490eebd095ba7f539d46e67a588651d00b9c1",
+    "/private/tmp/text-color-source-test-cd35.patch": "2c37742ffbb1185a0107e0d52eb419c142c3f8066a4184b6b3884a6c4c9d9984",
+    "/private/tmp/libdxfrw-text-color-implementation/tools/research/verify_pre2004_text_color_name_refusal.py": "386a55bc265148e52ba9de89b67c1fe5bde15eca6d0834f8133410f5636edcab",
+    "/private/tmp/libdxfrw-text-color-implementation/tools/research/pre2004_text_color_name_subtype_probe.cpp": "9eb6f781a0a4058c9e7a0c91b0a9437e9e61b0b7ac2b7908af446bf11d713259"
+  },
+  "outputManifest": "p0-text-color-subtype-output-manifest-2026-12-02.txt",
+  "limits": [
+    "Generated writer controls only; no native rendering, universal DXF representability or broad version qualification.",
+    "Shared build cache subsequently changed; current cache is not claimed to prove historical compiler flags.",
+    "Final clean commit archive must match the 270/791 manifests and research tool hashes before source-bound completion."
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p6-c1-ac1024-ltype-special-target-census-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "cdea08ba18f3655ed9760d168bcfd79de0a272a1",
+  "candidateCommit": "8ad4ddb424d3e47028d49ac59c3686fb3a761d15",
+  "status": "PRIVATE_SELECTED_LTYPE_SLOT_TARGET_CENSUS",
+  "supportClaimEffect": "none",
+  "scope": "C1.2 selected AC1024 Continuous LTYPE source census: require each of the two already recorded LTYPE_CONTROL special-slot target handles to occur exactly once in the same finalized published frame report.",
+  "authority": "ODA v5.4.1 section 20.4.57 describes the two hard-owned special LTYPE_CONTROL references outside the ordinary member count; section 23 describes the object map. The order conflicts with independently observed producer evidence, so this change assigns neither slot name nor semantic role and changes no DWG reader or parse body.",
+  "implementation": {
+    "source": "src/intern/dwg_ac1024_ltype_member_wire.h",
+    "test": "tests/dwg_ac1024_ltype_member_wire_tests.cpp",
+    "patchSha256": "9b84b42172dbf6d4b2ac7d209dc8fcbc1a0912b96bba93c7cedb18e3a6245d35",
+    "sourceSha256": "65194bb3343d17ff401a0a6445a7d80094cc19999633557ceb12875c581bcb79",
+    "testSha256": "5b16ad8861b9aa73e553a3913dfff13e0a7146184f56f1d06b4ca84226b1ca28",
+    "behavior": "Count each already-distinct nonzero special target within the existing bounded published-once census scan, reject absent or duplicate rows, and clear output on failure. Do not inspect special-target frame type, payload, parent or name. The check is allocation-free and does not alter source parsing, CLI wiring or output eligibility."
+  },
+  "verification": {
+    "baseline": "The unmodified base test passes with the exact-base inline helper and candidate-linked support library. Adding the special-target omission/duplicate controls caused the unmodified implementation CTest to fail. This is a focused inline-helper baseline comparison, not a complete baseline-library build.",
+    "focusedCTest": {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-c1-slots-build -R '^libdxfrw_dwg_ac1024_ltype_member_wire$' --output-on-failure",
+      "result": "1/1 passed. Generated and live census each reject omission and duplication for either recorded target, clear the proof and accept corrected retry. An internally consistent reversal of the two targets remains accepted, so the test does not assign special-slot semantics.",
+      "logSha256": "713e1434767c6028b87cce4be4912f98bb61bdc2cc199c40c032425cb1337454"
+    },
+    "producerLive": {
+      "command": "/private/tmp/libdxfrw-c1-slots-build/tests/libdxfrw_dwg_ac1024_ltype_member_wire_tests --live /private/tmp/libdxfrw-c3-ltype-provider-20261201/continuous.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/role.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/target.dwg /private/tmp/libdxfrw-ltype-live-mutations-20261201/name.dwg",
+      "sourceSha256": "c41d84eb4c7f5cd6e9dbcf5b85c4ad75666677fedc406b2543963aeca93ace06",
+      "provenance": "Locally authored ezdxf input converted by ODA 27.1; prior live-source receipt records independent source and role decoding.",
+      "result": "155 frames joined, including both recorded special handles. Four report mutations refuse with proof reset and corrected retry; the three pre-existing CRC-resealed physical controls and same-reader retries also pass. The swapped-slot check changes only the caller-owned evidence/control pair, not the physical source.",
+      "logSha256": "40f0165e8c25f1e598c10c0b45d5f26c910ff2212bdba8138956bc6f90b09f3e"
+    },
+    "instrumented": {
+      "flags": "-fsanitize=address,undefined -fno-omit-frame-pointer on library and test",
+      "commands": [
+        "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-c1-slots-asan -R '^libdxfrw_dwg_ac1024_ltype_member_wire$' --output-on-failure",
+        "ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 /private/tmp/libdxfrw-c1-slots-asan/tests/libdxfrw_dwg_ac1024_ltype_member_wire_tests --live <same four inputs above>"
+      ],
+      "result": "1/1 plus live producer and mutation/retry passed. LeakSanitizer is unsupported on the macOS host; no leak-detection claim.",
+      "ctestLogSha256": "833757b024eaa7aa726e364aef265bfc85066840a15ae3fd65f9c88ad1fd5032",
+      "liveLogSha256": "40f0165e8c25f1e598c10c0b45d5f26c910ff2212bdba8138956bc6f90b09f3e"
+    },
+    "inventories": {
+      "commands": [
+        "python3 tools/generate_build_inventory.py --check",
+        "python3 tools/run_native_qualification.py check-inventory --build-dir /private/tmp/libdxfrw-c1-slots-build",
+        "python3 tools/check_qualification_workflow.py"
+      ],
+      "result": "PASS: 1564 release files, 1432 CTests and workflow contract. No test names or release paths added; implementation digest must be refreshed on the integrated candidate."
+    }
+  },
+  "limits": [
+    "Frame-report membership does not prove the special targets are LTYPE records, validate their contents or owner links, or settle the source slot-order conflict.",
+    "The report and generation stamps are caller-supplied; no global frame identity census, HEADER/graph closure, CLI/output eligibility, native interoperability or other producer profile is claimed.",
+    "Producer drawing and physical mutation inputs are local assets identified by hash, not committed."
+  ]
+}

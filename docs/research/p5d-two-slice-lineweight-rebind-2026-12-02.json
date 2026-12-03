@@ -1,0 +1,64 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "FROZEN_LINEWEIGHT_SNAPSHOT_PENDING_COMMIT_BINDING",
+  "baseCommit": "dc37f2e3d",
+  "sourceSha256": "d12b33e2294a91c40c2c3d967b4acf9ec7f73453cdbcccbc3c67b87648286ceb",
+  "testSha256": "3564f8f5d91fcdd9cd0dcf152745113f1b4e2c865f13d60e96f52bdc9504eb58",
+  "productionManifest": {
+    "fileCount": 270,
+    "sha256": "51daf386e022dbf85b600fcebf5f6272bf1875975c65ed440fc60c4c65288b23",
+    "path": "/private/tmp/lineweight-270-manifest.txt",
+    "method": "regular src,dwg2dxf,cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "sourceTestManifest": {
+    "fileCount": 791,
+    "sha256": "cc5860956912f58e2824fabb11a9bd60644511a73faf6842f309748f15e8a8cb",
+    "path": "/private/tmp/lineweight-791-manifest.txt",
+    "method": "tracked src,dwg2dxf,tests,cmake plus CMakeLists.txt and libdxfrw_sources.cmake; sorted path, space, SHA-256, newline"
+  },
+  "toolSha256": {
+    "tools/research/legacy_primitive_lineweight_refusal_probe.cpp": "1a6c2e7a90497e250244179d170700134df4aaa27ca09933d7389196e5fb209c",
+    "tools/research/verify_legacy_primitive_lineweight_refusal.py": "a8d56e5beb6b3f148e6567640f0b7a2d3c695eb82c841a81f4d1a0f19afacf74",
+    "tools/research/legacy_primitive_lineweight_policy_differential.cpp": "20810248e1ef12736383170798f4bf5c08fbbee5deb7a49f1e287981fe82f0f5",
+    "tools/research/legacy_primitive_lineweight_subtype_differential.cpp": "d29b376ccccae51c3011fde4f13a648d1090e6974bdfb4525c338cc3779f755f",
+    "tools/research/verify_r14_lwpolyline_lineweight_rebind.py": "146dee5bc7105870abb080bc990528d54fc4f41357e5c9baa81157c20abd86e7",
+    "tools/research/inventory_p5d_ac1024_inline_tablecontent_lineweight_rebind.py": "b763434241a9e86c538936e30a114e260ba0e19844a04909f9b06ea268d79fd5",
+    "tools/research/inventory_p8d6_helix_lineweight_rebind.py": "33f0f395669a0efd3f4fac6ff43bd95c21a866e4aa64d58d3824e31cb7bdc1f0",
+    "tools/research/pre2004_line_color_name_refusal_probe.cpp": "3ace21ba6209f907366d121c09e9dcb3036149d5bff2ca1679abf7b9d3383bb1",
+    "tools/research/verify_pre2004_line_color_name_refusal.py": "dc44c04be642cf5202c239babd1ddf0317f8ac16b9acaaec80373c9d664d498a",
+    "tools/research/pre2004_primitive_color_name_refusal_probe.cpp": "99eeaa8a1434df206baf3dabd602f95240e03decccaa364b5c733c9ada2e279d",
+    "tools/research/verify_pre2004_primitive_color_name_refusal.py": "4576dd55c8af4ef27971952888c8807b7ca89b43d55445f673340be130899622",
+    "tools/research/pre2004_primitive_alpha_refusal_probe.cpp": "4e2a3f899d2cdc6647140b2218e7d9952e03c470b00a2c37faefbbe371a69805",
+    "tools/research/verify_pre2004_primitive_alpha_refusal.py": "939734d294e3f6c447fdd4166c88469b60490809792a208791b84d083e22f22d",
+    "tools/research/verify_r12_text_ltype_scale_controls.py": "add7c3c0529e5c3d318ec5bb18d1e058710ccff27e009b40722c95edad3b361b"
+  },
+  "bindingRequirement": "Compare final clean commit archive byte-for-byte with both manifest path/hash lists and each relevant research-tool hash; current-source closure remains pending integration.",
+  "slices": [
+    "P5-D.1.s01.ac1024-inline-generated",
+    "P5-D.1.s01.remaining.generated-object-tags"
+  ],
+  "priorReceipt": "docs/research/p5d-two-slice-alpha-rebind-2026-12-02.json",
+  "controls": [
+    "Separately named source inventory passes, extra-newline source mutant rejected.",
+    "AC1024 generated TABLECONTENT spec CTest and allocation retry pass.",
+    "Standalone TABLECONTENT Compatible/RequireLossless malformed refusal/retry and independent ASCII/Binary Unicode group 1/300 and owner checks pass."
+  ],
+  "evidenceSha256": {
+    "/private/tmp/lineweight-p5d-inventory.json": "333f8e1a92a38f5e4887c4a6e747ff61851cbba7c1c4c7a94e15164a24a8c84e",
+    "/private/tmp/lineweight-p5d-source-mutant.log": "2678b8b14bb2d6e321258d508a3513c418e5215bbd1a28dd961c383c2b43be8f",
+    "/private/tmp/lineweight-p5-vectors.log": "491c707a8c5300a0a1f15b8aa0378927b428dfa5f0f7d59d3bf5626f78b4b5aa",
+    "/private/tmp/lineweight-tablecontent.log": "73ade8408b80e3b53eb2f1af8a83196a7d065bce0883a8468c37d580c81a740e",
+    "/private/tmp/lineweight-tablecontent/tablecontent-name-ascii.dxf": "b51b5eb6a1370530ae6b40850852111ab9a036a42bcdec3f7b28cd3198357439",
+    "/private/tmp/lineweight-tablecontent/tablecontent-name-binary.dxf": "780259c060a66f21ada54afed3394d0c2ba5ea5cdc07165271d6bf0bade8efff"
+  },
+  "commands": [
+    "python3 tools/research/inventory_p5d_ac1024_inline_tablecontent_lineweight_rebind.py --root .",
+    "ctest --test-dir BUILD -R ^libdxfrw_ac1024_table_content_spec_vectors$ --output-on-failure",
+    "tools/research/run_tablecontent_standalone_tags.sh BUILD SCRATCH EZDXF_PYTHON"
+  ],
+  "limits": [
+    "Generated unlinked standalone object only; no linked TABLE graph, producer, native rendering or version-wide qualification.",
+    "Source-gate inventory is not a full TABLE export."
+  ]
+}

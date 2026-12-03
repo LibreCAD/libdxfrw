@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "7119ee6ae20bc07c9931b4cb61d7b6717e74dc2c",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF and DWG entity transparency mapping",
+  "scope": "Review private entity transparency conversion across the pinned bundled and standalone codec, including a selected generated ASCII/Binary LINE comparison.",
+  "targetComparison": {
+    "targetTreePath": "libraries/libdxfrw/src/intern/dxftransparency.h",
+    "result": "The pinned bundled tree lacks this helper. Its DXF entity parser stores group 440 directly in the public transparency field and its DXF writer emits that field directly; its DWG entity writer forwards the field to the ENC encoder. The standalone helper distinguishes selected DXF and DWG alpha type bytes and performs explicit conversion.",
+    "lockedBlobs": {
+      "libraries/libdxfrw/src/libdxfrw.cpp": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+      "libraries/libdxfrw/src/drw_entities.cpp": "bb6bae561077c273241670843137e10b4c3e9ba1"
+    }
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxftransparency.h",
+      "candidateBlob": "f3f095cc923d9e71ed80af4cdc876e7c64943644",
+      "candidateMode": "100644",
+      "candidateSha256": "7575a90c881a856f13080dedcaab355eca9addf413091febba2f3e959c59a45c",
+      "lockedTargetBlob": null,
+      "classification": "private DXF group-440 and DWG ENC transparency conversion",
+      "facts": [
+        "The standalone helper maps selected DXF explicit-alpha type 0x02 to the public DWG-style type 0x03 and maps it back on output. It preserves the low alpha byte and refuses unrepresentable reserved bits; ByLayer is omitted on DXF output and the selected ByBlock marker is preserved.",
+        "For a generated R2010 LINE with DXF group 440 value 0x02000080, the bundled reader delivered 0x02000080 while standalone delivered 0x03000080. On the bundled-normalized ASCII/Binary files both wrote the selected group 440 and line geometry, and ezdxf independently read those values."
+      ],
+      "open": [
+        "The original ezdxf-authored ASCII input delivered its LINE but then failed with BAD_CODE_PARSED in the no-op adapter. Follow-up isolated an ezdxf MATERIAL shape that the explicit sparse raw-capture policy accepts; the standard CLI imports it but encounters a separate LAYER plot-style output gate. The bundled-normalized files were used for this replay comparison. Do not infer complete source interoperability, alpha rendering or producer-wide support from the selected fields."
+      ]
+    }
+  ],
+  "validation": {
+    "focused": "The transparency-format-boundaries executable and libdxfrw_dxf_transparency_xref_roundtrip CTest passed.",
+    "dwgBoundaryLogSha256": "a1ba8c83f03ff3816513b1ef49d29e9451a7be5897338d35a8e55a403ae9a311",
+    "xrefLogSha256": "dc4726a080f7fb7a72e4db401ba2e3ab4efc54ad6b1fba59fbd91173a37e760e",
+    "comparison": "An ezdxf 1.4.5 R2010 source with one LINE and 0x02000080 group 440 was written in each transport. The pinned bundled codec read and replayed each; separate bundled and standalone adapters then read those normalized files and re-exported in the same encoding. The independent ezdxf reader checked both endpoints and group 440 on source and replay. DYLD_PRINT_LIBRARIES confirmed the pinned bundled library.",
+    "originalEzdxfSourceSha256": {
+      "ascii": "1dbcf14d9b4dcd0f6118b350460d6d17fae24eba5cb6364b497df724b1507970",
+      "binary": "44ab913bf97c64f1fac5cc17160c8668d167255de829c80fd1776bd23f18f025"
+    },
+    "candidateLibrarySha256": "3be7e57bc991140780eab6ff590a183487f16e4715c26b1a9f8271245b89b3b1",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "adapterSourceSha256": "5b8b55fcb350015895b9056af4a82237c8bd56e30753797f5a22381e35b25ead",
+    "independentReaderSha256": "92f6ec000d9ee9d76c09db71d6c899f49d5d4b812590563291cc3475018c21be",
+    "readbackSha256": "6312aaa9e5718c4893fa04635ff0bc7dbfe26b53fd05585b0a3661da130231d2",
+    "readback": {
+      "bundled-ascii": {
+        "sha256": "60d389f61abb2079b2d735f1612199db692077c57eefb59cb7b9ee7e09c91549",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "bundled-binary": {
+        "sha256": "3e427041618319f3a6e279cfa2376707d51791af17930479530dfbe2d6075f4c",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "replay-bundled-ascii": {
+        "sha256": "60d389f61abb2079b2d735f1612199db692077c57eefb59cb7b9ee7e09c91549",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "replay-bundled-binary": {
+        "sha256": "3e427041618319f3a6e279cfa2376707d51791af17930479530dfbe2d6075f4c",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "replay-standalone-ascii": {
+        "sha256": "c05013c1e7ff05f6e43a8e9a967c685c0661c92196bc721d3738189590ac7033",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "replay-standalone-binary": {
+        "sha256": "3826b2abd65c8693de498a786301b2ade88ec0d54e46234940f456457b2471fd",
+        "group440": 33554560,
+        "start": [
+          1.0,
+          2.0,
+          0.0
+        ],
+        "end": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "relatedEvidence": [
+    "docs/research/p6-transparency-format-boundary-roundtrip-2026-11-11.json",
+    "docs/research/p0-c0-ezdxf-transparency-source-material-boundary-2026-12-01.json"
+  ],
+  "supportClaimEffect": "No consumer, native alpha or source profile is promoted."
+}

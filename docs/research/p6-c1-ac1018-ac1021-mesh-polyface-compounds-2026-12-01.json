@@ -1,0 +1,223 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C1 AC1018 and AC1021 built-in model/paper-space and ordinary named-block MESH/PFACE",
+  "baseCommit": "93be646929b732e7f906425fa896f9e64686d492",
+  "compiledPrerequisites": [
+    "AC1024 layer-0 typed nulls",
+    "AC1024 model direct membership",
+    "AC1024 scoped vertex role 4",
+    "AC1024 paper and named profile"
+  ],
+  "integrationContext": "Patch applies cleanly to the combined 44571c42927149019f30cf0e060ee6378696d216 PR candidate. Control builds are isolated over the listed implementation prerequisites.",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "\u00a72.13 reference roles",
+      "\u00a720.2 entity mode and compound child owner",
+      "\u00a720.4.52 direct BLOCK_HEADER ownership",
+      "\u00a7\u00a720.4.33\u201334 typed vertex soft pointers and hard-owner SEQEND"
+    ],
+    "distinction": "The observed ODA-issued files emit role 3 for modern vertices. The v5.4.1 table prescribes role 4. The candidate uses role 4 and the actual native roundtrips qualify it for the tested scopes."
+  },
+  "inputs": {
+    "producer": "ODA/Teigha 27.1.0.0, two target versions in each of three scopes",
+    "nativeProducerReopen": [
+      {
+        "version": 1018,
+        "scope": "model",
+        "dxf": {
+          "file": "beyond-native-oda-1018/model.dxf",
+          "sha256": "f242107fc2047f4eafda2f98b519a8fcbda26b8d3ff551e0cf34745869845d98"
+        }
+      },
+      {
+        "version": 1018,
+        "scope": "paper",
+        "dxf": {
+          "file": "beyond-native-oda-1018/paper.dxf",
+          "sha256": "9f7dae233e39f7112f02638d7a3718970e9d03847da6ef584ebd26fed0eab546"
+        }
+      },
+      {
+        "version": 1018,
+        "scope": "named",
+        "dxf": {
+          "file": "beyond-native-oda-1018/named.dxf",
+          "sha256": "04f89d256bee0132acf2f93acdbdf4f7d522faa4e3a5b215f6bc932f3acfa87a"
+        }
+      },
+      {
+        "version": 1021,
+        "scope": "model",
+        "dxf": {
+          "file": "beyond-native-oda-1021/model.dxf",
+          "sha256": "09837a6f52ee5f39357ee6c3a6ab3da5d8ab33a6d137306e0b7535ac159d43c5"
+        }
+      },
+      {
+        "version": 1021,
+        "scope": "paper",
+        "dxf": {
+          "file": "beyond-native-oda-1021/paper.dxf",
+          "sha256": "448c8c01a573da7b80985aa159565141b729ce9737a59a9c2c419eaf5375b42e"
+        }
+      },
+      {
+        "version": 1021,
+        "scope": "named",
+        "dxf": {
+          "file": "beyond-native-oda-1021/named.dxf",
+          "sha256": "773966d3708160d88bcbf5240792415859a9cb4ca77527eaa3144f8cfae79ae0"
+        }
+      }
+    ],
+    "generatedAuthors": [
+      {
+        "file": "beyond-author-matrix.cpp",
+        "sha256": "7e0be4eb4a7c83360909e50f6a3d1ff74c61f97e4b99282098e82aceb8eb618d"
+      },
+      {
+        "file": "beyond-author-extra-scope.cpp",
+        "sha256": "d27a43123027d8b429926580cef83b4860fc3f44f86454fc9665d145922c577e"
+      }
+    ],
+    "generatedControl": "On AC1018, explicit default plot-style bypasses the pre-existing LAYER stop. On AC1021, both default graph opt-ins bypass that stop. The old compound then warns about duplicate VERTEX ownership and truncates the native output at SEQEND."
+  },
+  "candidate": {
+    "patch": {
+      "file": "ac1018-ac1021-mesh-polyface-compound-profile.patch",
+      "sha256": "b47b221e529bf5af9e56bc148b7f060fd587166bbb8646ae67e751ce5dacb9e8"
+    },
+    "change": "Extend the existing concrete authored MESH/PFACE direct membership profile to AC1018 and AC1021. Both built-in spaces and ordinary named blocks keep only directly owned parent records in BLOCK_HEADER. Use role 4 on vertex members and retain role 3 for SEQEND and role 4 for child backlinks.",
+    "profileLimits": "Direct low-level encoding, unrelated versions, empty compounds, custom owner kinds, and the pre-existing AC1021 GROUP qualification path retain their behavior.",
+    "physicalTargetProof": {
+      "file": "beyond-physical-matrix.json",
+      "sha256": "9ece004fd66077c28f408511cd3bad111bf124c77e01baf6458955292dba8e31"
+    },
+    "physicalResult": "Independent LibreDWG 0.14 object-map traces and raw CRC-bounded frames for six producer files and 18 generated baseline/candidate pairs. Candidate membership falls from 14 to four direct records per selected block, while all eight VERTEX and two SEQEND child identities and backlinks remain intact. The only changed CRC-checked frames are BLOCK_HEADER, MESH parent and PFACE parent. Adjacent LINE and INSERT frames stay byte-identical.",
+    "modelVersionParity": [
+      {
+        "file": "beyond-parity-candidate/AC1015.dwg",
+        "sha256": "ac0e3c75b28b756a9c57d862f69ad3be3c290468eaa0df159d7d71b6c3368dff"
+      },
+      {
+        "file": "beyond-parity-candidate/AC1024.dwg",
+        "sha256": "a678a68b743d3056032bfcb0d58ca28a6d1390f702b747ca086df86049aa5f72"
+      },
+      {
+        "file": "beyond-parity-candidate/AC1027.dwg",
+        "sha256": "83a5f2c1a7c7bf0eeb0897b0e2989857947b9a25282a39ac1dc86cf8ca2e4cca"
+      },
+      {
+        "file": "beyond-parity-candidate/AC1032.dwg",
+        "sha256": "87f20c278f42760129a58a47f669639e9fd4bcd79f57b837b743c3380a721a9c"
+      }
+    ],
+    "ac1024ScopeParity": [
+      {
+        "file": "beyond-parity-ac1024/compound-0.dwg",
+        "sha256": "51fdddf3990a35c153a12369c49e115bcb0fd83e921d3a37c1f807d4f9e95aa6"
+      },
+      {
+        "file": "beyond-parity-ac1024/compound-1.dwg",
+        "sha256": "b9e3eaa6b7681b9149a47335beda0ec4072e3444b8bb3b7cf41a8b898618caba"
+      },
+      {
+        "file": "beyond-parity-ac1024/compound-2.dwg",
+        "sha256": "0ba7be770dc07c6de109dc3bce5b4926e3c69dddc6685bf96f8b0bd3113f093f"
+      },
+      {
+        "file": "beyond-parity-ac1024/compound-3.dwg",
+        "sha256": "350a858b68f753f152806af4e6ff09f9102c3646f757fe5489f7c813a93bf12f"
+      },
+      {
+        "file": "beyond-parity-ac1024/line-0.dwg",
+        "sha256": "21e3b2711460f757d4ffdb6b3c9875263a5f337a0842a5034b6f22f4881c4da0"
+      },
+      {
+        "file": "beyond-parity-ac1024/line-1.dwg",
+        "sha256": "57f2a3cee55eed16d9ce73edacffa0dcf8c0352363f85f8f782d5feb88ea8740"
+      },
+      {
+        "file": "beyond-parity-ac1024/line-2.dwg",
+        "sha256": "1a25dd7f19c71107b29c222e840c48908c108621d04d512a1e1417dd946af956"
+      },
+      {
+        "file": "beyond-parity-ac1024/line-3.dwg",
+        "sha256": "c7f47b321b63c09ba70b070a5c4f7c85a4dbbab6c7f1433b9c53f0d2ce1fe53e"
+      },
+      {
+        "file": "beyond-parity-ac1024/named-0.dwg",
+        "sha256": "fa7a16edfb176162833b3a6c361aebab95e249facbf492a4eaefabdf2db3bde4"
+      },
+      {
+        "file": "beyond-parity-ac1024/named-1.dwg",
+        "sha256": "f61f1a93f5e3844a658acaa32cd9d13b0356eae341509cdc5858fcbe5458adb6"
+      },
+      {
+        "file": "beyond-parity-ac1024/named-2.dwg",
+        "sha256": "204a9a84fe1577d9efbf4ed8977daedda0afecbe28bd0fdca5d728605a6729d2"
+      },
+      {
+        "file": "beyond-parity-ac1024/named-3.dwg",
+        "sha256": "ad5a161249f7bcb33ccad6ffffbfe3466e714f7ec51e2d1ecaf625a6c1fdaaf7"
+      },
+      {
+        "file": "beyond-parity-ac1024/paper-0.dwg",
+        "sha256": "84a00a1cf0790e70fe3a02032f2a009cb8332af243859ff1666da1d5805f9e89"
+      },
+      {
+        "file": "beyond-parity-ac1024/paper-1.dwg",
+        "sha256": "73d146e22cce1c1be7f64fb73841b059f895da089db827362bfd54e3f538fe1e"
+      },
+      {
+        "file": "beyond-parity-ac1024/paper-2.dwg",
+        "sha256": "b45ab2f711a9ee469fbb205e08857bbd680e019bf49ff9b9361e3f66f996aa38"
+      },
+      {
+        "file": "beyond-parity-ac1024/paper-3.dwg",
+        "sha256": "b8f52cc2a57a5f88c612d2c3a60e1b01fbb321a459c222c299384da882881b2c"
+      }
+    ]
+  },
+  "nativeVerification": {
+    "matrix": {
+      "file": "beyond-native-matrix.json",
+      "sha256": "4274c889779e3a0f25a6a8a6d51646eaa792b0ec27fb548c1913429771ae9421"
+    },
+    "commands": [
+      "ODAFileConverter <generated-dir> <native-dir> ACAD2004 DXF 0 0 *.dwg",
+      "ODAFileConverter <generated-dir> <native-dir> ACAD2007 DXF 0 0 *.dwg"
+    ],
+    "outcome": "Six candidate native same-version DXFs have no .err. ezdxf 1.4.5 verifies all mesh vertices, triangle coordinates and indices, both adjacent LINEs, separate model LINE and named INSERT, with zero audit errors/fixes.",
+    "remainingNativeGate": "AC1018 without the default plot graph and AC1021 without both default graphs still encounter the older synthetic LAYER rejection. They retain valid internal compound readback but have no native qualification here."
+  },
+  "regressions": {
+    "focusedCommand": "ctest --test-dir build -j3 --output-on-failure -R '^libdxfrw_dwg_(polyline_(cross_scope|owned_handle_roles)|ac1021_polyline_block_membership)$'",
+    "focusedPassed": 3,
+    "focusedLog": {
+      "file": "beyond-focused-ctest.log",
+      "sha256": "912b7943f2df5ffc16dd7c167bee94a21e1e467e29d8e36b7ac05e2b119de7f7"
+    },
+    "cohortCommand": "ctest --test-dir build -j5 --output-on-failure -R 'polyline'",
+    "cohortPassed": 25,
+    "cohortLog": {
+      "file": "beyond-cohort-ctest.log",
+      "sha256": "c15e6b03a4db30f84d28e981d5bc30912c117223907ce2e5320b2850ec1e9bdc"
+    },
+    "oldScopeFailure": {
+      "file": "beyond-baseline-scope-reject.log",
+      "sha256": "74f8d5c453900579bf1624728ce46bfc4a98cb833bca27405f8999d3d693f83a"
+    },
+    "tolerantReadback": {
+      "file": "beyond-scope-read.log",
+      "sha256": "b5fa38cde8badec17421d4525eeca8a00b39115fcd701c804053d5ccb2a43520"
+    },
+    "coverage": "New versioned tests cover implicit and explicit model/paper/named owner modes, exact graph and wire references, neighboring entities, same-writer rollback and retry, and named scope early/late allocation rollback. The final public reader recovers both compounds and following LINE with complete coverage in all 42 producer, old and new controls."
+  },
+  "limits": [
+    "Native claims are scoped to the demonstrated author graph configurations, geometry and scopes. Other format versions, owner kinds, layout features and corpus cases remain separate."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "completed_bounded_allocation_fix",
+  "scope": "Catch diagnostic-stage allocation failure during generated root output inspection",
+  "before": {
+    "failure": "The unchanged normal allocation sweep aborted deterministically at inspection failAt=3. A scratch-only backtrace located a 32-byte allocation constructing the initial diagnosticStage string before the try block of the noexcept inspectGeneratedRootOutput function; bad_alloc invoked terminate.",
+    "baseline_runs": "Three unchanged optimized runs exited 134 and produced identical logs.",
+    "baseline_log_sha256": "63f8e00fb20e423caf96fbd974efcd50f174a72b95a8dd8e08b5637b85052147",
+    "instrumented_trace_sha256": "c8226466ac0fce943e46953b72826cb691325d0fa4c3b15625805133e5e86f19"
+  },
+  "fix": "Default-construct the diagnostic string without allocation and assign the existing initial message inside the existing try. Subsequent literal and dynamic stage messages and failure return remain unchanged.",
+  "validation": {
+    "environment": "macOS ARM64, AppleClang 21, non-instrumented O0 Release build",
+    "command": "ctest --test-dir /private/tmp/libdxfrw-r1-bitshort-20261129 -R '^(libdxfrw_standard_dwg_output_allocation|libdxfrw_dwg_unclaimed_header_output|libdxfrw_rooted_standard_dwg_output_proof|libdxfrw_dwg_group_dictionary_controls)$' --output-on-failure",
+    "result": "Allocation sweep, unclaimed-HEADER output and GROUP controls passed; the separate rooted-output proof target failed with 12 assertions also present on the unchanged baseline.",
+    "full_allocation_sweep": "For ASCII and Binary respectively, inspection/finalization/GROUP plan/TABLE inspection/LAYER rows/APPID rows refused 91/25/6/75/10/4 injected allocation positions and completed corrected same-exporter retry and sentinel/source checks.",
+    "normal_sweep_log_sha256": "35e48965f51da20501b609bb7d192cd83225b4655e5efabce6ce88614a5e2452",
+    "focused_log_sha256": "450c0ea70ee34177c8ab003daec7b4ef74e3ea88df479ec0f3535b5c6212b444",
+    "unchanged_rooted_baseline_log_sha256": "e138da5f6669740ead077357ed2e3e9840f217b4dada3982efca65cbeae4d07e",
+    "source_sha256": "36ca145dcc3669b5008a9d727ff40fdfad8b778092700248dc89bb9cc1b103e1"
+  },
+  "limits": [
+    "The separate rooted-output proof target remains failing on both the unchanged baseline and candidate; its causes and any required corrections remain under investigation.",
+    "This local allocation fault control does not establish native CAD or cross-platform qualification."
+  ]
+}

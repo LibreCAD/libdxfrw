@@ -1,0 +1,94 @@
+--- a/src/Mod/Import/App/dxf/dxf.cpp
++++ b/src/Mod/Import/App/dxf/dxf.cpp
+@@ -3030 +3030,38 @@
+-    ProcessAllEntityAttributes();
++    bool seen[14] = {};
++    bool invalidNumber = false;
++    const int pointCodes[] = {ePrimaryPoint, ePoint2, ePoint4, ePoint5};
++    while (get_next_record() && m_record_type != eObjectType) {
++        int field = -1;
++        for (int point = 0; point < 4; ++point) {
++            for (int axis = 0; axis < 3; ++axis) {
++                if (m_record_type == pointCodes[point] + axis * 10) field = point * 3 + axis;
++            }
++        }
++        if (m_record_type == eAngleDegrees1) field = 12;
++        if (m_record_type == eInteger1) field = 13;
++        if (field >= 0) {
++            const bool duplicate = seen[field];
++            seen[field] = true;
++            bool valid = false;
++            if (field == 13) {
++                int value = 0;
++                valid = parseCompleteNumber(m_record_data, value);
++            }
++            else {
++                double value = 0.0;
++                valid = parseCompleteNumber(m_record_data, value) && std::isfinite(value)
++                    && (field == 12 || std::isfinite(mm(value)));
++            }
++            if (duplicate || !valid) {
++                invalidNumber = true;
++                continue;
++            }
++        }
++        ProcessAttribute();
++    }
++    repeat_last_record();
++    ResolveEntityAttributes();
++    if (invalidNumber) {
++        UnsupportedFeature("DIMENSION invalid numeric data");
++        return true;
++    }
+--- a/src/Mod/Import/importtests/TestImportDXF.py
++++ b/src/Mod/Import/importtests/TestImportDXF.py
+@@ -299,0 +300,49 @@
++
++    def test_dimension_invalid_numbers_then_valid(self):
++        """Malformed dimension fields must not become document geometry."""
++        options = FreeCAD.ParamGet(self.option_source)
++        options.SetBool("dxftext", True)
++        tags = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, "AC1021"),
++                (9, "$INSUNITS"), (70, 4), (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")]
++        def dimension(changed=None, extra=()):
++            values = [(70, 0), (10, 1), (20, 2), (30, 0), (11, 1), (21, 2), (31, 0),
++                      (13, 0), (23, 0), (33, 0), (14, 3), (24, 0), (34, 0), (50, 0)]
++            return [(0, "DIMENSION"), (8, "0")] + [
++                (code, changed[1] if changed and code == changed[0] else value)
++                for code, value in values] + list(extra)
++        for changed, extra in (((10, "1junk"), ()), ((13, "1e309"), ()),
++                               ((50, "90junk"), ()), ((70, "0junk"), ()),
++                               (None, ((14, 4),)), (None, ((50, 45),)),
++                               (None, ((70, 0),))):
++            tags += dimension(changed, extra)
++        tags += dimension() + [(0, "ENDSEC"), (0, "EOF")]
++        path = os.path.join(self.temp_dir, "dimension-invalid-numbers.dxf")
++        with open(path, "w", encoding="ascii", newline="\n") as stream:
++            stream.write("".join(f"{code}\n{value}\n" for code, value in tags))
++        for mode in (2, 3):
++            with self.subTest(mode=mode):
++                options.SetInt("DxfImportMode", mode)
++                previous = set(self.document.Objects)
++                stats = Import.readDXF(path, self.document.Name, True, self.option_source)
++                dimensions = [obj for obj in self.document.Objects if obj not in previous
++                              and obj.Name.startswith("Dimension")]
++                self.assertEqual(len(dimensions), 1)
++                self.assertEqual(len(stats["unsupportedFeatures"]["DIMENSION invalid numeric data"]), 7)
++                self.assertAlmostEqual(dimensions[0].Start.x, 0)
++                self.assertAlmostEqual(dimensions[0].End.x, 3)
++        # The source value is finite but inches-to-mm conversion overflows.
++        inch_tags = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, "AC1021"),
++                     (9, "$INSUNITS"), (70, 1), (0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")]
++        inch_tags += dimension((13, "1e308")) + dimension() + [(0, "ENDSEC"), (0, "EOF")]
++        with open(path, "w", encoding="ascii", newline="\n") as stream:
++            stream.write("".join(f"{code}\n{value}\n" for code, value in inch_tags))
++        for mode in (2, 3):
++            with self.subTest(mode=mode, units="inches"):
++                options.SetInt("DxfImportMode", mode)
++                previous = set(self.document.Objects)
++                stats = Import.readDXF(path, self.document.Name, True, self.option_source)
++                dimensions = [obj for obj in self.document.Objects if obj not in previous
++                              and obj.Name.startswith("Dimension")]
++                self.assertEqual(len(dimensions), 1)
++                self.assertEqual(len(stats["unsupportedFeatures"]["DIMENSION invalid numeric data"]), 1)
++                self.assertAlmostEqual(dimensions[0].End.x, 76.2)

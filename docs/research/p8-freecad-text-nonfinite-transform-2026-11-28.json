@@ -1,0 +1,26 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-freecad-text-nonfinite-transform-2026-11-28",
+  "supportClaimEffect": "none",
+  "candidate": "57 ordered local patches against FreeCAD 477a7041803823a1fcae528133cb07ee5533b1b2; no FreeCAD submission",
+  "patch": "docs/patches/freecad-p8-text-nonfinite-transform-2026-11-28.patch",
+  "patchSha256": "80808a573a79d624b7708f72d86786980ee7162502066fb18f17796c50ee49ed",
+  "problem": "A finite block INSERT can overflow the transformed TEXT position or scaled height. The prior importer reports some transform loss but still constructs a placement and calls Draft with non-finite values.",
+  "change": "Before constructing the placement or calling Draft, require finite matrix elements, nonzero finite in-plane scales, finite axis dot and handedness, and finite scaled height. Report TEXT invalid transform and skip that text. Keep the existing loss report for finite transforms that Draft cannot represent exactly.",
+  "validation": {
+    "baseline": "Against the preceding 56-patch importer, the new scratch-authored regression fails in both import modes: fake Draft receives BAD_POSITION, BAD_HEIGHT and the later SAFE text.",
+    "baselineLogSha256": "236680ea8eb6c232665d14cc317a2d792e19b13d9e46cadbdac866a9cb0ade77",
+    "after": "The rebuilt macOS ARM64 headless importer passes the new refusal and same-file recovery test in both modes, and five existing text, OCS, shear and array controls; six tests, no failures or skips. The later SAFE text reaches fake Draft with finite placement and height.",
+    "afterLogSha256": "de37009f6cbdc71793737ae548572fba7bdf1a5730b38272666619728a74eaa4",
+    "importModuleSha256": "5d21bbc4d1958d522e037d58bfb8f0ea13699585d8de76c772aa0320160af1e5",
+    "patchReplay": "All 57 patches apply to the hash-pinned source archive and match all five candidate files; the patch-replay unit tests pass.",
+    "linuxHeadless": "Hosted run https://github.com/dxli/libdxfrw/actions/runs/46210881578 completed 59 selected tests without failures or skips, including the overflow control. Linux receipt SHA-256 91681405465cd0f3bb7df301594c972b22d9d34198d258e4aa67477f9fc955cd. This run covers 57 patches only.",
+    "windowsHeadless": "The same hosted run passed 59 selected Windows x64 headless tests with zero failures or skips and verified patch replay. Windows artifact receipt SHA-256 47c73bd9937b3f8d2033fdec17164fa5a93cc80280c0dde60664872ac0900a5f. This run covers 57 patches only."
+  },
+  "limits": [
+    "The focused tests use fake Draft and generated DXF controls; native Draft rendering, other numeric extremes and producer-authored files remain unqualified.",
+    "Linux and Windows headless results cover 57 patches, not the newer 61-patch candidate. Requalify changed inputs before promotion.",
+    "CPython 3.12 Python/modsupport.c handles Py_BuildValue f and d using a promoted double; no float-range restriction is inferred.",
+    "No generated DWG or DXF fixture was committed."
+  ]
+}

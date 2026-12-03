@@ -1,0 +1,142 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-planar-line-byblock-weight-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "ee30ac93a2e764fb497e3ac9841835f142febe0b",
+  "scope": "The selected model-space planar AC1024 LINE staged output inspector accepts BYBLOCK lineweight -2 in addition to the previously admitted explicit values and BYLAYER. Exactly one explicit group 370 = -2 is required; omission retains the bounded BYLAYER default and refuses this expected value. Lineweight DEFAULT -3, invalid enum gaps, other appearance, owner and sidecar checks remain unchanged.",
+  "authority": {
+    "lineweightEnum": "https://help.autodesk.com/cloudhelp/2019/ENU/OARX-RefGuide/files/OREF-AcDb__LineWeight.html",
+    "commonDxf": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "defaultCaveat": "The common DXF table describes group 370 as not omitted; the previously documented bounded BYLAYER omission policy comes from the authored ezdxf and ODA-reopened source controls. Both originals in this slice use explicit -2 for BYBLOCK. No general omission claim is made."
+  },
+  "producer": {
+    "method": "ezdxf 1.4.5 authored two AC1024 DXFs with model-space LINE BYLAYER and BYBLOCK lineweight. ODA File Converter 27.1 converted them to AC1024 DWG and reopened each as AC1024 DXF. GNU LibreDWG 0.14 independently decodes lineweight indices 29 and 30, matching the WCS endpoints and BYLAYER linetype. Both original and ODA-reopened BYBLOCK DXFs explicitly carry group 370=-2.",
+    "commands": [
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter source oda-dwg ACAD2010 DWG 0 0 \"*.dxf\"",
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter oda-dwg oda-dxf ACAD2010 DXF 0 0 \"*.dwg\"",
+      "dwgread -O JSON -o oda-dwg/NAME.json oda-dwg/NAME.dwg"
+    ],
+    "script": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/create.py",
+      "sha256": "0b1d9b08a68909961a77f7b0ba108d2a47483baf75ae39e82d60297fcea87414"
+    },
+    "models": {
+      "default": {
+        "dxfLineweight": -1,
+        "dwgLineweightIndex": 29,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/source/default.dxf",
+          "sha256": "3750f69a91fbb8e044ca1d018d4b1743aeb82602e2e720e4573f567a6f5baf9b"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dwg/default.dwg",
+          "sha256": "e7508afd0a687ebb640367ca24617e0be6a292a74f1d7424f25149fca203253c"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dxf/default.dxf",
+          "sha256": "ec1700f3e8cf2bc2b4089f19f1602dd8783744268901fccc3350c41119c36573"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dwg/default.json",
+          "sha256": "4bf744bb3beb1649d5a2d98682e94a6f46e1f7ea56858579ea044140908c92f0"
+        }
+      },
+      "byblock": {
+        "dxfLineweight": -2,
+        "dwgLineweightIndex": 30,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/source/byblock.dxf",
+          "sha256": "42d6b8724912bed252363af45b7978675eccac7929b651c4a3972816ee9d1890"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dwg/byblock.dwg",
+          "sha256": "3ec79eea10b842526c91b74a61a16a9743958ef1d75bc6127e0505df0a220eb9"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dxf/byblock.dxf",
+          "sha256": "846699f27c49f7f83c2452b61983847abfe9767f3088feb55e1d1ea86485513a"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-dwg/byblock.json",
+          "sha256": "6e46a307e4511429c6146e119180aeb0a91343e79ae1a396613719460b01cdc3"
+        }
+      }
+    }
+  },
+  "staged": {
+    "method": "The native DWG callbacks supply the source LINE to the opt-in staged DXF inspector in both ASCII/Binary encodings and both writer compatibility profiles. Each of 8 controls accepts the stable source, rejects a changed expected weight after staging while preserving a prior destination, and succeeds on a corrected retry through the same writer.",
+    "baseline": "A prior baseline with the same existing visibility implementation accepts four BYLAYER controls; all four bytes match candidate outputs, and its first BYBLOCK -2 weight is refused at the inspector.",
+    "readback": "ezdxf independently reopened the 8 staged outputs, two source DXFs and two ODA DXFs with exact lineweight, layer and WCS endpoints, no audit errors or fixes. BYBLOCK group 370=-2 is physically present and staged owners are 0x1F.",
+    "probe": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/oda-stage-probe.cpp",
+      "sha256": "8a9ca7db59f0d5838d40adf441955b79f8a00cbb85a8de6810607fa0d52d546a"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/stage.log",
+      "sha256": "b7c72f6496ac02870789a872951a37d9e7978cb703223e8cfa9527312c886271"
+    },
+    "baselineLog": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/baseline.log",
+      "sha256": "89d67aeb5bc3e746a4c61386e7d5a1b7643b395895b53f268c5b933bf08127f4"
+    },
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/verify.py",
+      "sha256": "72a3cc1762ed3402c88f84e5c725eb38658c40ec3a12acaa7d7cecfa083eb9ed"
+    },
+    "readbackLog": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/readback.log",
+      "sha256": "ebf45ea93c74e36ff11f22e21fea0ad759fea6fadca06002782f7aa9ab9e4c13"
+    },
+    "outputs": [
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/byblock-librecad-ascii.dxf",
+        "sha256": "0961a0a5723f5ac68e8aab0ff6c8c971d9f2917761afde2d647c8f465e444503"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/byblock-librecad-binary.dxf",
+        "sha256": "9c4fa6a318462d01b91294063d24fcfcdbe2b2175d968a520eac8374ab7eea61"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/byblock-standalone-ascii.dxf",
+        "sha256": "0961a0a5723f5ac68e8aab0ff6c8c971d9f2917761afde2d647c8f465e444503"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/byblock-standalone-binary.dxf",
+        "sha256": "9c4fa6a318462d01b91294063d24fcfcdbe2b2175d968a520eac8374ab7eea61"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/default-librecad-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/default-librecad-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/default-standalone-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/staged/default-standalone-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      }
+    ]
+  },
+  "focusedTest": {
+    "name": "libdxfrw_dxf_staged_image_reference",
+    "result": "PASS",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/ctest.log",
+      "sha256": "56fa9c7ccdc8ef4440265d6958abb40b97fc00578c48cb70cc4e675f19fc3d9f"
+    },
+    "controls": "Both encodings and profiles exercise BYBLOCK together with all previously admitted lineweight values and BYLAYER. Wrong, omitted, duplicated, misplaced and reordered group 370, default -3 and invalid internal enum values are checked. BYBLOCK -2 requires a single matching field; omission, wrong value or subclass, duplicates, and changed expectation refuse while preserving the destination. Every mutation is followed by corrected same-writer retry. Existing color, linetype-scale, visibility, geometry, profile and sidecar controls pass."
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-byblock-weight-20261201/line-byblock-weight.patch",
+    "sha256": "b4b14637af4df396dcf7dd75f36a3ebee61f7ba071ce72630d50ebe389aaf19e"
+  },
+  "limits": [
+    "Only a model-space LINE lineweight carrier is assessed. Inheritance and native displayed or plotted thickness inside INSERTs and other block or paper-space profiles require independent qualification.",
+    "This does not qualify whole drawing graph closure or consumer output; no API or ABI compatibility claim is made."
+  ]
+}

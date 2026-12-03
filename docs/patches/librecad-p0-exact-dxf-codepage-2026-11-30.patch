@@ -1,0 +1,291 @@
+diff --git a/librecad/src/lib/engine/rs.h b/librecad/src/lib/engine/rs.h
+index 86c5570f..1a95e101 100644
+--- a/librecad/src/lib/engine/rs.h
++++ b/librecad/src/lib/engine/rs.h
+@@ -145,13 +145,11 @@ namespace RS2 {
+         , FormatDXFRW2013 /**< DXF format. v2013. */
+     };
+
+-    /** Input-only, per-file policy for old LibreCAD DXFs mislabeled ANSI_1252.
+-     * The same bytes can be valid in both encodings: never select legacy mode
+-     * by guessing, and never use it as an export encoding.
+-     */
++    /** Input-only text interpretation selected per DXF file. */
+     enum class DxfTextEncoding {
+         Declared,
+-        LegacyLibreCadUtf8
++        LegacyLibreCadUtf8,
++        ExactNamedCodePage
+     };
+
+     /*
+diff --git a/librecad/src/lib/filters/rs_filterdxfrw.cpp b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+index 7a30419b..6c9711d7 100644
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -7036,6 +7036,14 @@ struct RS_FilterDXFRW::PendingMLines {
+   bool overflow = false;
+ };
+
++bool RS_FilterDXFRW::supportsExactDxfCodePage() noexcept {
++#ifdef LIBRECAD_SYSTEM_LIBDXFRW
++  return true;
++#else
++  return false;
++#endif
++}
++
+ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
+                                 [[maybe_unused]] RS2::FormatType type) {
+   if (g.m_importInProgress || m_importActive || m_dxfW != nullptr
+@@ -7043,6 +7051,21 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
+       || m_dwgW != nullptr
+ #endif
+   ) return false;
++  const bool exact = m_dxfTextEncoding == RS2::DxfTextEncoding::ExactNamedCodePage;
++#ifdef DWGSUPPORT
++  const bool dwgInput = type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
++      type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
++      type == RS2::FormatDWG2013 || type == RS2::FormatDWG2018;
++#else
++  constexpr bool dwgInput = false;
++#endif
++  if (exact && (dwgInput || !supportsExactDxfCodePage())) {
++    m_errorCode = DRW::BAD_VERSION;
++    RS_DIALOGFACTORY->commandMessage(
++        dwgInput ? QObject::tr("Exact code-page interpretation applies to DXF drawings.")
++                 : QObject::tr("The active DXF reader does not support exact code-page interpretation."));
++    return false;
++  }
+   const auto clearImportInProgress = qScopeGuard([this, &g] {
+     m_importActive = false;
+     g.m_importInProgress = false;
+@@ -7147,9 +7170,7 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
+   };
+
+ #ifdef DWGSUPPORT
+-  if (type == RS2::FormatDWG || type == RS2::FormatDWG2004 ||
+-      type == RS2::FormatDWG2007 || type == RS2::FormatDWG2010 ||
+-      type == RS2::FormatDWG2013 || type == RS2::FormatDWG2018) {
++  if (dwgInput) {
+     const int magicVersion = versionIdFromDwgMagic(file);
+     if (magicVersion != 0)
+       m_version = magicVersion;
+@@ -7391,9 +7412,8 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
+ #endif
+ #endif
+ #ifdef LIBRECAD_SYSTEM_LIBDXFRW
+-    // Match the bundled codec for explicitly declared UTF-8 in older DXF;
+-    // other code-page declarations retain the library's compatible mapping.
+-    m_dxfR->setDxfCodePagePolicy(DRW::DxfCodePagePolicy::DeclaredUtf8);
++    m_dxfR->setDxfCodePagePolicy(exact ? DRW::DxfCodePagePolicy::ExactNamed
++                                       : DRW::DxfCodePagePolicy::DeclaredUtf8);
+ #endif
+     m_dxfR->setDxfTextEncoding(
+         m_dxfTextEncoding == RS2::DxfTextEncoding::LegacyLibreCadUtf8
+diff --git a/librecad/src/lib/filters/rs_filterdxfrw.h b/librecad/src/lib/filters/rs_filterdxfrw.h
+index d50121e9..4cac6b89 100644
+--- a/librecad/src/lib/filters/rs_filterdxfrw.h
++++ b/librecad/src/lib/filters/rs_filterdxfrw.h
+@@ -2045,6 +2045,7 @@ public:
+
+   RS_FilterDXFRW();
+   ~RS_FilterDXFRW() override;
++  static bool supportsExactDxfCodePage() noexcept;
+   RS_FilterDXFRW(const RS_FilterDXFRW &) = delete;
+   RS_FilterDXFRW &operator=(const RS_FilterDXFRW &) = delete;
+   RS_FilterDXFRW(RS_FilterDXFRW &&) = delete;
+diff --git a/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp b/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
+index df681748..d5c289eb 100644
+--- a/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
++++ b/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
+@@ -830,6 +830,94 @@ TEST_CASE("ISO8859-4 keeps the legacy Baltic compatibility mapping",
+   std::filesystem::remove(output);
+ }
+
++TEST_CASE("DXF import can explicitly use exact named code pages",
++          "[dxf][codepage][exact-named]") {
++  ensureSettings();
++  QTemporaryDir directory;
++  REQUIRE(directory.isValid());
++  const bool supportsExact = RS_FilterDXFRW::supportsExactDxfCodePage();
++
++  const auto drawing = [](const char *page, const std::string &value, bool binary) {
++    std::ostringstream output;
++    if (binary) {
++      const char magic[] = "AutoCAD Binary DXF\r\n\x1a";
++      output.write(magic, sizeof(magic));
++    }
++    const auto codeWord = [&](unsigned code) {
++      output.put(static_cast<char>(code & 255u));
++      output.put(static_cast<char>(code >> 8));
++    };
++    const auto text = [&](unsigned code, const std::string &field) {
++      if (binary) {
++        codeWord(code);
++        output << field << '\0';
++      } else
++        output << code << '\n' << field << '\n';
++    };
++    const auto real = [&](unsigned code, double field) {
++      if (binary) {
++        std::uint64_t bits = 0;
++        std::memcpy(&bits, &field, sizeof(bits));
++        codeWord(code);
++        for (unsigned i = 0; i != 8; ++i)
++          output.put(static_cast<char>((bits >> (i * 8)) & 255u));
++      } else
++        output << code << '\n' << field << '\n';
++    };
++    text(0, "SECTION"); text(2, "HEADER");
++    text(9, "$ACADVER"); text(1, "AC1015");
++    text(9, "$DWGCODEPAGE"); text(3, page);
++    text(0, "ENDSEC");
++    text(0, "SECTION"); text(2, "ENTITIES");
++    text(0, "TEXT"); text(5, "41"); text(8, "0");
++    real(10, 1); real(20, 9); real(40, 2.5); text(1, value);
++    text(0, "ENDSEC"); text(0, "EOF");
++    return output.str();
++  };
++
++  for (const bool binary : {false, true}) {
++    CAPTURE(binary);
++    const QString source = directory.filePath(binary ? "binary.dxf" : "ascii.dxf");
++    const QString copy = directory.filePath(binary ? "binary-copy.dxf" : "ascii-copy.dxf");
++    const auto original = drawing("ISO8859-4", "A\xC0" "B\xA1" "C", binary);
++    writeText(source.toStdString(), original);
++    RS_FilterDXFRW filter;
++    RS_Graphic declared;
++    REQUIRE(filter.fileImport(declared, source, RS2::FormatDXFRW));
++    CHECK(singleLineTextAt(declared, 9.0) == "A\xC4\x84" "BC");
++
++    const auto rejectPartial = [](bool partial, const QString &) {
++      CHECK_FALSE(partial);
++      return false;
++    };
++    RS_Graphic exact;
++    const bool opened = RS_FileIO::instance()->fileImport(
++        exact, source, RS2::FormatDXFRW, rejectPartial, RS2::DxfTextEncoding::ExactNamedCodePage);
++    REQUIRE(opened == supportsExact);
++    if (!opened) {
++      CHECK(exact.isEmpty());
++      continue;
++    }
++    CHECK(singleLineTextAt(exact, 9.0) == "A\xC4\x80" "B\xC4\x84" "C");
++    REQUIRE(filter.fileExport(exact, copy, RS2::FormatDXFRW));
++    RS_Graphic reread;
++    REQUIRE(filter.fileImport(reread, copy, RS2::FormatDXFRW));
++    CHECK(singleLineTextAt(reread, 9.0) == "A\xC4\x80" "B\xC4\x84" "C");
++
++    std::ifstream retained(source.toStdString(), std::ios::binary);
++    CHECK(std::string(std::istreambuf_iterator<char>(retained), {}) == original);
++    for (const auto encoding : {RS2::DxfTextEncoding::Declared,
++                                RS2::DxfTextEncoding::ExactNamedCodePage}) {
++      const auto canonical = directory.filePath("canonical.dxf");
++      writeText(canonical.toStdString(), drawing("ANSI_1252", "left\xE9" "right", binary));
++      RS_Graphic western;
++      REQUIRE(RS_FileIO::instance()->fileImport(western, canonical, RS2::FormatDXFRW,
++                                                rejectPartial, encoding));
++      CHECK(singleLineTextAt(western, 9.0) == "left\xC3\xA9" "right");
++    }
++  }
++}
++
+ TEST_CASE("DXF import reports observed text loss without changing decoding",
+           "[dxf][codepage][text-loss]") {
+   ensureSettings();
+diff --git a/librecad/src/ui/main/init/lc_actionfactory.cpp b/librecad/src/ui/main/init/lc_actionfactory.cpp
+index 80c371f8..59f86227 100644
+--- a/librecad/src/ui/main/init/lc_actionfactory.cpp
++++ b/librecad/src/ui/main/init/lc_actionfactory.cpp
+@@ -682,6 +682,7 @@ void LC_ActionFactory::createFileActionsUncheckable(QMap<QString, QAction *> &ma
+         {"FileNewTemplate", &QC_ApplicationWindow::slotFileNewFromTemplate, tr("New From &Template"), ":/icons/new_from_template.lci", "document-new"},// fixme - check
+         {"FileOpen",        &QC_ApplicationWindow::slotFileOpen,        tr("&Open..."),           ":/icons/open.lci",              "document-open"},
+         {"FileOpenLegacyLibreCadUtf8", &QC_ApplicationWindow::slotFileOpenLegacyLibreCadUtf8, tr("Open Legacy LibreCAD DXF (UTF-8)..."), ":/icons/open.lci"},
++        {"FileOpenExactDxfCodePage", &QC_ApplicationWindow::slotFileOpenExactDxfCodePage, tr("Open DXF with Exact Code Page..."), ":/icons/open.lci"},
+         {"FileSave",        &QC_ApplicationWindow::slotFileSave,        tr("&Save"),              ":/icons/save.lci",              "document-save"},
+         {"FileSaveAs",      &QC_ApplicationWindow::slotFileSaveAs,      tr("Save &as..."),        ":/icons/save_as.lci",           "document-save-as"},
+         {"FileSaveAll",     &QC_ApplicationWindow::slotFileSaveAll,     tr("Save A&ll..."),       ":/icons/save_all.lci"},
+diff --git a/librecad/src/ui/main/init/lc_menufactory_main.cpp b/librecad/src/ui/main/init/lc_menufactory_main.cpp
+index 471ac8c1..d11e2625 100644
+--- a/librecad/src/ui/main/init/lc_menufactory_main.cpp
++++ b/librecad/src/ui/main/init/lc_menufactory_main.cpp
+@@ -282,7 +282,8 @@ void LC_MenuFactoryMain::createFileMenu(QMenuBar* menuBar, QList<QMenu*>& topMen
+                           "FileNew",
+                           "FileNewTemplate",
+                           "FileOpen",
+-                          "FileOpenLegacyLibreCadUtf8"
++                          "FileOpenLegacyLibreCadUtf8",
++                          "FileOpenExactDxfCodePage"
+                       });
+
+     m_menusHolder->m_menuFile = menuFile;
+diff --git a/librecad/src/ui/main/qc_applicationwindow.cpp b/librecad/src/ui/main/qc_applicationwindow.cpp
+index eb73c763..2470abc1 100644
+--- a/librecad/src/ui/main/qc_applicationwindow.cpp
++++ b/librecad/src/ui/main/qc_applicationwindow.cpp
+@@ -109,6 +109,7 @@
+ #include "rs_actionprintpreview.h"
+ #include "rs_debug.h"
+ #include "rs_fileio.h"
++#include "rs_filterdxfrw.h"
+ #include "rs_settings.h"
+ #include "rs_units.h"
+ #include "twostackedlabels.h"
+@@ -1652,6 +1653,22 @@ void QC_ApplicationWindow::slotFileOpenLegacyLibreCadUtf8() {
+     }
+ }
+
++void QC_ApplicationWindow::slotFileOpenExactDxfCodePage() {
++    const QString title = tr("Open DXF with Exact Code Page");
++    if (!RS_FilterDXFRW::supportsExactDxfCodePage()) {
++        QMessageBox::information(this, title,
++                                 tr("The active DXF reader does not support exact code-page interpretation."));
++        return;
++    }
++
++    const QString directory = LC_GET_ONE_STR("Paths", "Open", RS_SYSTEM->getHomeDir());
++    const QString fileName = QFileDialog::getOpenFileName(
++        this, title, directory, tr("DXF drawings (*.dxf *.DXF)"));
++    if (!fileName.isEmpty()) {
++        openFile(fileName, RS2::FormatDXFRW, RS2::DxfTextEncoding::ExactNamedCodePage);
++    }
++}
++
+ void QC_ApplicationWindow::slotEditActiveBlock() {
+     QC_MDIWindow* parent = getCurrentMDIWindow();
+     if (parent == nullptr) {
+@@ -1770,11 +1787,17 @@ int QC_ApplicationWindow::maybeSurfaceBlocksDock(RS_Graphic *graphic) {
+ void QC_ApplicationWindow::openFile(const QString& fileName, const RS2::FormatType type,
+                                   const RS2::DxfTextEncoding encoding) {
+     const bool legacyUtf8 = encoding == RS2::DxfTextEncoding::LegacyLibreCadUtf8;
+-    if (legacyUtf8 && QFileInfo(fileName).suffix().compare(QLatin1String("dxf"), Qt::CaseInsensitive) != 0) {
+-        const QString message = tr("Legacy LibreCAD UTF-8 recovery opens DXF files only. "
+-                                   "Use ordinary Open for DWG and other formats.");
++    const bool exact = encoding == RS2::DxfTextEncoding::ExactNamedCodePage;
++    if ((legacyUtf8 || exact) &&
++        QFileInfo(fileName).suffix().compare(QLatin1String("dxf"), Qt::CaseInsensitive) != 0) {
++        const QString title = legacyUtf8 ? tr("Legacy LibreCAD DXF recovery")
++                                         : tr("Open DXF with Exact Code Page");
++        const QString message = legacyUtf8
++            ? tr("Legacy LibreCAD UTF-8 recovery opens DXF files only. "
++                 "Use ordinary Open for DWG and other formats.")
++            : tr("Exact code-page interpretation applies to DXF drawings.");
+         m_commandWidget->appendHistory(message);
+-        QMessageBox::information(this, tr("Legacy LibreCAD DXF recovery"), message);
++        QMessageBox::information(this, title, message);
+         return;
+     }
+     if (!QFileInfo::exists(fileName)) {
+diff --git a/librecad/src/ui/main/qc_applicationwindow.h b/librecad/src/ui/main/qc_applicationwindow.h
+index 6baf93c3..2705e817 100644
+--- a/librecad/src/ui/main/qc_applicationwindow.h
++++ b/librecad/src/ui/main/qc_applicationwindow.h
+@@ -182,6 +182,7 @@ public slots:
+     void slotFileOpen();
+     /** explicitly recovers UTF-8 text in a mislabeled old LibreCAD DXF */
+     void slotFileOpenLegacyLibreCadUtf8();
++    void slotFileOpenExactDxfCodePage();
+     void slotEditActiveBlock();
+     void slotFileOpenRecent(const QAction* action);
+     /** saves a document */

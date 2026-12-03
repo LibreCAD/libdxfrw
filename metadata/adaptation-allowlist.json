@@ -1,7 +1,6 @@
 {
   "allowedPaths": [
     "CMakeLists.txt",
-    "src/intern/dxfcode.h",
     "cmake/",
     "dwg2dxf/",
     "tests/",
@@ -21,7 +20,7 @@
   "entries": [
     {
       "path": "CMakeLists.txt",
-      "reason": "Install the narrow transitive headers required by the imported public fa\u00e7ades; hide HandleAllocator and expose the DataStorage operation enum from the foundational public header.",
+      "reason": "Install the narrow transitive headers required by the imported public façades; hide HandleAllocator and expose the DataStorage operation enum from the foundational public header.",
       "scope": "standalone packaging only"
     },
     {
@@ -48,14 +47,14 @@
     {
       "adaptedSha256": "4f7a0453adc9653886d825409b5b885cc085d8045c89c8237293e244bf806f13",
       "path": "src/libdwgr.h",
-      "reason": "Provide a deprecated composition-based dwgR read fa\u00e7ade instead of an unsafe alias to dwgRW, and expose the diagnostic snapshot on both fa\u00e7ade spellings.",
+      "reason": "Provide a deprecated composition-based dwgR read façade instead of an unsafe alias to dwgRW, and expose the diagnostic snapshot on both façade spellings.",
       "scope": "source compatibility",
       "targetBlob": "7d184f55c632599901f2072f42c80b0b9dd24c03"
     },
     {
       "adaptedSha256": "2d1af7f0f81c9b1dcd9c61fdf588cb3b54802479d777b5548db48bf55b90716c",
       "path": "src/libdwgr.cpp",
-      "reason": "Define the out-of-line dwgR forwarding fa\u00e7ade, preserve null DWG argument/error compatibility, and instrument stage-aware operation diagnostics.",
+      "reason": "Define the out-of-line dwgR forwarding façade, preserve null DWG argument/error compatibility, and instrument stage-aware operation diagnostics.",
       "scope": "source compatibility",
       "targetBlob": "d1237b166b0ac0a03120c3b2eb6213e890832862"
     },
@@ -139,7 +138,7 @@
     {
       "adaptedSha256": "154abe653343ffe9072c7b1f07828da2f41ff1923ef21b9e8df649dd0f4329ea",
       "path": "src/drw_objects.cpp",
-      "reason": "Retain the imported warning-hygiene fixes and correct GEODATA AC1015/AC1018 inline versus R2007+ deferred host-block handle ordering per ODA \u00a720.4.78, with bounded version-2 parity evidence.",
+      "reason": "Retain the imported warning-hygiene fixes and correct GEODATA AC1015/AC1018 inline versus R2007+ deferred host-block handle ordering per ODA §20.4.78, with bounded version-2 parity evidence.",
       "scope": "warning hygiene and DWG object compatibility",
       "targetBlob": "acdf5ef4ab0c7d6604311684c5cc87b973fa1932"
     },
@@ -160,21 +159,21 @@
     {
       "adaptedSha256": "7cabad4f620477b7208358bb8f2d236f0f9756daf23dcff898ded04002119495",
       "path": "src/intern/dxfreader.h",
-      "reason": "Expose the explicit standalone-safe versus LibreCAD-master legacy classifier profile and the last rejected handle-reference group code to the fa\u00e7ade's diagnostic path without changing the public API.",
+      "reason": "Expose the explicit standalone-safe versus LibreCAD-master legacy classifier profile and the last rejected handle-reference group code to the façade's diagnostic path without changing the public API.",
       "scope": "DXF classifier compatibility probing",
       "targetBlob": "bac140e1a647d86c8dd4f7f8e2fbbb995bcebe70"
     },
     {
       "adaptedSha256": "a1ce34a5131f5321577245b46784155966d9c5fdcb8daaac49ff2e21679a3e6f",
       "path": "src/intern/dxfreader.cpp",
-      "reason": "Use the canonical DXF group-code table, preserve integer values in codes 260-269, fail closed on the unassigned 482-998 span, carry an explicit opt-in legacy classifier profile for compatibility probes, and retain the rejected handle-reference group code for fa\u00e7ade diagnostics.",
+      "reason": "Use the canonical DXF group-code table, preserve integer values in codes 260-269, fail closed on the unassigned 482-998 span, carry an explicit opt-in legacy classifier profile for compatibility probes, and retain the rejected handle-reference group code for façade diagnostics.",
       "scope": "DXF classifier correctness",
       "targetBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e"
     },
     {
       "adaptedSha256": "85084d6e22aa8d86a9fa0174ba04755839902a1b5c215425c645192ab49bdbee",
       "path": "src/libdxfrw.cpp",
-      "reason": "Route raw DXF capture and replay through canonical or explicitly selected classifier profiles, expose an additive public compatibility-profile opt-in, preserve null/error compatibility, instrument stage-aware operation diagnostics including duplicate, malformed, and field-context raw-handle context across raw object, entity, and unknown-section paths, keep code-5 identity metadata out of proxy-host registration so raw replay remains authoritative, ignore inactive HATCH gradient carriers while retaining active-gradient validation, emit complete modern MULTILEADER DXF context geometry, transforms, and hard-pointer handles, and keep HandleAllocator implementation-only behind the fa\u00e7ade.",
+      "reason": "Route raw DXF capture and replay through canonical or explicitly selected classifier profiles, expose an additive public compatibility-profile opt-in, preserve null/error compatibility, instrument stage-aware operation diagnostics including duplicate, malformed, and field-context raw-handle context across raw object, entity, and unknown-section paths, keep code-5 identity metadata out of proxy-host registration so raw replay remains authoritative, ignore inactive HATCH gradient carriers while retaining active-gradient validation, emit complete modern MULTILEADER DXF context geometry, transforms, and hard-pointer handles, and keep HandleAllocator implementation-only behind the façade.",
       "scope": "DXF classifier correctness and MULTILEADER parity",
       "targetBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe"
     },
@@ -268,8 +267,737 @@
       "reason": "Record the conservative R1.4 code-page default through the shared helper.",
       "scope": "standalone compatibility or warning hardening",
       "targetBlob": "203f1f110f65f9a99cc458d33638201b07f72ccc"
+    },
+    {
+      "adaptedSha256": "aff55284c7de8e17bffcbe925e5de7c362c852ee03a7f660e8ff9f1f54147e1c",
+      "path": "src/intern/dwgwriter24.h",
+      "reason": "Private dwgRW-only overload selects the scoped mesh/polyface vertex-role encoder after validated facade guards; the one-argument path retains its default selection. See docs/research/p0-c0-dwgwriter24-header-adaptation-review-2026-12-01.json.",
+      "scope": "DWG selected surface-polyline writer; re-review on header, caller guard, role encoder or locked target change",
+      "targetBlob": "ade35783b9b570ee008efd8698fc68543f1ac006"
     }
   ],
   "purpose": "Standalone build, packaging, CLI, and compatibility adaptations required around the pinned LibreCAD source snapshot.",
-  "schema": 1
+  "schema": 1,
+  "standaloneOnly": [
+    {
+      "blob": "33481be46b96e3903f4be60096af5e541b4e9e21",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/drw_dwg_physical_source.h",
+      "sha256": "2ba795171dcc3c4835c413c38501ee29ede7b7369450f0a14b978e21c7452200"
+    },
+    {
+      "blob": "e1f358bd2bdd729c04f5d8a7730134071bc9619a",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_ltype_control_wire.h",
+      "sha256": "47ffbadad40ea2aa662fa8f5008fe8306e750364b785188dbc82c7ddd6448085"
+    },
+    {
+      "blob": "491132fc3e7409724d15157afba3760c1b70a9e4",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.cpp",
+      "sha256": "27a9b04c103c8efc2afc20bec9c35a0395e78cff1b7892676d7f469c1047f1c1"
+    },
+    {
+      "blob": "2105e527f9b30c44261e5503a83536d3603d6901",
+      "evidence": "docs/research/p0-c0-dwg-ltype-source-inventory-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ltype_control_byblock_ac1018_candidate.h",
+      "sha256": "5d32bf8273481564a3a0ee18f5e7799765aa6cbf00074475c27dde14c98a1806"
+    },
+    {
+      "blob": "561ce7622de706a67ede734fbe94f25284726599",
+      "evidence": "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json",
+      "family": "DWG container and header foundations",
+      "mode": "100644",
+      "path": "src/intern/dwg_header_time.h",
+      "sha256": "a9f451d86e4770a099c6fc9143d952cfafcdc458b1aff4ebcba7ba3919fa8621"
+    },
+    {
+      "blob": "6766138ea8dd8258fd1eb44857794d91863ec903",
+      "evidence": "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json",
+      "family": "DWG container and header foundations",
+      "mode": "100644",
+      "path": "src/intern/dwgappinfo.h",
+      "sha256": "fa00d003d3f7bd4d60964ca9dee13ecf1547acd02a45c6b40cf220f3afb4fd5a"
+    },
+    {
+      "blob": "b9f3cbbcae52ab593aaa1cbff07c6a6ea231a5c0",
+      "evidence": "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json",
+      "family": "DWG container and header foundations",
+      "mode": "100644",
+      "path": "src/intern/dwgheadersection.h",
+      "sha256": "8665ee3bbc160a6653e52c58d84a1d7cb393213f6d86ff05c28fe26bdee89898"
+    },
+    {
+      "blob": "8f16d676765009ddbe070855c869d7886481a011",
+      "evidence": "docs/research/p0-c0-dwg-container-source-review-2026-11-30.json",
+      "family": "DWG container and header foundations",
+      "mode": "100644",
+      "path": "src/intern/dwgtemplate.h",
+      "sha256": "d205496093c4fd94b32147d5e35604dfb4622d7c8e51585a14becbb9557e1e92"
+    },
+    {
+      "blob": "38f9d4ee608b716b22d653e4904f9aaa6233ccdd",
+      "evidence": "docs/research/p0-cxx14-hex-prefix-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxf_hex.h",
+      "sha256": "16462ff825214836e479f9ec56b4d905d23f716b8a651950eb04ca321888adab"
+    },
+    {
+      "blob": "1f6959013d7f3e8b8382abd3db7ff1da0e990d7d",
+      "evidence": "docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfcode.h",
+      "sha256": "8aa76f24875757f84e7e89a3107e0f6a026608dc7058968b548e436db43b477c"
+    },
+    {
+      "blob": "7be5e821421f9224ab53b7e54ff2b0cd6be997f1",
+      "evidence": "docs/research/p0-cxx14-signed-decimal-source-review-2026-12-01.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfnumber.h",
+      "sha256": "693cb8fb4ded455a2d647d6a4ee0623150abbfe5d366f752444e21b783105c61"
+    },
+    {
+      "blob": "9980e1a273887f00b277771df980d41ab1e39b49",
+      "evidence": "docs/research/p0-c0-dxf-binary-value-cxx14-rebind-2026-12-01.json",
+      "family": "DXF transport / numeric and value primitives",
+      "mode": "100644",
+      "path": "src/intern/dxfvalue.h",
+      "sha256": "6e9bf260743059e5e60dc46b7f4f3dce6cbf583b719c1c27f97da70d51a05a38"
+    },
+    {
+      "blob": "64d26617e25d373a18fac6475927c9d5b13ccc9b",
+      "evidence": "docs/research/p0-c0-dxf-block-source-review-2026-11-30.json",
+      "family": "DXF named-block records and child delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfblock.h",
+      "sha256": "f851f3a35177bfc0b9ed454ab14627bc121c359c9f33ebdd94c2252ac44f645f"
+    },
+    {
+      "blob": "e2271090199144950fe1d288c1c6e8b6430a57b5",
+      "evidence": "docs/research/p0-c0-block-snapshot-cxx14-rebind-2026-12-01.json",
+      "family": "DXF named-block records and child delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfblockchildren.h",
+      "sha256": "f5c4fc8bc3fdb0a9ef2d1cccfae980eed2d0d3585ca71dfd7af7a532ca37a763"
+    },
+    {
+      "blob": "67aa3cc6e683e0cdfc07db2c716c9aca40d897e3",
+      "evidence": "docs/research/p0-c0-block-snapshot-cxx14-rebind-2026-12-01.json",
+      "family": "DXF named-block records and child delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfblockdelivery.h",
+      "sha256": "8444a68cd2afcfbf1472f0fe0972fc6fa454925ebf140b1218b6f14848fc87c8"
+    },
+    {
+      "blob": "967850fc71b3be95407b49b2c363967a270af93c",
+      "evidence": "docs/research/p0-c0-dxf-block-source-review-2026-11-30.json",
+      "family": "DXF named-block records and child delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfblockrecord.h",
+      "sha256": "ea24d9d64bf7818ac94674835cb9bfcfce339a24aeb610ec5cfd3fc2f9cecd20"
+    },
+    {
+      "blob": "e658bd8ddad558dd7ce75bb6055dd9e1c776f8ff",
+      "evidence": "docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json",
+      "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+      "mode": "100644",
+      "path": "src/intern/drw_symbol_casefold_data.h",
+      "sha256": "760ad8f65bfd3a4091d8f85abb6737fd6e93fa42a31bc8d614e65eda6f40f601"
+    },
+    {
+      "blob": "7088feea1514edb4f1e450513eb53adf82d175ca",
+      "evidence": "docs/research/p0-c0-staged-symbol-view-cxx14-rebind-2026-12-01.json",
+      "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+      "mode": "100644",
+      "path": "src/intern/dxf_symbol_name_key.h",
+      "sha256": "07e08bffef4a48a08c02d21170a040b42937517d143c7b6b963b7bb3f4013f11"
+    },
+    {
+      "blob": "5e8e7615c573a20d3cf0445ca7523eb9002c0a11",
+      "evidence": "docs/research/p0-c0-staged-symbol-view-cxx14-rebind-2026-12-01.json",
+      "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+      "mode": "100644",
+      "path": "src/intern/dxf_symbol_output.h",
+      "sha256": "bd724be031e1a7e97fb92955dc90f3d036c06b0445496870d451bfe6768caff3"
+    },
+    {
+      "blob": "18ab620ef7f2cb3d812709448496ff190150d7a0",
+      "evidence": "docs/research/p0-c0-style-font-cxx14-rebind-2026-12-01.json",
+      "family": "DXF symbol identity, staged symbol bindings and STYLE font XDATA",
+      "mode": "100644",
+      "path": "src/intern/dxfstylefont.h",
+      "sha256": "23598debbb2e52e50365ee1c41c9b1697f0e3bc375b5d765aa0f3705110df1df"
+    },
+    {
+      "blob": "1c81092d43f71b9fb26a05677b0b48ff04344732",
+      "evidence": "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json",
+      "family": "DWG raster source-wire observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_wire_bits.h",
+      "sha256": "ee9678b868667b2493a4710c4d2bb2d2c7c9b78d212d9db27f9ae78ba386e347"
+    },
+    {
+      "blob": "a2834880c5ead9c61e8762a091eca432d40f0de4",
+      "evidence": "docs/research/p0-c0-raster-wire-source-review-2026-12-01.json",
+      "family": "DWG raster source-wire observation",
+      "mode": "100644",
+      "path": "src/intern/dx_raster_dwg_wire.h",
+      "sha256": "b3add05e8a9ae0d5b30e38704310559c68389c5d31eeccd1478d051e1e53e322"
+    },
+    {
+      "blob": "daab1512e43169b262a405dffd4c4b1586b4ebed",
+      "evidence": "docs/research/p0-c0-continuous-planar-source-rebind-2026-12-01.json",
+      "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+      "mode": "100644",
+      "path": "src/dwg_ac1024_planar_source.cpp",
+      "sha256": "f0731b5a7513fa5efd61f87102f290e10272ddc8c9707b39ad13b3059fd6190f"
+    },
+    {
+      "blob": "07e1577902a12f6e614f0b716d0dddfb6d051a8e",
+      "evidence": "docs/research/p0-c0-native-line-source-review-2026-12-01.json",
+      "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_planar_line_wire.h",
+      "sha256": "10992ab3df540f05b375fdd5ac9019a1b055ae6b80ddc85836a1652cee3258c0"
+    },
+    {
+      "blob": "7604a4b4a6e6e229289363505cb8473234b47291",
+      "evidence": "docs/research/p0-c0-ac1024-planar-source-inventory-2026-12-01.json",
+      "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_space_block_wire.h",
+      "sha256": "6729d4b3d52c211e0fbca0292ee0ce8167314d9e6ce3599ecdd81352f6ac207f"
+    },
+    {
+      "blob": "ca6046b7eea4e0988cd644a6f6101ce00de95ecc",
+      "evidence": "docs/research/p0-c0-ac1032-default-material-source-rebind-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dwg_default_material.h",
+      "sha256": "4fae80c553c90a9f143162683ac3b0c9e5167b8309b60bdbbfe8b19a4aa44cad"
+    },
+    {
+      "blob": "379a976664d3ee10462bb9a4f23b3f9342586f97",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dx_ac1027_material_wire.h",
+      "sha256": "f87c5f8ca36940891a725dc640be241c4d42d31259043ef8bb40da548b4ccd39"
+    },
+    {
+      "blob": "472daca0090738f65e748fec28b1c0469f617399",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dxf_ac1027_bound_layer.h",
+      "sha256": "616fb96beb2d3d8e76c7df19f4542a14296ebd78a99922b2a383f5d8558f9d1e"
+    },
+    {
+      "blob": "df02fda583f4d1b6b9ce8983353a8efd50d9596f",
+      "evidence": "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+      "family": "Selected DWG and DXF MATERIAL projection",
+      "mode": "100644",
+      "path": "src/intern/dxfmaterial.h",
+      "sha256": "4d85d6df362de4e53ace7a9fdfd56116bc803b2ead3a9cb10924e3d4403e8a0c"
+    },
+    {
+      "blob": "24503e756ce6d5e2ebac5b3f18a76575fdeb8e0b",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablegeometry_ac1018_candidate.cpp",
+      "sha256": "911ecaded896f4695fb617965620b6d0e39d439810b0a7e01250301de10d8aba"
+    },
+    {
+      "blob": "7a627dfe1d749e07964dee616e1d530a04e1db64",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablegeometry_ac1018_candidate.h",
+      "sha256": "860290de4d7854b33668f3ef9e2d18715765c5a75287b1d6b3f9a2d0c0410a86"
+    },
+    {
+      "blob": "a90a7ae95bce82a5d0c886f3eb51ca691801056e",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_cache_membership_ac1018_candidate.h",
+      "sha256": "9d2c08769f7bbc55bf91d9230dc763d37275d8210eceb2aa3fb5607e585c7db8"
+    },
+    {
+      "blob": "3d0fd9742715c98449c38d2bc4f810ab97ee48ba",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_model_ac1018_candidate.h",
+      "sha256": "dbbf56adc5cb58bc5bde236b26bdb30c66eef3a1263f6ef73cc1067e6b9f3f4b"
+    },
+    {
+      "blob": "89c39b8ec7a4793cf5c2b3bb248b09ab2c1ea6db",
+      "evidence": "docs/research/p0-c0-ac1018-table-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLE geometry, cache and model observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_projection_ac1018_candidate.h",
+      "sha256": "25409f05f4ea086a44c9189805ae4028e47fe30ef965f3ec70c0ed1012a8d8cc"
+    },
+    {
+      "blob": "865c8a4a47f41ab5d6200b8f9b6ebdf272fbe52c",
+      "evidence": "docs/research/p0-c0-ac1018-tablecontent-source-inventory-2026-12-01.json",
+      "family": "Selected AC1018 TABLECONTENT observation and same-import binding",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablecontent_ac1018_candidate.h",
+      "sha256": "cbb67dd8de64eb995b2a5e3588190166c96a36b5771f89198d81dc36cc52fa62"
+    },
+    {
+      "blob": "bc12b563796e63d42b5dde22bbca5835d1f289d9",
+      "evidence": "docs/research/p0-c0-plotstyle-wire-source-inventory-2026-12-01.json",
+      "family": "Selected AC1024 and AC1027 plot-style physical source",
+      "mode": "100644",
+      "path": "src/intern/dx_ac1027_plotstyle_wire.h",
+      "sha256": "5a6a82b76e81d7f32a079b9a161ef37a29009f902a363f379ced6d14b749b3f5"
+    },
+    {
+      "blob": "61bde30cff71a40eaa6ff5a268dfa1798e662728",
+      "evidence": "docs/research/p0-c0-sortents-diagnostic-source-inventory-2026-12-01.json",
+      "family": "SORTENTSTABLE source span diagnostics",
+      "mode": "100644",
+      "path": "src/intern/dwgsortentsdiagnostic.h",
+      "sha256": "0602db6bdf12e0ca2e460b5de4dba83f51645e19d883d3308bb0942ca56bcfd4"
+    },
+    {
+      "blob": "2a12fe2fc507077c7c38402b127b673bd8623d9f",
+      "evidence": "docs/research/p0-c0-dxf-table-capacity-source-inventory-2026-12-01.json",
+      "family": "DXF symbol table count capacity",
+      "mode": "100644",
+      "path": "src/intern/dxftablecapacity.h",
+      "sha256": "ca7e2230126c8197ecb21a9d34869f5796479d526184ee8d10e36414e0d65d5d"
+    },
+    {
+      "blob": "886292e2d468a15fec9aa301e5d9675fbb99d5d4",
+      "evidence": "docs/research/p0-c0-dxf-field-version-source-inventory-2026-12-01.json",
+      "family": "DXF FIELD and FIELDLIST version capability",
+      "mode": "100644",
+      "path": "src/drw_dxf_capabilities.h",
+      "sha256": "f98ac3029375f1e5abcb28e721c95a330e07f19079b237a848da14fc84c8931c"
+    },
+    {
+      "blob": "f3f095cc923d9e71ed80af4cdc876e7c64943644",
+      "evidence": "docs/research/p0-c0-transparency-source-inventory-2026-12-01.json",
+      "family": "DXF and DWG entity transparency mapping",
+      "mode": "100644",
+      "path": "src/intern/dxftransparency.h",
+      "sha256": "7575a90c881a856f13080dedcaab355eca9addf413091febba2f3e959c59a45c"
+    },
+    {
+      "blob": "8745855db757602598d638ad25d482455a144680",
+      "evidence": "docs/research/p0-c0-dxf-extrusion-source-review-2026-12-01.json",
+      "family": "DXF legacy extrusion recovery and vertex projection",
+      "mode": "100644",
+      "path": "src/drw_dxf_extrusion.h",
+      "sha256": "f5c4a56cac0b2e422e8b9e2ddb82c926135374283c1f906e72462b6f977588d8"
+    },
+    {
+      "blob": "0154b5c2affb72461a9eb8cdfb399c4720fae2e8",
+      "evidence": "docs/research/p0-c0-mleaderstyle-color-source-review-2026-12-01.json",
+      "family": "DXF MLEADERSTYLE packed color mapping",
+      "mode": "100644",
+      "path": "src/intern/dxfmleadercolor.h",
+      "sha256": "0d639d42ce2cbb33722bf0d0f106ca65cc08e34b3e40034cb6451006613ade28"
+    },
+    {
+      "blob": "505c8628b0225e682cc1d1a7bd834a63804e98bd",
+      "evidence": "docs/research/p0-c0-dwg-hatch-boundary-source-review-2026-12-01.json",
+      "family": "DWG HATCH and MPOLYGON boundary reference partitioning",
+      "mode": "100644",
+      "path": "src/intern/dwghatchboundary.h",
+      "sha256": "d7855c97177c1eec524779e052b5429a7a8f6ae6ddd88bdcea33f9b454585f86"
+    },
+    {
+      "blob": "356ca50774ed8a607f161248ca31dcd6933cf56e",
+      "evidence": "docs/research/p0-c0-iso8859-4-source-review-2026-12-01.json",
+      "family": "ISO-8859-4 exact-input conversion table",
+      "mode": "100644",
+      "path": "src/intern/drw_cptable_iso8859_4.h",
+      "sha256": "f766bf321345437b4a1cf0e673fe8c421585656392809bf230f2b424637629bc"
+    },
+    {
+      "blob": "f17fdb5ce4a300e05ea0ab2760ed895ff0c6c975",
+      "evidence": "docs/research/p0-c0-view-ucs-source-review-2026-12-01.json",
+      "family": "DXF VIEW and UCS production tuple decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfviewucs.h",
+      "sha256": "4488660c2f658d30dd544309a0c354ae0df2df580ac74376d82e709e7ca29fae"
+    },
+    {
+      "blob": "1ada1fb15b9d18566ad34af618a915ed77139765",
+      "evidence": "docs/research/p0-c0-dxf-layout-source-review-2026-12-01.json",
+      "family": "DXF LAYOUT source capture and subclass routing",
+      "mode": "100644",
+      "path": "src/intern/dxflayout.h",
+      "sha256": "625f2f46b1f7749f205fc977d094ab4985c8673e2521e8618dafbd723b4dff8d"
+    },
+    {
+      "blob": "b9a621c2e7fc61a87f7a1c7d03428bba44e9d6bf",
+      "evidence": "docs/research/p0-c0-dimension-migration-source-review-2026-12-01.json",
+      "family": "Legacy dimension-variable migration",
+      "mode": "100644",
+      "path": "src/intern/drw_dimvar_migration.h",
+      "sha256": "8c9f6d0ef2d716fcc75e11149d6002b9e972324f63317ccff01f4115b5661350"
+    },
+    {
+      "blob": "3ab4977415dbf0cf76fcb95d954c47d8048726cd",
+      "evidence": "docs/research/p0-c0-dxf-compound-source-review-2026-12-01.json",
+      "family": "DXF compound entity production and replay decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfcompound.h",
+      "sha256": "f1a981b1341adf96d09c6ee433cf2d2b7a29438cc9517bb0c702e81017d3f778"
+    },
+    {
+      "blob": "e32170aa6c06d2e7f335207d27d12635f4adc78a",
+      "evidence": "docs/research/p0-c0-raster-token-provider-fields-rebind-2026-12-01.json",
+      "family": "DXF staged token observer and legacy width profiles",
+      "mode": "100644",
+      "path": "src/intern/dxf_raster_output.h",
+      "sha256": "ed090ee24dbb0b5f2fe273ea61dd60a7a6e367e29fdc5a1bac5df6bfa222d8ad"
+    },
+    {
+      "blob": "f98404fc142f6e7e417cee8eb0f037657e0b4655",
+      "evidence": "docs/research/p0-c0-dxf-attdef-source-review-2026-12-01.json",
+      "family": "DXF ATTDEF production and source decoder",
+      "mode": "100644",
+      "path": "src/intern/dxfattdef.h",
+      "sha256": "d60e3c32fa75db963a718167ac8c2a80deacf7374e8a054c0931aebf93d1a777"
+    },
+    {
+      "blob": "63e4da97ea5a3598b73a7039d43bdaa15551bb82",
+      "evidence": "docs/research/p0-c0-dxf-render-preset-source-review-2026-12-01.json",
+      "family": "DXF render preset subclass projection and typed output",
+      "mode": "100644",
+      "path": "src/intern/dxfrendersettings.h",
+      "sha256": "dd5d1cd325cdaa78d348034456b258f2e0d1e9600455d860b2e5ae659a6ad7fa"
+    },
+    {
+      "blob": "c2480ce59267def4393cb51453226d5e17bfa00a",
+      "evidence": "docs/research/p0-c0-dxf-field-decoder-source-review-2026-12-01.json",
+      "family": "DXF FIELD decoder and continuation text",
+      "mode": "100644",
+      "path": "src/intern/dxffield.h",
+      "sha256": "ab6aa142bb056aa279a1b6c323700be41a201c55d4c93ad718a6274ce78df5a3"
+    },
+    {
+      "blob": "52c27a17ad21cf479a5875d7ae5fef533335f60c",
+      "evidence": "docs/research/p0-c0-dxf-line-output-source-review-2026-12-01.json",
+      "family": "DXF staged planar LINE output inspection",
+      "mode": "100644",
+      "path": "src/dxf_line_output.cpp",
+      "sha256": "a4ffec51e72cb201661679a7ab94b84b3ec20705e68b491060388623f14d0719"
+    },
+    {
+      "blob": "af43bad67ed7ce78f7a143437f5f6a2881cc5ab9",
+      "evidence": "docs/research/p0-c0-dxf-table-content-reference-roles-source-review-2026-12-01.json",
+      "family": "DXF TABLECONTENT reference role events",
+      "mode": "100644",
+      "path": "src/intern/dxftablereferences.h",
+      "sha256": "9e0ae7dd15b7288f5e4a4b385c0fc518ab4ad39dde067c85334cc2a9061aceca"
+    },
+    {
+      "blob": "780fe2c48cf29fdfa788362cc3a3624b32d36cde",
+      "evidence": "docs/research/p0-c0-dxf-table-content-decoder-source-review-2026-12-01.json",
+      "family": "DXF TABLECONTENT selected structured decoder",
+      "mode": "100644",
+      "path": "src/intern/dxftablecontent.h",
+      "sha256": "59c3b2bc24b86c7a1fbb0dd1cb212ff5e74a069adb6ebb28ac10a139b6fe0e85"
+    },
+    {
+      "blob": "46ef32ee39594effb760b18d0b43f2fc6bda18cd",
+      "evidence": "docs/research/p0-c0-dxf-table-parser-state-source-review-2026-12-01.json",
+      "family": "DXF TABLE parser state and modeled equality",
+      "mode": "100644",
+      "path": "src/intern/dxftable.h",
+      "sha256": "6c789d573106c15cbdfec4f165e328ec2121599b12e003d7c1adee55ce50d8bc"
+    },
+    {
+      "blob": "a643f73ff8e4efb571e769ab95ae0aae99b92cbf",
+      "evidence": "docs/research/p0-c0-dxf-visual-style-observation-source-review-2026-12-01.json",
+      "family": "DXF VISUALSTYLE property observation",
+      "mode": "100644",
+      "path": "src/intern/dxfrenderingsource.h",
+      "sha256": "c98633fe1024a0d8e944b12f98eb6826405423c6ad912019d82b204ae9fee5b6"
+    },
+    {
+      "blob": "4aa5d1603b9b7a6d5ff5dd861384f9978a6d5a11",
+      "evidence": "docs/research/p0-c0-ac1024-ltype-special-common-frames-review-2026-12-01.json",
+      "family": "DWG LTYPE_CONTROL physical source qualification",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "sha256": "4ff4e156b0348ab5dd0e0115c247ff430cfd6f7dcf74bceb1bf37676b15c1c38"
+    },
+    {
+      "blob": "db75f4738d09282c4c37433118d04e84665696bb",
+      "evidence": "docs/research/p0-c0-dwg-assoc-value-kind-source-review-2026-12-01.json",
+      "family": "DWG associative action value-kind dispatch",
+      "mode": "100644",
+      "path": "src/intern/dwgvaluekind.h",
+      "sha256": "7a5105dd5e405290aeb707ab9fc2463aeebfa77093bee5839fe5230d0849bf2f"
+    },
+    {
+      "blob": "0d6321fba4e914ddc633619dd32830dc919881eb",
+      "evidence": "docs/research/p0-c0-dxf-object-physical-observer-source-review-2026-12-01.json",
+      "family": "DXF OBJECTS physical source observation",
+      "mode": "100644",
+      "path": "src/intern/dxfobjectphysicalsource.h",
+      "sha256": "63f7507c40359b24d51399a7603231ffe2a2e0fc65fe9986925e960b05365c24"
+    },
+    {
+      "blob": "4743a80121d25002b73b57ecbd38eefc268a04b4",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-scope-review-2026-12-01.json",
+      "family": "DXF ENTITIES physical source intervals",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiessource.h",
+      "sha256": "6fef695995847ac14ed890cc2d86cad257e7e5e0cf094e5c53054d0f28b2daa2"
+    },
+    {
+      "blob": "15aef8411c3739fad2fa9fdc29f2fe06556b4c18",
+      "evidence": "docs/research/p0-c0-dwg-cellstylemap-source-pair-review-2026-12-01.json",
+      "family": "DWG selected CELLSTYLEMAP source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_cellstylemap_ac1018_candidate.h",
+      "sha256": "d76cb3bb47401c6c84bbb5071eb8eb2cc21086224e1859d8a28af51d597d741e"
+    },
+    {
+      "blob": "a01f46e4e8c30a367be628539da1c5cc74ce6e73",
+      "evidence": "docs/research/p0-c0-dwg-cellstylemap-source-pair-review-2026-12-01.json",
+      "family": "DWG selected CELLSTYLEMAP source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_cellstylemap_ac1018_candidate.cpp",
+      "sha256": "c9841edf30c69e972bb8e90c3f6df08365ab574f89d776bb5d36714ad391eb91"
+    },
+    {
+      "blob": "f78f22394912f8800578a185e673e5cf464cad48",
+      "evidence": "docs/research/p0-c0-dwg-datatable-source-pair-review-2026-12-01.json",
+      "family": "DWG selected DATATABLE raw-body observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_datatable_ac1018_candidate.h",
+      "sha256": "e9b8b9de5fd70830e52615eee0f63f28e0f8edcd36690bafb3702340de02f862"
+    },
+    {
+      "blob": "e34260fa9cfc93d72452ee41b1dba166c9d5dcb2",
+      "evidence": "docs/research/p0-c0-dwg-datatable-source-pair-review-2026-12-01.json",
+      "family": "DWG selected DATATABLE raw-body observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_datatable_ac1018_candidate.cpp",
+      "sha256": "c13877f188dd4251b7b259d70f058a4b928e76557d42084e0679dd8b8b61f684"
+    },
+    {
+      "blob": "c9cf7ee870f28f20e9d3b784c5835a1c33f6a31f",
+      "evidence": "docs/research/p0-c0-dwg-table-child-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected table child XRECORD source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_child_xrecord_ac1018_candidate.h",
+      "sha256": "d789ed3f0fe7621719f433db23b1159f9a7faa5063887b8444097e79eeb5b8fb"
+    },
+    {
+      "blob": "a055f4e0127d996d2f455a6e4f6cbb0b17a508c2",
+      "evidence": "docs/research/p0-c0-dwg-table-child-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected table child XRECORD source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_child_xrecord_ac1018_candidate.cpp",
+      "sha256": "6980703db43e07993d66c647f97323329ab45a454ee3c26907e9a356b0f7819a"
+    },
+    {
+      "blob": "f7846eb6c932006476b17c727d770dc783a9bdc5",
+      "evidence": "docs/research/p0-c0-continuous-transaction-source-review-2026-12-01.json",
+      "family": "DXF selected source-bound staging composition",
+      "mode": "100644",
+      "path": "src/intern/dxf_source_continuous_transaction.h",
+      "sha256": "887e0cf8c5116a8f6009e07e3d01532adf65687a7ffd2b0b7cf1b521d6bad1b5"
+    },
+    {
+      "blob": "d9077cffb4cfbe2cbe8437ff0155b71f852d406d",
+      "evidence": "docs/research/p0-c0-dwg-table-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_extension_dictionary_ac1018_candidate.h",
+      "sha256": "1da99a2d5f8ffe13e4c1f7757863b488d8afb68bc64922df8565cb169ab24c0a"
+    },
+    {
+      "blob": "669271ff2ce221f632505d8655193374b93f53ee",
+      "evidence": "docs/research/p0-c0-dwg-table-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_extension_dictionary_ac1018_candidate.cpp",
+      "sha256": "9900b3dd06c4471bba55f064afa889860cea36c6dd47bf9af6ebcf36700b5708"
+    },
+    {
+      "blob": "08bfdf519bacd54b9a0f7960b7ed9e2e3e5f5bbb",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h",
+      "sha256": "4bb8113491ac175f1e2ae96719ce44bb2ff5c8f4252f602284a602239bafc445"
+    },
+    {
+      "blob": "eb6902794afa9ea21a7edb12df11395778e569e3",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-extension-dictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp",
+      "sha256": "4c5961388b3517f7b71f85320f5ae73cb2bb433c60816d96f59edee2397d1b8e"
+    },
+    {
+      "blob": "1941d2777cd0c6bcb8a2708fcd03f42670b2a041",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_ac1018_candidate.h",
+      "sha256": "fc6b169b3a1278b84e69e36bd0f4fdc9d1f3145e073fd3af4c8cb9aeb2220f48"
+    },
+    {
+      "blob": "d714ca35af53800e63cf426721b65be6fac3512f",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE source observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_ac1018_candidate.cpp",
+      "sha256": "654d7282506c477fc3b0bfc02d3b38b4a00cf075ebd1a3d9c49c0c6a14dee02c"
+    },
+    {
+      "blob": "ad6e5ae668b2a078d400cbb2c4607cabfd3009d3",
+      "evidence": "docs/research/p0-c0-native-line-source-review-2026-12-01.json",
+      "family": "AC1024 planar LINE and space BLOCK_RECORD wire profiles",
+      "mode": "100644",
+      "path": "src/intern/dwg_ac1024_oda_line_source.h",
+      "sha256": "bc742333d040da06b1abe195413db725f3d3282bbf8af20595492c9948208231"
+    },
+    {
+      "blob": "13a9ac44e3324f8a299589b9f87a9c8749d0b4b1",
+      "evidence": "docs/research/p0-c0-dwg-table-entity-xdictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE entity extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_entity_xdictionary_ac1018_candidate.cpp",
+      "sha256": "f387e13615241770ef1531fe70017698968f2ffcbaef77e966b7896e6d60a483"
+    },
+    {
+      "blob": "8417269928c9f9920029967a7fd1d3a184f153f6",
+      "evidence": "docs/research/p0-c0-dwg-table-entity-xdictionary-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE entity extension dictionary observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_entity_xdictionary_ac1018_candidate.h",
+      "sha256": "613e515c85050165ee3a6cedf5af21d7062577a0feb8b9944fafe66dfbcd98af"
+    },
+    {
+      "blob": "3de44054b8ee536c6de63c8cb615ad42f6aafff8",
+      "evidence": "docs/research/p0-c0-dwg-table-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_roundtrip_xrecord_ac1018_candidate.cpp",
+      "sha256": "c0b56afd046ca5ee43431f932e02169908b5545c4a00e4c010a6a7c52c6ec4f0"
+    },
+    {
+      "blob": "1234d4e32d4a9670821021d33fb67cfd01591cd5",
+      "evidence": "docs/research/p0-c0-dwg-table-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h",
+      "sha256": "96abcaabb807be3f243b29526bb70f8e4453bb39ae3b3c573735c17d13553d07"
+    },
+    {
+      "blob": "83f2b3e6ef339c9316c28407991ff9e8a5f92e9e",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp",
+      "sha256": "fb715c38f147f717a9750edaa8ce02e758e24a523656dcda4b75b8477a95d713"
+    },
+    {
+      "blob": "2af9cbeebb6b5a8b322bf3eea18489dc44657443",
+      "evidence": "docs/research/p0-c0-dwg-tablestyle-roundtrip-xrecord-source-pair-review-2026-12-01.json",
+      "family": "DWG selected TABLESTYLE roundtrip XRECORD observation",
+      "mode": "100644",
+      "path": "src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h",
+      "sha256": "5b8b5399c0de9a890d0b45a5fb40bc9154ed5ed46a68d6e069e1fa4d2b164ad2"
+    },
+    {
+      "blob": "c3198bfb345c4486dfce513e032df841198f0304",
+      "evidence": "docs/research/p0-c0-dwg-xrecord-verified-source-header-review-2026-12-01.json",
+      "family": "DWG verified XRECORD and TABLE private source ticket contracts",
+      "mode": "100644",
+      "path": "src/intern/dwg_xrecord_verified_source.h",
+      "sha256": "4197397c39d67bef947f67eb88f8cff7eb2a54ad00f033d148364a433f72267d"
+    },
+    {
+      "blob": "4552d1ef9e0b3f9104ed3e3bae4cfb5bef5fc089",
+      "evidence": "docs/research/p0-c3-staged-selected-record-index-2026-12-01.json",
+      "family": "DXF selected staged output inspection",
+      "mode": "100644",
+      "path": "src/intern/dxf_staged_output.h",
+      "sha256": "c353c2f263a92b5ea7a3a7c970bdb100f8c80435da5292b270d0af920bddfcbd"
+    },
+    {
+      "blob": "de98bebb1d924c10600d24460e01055ac693ee9c",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json",
+      "family": "DXF entity physical source and callback delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiesauth.h",
+      "sha256": "e25160629c58687fb40cc9524e2fff1d750b582b33494d8bd1e9dcd941101a81"
+    },
+    {
+      "blob": "4b4e03dff0e85ffd47a9d5eee5d1261e87120eac",
+      "evidence": "docs/research/p0-c0-dxf-entities-source-delivery-header-review-2026-12-01.json",
+      "family": "DXF entity physical source and callback delivery",
+      "mode": "100644",
+      "path": "src/intern/dxfentitiesdelivery.h",
+      "sha256": "783b48ba2bdc8579bb844c5967fb9aca80e1dc88959fd2f365ee4b229000bdc0"
+    },
+    {
+      "blob": "919f215bfd1a481c2dafb3864b7e2e90be86504e",
+      "evidence": "docs/research/p0-c0-dxf-identity-physical-entity-header-review-2026-12-01.json",
+      "family": "DXF physical identity and entity observations",
+      "mode": "100644",
+      "path": "src/intern/dxfidentitysource.h",
+      "sha256": "3f0c60b69046c6ba910dd45836c8e4cdd7b9674e7d64085dde07ebc2bc9f5153"
+    },
+    {
+      "blob": "f72961fc6512a1a7c08f497e2e90a3ebd5d05fae",
+      "evidence": "docs/research/p0-c0-dxf-identity-physical-entity-header-review-2026-12-01.json",
+      "family": "DXF physical identity and entity observations",
+      "mode": "100644",
+      "path": "src/intern/dxfphysicalentities.h",
+      "sha256": "02dc387de216cc9431a52e6f3ecc3824ed8bf532df441a7afb48190a6e5ff3a1"
+    },
+    {
+      "blob": "19907762c7c264340ac252cf7e861c14b6d2791b",
+      "evidence": "docs/research/p0-c0-sab-minimum-header-source-review-2026-12-01.json",
+      "family": "DWG/DXF modeler minimum SAB framing",
+      "mode": "100644",
+      "path": "src/intern/sabheader.h",
+      "sha256": "7e75f53df370f4d4a96b7b0f633d79538cbb8db56ee385a3bc5963b66978cf91"
+    },
+    {
+      "blob": "37031bc45b07f7a514d62ee27efac7af0bd28403",
+      "evidence": "docs/research/p0-c0-dxf-whole-source-header-review-2026-12-01.json",
+      "family": "DXF whole-read scalar source observation",
+      "mode": "100644",
+      "path": "src/intern/dxfwholesource.h",
+      "sha256": "e92693ee989935d1ac48faff709832f184a0e09cce0886cfba6cb5b73c499dfd"
+    },
+    {
+      "blob": "eb8cc944d9eafa5d2159c08313f64dca051a53c8",
+      "evidence": "docs/research/p0-c1-ac1024-clayer-line-block-source-rebind-2026-12-01.json",
+      "family": "AC1024 selected LINE layer reader-issued source identity",
+      "mode": "100644",
+      "path": "src/intern/dwg_verified_line_layer_source.h",
+      "sha256": "1d00a51e4636aedf4ce374350bea302a76264e9f0d568d8ffacd1514deef86a9"
+    }
+  ]
 }

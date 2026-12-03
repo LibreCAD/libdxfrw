@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "8a1eb2faaa7b132161996a09312d4ba318882d71",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF selected staged output inspection",
+  "scope": "Review standalone staged DXF inspection header against locked bundled writer and typed parser, with a generated duplicate-field physical-presence control. No whole drawing graph, semantic interoperability or output promotion is implied.",
+  "targetComparison": {
+    "samePathAtTarget": null,
+    "bundledWriter": "libraries/libdxfrw/src/libdxfrw.cpp",
+    "bundledWriterBlob": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe",
+    "bundledDxfReaderBlob": "29199a12f12b53bbcefb8abe61c362e3b1ad077e",
+    "bundledDxfWriterBlob": "1c9fbb0d331d32d0423e1ccd9a982c9aec34bf88",
+    "bundledTransactionBlob": "ab60082b5a27c7c876c95aeaab8c8eaf30b39200",
+    "candidateWriterBlob": "dc532389a5dd8cde1aff598134bb20d66b2271e2",
+    "candidateDxfReaderBlob": "bf547e4b3755e3963b1e81ea1a782933b2b3aa6b",
+    "facts": [
+      "Pinned bundled tree has no same-path header or associated DxfObjectsWriteView interface; its dxfRW::write already uses DwgDxfOutputTransaction for staged publication and abort on write failure. The standalone extra is the synchronous selected-byte inspection and comparison machinery, not the invention of transactional output.",
+      "The header frames selected staged DXF records, observes physical presence and scope, and decodes admitted records using the production DXF parser. InputBuffer borrows the supplied bytes; callers must keep them alive for the synchronous inspection. Shape and transport checks are family/profile-specific and selected records do not prove whole-section closure.",
+      "In the generated AC1024 ASCII DICTIONARY body both bundled and candidate typed parseCode accept one and two identical group-280 hard-owner fields, with the same decoded fields. Candidate inspect delivers a complete shape for the single-field body and an incomplete shape for the duplicate. inspect returning true here means framing/visitor success; it does not itself require Shape::complete. The visitor must enforce its relevant acceptance."
+    ]
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dxf_staged_output.h",
+      "candidateBlob": "b2966d24d6fcc2dff77dbb1a7be806ca03c93201",
+      "candidateMode": "100644",
+      "candidateSha256": "6da58f26906da697963cb80bb63c746f8eb330a9ca4f606fbef45afe860aa18e",
+      "lockedTargetBlob": null,
+      "classification": "private synchronous staged DXF physical framing, selected typed decoding and source/output transport comparisons",
+      "facts": [
+        "Pinned bundled tree has no same-path header or associated DxfObjectsWriteView interface; its dxfRW::write already uses DwgDxfOutputTransaction for staged publication and abort on write failure. The standalone extra is the synchronous selected-byte inspection and comparison machinery, not the invention of transactional output.",
+        "The header frames selected staged DXF records, observes physical presence and scope, and decodes admitted records using the production DXF parser. InputBuffer borrows the supplied bytes; callers must keep them alive for the synchronous inspection. Shape and transport checks are family/profile-specific and selected records do not prove whole-section closure.",
+        "In the generated AC1024 ASCII DICTIONARY body both bundled and candidate typed parseCode accept one and two identical group-280 hard-owner fields, with the same decoded fields. Candidate inspect delivers a complete shape for the single-field body and an incomplete shape for the duplicate. inspect returning true here means framing/visitor success; it does not itself require Shape::complete. The visitor must enforce its relevant acceptance."
+      ]
+    }
+  ],
+  "validation": {
+    "comparisonProbeSource": "#include \"drw_objects.h\"\n#include \"intern/dxfreader.h\"\n#ifdef STANDALONE\n#include \"intern/dxf_staged_output.h\"\n#endif\n#include <iostream>\n#include <memory>\n#include <sstream>\n#include <string>\nclass Probe:public DRW_Dictionary{public:using DRW_Dictionary::parseCode;};\nint main(){for(int mode=0;mode<2;++mode){std::string body=\"5\\nAA\\n330\\n0\\n100\\nAcDbDictionary\\n280\\n1\\n281\\n1\\n\";if(mode)body+=\"280\\n1\\n\";std::istringstream input(body);auto reader=std::unique_ptr<dxfReader>(new dxfReaderAscii(&input));reader->setVersion(\"AC1024\",true);Probe p;int code=0;bool ok=true;while(input.peek()!=std::char_traits<char>::eof()){if(!reader->readRec(&code)||!p.parseCode(code,reader)){ok=false;break;}}std::cout<<(mode?\"duplicate\":\"selected\")<<\" typed=\"<<ok<<\" handle=\"<<std::hex<<p.handle<<std::dec<<\" hard=\"<<p.hardOwner<<\" cloning=\"<<p.cloning;\n#ifdef STANDALONE\n const std::string bytes=\"0\\nDICTIONARY\\n\"+body;dxfRW::DxfObjectsWriteView view{bytes,DRW::AC1024,false,\"UTF-8\",dxfRW::DxfCompatibilityProfile::StandaloneSafe};bool selected=false,valid=false;bool framed=dx_standard_output::inspect(view,[&](const dx_standard_output::Shape& shape,std::string_view){selected=true;valid=shape.complete();return true;});std::cout<<\" framed=\"<<framed<<\" selected=\"<<selected<<\" complete=\"<<valid;\n#endif\n std::cout<<'\\n';}}\n",
+    "procedure": [
+      "Archive target using git -C /Users/dli/dev/LibreCAD archive 2043e5254fbf71729e97bd54e48a184153161ff2 libraries/libdxfrw and extract to a fresh directory. Its CMake references an untracked cmake/libdxfrwConfig.cmake; create an empty placeholder solely for configuration. Configure and build dxfrw from archived source. Its default CMake flags emitted pre-existing unused-code warnings and do not enable -Werror; no warning suppression was applied.",
+      "Configure fresh candidate: cmake -S . -B BUILD -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_DOC=OFF; cmake --build BUILD --target libdxfrw_dxf_hex_cxx17_tests libdxfrw_dxf_staged_image_reference_tests -j 6; ctest --test-dir BUILD -R '^libdxfrw_dxf_(hex_cxx17|staged_image_reference)$' --output-on-failure. Candidate build uses -Werror.",
+      "Compile comparisonProbeSource separately against each tree and its own library with c++ -std=c++17 -Wall -Wextra -Werror -I SRC PROBE LIBDXFRW_A -o BIN; add -DSTANDALONE for candidate only. Run each binary; both inputs are generated in the probe. Candidate visitor returns true even for incomplete shape intentionally to show that the framing result differs from shape acceptance."
+    ],
+    "testBlobs": {
+      "tests/dxf_hex_tests.cpp": "ab30904aeec9c54e1a54901a77a9d39593f8108e",
+      "tests/dxf_staged_image_reference_tests.cpp": "77265e4189aef393b7bb12633369fed57fda4d06"
+    },
+    "results": {
+      "focusedCTest": "PASS 2/2",
+      "bundledBothBodies": "selected and duplicate: typed=1 handle=aa hard=1 cloning=1",
+      "candidateSelected": "typed=1 handle=aa hard=1 cloning=1 framed=1 selected=1 complete=1",
+      "candidateDuplicate": "typed=1 handle=aa hard=1 cloning=1 framed=1 selected=1 complete=0",
+      "imageControls": "Generated selected image/dictionary and other reference paths exercise ASCII/binary profiles, mutations, refusal preserving sentinel destination and corrected retry; these checks are local library controls."
+    }
+  },
+  "limitations": [
+    "The comparison covers a generated ASCII dictionary field-duplication case, not all profiles, field types or native producer files.",
+    "The header only inspects selected data synchronously; caller selection, shape acceptance, graph and transaction commit remain separate obligations.",
+    "The generated image and reference tests do not independently qualify CAD consumer interoperability or overall DXF output support."
+  ]
+}

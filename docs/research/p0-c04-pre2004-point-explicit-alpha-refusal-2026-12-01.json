@@ -1,0 +1,91 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-12-01",
+  "slice": "C0.4.pre2004-point-explicit-alpha-refusal",
+  "baseCommit": "d974848f3ce4483ad4f3b804adef855952749839",
+  "scope": "Conservative POINT explicit-alpha fidelity refusal for pre-AC1018 output. Valid direct DXF/internal alpha forms and legacy transparent sentinel are refused rather than silently discarded; default/ByLayer, ByBlock and non-POINT entities retain prior paths. This does not establish earlier format invalidity or native display semantics.",
+  "authority": [
+    {
+      "url": "https://help.autodesk.com/cloudhelp/2019/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm",
+      "finding": "Autodesk lists group 440 as a transparency value."
+    },
+    {
+      "url": "https://images.autodesk.com/emea_s_main/files/1297890422-autocad_vs_autocadlt_comparison_matrix_us_letter0.pdf#page=1",
+      "finding": "Autodesk identifies object and layer transparency as a 2011 feature; this does not prove an earlier DXF encoding is universally invalid."
+    },
+    {
+      "url": "https://www.augi.com/uploads/autodesk_university/2002/CP34-3.pdf#page=4",
+      "finding": "An Autodesk University 2002 group-code table ends at the 390 range; absence is not treated as proof that every extension is impossible."
+    }
+  ],
+  "encoding": {
+    "model": "fromDxfGroup440 maps DXF alpha 0x020000AA to model 0x030000AA; toDxfGroup440 accepts either representation. Alpha bytes 0,128,255 represent full, partial and zero transparency respectively. -1 legacy transparent sentinel maps to explicit alpha zero. Model 0 emits omitted/ByLayer, although the public enum labels it Opaque. Model 0x01000000 is ByBlock. Explicit zero-percent alpha is distinct from omitted ByLayer; malformed encodings remain outside this scope."
+  },
+  "baseline": {
+    "source": "Four generated minimal AC1024 POINT DXFs; not native producer drawings. Values and exact source text are reproducible UTF-8 with LF.",
+    "sources": {
+      "partial": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n440\n33554560\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "2e64f12697f5fbbc747cf3ee2e8aebbce317c16da6ac83e40b96e594ced89bc4"
+      },
+      "opaque": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n440\n33554687\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "77be41b4c5c571873e29c7c3d0955cfc42538076c3dfdd6b1fc2992a4b179f22"
+      },
+      "byblock": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n440\n16777216\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "2062053d62da902812d192935c2bea917be1fad7999532e07acad5631e3dc14a"
+      },
+      "default": {
+        "sourceText": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1024\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nPOINT\n100\nAcDbEntity\n8\n0\n100\nAcDbPoint\n10\n1\n20\n2\n30\n3\n0\nENDSEC\n0\nEOF\n",
+        "sourceSha256": "f69bd56d2e65f3bc07e8c5f2feea4486bc5be4aa8474480df34d85278741bd5a"
+      }
+    },
+    "binarySha256": "a28faa4d23d723f108257f62c29f726c1b1f6488fb57903a98706bd17e583672",
+    "build": "cmake -S <base> -B <base-build> -G Ninja -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE=\"-O0 -DNDEBUG\" -DLIBDXFRW_BUILD_TESTS=OFF; cmake --build <base-build> --target dwg2dxf -j6",
+    "cli": "<base-build>/dwg2dxf/dwg2dxf <source> <-R12|-v2000|-v2010> [-b] -o <output> -y",
+    "r14ProbeSource": "#include \"dx_iface.h\"\n#include \"dx_data.h\"\n#include <iostream>\nint main(int argc,char** argv) {\n if(argc!=4)return 2;\n dx_iface adapter; dx_data data;\n if(!adapter.fileImport(argv[1],&data,false)) return 3;\n bool ok=adapter.fileExport(argv[2],DRW::AC1014,argv[3][0]=='1',&data,false);\n std::cout << \"AC1014 export=\" << ok << '\\n'; return ok ? 0 : 4;\n}\n",
+    "r14ProbeSha256": "0da35cb12a262aef67ab602b2f6bcab22cd7246ff8768aadad8dcbae06468900",
+    "r14Build": "c++ -std=c++17 -I<base>/src -I<base>/dwg2dxf <probe.cpp> <base-build>/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_iface.cpp.o <base-build>/libdxfrw.a -o <probe>",
+    "r14Run": "<probe> <source> <output> 0 (ASCII), then 1 (Binary).",
+    "result": "Four sources x R12/R14/R2000/R2010 x ASCII/Binary = 32 successful baseline exports. Old targets drop all nondefault 440 carriers; selected partial-alpha changes from approximately 49.8039% transparency to 0% in independent ezdxf 1.4.5 readback. Explicit opaque and ByBlock carrier loss is observed separately; no inherited rendering claim. AC1024 preserves the selected 440 carriers. This is not a native AC1024 or AC1018 compatibility claim."
+  },
+  "implementation": {
+    "sha256": {
+      "src/libdxfrw.cpp": "0079ef629839b06ce36d77281d20777eb0663ab511b9dd9909432dd24c0ef224",
+      "tests/dxf_primitive_subtype_dispatch_tests.cpp": "b74d277d87f0366523f812429126ad3020c791d64a132e94a07162d6916d4aad",
+      "tests/dwg_entity_table_ref_diagnostic_tests.cpp": "11555fd8e7f57074b801238f04a9bdd5b6427ed6affb2b474dd87dfd57135246"
+    },
+    "behavior": "Before pre-AC1018 POINT output, use the existing conversion helper to identify valid explicit alpha and refuse transactionally. POINT-compatible subclasses are included. Other eTypes, ByLayer, ByBlock, malformed alpha and all modern version policy remain unchanged."
+  },
+  "validation": {
+    "normal": {
+      "command": "ctest --test-dir <normal-build> -R '^libdxfrw_(dxf_primitive_subtype_dispatch|dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+      "result": "2/2 passed, 8.38s; diagnostic 6.31s (120s timeout), primitive 2.05s (30s timeout)."
+    },
+    "selector": "<normal-build>/tests/libdxfrw_dwg_entity_table_ref_diagnostic_tests --keep-point-transparency <empty-directory>",
+    "controls": "Direct writer tests concrete and derived POINT, type 0x02/0x03 explicit alpha bytes 0/128/255 plus -1; every selected old version and both encodings; seeded destination and immediately corrected same-writer retry. Adapter controls check generated alpha 0/128/255 and separately ByLayer/ByBlock across all selected versions and encodings, seeded destination and immediately corrected same-adapter retry. AC1024 retains all selected valid carriers, including distinct explicit opaque, plus geometry. An unrelated LINE remains on its previous path.",
+    "independent": "ezdxf 1.4.5 separately checked 40 kept selected outputs, their POINT geometry, expected AC1024 group 440 and old-target absence. Physical R14 is AC1014; ezdxf upgrades to AC1015 in memory. Old ByBlock remains an unchanged output policy, not a qualified inheritance claim.",
+    "sanitizer": {
+      "build": "AppleClang Debug -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer and matching executable linker flags",
+      "command": "ctest --test-dir <sanitizer-build> -R '^libdxfrw_(dxf_primitive_subtype_dispatch|dwg_entity_table_ref_diagnostic)$' --output-on-failure",
+      "result": "2/2 passed, 26.47s; diagnostic 19.79s (120s timeout), primitive 6.65s (30s timeout)."
+    },
+    "independentReadbackScript": "# Run with ezdxf 1.4.5 in the keep selector output directory.\nfrom pathlib import Path\nimport ezdxf\nfor mode, raw in [('alpha0',0x02000000),('alpha128',0x02000080),('alpha255',0x020000ff),('byblock',0x01000000),('bylayer',None)]:\n    for encoding in ('ascii','binary'):\n        for version, magic in [('r12','AC1009'),('r14','AC1014'),('r2000','AC1015'),('r2010','AC1024')]:\n            suffix = 'r2010.dxf' if version == 'r2010' else f'{version}-' + ('corrected.dxf' if mode.startswith('alpha') else 'existing.dxf')\n            path = Path(f'{mode}-{encoding}-{suffix}')\n            assert magic.encode() in path.read_bytes()\n            doc = ezdxf.readfile(path)\n            rows = list(doc.modelspace())\n            assert len(rows) == 1\n            e = rows[0]\n            assert e.dxftype() == 'POINT' and tuple(e.dxf.location) == (1.,2.,3.)\n            if version == 'r2010' and raw is not None:\n                assert e.dxf.transparency == raw\n            else:\n                assert not e.dxf.hasattr('transparency')\n            print(path.name, 'PASS', magic, doc.dxfversion)\n"
+  },
+  "limitations": [
+    "Source files are locally generated DXF, not a native DWG or CAD producer witness.",
+    "Pre-AC1018 refusal is a conservative serializer fidelity policy; no claim that all earlier formats or extensions universally forbid transparency.",
+    "No native rendering, ByBlock inheritance, malformed transparency, other entity types or universal version qualification.",
+    "src/libdxfrw.cpp changed; hash-bound HELIX consumer-owner inventory requires explicit source rebind and revalidation."
+  ],
+  "integratedValidation": "On plan candidate bcca4e4be with reviewed patch: 14/14 combined normal controls passed (21.72s), exact 40 retained POINT output readbacks passed, optional ODA MLINE/HELIX plus DXF HELIX dispatch passed 3/3 (8.60s), and independent staged one- and 17-LINE ASCII/Binary readback passed without audit errors/fixes. R14 files physically have AC1014; ezdxf upgrades them in memory.",
+  "integrationSourceReview": "The HELIX consumer-owner inventory tool pins src/libdxfrw.cpp at SHA 457b0c329f900d82e47a8bedf071be139cf73d9ebc803bab6a634ad52929836d; this serializer edit changes the pinned source, so that consumer slice is reopened pending exact-source rebind. The shared-source adaptation allowlist entry was already stale and remains an open reconciliation item.",
+  "integrationRevalidations": [
+    {
+      "baseCommit": "9e2710431",
+      "evidence": "docs/research/p0-c04-pre2007-3dface-shadow-refusal-2026-12-02.json",
+      "result": "After selected pre-2007 3DFACE shadow-mode refusal, 14 combined normal controls, optional multi-version ODA MLINE, AC1027/AC1032 ODA HELIX and DXF HELIX dispatch, and independent staged one- and 17-LINE ASCII/Binary readback passed. Original source hashes remain historical; dimension corrected conversion remains open."
+    }
+  ]
+}

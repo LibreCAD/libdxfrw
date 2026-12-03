@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "4d2edad70aed5621b296e742560ad37a66c4afd7",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DWG LTYPE_CONTROL physical source qualification",
+  "scope": "One standalone private AC1024 LTYPE member edge observer, not a CLI admission gate.",
+  "targetComparison": "The pinned bundled target manifest contains no same-named source. Its generic control parser has no corresponding selected nonadjacent control/provider edge proof; see the existing LTYPE family inventory.",
+  "evidence": "docs/research/p6-c1-ac1024-ltype-member-physical-edge-2026-12-01.json",
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_ac1024_ltype_member_wire.h",
+      "candidateMode": "100644",
+      "candidateBlob": "0258238968a270c0b3a858540a10949a4feb7d92",
+      "candidateSha256": "78c825f2f6540c008931d2c7f2ed18c6ef888f236e6077c432114bc4e50f2bb6",
+      "lockedTargetBlob": null,
+      "classification": "private bounded physical source edge observer",
+      "facts": [
+        "Validates selected role and handle identities from separate CRC-checked frames with caller-supplied locations and expected identities.",
+        "Does not inspect the provider body, authenticate map offsets or callback census, resolve special slot semantics or change output eligibility."
+      ],
+      "open": [
+        "Live source-map and publication binding, complete provider data, graph/census and output qualification remain separate."
+      ]
+    }
+  ]
+}

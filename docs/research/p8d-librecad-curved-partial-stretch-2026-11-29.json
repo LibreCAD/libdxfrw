@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "kind": "consumer-focused-regression",
+  "profile": "LibreCAD partial stretch of a curved polyline",
+  "consumerBase": "adca4b8354e48419d6ee4a2a683e595231b83d8e",
+  "consumerCommit": "2507a984",
+  "codecCommit": "1ef6d6aedd47ec27790a7cbd59c85f8c2c5c4874",
+  "build": "fresh Ninja system-codec LibreCAD build; Release, -O0 -DNDEBUG; codec incrementally rebuilt and installed at exact commit, followed by consumer relink",
+  "test": "librecad_system_codec_tests '[polyline][stretch]' --reporter compact",
+  "result": "PASS: 32 assertions in one case",
+  "before": "A focused mixed-archive baseline reproduced two failures for positive bulges near pi/2.",
+  "limits": [
+    "No native GUI or full test suite qualification.",
+    "The constructed source covers only the tested curved-polyline/XDATA profile."
+  ],
+  "consumerRoundtripCommit": "52f6c295",
+  "consumerPr": "https://github.com/LibreCAD/LibreCAD/pull/3289",
+  "roundtrip": {
+    "result": "PASS: 57 assertions in one headless import/stretch/export/reopen case",
+    "independent": "ezdxf 1.4.5 verified vertices, bulge, and five XDATA coordinate tags",
+    "sourceSha256": "723ee7f92aead4bc678ae9f2127c70f8801d045bf269c2d1ee238cec0fa388fc",
+    "outputSha256": "2bd43e1cbee65b6712eff6b8013528338e882baaf87e6c32e3244fffee96a056"
+  }
+}

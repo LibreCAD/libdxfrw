@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "FOCUSED_WRITE_GUARD_AND_SETTER_COMPATIBILITY",
+  "scope": "DWG writer unresolved entity linetype names, explicit flags without targets, and public linetype-handle setter state; no general DWG interoperability claim.",
+  "authority": {
+    "source": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "20.4.1 Common Entity Data",
+      "20.4.2 Common Entity Handle Data"
+    ],
+    "principle": "R2000+ flags 11 require an LTYPE hard-pointer reference; a null reference cannot identify the requested table record."
+  },
+  "change": {
+    "writer": "Shared writer15/24 linetype resolution refuses a non-built-in name when its table record cannot be resolved and no explicit handle is supplied; it also refuses flags 3 with no target. The failure is sticky after checkpoint rollback so an ignored callback result cannot publish an incomplete drawing. Valid explicit handles still take precedence, and registered names remain case-insensitively resolved.",
+    "setter": "setDwgLinetypeHandle replaces ref, ref64, code and rawCode, clears prior wire size, and resets flags 3 to 0 when the explicit handle is cleared. Existing implicit BYBLOCK/CONTINUOUS flags remain intact. No public layout or virtual interface changes."
+  },
+  "consumerReview": {
+    "LibreCAD": "Observed `RS_FilterDXFRW::writeLTypes` registers built-ins, imported and graphic table records, and additional names referenced by pens, layers and styles before entity emission. Its DWG write path records a failed entity write.",
+    "LibreCAD_3": "Inspected worktree rooted at commit 132265a0573253980451facf9109678f8bffe743; the existing DXFimpl writeLine/writeLTypes path uses dxfRW. This DWG-only guard does not change that route.",
+    "limits": "Source inspection is not a native consumer workflow qualification; missing registrations are now explicit failed output rather than invented line appearance."
+  },
+  "validation": {
+    "build": "cmake --build /private/tmp/libdxfrw-planar-capture-20261129 --target libdxfrw_dwg_ac1024_layer_binding_tests libdxfrw_dwg_ac1024_material_wire_tests -j4",
+    "ctest": "ctest --test-dir /private/tmp/libdxfrw-planar-capture-20261129 --output-on-failure -R ^(libdxfrw_dwg_ac1024_material_wire|libdxfrw_dwg_ac1024_layer_source_binding)$",
+    "result": "2/2 PASS; log SHA-256 c18323692d9043182d68fd87f6b3e8bd6df8793425638cd1d8a9f4a3b3ef174b.",
+    "coverage": [
+      "Unknown name and injected flags3/null refusal on AC1015/1018/1021/1024/1027/1032, unchanged destination and caller fields and corrected same-facade retry.",
+      "Registered mixed-case custom name and an explicit existing hard-pointer handle remain writable.",
+      "Retarget and clear a parsed LINE after injected wide/relative wire state; verify all setter fields, invalid-wide refusal, clear to BYLAYER/BYBLOCK/CONTINUOUS, caller restoration and same-facade retries.",
+      "All drawings generated during tests in scratch directories; no fixture committed."
+    ]
+  },
+  "limitations": [
+    "A nonzero caller-supplied handle is preserved; the guard does not itself prove that it refers to an emitted LTYPE table record.",
+    "Unknown names in DXF-only routes are unaffected.",
+    "The independent ODA LTYPE_CONTROL special-slot semantic conflict and its output-qualification gate remain open."
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "ccf696fe9f6376a261fae9f216f005dee30fb476",
+  "scope": "C0.2 private C++14 dispatch for EED in readDwgObject, covering DBCOLOR, PLOTSETTINGS and ordinary nonentity objects.",
+  "authority": {
+    "reference": "Local Open Design Specification for .dwg files v5.4.1 sections 20.1 and 28.",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "boundary": "The change uses the same successfully decoded object and deferred EED references. It changes no DWG byte layout, handle role, object classification or data/handle cursor operation."
+  },
+  "source": {
+    "path": "src/intern/dwgreader.cpp",
+    "baselineSha256": "63586ab08e1518bbee5aaf379fd411a1b8100cab0a00c58510b80f64c19f06cf",
+    "candidateSha256": "d4bda0cb4c4d47b1cb424adaefce4912be7ab0a686df3a58aafd907b1a1fe3b1",
+    "patch": "explicit-dwg-object-eed-dispatch-cxx14.patch",
+    "patchSha256": "5cd279188b8caf530827d2a9ab1bff7a404db89fbe9a3273907cbaada8a84e86",
+    "behavior": "Replace the two remaining if constexpr branches in this translation unit with explicit private routing. Ordinary objects call parseAttribs after body and cursor validation. All three existing DBCOLOR arms preserve optional borrowed source roles before parseAttribs. The PLOTSETTINGS arm copies original APPID and layer roles before parseAttribs on the successful decoded snapshot. Existing typed, raw and publication callbacks retain their order, and the existing catch and frame rollback remain in place."
+  },
+  "strictCxx14": {
+    "command": "c++ -std=c++14 -pedantic -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined compare-dispatch.cpp -o cxx14-dispatch",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "method": "Directly extract both versions of the local dispatcher and PLOTSETTINGS preparation statements. Model only the surrounding reader, buffer, object and adapter APIs to keep public C++17 declarations out of the projection.",
+    "cases": 1080,
+    "casesDescription": "Six DWG version arguments, ordinary, exact DBCOLOR, PLOTSETTINGS and derived-color modes, decoder success/false/bad cursor, source handler absent/off/on, and injected decode, APPID copy, layer copy and EED resolution exceptions.",
+    "result": "Baseline C++17, candidate C++17 and strict candidate C++14 logs are byte-identical. Exact baseline extraction fails strict C++14 on constexpr if.",
+    "extractorSha256": "cfa92dae5304aa34537a4bd5c58581d13b4bc2a20889762d665e376ba9f50df1",
+    "harnessSha256": "d6fb4597dd9ef406c1ae11c2696aa1fde30685fd3189b52ead7b2cbb267f9f6b",
+    "identicalLogSha256": "d0a0cb0ccb3b677d2072286d0df6c8086a9fe8c3d968f949aa84622191f76ebf",
+    "baselineCxx14RejectionLogSha256": "366a877df74b8e4b1fffcabd83391df9bf1b6c24fcd335f9344e66e42086b608"
+  },
+  "wholeDrawing": {
+    "fixtureProvenance": "One generated AC1027 drawing written once with the exact baseline library. It contains both a rooted DBCOLOR object and named PLOTSETTINGS, each with ACAD APPID, string EED payload and layer-0 EED. Source observer sees unresolved roles. Typed callbacks see resolved names and empty pending references. PLOTSETTINGS also retains the two source-reference snapshots.",
+    "fixtureSha256": "6a061456e74804c549654a9be739b8c89697ae52c18c0524e4ea8e832f42f9b7",
+    "harnessSha256": "8bf67753704149c14c487d8b11fc0d5c7ff3389ee091152cae8450acf81f33f3",
+    "goodRuns": "With DBCOLOR source capture off and on, respectively, the observed event orders are crCptP and scrCptP. s=DBCOLOR source, c=DBCOLOR typed, r=DBCOLOR raw, C=DBCOLOR published, p=PLOTSETTINGS typed, t=PLOTSETTINGS raw, P=PLOTSETTINGS published. Both complete BAD_NONE.",
+    "exceptionRuns": "Four cases throw from the DBCOLOR or PLOTSETTINGS typed or raw callbacks. Each reports BAD_READ_OBJECTS, one object failure and exactly one CallbackException frame disposition with zero publication for the affected object. The other object publishes. Each corrected retry on the same dwgR returns BAD_NONE and the original order.",
+    "result": "Old and new whole-file logs are byte-identical. Separate dynamic loader traces record each library path.",
+    "identicalLogSha256": "3218dfd67891c1442c71c447466cafb87b0fb198c8746f1525bf45e91aed4d10"
+  },
+  "regression": {
+    "configuration": "MacOS arm64 AppleClang shared Ninja Release at -O0 -DNDEBUG, with repository warnings as errors. Baseline dwgreader.cpp is compiled with the same Ninja flags and relinked to a separate library with the identical unchanged objects. No local user files are compiled.",
+    "selector": "^(dwg2dxf_dbcolor_eed_source_capture|dwg2dxf_standard_dwg_source_eed_text_observations|libdxfrw_(dwg_object_vectors|dbcolor_identity_remapping|layout_plotsettings_reference_remapping|table_ac1018_dbcolor_whole_file_roundtrip|dwg_plotsettings_nod_graph|plotsettings_dwg_decode_roundtrip|dbcolor_unsupported_method_refusal|dbcolor_book_name_owner_budget|plotsettings_objects_allocation_retry|dbcolor_objects_allocation_retry|dwg_eed_text_provenance|dwg_eed_layer_write|dwg_table_candidate_binding|dwg_reader_matrix))$",
+    "baselinePassed": 16,
+    "candidatePassed": 16,
+    "baselineLogSha256": "1f95535713f461af4312f77414a051ddc58e35f6df3806052bca744f8b220c79",
+    "candidateLogSha256": "df52fb3ffa90a86476f272533687fc62e3762573ad25f9097d53445306612227",
+    "generatedExternalEvidenceGate": {
+      "command": "libdxfrw_dwg2dxf_adapter_tests --dbcolor-external-evidence-gate",
+      "baselineExit": 0,
+      "candidateExit": 0,
+      "identicalLogSha256": "e804efb1f0c82a713907921178deea415b554255764db99fcc27419326ac69ae"
+    }
+  },
+  "physicalAc1021": {
+    "drawing": "/Users/dli/doc/dwg/children-room-decoration.dwg",
+    "dwgSha256": "cbd57ef065341b81c1e5903fe13c48d9cf8ada22de11eb3d0838d78e6c1755ce",
+    "boundedReadback": "A separate production-reader callback harness passes with both libraries. DBCOLOR 0x369B0 delivers unresolved APPID 0x12, then its resolved typed EED, its raw callback, and frame publication. Both direct reads return BAD_NONE and report zero object parse failures.",
+    "boundedReadbackIdenticalLogSha256": "c4557cb156c54c8189ee6a703f6fd46055e6e81c761c6b505dae4d0dfd424bbc",
+    "historicalGraphTest": {
+      "command": "libdxfrw_dwg2dxf_adapter_tests --dbcolor-physical-eed-source /Users/dli/doc/dwg/children-room-decoration.dwg",
+      "baselineExit": 1,
+      "candidateExit": 1,
+      "identicalLogSha256": "90e08bf1deafb0db2b762e0e4023852b9453d3fdc674a58c8f4232d19ba6cf40",
+      "discrepancy": "Both runs pass the earlier physical source/typed/raw checks and the bounded selected EED projection. The preexisting whole-source expectation that extension graph preparation refuses then fails with `DBCOLOR physical EED source: source capture alone incorrectly opened DBCOLOR graph output`. The same test stops before its final adapter output path. Physical graph or whole-drawing output qualification stays open."
+    }
+  },
+  "sameBuildSymbolEvidence": {
+    "method": "Compare sorted nm -gU defined global symbol names. Public headers and declarations are unchanged.",
+    "identicalSymbolCount": 10558,
+    "sha256": "176c84e618705f60810c76b853e072db73e9dee8cfe5f75cca976ebd6f5994ec"
+  },
+  "limits": [
+    "C++14 verification applies to the extracted dispatch plus its actual statements. The full source and installed consumer still depend on C++17.",
+    "The combined generated fixture covers one AC1027 version, and the physical callback probe covers one AC1021 source. No support or native rendering claim changes."
+  ]
+}

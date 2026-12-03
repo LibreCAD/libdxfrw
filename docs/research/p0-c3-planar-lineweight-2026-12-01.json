@@ -1,0 +1,214 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c3-planar-lineweight-2026-12-01",
+  "date": "2026-12-01",
+  "baseCommit": "1ea6d821fb43116b0a07941f7bc02b420e5bbe39",
+  "scope": "The selected planar model-space AC1024 LINE staged output inspector accepts the 24 explicit Autodesk lineweight values, plus BYLAYER -1. Group 370 must match exactly and occur once for each explicit weight; the existing BYLAYER profile accepts omission or one explicit -1. BYBLOCK -2, default -3 and invalid internal enum gaps remain outside this bounded profile. Other appearance, owner, layer, sidecar and geometry checks remain in force.",
+  "authority": {
+    "lineweightEnum": "https://help.autodesk.com/cloudhelp/2019/ENU/OARX-RefGuide/files/OREF-AcDb__LineWeight.html",
+    "commonDxf": "https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3610039E-27D1-4E23-B6D3-7E60B22BB5BD.htm",
+    "defaultCaveat": "The Autodesk common-entity table describes group 370 as not omitted. The authored ezdxf and ODA-reopened AC1024 default source controls both omit group 370, while decoding as BYLAYER. The existing inspector acceptance of omitted BYLAYER is retained as this observed normalization, not a claim that every producer may omit it. The staged writer emits -1 explicitly."
+  },
+  "producer": {
+    "method": "ezdxf 1.4.5 authored four AC1024 DXFs. ODA File Converter 27.1 converted them to AC1024 DWG and reopened each as AC1024 DXF. GNU LibreDWG 0.14 independently decoded one LINE per DWG with matching WCS endpoints and lineweight indices 29, 0, 7 and 23, corresponding to DXF -1, 0, 25 and 211.",
+    "commands": [
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter source oda-dwg ACAD2010 DWG 0 0 \"*.dxf\"",
+      "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter oda-dwg oda-dxf ACAD2010 DXF 0 0 \"*.dwg\"",
+      "dwgread -O JSON -o oda-dwg/NAME.json oda-dwg/NAME.dwg"
+    ],
+    "script": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/create.py",
+      "sha256": "3a04cf1441d876f8a603c9d04282e7727bb98dedc5a58bca0f7e98156d38226d"
+    },
+    "models": {
+      "default": {
+        "dxfLineweight": -1,
+        "dwgLineweightIndex": 29,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/source/default.dxf",
+          "sha256": "b082ecd14453d675bf904787045ffe1050f92a79351727115e01cb56ac2a8fda"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/default.dwg",
+          "sha256": "276c66d42bd84f96aecf235fd6a292573caf6b5444dc6fa6c02bb4314b7844ad"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dxf/default.dxf",
+          "sha256": "0f6931d3960b55c9a6e6968b85907d145f45ac4086ead758a6b2aa50a4431810"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/default.json",
+          "sha256": "3ca2db87b7eea77df26407257340534d348300be66bab64a2f1c7fe5996b169e"
+        }
+      },
+      "zero": {
+        "dxfLineweight": 0,
+        "dwgLineweightIndex": 0,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/source/zero.dxf",
+          "sha256": "3599554d53dd580eb0f1c45225d32c30f6cd4f761160238c3683c796aa37b467"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/zero.dwg",
+          "sha256": "9fae1701d22a35cc078e91fc6a4d9c1404b3bf8d90c827e35823ea1842ef67d1"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dxf/zero.dxf",
+          "sha256": "0e99be3efc774f4460a50fc5c40a59bb89ed1c6307d2566489948dd0090258c6"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/zero.json",
+          "sha256": "106058a7edf50e47dff84641772f0a84d2be5433fe6116c863ea636fb268b6a9"
+        }
+      },
+      "quarter": {
+        "dxfLineweight": 25,
+        "dwgLineweightIndex": 7,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/source/quarter.dxf",
+          "sha256": "a4a4da90209ba987927b18f78f7b2aa37bda8bfac2996b4025202616f3e1be62"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/quarter.dwg",
+          "sha256": "063133e5244f1dd8537b130acd9b14f0679a40691b0edd17fae74db69d1fcb90"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dxf/quarter.dxf",
+          "sha256": "5fd6f016dd7025a460bfa9ad79bb5956731059f3495fb53591ecb7e8a9de3d12"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/quarter.json",
+          "sha256": "235e98389d38e293f5b5ff25b536b3fe7127ef569866eec47e608e9537074ab8"
+        }
+      },
+      "max": {
+        "dxfLineweight": 211,
+        "dwgLineweightIndex": 23,
+        "authoredDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/source/max.dxf",
+          "sha256": "f77743129bd57bbb7d8c2637e3788492f0f30bd821b545737497400e216dac17"
+        },
+        "odaDwg": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/max.dwg",
+          "sha256": "bd82ecd12534d37da7b8002fa467337f3ee227213b28026f4d662b0fc5047c53"
+        },
+        "odaDxf": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dxf/max.dxf",
+          "sha256": "dcb89c73d33bab92006a9147d654b9b761cd9e959797efdb4c82a0284c40b949"
+        },
+        "libredwgJson": {
+          "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-dwg/max.json",
+          "sha256": "95050be442be0145f9348b7de298dbe069a3f33a42fd5bc5511c3580130bd59d"
+        }
+      }
+    }
+  },
+  "staged": {
+    "method": "The native DWG callbacks supply the source LINE to the opt-in staged DXF inspector in both ASCII/Binary encodings and both writer compatibility profiles. Each of 16 controls accepts the stable source, rejects a changed expected weight after staging while preserving a prior destination, and succeeds on a corrected retry through the same writer.",
+    "baseline": "A prior baseline with the same existing visibility implementation accepts four BYLAYER controls; all four bytes match candidate outputs, and its first explicit 0 weight is refused at the inspector.",
+    "readback": "ezdxf independently reopened the 16 staged outputs, four source DXFs and four ODA DXFs with exact lineweight, layer and WCS endpoints, no audit errors or fixes. The three explicit weights occur in group 370, the staged writer emits BYLAYER group 370, and staged owners are 0x1F.",
+    "probe": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/oda-stage-probe.cpp",
+      "sha256": "a248a33fa7f148a79b31ef8e42f115ebaf1e18dabecd1bdf4499faf02ddc096f"
+    },
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/stage.log",
+      "sha256": "ff8cccb3a1cac345b7c6bcecafd1f7d8ddcbbe885ce5778e9b457282a9d15fd4"
+    },
+    "baselineLog": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/baseline.log",
+      "sha256": "b37213735456b4ab925ac3f4c66fef4beadad3c5fd1644d06bfb34b0300921d1"
+    },
+    "verify": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/verify.py",
+      "sha256": "1eb018ae3759865581671c3323a92d1986261a44f3fb49660eb395e7d0a9a093"
+    },
+    "readbackLog": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/readback.log",
+      "sha256": "3811de6308bfb77a5929cc5fb91d6b586f21ff55cb8ac85fd8348c4d4017253d"
+    },
+    "outputs": [
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/default-librecad-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/default-librecad-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/default-standalone-ascii.dxf",
+        "sha256": "d46abd14e8953ddc11a261936394285e1205f9b515545838941f60253466919d"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/default-standalone-binary.dxf",
+        "sha256": "866c4a4df2a69f1b0d1867ab8be31827c4795610c0bc866bd59eefe2929b5e4e"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/max-librecad-ascii.dxf",
+        "sha256": "25eef46645fa259b17d7fb7e3e1b7ab13174efd23fbcf665e85ecf2225c0c8a7"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/max-librecad-binary.dxf",
+        "sha256": "6f41c9af9e1de0bba986a744b7937b8d8341865b502674e5d729ff78f1ac0394"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/max-standalone-ascii.dxf",
+        "sha256": "25eef46645fa259b17d7fb7e3e1b7ab13174efd23fbcf665e85ecf2225c0c8a7"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/max-standalone-binary.dxf",
+        "sha256": "6f41c9af9e1de0bba986a744b7937b8d8341865b502674e5d729ff78f1ac0394"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/quarter-librecad-ascii.dxf",
+        "sha256": "c2aa2e2ef8bcddf7ceb9f9d05a90c17939966d9844f597635484f5cbcb473746"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/quarter-librecad-binary.dxf",
+        "sha256": "f815ccd07a9580d08e7d1921f109c4ad65bb96c8ba3989d6fac69fcc296d6b87"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/quarter-standalone-ascii.dxf",
+        "sha256": "c2aa2e2ef8bcddf7ceb9f9d05a90c17939966d9844f597635484f5cbcb473746"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/quarter-standalone-binary.dxf",
+        "sha256": "f815ccd07a9580d08e7d1921f109c4ad65bb96c8ba3989d6fac69fcc296d6b87"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/zero-librecad-ascii.dxf",
+        "sha256": "fe3c3b7217e73fa6fe5f839d57bd82d53dbd66fa8d2900348a4c92051d46ebff"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/zero-librecad-binary.dxf",
+        "sha256": "956c1f03a7c6ea3b72af142fc98be8d5b150890ded1d1dca3f992e20942c12bf"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/zero-standalone-ascii.dxf",
+        "sha256": "fe3c3b7217e73fa6fe5f839d57bd82d53dbd66fa8d2900348a4c92051d46ebff"
+      },
+      {
+        "path": "/private/tmp/libdxfrw-c3-weight-20261201/staged/zero-standalone-binary.dxf",
+        "sha256": "956c1f03a7c6ea3b72af142fc98be8d5b150890ded1d1dca3f992e20942c12bf"
+      }
+    ]
+  },
+  "focusedTest": {
+    "name": "libdxfrw_dxf_staged_image_reference",
+    "result": "PASS",
+    "log": {
+      "path": "/private/tmp/libdxfrw-c3-weight-20261201/ctest.log",
+      "sha256": "ca7d5bda73ca90a7e1edaaeb8412378283e3ba6820b913a49496d5937700618b"
+    },
+    "controls": "For both encodings and writer profiles the 24 Autodesk positive-or-zero values and BYLAYER pass the exact enum-to-DXF mapping and ordinary readback. Representative BYLAYER, 0, 25 and 211 cases exercise wrong, omitted, duplicate, misplaced and reordered group 370; BYBLOCK, default, invalid raw values and invalid internal enum gap are rejected. A prior destination is preserved and each failed case is followed by a same-writer corrected retry. Existing color, linetype-scale, visibility, geometry, profile and sidecar controls also pass."
+  },
+  "patch": {
+    "path": "/private/tmp/libdxfrw-c3-weight-20261201/line-weight.patch",
+    "sha256": "7ffdfbb31453bf940f6529fa6dad8d73c4cc3e0000b3ada8bdcd5a4007d14027"
+  },
+  "limits": [
+    "This is a source/output inspection profile, not a native displayed or plotted thickness qualification. BYBLOCK/default semantics, other entity appearances, source-side unclassified fields, broader graph and whole-drawing support remain open.",
+    "Only 0, 25 and 211 have the recorded producer DWG controls; the remaining explicit values are bounded by the authoritative enum mapping and generated readback, not individual native-source witnesses. No API or ABI compatibility claim is made."
+  ]
+}

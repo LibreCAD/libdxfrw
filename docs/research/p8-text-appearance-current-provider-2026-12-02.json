@@ -1,0 +1,122 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-02",
+  "status": "PASS_FROZEN_TEXT_APPEARANCE_CANDIDATE",
+  "slices": [
+    "C5.2.s02.ac1021-closed-bulge-dual-provider",
+    "P8-D1.input.s01.ac1015-ellipse-elevation-xdata"
+  ],
+  "source": {
+    "baseCommit": "11b36df6a4dd6d202d3d8a419595811e0e377f39",
+    "construction": "Clean git archive plus frozen source/test patch; exact candidate path sets and bytes compared.",
+    "patch": {
+      "path": "/private/tmp/text-appearance-source-test-11b.patch",
+      "sha256": "e919102e14958146a7d2397692279d5d5fbb7e88d0d86bca5037e1c9d590242e"
+    },
+    "sourceBlob": "c459a20586c8d47a3c95c1ff2dee9d70ff2272a7",
+    "testBlob": "80a9cdba1e4711df0dc09d6a610a6233308b3f68",
+    "buildInputManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/270-manifest.txt",
+      "sha256": "8f3835718b60004000f72ca902f505866c8a29845ff28e7426b423a595cc1136"
+    },
+    "sourceTestManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/791-manifest.txt",
+      "sha256": "80ee6a1c02020428e164d7e007ed3aeddf0d2949f19aaf0d3da0b1a86fe0709d"
+    },
+    "sourceSnapshot": "/private/tmp/text-appearance-current-provider/source",
+    "manifestCounts": [
+      270,
+      791
+    ],
+    "library": {
+      "path": "/private/tmp/text-appearance-current-provider/install/lib/libdxfrw.3.0.0.dylib",
+      "sha256": "df96b6c953718f5e485ae86a3d7bc44293348c060ecd5a6792bbc29fa2a0247d"
+    },
+    "converter": {
+      "path": "/private/tmp/text-appearance-current-provider/install/bin/dwg2dxf",
+      "sha256": "360e64a5f5b7b8994e75268cdaf1baf2cbe26daf1d36edea15b7a8f009d25345"
+    },
+    "configureLog": {
+      "path": "/private/tmp/text-appearance-current-provider/configure.log",
+      "sha256": "6e7b46195515e8f057e7b0b4fbde3753ca57cb628661160d4ba3284703e0ab3b"
+    },
+    "buildLog": {
+      "path": "/private/tmp/text-appearance-current-provider/build.log",
+      "sha256": "01ae2770c6860111710a5132abb14076d3fccceed49638f0b7180cb7e2ecb439"
+    },
+    "installLog": {
+      "path": "/private/tmp/text-appearance-current-provider/install.log",
+      "sha256": "6b7c434614bf85added262d1c17268abe6e949873cf3ca5740ece4890b176671"
+    }
+  },
+  "consumer": {
+    "historicalCommit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "historicalTree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "identityBasis": "Previously built consumer per p8-lineweight-current-provider-2026-12-02.json; owner source hashes rechecked by ELLIPSE verifier.",
+    "bundledBinary": {
+      "path": "/private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests",
+      "sha256": "078a7a620bc6b6904c59001853ada328d506fa97f00b8da8ccc728e1ecd012d0"
+    },
+    "systemBinary": {
+      "path": "/private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests",
+      "sha256": "76d9dd1cc0e9539719d0ef4e4896e38cc8a88f97d9801789b6eb497df2a27f92"
+    },
+    "installedHeadersManifest": {
+      "path": "/private/tmp/text-appearance-current-provider/headers-manifest.txt",
+      "sha256": "5a8342cc2aa92155be411e9794544a5d6aff232637195b42567c2084f4cfc8a0"
+    },
+    "installedHeaders": "All 17 current headers byte-identical to previously recorded consumer-build headers.",
+    "loader": "Actual system logs confirm current installed dylib; the two binaries were reused, not rebuilt."
+  },
+  "closedBulge": {
+    "bundledLog": {
+      "path": "/private/tmp/text-appearance-current-provider/bundled.log",
+      "sha256": "0d32628c62fe40d9c13f07c8e20148329495fdb9b86c0324996c9c491b37e716"
+    },
+    "systemLog": {
+      "path": "/private/tmp/text-appearance-current-provider/system.log",
+      "sha256": "0503dbf669378c6f3d25f63147e6ca45befbdc26504a743f6ea31890c78b4cbf"
+    },
+    "peerReport": {
+      "path": "/private/tmp/text-appearance-current-provider/bulge-peer.json",
+      "sha256": "d631ce355acdeb0847125ef10f34557c794f0da006780f1f77f30df07d95516b"
+    },
+    "peerScript": {
+      "path": "/private/tmp/text-appearance-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py",
+      "sha256": "5fd15dea8f80f05b93f8bc00d511b118369ba09a68200c5002444355f4ab4889"
+    },
+    "result": "Both providers passed; four output DXFs independently checked by ezdxf 1.4.5, including decoded-bulge peer mutations and unchanged retry."
+  },
+  "ellipse": {
+    "verifier": {
+      "path": "/private/tmp/text-appearance-current-provider/verify_ellipse.py",
+      "sha256": "a95f5a675e89b4095d084c3cfadfc11fbece6c8b989c1748a18997b707fee2cc"
+    },
+    "report": {
+      "path": "/private/tmp/text-appearance-current-provider/ellipse/result.json",
+      "sha256": "d12e9c5f9a9b8e111366ba1fb9aff638677d2751e79b97b6cc2a27a27dd4309e"
+    },
+    "log": {
+      "path": "/private/tmp/text-appearance-current-provider/ellipse.log",
+      "sha256": "e465a635f89e392bc75225c6d80f21a465635c064bebaf9d2d6bc590cc5cea2c"
+    },
+    "result": "Both providers passed 110 assertions; independent generated input and geometry/XDATA mutant controls passed."
+  },
+  "buildCommands": {
+    "configure": "cmake -S /private/tmp/text-appearance-current-provider/source -B /private/tmp/text-appearance-current-provider/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DCMAKE_INSTALL_PREFIX=/private/tmp/text-appearance-current-provider/install",
+    "build": "cmake --build /private/tmp/text-appearance-current-provider/build -j 4",
+    "install": "cmake --install /private/tmp/text-appearance-current-provider/build"
+  },
+  "commands": {
+    "bundled": "QT_QPA_PLATFORM=offscreen LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-appearance-current-provider/bundled-output/polyline /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "system": "QT_QPA_PLATFORM=offscreen DYLD_LIBRARY_PATH=/private/tmp/text-appearance-current-provider/install/lib DYLD_PRINT_LIBRARIES=1 LIBRECAD_KEEP_CLOSED_BULGE_EDITS=/private/tmp/text-appearance-current-provider/system-output/polyline /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests 'Closed polylines retain their closing segment across edits and reopening' --reporter compact",
+    "ellipse": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-appearance-current-provider/verify_ellipse.py --consumer-root /private/tmp/librecad-pr106-provider.8fVF3w/lc-src --codec-root /private/tmp/text-appearance-current-provider/source --bundled-binary /private/tmp/librecad-pr106-provider.8fVF3w/lc-bundled-build/librecad_dxf_fast_tests --system-binary /private/tmp/c5-line-color-name-901/lc-system-build/librecad_system_codec_tests --codec-lib /private/tmp/text-appearance-current-provider/install/lib/libdxfrw.3.0.0.dylib --output-dir /private/tmp/text-appearance-current-provider/ellipse",
+    "bulgePeer": "/private/tmp/libdxfrw-ezdxf-venv-20261128/bin/python -B /private/tmp/text-appearance-current-provider/source/tools/research/check_librecad_closed_bulge_peer.py --bundled-0 /private/tmp/text-appearance-current-provider/bundled-output/polyline-0.dxf --bundled-1 /private/tmp/text-appearance-current-provider/bundled-output/polyline-1.dxf --system-0 /private/tmp/text-appearance-current-provider/system-output/polyline-0.dxf --system-1 /private/tmp/text-appearance-current-provider/system-output/polyline-1.dxf --output /private/tmp/text-appearance-current-provider/bulge-peer.json"
+  },
+  "limits": [
+    "Candidate remains staged; bind exact manifests to eventual source commit.",
+    "Closed-bulge geometry is generated in memory; peer-saved mutants do not prove consumer input refusal or native rendering.",
+    "ELLIPSE input is generated AC1015 ASCII; peer checks input, while the consumer checks and deletes temporary output. Native and Binary qualification remain open.",
+    "Reused consumer binary, not a clean new build or general ABI qualification."
+  ]
+}

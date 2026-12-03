@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "ad75d15a96327725c1bc005278817db7074a9db0",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "Selected DWG and DXF MATERIAL projection",
+  "scope": "Rebind the previously reviewed private default-material body builder after adding the selected AC1032 authored default profile. The bundled comparison is unchanged; see the prior family review.",
+  "relatedEvidence": [
+    "docs/research/p0-c0-material-source-inventory-2026-12-01.json",
+    "docs/research/p6-c1-ac1032-authored-default-material-graph-2026-12-01.json"
+  ],
+  "standaloneExtras": [
+    {
+      "path": "src/intern/dwg_default_material.h",
+      "candidateBlob": "ca6046b7eea4e0988cd644a6f6101ce00de95ecc",
+      "candidateMode": "100644",
+      "candidateSha256": "4fae80c553c90a9f143162683ac3b0c9e5167b8309b60bdbbfe8b19a4aa44cad",
+      "lockedTargetBlob": null,
+      "classification": "private default-material body builder",
+      "facts": [
+        "The selected AC1032 defaults use the existing AC1024 scalar and detached-string shape. The independently observed AC1032 class, ownership, body and strings and ODA reopen controls are documented in the related receipt.",
+        "The bundled target has no selected default-body helper; its documented individual MATERIAL and retained raw-body paths are unchanged."
+      ],
+      "open": [
+        "Custom and source-fed AC1032 materials, other producers, native appearance and full graph qualification remain open."
+      ]
+    }
+  ],
+  "validation": {
+    "focusedCtests": 15,
+    "fastExecutables": 7,
+    "requiredFastCtests": 60,
+    "testLog": "/private/tmp/libdxfrw-ninth-focused-tests-20261201.log",
+    "fastLog": "/private/tmp/libdxfrw-ninth-fast-20261201.log"
+  },
+  "supportClaimEffect": "No format claims are promoted."
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p8-ci-xrecord-inventory-repair-2026-11-28",
+  "supportClaimEffect": "none",
+  "failure": {
+    "runs": [
+      "https://github.com/LibreCAD/libdxfrw/actions/runs/46192426287",
+      "https://github.com/LibreCAD/libdxfrw/actions/runs/46192660490"
+    ],
+    "stage": "Check frozen CTest inventory before building",
+    "reason": "The new XRECORD handle-code CTest was absent from the frozen broad inventory."
+  },
+  "repair": {
+    "generatedAtCommit": "8867c13be",
+    "configuration": "Clean checkout; CI Release/static/test-on/qualification-off/long-fuzz-off profile; macOS compiler rather than the hosted GCC compiler, which does not affect these test names.",
+    "oldCount": 1409,
+    "newCount": 1410,
+    "nameDigest": "9dd535f1d65781ca60bbc21fe105b7e227bd5c3fda85081c415a6669babb1bb1",
+    "added": [
+      "libdxfrw_dwg_xrecord_compatibility_handle_codes"
+    ],
+    "removed": []
+  },
+  "checks": [
+    "Focused label membership was unchanged.",
+    "The live CTest inventory matches the frozen inventory.",
+    "The implementation digest and support metadata are refreshed; hosted validation must pass on the new head."
+  ]
+}

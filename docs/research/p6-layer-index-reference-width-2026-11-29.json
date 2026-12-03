@@ -1,0 +1,55 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-11-29",
+  "scope": "LAYER_INDEX DWG entry reference representability; no output-support promotion",
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "sections": [
+      "2.13",
+      "20.4.83"
+    ],
+    "note": "Each layer-index entry has one H reference. The cited LAYER_INDEX description does not specify an entry role, so this change does not add a role rule."
+  },
+  "finding": "Before the fix, locally generated bounded AC1018/AC1021/AC1024 entry references of 0x100000123 were delivered as the unrelated 0x123.",
+  "disposition": "At the LAYER_INDEX entry only, reuse the existing bounded handle primitive and reject a value above UINT32_MAX before assignment. The parser resets and the reader follows its existing failed-object disposition. No installed declaration, vtable or other helper caller changes.",
+  "generatedValidation": {
+    "test": "libdxfrw_dwg_layer_index_reference_dispatch",
+    "suite": "3/3 focused LAYER_INDEX, IDBUFFER and GROUP dispatch tests pass",
+    "log": "/private/tmp/p5-field-tail-observation-20261129/layer-index-test.log",
+    "sha256": "d49b8b868ecfaafae171e58b8ea848d1114442aba40da72464afdea44fca2307",
+    "versions": [
+      "AC1015",
+      "AC1018",
+      "AC1021",
+      "AC1024",
+      "AC1027",
+      "AC1032"
+    ],
+    "controls": [
+      "Soft and other previously tolerated roles, canonical/typed null and zero-payload relative encodings preserve their prior typed projections",
+      "UINT32_MAX and an eight-byte encoding of a representable ID remain accepted",
+      "Five-byte IDs with nonzero or zero low word are not narrowed, typed parser resets and no typed/raw callback is published",
+      "A valid earlier entry cannot be partially delivered when a later entry is wide",
+      "Another frame remains readable and corrected same-reader retry succeeds"
+    ],
+    "limit": "CRC-wrapped generated objects test common object dispatch; no version-specific page-reader or native semantic qualification."
+  },
+  "existingCliRegression": {
+    "test": "dwg2dxf_cli_layer_index_recovery",
+    "result": "1/1 after freshly rebuilding and relinking the converter and writer. This existing test exercises malformed body failure, strict refusal and documented explicit-partial behavior; it does not contain the wide-ID mutation.",
+    "log": "/private/tmp/p5-field-tail-observation-20261129/layer-index-cli-test.log",
+    "sha256": "c91341f5f8ed09c7ca5cd683ac57ebc7173ee2720e2fa2f01ff11ff285d4d4a1",
+    "previousScope": "docs/research/p6-cli-malformed-layer-index-body-recovery-2026-11-15.json"
+  },
+  "helperAudit": "The shared transactional handle helper has twelve call sites across EvalExpr, ShHistoryNode, BACKGROUND, LAYER_INDEX, OBJECTCONTEXTDATA, associative-constraint candidates, dynamic blocks and BREAKDATA. Their failure and raw-only policies differ; no global representability change is made. A separate nontransactional helper also narrows and remains open.",
+  "sourceHashes": {
+    "src/drw_objects.cpp": "7de9ff04e765549a93219266cbfb8b502be501f1056697974c2a190f4ba206a7",
+    "tests/dwg_reader_matrix_tests.cpp": "0b6ccf8d5b16370ac60b1a1d993177e78e10ecac3f98f3fb30b8d6b820b47fac"
+  },
+  "limits": [
+    "Wide-object retention as raw rather than failed remains open; no unrepresentable value is claimed invalid under the file format.",
+    "No real whole-file wide-ID strict/partial output or independent native producer witness was tested.",
+    "Preserved legacy relative token projection is compatibility behavior, not proof of relative-reference semantics.",
+    "No fixtures or broad support claim added."
+  ]
+}

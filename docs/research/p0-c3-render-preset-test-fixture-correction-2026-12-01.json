@@ -1,0 +1,44 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "date": "2026-12-01",
+  "title": "Rendering preset tests after default plot-style output and adapter planning",
+  "baselineCommit": "f5bf79c3e9704668c56da3727263375c778fed5a",
+  "scope": "Repair generated render-preset test setup and exact output expectations; no production source or support claim changes.",
+  "findings": [
+    "The graph checker expected seven OBJECTS and omitted the automatically emitted ACAD_PLOTSTYLENAME dictionary and Normal placeholder. Generated ASCII and Binary output both contain root C -> E, ACDBDICTIONARYWDFLT E owned by C with Normal and default referencing F, and ACDBPLACEHOLDER F owned by E.",
+    "Two direct typed writer tests called dxfRW::write on a dx_iface subclass without establishing the writer pointer or required no-entity object-ID planning performed by fileExport. The typed record was written, but the original dx_iface finalizer rejected the unprepared operation.",
+    "The direct staged-inspector fault control set the writer pointer and captured dictionary sources but also omitted the required object-ID planning, so its first corrected retry failed during the unchanged adapter finalizer."
+  ],
+  "testChanges": [
+    "Require exactly nine output objects including the default dictionary and placeholder, check the exact root, owner, name, target and default fields, and extend mutation checks to group 340.",
+    "Initialize direct typed and staged-inspector test fixtures with the actual adapter planner; retain the original dx_iface finalizer and all adapter checks.",
+    "Add a negative control requiring an unprepared direct adapter write to return dxf-finalize-rejected and preserve the existing destination before attempting properly prepared output."
+  ],
+  "independentReadback": {
+    "implementation": "ezdxf 1.4.5",
+    "result": "Both generated AC1027 outputs were reopened; ezdxf reported root C, default plot-style dictionary E owned by C, Normal and default F, placeholder F owned by E, and zero audit errors. ASCII came from an adapter graph export; Binary came from a direct staged-inspector export. These files are local temporary artifacts, not fixtures or native CAD evidence.",
+    "asciiSha256": "f3ce4f12eaab4cf0f079b656290ce58a393504d4d5591a6922f21cadffec4655",
+    "binarySha256": "be65d81f0088851d14b68aeb73a815aecf032a6d0740b909745da4a89821dd01",
+    "probeSource": "import hashlib,json,ezdxf\npaths={\n 'ascii':'/var/folders/dk/82sygs213tx480lrhplhmmmm0000gp/T/libdxfrw-render-preset-graph-output-998883663334458-0/graph-output.dxf',\n 'binary':'/var/folders/dk/82sygs213tx480lrhplhmmmm0000gp/T/libdxfrw-render-preset-graph-output-999627717792291-0/graph-output.dxf',\n}\nresult={'ezdxf':ezdxf.__version__,'outputs':{}}\nfor name,path in paths.items():\n doc=ezdxf.readfile(path);root=doc.rootdict;dictionary=root.get('ACAD_PLOTSTYLENAME');placeholder=dictionary.get('Normal');audit=doc.audit()\n row={'sha256':hashlib.sha256(open(path,'rb').read()).hexdigest(),'root':root.dxf.handle,'dictionaryType':dictionary.dxftype(),'dictionary':dictionary.dxf.handle,'dictionaryOwner':dictionary.dxf.owner,'default':dictionary.dxf.default,'normalType':placeholder.dxftype(),'normal':placeholder.dxf.handle,'normalOwner':placeholder.dxf.owner,'auditErrors':len(audit.errors)}\n assert row['root']=='C' and row['dictionaryType']=='ACDBDICTIONARYWDFLT' and row['dictionary']=='E' and row['dictionaryOwner']=='C' and row['default']=='F' and row['normalType']=='ACDBPLACEHOLDER' and row['normal']=='F' and row['normalOwner']=='E' and row['auditErrors']==0\n result['outputs'][name]=row\nprint(json.dumps(result,indent=2))\n",
+    "probeSourceSha256": "8d172368e4d5195a74c7b3f1f6ef0ef492d8b2e88539ca090cdc175ef1d63294",
+    "resultSha256": "139993d3d8c96b32e3754442d3eb5cec74838a3e95a433f0498767a8e2ec1b03"
+  },
+  "validation": {
+    "selectors": [
+      "libdxfrw_rendering_input_failures",
+      "libdxfrw_rendering_model_failures",
+      "libdxfrw_rendering_original_sources",
+      "libdxfrw_objects_physical_sources",
+      "libdxfrw_render_preset_sources",
+      "libdxfrw_render_preset_output",
+      "libdxfrw_render_preset_graph_output",
+      "libdxfrw_render_preset_transactions",
+      "libdxfrw_render_preset_edits"
+    ],
+    "baseline": "All three target selectors failed at the stated expectations on a clean f5bf79c3e build; adjacent controls passed.",
+    "generatedGraphControls": "40 preset/transport/ownership profiles, 2320 independent fields, 1560 field mutation checks, 88 callback edit refusals, bounded dictionary limits and allocation-fault/retry controls. Observed 128 reached inspector allocation failures, 4 unreached offsets and 132 successful corrected inspections.",
+    "result": "PASS 9/9 focused and adjacent rendering CTests on the isolated Release build; the three originally failing selectors all passed.",
+    "logSha256": "22e0e61489d6bf3770c792bae43dbc42e89927cf9d38390327e6aa217bb8e23f"
+  },
+  "limits": "Generated controls and independent decoding do not establish native CAD rendering, edits or complete format support. Production behavior is unchanged."
+}

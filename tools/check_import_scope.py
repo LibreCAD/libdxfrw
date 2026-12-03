@@ -9,6 +9,13 @@ import json
 import sys
 from pathlib import Path
 
+if __package__:
+    from .parity_extra_sources import (git_blob as extra_git_blob, git_source_verifier,
+        is_reviewable_source, read_worktree_evidence, reject_index_links, validate_extra_sources)
+else:
+    from parity_extra_sources import (git_blob as extra_git_blob, git_source_verifier,
+        is_reviewable_source, read_worktree_evidence, reject_index_links, validate_extra_sources)
+
 
 def git_blob(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
@@ -28,6 +35,49 @@ def check(root: Path, manifest_path: Path, allowlist_path: Path) -> None:
     allowed = set(allowlist.get("allowedPaths", []))
     adaptations = {item.get("path"): item for item in allowlist.get("entries", [])
                    if isinstance(item, dict) and item.get("path")}
+    sources = {}
+    source_root = root / "src"
+    reject_index_links(root)
+    if source_root.is_symlink():
+        raise ValueError("source root is a symlink")
+    for path in source_root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("source tree contains a symlink: " + path.relative_to(root).as_posix())
+        if not path.is_file():
+            continue
+        relative = path.relative_to(root).as_posix()
+        if not is_reviewable_source(relative):
+            continue
+        if path.is_file():
+            data = path.read_bytes()
+            sources[relative] = {"mode": "100755" if path.stat().st_mode & 0o111 else "100644",
+                                 "blob": extra_git_blob(data), "sha256": sha256(data)}
+    lock = json.loads((root / "metadata/libdxfrw-target-lock.json").read_text(encoding="utf-8"))
+    manifest_lock = lock.get("manifest", {})
+    if manifest_lock.get("path") != "metadata/libdxfrw-target-source-manifest.txt":
+        raise ValueError("unexpected locked source manifest path")
+    locked_text = read_worktree_evidence(root, manifest_lock["path"])
+    if sha256(locked_text) != manifest_lock.get("sha256"):
+        raise ValueError("locked source manifest digest mismatch")
+    locked_rows = {}
+    for line in locked_text.decode("utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        columns = line.split("|")
+        if len(columns) != 4 or columns[0] in locked_rows:
+            raise ValueError("invalid or duplicate locked source manifest row")
+        locked_rows[columns[0]] = (columns[1], columns[2])
+    if len(locked_rows) != manifest_lock.get("entries"):
+        raise ValueError("locked source manifest count mismatch")
+    if len(entries) != len(manifest["entries"]) or {
+            path: (row.get("mode"), row.get("blob")) for path, row in entries.items()
+    } != locked_rows or manifest.get("targetCommit") != lock.get("libreCAD", {}).get("commit"):
+        raise ValueError("JSON source manifest disagrees with locked source manifest")
+    reviewed = validate_extra_sources(
+        allowlist, {path[len(target_prefix):] for path in entries if path.startswith(target_prefix)},
+        sources, lambda path: read_worktree_evidence(root, path),
+        lock.get("libreCAD", {}).get("commit", ""), lock.get("manifest", {}).get("sha256", ""),
+        git_source_verifier(root, "HEAD"))
     for target_path, entry in entries.items():
         if not target_path.startswith(target_prefix):
             raise ValueError(f"manifest path outside target root: {target_path}")
@@ -49,13 +99,13 @@ def check(root: Path, manifest_path: Path, allowlist_path: Path) -> None:
         if not path.is_file():
             continue
         relative = path.relative_to(root).as_posix()
-        if not relative.startswith("src/") or relative == "src/Makefile.am":
+        if not relative.startswith("src/") or not is_reviewable_source(relative):
             continue
         # Some standalone-only compatibility helpers are intentionally kept
         # outside the target snapshot.  Their paths are explicitly recorded
         # in the allowlist so this check remains closed-world without forcing
         # those helpers into the LibreCAD source manifest.
-        if relative in allowed:
+        if relative in allowed or relative in reviewed:
             continue
         if target_prefix + relative not in entries:
             raise ValueError(f"unlocked source-root file: {relative}")

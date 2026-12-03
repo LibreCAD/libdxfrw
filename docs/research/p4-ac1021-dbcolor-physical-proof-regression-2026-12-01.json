@@ -1,0 +1,86 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "baseCommit": "ccf696fe9f6376a261fae9f216f005dee30fb476",
+  "scope": "Historical AC1021 physical DBCOLOR assertion and bounded source-proof regression. No production change or support promotion.",
+  "drawing": {
+    "path": "/Users/dli/doc/dwg/children-room-decoration.dwg",
+    "version": "AC1021",
+    "sha256": "cbd57ef065341b81c1e5903fe13c48d9cf8ada22de11eb3d0838d78e6c1755ce",
+    "provenanceLimit": "Existing local drawing with author and producer unauthenticated. Drawings and derivatives remain scratch-only."
+  },
+  "diagnosis": {
+    "assertionOrigin": "df7d60170d introduced the refusal of graph preparation from the original physical capture before positive admission.",
+    "positiveAdmission": "ad10b622510aeff9e280dcf6e1b6251f2625dd19 introduced physical AC1021 selected DBCOLOR output and appended a selected output/readback check, retaining the earlier whole-import graph preflight refusal assertion.",
+    "productionBoundary": "The friend prepare() wrapper calls prepareExtensionObjectGraph only. This stage validates the included graph and does not mean that full output is independently interoperable. Current admission joins the live typed DBCOLOR to its captured same-import typed baseline and validated raw frame; compares EED variants; validates immutable APPID/LAYER identities and names; checks the one-record AC1021 graph, unique ACAD_COLOR root, exact book/name key, owner/reactors and class; and revalidates emitted identity/owner and unchanged EED at finalization.",
+    "conclusion": "The refusal assertion was stale for the physical drawing because the required source proof was present. Negative controls verify the existing production graph rejects a changed source APPID row or missing raw DBCOLOR frame with its specific dependency diagnostic. This finding does not qualify other DBCOLOR producers or versions."
+  },
+  "testPatch": {
+    "file": "tests/dwg2dxf_adapter_tests.cpp",
+    "sha256": "3adfc07bfa1a36c4329350d1be364f6fa1107fbc2314f26fbb796934f977a8f5",
+    "scope": "Check complete selected proof accepts, test changed live APPID and missing raw frame on the same selected input, and preserve the existing same-version ASCII/Binary selected output, readback, wrong-key refusal, late RGB/dictionary mutation, atomic destination preservation and retry requirements.",
+    "validation": {
+      "configuration": "macOS arm64 AppleClang, Ninja CMake Release with -O0 -DNDEBUG and repository warnings as errors. Only the test object was rebuilt. Both test variants use the same adapter object and exact baseline library with DYLD loader evidence.",
+      "baselinePhysicalSelector": {
+        "exit": 1,
+        "previousOutputSha256": "90e08bf1deafb0db2b762e0e4023852b9453d3fdc674a58c8f4232d19ba6cf40",
+        "reason": "source capture alone incorrectly opened DBCOLOR graph output"
+      },
+      "candidatePhysicalSelector": {
+        "exit": 0,
+        "outputSha256": "f703fa98738f19f6d51e54f03a36b3aeb6178b0171caa83076928424d8ff50fe"
+      },
+      "physicalCommand": "libdxfrw_dwg2dxf_adapter_tests --dbcolor-physical-eed-source /Users/dli/doc/dwg/children-room-decoration.dwg",
+      "additionalGeneratedControls": [
+        "--dbcolor-eed-source-capture PASS",
+        "--dbcolor-external-evidence-gate PASS"
+      ]
+    }
+  },
+  "wholeSourceObservation": {
+    "commandTemplate": "dwg2dxf <source> -y -v2007 [--allow-partial-dwg-read] [-b] <existing scratch destination>",
+    "results": [
+      {
+        "mode": "strict",
+        "encoding": "ascii",
+        "exit": 0,
+        "replacedExistingScratchDestination": true,
+        "stdoutStderrSha256": "9ef77def416d234d51cce5981898fbf65c952e09623de79151d106da21fb2fec",
+        "dxfSha256": "0e6c9ab955633c30f086c08082c1598f1dc444a6c52a2022ecb2c62a8873a530"
+      },
+      {
+        "mode": "strict",
+        "encoding": "binary",
+        "exit": 0,
+        "replacedExistingScratchDestination": true,
+        "stdoutStderrSha256": "0036c133a80fb5b431eb01332434d68bbfc2c2b8c44ca07c0b5d085a6d34a71c",
+        "dxfSha256": "69d964b4e294c1c73346ec8f9b9f800f6ebd0d7882d69b172b864e95013c1ebe"
+      },
+      {
+        "mode": "partial",
+        "encoding": "ascii",
+        "exit": 0,
+        "replacedExistingScratchDestination": true,
+        "stdoutStderrSha256": "63f8c04e4b9d02e0f7d73a827281128a5bb646330fbc62466e0b961f29a85ab6",
+        "dxfSha256": "0e6c9ab955633c30f086c08082c1598f1dc444a6c52a2022ecb2c62a8873a530"
+      },
+      {
+        "mode": "partial",
+        "encoding": "binary",
+        "exit": 0,
+        "replacedExistingScratchDestination": true,
+        "stdoutStderrSha256": "9d6bdd363aa029fed776338accebac08ab138896470778b12e61b7b2f554bded",
+        "dxfSha256": "69d964b4e294c1c73346ec8f9b9f800f6ebd0d7882d69b172b864e95013c1ebe"
+      }
+    ],
+    "independentReadback": "ezdxf 1.4.5 low-level ASCII and Binary tags independently confirm NOD C, its ACAD_COLOR link to DICTIONARY 6B, selected DBCOLOR 369B0, exact owner/reactor roles, RGB, color name, ACAD APPID and 13 EED tuples in all four outputs.",
+    "lowLevelCheckerSha256": "6502086cd17bd4cfb81f24e04777b8419097f9193956d30ddefd098099d97a73",
+    "readbackLogSha256": "245ee1e31a1987186525a8dfc102f4acef514d7c7084c3f82abd130493598c16",
+    "interoperabilityLimit": "ezdxf 1.4.5 full-document load refuses all four outputs with missing AcDbVisualStyle subclass in VISUALSTYLE(F5). The low-level tags contain the subclass after the first ACAD XDATA group, a separate observed ordering issue. Native CAD rendering and whole-source interoperability remain open. This test change only covers selected DBCOLOR."
+  },
+  "relatedEvidence": [
+    "docs/research/p4-ac1021-dbcolor-physical-selected-output-2026-11-06.json",
+    "docs/research/p4-ac1021-children-room-same-version-output-gate-2026-11-05.json",
+    "docs/research/p4-dbcolor-ac1021-eed-source-reference-capture-2026-11-03.json"
+  ]
+}

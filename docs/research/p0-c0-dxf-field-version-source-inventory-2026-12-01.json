@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "kind": "parity-source-family-review",
+  "candidateCommit": "83497b4ef25049e86092fea006bb40a8433df87d",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "family": "DXF FIELD and FIELDLIST version capability",
+  "scope": "Review the installed DXF FIELD/FIELDLIST version-capability macro and compare bounded generated FIELD and FIELDLIST output against the pinned bundled writer.",
+  "reference": "https://help.autodesk.com/cloudhelp/2021/ENU/AutoCAD-DXF/files/GUID-51B921F2-16CA-4948-AC75-196198DD1796.htm",
+  "targetComparison": {
+    "targetTreePath": "libraries/libdxfrw/src/drw_dxf_capabilities.h",
+    "result": "The pinned bundled tree has no capability header. Its FIELD and FIELDLIST typed writers permit AC1015 and later. The standalone public header advertises AC1018 as the earliest write target, and its active whole-file writer records older records as omitted.",
+    "lockedBlobs": {
+      "libraries/libdxfrw/src/libdxfrw.cpp": "a091cd92e3914da6b227c1ae3fffcff3fc7676fe"
+    }
+  },
+  "standaloneExtras": [
+    {
+      "path": "src/drw_dxf_capabilities.h",
+      "candidateBlob": "886292e2d468a15fec9aa301e5d9675fbb99d5d4",
+      "candidateMode": "100644",
+      "candidateSha256": "f98ac3029375f1e5abcb28e721c95a330e07f19079b237a848da14fc84c8931c",
+      "lockedTargetBlob": null,
+      "classification": "installed FIELD and FIELDLIST DXF writer version capability",
+      "facts": [
+        "The macro identifies AC1018, and both typed writer entry points consult it before producing a record. Within an active write to AC1015 the selected records are omitted and counted as FIELD/FIELDLIST not in this DXF version.",
+        "For a generated FIELD with evaluator AcObjProp, code VERSION_WITNESS and a FIELDLIST reference to it, the pinned bundled writer emitted both objects at AC1015 and AC1018. Standalone omitted both at AC1015 and emitted both at AC1018, in ASCII and Binary. The selected AC1018 FIELD groups match exactly; bundled FIELDLIST additionally emits group 290=0, which standalone omits in this profile."
+      ],
+      "open": [
+        "The standalone floor is a project qualification policy, not independent proof that every producer or native CAD version accepts or rejects these objects. Resolve FIELDLIST 290 semantics, graph closure, consumer behavior and native evaluation independently."
+      ]
+    }
+  ],
+  "validation": {
+    "testSelectors": [
+      "libdxfrw_acad_field_writer_candidate",
+      "libdxfrw_field_dxf_versioned_wire_profiles"
+    ],
+    "ctestsPassed": 2,
+    "ctestLogSha256": "eddc1b4a975c6d3393badda948e3f3ce53df78d9afa5b43e5a8ed442d5948682",
+    "comparison": "Separate no-op adapters linked to the isolated current static library and the pinned bundled shared library generated the same bounded input. All eight writes returned success. Low-level ezdxf 1.4.5 ASCII/Binary tag walkers checked object types, evaluator, code, owner and FIELDLIST link; the standalone adapter also observed the two AC1015 left-out counters.",
+    "bundledLoader": "DYLD_PRINT_LIBRARIES confirmed the exact extracted bundled shared library; its source libdxfrw.cpp Git blob matches the pinned tree.",
+    "bundledLibrarySha256": "131f5e20231b85861108f2a6ccca77cf591d92cb2f4e1c10078e7ec232e5f777",
+    "candidateLibrarySha256": "c85cbbba3524cb7783f1f3236f1fccc58a65f7bed2bf873c52f17920bdd0181a",
+    "adapterSourceSha256": "266bd4c8db7590ad40a0b7ecd3f3b6488bc099bdf4c247f28ec0c86a0803aa45",
+    "decoderSha256": "40847d69ed3354a080e4463db556b115adf452c7821c80b2c4672a3a7da1591b",
+    "readbackSha256": "996c4e57d44b2ddfd181d80c30f5d70ddb7fbcf529cba23d6cca679b2921f71f",
+    "outputs": {
+      "bundled-2000-ascii": {
+        "sha256": "566b692f6b5114bd978e0db27e56d3cdebe3500fff919c85de7a22df2b94a433",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      },
+      "bundled-2000-binary": {
+        "sha256": "da65c65ef3015e8ed16831802d827ef20273fb65f39e22b31dbae05faae69eb7",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      },
+      "bundled-2004-ascii": {
+        "sha256": "78b6072bc9e3c803d0b8ddf5010c6cf17c1a697251517bbf055f13603a6418e3",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      },
+      "bundled-2004-binary": {
+        "sha256": "84db56dfe75b1b05009f124bf6d880897623988e716129c89116a48f6fe01f82",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      },
+      "standalone-2000-ascii": {
+        "sha256": "79b59bb4895b27d464cf116cac895706f73c3f57e4a17be6ddf34cf2af4c58c0",
+        "records": []
+      },
+      "standalone-2000-binary": {
+        "sha256": "7bb6fc937e573eb87162942eb27f1f112ead3e2f5d420a78972a87c34e68958b",
+        "records": []
+      },
+      "standalone-2004-ascii": {
+        "sha256": "a5ba1ce24b85270a88bbc569b4d41c35de9158a4b563c34211f4b5ce39cbc8a9",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      },
+      "standalone-2004-binary": {
+        "sha256": "b31a690cbec30494b3a99122ca440b0051a965a3daab053936f23a694b75d8e8",
+        "records": [
+          "FIELD",
+          "FIELDLIST"
+        ]
+      }
+    }
+  },
+  "relatedEvidence": [
+    "docs/research/deeper-broader-fieldlist-membership-version-flag-boundaries-2026-10-20.json"
+  ],
+  "supportClaimEffect": "No format, producer or native-evaluation claim is promoted."
+}

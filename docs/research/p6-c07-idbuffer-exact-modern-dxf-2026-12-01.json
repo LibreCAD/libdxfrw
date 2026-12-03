@@ -1,0 +1,339 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-01",
+  "scope": "C0.7 AC1021/AC1024/AC1027/AC1032 IDBUFFER prehandle bit classification and bounded strict DXF output for a model-space owner and LINE members.",
+  "source": {
+    "baseCommit": "93be646929b732e7f906425fa896f9e64686d492",
+    "baseIdBufferPatchSha256": "9272897928d6d8a2ac6caa14e8a067dcc95dff7425e4770c85421fd6f534da5a",
+    "incrementalPatch": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/c07-idbuffer-exact-modern.patch",
+      "sha256": "4e5daddfe346481bf452935df56a0e7621c2aff8837aba542cdf48c95b0cd7a4"
+    },
+    "applyCheck": "git apply --check --index --whitespace=error passed on the integrated candidate index at 93be64692 with the baseline IDBUFFER patch staged.",
+    "witnessGenerator": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/canonical-witness.cpp",
+      "sha256": "4220e3416168d9d931e5599b9f99ab25d8830588fbeed1785a58fcadf17cbdcb"
+    },
+    "inputProvenance": "Locally authored complete drawings. The witness uses public same-version raw DWG replay to carry two IDBUFFER frames assembled from the ODA fields; the previous generated drawings furnish the class registrations. The durable CTest independently assembles the same frames. No external drawing is added.",
+    "witnesses": {
+      "AC1021": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/witnesses/15-canonical.dwg",
+        "sha256": "e8ae0050cba7cc39f630eb4886457600a79f53a11ec8fff015e6bbecf9a737d5"
+      },
+      "AC1024": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/witnesses/16-canonical.dwg",
+        "sha256": "41b574346cf493023a0b7f945dacba0a3afd738d7d64ff75c9f79e9490d182eb"
+      },
+      "AC1027": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/witnesses/17-canonical.dwg",
+        "sha256": "ee4412587b214028ac82074536fb1965ef1781ea55ca6fac842e43d12b1b3723"
+      },
+      "AC1032": {
+        "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/witnesses/18-canonical.dwg",
+        "sha256": "15f53aa065f669a5af98e6a4c1f4bc7ad93f41acfdd3dc4f14c3277832a0b303"
+      }
+    }
+  },
+  "authority": [
+    {
+      "path": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+      "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+      "document": "Open Design Specification for .dwg files v5.4.1",
+      "sections": [
+        "20.1",
+        "20.4.79"
+      ],
+      "use": "R2007 RL endbit; R2010+ UMC handle-stream length including terminal padding; R2013+ data-store bit; final absent-string bit; IDBUFFER RC, BL count, common owner and counted soft pointers."
+    },
+    {
+      "document": "Autodesk AutoCAD 2012 DXF Reference",
+      "sha256": "fe28e2fc0dbb2acae5d4cbf6df2c52d13b451e0500f2138efa741fd7890f4104",
+      "pages": [
+        31,
+        32,
+        33,
+        160,
+        173
+      ]
+    },
+    {
+      "document": "Local GNU LibreDWG independent codec",
+      "revision": "6d6a33987a1a97095b069c799c3d8a793320f812",
+      "file": "src/dwg.spec:5520",
+      "use": "The IDBUFFER object body contains RC, BL count and a role-4 handle vector using the common seek to the handle stream."
+    }
+  ],
+  "prehandleClassification": {
+    "AC1021": "Class fields end at bit offset 97. Generic dwgWriter21::finishObject with no string stream rounds the object body to 104 and emits no explicit footer. It contributes all seven historical zero bits, of which the last reads as the absent-string marker. The canonical prehandle end is 98.",
+    "AC1024": "Class fields end at 57. Generic dwgWriter24 absent strings append seven zero bits, a zero raw short and a zero presence bit, then publish backing-byte length. Seven further backing-byte zero bits bring the legacy end to 88. The canonical end is 58.",
+    "AC1027/AC1032": "The data-storage flag moves the class end to 58. The generic 24 zero bits plus six backing-byte zero bits bring the legacy end to 88. The canonical end is 59.",
+    "canonical": "The absence bit is written directly after the class fields. The graph has missing xdictionary and no EED, reactors, strings or data storage, with absolute soft owner/member tokens. Terminal zero alignment is within the handle tail.",
+    "disposition": "Under strict output, the historical padded noncanonical frames preserve an existing destination. The mode keeps prior established behavior for explicit partial output."
+  },
+  "rawAndReadback": {
+    "verifier": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/verify-modern-idbuffer.py",
+      "sha256": "6ec7c8ed5861d3c1afbaa0a6c5ea0d832b43841ba1c65ce0ad5cf3e314f2039e"
+    },
+    "report": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/modern-raw-and-readback.json",
+      "sha256": "a75d83986a4afe45077493181c0ec699b87ced407b771e7453d23c0e3f6fa8c7"
+    },
+    "independentDwgReader": "GNU LibreDWG 0.14 reports both object identities and the exact source owner/member roles for all four witnesses.",
+    "independentDxfReader": "ezdxf 1.4.5 verifies six ASCII/Binary outputs including exact IDBUFFER and CLASS groups, both LINE geometries, owner, ordered members and zero audit errors or fixes.",
+    "physicalSpan": "Six independently checked raw spans and CRC16s for the two IDBUFFERs in AC1024/27/32. AC1021 compares reader-extracted raw bodies with the handwritten bit layout and the independent decoded RL boundary.",
+    "details": {
+      "AC1021": {
+        "historical": {
+          "classEndBit": 97,
+          "preHandleZeroBits": 7,
+          "handleStartBit": 104,
+          "terminalPaddingBits": 0,
+          "bodySha256": "1412184be5df2dc45e122174dce387e811c332fc176491864c05182734ffbfe1"
+        },
+        "canonicalSourceSha256": "e8ae0050cba7cc39f630eb4886457600a79f53a11ec8fff015e6bbecf9a737d5",
+        "canonical": {
+          "700": {
+            "classEndBit": 97,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 98,
+            "terminalPaddingBits": 6,
+            "bodySha256": "49b614a8da31e0ff1f8aad8b894643fa4175c410590379f45bc7db629c101c05"
+          },
+          "703": {
+            "classEndBit": 97,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 98,
+            "terminalPaddingBits": 6,
+            "bodySha256": "ea819c644e81ab72f032da7b49d510e27747cf420a599bfcd9449bd661c18744"
+          }
+        },
+        "independentReadback": {
+          "ascii": {
+            "sha256": "b13f0c09b9723d0f36cf167a8a31949cebb7f760d854f1063e3e9278d1edb88b",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          },
+          "binary": {
+            "sha256": "a69acc63cbbcf1e50f80f9b80755dc2f6630975b36f0dfc72cc32365dfbd82c1",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          }
+        }
+      },
+      "AC1024": {
+        "historical": {
+          "classEndBit": 57,
+          "preHandleZeroBits": 31,
+          "handleStartBit": 88,
+          "terminalPaddingBits": 0,
+          "bodySha256": "f0a38051eaa08289218fd6c3a886a55a12f5d82276a5a49f731e8bd8969f29bf"
+        },
+        "canonicalSourceSha256": "41b574346cf493023a0b7f945dacba0a3afd738d7d64ff75c9f79e9490d182eb",
+        "canonical": {
+          "700": {
+            "classEndBit": 57,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 58,
+            "terminalPaddingBits": 6,
+            "bodySha256": "b3ef38544abd681215df19b0b1cbacfcc0f27784c857793aba2c5e6b5c1bae28",
+            "uncompressedFrameOffset": 1591,
+            "crc16": "d683"
+          },
+          "703": {
+            "classEndBit": 57,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 58,
+            "terminalPaddingBits": 6,
+            "bodySha256": "64189bade2a34eeec0b8b5dd292ba1efc3c9cb2ddc9d1197fc7e972cbcd38bce",
+            "uncompressedFrameOffset": 1612,
+            "crc16": "6e36"
+          }
+        },
+        "independentReadback": {
+          "ascii": {
+            "sha256": "c7822010276e53a7dc1eacea4f524f4de17dfc19e233d7a53e4491b14f3e689e",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          },
+          "binary": {
+            "sha256": "48ab1573b3354b9743d8051437bd1ea4417467b5ef75040be1fbd5505d94e076",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          }
+        }
+      },
+      "AC1027": {
+        "historical": {
+          "classEndBit": 58,
+          "preHandleZeroBits": 30,
+          "handleStartBit": 88,
+          "terminalPaddingBits": 0,
+          "bodySha256": "df0e88ccd627637aaae712bf369057ecc4234a9b2654c1998883a3b22e0e95b1"
+        },
+        "canonicalSourceSha256": "ee4412587b214028ac82074536fb1965ef1781ea55ca6fac842e43d12b1b3723",
+        "canonical": {
+          "700": {
+            "classEndBit": 58,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 59,
+            "terminalPaddingBits": 5,
+            "bodySha256": "5842a1deef689819fcf285bc1c0c41d7fa9b516eae377745d776961c08b0e96a",
+            "uncompressedFrameOffset": 1597,
+            "crc16": "ced3"
+          },
+          "703": {
+            "classEndBit": 58,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 59,
+            "terminalPaddingBits": 5,
+            "bodySha256": "7ac8bcacb56ee705ee54353c5152306b6bf09409ad1eb99e70e57a4dcfced649",
+            "uncompressedFrameOffset": 1618,
+            "crc16": "7d97"
+          }
+        },
+        "independentReadback": {}
+      },
+      "AC1032": {
+        "historical": {
+          "classEndBit": 58,
+          "preHandleZeroBits": 30,
+          "handleStartBit": 88,
+          "terminalPaddingBits": 0,
+          "bodySha256": "df0e88ccd627637aaae712bf369057ecc4234a9b2654c1998883a3b22e0e95b1"
+        },
+        "canonicalSourceSha256": "15f53aa065f669a5af98e6a4c1f4bc7ad93f41acfdd3dc4f14c3277832a0b303",
+        "canonical": {
+          "700": {
+            "classEndBit": 58,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 59,
+            "terminalPaddingBits": 5,
+            "bodySha256": "5842a1deef689819fcf285bc1c0c41d7fa9b516eae377745d776961c08b0e96a",
+            "uncompressedFrameOffset": 1603,
+            "crc16": "ced3"
+          },
+          "703": {
+            "classEndBit": 58,
+            "preHandleZeroBits": 1,
+            "handleStartBit": 59,
+            "terminalPaddingBits": 5,
+            "bodySha256": "7ac8bcacb56ee705ee54353c5152306b6bf09409ad1eb99e70e57a4dcfced649",
+            "uncompressedFrameOffset": 1624,
+            "crc16": "7d97"
+          }
+        },
+        "independentReadback": {
+          "ascii": {
+            "sha256": "1c2f35a4633532558278071958afebc63bb5882ea5963f6052c71fc1457d5a0a",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          },
+          "binary": {
+            "sha256": "17b3bbfd319d25ec77e7c3d101874569f696994e3d43b83ce70ed7b6848cb30b",
+            "owner": "1F",
+            "members": {
+              "700": [
+                "707",
+                "708"
+              ],
+              "703": [
+                "708"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "validation": {
+    "cliReplay": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/replay-modern-idbuffer.py",
+      "sha256": "d066bc4bc1b7e9fad9a2ad4002e3a5fd54e06d6019c31c06fb3e803ba736b86c"
+    },
+    "cliMatrix": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/modern-cli-matrix.json",
+      "sha256": "060553df10bd04c3686a669c41d9b95dc466bd63a7546c5159ac617cfb222b48"
+    },
+    "cliDispositionCount": {
+      "published": 6,
+      "sentinelPreserved": 10
+    },
+    "build": "Apple Clang 21 arm64 (-O0 -DNDEBUG -std=c++17 -Wall -Wextra -pedantic -Werror). Ninja configured with LIBDXFRW_BUILD_TESTS=ON and LIBDXFRW_DEDUP_TEST_ADAPTER=ON.",
+    "ctest": "ctest --test-dir build -R 'idbuffer|group_member_role' --output-on-failure",
+    "ctestLog": {
+      "path": "/private/tmp/libdxfrw-c07-idbuffer-modern.ks3PBC/exact-final-ctest.log",
+      "sha256": "be9312d533ebe9ee12f2c59516dbb0e7165256519366d73b3e4aa36665a1f9e2"
+    },
+    "cases": [
+      "Six passing CTests including CLI recovery, GROUP and IDBUFFER role dispatch, adapter width/strict output and RC range.",
+      "Continued same-source AC1015/18 strict success, plus six-version original partial policy, overwide pointer and truncation coverage.",
+      "Both encodings refuse generated exact modern frames with a BLOCK_RECORD in a member slot, then accept a corrected source on the same adapter.",
+      "The late owner, member identity, geometry, raw frame, and restored in-callback mutation controls apply to the admitted modern sources."
+    ]
+  },
+  "open": [
+    "AC1027 exact frames physically decode, including the no-data-storage bit and two member lists. Ordinary AC1027 imports retain m_unqualifiedAc1027DwgImport and fail strict preflight with \u201cAC1027 DWG source references are not fully qualified\u201d in both encodings. Existing destination bytes are preserved.",
+    "Native object qualification remains open. ODA File Converter 27.1 normal replay of padded controls and audit replay of all eight padded/canonical controls produced only error logs. The terminal ambient readFile error was Object improperly read: <AcDbLayerTableRecord> (12). This does not measure native IDBUFFER behavior.",
+    "The independent local source screen found no authentic late IDBUFFER among 132 distinct candidate DWGs (129 complete decodes, two malformed JSON results and one early reader failure). Two separately sourced AC1032 files carried an instance-count-zero class declaration only.",
+    "Evidence covers no-string canonical frames and the selected model-space LINE graph. Alternate class layouts, xdictionary-bearing objects, reactors, data storage, LAYER_INDEX/xref graphs, cross-version output and native publication remain open."
+  ],
+  "nativeAuditErrorLogs": {
+    "15": {
+      "path": "/private/tmp/libdxfrw-idbuffer-peer.bedugJ/oda-15/audit/15-canonical.dxf.err",
+      "sha256": "0974fa0882dd32e30d5d2e95b4301f0ec66a26e254845b6f55dac18de673c3b9"
+    },
+    "16": {
+      "path": "/private/tmp/libdxfrw-idbuffer-peer.bedugJ/oda-16/audit/16-canonical.dxf.err",
+      "sha256": "2ab8bbac7fefc6c1e842e7cbcaf5e278b0f92bfc5a6531c149fc2167fd02f3d5"
+    },
+    "17": {
+      "path": "/private/tmp/libdxfrw-idbuffer-peer.bedugJ/oda-17/audit/17-canonical.dxf.err",
+      "sha256": "c3b6814c82eb4e510230328ee44e4290050a40c8125649ba6b11d3d38b3b271c"
+    },
+    "18": {
+      "path": "/private/tmp/libdxfrw-idbuffer-peer.bedugJ/oda-18/audit/18-canonical.dxf.err",
+      "sha256": "14b77e3fde7ae8c54488a2e3e056f74fc58c3b3eafb2705445272f8963d707dd"
+    }
+  }
+}

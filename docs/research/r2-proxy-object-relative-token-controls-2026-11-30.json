@@ -1,0 +1,39 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "R2.3 generated PROXY_OBJECT relative-token and TABLEGEOMETRY relative reference controls; no production-policy or format-support change.",
+  "sourceCommit": "eaa215b49c9301cce27733cbbf0f38899a1037e2",
+  "authority": {
+    "document": "ODA Open Design Specification for .dwg files v5.4.1",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "2.13",
+      "20.4.90"
+    ],
+    "findings": "Codes 6 and 8 encode relative soft pointers with zero counters; PROXY object IDs are typed handles continuing to the end. The generated nonzero-counter cases deliberately measure existing tolerant behavior and are not claimed to be conforming producer output."
+  },
+  "controls": {
+    "proxyObject": "In-memory generated AC1015/AC1018/AC1021/AC1024/AC1027/AC1032 frames, hand-authored 60/80/61/81 raw handle octets, zero or A5 payload, independently authored following hard-pointer 51 77, raw and resolved identities and role, truncation at first/following token, full reset and corrected same-instance retry. AC1024+ also rejects a one-bit-smaller declared handle-bit-size, which moves the inferred body/handle boundary; it is not a terminal-window-span proof.",
+    "tableGeometry": "The existing generated AC1021 encoder-based relative-reference frame adds malformed code 8 counter 1 to code 6 and offset boundary cases; each failure clears cells and is followed by a corrected same-instance retry."
+  },
+  "validation": [
+    {
+      "command": "cmake --build build-gcc --target libdxfrw_dwg_object_vectors_tests -j 3",
+      "result": "PASS"
+    },
+    {
+      "command": "ctest --test-dir build-gcc -R '^(libdxfrw_dwg_proxy_object_bitlong_selectors|libdxfrw_tablegeometry_dwg_bd_tail)$' --output-on-failure",
+      "result": "2/2 passed"
+    }
+  ],
+  "sourceSha256": {
+    "tests/dwg_object_vectors_tests.cpp": "8847114a2577e503a1213f40d561c6ad71767f290e658f262e38db91e5156dd2"
+  },
+  "limits": [
+    "Only the PROXY reference suffix is authored as independent octets; enclosing frame and TABLEGEOMETRY are generated using project helpers. No independent producer frame or output reader is established.",
+    "The parser tolerates malformed 6/8 nonzero counters and loses the declared count in the typed model. The meaning of interleaved nulls versus termination/padding remains unresolved.",
+    "Whole-file callback/coverage, strict versus eligible partial conversion, destination atomicity, native producers and peer semantic readback remain open; R2.3 is not complete.",
+    "No downloaded or externally derived drawing fixture was committed."
+  ],
+  "supportClaimEffect": "none"
+}
