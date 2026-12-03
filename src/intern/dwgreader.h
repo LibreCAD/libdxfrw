@@ -87,6 +87,38 @@ public:
   };
   using Frames = std::array<Frame, FrameCount>;
 
+  /// Non-owning read-only access to a finalized candidate, valid only during
+  /// the result callback. Accessors reject invalid slots and byte positions
+  /// and never expose a mutable alias to retained storage.
+  class ReadOnlyView {
+  public:
+    const Frame *frameAt(std::size_t index) const noexcept {
+      return m_frames != nullptr && index < FrameCount
+                 ? &(*m_frames)[index]
+                 : nullptr;
+    }
+    const Frame *frameAt(FrameSlot slot) const noexcept {
+      return frameAt(static_cast<std::size_t>(slot));
+    }
+    bool bodyByteAt(std::size_t frameIndex, std::size_t byteIndex,
+                    std::uint8_t &value) const noexcept {
+      const Frame *const frame = frameAt(frameIndex);
+      if (frame == nullptr || byteIndex >= frame->body.size())
+        return false;
+      value = frame->body[byteIndex];
+      return true;
+    }
+    bool bodyByteAt(FrameSlot slot, std::size_t byteIndex,
+                    std::uint8_t &value) const noexcept {
+      return bodyByteAt(static_cast<std::size_t>(slot), byteIndex, value);
+    }
+
+  private:
+    friend class dwgReader;
+    explicit ReadOnlyView(const Frames &frames) noexcept : m_frames(&frames) {}
+    const Frames *m_frames{nullptr};
+  };
+
   virtual ~DwgIsoReaderCandidateRequest() = default;
   // Fill slots in FrameSlot order. Invalid, null or duplicate handles decline
   // the optional capture without changing the ordinary read.
@@ -100,9 +132,9 @@ public:
   /// outlive the call. This observation grants no graph, output or
   /// format-support authority.
   virtual void dwgIsoReaderCandidateCaptureFinished(
-      const Frames &frames, std::size_t retainedBodyBytes,
+      const ReadOnlyView &view, std::size_t retainedBodyBytes,
       bool captureComplete, bool captureFailed) noexcept {
-    (void)frames;
+    (void)view;
     (void)retainedBodyBytes;
     (void)captureComplete;
     (void)captureFailed;

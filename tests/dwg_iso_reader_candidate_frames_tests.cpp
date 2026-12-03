@@ -1,7 +1,9 @@
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <cstdint>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -60,6 +62,7 @@ namespace {
 using FrameHandles = DwgIsoReaderCandidateRequest::FrameHandles;
 using Frames = DwgIsoReaderCandidateRequest::Frames;
 using FrameSlot = DwgIsoReaderCandidateRequest::FrameSlot;
+using ReadOnlyView = DwgIsoReaderCandidateRequest::ReadOnlyView;
 constexpr std::size_t kFrameCount = DwgIsoReaderCandidateRequest::FrameCount;
 
 std::uint32_t rotateRight(std::uint32_t value, unsigned int count) {
@@ -333,7 +336,7 @@ public:
     }
 
     void dwgIsoReaderCandidateCaptureFinished(
-        const Frames &, std::size_t, bool, bool) noexcept override {
+        const ReadOnlyView &, std::size_t, bool, bool) noexcept override {
         ++captureCallbacks;
     }
 
@@ -351,18 +354,22 @@ public:
     }
 
     void dwgIsoReaderCandidateCaptureFinished(
-        const Frames &frames, std::size_t retainedBodyBytes,
+        const ReadOnlyView &view, std::size_t retainedBodyBytes,
         bool captureComplete, bool captureFailed) noexcept override {
         ++captureCallbacks;
         complete = captureComplete;
         failed = captureFailed;
         retainedBytes = retainedBodyBytes;
         framesEmpty = true;
-        for (const auto &frame : frames) {
-            if (!frame.body.empty() || frame.handle != DRW::NoHandle ||
-                frame.sourceOffset != 0u || frame.sourceOrdinal != 0u)
+        for (std::size_t i = 0u; i < kFrameCount; ++i) {
+            const auto *const frame = view.frameAt(i);
+            if (frame == nullptr || !frame->body.empty() ||
+                frame->handle != DRW::NoHandle || frame->sourceOffset != 0u ||
+                frame->sourceOrdinal != 0u)
                 framesEmpty = false;
         }
+        framesEmpty = framesEmpty && view.frameAt(kFrameCount) == nullptr
+                   && view.frameAt(static_cast<FrameSlot>(0xFFu)) == nullptr;
     }
 
     std::size_t captureCallbacks{0u};
@@ -385,14 +392,33 @@ public:
     }
 
     void dwgIsoReaderCandidateCaptureFinished(
-        const Frames &frames, std::size_t retainedBodyBytes,
+        const ReadOnlyView &view, std::size_t retainedBodyBytes,
         bool captureComplete, bool captureFailed) noexcept override {
         ++resultCallbackCount;
         callbackCountsAtResult = counts;
         captureCompleteResult = captureComplete;
         captureFailedResult = captureFailed;
         try {
-            capturedFrames = frames;
+            for (std::size_t i = 0u; i < kFrameCount; ++i) {
+                const auto *const frame = view.frameAt(i);
+                if (frame == nullptr) {
+                    copyFailed = true;
+                    return;
+                }
+                capturedFrames[i] = *frame;
+            }
+            std::uint8_t byte = 0xA5u;
+            if (view.frameAt(kFrameCount) != nullptr
+                || view.frameAt(static_cast<FrameSlot>(0xFFu)) != nullptr
+                || !view.bodyByteAt(FrameSlot::Line, 0u, byte)
+                || byte != capturedFrames[0].body[0]
+                || view.bodyByteAt(kFrameCount, 0u, byte)
+                || byte != capturedFrames[0].body[0]
+                || view.bodyByteAt(0u, capturedFrames[0].body.size(), byte)
+                || byte != capturedFrames[0].body[0]) {
+                copyFailed = true;
+                return;
+            }
             capturedBodyBytes = retainedBodyBytes;
         } catch (...) {
             copyFailed = true;
@@ -417,6 +443,30 @@ struct ExpectedSourceFrame {
     std::uint16_t resolvedType;
     const char *bodySha256;
 };
+
+void printCandidateFrameDump(const CandidateCaptureIface &capture) {
+    const auto flags = std::cout.flags();
+    const char fill = std::cout.fill();
+    for (std::size_t i = 0u; i < capture.capturedFrames.size(); ++i) {
+        const auto &frame = capture.capturedFrames[i];
+        std::cout << "ISO-CANDIDATE-FRAME slot=" << i
+                  << " handle=" << std::hex << frame.handle << std::dec
+                  << " ordinal=" << frame.sourceOrdinal
+                  << " offset=" << frame.sourceOffset
+                  << " space=" << static_cast<unsigned int>(frame.offsetSpace)
+                  << " encoded=" << frame.encodedType
+                  << " resolved=" << frame.resolvedType
+                  << " dataBits=" << frame.objectDataBitSize
+                  << " handleBits=" << frame.handleStreamBitSize
+                  << " size=" << frame.body.size() << " data=";
+        for (const std::uint8_t byte : frame.body)
+            std::cout << std::hex << std::setw(2) << std::setfill('0')
+                      << static_cast<unsigned int>(byte);
+        std::cout << std::dec << '\n';
+    }
+    std::cout.flags(flags);
+    std::cout.fill(fill);
+}
 
 bool selectedIsoMembershipMatches(const dx_data &data, const Frames &frames) {
     static constexpr std::array<std::uint32_t, kFrameCount> handles{{
@@ -501,6 +551,24 @@ bool selectedIsoMembershipMatches(const dx_data &data, const Frames &frames) {
     if (selectedBlockMatches != 1u || selectedLineMatches != 1u
         || lineHandleOccurrences != 1u
         || selectedLine == nullptr || selectedLine->layer != "0"
+        || selectedLine->handle != 0x2159u
+        || selectedLine->space != DRW::ModelSpace
+        || selectedLine->color != DRW::ColorByLayer
+        || selectedLine->color24 != -1
+        || selectedLine->lineType != "BYLAYER"
+        || selectedLine->lWeight != DRW_LW_Conv::widthByLayer
+        || selectedLine->ltypeScale != 1.0 || !selectedLine->visible
+        || selectedLine->xDictHandle != 0u
+        || std::fabs(selectedLine->basePoint.x) > 1e-12
+        || std::fabs(selectedLine->basePoint.y) > 1e-12
+        || std::fabs(selectedLine->basePoint.z) > 1e-12
+        || std::fabs(selectedLine->secPoint.x - 841.0) > 1e-9
+        || std::fabs(selectedLine->secPoint.y) > 1e-12
+        || std::fabs(selectedLine->secPoint.z) > 1e-12
+        || std::fabs(selectedLine->thickness) > 1e-12
+        || std::fabs(selectedLine->extPoint.x) > 1e-12
+        || std::fabs(selectedLine->extPoint.y) > 1e-12
+        || std::fabs(selectedLine->extPoint.z - 1.0) > 1e-12
         || selectedLine->dwgLayerHandle64() != 0x04u
         || selectedLine->dwgLayerHandleRole() != 5u
         || selectedLine->extData.size() != 4u
@@ -758,6 +826,8 @@ bool sourceBoundCapture(const std::string &path) {
                                                 candidate.capturedFrames))
         return fail("membership/EED source mutations were accepted or not restored");
 
+    printCandidateFrameDump(candidate);
+
     dx_data noSinkData;
     CallbackAuditIface noSink;
     allocationProbe::begin();
@@ -839,6 +909,10 @@ public:
     static void capture(dwgReader24 &reader, const GeneratedFrames &frames) {
         dwgBuffer source(frames.bytes.data(), frames.bytes.size());
         reader.captureDwgIsoReaderCandidateFrames(&source);
+    }
+
+    static void deliver(dwgReader24 &reader, DRW_Interface &iface) {
+        reader.deliverDwgIsoReaderCandidateFrames(iface);
     }
 
     static bool hasCandidate(const dwgReader24 &reader) {
@@ -938,6 +1012,12 @@ int main(int argc, char **argv) {
     DwgReadObservationTestAccess::capture(reader, valid);
     expect(DwgReadObservationTestAccess::matches(reader, valid),
            "all seven CRC-accepted frame copies preserve slot and source metadata");
+    CandidateCaptureIface viewAudit;
+    DwgReadObservationTestAccess::deliver(reader, viewAudit);
+    expect(viewAudit.resultCallbackCount == 1u
+               && viewAudit.captureCompleteResult && !viewAudit.copyFailed
+               && viewAudit.capturedBodyBytes == 7u * 32u,
+           "read-only callback view copies valid slots and refuses invalid indices and byte positions");
     for (std::size_t i = 0; i < kFrameCount; ++i)
         valid.bytes[valid.bodyOffsets[i]] ^= 0xFFu;
     expect(DwgReadObservationTestAccess::matches(reader, valid),

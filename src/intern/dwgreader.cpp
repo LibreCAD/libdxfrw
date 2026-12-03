@@ -1343,7 +1343,8 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(DRW_Interface &iface) noexcep
   auto *const sink = dynamic_cast<DwgIsoReaderCandidateRequest *>(&iface);
   if (sink == nullptr)
     return;
-  sink->dwgIsoReaderCandidateCaptureFinished(candidate->frames,
+  const DwgIsoReaderCandidateRequest::ReadOnlyView view(candidate->frames);
+  sink->dwgIsoReaderCandidateCaptureFinished(view,
                                               candidate->retainedBodyBytes,
                                               candidate->complete,
                                               candidate->captureFailed);
