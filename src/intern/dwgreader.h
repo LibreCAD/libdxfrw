@@ -56,6 +56,18 @@ public:
   DRW_DwgFrameOffsetSpace sourceOffsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
 };
 
+/// Private test/inspection opt-in for retaining a bounded selected AC1024
+/// reader candidate. This is not part of DRW_Interface or an installed API.
+class DwgIsoReaderCandidateRequest {
+public:
+  static constexpr std::size_t FrameCount = 7u;
+  using FrameHandles = std::array<std::uint32_t, FrameCount>;
+
+  virtual ~DwgIsoReaderCandidateRequest() = default;
+  [[nodiscard]] virtual bool dwgIsoReaderCandidateFrameHandles(
+      FrameHandles &handles) const noexcept = 0;
+};
+
 namespace dwgReaderDetail {
 
 /// Class/version pairs whose CELLSTYLEMAP body is retained raw-only when its
@@ -1368,9 +1380,7 @@ private:
   static constexpr std::size_t MaxIsoCandidateFrameBytes = 64u * 1024u;
   static constexpr std::size_t MaxIsoCandidateAggregateBytes = 256u * 1024u;
   [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
-      const std::array<std::uint32_t,
-                       static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
-          &handles) noexcept;
+      const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept;
   void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
   std::unique_ptr<DwgIsoReaderCandidate> m_dwgIsoReaderCandidate;
   struct VerifiedTableCacheSourcePending {

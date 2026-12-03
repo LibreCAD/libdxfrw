@@ -1178,9 +1178,7 @@ bool dwgReader::classificationsMatch(
 }
 
 bool dwgReader::requestDwgIsoReaderCandidateFrames(
-    const std::array<std::uint32_t,
-                     static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
-        &handles) noexcept {
+    const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept {
   if (version != DRW::AC1024 || m_dwgIsoReaderCandidate != nullptr)
     return false;
   for (std::size_t i = 0; i < handles.size(); ++i) {
