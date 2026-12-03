@@ -44,6 +44,9 @@ Before these children close, the plan-only split changes codec from **92/281 (32
 
 At the preceding checkpoint `65a30b5f1`, the rolling-ten sample was 0/10 source-touching commits across 5,655 seconds, with +5 codec, 0 consumer and 0 refactoring closures. Recompute that sample after every new commit; do not project a finish date from it.
 
+**Post-commit plan-scope checkpoint — `572ca7df9` (parent `65a30b5f1`):** codec remains at **92 completed slices** while its denominator moves **281 → 285**, so the displayed ratio changes **92/281 (32.7%) → 92/285 (32.3%)** (**0 slice delta, +4 active slices, −0.4 net pp, +0.0 pp completion credit**). No slice closed or reopened. Codec readiness is **4 ready / 189 conditional**. Consumer remains **8/101 (7.9%)**, with 5 ready / 88 conditional, and refactoring remains **7/38 (18.4%)**, with 0 ready / 31 conditional; both have zero completion and denominator change. The new reader-candidate group is **0/5 (0.0%)**. The rolling-ten first-parent window is `0753a8dfa` through `572ca7df9`: **0/10 source-touching commits**, **0 distinct source paths**, **4,576 seconds**, and window closures codec **+4**, consumer **0**, refactoring **0**. This was a planning/scope commit; no implementation or support claim changed.
+
+
 ## Gates that remain separate
 
 Closing these five children establishes only the selected private reader observation. It does not close `same-read-witness.remaining`, adapter/import generation currentness, stale/foreign-session rejection, extension-descendant identity, complete physical block enumeration, XDATA 0x54B target qualification, staged BLOCKS inspection, writer identity, strict output, independent readback, native CAD behavior or another producer/version. Existing model-space/no-EED/no-extension profiles must retain their own controls. The original C3.1 parent and all downstream gates remain open until their own acceptance is met.
