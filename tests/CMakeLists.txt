@@ -31,6 +31,18 @@ add_test(NAME libdxfrw_layout_associations
 set_tests_properties(libdxfrw_layout_associations PROPERTIES
     LABELS "fast;dwg;dxf;layout;graph;transaction" TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_iso_reader_candidate_frames_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_iso_reader_candidate_frames_tests.cpp)
+target_compile_features(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/intern)
+target_link_libraries(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_dwg_iso_reader_candidate_frames
+    COMMAND libdxfrw_dwg_iso_reader_candidate_frames_tests)
+set_tests_properties(libdxfrw_dwg_iso_reader_candidate_frames PROPERTIES
+    LABELS "fast;dwg;AC1024;generated;candidate" TIMEOUT 30)
+
 add_executable(libdxfrw_raster_legacy_owner_wire_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/raster_legacy_owner_wire_tests.cpp)
 target_compile_features(libdxfrw_raster_legacy_owner_wire_tests PRIVATE cxx_std_17)
