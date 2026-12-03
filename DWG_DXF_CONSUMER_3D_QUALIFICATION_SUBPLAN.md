@@ -5,11 +5,11 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 ## Progress
 
-### Current ledger snapshot — latest unit-bearing commit `a021f4c2dc52`
+### Current ledger snapshot — latest unit-bearing commit `ac280a1b8dfb`
 
-Consumer / 3D / qualification is **8/101 (7.9%)**, with **5 ready / 88 conditional** active slices. The linked codec plan is **94/286 (32.9%; 4 ready / 188 conditional after its plan checkpoint)** and refactoring/API is **7/38 (18.4%; 0 ready / 31 conditional)**. These percentages are independent. The source-bound ISO candidate test/evidence commit `a021f4c2dc52` closed **0 consumer slices** and earns **0.0 consumer completion-credit points**. The accompanying plan checkpoint changes no consumer units or denominator.
+Consumer / 3D / qualification is **8/101 (7.9%)**, with **5 ready / 88 conditional** active slices. The linked codec plan is **95/286 (33.2%; 4 ready / 187 conditional after its plan checkpoint)** and refactoring/API is **7/38 (18.4%; 0 ready / 31 conditional)**. These percentages are independent. The source-bound ISO candidate test/evidence commit `ac280a1b8dfb` closed **0 consumer slices** and earns **0.0 consumer completion-credit points**; consumer denominator and readiness are unchanged. The accompanying plan checkpoint also changes no consumer units, denominator or readiness.
 
-The shared rolling-ten first-parent sample at `a021f4c2dc52` is `4c29fb383..a021f4c2`: **1/10 source-touching commits**, **3 source paths**, **6,064 seconds**, with closures **+2 codec / 0 consumer / 0 refactoring slices**. Treat this as observed repository cadence, not consumer throughput or an ETA. After each substantive or scope-changing commit, record this plan's before/after count and percentage even when unchanged, the consumer readiness changes, all denominator edits, and the full reporter cadence fields. Headless import or output checks remain distinct from native editing and rendering gates.
+The shared rolling-ten first-parent sample at `ac280a1b8dfb` is `0d2d11e24..ac280a1b8`: **1/10 source-touching commits**, **3 source paths**, **6,289 seconds**, with closures **+3 codec / 0 consumer / 0 refactoring slices**. The source commit itself touches no production source. Treat this as observed repository cadence, not consumer throughput or an ETA. After each substantive or scope-changing commit, record this plan's before/after count and percentage even when unchanged, the consumer readiness changes, all denominator edits, and the full reporter cadence fields. Headless import or output checks remain distinct from native editing and rendering gates.
 
 ### Consumer work card and commit exit
 

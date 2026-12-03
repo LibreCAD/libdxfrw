@@ -5,11 +5,11 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 ## Progress
 
-### Current ledger snapshot — latest unit-bearing commit `a021f4c2dc52`
+### Current ledger snapshot — latest unit-bearing commit `ac280a1b8dfb`
 
-Refactoring / API is **7/38 (18.4%)**, with **0 ready / 31 conditional** active slices. The linked codec plan is **94/286 (32.9%; 4 ready / 188 conditional after its plan checkpoint)** and consumer / 3D / qualification is **8/101 (7.9%; 5 ready / 88 conditional)**. These are separate denominators. The source-bound ISO candidate test/evidence commit `a021f4c2dc52` closed **0 refactoring slices** and earned **0.0 completion-credit points**. The following plan checkpoint also changes no refactoring units or denominator.
+Refactoring / API is **7/38 (18.4%)**, with **0 ready / 31 conditional** active slices. The linked codec plan is **95/286 (33.2%; 4 ready / 187 conditional after its plan checkpoint)** and consumer / 3D / qualification is **8/101 (7.9%; 5 ready / 88 conditional)**. These are separate denominators. The source-bound ISO candidate test/evidence commit `ac280a1b8dfb` closed **0 refactoring slices** and earned **0.0 completion-credit points**; refactoring denominator and readiness are unchanged. The following plan checkpoint also changes no refactoring units, denominator or readiness.
 
-The shared rolling-ten first-parent sample at `a021f4c2dc52` is `4c29fb383..a021f4c2`: **1/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **6,064 seconds**, and **+2 codec / 0 consumer / 0 refactoring closures**. This is repository integration cadence; it does not estimate refactoring speed, effort per slice, or completion time. For every substantive or scope-changing commit, keep the refactoring before/after ratio and readiness visible, including an explicit zero delta when no R1–R6 slice closes; retain measured build target and duration separately from the shared cadence sample.
+The shared rolling-ten first-parent sample at `ac280a1b8dfb` is `0d2d11e24..ac280a1b8`: **1/10 source-touching commits**, **3 `src/` or `dwg2dxf/` paths**, **6,289 seconds**, and **+3 codec / 0 consumer / 0 refactoring closures**. This is repository integration cadence; it does not estimate refactoring speed, effort per slice, or completion time. The `ac280` source commit changed no production paths. For every substantive or scope-changing commit, keep the refactoring before/after ratio and readiness visible, including an explicit zero delta when no R1–R6 slice closes; retain measured build target and duration separately from the shared cadence sample.
 
 ### Refactoring work card and commit exit
 

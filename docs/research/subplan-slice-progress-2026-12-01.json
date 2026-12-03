@@ -5127,7 +5127,7 @@
           "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md",
           "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
         ],
-        "completionCommit": null,
+        "completionCommit": "ac280a1b8dfbff7ed34188de142bf9454c955a4a",
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed",
         "stage": "implementation",
@@ -5149,12 +5149,13 @@
         "supersededBy": [],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk",
         "stage": "implementation",
-        "readiness": "conditional",
+        "readiness": "ready",
         "deliverable": "Expose checked read-only source receipts and independently rewalk the retained frames against typed same-read records",
         "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed for the same finalized reader observation.",
         "acceptance": "Expose each retained frame, control and provider receipt through private checked accessors only. Return immutable owned body data, complete bit lengths, source offset/space and ordinal; reject every invalid control/member/frame index without changing state. Independently rewalk each returned body and verify frame type, handle, field windows, handle-token width/role/target and following boundary against that receipt. Compare the selected LINE owner, XY/Z, thickness, extrusion and modeled common state with independently walked bytes; compare EED items and APPID/LAYER names with their independently walked source frames and the same-read typed records. Use ODA \u00a720 common framing and \u00a728 EED carrier/item boundaries as layout authority. Keep unresolved or typed-only fields explicit.",
         "scopePolicy": "Private test/inspection access to one selected retained candidate; not a production API or immutable session witness.",
-        "progressGroup": "C3.1.iso-reader-candidate"
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "The .frames and .membership-eed outcomes are complete on the same pinned reader observation. The retained bodies, selected typed census, preview, LINE EED and provider facts are available for the next independent checked read-only walk; accessors and wire rewalk remain unimplemented."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",

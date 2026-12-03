@@ -2,7 +2,7 @@
   "schema": "libdxfrw-iso-reader-candidate-membership-eed-v1",
   "date": "2026-12-03",
   "status": "selected same-read membership, preview, LINE EED and provider projection verified",
-  "implementationCommit": null,
+  "implementationCommit": "ac280a1b8dfbff7ed34188de142bf9454c955a4a",
   "source": {
     "path": "/Users/dli/doc/dwg/title_block-iso.dwg",
     "version": "AC1024",
