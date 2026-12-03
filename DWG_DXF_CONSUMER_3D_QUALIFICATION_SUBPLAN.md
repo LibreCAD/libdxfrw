@@ -5,6 +5,14 @@ This sub-plan details C2, C4, C5, P7, P8 and P9. The work covers 2D import, edit
 
 ## Progress
 
+### Consumer work card and commit exit
+
+Define each workflow row by exact consumer revision, codec provider (bundled/system/staged), drawing version and source hash, producer confidence, operation, platform, and the fields/relationships observable to the user. For LibreCAD include open, edit, save, and reopen; for LibreCAD_3 include the selected 3D geometry/resources and persistence route; for FreeCAD identify the converter invocation and DXF handoff boundary. State expected geometry, appearance, defaults, object links, diagnostics and output behavior before running the workflow.
+
+For a failure or unsupported case, capture the user-visible diagnostic, verify later records and application state remain usable where applicable, confirm an existing destination is preserved, and demonstrate a corrected-input retry. Keep headless checks distinct from native rendering/modeler behavior. Record executable/provider hashes, arguments, output hash, independent readback, platform, and every limit of the observation. A source inventory or successful converter exit alone is not a consumer qualification.
+
+Each consumer commit must identify which consumer-owned slice it intends to close, exact workflow(s) exercised, commands and results, and evidence receipt. Report codec and refactoring before/after counts alongside consumer progress so shared changes do not get double-counted. Work blocked on an unavailable host or native witness remains conditional/blocked with that dependency named; do not substitute repository inspection for runtime evidence. Readiness becomes ready only when the named local workflow can be run with pinned inputs and controls.
+
 The HELIX owner inventory and selected FreeCAD workflow are rebound to the exact integrated source; prior evidence remains historical. [HELIX rebind](docs/research/p0-cxx14-nodiscard-nine-slice-rebind-2026-12-02.json) · [FreeCAD rebind](docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json).
 
 The selected HELIX source inventory and headless FreeCAD LINE workflow were rerun against the 270-file table-appData source manifest. A fresh FreeCAD rerun passed with process exit zero. The closed-bulge dual-provider check also passed with a freshly compiled consumer using current headers and the current shared library; general ABI qualification remains open. [HELIX](docs/research/p8d6-helix-table-appdata-manifest-rebind-2026-12-02.json) · [FreeCAD](docs/research/p8d5-freecad-architectural-line-table-appdata-rerun-2026-12-02.json) · [Closed bulge](docs/research/p8-consumer-closed-bulge-table-appdata-fresh-headers-2026-12-02.json).

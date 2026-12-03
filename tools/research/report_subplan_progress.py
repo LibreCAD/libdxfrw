@@ -179,6 +179,35 @@ def speed(revision):
             "interpretation": "First-parent integration cadence, not a work-effort estimate or ETA."}
 
 
+def commit_details(revision):
+    sha = git("rev-parse", revision).stdout.decode().strip()
+    parents = git("show", "-s", "--format=%P", sha).stdout.decode().strip().split()
+    subject = git("show", "-s", "--format=%s", sha).stdout.decode().strip()
+    raw_paths = git("diff-tree", "--root", "--no-commit-id", "--name-only",
+                    "-r", "-z", sha).stdout.split(b"\0")
+    paths = sorted(path.decode(errors="replace") for path in raw_paths if path)
+    source_paths = [path for path in paths
+                    if path.startswith(("src/", "dwg2dxf/"))]
+    plan_names = {
+        "DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md",
+        "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
+        "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
+        "REFACTORING_IMPLEMENTATION_PLAN.md",
+        "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md",
+        "docs/research/subplan-implementation-slices-2026-12-01.md",
+        "docs/research/subplan-slice-progress-2026-12-01.json",
+        "tools/research/report_subplan_progress.py",
+    }
+    return {
+        "revision": sha,
+        "firstParent": parents[0] if parents else None,
+        "subject": subject,
+        "changedFiles": paths,
+        "sourceFiles": source_paths,
+        "planProgressFiles": [path for path in paths if path in plan_names],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", default="HEAD", help="commit to report (default HEAD)")
@@ -189,7 +218,9 @@ def main():
         current = read_ledger(args.revision)
         prior_ref = args.previous or args.revision + "^"
         previous = read_ledger(prior_ref)
-        report = {"revision": git("rev-parse", args.revision).stdout.decode().strip(),
+        details = commit_details(args.revision)
+        report = {"revision": details["revision"],
+                  "commit": details,
                   "comparison": prior_ref if previous else None,
                   "plans": summarize(current, previous), "speed": speed(args.revision)}
         first_parent_window = report["speed"]
@@ -201,6 +232,16 @@ def main():
         if args.json:
             print(json.dumps(report, indent=2))
         else:
+            parent = details["firstParent"]
+            print(f"commit: {details['revision'][:12]} "
+                  f"parent={parent[:12] if parent else 'none'} "
+                  f"subject={details['subject']}")
+            print(f"changed files: {len(details['changedFiles'])}; "
+                  f"source files: {len(details['sourceFiles'])}; "
+                  f"plan/progress files: {len(details['planProgressFiles'])}")
+            for field in ("sourceFiles", "planProgressFiles"):
+                if details[field]:
+                    print(f"  {field}: {', '.join(details[field])}")
             if previous is None:
                 print("Detailed slice baseline initialized; no earlier slice ledger to compare.")
             for name in NAMES:

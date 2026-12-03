@@ -5,6 +5,14 @@ This sub-plan covers CAD format fidelity for C0, C1, C3 and package gates P4–P
 
 ## Progress
 
+### Codec work card and commit exit
+
+Before starting a codec slice, pin one drawing version, producer/input hash, operation (read, edit, ASCII write, Binary write, or conversion), consumer where applicable, exact source field/object and expected behavior. Name the parser/dispatcher, typed model, graph owner/provider, and writer/preflight locations involved. List prerequisites and mark each as ready, conditional, or blocked with the missing receipt or artifact. Separate physical source decoding, typed publication, graph membership, staged output, independent readback, and native behavior; evidence at one stage cannot stand in for a later stage.
+
+Keep each implementation commit reviewable: state the intended behavior change, compatibility/refusal policy, files and routes changed, controls added or rerun, exact output values/links checked, and the failure/retry behavior. Close the named slice only when its acceptance row in the machine ledger is met and its durable evidence is bound to the commit. Otherwise update the work card with the completed sub-work, remaining checks, readiness, and a zero completion delta. A codec commit that also touches a consumer or helper does not automatically close the consumer or refactoring slice.
+
+For every commit checkpoint record codec before/after ratio and percentage points plus the separate consumer and refactoring ratios; list all closed/reopened/added/retired codec IDs and readiness movement. Scope-only splits add children at zero. For a candidate expected to close one of N active codec slices, show the projected ratio as planning arithmetic only; only the post-commit ledger can report earned progress. The rolling-ten sample is shared repository cadence and must not be presented as a codec velocity or finish estimate.
+
 Selected generated LINE/CIRCLE/ARC explicit lineweight is refused for AC1009/AC1014 before it can be omitted; negative sentinel behavior stays unchanged and remaining appearance, source-proven and native gates stay open. [Controls](docs/research/p0-c04-legacy-primitive-lineweight-refusal-controls-2026-12-02.json). [Commit binding](docs/research/p0-lineweight-0d-source-bindings-2026-12-02.json). [Baseline](docs/research/p0-c04-legacy-line-circle-arc-lineweight-baseline-2026-12-02.json). This scope-only split increases the active denominator from 268 to 269 with no completion credit.
 
 Generated LINE/CIRCLE/ARC explicit-alpha loss is scoped for conservative pre-AC1018 refusal. Remaining appearance, subtype and native gates stay open. [Baseline](docs/research/p0-c04-pre2004-line-circle-arc-alpha-baseline-2026-12-02.json). This scope-only split increases the active denominator from 266 to 267 with no completion credit.

@@ -5,6 +5,14 @@ This file owns the implementation-ready R1–R6 queue indexed by [the active par
 
 ## Progress
 
+### Refactoring work card and commit exit
+
+For each R1–R6 slice, record the duplicated or oversized responsibility, exact current owners and callers, why the boundary is cohesive, and the files/build manifests that will change. Pin the pre-change source and test hashes, public declarations/layouts/symbols in view, compiler and flags, affected targets, representative clean/incremental build time, and the existing behavior that must stay identical. State which public API, ABI, callback order, cursor, ownership, error and retry contracts the move could affect; keep behavior changes as separate slices.
+
+The implementation commit records definitions moved or replaced, callers updated, added/removed dependencies, exported-symbol and installed-header observations where relevant, build-system coverage, focused checks and exact before/after build measurements. Acceptance requires unchanged observable behavior for the pinned routes, corrected retry on failure paths, no accidental public surface or duplicated policy, and the slice's specified tests/builds. An inventory-only or partial extraction commit receives no slice credit until its acceptance is met.
+
+At each checkpoint report refactoring/API before and after counts and percentage points, plus codec and consumer counts, readiness changes, and any denominator edits. Keep measured build duration and targets rebuilt as per-change performance evidence; keep the rolling-ten source-touching commit/path/time window labeled as repository integration cadence. It is not an estimate of refactoring speed or completion date. The 38-slice refactoring denominator is distinct from package gates and from the other two percentages.
+
 The selected SPLINE, handle, cursor and lifecycle inventories were rerun against the LINE color-name candidate; the existing parent and extraction gates remain open. [Revalidation](docs/research/p0-nine-slice-line-color-rebind-2026-12-02.json).
 
 The selected SPLINE, handle, cursor and lifecycle inventories were rerun against the combined primitive/TEXT candidate; their parent and extraction gates remain open. [Revalidation](docs/research/p0-nine-slice-combined-rebind-2026-12-02.json).
