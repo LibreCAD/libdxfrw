@@ -32,6 +32,7 @@ def inspect(ledger):
     if not ledger or ledger.get("schema") != "libdxfrw-subplan-slice-progress-v1":
         raise ValueError("missing or unsupported slice ledger")
     result = {}
+    progress_groups = {}
     seen = set()
     for name in NAMES:
         rows = ledger["plans"][name]
@@ -44,6 +45,16 @@ def inspect(ledger):
             status = row["status"]
             if status not in ("open", "complete", "retired"):
                 raise ValueError("invalid status for " + ident)
+            group = row.get("progressGroup")
+            if group is not None:
+                if not isinstance(group, str) or not group.strip():
+                    raise ValueError("invalid progress group for " + ident)
+                group_state = progress_groups.setdefault(
+                    group, {"active": set(), "complete": set()})
+                if status != "retired":
+                    group_state["active"].add(ident)
+                    if status == "complete":
+                        group_state["complete"].add(ident)
             if status == "retired":
                 if not row.get("supersededBy"):
                     raise ValueError("retired slice lacks replacements: " + ident)
@@ -68,6 +79,7 @@ def inspect(ledger):
                 raise ValueError("missing or cross-parent replacement for " + ident)
         result[name] = {"active": active, "complete": complete,
                         "readiness": readiness}
+    result["progressGroups"] = progress_groups
     return result
 
 
@@ -109,6 +121,36 @@ def summarize(current, previous):
                 - old["readiness"].get(state, 0)
                 for state in ("ready", "conditional", "blocked")
             },
+        }
+    result["progressGroups"] = {}
+    current_groups = now["progressGroups"]
+    previous_groups = before["progressGroups"] if before else {}
+    for group in sorted(set(current_groups) | set(previous_groups)):
+        cur = current_groups.get(group, {"active": set(), "complete": set()})
+        old = previous_groups.get(group, {"active": set(), "complete": set()})
+        total = len(cur["active"])
+        old_total = len(old["active"])
+        completed_delta = len(cur["complete"]) - len(old["complete"])
+        current_percentage = (round(100.0 * len(cur["complete"]) / total, 1)
+                              if total else None)
+        previous_percentage = (round(100.0 * len(old["complete"]) / old_total, 1)
+                               if old_total else (0.0 if total else None))
+        result["progressGroups"][group] = {
+            "completed": len(cur["complete"]), "total": total,
+            "percentage": current_percentage,
+            "previousCompleted": len(old["complete"]),
+            "previousTotal": old_total,
+            "previousPercentage": previous_percentage,
+            "completedDelta": completed_delta,
+            "denominatorDelta": total - old_total,
+            "percentagePointDelta": (
+                round(current_percentage - previous_percentage, 1)
+                if current_percentage is not None and previous_percentage is not None
+                else None),
+            "closed": sorted(cur["complete"] - old["complete"]),
+            "reopened": sorted((old["complete"] - cur["complete"]) & cur["active"]),
+            "added": sorted(cur["active"] - old["active"]) if before else [],
+            "retired": sorted(old["active"] - cur["active"]) if before else [],
         }
     return result
 
@@ -161,7 +203,8 @@ def main():
         else:
             if previous is None:
                 print("Detailed slice baseline initialized; no earlier slice ledger to compare.")
-            for name, item in report["plans"].items():
+            for name in NAMES:
+                item = report["plans"][name]
                 pct = "unavailable" if item["percentage"] is None else f"{item['percentage']:.1f}%"
                 before_pct = ("unavailable" if item["previousPercentage"] is None
                               else f"{item['previousPercentage']:.1f}%")
@@ -178,6 +221,20 @@ def main():
                 for field in ("closed", "reopened", "added", "retired"):
                     if item[field]:
                         print(f"  {field}: {', '.join(item[field])}")
+            for group, item in report["plans"]["progressGroups"].items():
+                pct = "unavailable" if item["percentage"] is None else f"{item['percentage']:.1f}%"
+                before_pct = ("unavailable" if item["previousPercentage"] is None
+                              else f"{item['previousPercentage']:.1f}%")
+                delta = ("unavailable" if item["percentagePointDelta"] is None
+                         else f"{item['percentagePointDelta']:+.1f} pp")
+                print(f"subplan {group}: {item['completed']}/{item['total']} ({pct}); "
+                      f"commit delta={item['completedDelta']:+d} slices, "
+                      f"{before_pct} -> {pct} ({delta}); "
+                      f"denominator {item['denominatorDelta']:+d}; "
+                      f"closed={len(item['closed'])}, reopened={len(item['reopened'])}")
+                for field in ("closed", "reopened", "added", "retired"):
+                    if item[field]:
+                        print(f"  {field}: {', '.join(item[field])}")
             sample = report["speed"]
             if sample:
                 duration = sample["elapsedSeconds"]
@@ -187,7 +244,8 @@ def main():
                       + (f"{duration} seconds" if duration is not None
                          else "elapsed time unavailable"))
                 if report.get("firstParentWindowProgress"):
-                    for name, item in report["firstParentWindowProgress"].items():
+                    for name in NAMES:
+                        item = report["firstParentWindowProgress"][name]
                         print(f"  {name} slices closed in window: {item['completedDelta']:+d}")
         return 0
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as error:
