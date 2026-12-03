@@ -60,10 +60,23 @@ public:
 /// reader candidate. This is not part of DRW_Interface or an installed API.
 class DwgIsoReaderCandidateRequest {
 public:
-  static constexpr std::size_t FrameCount = 7u;
+  enum class FrameSlot : std::uint8_t {
+    Line,
+    BlockHeader,
+    BlockControl,
+    AppId,
+    AppIdControl,
+    Layer,
+    LayerControl,
+    Count
+  };
+  static constexpr std::size_t FrameCount =
+      static_cast<std::size_t>(FrameSlot::Count);
   using FrameHandles = std::array<std::uint32_t, FrameCount>;
 
   virtual ~DwgIsoReaderCandidateRequest() = default;
+  // Fill slots in FrameSlot order. Invalid, null or duplicate handles decline
+  // the optional capture without changing the ordinary read.
   [[nodiscard]] virtual bool dwgIsoReaderCandidateFrameHandles(
       FrameHandles &handles) const noexcept = 0;
 };
@@ -1345,16 +1358,7 @@ private:
   std::vector<VerifiedTableCandidatePending> m_verifiedTableCandidates;
   std::size_t m_verifiedTableCandidateBytes{0u};
   bool m_verifiedTableCandidateFailed{false};
-  enum class DwgIsoCandidateFrameKind : std::uint8_t {
-    Line,
-    BlockHeader,
-    BlockControl,
-    AppId,
-    AppIdControl,
-    Layer,
-    LayerControl,
-    Count
-  };
+  using DwgIsoCandidateFrameKind = DwgIsoReaderCandidateRequest::FrameSlot;
   struct DwgIsoCandidateFrame {
     std::uint32_t handle{DRW::NoHandle};
     std::uint32_t sourceOffset{0u};
