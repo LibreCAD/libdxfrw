@@ -5084,8 +5084,9 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
+        "status": "complete",
         "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-frame-body-binding-2026-12-03.json",
           "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
         ],
         "completionCommit": null,
