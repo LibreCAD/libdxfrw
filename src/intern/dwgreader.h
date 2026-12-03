@@ -28,6 +28,7 @@
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <list>
 #include <map>
@@ -1332,6 +1333,46 @@ private:
   std::vector<VerifiedTableCandidatePending> m_verifiedTableCandidates;
   std::size_t m_verifiedTableCandidateBytes{0u};
   bool m_verifiedTableCandidateFailed{false};
+  enum class DwgIsoCandidateFrameKind : std::uint8_t {
+    Line,
+    BlockHeader,
+    BlockControl,
+    AppId,
+    AppIdControl,
+    Layer,
+    LayerControl,
+    Count
+  };
+  struct DwgIsoCandidateFrame {
+    std::uint32_t handle{DRW::NoHandle};
+    std::uint32_t sourceOffset{0u};
+    std::uint64_t sourceOrdinal{0u};
+    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+    std::uint16_t encodedType{0u};
+    std::uint16_t resolvedType{0u};
+    std::uint32_t objectDataBitSize{0u};
+    std::uint32_t handleStreamBitSize{0u};
+    std::vector<std::uint8_t> body;
+  };
+  struct DwgIsoReaderCandidate {
+    std::array<std::uint32_t,
+               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        requestedHandles{};
+    std::array<DwgIsoCandidateFrame,
+               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        frames{};
+    std::size_t retainedBodyBytes{0u};
+    bool captureFailed{false};
+    bool complete{false};
+  };
+  static constexpr std::size_t MaxIsoCandidateFrameBytes = 64u * 1024u;
+  static constexpr std::size_t MaxIsoCandidateAggregateBytes = 256u * 1024u;
+  [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
+      const std::array<std::uint32_t,
+                       static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+          &handles) noexcept;
+  void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
+  std::unique_ptr<DwgIsoReaderCandidate> m_dwgIsoReaderCandidate;
   struct VerifiedTableCacheSourcePending {
     DwgVerifiedTableCacheSourceKind kind{DwgVerifiedTableCacheSourceKind::BlockRecord};
     DRW::Version version{DRW::UNKNOWNV};

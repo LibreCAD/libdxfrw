@@ -1177,6 +1177,151 @@ bool dwgReader::classificationsMatch(
          expected.route == observed.route;
 }
 
+bool dwgReader::requestDwgIsoReaderCandidateFrames(
+    const std::array<std::uint32_t,
+                     static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        &handles) noexcept {
+  if (version != DRW::AC1024 || m_dwgIsoReaderCandidate != nullptr)
+    return false;
+  for (std::size_t i = 0; i < handles.size(); ++i) {
+    if (handles[i] == 0u || handles[i] == DRW::NoHandle)
+      return false;
+    for (std::size_t j = 0; j < i; ++j) {
+      if (handles[i] == handles[j])
+        return false;
+    }
+  }
+  try {
+    auto candidate = std::make_unique<DwgIsoReaderCandidate>();
+    candidate->requestedHandles = handles;
+    m_dwgIsoReaderCandidate = std::move(candidate);
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+void dwgReader::captureDwgIsoReaderCandidateFrames(
+    dwgBuffer *dbuf) noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->complete || candidate->captureFailed)
+    return;
+  const auto discardCandidate = [candidate]() noexcept {
+    for (DwgIsoCandidateFrame &frame : candidate->frames)
+      frame = {};
+    candidate->retainedBodyBytes = 0u;
+    candidate->complete = false;
+    candidate->captureFailed = true;
+  };
+  if (version != DRW::AC1024 || dbuf == nullptr ||
+      m_dwgSourceFrameLedger.empty() ||
+      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::InProgress) {
+    discardCandidate();
+    return;
+  }
+
+  try {
+    std::array<DwgIsoCandidateFrame,
+               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        captured{};
+    std::size_t retainedBytes = 0u;
+    for (std::size_t i = 0; i < candidate->requestedHandles.size(); ++i) {
+      const std::uint32_t handle = candidate->requestedHandles[i];
+      const auto objectIt = ObjectMap.find(handle);
+      const auto sourceIt = m_dwgSourceFrameIndexes.find(handle);
+      if (objectIt == ObjectMap.end() ||
+          sourceIt == m_dwgSourceFrameIndexes.end() ||
+          sourceIt->second >= m_dwgSourceFrameLedger.size()) {
+        discardCandidate();
+        return;
+      }
+      const objHandle &object = objectIt->second;
+      const DRW_DwgFrameCoverageEntry &source =
+          m_dwgSourceFrameLedger[sourceIt->second];
+      if (object.handle != handle || source.m_handle != handle ||
+          object.loc != source.m_sourceOffset ||
+          object.sourceOrdinal != source.m_sourceMapOrdinal ||
+          object.sourceOffsetSpace != source.m_sourceOffsetSpace ||
+          source.m_sourceOffsetSpace !=
+              DRW_DwgFrameOffsetSpace::DecodedBuffer) {
+        discardCandidate();
+        return;
+      }
+
+      dwgBuffer sizeProbe = dbuf->forkIndependent();
+      if (!sizeProbe.setPosition(source.m_sourceOffset)) {
+        discardCandidate();
+        return;
+      }
+      const std::int32_t encodedBodyBytes = sizeProbe.getModularShort();
+      const std::uint64_t encodedHandleBits = sizeProbe.getUModularChar();
+      const std::uint64_t bodyStart = sizeProbe.getPosition();
+      if (!sizeProbe.isGood() || encodedBodyBytes < 0 ||
+          encodedHandleBits > std::numeric_limits<std::uint32_t>::max() ||
+          static_cast<std::uint64_t>(encodedBodyBytes) >
+              MaxIsoCandidateFrameBytes ||
+          bodyStart > dbuf->size() ||
+          static_cast<std::uint64_t>(encodedBodyBytes) >
+              dbuf->size() - bodyStart ||
+          dbuf->size() - bodyStart -
+                  static_cast<std::uint64_t>(encodedBodyBytes) <
+              sizeof(std::uint16_t)) {
+        discardCandidate();
+        return;
+      }
+      const std::size_t bodyBytes =
+          static_cast<std::size_t>(encodedBodyBytes);
+      if (retainedBytes > MaxIsoCandidateAggregateBytes ||
+          bodyBytes > MaxIsoCandidateAggregateBytes - retainedBytes) {
+        discardCandidate();
+        return;
+      }
+
+      DwgObjectFrame frame;
+      dwgBuffer frameProbe = dbuf->forkIndependent();
+      if (!frame.readAt(frameProbe, version, source.m_sourceOffset) ||
+          frame.body().size() != bodyBytes ||
+          frame.handleStreamBitSize() != encodedHandleBits ||
+          frame.objectDataBitSize() + frame.handleStreamBitSize() !=
+              bodyBytes * 8u) {
+        discardCandidate();
+        return;
+      }
+      dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
+      const std::uint16_t encodedType = body.getObjType(version);
+      if (!body.isGood()) {
+        discardCandidate();
+        return;
+      }
+      std::uint16_t resolvedType = encodedType;
+      const auto classIt = classesmap.find(encodedType);
+      if (classIt != classesmap.end() && classIt->second != nullptr &&
+          classIt->second->dwgType > 0 &&
+          classIt->second->dwgType <=
+              std::numeric_limits<std::uint16_t>::max()) {
+        resolvedType = static_cast<std::uint16_t>(classIt->second->dwgType);
+      }
+
+      DwgIsoCandidateFrame &receipt = captured[i];
+      receipt.handle = handle;
+      receipt.sourceOffset = source.m_sourceOffset;
+      receipt.sourceOrdinal = source.m_sourceMapOrdinal;
+      receipt.offsetSpace = source.m_sourceOffsetSpace;
+      receipt.encodedType = encodedType;
+      receipt.resolvedType = resolvedType;
+      receipt.objectDataBitSize = frame.objectDataBitSize();
+      receipt.handleStreamBitSize = frame.handleStreamBitSize();
+      receipt.body = std::move(frame.body());
+      retainedBytes += bodyBytes;
+    }
+    candidate->frames = std::move(captured);
+    candidate->retainedBodyBytes = retainedBytes;
+    candidate->complete = true;
+  } catch (...) {
+    discardCandidate();
+  }
+}
+
 void dwgReader::recordDwgFramePhaseSnapshot(
     const DwgFrameMapLease &lease,
     DwgFramePhaseSnapshot::Destination destination,
@@ -10434,6 +10579,7 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
   bool ret = true;
   if (dbuf == nullptr)
     return false;
+  captureDwgIsoReaderCandidateFrames(dbuf);
   DRW_DBG("\nobject map total size= ");
   DRW_DBG(ObjectMap.size());
   m_consumedCompoundChildHandles.clear();
