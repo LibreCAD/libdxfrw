@@ -9243,12 +9243,48 @@
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 GEODATA face count and every prior owner named in the security plan.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1024-geodata-point-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-geodata-point-count"
+        ],
+        "readinessReason": "The AC1024 GEODATA mesh-point count is now qualified with a complete over-limit frame, state reset and same-object retry; select the next distinct owner/version."
+      },
+      {
+        "id": "SEC.4.ac1024-geodata-point-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 GEODATA mesh-point count reader ceiling and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The GEODATA parser, AC1024 generated-object framing and ODA v5.4.1 \u00a720.4.78 are available locally.",
+        "acceptance": "Generate a valid AC1024 GEODATA object-version-2 control and a complete over-limit frame with 50,001 points, all source/destination 2RD pairs, the zero face-count field, bounded string stream, role-correct handles and full CIVIL tail. Independently verify the count and repeated records, prove refusal at the local 50,000-item guard before vector reservation/traversal, assert object-state reset and corrected same-instance retry under AddressSanitizer. Do not treat the reader ceiling as a DWG format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.md",
+          "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 GEODATA mesh-point count owner is complete; keep producer, dispatch, graph, page and other-version qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "ODA \u00a720.4.78 defines the BL point count and repeated source/destination 2RD pairs. The generated complete frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-geodata-point-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after AC1024 GEODATA mesh-point and face counts",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 GEODATA point and face counts and every prior owner named in the security plan.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "GEODATA is now covered; a new distinct owner and source-backed boundary must be selected before its next count/length corpus is ready."
+        "readinessReason": "Both AC1024 GEODATA mesh-array count guards are covered; select a new distinct owner and source-backed boundary before the next count/length corpus is ready."
       },
       {
         "id": "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
@@ -11826,6 +11862,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-geodata-face-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-geodata-face-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length queue spans distinct owners and versions. Retire the current AC1024 GEODATA mesh-point owner after qualifying all 50,001 source/destination 2RD pairs, the bounded body check and full CIVIL tail; retain the next unselected count/length owner as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-geodata-point-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-geodata-point-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-geodata-face-count"
+      ],
+      "oldActiveTotal": 35,
+      "newActiveTotal": 36,
+      "oldCompletedTotal": 30,
+      "newCompletedTotal": 31,
+      "evidence": [
+        "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.json"
       ]
     }
   ],

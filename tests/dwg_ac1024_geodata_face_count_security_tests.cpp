@@ -14,7 +14,7 @@ public:
     using DRW_GeoData::parseDwg;
 };
 
-class DwgGeoDataFaceCountTestAccess {
+class DwgGeoDataMeshCountTestAccess {
 public:
     static bool parse(TestableGeoData& geoData, dwgBuffer& input,
                       std::uint32_t handleBits) {
@@ -32,7 +32,7 @@ public:
 namespace {
 
 constexpr DRW::Version kVersion = DRW::AC1024;
-constexpr std::uint32_t kFaceCountLimit = 50000u;
+constexpr std::uint32_t kMeshItemLimit = 50000u;
 constexpr std::uint32_t kObjectHandle = 0xA100u;
 constexpr std::uint32_t kParentHandle = 0xA200u;
 constexpr std::uint32_t kHostBlockHandle = 0xA300u;
@@ -40,6 +40,9 @@ constexpr std::uint32_t kHostBlockHandle = 0xA300u;
 struct GeoDataObject {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0u};
+    std::uint32_t pointCount {0u};
+    std::uint64_t pointCountStartBit {0u};
+    std::uint64_t pointCountEndBit {0u};
     std::uint32_t faceCount {0u};
     std::uint64_t faceCountStartBit {0u};
     std::uint64_t faceCountEndBit {0u};
@@ -78,7 +81,8 @@ void appendStringStream(dwgBufferW& object, const dwgBufferW& strings) {
     object.alignToByte();
 }
 
-GeoDataObject makeGeoData(std::uint32_t faceCount) {
+GeoDataObject makeGeoData(std::uint32_t pointCount,
+                          std::uint32_t faceCount) {
     DRW_TextCodec codec;
     codec.setVersion(kVersion, false);
     dwgBufferW object(&codec), strings(&codec), handles(&codec);
@@ -109,14 +113,17 @@ GeoDataObject makeGeoData(std::uint32_t faceCount) {
     for (int field = 0; field < 5; ++field)
         strings.putVariableText(kVersion, std::string());
 
-    object.putBitLong(3); // three mesh points.
-    for (std::uint32_t index = 0u; index < 3u; ++index) {
+    GeoDataObject result;
+    result.pointCount = pointCount;
+    result.pointCountStartBit = object.bitCount();
+    object.putBitLong(static_cast<std::int32_t>(pointCount));
+    result.pointCountEndBit = object.bitCount();
+    for (std::uint32_t index = 0u; index < pointCount; ++index) {
         const double x = static_cast<double>(index);
         object.put2RawDouble(DRW_Coord{x, 0.0, 0.0});
         object.put2RawDouble(DRW_Coord{x, 1.0, 0.0});
     }
 
-    GeoDataObject result;
     result.faceCount = faceCount;
     result.faceCountStartBit = object.bitCount();
     object.putBitLong(static_cast<std::int32_t>(faceCount));
@@ -160,8 +167,35 @@ GeoDataObject makeGeoData(std::uint32_t faceCount) {
     return result;
 }
 
+bool verifyCivilTailAndAlignment(dwgBuffer& input,
+                                 std::uint64_t bodyEndBit) {
+    if (input.getBit() != 1u || input.getBit() != 0u)
+        return false;
+    for (int value = 0; value < 4; ++value) {
+        if (input.getRawDouble() != 0.0)
+            return false;
+    }
+    if (input.getBitLong() != 0 || input.getBitLong() != 0)
+        return false;
+    for (int pair = 0; pair < 2; ++pair) {
+        if (input.getRawDouble() != 0.0 || input.getRawDouble() != 0.0)
+            return false;
+    }
+    if (input.getBit() != 0u || input.getBitDouble() != 0.0
+        || input.getBitDouble() != 0.0 || input.getBitLong() != 1
+        || input.getBitDouble() != 1.0 || input.getBit() != 0u
+        || input.getBitDouble() != 0.0 || input.getBitDouble() != 0.0)
+        return false;
+    while (input.getPosition() * 8u + input.getBitPos() < bodyEndBit) {
+        if (input.getBit() != 0u)
+            return false;
+    }
+    return input.isGood()
+        && input.getPosition() * 8u + input.getBitPos() == bodyEndBit;
+}
+
 bool verifyCompleteFaceRun(const GeoDataObject& source) {
-    if (source.faceCount != kFaceCountLimit + 1u
+    if (source.faceCount != kMeshItemLimit + 1u
         || source.faceCountStartBit >= source.faceCountEndBit
         || source.faceCountEndBit >= source.bodyEndBit
         || source.handleBits % 8u != 0u
@@ -183,45 +217,52 @@ bool verifyCompleteFaceRun(const GeoDataObject& source) {
             || input.getBitLong() != 2 || !input.isGood())
             return false;
     }
-    if (input.getBit() != 1u || input.getBit() != 0u)
+    return verifyCivilTailAndAlignment(input, source.bodyEndBit);
+}
+
+bool verifyCompletePointRun(const GeoDataObject& source) {
+    if (source.pointCount != kMeshItemLimit + 1u
+        || source.pointCountStartBit >= source.pointCountEndBit
+        || source.pointCountEndBit >= source.bodyEndBit
+        || source.handleBits % 8u != 0u || source.bytes.empty())
         return false;
-    for (int value = 0; value < 4; ++value) {
-        if (input.getRawDouble() != 0.0)
+
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    dwgBuffer input(source.bytes.data(), source.bytes.size(), &codec);
+    if (!input.setPosition(source.pointCountStartBit / 8u))
+        return false;
+    input.setBitPos(static_cast<std::uint8_t>(source.pointCountStartBit % 8u));
+    if (input.getBitLong() != static_cast<std::int32_t>(source.pointCount)
+        || input.getPosition() * 8u + input.getBitPos()
+               != source.pointCountEndBit)
+        return false;
+    for (std::uint32_t index = 0u; index < source.pointCount; ++index) {
+        const DRW_Coord sourcePoint = input.get2RawDouble();
+        const DRW_Coord destinationPoint = input.get2RawDouble();
+        const double expectedX = static_cast<double>(index);
+        if (!input.isGood() || sourcePoint.x != expectedX
+            || sourcePoint.y != 0.0 || destinationPoint.x != expectedX
+            || destinationPoint.y != 1.0)
             return false;
     }
-    if (input.getBitLong() != 0 || input.getBitLong() != 0)
-        return false;
-    for (int pair = 0; pair < 2; ++pair) {
-        if (input.getRawDouble() != 0.0 || input.getRawDouble() != 0.0)
-            return false;
-    }
-    if (input.getBit() != 0u || input.getBitDouble() != 0.0
-        || input.getBitDouble() != 0.0 || input.getBitLong() != 1
-        || input.getBitDouble() != 1.0 || input.getBit() != 0u
-        || input.getBitDouble() != 0.0 || input.getBitDouble() != 0.0)
-        return false;
-    while (input.getPosition() * 8u + input.getBitPos()
-           < source.bodyEndBit) {
-        if (input.getBit() != 0u)
-            return false;
-    }
-    return input.isGood()
-        && input.getPosition() * 8u + input.getBitPos() == source.bodyEndBit;
+    return input.getBitLong() == 0 && input.isGood()
+        && verifyCivilTailAndAlignment(input, source.bodyEndBit);
 }
 
 bool parse(TestableGeoData& geoData, const GeoDataObject& source) {
     DRW_TextCodec codec;
     codec.setVersion(kVersion, false);
     dwgBuffer input(source.bytes.data(), source.bytes.size(), &codec);
-    return DwgGeoDataFaceCountTestAccess::parse(
+    return DwgGeoDataMeshCountTestAccess::parse(
         geoData, input, source.handleBits);
 }
 
 } // namespace
 
-int main() {
-    const GeoDataObject valid = makeGeoData(1u);
-    const GeoDataObject oversized = makeGeoData(kFaceCountLimit + 1u);
+int runFaceCount() {
+    const GeoDataObject valid = makeGeoData(3u, 1u);
+    const GeoDataObject oversized = makeGeoData(3u, kMeshItemLimit + 1u);
     if (valid.bytes.empty() || oversized.bytes.empty()
         || !verifyCompleteFaceRun(oversized)) {
         std::cerr << "generated AC1024 GEODATA face-count controls are invalid\n";
@@ -241,7 +282,7 @@ int main() {
     }
 
     if (parse(geoData, oversized)
-        || !DwgGeoDataFaceCountTestAccess::cleared(geoData)) {
+        || !DwgGeoDataMeshCountTestAccess::cleared(geoData)) {
         std::cerr << "GEODATA parser did not refuse over-limit face count and reset\n";
         return 3;
     }
@@ -258,4 +299,44 @@ int main() {
               << " objectBytes=" << oversized.bytes.size()
               << "\n";
     return 0;
+}
+
+int runPointCount() {
+    const GeoDataObject valid = makeGeoData(3u, 1u);
+    const GeoDataObject oversized = makeGeoData(kMeshItemLimit + 1u, 0u);
+    if (valid.bytes.empty() || oversized.bytes.empty()
+        || !verifyCompletePointRun(oversized)) {
+        std::cerr << "generated AC1024 GEODATA point-count controls are invalid\n";
+        return 1;
+    }
+
+    TestableGeoData geoData;
+    if (!parse(geoData, valid) || geoData.handle != kObjectHandle
+        || geoData.m_version != 2 || geoData.m_points.size() != 3u
+        || geoData.m_faces.size() != 1u) {
+        std::cerr << "valid AC1024 GEODATA mesh control did not parse\n";
+        return 2;
+    }
+
+    if (parse(geoData, oversized)
+        || !DwgGeoDataMeshCountTestAccess::cleared(geoData)) {
+        std::cerr << "GEODATA parser did not refuse over-limit point count and reset\n";
+        return 3;
+    }
+    if (!parse(geoData, valid) || geoData.handle != kObjectHandle
+        || geoData.m_points.size() != 3u || geoData.m_faces.size() != 1u) {
+        std::cerr << "GEODATA corrected same-object point-count retry failed\n";
+        return 4;
+    }
+
+    std::cout << "AC1024 GEODATA complete point-count guard and retry: PASS "
+              << "points=" << oversized.pointCount
+              << " bodyBytes=" << (oversized.bodyEndBit + 7u) / 8u
+              << " objectBytes=" << oversized.bytes.size() << "\n";
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    return argc > 1 && std::string(argv[1]) == "--point-count"
+        ? runPointCount() : runFaceCount();
 }
