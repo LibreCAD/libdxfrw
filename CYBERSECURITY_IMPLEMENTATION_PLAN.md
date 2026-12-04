@@ -23,6 +23,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 | `SEC.4.ac1012-ac1014-table-truncation-corpus` | Generated AC1012/AC1014 TABLE bodies reject two handle-tail truncations, reset state, and accept corrected same-parser retry under AddressSanitizer. [Receipt](docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md) |
 | `SEC.4.ac1021-vertex-truncation-corpus` | Generated AC1021 2D VERTEX body rejects final-byte truncation, resets state, and accepts corrected same-parser retry under AddressSanitizer. [Receipt](docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md) |
 | `SEC.4.dwg-decompressor-size-bounds-corpus` | R2004/R2007 decompressor APIs reject oversized input/output windows before writes, preserve sentinels, and accept valid retry under AddressSanitizer. [Receipt](docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.md) |
+| `SEC.4.ascii-binary-dxf-whole-source-truncation-corpus` | Generated ASCII/Binary DXF whole-source buffers reject a final-four-byte truncation without granting authority, then accept corrected input on the same `dxfRW` and sink under AddressSanitizer. [Receipt](docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.md) |
 
 ## Remaining execution queue
 
@@ -30,7 +31,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 |---|---|---|
 | `SEC.4.dwg-versioned-count-length-corpus` | Conditional | Bind an AC1021 or R2004+ count/length owner and source profile; add a locally generated valid control plus an exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry wherever supported. |
 | `SEC.4.dwg-page-profile-corpus` | Conditional | Bind the next source/profile to authoritative ODA page geometry, then build valid AC1021 or R2004+ page controls and exact page arithmetic/compression mutations that reach the reader guard, refuse within bounds, and allow corrected page/file retry. Direct decompressor API size-window checks are complete separately. |
-| `SEC.4.residual-dxf-dwg-truncation-corpus` | Conditional | Select the next concrete ASCII/Binary DXF or other DWG owner and profile; cover before/within-field truncation, intended diagnostic, caller/callback/output preservation and corrected same-instance retry where supported. Exclude the completed AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, and AC1021 VERTEX body cases. |
+| `SEC.4.other-dxf-dwg-truncation-corpus` | Conditional | Select the next concrete DXF record or DWG entity/object/file-frame owner and profile; cover its guarded-field truncation, intended diagnostic, state preservation and corrected same-instance retry where supported. Exclude the completed ASCII/Binary DXF whole-source readBuffer case and the AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, and AC1021 VERTEX body cases. |
 | `SEC.4.reference-cycle-corpus` | Conditional | Select a concrete nested-reference and object-graph owner; construct valid and cyclic/misnested local controls, prove bounded traversal and refusal/diagnostic, preserve state and test corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
@@ -45,7 +46,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **9/14 (64.3%)** complete after splitting page/decompression work and completing the R2004/R2007 decompressor API size-window boundary. From 8/13 (61.5%), this closure earns +7.142857 percentage points at the new denominator; the added page-profile residual contributes -4.395604 pp, for a net +2.747253 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. Source-bound page geometry and full-file decompression remain conditional. [Slice evidence](docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.md).
+The workstream is **10/15 (66.7%)** complete after adding the generated ASCII/Binary DXF whole-source truncation and corrected-retry outcome. From 9/14 (64.3%), this closure earns +6.666667 percentage points at the new denominator; the added other-DXF/DWG residual contributes -4.285714 pp, for a net +2.380952 pp. Five SEC.4 children and SEC.5 remain conditional, with no open slice ready. These measures describe the security queue only; they do not add to codec, consumer or project completion. The selected test covers whole-source authority only; callback rollback, output preservation and other DXF/DWG profiles remain open. [Slice receipt](docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.md).
 
 ## Post-commit progress — `970866e38f95`
 

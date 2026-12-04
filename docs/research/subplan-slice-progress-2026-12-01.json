@@ -8445,14 +8445,17 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
+          "SEC.4.other-dxf-dwg-truncation-corpus"
+        ],
         "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
         "readiness": "conditional",
         "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
         "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and intended diagnostics, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Exclude the completed AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, and AC1021 VERTEX body cases.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
-        "readinessReason": "Three generated body-level DWG truncation outcomes are complete. The next concrete DXF or other DWG owner and source mutation have not yet been selected; choose a profile before making this residual ready."
+        "readinessReason": "Retired after isolating the generated ASCII/Binary DXF whole-source readBuffer truncation and retry; other DXF record and DWG truncation owners remain conditional."
       },
       {
         "id": "SEC.4.reference-cycle-corpus",
@@ -8483,6 +8486,41 @@
         "evidence": [],
         "completionCommit": null,
         "readinessReason": "No project-level security test workflow or sanitizer preset was found in the inspected CMake/test configuration; define supported CI runners after the parser campaign and fuzz runtime are established."
+      },
+      {
+        "id": "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify generated ASCII and Binary DXF whole-source truncation and corrected retry through readBuffer",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The test-local ASCII source generator, repository Binary DXF encoder and public dxfRW::readBuffer facade are available.",
+        "acceptance": "For both generated encodings, require the complete buffer to parse and grant whole-source authority; remove the final four bytes and require refusal without authority; then retry the corrected buffer on the same dxfRW instance and Bare sink and require success. Keep claims limited to whole-source authority and retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.md",
+          "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One generated whole-source readBuffer profile for ASCII and Binary encodings. Other DXF record and DWG owners remain in a separate residual.",
+        "supersededBy": [],
+        "readinessReason": "The generated controls, public reader, exact truncation, withheld authority, same-facade retry, focused ASan CTest and limits are recorded in the paired receipt."
+      },
+      {
+        "id": "SEC.4.other-dxf-dwg-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify other DXF record and DWG truncation boundaries with corrected retry",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next concrete DXF record parser or DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, state contract and acceptance diagnostic.",
+        "acceptance": "For each selected remaining owner, create locally generated valid and truncated controls at the guarded field; prove bounded refusal, the intended diagnostic and caller/callback/output preservation where supported, then retry the corrected input on the same facade where reuse is supported. Exclude the completed ASCII/Binary whole-source readBuffer outcome and the AC1021 SOLID/TRACE, AC1012/AC1014 TABLE and AC1021 VERTEX body outcomes.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Keep profile-specific owners separate as evidence and readiness allow; do not claim whole-file or cross-version coverage from a focused child.",
+        "supersededBy": [],
+        "readinessReason": "The next DXF record or DWG owner and exact malformed field are not selected; choose and source-bind one profile before making the residual ready."
       }
     ]
   },
@@ -10607,6 +10645,26 @@
       "evidence": [
         "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.md",
         "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The residual truncation item still spans independently owned DXF record and DWG profiles. Retire it after closing the generated ASCII/Binary DXF whole-source readBuffer truncation and corrected same-facade retry; keep all other DXF record and DWG owners conditional. Scope expansion adds one active child and only the evidence-backed whole-source child earns completion credit.",
+      "addedIds": [
+        "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
+        "SEC.4.other-dxf-dwg-truncation-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-corpus"
+      ],
+      "oldActiveTotal": 14,
+      "newActiveTotal": 15,
+      "oldCompletedTotal": 9,
+      "newCompletedTotal": 10,
+      "evidence": [
+        "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.md",
+        "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.json"
       ]
     }
   ],

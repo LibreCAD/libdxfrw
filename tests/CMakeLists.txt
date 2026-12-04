@@ -1997,7 +1997,9 @@ target_include_directories(libdxfrw_whole_source_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/dwg2dxf ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_whole_source_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_whole_source_capture COMMAND libdxfrw_whole_source_tests)
-set_tests_properties(libdxfrw_whole_source_capture PROPERTIES LABELS "dxf;fast")
+set_tests_properties(libdxfrw_whole_source_capture PROPERTIES
+    LABELS "security;dxf;fast;generated;ascii;binary;truncation;retry;transaction"
+    TIMEOUT 30)
 add_executable(libdxfrw_dwg2dxf_adapter_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf_adapter_tests.cpp
     ${_libdxfrw_test_adapter_source}
