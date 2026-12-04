@@ -9162,12 +9162,51 @@
         "readiness": "conditional",
         "dependsOn": "Select an unqualified DWG object/entity/section/page owner and version, then bind its exact source/spec boundary and direct-parser acceptance path.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1024-spline-fit-point-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-spline-fit-point-count"
+        ],
+        "readinessReason": "Retired after source-binding and qualifying the AC1024 SPLINE scenario-2 fit-point count; the next unqualified owner remains conditional."
+      },
+      {
+        "id": "SEC.4.ac1024-spline-fit-point-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify AC1024 SPLINE fit-point count reader ceiling and corrected same-body retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 SPLINE body parser, generated test target and ODA v5.4.1 \u00a720.4.40 are locally available.",
+        "acceptance": "Generate a complete AC1024 degree-one scenario-2 body with the exact first over-limit BL fit-point count and all 3BD points. Independently verify the full body, then assert parser refusal at the count, bounded cursor and seeded fit-list preservation, followed by corrected same-instance retry. Record authoritative wire layout and sanitizer evidence. The 1,000,000 count ceiling is a local resource guard, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [],
+        "readinessReason": "The exact AC1024 scenario, ODA body layout, repeated points, over-limit guard and retry acceptance were bound and passed under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-spline-fit-point-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after the AC1024 SPLINE fit-point count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The SPLINE knot-count profile is now complete. The next distinct count/length owner and version-specific wire boundary still need selection; completed owners are excluded from the queue."
+        "readinessReason": "Both AC1024 SPLINE knot and fit-point guards have been qualified. Select and source-bind the next distinct versioned owner before authoring its control."
       }
     ]
   },
@@ -11652,6 +11691,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-spline-knot-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-spline-knot-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after qualifying the generated AC1024 SPLINE scenario-2 fit-point count with all 1,000,001 3BD records, bounded refusal, seeded list/cursor preservation and corrected same-instance retry; keep the next unselected owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-spline-fit-point-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-spline-fit-point-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-spline-knot-count"
+      ],
+      "oldActiveTotal": 32,
+      "newActiveTotal": 33,
+      "oldCompletedTotal": 27,
+      "newCompletedTotal": 28,
+      "evidence": [
+        "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.json"
       ]
     }
   ],

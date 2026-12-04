@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 
 #include "drw_entities.h"
@@ -32,6 +33,14 @@ struct SplineBody {
     std::uint64_t knotCountEndBit{0u};
     std::uint32_t knotCount{0u};
     std::uint32_t controlCount{0u};
+};
+
+struct SplineFitBody {
+    std::vector<std::uint8_t> bytes;
+    std::uint64_t bitCount{0u};
+    std::uint64_t fitCountStartBit{0u};
+    std::uint64_t fitCountEndBit{0u};
+    std::uint32_t fitCount{0u};
 };
 
 SplineBody makeSplineBody(bool overLimit) {
@@ -75,6 +84,32 @@ SplineBody makeSplineBody(bool overLimit) {
     return result;
 }
 
+SplineFitBody makeSplineFitBody(bool overLimit) {
+    const std::uint32_t fitCount = overLimit ? kOversizedKnotCount : 2u;
+    dwgBufferW body;
+    body.putBitLong(2); // Fit-point-only scenario.
+    body.putBitLong(1); // Degree.
+    body.putBitDouble(0.000001); // Fit tolerance.
+    body.put3BitDouble(DRW_Coord(0.0, 0.0, 0.0)); // Start tangent.
+    body.put3BitDouble(DRW_Coord(0.0, 0.0, 0.0)); // End tangent.
+    const std::uint64_t fitCountStartBit = body.bitCount();
+    body.putBitLong(static_cast<std::int32_t>(fitCount));
+    const std::uint64_t fitCountEndBit = body.bitCount();
+    for (std::uint32_t i = 0u; i < fitCount; ++i) {
+        const double x = overLimit ? static_cast<double>(i)
+                                   : static_cast<double>(i * 2u);
+        body.put3BitDouble(DRW_Coord(x, 0.0, 0.0));
+    }
+
+    SplineFitBody result;
+    result.bytes = body.data();
+    result.bitCount = body.bitCount();
+    result.fitCountStartBit = fitCountStartBit;
+    result.fitCountEndBit = fitCountEndBit;
+    result.fitCount = fitCount;
+    return result;
+}
+
 bool verifyCompleteOversizedBody(const SplineBody& source) {
     if (source.knotCount != kOversizedKnotCount
         || source.controlCount != kOversizedControlCount
@@ -105,6 +140,38 @@ bool verifyCompleteOversizedBody(const SplineBody& source) {
         const DRW_Coord point = input.get3BitDouble();
         if (!input.isGood() || point.x != 0.0 || point.y != 0.0
             || point.z != 0.0)
+            return false;
+    }
+    return input.isGood()
+        && input.getPosition() * 8u + input.getBitPos() == source.bitCount;
+}
+
+bool verifyCompleteOversizedFitBody(const SplineFitBody& source) {
+    if (source.fitCount != kOversizedKnotCount
+        || source.fitCountStartBit >= source.fitCountEndBit
+        || source.fitCountEndBit >= source.bitCount)
+        return false;
+
+    dwgBuffer input(source.bytes.data(), source.bytes.size());
+    if (input.getBitLong() != 2 || input.getBitLong() != 1
+        || input.getBitDouble() != 0.000001)
+        return false;
+    const DRW_Coord startTangent = input.get3BitDouble();
+    const DRW_Coord endTangent = input.get3BitDouble();
+    if (!input.isGood() || startTangent.x != 0.0 || startTangent.y != 0.0
+        || startTangent.z != 0.0 || endTangent.x != 0.0
+        || endTangent.y != 0.0 || endTangent.z != 0.0
+        || input.getPosition() * 8u + input.getBitPos()
+               != source.fitCountStartBit
+        || input.getBitLong() != static_cast<std::int32_t>(source.fitCount)
+        || input.getPosition() * 8u + input.getBitPos()
+               != source.fitCountEndBit)
+        return false;
+
+    for (std::uint32_t i = 0u; i < source.fitCount; ++i) {
+        const DRW_Coord point = input.get3BitDouble();
+        if (!input.isGood() || point.x != static_cast<double>(i)
+            || point.y != 0.0 || point.z != 0.0)
             return false;
     }
     return input.isGood()
@@ -147,9 +214,54 @@ bool runSecurityControl(const SplineBody& overLimit) {
         && retryInput.isGood() && seedMatches(spline);
 }
 
+bool fitSeedMatches(const TestableSplineBody& spline) {
+    return spline.m_scenario == 2 && spline.degree == 1
+        && spline.nfit == 2 && spline.nknots == 0 && spline.ncontrol == 0
+        && spline.fitlist.size() == 2u
+        && spline.fitlist[0] != nullptr && spline.fitlist[0]->x == 0.0
+        && spline.fitlist[1] != nullptr && spline.fitlist[1]->x == 2.0;
+}
+
+bool runFitCountSecurityControl(const SplineFitBody& overLimit) {
+    const SplineFitBody valid = makeSplineFitBody(false);
+    if (valid.bytes.empty() || overLimit.bytes.empty()
+        || !verifyCompleteOversizedFitBody(overLimit))
+        return false;
+
+    TestableSplineBody spline;
+    dwgBuffer validInput(valid.bytes.data(), valid.bytes.size());
+    if (!spline.parseBody(validInput, valid.bitCount)
+        || !validInput.isGood() || !fitSeedMatches(spline))
+        return false;
+
+    dwgBuffer malformedInput(overLimit.bytes.data(), overLimit.bytes.size());
+    if (spline.parseBody(malformedInput, overLimit.bitCount)
+        || !malformedInput.isGood()
+        || malformedInput.getPosition() * 8u + malformedInput.getBitPos()
+               != overLimit.fitCountStartBit
+        || !fitSeedMatches(spline))
+        return false;
+
+    dwgBuffer retryInput(valid.bytes.data(), valid.bytes.size());
+    return spline.parseBody(retryInput, valid.bitCount)
+        && retryInput.isGood() && fitSeedMatches(spline);
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--fit-count") {
+        const SplineFitBody overLimit = makeSplineFitBody(true);
+        const bool passed = runFitCountSecurityControl(overLimit);
+        std::cout << "AC1024 SPLINE fit-count boundary and retry: "
+                  << (passed ? "PASS" : "FAIL")
+                  << " fitCount=" << overLimit.fitCount
+                  << " bodyBytes=" << overLimit.bytes.size()
+                  << " bodyBits=" << overLimit.bitCount << '\n';
+        return passed ? 0 : 1;
+    }
+    if (argc != 1)
+        return 2;
     const SplineBody overLimit = makeSplineBody(true);
     const bool passed = runSecurityControl(overLimit);
     std::cout << "AC1024 SPLINE knot-count boundary and retry: "
