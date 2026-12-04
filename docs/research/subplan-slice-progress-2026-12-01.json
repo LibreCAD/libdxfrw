@@ -8857,12 +8857,50 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed SPATIAL_FILTER point-count case.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1024-dictionary-item-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-dictionary"
+        ],
+        "readinessReason": "Retired after the bounded AC1024 DICTIONARY item-count case; the next independent DWG owner and version-specific source boundary remain to be selected."
+      },
+      {
+        "id": "SEC.4.ac1024-dictionary-item-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 DICTIONARY item-count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_Dictionary::parseDwgImpl owner, 100,000-entry reader ceiling, ODA §20.4.44 Numitems/TV-name/soft-owner-handle layout, and generated bit/text/handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid one-entry AC1024 DICTIONARY and an exact first over-limit Numitems value of 100,001 with every distinct TV name, the complete extended string-stream footer, common parent handle and all soft-owner item handles present. Independently decode all names and handles and prove the exact count boundary and stream lengths. Require refusal at kMaxEntries before remaining-body reads, name decoding or vector reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Dictionary under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-dictionary-item-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-dictionary-item-count-corpus-2026-12-04.json",
+          "tests/dwg_dictionary_item_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 DICTIONARY item-count field through the direct parser only; dispatch, all other versions/count-bearing objects, native producers, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe verifies the exact 100,001 count, all distinct TV names, extended string footer, common parent handle and all soft-owner item handles. Focused ASan CTests refuse before name decoding or reservation, clear prior state and pass corrected same-object retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-dictionary",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed DICTIONARY item-count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the SPATIAL_FILTER count result does not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the DICTIONARY count result does not establish another profile."
       }
     ]
   },
@@ -11187,6 +11225,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after closing the generated AC1024 DICTIONARY item-count reader guard with all TV names and soft-owner handles present, bounded refusal and same-object retry; keep the next count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-dictionary-item-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-dictionary"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-spatial-filter"
+      ],
+      "oldActiveTotal": 24,
+      "newActiveTotal": 25,
+      "oldCompletedTotal": 19,
+      "newCompletedTotal": 20,
+      "evidence": [
+        "docs/research/parser-security-ac1024-dictionary-item-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-dictionary-item-count-corpus-2026-12-04.json"
       ]
     }
   ],
