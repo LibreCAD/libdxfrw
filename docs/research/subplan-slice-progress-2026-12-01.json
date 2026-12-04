@@ -8227,12 +8227,50 @@
         "readiness": "conditional",
         "dependsOn": "Select one exact AC1021 or R2004+ count/length guard and a bounded, source-bound locally generated valid control from its owning reader.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "SEC.4.dwg-object-map-budget-corpus",
+          "SEC.4.dwg-versioned-count-length-corpus"
+        ],
+        "readinessReason": "Split the DWG count/length outcome into the shared generated object-map budget control and the version-specific AC1021/R2004+ residual; the original versioned parent acceptance remains mandatory."
+      },
+      {
+        "id": "SEC.4.dwg-object-map-budget-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the generated one-entry DWG handle-map aggregate object-budget guard and transactional publication boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The shared dwgReader::readDwgHandles owner, object-count ceiling and existing locally generated one-entry handle-map vector are available in the current repository tests.",
+        "acceptance": "Run a focused AddressSanitizer CTest with the generated handle map and aggregate object budget zero. Prove the exact object-budget diagnostic flag, no published ObjectMap entry and zero consumed object count; then prove a separate one-object positive control publishes exactly one entry. Do not claim same-reader retry or producer-format qualification for this internal reader adapter.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md",
+          "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.json",
+          "tests/hardening_tests.cpp",
+          "CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "The shared guard and generated one-entry vector are source-bound; focused AddressSanitizer CTest passed, including the no-partial-publication assertion."
+      },
+      {
+        "id": "SEC.4.dwg-versioned-count-length-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify selected AC1021 and R2004+ DWG section, page-count, and object-map count/length limits",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one version-specific AC1021 or R2004+ section/page/object-map count or length guard, its exact source field, and a bounded valid control.",
+        "acceptance": "Mutate only the selected count/length field; prove the intended versioned guard and diagnostic are reached before unbounded allocation or traversal. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Consult ODA v5.4.1 for any changed DWG page or record wire layout; do not infer a format maximum from a resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "DWG has separate AC1021 and R2004+ owners. Bind one exact section/page/object-map guard and its valid control before adding a malformed corpus vector."
+        "readinessReason": "The shared aggregate handle-map budget is now covered. AC1021 and R2004+ retain separate page and section owners; bind one exact version-specific count/length mutation before expanding the corpus."
       },
       {
         "id": "SEC.4.dwg-page-decompression-corpus",
@@ -10317,6 +10355,26 @@
       "evidence": [
         "docs/research/parser-security-dxf-budget-corpus-2026-12-04.md",
         "docs/research/parser-security-dxf-budget-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The previous DWG count/length child mixed a shared aggregate handle-map budget with version-specific AC1021 and R2004+ count/length guards. Split those independently owned outcomes; complete only the shared generated object-map budget control. Scope change awards no credit beyond that child closure.",
+      "addedIds": [
+        "SEC.4.dwg-object-map-budget-corpus",
+        "SEC.4.dwg-versioned-count-length-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-count-length-corpus"
+      ],
+      "oldActiveTotal": 9,
+      "newActiveTotal": 10,
+      "oldCompletedTotal": 4,
+      "newCompletedTotal": 5,
+      "evidence": [
+        "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md",
+        "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.json"
       ]
     }
   ],

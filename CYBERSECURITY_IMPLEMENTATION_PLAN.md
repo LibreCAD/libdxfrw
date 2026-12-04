@@ -18,12 +18,13 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 | `SEC.2.long-campaign-asan-ubsan` | The opt-in deterministic hardening suite passed under ASan/UBSan, including 65,536 ASCII DXF inputs, 16,384 DWG buffers and 8,192 malformed in-memory vectors. [Receipt](docs/research/parser-security-long-campaign-asan-ubsan-2026-12-04.md) |
 | `SEC.3.coverage-guided-drivers` | Three bounded libFuzzer targets exercise public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers under ASan/UBSan. All three smoke runs completed without sanitizer findings or crash artifacts. [Receipt](docs/research/parser-security-libfuzzer-2026-12-04.md) |
 | `SEC.4.dxf-budget-corpus` | Focused CTest selection for generated DXF record-count, token-length and input-byte boundary vectors, including resource diagnostics and same-facade retry. Passed under AddressSanitizer. [Receipt](docs/research/parser-security-dxf-budget-corpus-2026-12-04.md) |
+| `SEC.4.dwg-object-map-budget-corpus` | Generated one-entry DWG handle-map vector reaches the aggregate object-budget guard; zero-budget refusal leaves the published map empty, and the one-object control passes under AddressSanitizer. [Receipt](docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md) |
 
 ## Remaining execution queue
 
 | Slice | State | Next action and acceptance |
 |---|---|---|
-| `SEC.4.dwg-count-length-corpus` | Conditional | Select versioned DWG section, page-count and object-map count/length guards from `dwgsafety.h` and the reader owner; add a locally generated valid control plus exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry. |
+| `SEC.4.dwg-versioned-count-length-corpus` | Conditional | Bind an AC1021 or R2004+ count/length owner and source profile; add a locally generated valid control plus an exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry wherever supported. |
 | `SEC.4.dwg-page-decompression-corpus` | Conditional | Build source-bound AC1021 and R2004+ page geometry/compression mutations from the authoritative ODA layout; prove the exact arithmetic/decompression guard is reached, work stays bounded and corrected controls still parse. |
 | `SEC.4.truncation-retry-corpus` | Conditional | Select concrete ASCII/Binary DXF and DWG record boundaries, truncate each at the owner’s guarded read, and verify diagnostic, callback/output state and corrected same-instance retry where supported. |
 | `SEC.4.reference-cycle-corpus` | Conditional | Select a concrete nested-reference and object-graph owner; construct valid and cyclic/misnested local controls, prove bounded traversal and refusal/diagnostic, preserve state and test corrected retry where supported. |
@@ -40,7 +41,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **4/9 (44.4%)** complete after splitting the broad SEC.4 outcome into five independently accepted parser-owner children and completing the DXF budget corpus. The ratio changed from 3/5 (60.0%) because the denominator grew by four; the SEC.4 child closure earns +11.111111 percentage points at the new denominator. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining children name the required owner and next evidence, and none is marked ready until its concrete source mutation is selected. [Exact post-commit checkpoint](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#post-commit-progress--998513a65deb).
+The workstream is **5/10 (50.0%)** complete after splitting the DWG count/length child into a shared object-map budget control and a versioned residual, then completing the source-bound object-budget control. From 4/9 (44.4%), this closure earns +10.000000 percentage points at the new denominator; the added child contributes -4.444444 pp, for a net +5.555556 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining children name the required owner and next evidence, and none is marked ready until its concrete source mutation is selected. [Exact post-commit checkpoint](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#post-commit-progress--d3841ade83f8).
 
 ## Post-commit progress — `970866e38f95`
 

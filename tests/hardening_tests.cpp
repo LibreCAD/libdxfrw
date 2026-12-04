@@ -19860,6 +19860,10 @@ public:
         m_readObjectBudget = budget;
     }
 
+    std::size_t readObjectCount() const noexcept {
+        return m_readObjectCount;
+    }
+
     bool readHandleMap(std::uint64_t size) {
         return readDwgHandles(
             fileBuf.get(), 0, size,
@@ -19973,8 +19977,10 @@ void testDwgAggregateObjectBudget(TestContext& t) {
         std::make_unique<dwgBuffer>(bytes.data(), bytes.size()),
         &owner);
     t.expect(!limited.readHandleMap(bytes.size())
-                 && limited.readObjectBudgetExceeded(),
-             "DWG aggregate object budget rejects an exhausted handle map");
+                 && limited.readObjectBudgetExceeded()
+                 && limited.ObjectMap.empty()
+                 && limited.readObjectCount() == 0u,
+             "DWG aggregate budget refuses before publishing a partial handle map");
 
     dwgRW retryOwner(nullptr);
     retryOwner.setDwgReadObjectBudget(1u);
@@ -26356,6 +26362,14 @@ void testEmbeddedAttributeDefinitionTextRouting(TestContext& t) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--dwg-security-object-budget-corpus") {
+        TestContext focused;
+        testDwgAggregateObjectBudget(focused);
+        std::cout << "DWG object-map budget hostile-input corpus: "
+                  << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2
         && std::string(argv[1]) == "--dxf-security-budget-corpus") {
         TestContext focused;

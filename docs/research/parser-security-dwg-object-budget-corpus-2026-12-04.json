@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.dwg-object-map-budget-corpus",
+  "status": "passed",
+  "sourceBaseline": "d3841ade83f85a803f9c317f0239fa580a6f4b93",
+  "sourceBlobsAtBaseline": {
+    "src/intern/dwgsafety.h": "052db0825f015bb3539cf544e90c8a5ad146a893",
+    "src/intern/dwgreader.h": "c6612cae7e684f0a4a9236d8c5d5b16bedfef983",
+    "src/intern/dwgreader.cpp": "136abf6737ad445faed4d9ba86888c7051340b6b"
+  },
+  "testedWorktreeSha256": {
+    "src/intern/dwgsafety.h": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+    "src/intern/dwgreader.h": "1455dc4ba322c5b7edb1f3986a81ef0e13c2e0d9834524673b553446c2e90c62",
+    "src/intern/dwgreader.cpp": "0c5f2c5f44c8b22bcece6ad31c2ec8f548e1e64f8816450e3f8e6dc586349e2f"
+  },
+  "changedSha256": {
+    "CMakeLists.txt": "7a8cfe9af2663f94a2d7122d8636e88ab1293bd2e03c432a6b9069ede813a679",
+    "tests/hardening_tests.cpp": "510d4542d19ab23cb22bd14c842c0ee8adc3e6753619aca574e36fcec803330f"
+  },
+  "guard": {
+    "owner": "dwgReader::readDwgHandles",
+    "budgetCheck": "src/intern/dwgreader.cpp:8785-8797",
+    "publication": "src/intern/dwgreader.cpp:8895-8901",
+    "counter": "src/intern/dwgreader.h:1867-1873",
+    "ceiling": "src/intern/dwgsafety.h:154-158"
+  },
+  "vector": {
+    "generator": "tests/hardening_tests.cpp:19955-19969",
+    "testFunction": "testDwgAggregateObjectBudget",
+    "testLines": "tests/hardening_tests.cpp:19972-19994",
+    "wireBytes": 10,
+    "objectEntries": 1,
+    "provenance": "Generated at runtime by the repository test; CRCs are computed over the same in-memory vector passed to the reader.",
+    "malformedControl": "Set the aggregate DWG object budget to zero; the one-entry generated map must refuse at the guard, leave ObjectMap empty and leave the consumed-object count at zero.",
+    "positiveControl": "A separate reader with budget one accepts the same vector and publishes exactly one object-map entry.",
+    "retry": "Not claimed for this internal reader path."
+  },
+  "test": {
+    "name": "libdxfrw_security_dwg_object_budget_corpus",
+    "selector": "--dwg-security-object-budget-corpus",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_dwg_object_budget_corpus$' --output-on-failure --timeout 10",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.59,
+    "timeoutSeconds": 10,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_hardening_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0
+  },
+  "limitations": [
+    "This is a shared aggregate object-map budget control through the existing dwgReader15 test adapter; it is not a producer or independent decoder witness.",
+    "Same-reader retry and destination-file preservation are not claimed for this internal reader path.",
+    "Version-specific DWG count/length, page/decompression, truncation/retry, reference-cycle and SEC.5 release outcomes remain open."
+  ]
+}
