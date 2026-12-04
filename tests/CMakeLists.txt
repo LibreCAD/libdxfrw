@@ -647,6 +647,18 @@ set_tests_properties(libdxfrw_security_ac1024_block_record_reactor_count PROPERT
     LABELS "security;dwg;generated;count;limit;retry"
     TIMEOUT 60)
 
+add_executable(libdxfrw_dwg_group_handle_count_security_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_group_handle_count_security_tests.cpp)
+target_compile_features(libdxfrw_dwg_group_handle_count_security_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_group_handle_count_security_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_group_handle_count_security_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_group_handle_count_security_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1024_group_handle_count
+    COMMAND libdxfrw_dwg_group_handle_count_security_tests)
+set_tests_properties(libdxfrw_security_ac1024_group_handle_count PROPERTIES
+    LABELS "security;dwg;generated;count;limit;retry"
+    TIMEOUT 30)
+
 # Optional independently produced large LTYPE_CONTROL callback graph. ODA
 # and LibreDWG are external and generated drawings stay in the build tree.
 option(LIBDXFRW_ENABLE_ODA_LARGE_LTYPE_CONTROL

@@ -8743,12 +8743,50 @@
         "readiness": "conditional",
         "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
         "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the completed AC1024 LTYPE_CONTROL MaxOwnedObjectCount case, BLOCK_RECORD owned-object count, INSERT-chain count, preview-size, and common reactor-count cases. Keep source-bound page arithmetic and full-file publication in their separate gates.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split by exact owning source, version and guard; one common reactor-count profile does not qualify other DWG count/length owners.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1024-group-handle-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-group-handles"
+        ],
         "readinessReason": "The next count/length owner and version-specific source boundary remain unselected; bind one exact owner before making the residual ready."
+      },
+      {
+        "id": "SEC.4.ac1024-group-handle-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 GROUP member-handle count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_Group::parseDwg owner, 100,000 member-handle reader ceiling, ODA §20.4.72 GROUP count/handle roles and generated handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid zero-member AC1024 GROUP and an over-limit Numhandles count of exactly 100,001 with the complete corresponding hard-pointer member-handle run. Independently decode the GROUP prefix, exact count and handle roles; prove the field boundary and complete stream. Require refusal at kMaxEntityHandles before GROUP member-handle seeking/walking/reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Group under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-group-handle-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-group-handle-count-corpus-2026-12-04.json",
+          "tests/dwg_group_handle_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 GROUP member-count field through the direct parser only; all other versions/count-bearing objects, native producers, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe verifies the exact 100,001 count, the complete parent/XDictionary/member handle roles and all declared member handles. Focused ASan CTests refuse at the count ceiling, clear prior state and pass corrected same-object retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-group-handles",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed GROUP member-count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [],
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the GROUP count result does not establish another profile."
       }
     ]
   },
@@ -11013,6 +11051,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after closing the generated AC1024 GROUP member-count reader guard with the complete hard-pointer handle run, bounded refusal and same-object retry; keep the next count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-group-handle-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-group-handles"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-block-record-reactors"
+      ],
+      "oldActiveTotal": 21,
+      "newActiveTotal": 22,
+      "oldCompletedTotal": 16,
+      "newCompletedTotal": 17,
+      "evidence": [
+        "docs/research/parser-security-ac1024-group-handle-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-group-handle-count-corpus-2026-12-04.json"
       ]
     }
   ],
