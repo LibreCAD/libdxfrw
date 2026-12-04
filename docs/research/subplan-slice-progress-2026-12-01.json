@@ -9528,14 +9528,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
         "acceptance": "For one exact versioned DWG owner, prove the local count/length guard using an authoritative ODA field layout, valid control, bounded over-limit or truncation input, state/output preservation and corrected retry where supported. Do not repeat completed count owners.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "readinessReason": "Retired after completing the AC1021 HATCH pattern-definition-line count child; the next unselected count/length owner remains conditional.",
+        "supersededBy": [
+          "SEC.4.ac1021-hatch-pattern-line-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-line-count"
+        ]
+      },
+      {
+        "id": "SEC.4.ac1021-hatch-pattern-line-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 HATCH pattern-definition-line count reader ceiling and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 §20.4.75 are available locally.",
+        "acceptance": "Generate a valid AC1021 HATCH frame with 10,000 complete pattern-definition-line records, including each five BD fields and zero dash count. Independently decode the full valid run, mutate only the same-width BS count to 10,001 while retaining all 10,000 records, and prove bounded parser refusal before reserve/iteration, state reset and corrected same-instance retry under AddressSanitizer. The reader ceiling is not a format maximum; this does not claim a physical 10,001st record.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-hatch-pattern-line-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-hatch-pattern-line-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "ODA §20.4.75 p.197 specifies BS 78 followed by repeated pattern-definition records. The test exercises the complete 10,000-record permitted payload, same-width count mutation, reader refusal, state reset and corrected retry under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-line-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after the AC1021 HATCH pattern-line count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
+        "acceptance": "For one exact versioned DWG owner, prove the local count/length guard using an authoritative ODA field layout, valid control, bounded over-limit or truncation input, state/output preservation and corrected retry where supported. Do not repeat completed count owners.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
-        "readinessReason": "The AC1021 HATCH seed-point count and prior listed owners are covered; select another exact source-backed owner before the next count/length corpus is ready.",
+        "readinessReason": "The AC1021 HATCH pattern-line count and prior listed owners are covered; select another exact source-backed owner before the next count/length corpus is ready.",
         "supersededBy": [
-          "SEC.4.ac1021-hatch-seed-point-count-corpus",
-          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-seed-point-count"
+          "SEC.4.ac1021-hatch-pattern-line-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-line-count"
         ]
       }
     ]
@@ -12221,6 +12257,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-hatch-seed-point-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-hatch-seed-point-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length queue spans distinct owners, fields and versions. Retire this candidate after qualifying the AC1021 HATCH pattern-definition-line count with all 10,000 permitted records, over-limit refusal, parser state reset and corrected same-instance retry; retain the next unselected count/length owner as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-hatch-pattern-line-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-line-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-seed-point-count"
+      ],
+      "oldActiveTotal": 42,
+      "newActiveTotal": 43,
+      "oldCompletedTotal": 37,
+      "newCompletedTotal": 38,
+      "evidence": [
+        "docs/research/parser-security-ac1021-hatch-pattern-line-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-hatch-pattern-line-count-2026-12-04.json"
       ]
     }
   ],

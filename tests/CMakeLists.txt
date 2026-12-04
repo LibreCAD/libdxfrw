@@ -838,6 +838,11 @@ add_test(NAME libdxfrw_security_ac1021_hatch_seed_point_count
 set_tests_properties(libdxfrw_security_ac1021_hatch_seed_point_count PROPERTIES
     LABELS "security;dwg;generated;count;limit;retry"
     TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1021_hatch_pattern_line_count
+    COMMAND libdxfrw_dwg_hatch_path_count_security_tests --pattern-line-count)
+set_tests_properties(libdxfrw_security_ac1021_hatch_pattern_line_count PROPERTIES
+    LABELS "security;dwg;generated;count;limit;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_field_handle_count_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_field_handle_count_security_tests.cpp)
