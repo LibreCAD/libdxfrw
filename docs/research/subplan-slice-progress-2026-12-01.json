@@ -9047,12 +9047,50 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed AC1021 FIELD child/object handle-count cases.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1032-table-style-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-table-style-count"
+        ],
+        "readinessReason": "Retired after qualifying the AC1032 R24 TABLESTYLE cell-style-count guard; the next versioned DWG count/length owner remains unselected."
+      },
+      {
+        "id": "SEC.4.ac1032-table-style-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1032 R24 TABLESTYLE cell-style-count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The DRW_TableStyle::parseDwg R24 owner, 100,000-item reader ceiling, ODA §20.4.101.2 BL/repeated-style layout and generated bit/text/handle writer are identified in the repository.",
+        "acceptance": "Generate a valid three-style AC1032 TABLESTYLE and the exact first over-limit BL count 100,001 with all repeated style indexes, minimal style bodies, IDs, classes, names, bounded R2007+ string framing and role-correct common/class-specific owner handles present. Independently decode the count, every repeated body record and name, string bounds, both owner roles and frame end. Require refusal at kMaxTableStyleItems before vector reservation or repeated-record traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_TableStyle under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.json",
+          "tests/dwg_r24_table_style_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1032 R24 TABLESTYLE cell-style-count field through the direct parser only; dispatch, producer qualification, graph closure, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe decodes the exact 100,001 count, every repeated style body and name, bounded string framing and common/class-specific owner handle roles. The focused ASan test refuses after body/stream checks but before vector reservation, clears prior state and passes corrected same-object retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-table-style-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after TABLESTYLE",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the AC1032 TABLESTYLE count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the FIELD handle-count results do not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the TABLESTYLE count result does not establish another profile."
       }
     ]
   },
@@ -11437,6 +11475,66 @@
       "evidence": [
         "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after qualifying the generated AC1021 CELLSTYLEMAP cell-style-count reader ceiling with the complete body, names, owner reference and corrected same-object retry; keep the next exact count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1021-cell-style-map-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-cell-style-map"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-sortents-table"
+      ],
+      "oldActiveTotal": 27,
+      "newActiveTotal": 28,
+      "oldCompletedTotal": 22,
+      "newCompletedTotal": 23,
+      "evidence": [
+        "docs/research/parser-security-ac1021-cell-style-map-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1021-cell-style-map-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after qualifying the AC1021 FIELD child and object handle-count guards with complete role-correct handle runs and corrected same-object retry; keep the next exact count/length owner conditional.",
+      "addedIds": [
+        "SEC.4.ac1021-field-handle-counts-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-field-handle-counts"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-cell-style-map"
+      ],
+      "oldActiveTotal": 28,
+      "newActiveTotal": 29,
+      "oldCompletedTotal": 23,
+      "newCompletedTotal": 24,
+      "evidence": [
+        "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after qualifying the generated AC1032 R24 TABLESTYLE cell-style-count reader ceiling with every repeated body record and name, bounded string stream, role-correct owner handles and corrected same-object retry; keep the next unselected count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1032-table-style-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-table-style-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-field-handle-counts"
+      ],
+      "oldActiveTotal": 29,
+      "newActiveTotal": 30,
+      "oldCompletedTotal": 24,
+      "newCompletedTotal": 25,
+      "evidence": [
+        "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.json"
       ]
     }
   ],

@@ -1,0 +1,75 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1032-table-style-count-corpus",
+  "status": "passed",
+  "sourceBaseline": "4c6b36624334759d1d4bc9887d7b09d610db8c04",
+  "sourceBlobsAtBaseline": {
+    "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+    "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+    "src/intern/dwgsafety.h": "052db0825f015bb3539cf544e90c8a5ad146a893",
+    "tests/CMakeLists.txt": "8e6fb1459aaf8cb7225b215e1df7e024e3021896"
+  },
+  "baselineAbsentFiles": [
+    "tests/dwg_r24_table_style_count_security_tests.cpp"
+  ],
+  "testedWorktreeSha256": {
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_objects.h": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41",
+    "tests/CMakeLists.txt": "1a600438ec4c3b4d941794f31807d8d4db36664875ca9f7dc908fb46a3bf39c7",
+    "tests/dwg_r24_table_style_count_security_tests.cpp": "029f78bf934e6a9911a1647d6bcab240303a1d64fc7a21b151f3d9ed39e5486c"
+  },
+  "changedFiles": [
+    "tests/dwg_r24_table_style_count_security_tests.cpp",
+    "tests/CMakeLists.txt",
+    "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.md",
+    "docs/research/parser-security-ac1032-table-style-count-corpus-2026-12-04.json",
+    "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+    "docs/research/subplan-implementation-slices-2026-12-01.md",
+    "docs/research/subplan-slice-progress-2026-12-01.json"
+  ],
+  "owner": {
+    "positiveParser": "DRW_TableStyle::parseDwg",
+    "source": "src/drw_objects.cpp:20504-20648; shared reader ceiling kMaxTableStyleItems at src/drw_objects.cpp:1025",
+    "guardedRead": "The AC1032 R24 parser reads the BL cell-style count, verifies minimum body capacity and string/handle stream state, then rejects values above kMaxTableStyleItems before vector reservation or repeated-record traversal. Failure invalidates input and resets typed/common state.",
+    "sourceChange": "No parser or safety-limit code change is included. A generated direct-parser test and CTest registration qualify the existing TABLESTYLE count guard."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, §20.4.101.2 R24 TABLESTYLE format, printed page 243.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "ODA defines the cell-style count as BL followed by repeated cell-style records and says the usual count is three. The 100,000 ceiling is a local reader resource limit, not an established format maximum."
+  },
+  "vector": {
+    "generator": "tests/dwg_r24_table_style_count_security_tests.cpp using repository DWG bit, handle and UTF-16 string writers.",
+    "profile": "AC1032 / R2018 R24 TABLESTYLE object, parsed directly; object-type dispatch is not under test.",
+    "provenance": "Test-local generated wire controls only; no external DWG sample or producer claim.",
+    "positiveControl": "A generated three-style AC1032 TABLESTYLE with complete body records, detached names, bounded string stream, common soft-pointer parent and class-specific hard-owner handle parses.",
+    "malformedControl": "Generate the exact first over-limit BL cell-style count, 100,001, above kMaxTableStyleItems == 100,000. Include every repeated style index, minimal cell-style body, ID, class and name, bounded R2007+ string-stream framing, and both role-correct owner handles. The independent probe decodes the count and all repeated fields, names, stream bounds and handles; 3,826,975 total source bytes include 1,124,081 object bytes after the count, 2,702,868 bounded string-data bytes and 48 handle-stream bits.",
+    "stateAndRetry": "Reuse the same DRW_TableStyle instance: parse the three-style control, reject the over-limit count and verify typed/common state reset, then accept the corrected three-style control."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1032_table_style_count",
+    "selector": "^libdxfrw_security_ac1032_table_style_count$",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1032_table_style_count$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 1.86,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "configureCommand": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug -DLIBDXFRW_ENABLE_ASAN=ON",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_r24_table_style_count_security_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0
+  },
+  "limitations": [
+    "This qualifies one AC1032 direct-parser TABLESTYLE count guard. The 100,000 reader ceiling is not an established DWG semantic maximum.",
+    "The generated test does not qualify TABLESTYLE object dispatch, native producer output, graph closure, callbacks, output publication, full-file page parsing or other AC1032 reader behavior.",
+    "Other DWG count/length owners and the separate page, truncation, graph-cycle and security-release gates remain open."
+  ]
+}
