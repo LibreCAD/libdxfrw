@@ -1,0 +1,101 @@
+{
+  "schema": "libdxfrw.r61-filter-build-impact.v1",
+  "observedAt": "2026-12-04",
+  "consumer": {
+    "repository": "LibreCAD",
+    "commit": "4544d679e6e027da37da05aabf9e1a34fed95e53",
+    "archiveTree": "3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4",
+    "sourcePath": "librecad/src/lib/filters/rs_filterdxfrw.cpp",
+    "gitBlob": "7a30419b66fa043bb16f46c3ad1f91c6c8467bca",
+    "sha256": "ae598fb0c9d6ac9ed6d0bca3766bf4a2764972e5cbe4f35920509af1f8bf249b"
+  },
+  "environment": {
+    "platform": "macOS arm64",
+    "compiler": "AppleClang 21.0.0",
+    "cmake": "4.5.1",
+    "ninja": "1.13.2",
+    "qt": "6.12",
+    "configuration": "Release",
+    "releaseFlags": ["-O0", "-DNDEBUG", "-std=gnu++17"],
+    "jobs": 4,
+    "target": "librecad_lib",
+    "measuredObject": "CMakeFiles/librecad_lib.dir/librecad/src/lib/filters/rs_filterdxfrw.cpp.o"
+  },
+  "providers": {
+    "system": {
+      "useSystemLibdxfrw": true,
+      "codecCommit": "01af58eb2087d89cdec3d86c2797169d27c2420c",
+      "effectiveCompileCommandSha256": "842db17006609f9ae03d13a2ca60cdc2fa9addf4ffdd87f810a697da7967bec1",
+      "fullTargetCommandInventory": 933,
+      "metadataHeaderDependentObjectRecords": 210,
+      "cleanAffectedTarget": {
+        "wallSeconds": 12.964,
+        "ninjaActions": 2,
+        "rebuilt": ["rs_filterdxfrw.cpp.o", "liblibrecad_lib.a"],
+        "log": "/private/tmp/librecad-r61-measure-20261204/system-clean-affected-target-target.log"
+      },
+      "incrementalAffectedTarget": {
+        "wallSeconds": 13.941,
+        "ninjaActions": 4,
+        "actions": ["automoc check", "automoc check", "compile rs_filterdxfrw.cpp.o", "relink liblibrecad_lib.a"],
+        "log": "/private/tmp/librecad-r61-measure-20261204/system-incremental-affected-target-target.log"
+      },
+      "clangFrontendPeakMemoryBytes": {
+        "clean": 1328350672,
+        "incremental": 1329825232,
+        "scope": "one direct Clang -cc1 process; not aggregate build peak"
+      }
+    },
+    "bundled": {
+      "useSystemLibdxfrw": false,
+      "codecTree": "65953d8616e7b08efb7b90c8f608590b2cf9742f",
+      "effectiveCompileCommandSha256": "713807c7ade5fb658e9419c49729c99c4d5af5ac3cc6b9167822ffb1f5abee3f",
+      "fullTargetCommandInventory": 969,
+      "metadataHeaderDependentObjectRecords": 223,
+      "cleanAffectedTarget": {
+        "wallSeconds": 10.871,
+        "ninjaActions": 2,
+        "rebuilt": ["rs_filterdxfrw.cpp.o", "liblibrecad_lib.a"],
+        "log": "/private/tmp/librecad-r61-measure-20261204/bundled-clean-affected-target-target.log"
+      },
+      "incrementalAffectedTarget": {
+        "wallSeconds": 12.377,
+        "ninjaActions": 4,
+        "actions": ["automoc check", "automoc check", "compile rs_filterdxfrw.cpp.o", "relink liblibrecad_lib.a"],
+        "log": "/private/tmp/librecad-r61-measure-20261204/bundled-incremental-affected-target-target.log"
+      },
+      "clangFrontendPeakMemoryBytes": {
+        "clean": 1165772144,
+        "incremental": 1166951768,
+        "scope": "one direct Clang -cc1 process; not aggregate build peak"
+      }
+    }
+  },
+  "selectedBoundary": {
+    "privateNamespace": "lc_dwg_planar_source",
+    "privateFiles": ["lc_dwg_planar_source.cpp", "lc_dwg_planar_source.h"],
+    "predicates": [
+      "ac1024PlanarFramesMatch",
+      "ac1024BlockSourceNamesMatch"
+    ],
+    "integrationPatchSha256": "7d9c21810c85df159b32f9fc46d25e314b28280656c408ca96c257b5bcd51e3a",
+    "integrationStatus": "prepared, unintegrated; R6.2 remains open"
+  },
+  "limits": [
+    "Full librecad_lib cold-build wall time was not measured; timing covers the affected object and archive relink.",
+    "Full target command counts and metadata-header dependency records are build-specific inventory counts, not unique-source or universal fanout claims.",
+    "Peak memory is one Clang frontend process, not concurrent aggregate or whole-build peak.",
+    "No ABI, runtime, other-platform or support qualification follows from this measurement."
+  ],
+  "reproducibility": {
+    "providerInventory": "docs/research/r61-filter-provider-inventory-2026-12-01.json",
+    "seamInventory": "docs/research/r61-filter-seam-inventory-2026-12-01.md",
+    "temporaryMeasurementDirectory": "/private/tmp/librecad-r61-measure-20261204",
+    "sourceBytesUnchanged": true,
+    "sourceTimestampRestored": true,
+    "ninjaPendingActionsAfterRestore": {
+      "system": 0,
+      "bundled": 0
+    }
+  }
+}
