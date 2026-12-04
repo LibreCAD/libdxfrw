@@ -1,0 +1,63 @@
+{
+  "schema": "libdxfrw-parser-security-ac1027-binary-dxf-signature-terminator-v1",
+  "slice": "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "sourceBaseline": "fac5cb74e5106b9e41c6531c09c85d4fc62f2408",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027",
+    "release": "R2013",
+    "object": "22-byte AutoCAD Binary DXF signature including final NUL",
+    "operation": "dxfRW::readBuffer with generated whole-file bytes"
+  },
+  "owner": {
+    "source": "src/libdxfrw.cpp",
+    "parserBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+    "parserMember": "dxfRW::readBuffer exact binarySentinel length and memcmp detection",
+    "guardLinesAtBaseline": "6803-6805",
+    "sourceChanged": false,
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "testBlobBeforeSlice": "d844dc0ccc75677bf7fe2258bb612f12b28eb7aa",
+    "testBlobAfterSlice": "66302c05108e4b8bf25892426b76efcf37e31d24",
+    "testSourceSha256": "43d1b68dbad86023a4f8f3f5aabf3a21d9e8c40dd009e82e3cd5b1dda203e9ab",
+    "testControlLines": "408-423",
+    "ctestName": "libdxfrw_whole_source_capture",
+    "ctestNameAdded": false
+  },
+  "authority": {
+    "document": "Repository Binary DXF reader and writer implementations",
+    "reader": "src/libdxfrw.cpp dxfRW::readBuffer uses the exact 22-byte AutoCAD Binary DXF signature and requires its final NUL before selecting binary parsing.",
+    "writer": "src/libdxfrw.cpp emits the same 22-byte signature for file-backed Binary DXF output.",
+    "qualification": "The test binds to the implemented signature contract and generated AC1027 positive control; it does not claim independent producer qualification."
+  },
+  "control": {
+    "generator": "tests/dxf_whole_source_tests.cpp locally authors the AC1027 ASCII document and encodes it with the repository Binary DXF writer.",
+    "valid": "The complete generated Binary DXF passes dxfRW::readBuffer and publishes whole-source authority.",
+    "mutation": "Truncate the generated file to the first 21 signature bytes, omitting the required final NUL and the remaining file body.",
+    "refusal": "dxfRW::readBuffer refuses the incomplete signature prefix and does not publish authority.",
+    "retry": "The original complete bytes pass on the same dxfRW instance and Bare sink after refusal.",
+    "provenance": "All document and Binary DXF bytes are generated locally during the test."
+  },
+  "checks": {
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "sanitizer": "AddressSanitizer (-fsanitize=address -fno-omit-frame-pointer)",
+    "buildCommand": "cmake --build build-asan --target libdxfrw_whole_source_tests -j2",
+    "ctestCommand": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 ctest --test-dir build-asan -R '^libdxfrw_whole_source_capture$' --output-on-failure",
+    "ctestResult": "passed 1/1 in 1.26 seconds; no sanitizer report",
+    "inventoryCommand": "python3 -B tools/run_native_qualification.py check-inventory --build-dir build-asan --manifest metadata/qualification-required-tests-v1.json",
+    "inventoryResult": "passed; 1,505 CTests; existing test name retained",
+    "workflowCommand": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json",
+    "workflowResult": "passed",
+    "cleanSnapshot": "/private/tmp/libdxfrw-page-map-security-b654d5225d0e"
+  },
+  "limitations": [
+    "The malformed case is a 21-byte file prefix; it does not test a full-size document with a corrupted sentinel followed by its original body.",
+    "The test proves the public in-memory readBuffer path, not file-backed import or an independent CAD producer.",
+    "No production parser source changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

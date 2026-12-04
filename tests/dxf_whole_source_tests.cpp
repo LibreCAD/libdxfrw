@@ -413,6 +413,14 @@ int main() {
             if(!direct.readBuffer(&bare,false,content)||!bare.hasAuthority())return 46;
             auto trailing=content;trailing+="TRAILING";
             if(!direct.readBuffer(&bare,false,trailing)||bare.hasAuthority())return 47;
+            if(std::string(kind)=="binary") {
+                const std::string sentinelPrefix="AutoCAD Binary DXF\r\n\x1a";
+                if(sentinelPrefix.size()!=21u||content.size()<sentinelPrefix.size()
+                    ||content.compare(0,sentinelPrefix.size(),sentinelPrefix)!=0)return 48;
+                const std::string truncatedHeader=content.substr(0,sentinelPrefix.size());
+                if(direct.readBuffer(&bare,false,truncatedHeader)||bare.hasAuthority())return 49;
+                if(!direct.readBuffer(&bare,false,content)||!bare.hasAuthority())return 50;
+            }
         }
         if(std::string(kind)=="ascii") {
             std::ifstream file(clean,std::ios::binary);std::string content((std::istreambuf_iterator<char>(file)),{});

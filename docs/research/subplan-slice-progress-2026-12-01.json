@@ -11181,12 +11181,49 @@
         "readiness": "conditional",
         "dependsOn": "The ASCII and Binary DXF group 10 scalar fields and Binary DXF group 1 string-terminator truncation controls are complete. Select the next distinct exact parser owner, version/profile and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [
+          "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-terminator"
+        ],
+        "readinessReason": "Retired after qualifying the generated AC1027 Binary DXF signature NUL terminator prefix; remaining DXF record and DWG entity/object/file-frame truncation owners stay conditional."
+      },
+      {
+        "id": "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify refusal and retry for an AC1027 Binary DXF truncated before the signature NUL terminator",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1027 whole-source Binary DXF writer vector, dxfRW::readBuffer facade and exact 22-byte sentinel check are available in the existing focused CTest.",
+        "acceptance": "Parse a complete generated AC1027 Binary DXF and require source authority. Truncate the input to the first 21 signature bytes, omitting the NUL terminator and body; require refusal without authority, then corrected full-input retry on the same facade and sink. Keep full-size corrupted signatures, file-backed import and DWG truncation outside this child.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.md",
+          "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.json",
+          "tests/dxf_whole_source_tests.cpp"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One Binary DXF version/signature-boundary owner per child; preserve full-size signature corruption and other record/DWG truncation work as separate residuals.",
         "supersededBy": [],
-        "readinessReason": "The Binary DXF group 1 string-terminator owner is now source-bound and qualified; other record, entity, object and file-frame truncation owners remain unselected."
+        "readinessReason": "The exact AC1027 sentinel and public readBuffer owner are source-bound. The 21-byte generated prefix is refused with no authority, and the complete input succeeds on corrected same-reader retry under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-terminator",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries after the Binary DXF signature terminator",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The Binary DXF 21-byte signature-prefix truncation and group-1 string-terminator controls are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
+        "supersededBy": [],
+        "readinessReason": "The Binary DXF signature boundary has been selected and qualified; another distinct parser field and its publication contract remain unselected."
       },
       {
         "id": "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
@@ -14785,6 +14822,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
         "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DXF/DWG truncation residual still mixed independent record, entity, object and file-frame boundaries. Qualify one generated AC1027 Binary DXF signature NUL-terminator prefix and retain other truncation owners as a conditional residual.",
+      "addedIds": [
+        "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-terminator"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator"
+      ],
+      "oldActiveTotal": 89,
+      "newActiveTotal": 90,
+      "oldCompletedTotal": 85,
+      "newCompletedTotal": 86,
+      "evidence": [
+        "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.md",
+        "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.json"
       ]
     }
   ],
