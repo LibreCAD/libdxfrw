@@ -10930,12 +10930,50 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls are complete. Select the next exact DXF or DWG owner, version and field; bind its valid control, bounded refusal and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [
+          "SEC.4.ascii-dxf-group10-truncated-real-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10"
+        ],
+        "readinessReason": "Retired after isolating the generated ASCII DXF group 10 truncated-real record; other DXF and DWG record/entity/object/file-frame owners remain conditional."
+      },
+      {
+        "id": "SEC.4.ascii-dxf-group10-truncated-real-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify ASCII DXF group 10 truncated-real rejection, record-state invalidation and corrected same-reader retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Use dxfReaderAscii::readRec on a generated group code 10 value and the source-bound readDouble conversion/invalidation path; Autodesk documents code 10 as a double-precision point component.",
+        "acceptance": "Require valid `1e+2` to parse as 100; remove one numeric byte to make `1e+` and require refusal, cleared current record, no observer publication and corrected same-reader retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.md",
+          "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.json",
+          "tests/dxf_ascii_group10_truncated_real_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "ASCII dxfReader record owner only. It does not qualify entity parsing, complete DXF section grammar, whole-file publication or Binary DXF.",
+        "supersededBy": [],
+        "readinessReason": "The authoritative value type, one-byte mutation, no-publication record invalidation, same-reader retry and focused ASan CTest are reproducible."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and the ASCII DXF group 10 numeric-record truncation are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
-        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; completed endpoint and extrusion controls do not imply coverage of other owners."
+        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; one generic scalar record does not qualify other DXF or DWG owners."
       }
     ]
   },
@@ -14381,6 +14419,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.md",
         "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated ASCII DXF group 10 truncated-real record control is complete: valid `1e+2` parses as 100; removing one numeric byte to produce `1e+` causes direct record refusal, invalidates the current record without observer publication and permits corrected same-reader retry. Retire the broad residual into this exact completion and a new conditional residual; other DXF record and DWG entity/object/file-frame owners remain open.",
+      "addedIds": [
+        "SEC.4.ascii-dxf-group10-truncated-real-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-line-extrusion"
+      ],
+      "oldActiveTotal": 80,
+      "newActiveTotal": 81,
+      "oldCompletedTotal": 75,
+      "newCompletedTotal": 76,
+      "evidence": [
+        "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.md",
+        "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.json"
       ]
     }
   ],

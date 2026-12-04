@@ -2327,6 +2327,17 @@ add_test(NAME libdxfrw_whole_source_capture COMMAND libdxfrw_whole_source_tests)
 set_tests_properties(libdxfrw_whole_source_capture PROPERTIES
     LABELS "security;dxf;fast;generated;ascii;binary;truncation;retry;transaction"
     TIMEOUT 30)
+add_executable(libdxfrw_dxf_ascii_group10_truncated_real_security_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_ascii_group10_truncated_real_security_tests.cpp)
+target_compile_features(libdxfrw_dxf_ascii_group10_truncated_real_security_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_ascii_group10_truncated_real_security_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_ascii_group10_truncated_real_security_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_ascii_group10_truncated_real_security_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ascii_dxf_group10_truncated_real
+    COMMAND libdxfrw_dxf_ascii_group10_truncated_real_security_tests)
+set_tests_properties(libdxfrw_security_ascii_dxf_group10_truncated_real PROPERTIES
+    LABELS "security;dxf;ascii;generated;truncation;record;retry"
+    TIMEOUT 30)
 add_executable(libdxfrw_dwg2dxf_adapter_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf_adapter_tests.cpp
     ${_libdxfrw_test_adapter_source}
