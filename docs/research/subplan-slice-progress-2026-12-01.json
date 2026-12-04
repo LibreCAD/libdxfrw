@@ -8181,17 +8181,103 @@
       {
         "parent": "SEC.untrusted-input-resilience",
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.dxf-budget-corpus",
+          "SEC.4.dwg-count-length-corpus",
+          "SEC.4.dwg-page-decompression-corpus",
+          "SEC.4.truncation-retry-corpus",
+          "SEC.4.reference-cycle-corpus"
+        ],
         "id": "SEC.4.hostile-record-corpus",
         "deliverable": "Add source-verified malformed controls for page/decompression, parser budgets and bounded graph traversal",
         "stage": "test",
         "readiness": "conditional",
         "dependsOn": "Use the SEC.1 source-owner inventory and SEC.2 sanitizer baseline; choose each targeted parser owner and exact guard before authoring mutations.",
         "acceptance": "For selected page geometry/compression, DXF count/length budgets, truncation, nested references and graph cycles, provide a valid control and a malformed or boundary mutation that reaches the intended guard. Assert bounded termination, clear diagnostic, no out-of-range access, caller/output preservation and corrected retry wherever supported. Keep format-profile claims limited to authoritative specification and producer evidence.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "readinessReason": "Split the broad corpus outcome into versioned DWG limits, page/decompression, truncation/retry, nested-reference/cycle and focused DXF budget children. The original SEC.4 parent acceptance remains mandatory."
+      },
+      {
+        "id": "SEC.4.dxf-budget-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify generated DXF record-count, token-length and input-byte budget controls as a focused hostile-input corpus",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The exact DXF budget owners and generated controls are in src/intern/dxfparserlimits.h, src/intern/dxfreader.cpp, src/libdxfrw.cpp and tests/hardening_tests.cpp.",
+        "acceptance": "Run a focused security CTest for aggregate-record, ASCII/Binary token-byte and aggregate input-byte boundaries. Assert distinct ResourceLimit diagnostics, exact stop-before-excess-byte behavior, bounded completion, and corrected same-facade retry for the reusable file-backed and in-memory paths. Use only runtime-generated inputs; preserve the broader SEC.4 parent gate.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-dxf-budget-corpus-2026-12-04.md",
+          "docs/research/parser-security-dxf-budget-corpus-2026-12-04.json",
+          "tests/hardening_tests.cpp",
+          "CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "The exact source owners, boundary controls, focused CTest selector and same-facade retry are available and the AddressSanitizer run passed 1/1."
+      },
+      {
+        "id": "SEC.4.dwg-count-length-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify selected versioned DWG section, page-count and object-map count/length limits",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one exact AC1021 or R2004+ count/length guard and a bounded, source-bound locally generated valid control from its owning reader.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "readinessReason": "The current source contains multiple independent limits and parsers; select the first concrete gap from campaign results before expanding the corpus."
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "DWG has separate AC1021 and R2004+ owners. Bind one exact section/page/object-map guard and its valid control before adding a malformed corpus vector."
+      },
+      {
+        "id": "SEC.4.dwg-page-decompression-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify versioned DWG page geometry and decompression arithmetic guards",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Build source-bound AC1021 and R2004+ page controls with the exact owner fields identified from ODA v5.4.1.",
+        "acceptance": "For each selected version, retain a valid generated page, mutate geometry/compressed sizes into the named arithmetic or decompression guard, assert bounded refusal and a clear diagnostic, then rerun the corrected control. Record memory/time bounds and exact source profile; do not use third-party wire claims.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "No page/decompression mutation is yet bound to both a physical or generated valid control and the authoritative versioned layout."
+      },
+      {
+        "id": "SEC.4.truncation-retry-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify selected DXF and DWG truncation boundaries with corrected retry",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select exact record/frame truncation points for the named parser owner and version, with the complete source as the positive control.",
+        "acceptance": "For each selected boundary, truncate immediately before and within the guarded field, assert bounded termination and the intended diagnostic, verify caller/output state, then retry the corrected input on the same object where reuse is supported.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "The current broad deterministic campaign does not identify a concrete stage boundary or prove same-object recovery for a selected DXF/DWG parser owner."
+      },
+      {
+        "id": "SEC.4.reference-cycle-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify one nested-reference and object-graph cycle guard with bounded traversal controls",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select a concrete nested reference and graph-walk owner; identify whether parsing, resolution, conversion or output traversal owns the cycle guard.",
+        "acceptance": "Construct a valid acyclic graph and a locally generated cyclic or misnested mutation for the same owner. Prove bounded traversal, the exact refusal/diagnostic and caller/output preservation, then verify corrected retry wherever supported.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "readinessReason": "No exact cycle-sensitive owner and accepted cycle semantics are currently bound; select the graph walk before constructing the mutation."
       },
       {
         "parent": "SEC.untrusted-input-resilience",
@@ -10208,6 +10294,29 @@
         "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
         "docs/research/parser-security-surface-inventory-2026-12-03.md",
         "docs/research/parser-security-surface-inventory-2026-12-03.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The SEC.4 parent spans independently owned DXF budgets, DWG count/length guards, versioned page/decompression, truncation/retry, and nested-reference/graph-cycle behavior. Split it into five independently accepted children; complete only the source-bound focused DXF budget corpus. Scope change adds no completion credit beyond that child closure.",
+      "addedIds": [
+        "SEC.4.dxf-budget-corpus",
+        "SEC.4.dwg-count-length-corpus",
+        "SEC.4.dwg-page-decompression-corpus",
+        "SEC.4.truncation-retry-corpus",
+        "SEC.4.reference-cycle-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.hostile-record-corpus"
+      ],
+      "oldActiveTotal": 5,
+      "newActiveTotal": 9,
+      "oldCompletedTotal": 3,
+      "newCompletedTotal": 4,
+      "evidence": [
+        "docs/research/parser-security-dxf-budget-corpus-2026-12-04.md",
+        "docs/research/parser-security-dxf-budget-corpus-2026-12-04.json"
       ]
     }
   ],

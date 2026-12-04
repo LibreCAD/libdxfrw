@@ -1,0 +1,76 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.dxf-budget-corpus",
+  "status": "passed",
+  "sourceBaseline": "998513a65deb5af073eebf2a42664955b5481df8",
+  "sourceBlobs": {
+    "src/intern/dxfparserlimits.h": "d8e07b876e0b8b6922c3479fdd814ba423223d8c",
+    "src/intern/dxfreader.cpp": "bf547e4b3755e3963b1e81ea1a782933b2b3aa6b",
+    "src/libdxfrw.cpp": "b8cf74d6147e36a10c47e396f8d675f055d11eee"
+  },
+  "changedSha256": {
+    "CMakeLists.txt": "be1306e5a446bb997ef9c1340e0e44275da0e628203e37b1164e0df5ef5ee059",
+    "tests/hardening_tests.cpp": "1fed21a5aca60a9b05000afe4b57a461120ec03457f67dd20f93b1ef2d018c21"
+  },
+  "owners": [
+    "src/intern/dxfparserlimits.h",
+    "src/intern/dxfreader.cpp",
+    "src/libdxfrw.cpp",
+    "tests/hardening_tests.cpp",
+    "CMakeLists.txt"
+  ],
+  "test": {
+    "name": "libdxfrw_security_dxf_budget_corpus",
+    "selector": "--dxf-security-budget-corpus",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_dxf_budget_corpus$' --output-on-failure --timeout 30",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.60,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_hardening_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0
+  },
+  "vectors": [
+    {
+      "guard": "aggregate DXF read-record budget",
+      "testFunction": "testDxfAggregateRecordBudget",
+      "sourceLines": "tests/hardening_tests.cpp:7459-7490",
+      "owners": "src/intern/dxfreader.cpp:335-350; src/libdxfrw.cpp:44401-44433",
+      "malformedControl": "Locally authored ASCII records exceed the configured aggregate record budget; an ignored comment also consumes the budget.",
+      "positiveControl": "Raise the record budget on the same dxfRW facade and parse successfully with cleared error and diagnostic state.",
+      "diagnostic": "ResourceLimit / dxf-record-budget"
+    },
+    {
+      "guard": "ASCII/Binary DXF token byte budget",
+      "testFunction": "testDxfTokenByteBudget",
+      "sourceLines": "tests/hardening_tests.cpp:7826-8040",
+      "owners": "src/intern/dxfreader.cpp:218-275; src/libdxfrw.cpp:44367-44372",
+      "malformedControl": "Generated strings at the exact cap and one byte over, with EOF, delimiter, embedded NUL and scratch-buffer boundary cases.",
+      "positiveControl": "Exact-cap acquisition preserves bytes; over-cap acquisition does not consume or drain the first excess byte.",
+      "diagnostic": "ResourceLimit / dxf-token-byte-budget"
+    },
+    {
+      "guard": "aggregate logical DXF input-byte budget",
+      "testFunction": "testDxfInputByteBudget",
+      "sourceLines": "tests/hardening_tests.cpp:8042-8202",
+      "owners": "src/intern/dxfreader.cpp:152-180; src/libdxfrw.cpp:44373-44379",
+      "malformedControl": "Generated ASCII, Binary R12 and Binary R13 records at one-byte-under limits, plus comment and binary chunk accounting.",
+      "positiveControl": "Exact/raised file-backed and in-memory limits succeed, including a same-facade retry with cleared error and diagnostic state.",
+      "diagnostic": "ResourceLimit / dxf-input-byte-budget"
+    }
+  ],
+  "inputProvenance": "All inputs are runtime-generated in tests/hardening_tests.cpp. The temporary file is removed by the test. No external or proprietary input was used.",
+  "limitations": [
+    "This closes only the DXF budget child of SEC.4.",
+    "Destination-file preservation is not established by these parser tests.",
+    "DWG record budgets, page geometry, decompression, truncation, nested references, graph cycles and SEC.5 release integration remain open."
+  ]
+}

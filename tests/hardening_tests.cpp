@@ -7485,8 +7485,10 @@ void testDxfAggregateRecordBudget(TestContext& t) {
     reader.setDxfReadRecordBudget(16u);
     FuzzInterface retryInterface;
     t.expect(reader.readAscii(&retryInterface, false, retry)
-                 && retryInterface.rawSectionCount == 1u,
-             "raising the DXF budget permits a fresh read session");
+                 && retryInterface.rawSectionCount == 1u
+                 && reader.getError() == DRW::BAD_NONE
+                 && reader.getLastDiagnostic().cause == DRW::OperationCause::None,
+             "raising the DXF budget permits a clean same-facade retry");
 }
 
 void testRepeatedDxfRecordRobustness(TestContext& t) {
@@ -8183,8 +8185,9 @@ void testDxfInputByteBudget(TestContext& t) {
             codec.setDxfReadInputByteBudget(budget);
             FuzzInterface accepted;
             t.expect(codec.read(&accepted, false)
+                         && codec.getError() == DRW::BAD_NONE
                          && codec.getLastDiagnostic().cause == DRW::OperationCause::None,
-                     "exact/raised input budgets retry on the same facade across ASCII/R12/R13 DXF");
+                     "exact/raised input budgets clear failure state on same-facade retry across ASCII/R12/R13 DXF");
         }
     }
 
@@ -26353,6 +26356,16 @@ void testEmbeddedAttributeDefinitionTextRouting(TestContext& t) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--dxf-security-budget-corpus") {
+        TestContext focused;
+        testDxfAggregateRecordBudget(focused);
+        testDxfTokenByteBudget(focused);
+        testDxfInputByteBudget(focused);
+        std::cout << "DXF count/length hostile-input corpus: "
+                  << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2
         && std::string(argv[1]) == "--acsh-action-body-exact-span") {
         TestContext focused;

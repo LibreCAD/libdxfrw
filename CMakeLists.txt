@@ -3022,6 +3022,11 @@ if(LIBDXFRW_BUILD_TESTS)
     target_link_libraries(libdxfrw_hardening_tests PRIVATE dxfrw)
     add_test(NAME libdxfrw_hardening
         COMMAND libdxfrw_hardening_tests)
+    add_test(NAME libdxfrw_security_dxf_budget_corpus
+        COMMAND libdxfrw_hardening_tests --dxf-security-budget-corpus)
+    set_tests_properties(libdxfrw_security_dxf_budget_corpus PROPERTIES
+        LABELS "fast;security;dxf;generated;resource-budget;retry"
+        TIMEOUT 30)
     add_test(NAME libdxfrw_dimassoc_unsupported_detail
         COMMAND libdxfrw_hardening_tests --dimassoc-unsupported-detail)
     set_tests_properties(libdxfrw_dimassoc_unsupported_detail PROPERTIES

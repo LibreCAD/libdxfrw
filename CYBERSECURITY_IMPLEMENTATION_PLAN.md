@@ -17,12 +17,16 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 | `SEC.1.surface-inventory` | Entry points, existing bounds and test lanes are inventoried with exact source blobs, worktree hashes, toolchain checks and residual gaps. [Receipt](docs/research/parser-security-surface-inventory-2026-12-03.json) |
 | `SEC.2.long-campaign-asan-ubsan` | The opt-in deterministic hardening suite passed under ASan/UBSan, including 65,536 ASCII DXF inputs, 16,384 DWG buffers and 8,192 malformed in-memory vectors. [Receipt](docs/research/parser-security-long-campaign-asan-ubsan-2026-12-04.md) |
 | `SEC.3.coverage-guided-drivers` | Three bounded libFuzzer targets exercise public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers under ASan/UBSan. All three smoke runs completed without sanitizer findings or crash artifacts. [Receipt](docs/research/parser-security-libfuzzer-2026-12-04.md) |
+| `SEC.4.dxf-budget-corpus` | Focused CTest selection for generated DXF record-count, token-length and input-byte boundary vectors, including resource diagnostics and same-facade retry. Passed under AddressSanitizer. [Receipt](docs/research/parser-security-dxf-budget-corpus-2026-12-04.md) |
 
 ## Remaining execution queue
 
 | Slice | State | Next action and acceptance |
 |---|---|---|
-| `SEC.4.hostile-record-corpus` | Conditional | Add source-verified mutations for decompression/page arithmetic, count/length ceilings, truncation, nested references and graph cycles. Each vector must reach its intended guard, avoid unbounded work, preserve destinations, and allow a corrected retry where the reader is reusable. |
+| `SEC.4.dwg-count-length-corpus` | Conditional | Select versioned DWG section, page-count and object-map count/length guards from `dwgsafety.h` and the reader owner; add a locally generated valid control plus exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry. |
+| `SEC.4.dwg-page-decompression-corpus` | Conditional | Build source-bound AC1021 and R2004+ page geometry/compression mutations from the authoritative ODA layout; prove the exact arithmetic/decompression guard is reached, work stays bounded and corrected controls still parse. |
+| `SEC.4.truncation-retry-corpus` | Conditional | Select concrete ASCII/Binary DXF and DWG record boundaries, truncate each at the owner’s guarded read, and verify diagnostic, callback/output state and corrected same-instance retry where supported. |
+| `SEC.4.reference-cycle-corpus` | Conditional | Select a concrete nested-reference and object-graph owner; construct valid and cyclic/misnested local controls, prove bounded traversal and refusal/diagnostic, preserve state and test corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
 ## Acceptance rules
@@ -36,7 +40,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **3/5 (60.0%)** complete after the source inventory, deterministic sanitizer campaign and bounded coverage-guided smoke. Two outcomes remain open and conditional; no security slice is currently ready. SEC.4 must select a source-verified guard gap for its hostile-record corpus. SEC.5 needs the supported release runner and qualification constraints. These measures describe the security queue only; they do not add to codec, consumer or project completion.
+The workstream is **4/9 (44.4%)** complete after splitting the broad SEC.4 outcome into five independently accepted parser-owner children and completing the DXF budget corpus. The ratio changed from 3/5 (60.0%) because the denominator grew by four; the SEC.4 child closure earns +11.111111 percentage points at the new denominator. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining children name the required owner and next evidence, and none is marked ready until its concrete source mutation is selected. [Exact post-commit checkpoint](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#post-commit-progress--998513a65deb).
 
 ## Post-commit progress — `970866e38f95`
 
@@ -65,4 +69,32 @@ First-parent window `5f3835d3d5bc..970866e38f95`: 0/10 commits (0.0%) touched `s
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +1 net completed units in the window; closures in source-changing commits 0, other commits 1.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `5ba064cab0c1`
+
+Commit `5ba064cab0c14d41fe45bc53cf40ac8ee9fde9af` compared with first parent `970866e38f9597d461d5e50e1ddb0499e14e7338`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 8/101 (7.9%; ratio 7.920792%) | 8/101 (7.9%; ratio 7.920792%) | 93 → 93 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 7/38 (18.4%; ratio 18.421053%) | 7/38 (18.4%; ratio 18.421053%) | 31 → 31 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 1/5 (20.0%; ratio 20.000000%) | 2/5 (40.0%; ratio 40.000000%) | 4 → 3 | +1 | +1 units, +20.000000 pp (shown +20.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +20.000000 pp | +20.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 5 → 5, conditional 88 → 88, blocked 0 → 0; next ready: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, `P8-D3.input.s01`.
+- **refactoring_api:** ready 0 → 0, conditional 31 → 31, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 1 → 0, conditional 3 → 3, blocked 0 → 0; next ready: —.
+  - closed: `SEC.2.long-campaign-asan-ubsan`.
+
+### Implementation speed
+First-parent window `d2bfce190f01..5ba064cab0c1`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 115010 seconds elapsed.
+- **codec:** +5 net completed units in the window; closures in source-changing commits 0, other commits 5.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +2 net completed units in the window; closures in source-changing commits 0, other commits 2.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
