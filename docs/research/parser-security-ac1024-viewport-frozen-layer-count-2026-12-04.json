@@ -1,0 +1,78 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1024-viewport-frozen-layer-count-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010",
+    "object": "VIEWPORT",
+    "operation": "full DRW_Viewport::parseDwg parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "DRW_Viewport::parseDwg frozenLyCount",
+    "guard_lines": "34425-34431",
+    "limit_definition_line": 676,
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_worktree_sha256": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45",
+    "resource_ceiling_entries": 512,
+    "ceiling_semantics": "local reader count bound, not a DWG format maximum"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "section": "20.4.38 VIEWPORT ENTITY",
+    "field": {
+      "name": "frozen-layer reference count",
+      "wire": "BL",
+      "following_data": "count-driven handle sequence"
+    }
+  },
+  "control": {
+    "generator": "in-tree AC1024 VIEWPORT writer",
+    "valid_frozen_layer_count": 512,
+    "frozen_layer_handles": {
+      "first": "0x1000",
+      "last": "0x11FF",
+      "distinct": true
+    },
+    "handle_stream_bits": 12432,
+    "frame_bytes": 1677,
+    "count_scan": "parse the common prefix, scan preceding VIEWPORT fields, then verify the BL count at the derived bit position",
+    "mutation": "replace only the same-width BL count 512 with 513; no 513th reference is added",
+    "outside_field_bits_unchanged": true,
+    "refusal": "full parser rejects the local count bound before reserving or traversing the frozen-layer handle sequence and invalidates the input buffer",
+    "state_on_refusal": "previously parsed own handle and frozen-layer reference list are cleared",
+    "retry": "corrected frame accepted on the same parser object"
+  },
+  "limitations": [
+    "The control is produced by the in-tree AC1024 writer; independent producer and native CAD qualification are not established.",
+    "The 512-entry bound is local resource policy, not a DWG format maximum.",
+    "This does not establish general VIEWPORT interoperability, graph resolution, or other versioned count/length guards."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1024_viewport_frozen_layer_count_security_tests.cpp",
+    "test_source_sha256": "2299be5b59587c0a865283a0deff7471da1fe8aa814d88fa5b5930303a17b655",
+    "cmake": "tests/CMakeLists.txt",
+    "cmake_sha256": "eb8ed8f49e2cc3fcaff2e895688b91b0a24a408c67618acb15a96314ed0fb4c8",
+    "ctest": "libdxfrw_security_ac1024_viewport_frozen_layer_count",
+    "direct_output": "AC1024 VIEWPORT frozen-layer count guard and retry: PASS layers=512 mutatedCount=513 handleBits=12432 frameBytes=1677"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_security_ac1024_viewport_frozen_layer_count_tests -j2",
+      "result": "passed with -fsanitize=address -fno-omit-frame-pointer -Wall -Wextra -pedantic -Werror"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_viewport_frozen_layer_count$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.34 seconds"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

@@ -8379,3 +8379,15 @@ target_include_directories(libdxfrw_dwg_object_staging_cxx14_tests PRIVATE ${CMA
 target_link_libraries(libdxfrw_dwg_object_staging_cxx14_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_object_staging_cxx14 COMMAND libdxfrw_dwg_object_staging_cxx14_tests)
 set_tests_properties(libdxfrw_dwg_object_staging_cxx14 PROPERTIES LABELS "dwg;fast;objects;generated;staging" TIMEOUT 30)
+
+add_executable(libdxfrw_security_ac1024_viewport_frozen_layer_count_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_viewport_frozen_layer_count_security_tests.cpp)
+target_compile_features(libdxfrw_security_ac1024_viewport_frozen_layer_count_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_security_ac1024_viewport_frozen_layer_count_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_security_ac1024_viewport_frozen_layer_count_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_security_ac1024_viewport_frozen_layer_count_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1024_viewport_frozen_layer_count
+    COMMAND libdxfrw_security_ac1024_viewport_frozen_layer_count_tests)
+set_tests_properties(libdxfrw_security_ac1024_viewport_frozen_layer_count PROPERTIES
+    LABELS "security;dwg;fast;AC1024;generated;count;limit;retry"
+    TIMEOUT 60)

@@ -9817,12 +9817,48 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact source-bound versioned DWG count/length owner, its authoritative field layout, valid control and bounded refusal/retry path.",
         "acceptance": "For one exact owner/version, use a valid generated control and mutate only the selected count/length field. Prove intended bounded refusal, state/output preservation and corrected retry where supported. Exclude all completed count/length owners and the complete AC1021 HATCH aggregate gradient-text budget.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select and qualify one exact source-bound owner/version per child; do not repeat completed count owners or combine independent fields.",
+        "supersededBy": [
+          "SEC.4.ac1024-viewport-frozen-layer-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-viewport-frozen-layer-count"
+        ],
+        "readinessReason": "Split after selecting and completing the AC1024 VIEWPORT frozen-layer count guard; retain other exact source/version count and length owners as conditional work."
+      },
+      {
+        "id": "SEC.4.ac1024-viewport-frozen-layer-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 VIEWPORT frozen-layer count resource guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_Viewport::parseDwg BL frozen-layer count guard and in-tree encoder are available; ODA v5.4.1 §20.4.38 identifies the VIEWPORT entity profile.",
+        "acceptance": "Generate a complete AC1024 VIEWPORT with 512 frozen-layer references. Independently scan the common prefix and preceding fields to locate the BL count; mutate only that same-width field from 512 to 513. Prove the full parser refuses before count-driven handle traversal, clears previously parsed state, and accepts corrected same-object retry under AddressSanitizer. Treat 512 as a local reader bound, not a DWG format maximum; do not claim independent producer/native CAD qualification.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.md",
+          "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 VIEWPORT frozen-layer count control is atomic; it does not qualify other VIEWPORT fields or DWG count/length owners.",
         "supersededBy": [],
-        "readinessReason": "AC1021 HATCH aggregate text contribution from color names, color-book names and final gradient name is now covered. Select another exact DWG count/length owner before marking this residual ready."
+        "readinessReason": "The generated AC1024 control contains 512 references; the same-width 513 mutation changes only the count field and is rejected before reference traversal. The parser resets prior state and accepts corrected same-object retry under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-viewport-frozen-layer-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact DWG source owner and version, bind its authoritative field layout and destination/state contract, and establish a valid local control plus bounded refusal/retry path.",
+        "acceptance": "For one exact source/version, construct a complete valid local control and mutate only the selected count or length field. Prove bounded refusal at the intended guard, state/output preservation, and corrected retry where supported. Exclude all completed count/length outcomes, including the AC1024 VIEWPORT frozen-layer count and the three AC1021 HATCH gradient text-budget fields; keep page arithmetic and full-file publication in their separate gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select and qualify one exact source/version/guard per child; do not repeat completed count owners or combine independent fields.",
+        "supersededBy": [],
+        "readinessReason": "No next exact source/version count or length owner has been selected after the VIEWPORT frozen-layer control."
       }
     ]
   },
@@ -12668,6 +12704,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.md",
         "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The AC1024 VIEWPORT frozen-layer count control is complete. Retire the broad residual, add the source-bound completed VIEWPORT slice, and retain all other versioned DWG count/length owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-viewport-frozen-layer-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-viewport-frozen-layer-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-name-budget"
+      ],
+      "oldActiveTotal": 50,
+      "newActiveTotal": 51,
+      "oldCompletedTotal": 45,
+      "newCompletedTotal": 46,
+      "evidence": [
+        "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.json"
       ]
     }
   ],
