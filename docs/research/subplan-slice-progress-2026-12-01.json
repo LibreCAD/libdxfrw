@@ -10323,12 +10323,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE, LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, and INSERT/MINSERT owned-object controls and previously completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D/3D/PFACE/MESH POLYLINE, AC1021 LWPOLYLINE vertex/bulge/width counts, AC1024+ LWPOLYLINE vertex-ID count, INSERT and MINSERT controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-mesh-vertex-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-vertex-count"
+        ],
+        "readinessReason": "Retired after the generated AC1024 MESH vertex-count guard control. The next residual excludes this local writer/parser outcome; independent AcDbSubDMesh wire and native qualification remain outside the completed slice."
+      },
+      {
+        "id": "SEC.4.ac1024-mesh-vertex-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 MESH vertex-count reader ceiling in the generated local profile",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The in-tree AC1024 dwgWriter24 MESH encoder, the local DRW_Mesh::parseDwg count guard, DwgObjectFrame frame extraction, and the focused ASan control are available.",
+        "acceptance": "Generate and parse an AC1024 MESH entity frame with 100,000 base vertices. Mutate only one same-width nVert BL bit to 100,001 and prove direct entity-parser refusal before vertex reservation/traversal, prior-state reset, and corrected same-instance retry under AddressSanitizer. Limit the claim to this generated writer/parser profile; ODA v5.4.1 does not specify the modern AcDbSubDMesh DWG body, and no independent producer/native claim is made.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-mesh-vertex-count-2026-12-04.md",
+          "docs/research/parser-security-ac1024-mesh-vertex-count-2026-12-04.json",
+          "tests/dwg_ac1024_mesh_vertex_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners. Keep generated local-profile controls separate from physical wire and native qualification.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 writer-generated 100,000-vertex body parses completely. A one-bit same-width over-limit mutation refuses at the local count guard before vertex reservation/traversal, parser state clears, and corrected same-object retry passes under AddressSanitizer. This is local writer/parser consistency only because ODA does not document the AcDbSubDMesh body."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-vertex-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 MESH vertex count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex-count guard, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior, and corrected retry wherever the contract supports it. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex-count guard, INSERT/MINSERT controls, and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1024 LWPOLYLINE vertex-ID count control."
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH vertex-count control."
       }
     ]
   },
@@ -13454,6 +13492,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-lwpolyline-vertex-id-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-lwpolyline-vertex-id-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1024 MESH base-vertex count guard control is complete for the in-tree writer/parser profile. Retire the prior versioned count/length residual, record this local bounded-refusal/reset/retry outcome, and retain other count/length owners as conditional work. The missing ODA AcDbSubDMesh body layout and physical/native witness keep interoperability claims out of scope.",
+      "addedIds": [
+        "SEC.4.ac1024-mesh-vertex-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-vertex-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-lwpolyline-vertex-id-count"
+      ],
+      "oldActiveTotal": 64,
+      "newActiveTotal": 65,
+      "oldCompletedTotal": 59,
+      "newCompletedTotal": 60,
+      "evidence": [
+        "docs/research/parser-security-ac1024-mesh-vertex-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-mesh-vertex-count-2026-12-04.json"
       ]
     }
   ],
