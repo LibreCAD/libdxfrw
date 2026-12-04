@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <string_view>
 #include <vector>
 
 #include "drw_entities.h"
@@ -18,6 +19,7 @@ struct BoundaryPaths {
     std::vector<std::uint8_t> bytes;
     std::uint64_t bitCount {0u};
     std::uint32_t pathCount {0u};
+    std::uint32_t vertexCount {0u};
 };
 
 class TestableHatch final : public DRW_Hatch {
@@ -42,20 +44,38 @@ public:
     }
 };
 
-BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount) {
+void expectedVertex(std::uint32_t index, double& x, double& y) {
+    if (index == 0u) {
+        x = 0.0;
+        y = 0.0;
+    } else if (index == 1u) {
+        x = 1.0;
+        y = 0.0;
+    } else if (index == 2u) {
+        x = 0.0;
+        y = 1.0;
+    } else {
+        x = static_cast<double>(index);
+        y = (index & 1u) == 0u ? 0.25 : 0.5;
+    }
+}
+
+BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount,
+                                std::uint32_t vertexCount) {
     dwgBufferW output;
     output.putBitLong(static_cast<std::int32_t>(pathCount));
     for (std::uint32_t path = 0u; path < pathCount; ++path) {
         output.putBitLong(2); // Polyline path.
         output.putBit(0u); // No bulges.
         output.putBit(1u); // Closed.
-        output.putBitLong(3); // Three vertices.
-        output.putRawDouble(0.0);
-        output.putRawDouble(0.0);
-        output.putRawDouble(1.0);
-        output.putRawDouble(0.0);
-        output.putRawDouble(0.0);
-        output.putRawDouble(1.0);
+        output.putBitLong(static_cast<std::int32_t>(vertexCount));
+        for (std::uint32_t vertex = 0u; vertex < vertexCount; ++vertex) {
+            double x = 0.0;
+            double y = 0.0;
+            expectedVertex(vertex, x, y);
+            output.putRawDouble(x);
+            output.putRawDouble(y);
+        }
         output.putBitLong(0); // No source boundary handles.
     }
 
@@ -63,11 +83,15 @@ BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount) {
     result.bytes = output.data();
     result.bitCount = output.bitCount();
     result.pathCount = pathCount;
+    result.vertexCount = vertexCount;
     return result;
 }
 
-bool scanCompleteBoundaryPaths(const BoundaryPaths& source) {
-    if (source.pathCount != kPathLimit + 1u || source.bytes.empty())
+bool scanCompleteBoundaryBody(const BoundaryPaths& source,
+                              std::uint32_t expectedPathCount,
+                              std::uint32_t expectedVertexCount) {
+    if (source.pathCount != expectedPathCount
+        || source.vertexCount != expectedVertexCount || source.bytes.empty())
         return false;
 
     dwgBuffer input(source.bytes.data(), source.bytes.size());
@@ -77,11 +101,16 @@ bool scanCompleteBoundaryPaths(const BoundaryPaths& source) {
 
     for (std::uint32_t path = 0u; path < source.pathCount; ++path) {
         if (input.getBitLong() != 2 || input.getBit() || !input.getBit()
-            || input.getBitLong() != 3)
+            || input.getBitLong()
+                != static_cast<std::int32_t>(source.vertexCount))
             return false;
-        const double expected[] = {0.0, 0.0, 1.0, 0.0, 0.0, 1.0};
-        for (double value : expected) {
-            if (input.getRawDouble() != value)
+        for (std::uint32_t vertex = 0u; vertex < source.vertexCount;
+             ++vertex) {
+            double expectedX = 0.0;
+            double expectedY = 0.0;
+            expectedVertex(vertex, expectedX, expectedY);
+            if (input.getRawDouble() != expectedX
+                || input.getRawDouble() != expectedY)
                 return false;
         }
         if (input.getBitLong() != 0)
@@ -101,6 +130,8 @@ bool containsTriangle(const TestableHatch& hatch) {
         hatch.looplist.front()->objlist.front().get());
     return polyline != nullptr && polyline->flags == 1
         && polyline->vertlist.size() == 3u
+        && polyline->vertlist[0] && polyline->vertlist[1]
+        && polyline->vertlist[2]
         && polyline->vertlist[0]->x == 0.0
         && polyline->vertlist[0]->y == 0.0
         && polyline->vertlist[1]->x == 1.0
@@ -111,11 +142,17 @@ bool containsTriangle(const TestableHatch& hatch) {
 
 } // namespace
 
-int main() {
-    const BoundaryPaths valid = makeBoundaryPaths(1u);
-    const BoundaryPaths overLimit = makeBoundaryPaths(kPathLimit + 1u);
-    if (!scanCompleteBoundaryPaths(overLimit)) {
-        std::cerr << "complete HATCH path run scan failed\n";
+int runCountCase(bool vertexCountCase) {
+    const BoundaryPaths valid = makeBoundaryPaths(1u, 3u);
+    const std::uint32_t overLimitPathCount = vertexCountCase
+        ? 1u : kPathLimit + 1u;
+    const std::uint32_t overLimitVertexCount = vertexCountCase
+        ? kPathLimit + 1u : 3u;
+    const BoundaryPaths overLimit = makeBoundaryPaths(
+        overLimitPathCount, overLimitVertexCount);
+    if (!scanCompleteBoundaryBody(overLimit, overLimitPathCount,
+                                  overLimitVertexCount)) {
+        std::cerr << "complete HATCH boundary-body scan failed\n";
         return 1;
     }
 
@@ -136,8 +173,20 @@ int main() {
         return 4;
     }
 
-    std::cout << "AC1024 HATCH complete boundary-path count guard and retry: "
-              << "PASS paths=" << overLimit.pathCount
+    std::cout << "AC1024 HATCH complete "
+              << (vertexCountCase ? "polyline vertex" : "boundary-path")
+              << " count guard and retry: PASS "
+              << (vertexCountCase ? "vertices=" : "paths=")
+              << (vertexCountCase ? overLimit.vertexCount
+                                  : overLimit.pathCount)
               << " bodyBytes=" << overLimit.bytes.size() << '\n';
     return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 1)
+        return runCountCase(false);
+    if (argc == 2 && std::string_view(argv[1]) == "--polyline-vertex-count")
+        return runCountCase(true);
+    return 2;
 }
