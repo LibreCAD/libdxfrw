@@ -10892,12 +10892,50 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter and ARC end-angle controls are complete. Select the next exact DXF or DWG owner, version and field; bind its valid control, bounded refusal and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [
+          "SEC.4.ac1021-line-extrusion-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-ac1021-line-extrusion"
+        ],
+        "readinessReason": "Retired after qualifying the generated AC1021 LINE final extrusion boundary; other DXF record and DWG entity/object/file-frame owners remain conditional."
+      },
+      {
+        "id": "SEC.4.ac1021-line-extrusion-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 LINE final extrusion truncation boundary and corrected same-parser retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Use the in-tree AC1021 dwgWriter21 LINE frame and the source-bound DRW_Line::parseDwg final extrusion bounded read; ODA \u00a720.4.21 specifies the versioned field sequence.",
+        "acceptance": "Require the complete generated LINE body to parse; change only the 32-bit object-data end to one bit short of the final extrusion field; require bounded refusal, invalid cursor, cleared geometry and corrected same-instance retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.json",
+          "tests/dwg_ac1021_line_extrusion_truncation_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "AC1021 LINE direct body only. Outer file/page, callback, output, independent producer and other version/type gates remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA-defined field order, generated full frame, isolated declared-end mutation, parser reset, same-instance retry and focused ASan CTest are all reproducible."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ac1021-line-extrusion",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls are complete. Select the next exact DXF or DWG owner, version and field; bind its valid control, bounded refusal and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
-        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; completed endpoint-field controls do not imply coverage of other owners."
+        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; completed endpoint and extrusion controls do not imply coverage of other owners."
       }
     ]
   },
@@ -14323,6 +14361,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.md",
         "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 LINE final extrusion truncation control is complete with ODA \u00a720.4.21 versioned field order, a full positive frame, only the object-data end field changed to one bit short of the final extrusion, parser reset and corrected same-instance retry. Retire the broader residual into this exact completion and a new conditional residual; outer-file CRC, independent producer and other truncation owners remain open.",
+      "addedIds": [
+        "SEC.4.ac1021-line-extrusion-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-line-extrusion"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-arc-end-angle"
+      ],
+      "oldActiveTotal": 79,
+      "newActiveTotal": 80,
+      "oldCompletedTotal": 74,
+      "newCompletedTotal": 75,
+      "evidence": [
+        "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1021-line-extrusion-truncation-2026-12-04.json"
       ]
     }
   ],
