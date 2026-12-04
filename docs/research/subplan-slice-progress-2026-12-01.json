@@ -9924,19 +9924,55 @@
         "readinessReason": "The ODA count field and parser guard are source-bound; the maximum grid control, isolated one-bit mutation, guard refusal, state reset and corrected retry passed under ASan. The documented writer role caveat limits the claim to count handling."
       },
       {
-        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-mesh-owned-count",
+        "id": "SEC.4.ac1021-polyline-pface-owned-object-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 POLYLINE PFACE owned-VERTEX count guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.33 defines POLYLINE PFACE (oType 0x1D), Numverts and Numfaces BS fields, the R2004+ owned-object BL and repeated VERTEX references; the committed DRW_Polyline::parseDwg dispatches this exact type and applies the shared count guard.",
+        "acceptance": "Generate and parse an AC1021 PFACE with the maximum two BS child counts (65,535 coordinate plus 65,535 face references; 131,070 total). Change only the same-width BL count field to 1,000,001; prove refusal at the local guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The low-level writer emits hard-owner VERTEX references while ODA specifies soft pointers; this slice qualifies count handling, not handle-role conformance or graph closure.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 PFACE count-field domain and reader-guard outcome is atomic. Handle-role conformance, complete face topology, ownership-graph closure and other versions/count owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA prefix and shared parser guard are source-bound; the maximum BS child-count sum control, same-width count-field mutation, refusal, reset and corrected retry passed under ASan. The documented low-level writer role caveat limits the claim to count handling."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-pface-owned-count",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 POLYLINE, INSERT and MINSERT owned-object counts",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D/3D/MESH POLYLINE and plain INSERT/MINSERT owned-object counts and previously completed controls.",
-        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the completed AC1021 2D, 3D and MESH POLYLINE and INSERT/MINSERT owned-object count controls and prior completed count/length outcomes.",
+        "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D/3D/PFACE/MESH POLYLINE and plain INSERT/MINSERT owned-object counts and previously completed controls.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D, 3D, PFACE and MESH POLYLINE and INSERT/MINSERT owned-object count controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 MESH count control."
+        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 PFACE count control."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-mesh-owned-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 POLYLINE, INSERT and MINSERT owned-object counts",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D/3D/PFACE/MESH POLYLINE and plain INSERT/MINSERT owned-object counts and previously completed controls.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the completed AC1021 2D, 3D, PFACE and MESH POLYLINE and INSERT/MINSERT owned-object count controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1021-polyline-pface-owned-object-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-pface-owned-count"
+        ],
+        "readinessReason": "Retired after the AC1021 POLYLINE PFACE count control; the replacement preserves the next versioned count/length owner as conditional work."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-3d-owned-count",
@@ -13172,6 +13208,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-polyline-mesh-owned-object-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-polyline-mesh-owned-object-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 PFACE maximum BS child-count control and over-limit owned-object field mutation are complete. Retire the prior MESH count residual, record the exact PFACE field domain and retain the next versioned owner as conditional work. The low-level writer handle-role limitation is explicit.",
+      "addedIds": [
+        "SEC.4.ac1021-polyline-pface-owned-object-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-pface-owned-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-mesh-owned-count"
+      ],
+      "oldActiveTotal": 59,
+      "newActiveTotal": 60,
+      "oldCompletedTotal": 54,
+      "newCompletedTotal": 55,
+      "evidence": [
+        "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.json"
       ]
     }
   ],
