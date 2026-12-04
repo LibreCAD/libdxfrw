@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-truncation-receipt-v1",
+  "slice": "SEC.4.ac1021-ellipse-end-parameter-truncation-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007",
+    "entity": "ELLIPSE (AcDbEllipse), final end-parameter field",
+    "operation": "DRW_Ellipse::parseDwg direct entity-frame-body parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "DRW_Ellipse::parseDwg bounded endparam BitDouble read and reset-on-failure path",
+    "guard_lines": "10848-10931",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_parser_span_sha256": "5aff9458ec15a51dd7f1d87fde64a97e12a0ae3546d48031b7bec54e01256a3f",
+    "worktree_spans_match_committed_head": true
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "url": "https://www.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=140",
+    "section": "20.4.39 ELLIPSE (35)",
+    "field_layout": "Common Entity Data; center 3BD; semi-major-axis vector 3BD; extrusion 3BD; axis ratio BD; beginning angle BD; ending angle BD; Common Entity Handle Data.",
+    "format_claim": "ODA documents the ELLIPSE field order. The generated control tests one local AC1021 writer/parser truncation boundary and is not an independent-producer witness."
+  },
+  "control": {
+    "generator": "in-tree AC1021 dwgWriter21::encodeEntity",
+    "profile": "ELLIPSE center (10, 20, 30), semi-major-axis vector (4, 0, 0), default extrusion (0, 0, 1), axis ratio 0.5, begin parameter 0.25 and end parameter 1.5.",
+    "object_bytes": 75,
+    "end_parameter_start_bit": 508,
+    "end_parameter_end_bit": 574,
+    "original_object_data_end_bit": 576,
+    "mutated_object_data_end_bit": 573,
+    "positive": "DwgObjectFrame extracts the complete body. An independent cursor scan verifies the common prefix, all preceding ELLIPSE fields and complete final end parameter. DRW_Ellipse::parseDwg accepts and publishes the complete ELLIPSE.",
+    "mutation": "Change only the 32-bit object-data end field. Set its value to one bit before the final end-parameter field ends; all frame payload bits outside the size field remain identical and the full physical body is retained.",
+    "refusal": "The bounded BitDouble read cannot consume the final end parameter within the declared data end and the parser refuses before reading the trailing common handle stream.",
+    "state_on_refusal": "The parser invalidates the malformed input cursor and resets the prior ELLIPSE geometry, ratio and parameters to defaults.",
+    "retry": "The complete original frame parses on the same DRW_Ellipse instance after refusal.",
+    "direct_output": "AC1021 ELLIPSE end-parameter field truncation and retry: PASS objectBytes=75 fieldBits=508..574 objectDataEnd=576->573 changedOutsideField=0"
+  },
+  "limitations": [
+    "The generated AC1021 writer/parser control is not an independent-producer or native CAD witness.",
+    "The body is parsed directly after frame extraction; the test does not recompute the outer frame CRC or exercise full-file page and object-map parsing.",
+    "The control qualifies one required ELLIPSE end-parameter boundary; it does not close other DXF/DWG truncation owners or graph, output, page or release gates."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ellipse_geometry_reader_tests.cpp",
+    "test_source_sha256": "055e63e11c6dc218d10d31cb1895c1fa05eea394705f5fbebfd521a8a204d7fe",
+    "cmake": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ac1021_ellipse_end_angle_truncation_corpus"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_dwg_ellipse_geometry_reader_tests -j2",
+      "result": "passed with AddressSanitizer, -Werror, and C++17 target settings inherited from the existing geometry test target"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1021_ellipse_end_angle_truncation_corpus$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.43 seconds"
+    },
+    {
+      "command": "build-asan-custom/tests/libdxfrw_dwg_ellipse_geometry_reader_tests --security-end-angle-truncation",
+      "result": "passed; exact end-parameter scan, complete payload retention, reset, and corrected same-instance retry verified"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

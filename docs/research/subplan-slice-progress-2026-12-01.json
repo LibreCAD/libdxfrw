@@ -10818,12 +10818,48 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte and AC1021 POINT X-axis angle controls are complete. Select the next source/version/field and identify its bounded refusal and caller/output contract before writing its control.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [
+          "SEC.4.ac1021-ellipse-end-parameter-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-ac1021-ellipse-end-parameter"
+        ],
+        "readinessReason": "Split after qualifying the ODA-documented AC1021 ELLIPSE end-parameter field boundary; retain all other truncation owners as conditional work."
+      },
+      {
+        "id": "SEC.4.ac1021-ellipse-end-parameter-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify one exact AC1021 ELLIPSE final end-parameter field truncation boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 ELLIPSE owner is implemented in DRW_Ellipse::parseDwg; ODA v5.4.1 \u00a720.4.39 documents the field order; dwgWriter21 and a direct geometry test are available locally.",
+        "acceptance": "Generate a complete AC1021 ELLIPSE frame. Independently locate the final end-parameter field after common entity data and all preceding ELLIPSE fields, change only the object-data end field so its boundary is one bit before the end parameter ends, then prove bounded refusal with full physical payload retained, parser-state reset, and corrected same-instance retry under ASan. Record CRC/full-file and independent-producer limits.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One version/entity/field truncation owner per child. Keep outer file framing, CRC, other fields and profiles as separate residuals.",
+        "supersededBy": [],
+        "readinessReason": "The generated positive frame, exact final parameter field, complete-payload mutation and bounded retry check were available; the focused ASan CTest passed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ac1021-ellipse-end-parameter",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify another exact DXF record or DWG entity/object/file-frame truncation boundary",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle and AC1021 ELLIPSE end-parameter controls are complete. Select the next source/version/field and identify its bounded refusal and caller/output contract before writing its control.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
-        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; do not infer coverage from the completed POINT field control."
+        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; do not infer coverage from the completed ELLIPSE field control."
       }
     ]
   },
@@ -14209,6 +14245,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-point-angle-truncation-2026-12-04.md",
         "docs/research/parser-security-ac1021-point-angle-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 ELLIPSE end-parameter truncation control is complete with ODA \u00a720.4.39 field order, a full positive frame, only the object-data end field changed to one bit short of the final end parameter, parser reset and corrected same-instance retry. Retire the broad truncation residual into this exact completion and a new conditional residual; outer-file CRC, independent producer and other truncation owners remain open.",
+      "addedIds": [
+        "SEC.4.ac1021-ellipse-end-parameter-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-ellipse-end-parameter"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-point-x-axis-angle"
+      ],
+      "oldActiveTotal": 77,
+      "newActiveTotal": 78,
+      "oldCompletedTotal": 72,
+      "newCompletedTotal": 73,
+      "evidence": [
+        "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.json"
       ]
     }
   ],

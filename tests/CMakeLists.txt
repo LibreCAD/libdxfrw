@@ -368,6 +368,11 @@ add_test(NAME libdxfrw_dwg_ellipse_geometry_reader
     COMMAND libdxfrw_dwg_ellipse_geometry_reader_tests)
 set_tests_properties(libdxfrw_dwg_ellipse_geometry_reader PROPERTIES
     LABELS "dwg;fast;reader;ellipse;AC1021;retry" TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1021_ellipse_end_angle_truncation_corpus
+    COMMAND libdxfrw_dwg_ellipse_geometry_reader_tests --security-end-angle-truncation)
+set_tests_properties(libdxfrw_security_ac1021_ellipse_end_angle_truncation_corpus PROPERTIES
+    LABELS "security;dwg;AC1021;generated;truncation;ellipse;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_solid_trace_elevation_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_solid_trace_elevation_tests.cpp)
