@@ -20,7 +20,7 @@ Closed slices have been removed from the active queue. Their scoped receipts rem
 |---|---|---|
 | `SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count` | Conditional | Select the next exact source/version DWG count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 `AcDbSubDMesh` vertex, face-stream, edge and crease-count guards, the ODA-defined AC1024 IMAGE clip-vertex and MLEADER root-break/line-point/leader-line/root/column-size counts, SPLINE knot/fit/control-point counts and LEADER point counts, INSERT and MINSERT owned-object count controls and prior completed controls. Bind a source-supported positive control, mutate only the candidate field, and prove intended-guard refusal, bounded state/output behavior and corrected retry where supported. |
 | `SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages` | Conditional | Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile; bind its layout to ODA and the reader owner, then prove bounded refusal, diagnostic/state behavior and corrected page/full-file retry. The AC1021 section-map extent and data-page transform-selection profiles are complete; direct decompressor API size-window checks are separate. |
-| `SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10` | Conditional | Select the next exact DXF record or DWG entity/object/file-frame truncation owner and field outside the completed AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, and AC1021 ELLIPSE end-parameter, ARC end-angle, LINE extrusion, and ASCII and Binary DXF group 10 numeric-field truncation controls. Prove bounded refusal, caller/output preservation and corrected retry where supported. |
+| `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator` | Conditional | Select the next exact DXF record or DWG entity/object/file-frame truncation owner and field outside the completed ASCII/Binary DXF group 10 numeric fields and Binary DXF group 1 string-terminator control, AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, and AC1021 ELLIPSE end-parameter, ARC end-angle, and LINE extrusion controls. Prove bounded refusal, caller/output preservation and corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
 ## Acceptance rules
@@ -34,7 +34,7 @@ Closed slices have been removed from the active queue. Their scoped receipts rem
 
 ## Progress
 
-The workstream is **82/86 (95.3%)** complete. From 81/86 (94.2%), this completed AC1015 POLYLINE/VERTEX cycle slice earns +1.162791 percentage points; the denominator effect is 0.000000 pp, for net +1.162791 pp (+1.1 pp displayed). Four conditional slices remain and none is ready. The percentage is derived from the cybersecurity slice ledger and describes only this queue. Closed-slice evidence is retained in individual receipts; unresolved count/length, page, truncation and release-gate work remains active.
+The workstream is **83/87 (95.4%)** complete. This commit closes one Binary DXF group 1 string-terminator truncation slice. Earned credit is +1.149425 percentage points; the denominator effect is -1.095963 pp, for net +0.053462 pp (+0.0 pp displayed). Four conditional slices remain and none is ready. The percentage is derived from the cybersecurity slice ledger and describes only this queue. Closed-slice evidence is retained in individual receipts; unresolved count/length, page, truncation and release-gate work remains active.
 ## Post-commit progress — `970866e38f95`
 
 Commit `970866e38f9597d461d5e50e1ddb0499e14e7338` compared with first parent `41ac4c25e71ae93d87c903f5f9273aae90b18f83`. This commit is **non-source**; source paths: —.
@@ -90,4 +90,32 @@ First-parent window `d2bfce190f01..5ba064cab0c1`: 0/10 commits (0.0%) touched `s
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +2 net completed units in the window; closures in source-changing commits 0, other commits 2.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `799f08366071`
+
+Commit `799f0836607117bcb688575e10174ff22268af55` compared with first parent `2a27d97bf1ed7ff2bf9167f8fdd4d1de29334a6a`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 81/86 (94.2%; ratio 94.186047%) | 82/86 (95.3%; ratio 95.348837%) | 5 → 4 | +1 | +1 units, +1.162791 pp (shown +1.2 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +1.162791 pp | +1.1 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 4, blocked 0 → 0; next ready: —.
+  - closed: `SEC.4.reference-cycle-after-acis-sab21800-face-loop`.
+
+### Implementation speed
+First-parent window `9ebb13c50e31..799f08366071`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 8117 seconds elapsed.
+- **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +10 net completed units in the window; closures in source-changing commits 0, other commits 10.
 Cadence records observed commit activity; it is not an effort estimate or ETA.

@@ -11050,11 +11050,14 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 VIEWPORT string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and ASCII and Binary DXF group 10 numeric-field truncation controls are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate; exclude the completed ASCII and Binary DXF group 10 numeric-field controls.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-string-terminator-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator"
+        ],
         "readinessReason": "The ASCII and Binary DXF group 10 scalar-record truncation profiles are qualified. The next distinct DXF or DWG truncation owner and its state/output contract have not yet been source-bound."
       },
       {
@@ -11110,6 +11113,39 @@
         ],
         "completionCommit": null,
         "readinessReason": "The exact binary record reader and value width are source-bound; the existing CTest passed 1/1 under AddressSanitizer, and hosted inventory/workflow checks passed."
+      },
+      {
+        "id": "SEC.4.binary-dxf-string-terminator-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify one Binary DXF group 1 text-string NUL-terminator truncation boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The low-level Binary DXF record reader, observer, generated test target and exact group-1 NUL-termination owner are available locally.",
+        "acceptance": "Generate a complete Binary DXF group 1 string record and prove publication. Remove only its terminating NUL and prove readRec refuses, invalidates/clears record state and does not notify the observer. Restore the complete record and prove corrected same-instance retry. Keep full-file and independent-producer claims out of scope.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.md",
+          "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One format/version/group-code terminator boundary per child. Keep whole-file parsing and other truncation owners as separate residuals.",
+        "supersededBy": [],
+        "readinessReason": "The exact group-1 string path, observer boundary and corrected retry are directly testable with a locally generated Binary DXF record; the focused ASan CTest passed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries after Binary DXF group 1 string termination",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The ASCII and Binary DXF group 10 scalar fields and Binary DXF group 1 string-terminator truncation controls are complete. Select the next distinct exact parser owner, version/profile and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [],
+        "readinessReason": "The Binary DXF group 1 string-terminator owner is now source-bound and qualified; other record, entity, object and file-frame truncation owners remain unselected."
       }
     ]
   },
@@ -14615,6 +14651,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.md",
         "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated Binary DXF group 1 string control accepts and publishes the terminated NAME value; deleting only its final NUL causes direct record refusal, clears current state without observer publication, and allows corrected same-reader retry. Retire the broad truncation residual into this exact completion and a narrower residual for other DXF/DWG owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-string-terminator-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10"
+      ],
+      "oldActiveTotal": 86,
+      "newActiveTotal": 87,
+      "oldCompletedTotal": 82,
+      "newCompletedTotal": 83,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.md",
+        "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.json"
       ]
     }
   ],

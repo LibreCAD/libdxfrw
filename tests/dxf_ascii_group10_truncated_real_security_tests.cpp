@@ -11,11 +11,13 @@ class RecordProbe : public DxfReadRecordObserver {
 public:
     unsigned calls{0u};
     int code{0};
+    DxfReadRecordView::Kind kind{DxfReadRecordView::Text};
     double real{0.0};
 
     void observe(const DxfReadRecordView& record) noexcept override {
         ++calls;
         code = record.code;
+        kind = record.kind;
         real = record.real;
     }
 };
@@ -51,6 +53,59 @@ static std::string binaryGroup10(std::size_t realBytes) {
     for (std::size_t i = 0; i < realBytes; ++i)
         wire.push_back(static_cast<char>((bits >> (i * 8u)) & 0xffu));
     return wire;
+}
+
+static std::string binaryStringRecord(bool terminated) {
+    std::string wire("AutoCAD Binary DXF\r\n\x1a\0", 22u);
+    wire.push_back(static_cast<char>(1));
+    wire.push_back('\0');
+    wire.append("NAME", 4u);
+    if (terminated)
+        wire.push_back('\0');
+    return wire;
+}
+
+static bool runBinaryStringTerminator() {
+    const std::string complete = binaryStringRecord(true);
+    const std::string truncated = binaryStringRecord(false);
+    if (complete.size() != truncated.size() + 1u
+        || complete.compare(0u, truncated.size(), truncated) != 0)
+        return false;
+
+    int code = 0;
+    DxfReadRecordView published;
+    std::istringstream firstInput(complete, std::ios::in | std::ios::binary);
+    firstInput.seekg(22, std::ios::beg);
+    BinaryReaderProbe reader(&firstInput);
+    RecordProbe observer;
+    reader.exchangeRecordObserver(&observer);
+    if (!reader.readRec(&code) || code != 1
+        || reader.type != dxfReader::STRING || reader.getString() != "NAME"
+        || !reader.currentRecordView(published) || published.code != 1
+        || published.kind != DxfReadRecordView::Text
+        || published.text != "NAME" || observer.calls != 1u
+        || observer.code != 1 || observer.kind != DxfReadRecordView::Text)
+        return false;
+
+    std::istringstream truncatedInput(truncated,
+                                      std::ios::in | std::ios::binary);
+    truncatedInput.seekg(22, std::ios::beg);
+    reader.replaceStream(&truncatedInput);
+    if (reader.readRec(&code) || reader.type != dxfReader::INVALID
+        || !reader.hasNoRecordData() || !reader.getString().empty()
+        || reader.currentRecordView(published) || observer.calls != 1u)
+        return false;
+
+    std::istringstream retryInput(complete, std::ios::in | std::ios::binary);
+    retryInput.seekg(22, std::ios::beg);
+    reader.replaceStream(&retryInput);
+    if (!reader.readRec(&code) || code != 1
+        || reader.type != dxfReader::STRING || reader.getString() != "NAME"
+        || !reader.currentRecordView(published) || published.code != 1
+        || published.text != "NAME" || observer.calls != 2u
+        || observer.code != 1 || observer.kind != DxfReadRecordView::Text)
+        return false;
+    return true;
 }
 
 static bool run() {
@@ -129,7 +184,10 @@ static bool run() {
         || binaryObserver.real != 100.0)
         return false;
 
-    std::cout << "ASCII and Binary DXF group 10 truncated real fields and retry: PASS"
+    if (!runBinaryStringTerminator())
+        return false;
+
+    std::cout << "ASCII/Binary DXF group 10 and Binary DXF string truncation: PASS"
               << " removedBytes=1 malformedPublished=0 retrySameReader=1\n";
     return true;
 }
