@@ -377,6 +377,10 @@ public:
 
     void setLegacyNextForTest(std::uint32_t value) { nextEntLink = value; }
     std::uint32_t legacyNextForTest() const { return nextEntLink; }
+    bool isQuarantinedForTest(std::uint32_t handle) const {
+        return m_quarantinedEntityHandles.find(handle)
+            != m_quarantinedEntityHandles.end();
+    }
 
     bool setSourceOrdinal(std::uint32_t handle, std::uint64_t ordinal) {
         const auto found = ObjectMap.find(handle);
@@ -469,14 +473,16 @@ public:
     bool addEncodedEntityFrame(
         std::vector<std::uint8_t>& source, std::uint32_t type,
         std::uint32_t handle,
-        const std::function<bool(dwgBufferW*, dwgBufferW*)>& encode) {
+        const std::function<bool(dwgBufferW*, dwgBufferW*)>& encode,
+        DRW::Version frameVersion = DRW::AC1021) {
         dwgBufferW body;
         dwgBufferW handles;
         if (!encode(&body, &handles) || !body.isGood() || !handles.isGood())
             return false;
-        body.alignToByte();
-        handles.alignToByte();
-        if (!body.isGood() || !handles.isGood() || body.size() == 0u ||
+        const std::uint64_t objectDataBits = body.bitCount();
+        const bool inlineLegacyHandles =
+            frameVersion > DRW::AC1014 && frameVersion < DRW::AC1021;
+        if (body.size() == 0u ||
             body.size() > static_cast<std::size_t>(
                               (std::numeric_limits<std::uint32_t>::max)() / 8u) ||
             handles.size() > (std::numeric_limits<std::size_t>::max)() -
@@ -487,20 +493,33 @@ public:
             static_cast<std::uint8_t>((body.data()[0] >> 6u) & 0x03u);
         const std::size_t objectSizeBitOffset =
             (bsCode == 0x01u) ? 10u : (bsCode == 0x00u) ? 18u : 2u;
-        body.patchRawLong32AtBit(
-            objectSizeBitOffset,
-            static_cast<std::uint32_t>(body.size() * 8u));
+        if (inlineLegacyHandles) {
+            body.patchRawLong32AtBit(
+                objectSizeBitOffset, static_cast<std::uint32_t>(objectDataBits));
+            if (!handles.data().empty())
+                body.putBytes(handles.data().data(), handles.data().size());
+            body.alignToByte();
+        } else {
+            body.alignToByte();
+            handles.alignToByte();
+            body.patchRawLong32AtBit(
+                objectSizeBitOffset,
+                static_cast<std::uint32_t>(body.size() * 8u));
+        }
+        if (!body.isGood() || !handles.isGood())
+            return false;
 
         dwgBufferW frame;
         const std::size_t sourceOffset = source.size();
         const std::size_t frameStart = frame.size();
-        const std::size_t totalBodyBytes = body.size() + handles.size();
+        const std::size_t totalBodyBytes =
+            body.size() + (inlineLegacyHandles ? 0u : handles.size());
         if (totalBodyBytes > static_cast<std::size_t>(
                                  (std::numeric_limits<std::int32_t>::max)()))
             return false;
         frame.putModularShort(static_cast<std::int32_t>(totalBodyBytes));
         frame.putBytes(body.data().data(), body.data().size());
-        if (!handles.data().empty())
+        if (!inlineLegacyHandles && !handles.data().empty())
             frame.putBytes(handles.data().data(), handles.data().size());
         const std::uint16_t crc =
             frame.crc16(0xC0C1u, frameStart, frame.size());
@@ -795,6 +814,45 @@ public:
     static bool encodeVertex(DRW_Vertex& vertex, DRW::Version version,
                              dwgBufferW* body, dwgBufferW* handles) {
         return vertex.encodeDwg(version, body, 0u, nullptr, handles);
+    }
+
+    static bool encodeVertexWithLegacyLinks(
+        DRW_Vertex& vertex, DRW::Version version, dwgBufferW* body,
+        dwgBufferW* handles, std::uint32_t previous, std::uint32_t next) {
+        ScopedDwgLegacyEntityLinks links(body, handles, previous, next);
+        if (!vertex.encodeDwg(version, body, 0u, nullptr, handles))
+            return false;
+        if (version != DRW::AC1015)
+            return true;
+
+        // R2000 previous/next fields use relative pointer codes (A/C). The
+        // general entity writer hook emits absolute soft-pointer tokens, so
+        // rebuild this fixture's known common handle tail explicitly.
+        dwgBufferW exactHandles;
+        const auto putReference = [&exactHandles](std::uint8_t code,
+                                                   std::uint32_t reference) {
+            dwgHandle value;
+            value.code = code;
+            value.ref = reference;
+            exactHandles.putHandle(value);
+        };
+        if (vertex.parentHandle != DRW::NoHandle)
+            putReference(DRW::DwgSoftPointer, vertex.parentHandle);
+        putReference(DRW::DwgHardOwnership, 0u); // xdictionary
+        const auto putRelative = [&putReference, &vertex](std::uint32_t target) {
+            if (target == 0u) {
+                putReference(DRW::DwgNullReference, 0u);
+            } else if (target >= vertex.handle) {
+                putReference(0x0Au, target - vertex.handle);
+            } else {
+                putReference(0x0Cu, vertex.handle - target);
+            }
+        };
+        putRelative(previous);
+        putRelative(next);
+        putReference(DRW::DwgNullReference, 0u); // layer
+        handles->swap(exactHandles);
+        return handles->isGood();
     }
 
     static bool encodeSequenceEnd(DRW_SeqEnd& sequenceEnd,
@@ -1624,8 +1682,160 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
              "same-block child conflict quarantines both parent frames, the shared VERTEX, and both SEQENDs while preserving per-parent diagnostics");
 }
 
+void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
+    constexpr DRW::Version version = DRW::AC1015;
+    constexpr std::uint32_t parentHandle = 0x2B000u;
+    constexpr std::uint32_t firstVertexHandle = 0x2B001u;
+    constexpr std::uint32_t lastVertexHandle = 0x2B002u;
+    constexpr std::uint32_t sequenceEndHandle = 0x2B003u;
+    constexpr std::uint32_t polylineType =
+        static_cast<std::uint32_t>(dwgType::POLYLINE_3D);
+    constexpr std::uint32_t vertexType = 0x0Bu;
+    constexpr std::uint32_t sequenceEndType = 0x06u;
+
+    const auto encodeCase = [](PolylineStageTestReader& reader,
+                               std::vector<std::uint8_t>& source,
+                               bool cycle) {
+        DRW_Polyline polyline;
+        polyline.handle = parentHandle;
+        polyline.flags = 8;
+        polyline.setDwgSeqEndHandle(sequenceEndHandle);
+        for (const auto handle : {firstVertexHandle, lastVertexHandle}) {
+            DRW_Vertex vertex;
+            vertex.handle = handle;
+            vertex.parentHandle = parentHandle;
+            vertex.basePoint.x = handle == firstVertexHandle ? 1.0 : 2.0;
+            vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
+            polyline.addVertex(vertex);
+        }
+
+        const bool parentEncoded = reader.addEncodedEntityFrame(
+            source, polylineType, parentHandle,
+            [&polyline](dwgBufferW* body, dwgBufferW* handles) {
+                ScopedDwgLegacyEntityLinks links(body, handles, 0u, 0u);
+                if (!DrwEntityEncodeTestAccess::encodePolyline(
+                        polyline, version, body, handles))
+                    return false;
+                dwgBufferW exactHandles;
+                const auto putReference = [&exactHandles](
+                    std::uint8_t code, std::uint32_t reference) {
+                    dwgHandle value;
+                    value.code = code;
+                    value.ref = reference;
+                    exactHandles.putHandle(value);
+                };
+                putReference(DRW::DwgHardOwnership, 0u); // xdictionary
+                putReference(DRW::DwgNullReference, 0u); // previous
+                putReference(DRW::DwgNullReference, 0u); // next
+                putReference(DRW::DwgNullReference, 0u); // layer
+                putReference(DRW::DwgSoftPointer, firstVertexHandle);
+                putReference(DRW::DwgSoftPointer, lastVertexHandle);
+                putReference(DRW::DwgHardOwnership, sequenceEndHandle);
+                handles->swap(exactHandles);
+                return handles->isGood();
+            }, version);
+        const auto appendVertex = [&reader, &source, cycle](
+                                     std::uint32_t handle,
+                                     std::uint32_t previous,
+                                     std::uint32_t next) {
+            DRW_Vertex vertex;
+            vertex.handle = handle;
+            vertex.parentHandle = parentHandle;
+            vertex.basePoint.x = handle == firstVertexHandle ? 1.0 : 2.0;
+            vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
+            if (cycle && handle == firstVertexHandle)
+                next = firstVertexHandle;
+            return reader.addEncodedEntityFrame(
+                source, vertexType, handle,
+                [&vertex, previous, next](dwgBufferW* body,
+                                          dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeVertexWithLegacyLinks(
+                        vertex, version, body, handles, previous, next);
+                }, version);
+        };
+        const bool verticesEncoded = appendVertex(firstVertexHandle, 0u,
+                                                   lastVertexHandle)
+            && appendVertex(lastVertexHandle, firstVertexHandle, 0u);
+
+        DRW_SeqEnd sequenceEnd;
+        sequenceEnd.handle = sequenceEndHandle;
+        sequenceEnd.parentHandle = parentHandle;
+        const bool sequenceEncoded = reader.addEncodedEntityFrame(
+            source, sequenceEndType, sequenceEndHandle,
+            [&sequenceEnd](dwgBufferW* body, dwgBufferW* handles) {
+                return DrwEntityEncodeTestAccess::encodeSequenceEnd(
+                    sequenceEnd, version, body, handles);
+            }, version);
+        return parentEncoded && verticesEncoded && sequenceEncoded;
+    };
+
+    PolylineStageTestReader validReader;
+    validReader.setReaderVersionForTest(version);
+    std::vector<std::uint8_t> validSource;
+    PolylinePublicationSink validSink;
+    const bool validEncoded = encodeCase(validReader, validSource, false);
+    const bool validWalked = validEncoded
+        && validReader.runEntitySweep(validSource, validSink);
+    t.expect(validEncoded,
+             "generated AC1015 POLYLINE control frames encode");
+    t.expect(validWalked && validReader.entityParseFailures() == 0u,
+             "valid generated AC1015 POLYLINE chain completes without record failures");
+    const bool oneValidPolyline = validWalked
+        && validSink.polylines.size() == 1u;
+    const bool twoValidVertices = oneValidPolyline
+        && validSink.polylines.front().vertlist.size() == 2u;
+    bool validOrder = twoValidVertices;
+    if (twoValidVertices) {
+        validOrder = validSink.polylines.front().vertlist[0] != nullptr
+            && validSink.polylines.front().vertlist[1] != nullptr
+            && validSink.polylines.front().vertlist[0]->handle
+                == firstVertexHandle
+            && validSink.polylines.front().vertlist[1]->handle
+                == lastVertexHandle;
+    }
+    t.expect(oneValidPolyline && twoValidVertices && validOrder,
+             "valid AC1015 chain publishes one POLYLINE with both linked vertices in order");
+    t.expect(validReader.ObjectMap.empty()
+                 && validReader.stagedStateIsEmpty()
+                 && validReader.validateState(),
+             "valid AC1015 POLYLINE chain consumes its source frames and validates staged state");
+
+    PolylineStageTestReader cycleReader;
+    cycleReader.setReaderVersionForTest(version);
+    std::vector<std::uint8_t> cycleSource;
+    PolylinePublicationSink cycleSink;
+    const bool cycleEncoded = encodeCase(cycleReader, cycleSource, true);
+    const bool cycleWalked = cycleEncoded
+        && cycleReader.runEntitySweep(cycleSource, cycleSink);
+    t.expect(cycleEncoded,
+             "generated AC1015 cyclic POLYLINE control frames encode");
+    t.expect(cycleEncoded && !cycleWalked,
+             "AC1015 repeated VERTEX next-link fails the reader sweep");
+    t.expect(cycleSink.polylines.empty()
+                 && cycleSink.framePublications.empty(),
+             "generated AC1015 POLYLINE repeated VERTEX next-link is rejected without publishing the parent or children");
+    const bool onlyQuarantinedChildrenRemain =
+        cycleReader.ObjectMap.size() == 3u
+        && cycleReader.ObjectMap.find(firstVertexHandle)
+            != cycleReader.ObjectMap.end()
+        && cycleReader.ObjectMap.find(lastVertexHandle)
+            != cycleReader.ObjectMap.end()
+        && cycleReader.ObjectMap.find(sequenceEndHandle)
+            != cycleReader.ObjectMap.end()
+        && cycleReader.isQuarantinedForTest(firstVertexHandle)
+        && cycleReader.isQuarantinedForTest(lastVertexHandle)
+        && cycleReader.isQuarantinedForTest(sequenceEndHandle);
+    t.expect(onlyQuarantinedChildrenRemain,
+             "AC1015 cyclic POLYLINE keeps only quarantined child frames after bounded sweep failure");
+    t.expect(cycleReader.stagedStateIsEmpty(),
+             "AC1015 cyclic POLYLINE rejection leaves no staged compound state");
+    t.expect(cycleReader.validateState(),
+             "AC1015 cyclic POLYLINE rejection leaves valid quarantine bookkeeping");
+}
+
 void testBoundedPolylineStagingGrowth(TestContext& t) {
     testMappedPolylineCrossBlockOwnership(t);
+    testAc1015LegacyPolylineVertexCycle(t);
     testPolylineOwnershipPreflightIndex(t);
     testPolylineStagingAllocationRequestEstimates(t);
     constexpr std::size_t childLimit = 512u;

@@ -2027,7 +2027,7 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_polyline_staging_growth
         COMMAND libdxfrw_dwg_reader_matrix_tests --polyline-staging-growth)
     set_tests_properties(libdxfrw_dwg_polyline_staging_growth PROPERTIES
-        LABELS "fast;dwg;polyline;generated;transaction" TIMEOUT 30)
+        LABELS "fast;security;dwg;AC1015;polyline;vertex-chain;generated;graph;cycle;no-publication;transaction" TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_insert_staging_index
         COMMAND libdxfrw_dwg_reader_matrix_tests --insert-staging-index)
     set_tests_properties(libdxfrw_dwg_insert_staging_index PROPERTIES
