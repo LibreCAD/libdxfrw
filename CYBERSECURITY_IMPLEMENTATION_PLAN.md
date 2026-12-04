@@ -16,12 +16,12 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 |---|---|
 | `SEC.1.surface-inventory` | Entry points, existing bounds and test lanes are inventoried with exact source blobs, worktree hashes, toolchain checks and residual gaps. [Receipt](docs/research/parser-security-surface-inventory-2026-12-03.json) |
 | `SEC.2.long-campaign-asan-ubsan` | The opt-in deterministic hardening suite passed under ASan/UBSan, including 65,536 ASCII DXF inputs, 16,384 DWG buffers and 8,192 malformed in-memory vectors. [Receipt](docs/research/parser-security-long-campaign-asan-ubsan-2026-12-04.md) |
+| `SEC.3.coverage-guided-drivers` | Three bounded libFuzzer targets exercise public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers under ASan/UBSan. All three smoke runs completed without sanitizer findings or crash artifacts. [Receipt](docs/research/parser-security-libfuzzer-2026-12-04.md) |
 
 ## Remaining execution queue
 
 | Slice | State | Next action and acceptance |
 |---|---|---|
-| `SEC.3.coverage-guided-drivers` | Conditional | Add in-memory DXF ASCII/Binary and version-dispatched DWG fuzz entry points after a supported runtime is available. Enforce an input-size cap; seed from approved local/generated files; run a bounded smoke campaign and preserve minimized regressions. |
 | `SEC.4.hostile-record-corpus` | Conditional | Add source-verified mutations for decompression/page arithmetic, count/length ceilings, truncation, nested references and graph cycles. Each vector must reach its intended guard, avoid unbounded work, preserve destinations, and allow a corrected retry where the reader is reusable. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
@@ -36,7 +36,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **2/5 (40.0%)** complete after the source inventory and sanitizer campaign. Three outcomes remain open and conditional; no security slice is currently ready. The coverage-guided driver waits for a supported local or CI runtime. These measures describe the security queue only; they do not add to codec, consumer or project completion.
+The workstream is **3/5 (60.0%)** complete after the source inventory, deterministic sanitizer campaign and bounded coverage-guided smoke. Two outcomes remain open and conditional; no security slice is currently ready. SEC.4 must select a source-verified guard gap for its hostile-record corpus. SEC.5 needs the supported release runner and qualification constraints. These measures describe the security queue only; they do not add to codec, consumer or project completion.
 
 ## Post-commit progress — `970866e38f95`
 

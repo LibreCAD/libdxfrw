@@ -520,3 +520,12 @@ Historical and selected evidence:
 | `R6.2.s02` | Build both providers and verify callback lifetime, ordering and focused regressions | implementation | open | conditional | For this exact outcome: Build both providers and verify callback lifetime, ordering and focused regressions. Use the pinned source, owner and controls in parentScopes[R6.2]; record a specific missing input or witness as a blocker. |
 | `R6.3.s01` | Extract or explicitly disposition each applicable further family | implementation | open | conditional | For this exact outcome: Extract or explicitly disposition each applicable further family. Use the pinned source, owner and controls in parentScopes[R6.3]; record a specific missing input or witness as a blocker. |
 | `R6.3.s02` | Verify test registrations, qmake, source compatibility, symbols and build impact | test | open | conditional | For this exact outcome: Verify test registrations, qmake, source compatibility, symbols and build impact. Use the pinned source, owner and controls in parentScopes[R6.3]; record a specific missing input or witness as a blocker. |
+
+## Cybersecurity and parser resilience
+
+**2 open** · 0 ready · 2 conditional · 0 blocked
+
+| Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
+|---|---|---|---|---|---|
+| `SEC.4.hostile-record-corpus` | Add source-verified malformed controls for page/decompression, parser budgets and bounded graph traversal | test | open | conditional | Select the first concrete gap from the completed campaign, then pin its parser owner, exact guard, valid control, malformed mutation and retry/output-preservation expectations. |
+| `SEC.5.security-release-gate` | Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate | integration | open | conditional | Pin supported release toolchains and CI runner constraints after SEC.3/SEC.4 corpora and regression outputs are established. |

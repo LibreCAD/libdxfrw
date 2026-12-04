@@ -72,14 +72,14 @@ Use `--json` for the same metrics in machine-readable form. Record the bounded c
 
 | Measure | Per-commit report |
 |---|---|
-| Cumulative completion | Show all three plans with completed / active counts, open counts, and the before/after percentages to one display decimal and six calculation decimals. Compute each ratio from the integer counts. |
+| Cumulative completion | Show all four plans, including cybersecurity, with completed / active counts, open counts, and the before/after percentages to one display decimal and six calculation decimals. Compute each ratio from the integer counts. |
 | Earned progress | List closures and reopenings. Earned units equal closures minus reopenings. Earned percentage points equal `100 × earned units / after-commit active count`. A plan or scope edit with zero closures and reopenings earns **0 units / 0.0% / +0.0 pp**. |
 | Scope movement | List added and retired IDs and the active-count delta. Compute the denominator effect at the previous completed count. If a completed slice is retired, record its numerator effect separately at the new denominator. |
 | Net ratio movement | Calculate the difference from the integer ratios and report the difference between the displayed one-decimal percentages as a second value. Earned, denominator, and completed-retirement effects sum to the ratio change when both ratios exist. A scoped group also has a membership effect when complete slices enter or leave it. |
 | Readiness and remaining work | Show ready, conditional, and blocked counts before and after. Name ready and blocked IDs and keep their prerequisites in the queue. For each touched `progressGroup`, show completed, open, and active child counts with IDs and effects. |
 | Integration cadence | Report the ten first-parent commit endpoints, source-changing commits, distinct `src/` and `dwg2dxf/` paths, elapsed seconds, and closures by plan and commit kind. |
 
-The ledger percentage estimates completed outcomes at the current scope. Slice sizes vary, so report the three ratios separately. Use the named child checks for partial work. A missing first-parent ledger makes the commit delta unavailable, and an empty active set makes the ratio unavailable.
+The ledger percentage estimates completed outcomes at the current scope. Slice sizes vary, so report the four plan ratios separately. Use the named child checks for partial work. A missing first-parent ledger makes the commit delta unavailable, and an empty active set makes the ratio unavailable.
 
 ### Next implementation pass
 
@@ -88,7 +88,7 @@ The ledger percentage estimates completed outcomes at the current scope. Slice s
 | AC1024 ISO LINE/EED reader | Continue the ready `.reader-candidate.frames` work on the pinned drawing. | Complete the physical over-cap and final-parent acceptance in the frame checklist. Keep same-read graph, staged BLOCKS, and output eligibility gated on their own evidence. |
 | Consumer qualification | Run the five ready input inventories: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, and `P8-D3.input.s01`. | Pin the drawing, build and provider for each eligible route, and record what operation can be verified. C4 output acceptance requires the same-profile C1 source proof and C2/C3 staged checks before independent save/reopen acceptance. |
 | Refactoring and API | No ready R6/R5 slice. `R6.1.s02` is complete with the matched affected-target baseline and the two-predicate private boundary. | Next, complete the R6.2 extraction gates; keep R5 implementation conditional on a proven shipped ABI baseline. [R6.1 evidence](docs/research/r61-filter-build-impact-2026-12-04.md). |
-| Parser security | No security slice is currently ready; await a supported libFuzzer/AFL runtime and continue another ready workstream. | Local AppleClang 21 lacks `libclang_rt.fuzzer_osx.a`; reopen coverage-guided fuzzing when a supported host/runtime is identified. The deterministic ASan/UBSan campaign is complete. |
+| Parser security | `SEC.3.coverage-guided-drivers` is complete; no remaining security slice is ready. | Homebrew LLVM 23.1.6 supplied the libFuzzer runtime. Bounded ASan/UBSan smoke runs covered public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers. Next, select the first source-verified hostile-record guard for SEC.4; SEC.5 awaits the release runner profile. [SEC.3 receipt](docs/research/parser-security-libfuzzer-2026-12-04.md). |
 
 Two codec inventories are blocked. The sweep slice `P4-C.1.s01` needs an identified AC1027 producer and the native default/nondefault source and paired output. The HEADER slice `P6-E.1.s01` needs version-specific primary producer authority or a source-distinct independent discriminator with the required native state. The existing partial receipts identify the missing inputs. [Sweep owner inventory](docs/research/p4-c-ac1027-sweep-owner-inventory-2026-12-03.md) · [HEADER discriminator inventory](docs/research/p6-e1-header-suffix-discriminator-availability-2026-12-03.json)
 

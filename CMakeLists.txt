@@ -18,6 +18,8 @@ option(LIBDXFRW_BUILD_QUALIFICATION
     "Build the pinned target/standalone semantic qualification adapters" OFF)
 option(LIBDXFRW_BUILD_LONG_FUZZ
     "Build the opt-in extended deterministic parser fuzz target" OFF)
+option(LIBDXFRW_BUILD_LIBFUZZER
+    "Build opt-in coverage-guided DXF and DWG parser fuzzers" OFF)
 option(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE
     "Enable advisory generated DXF comparisons with an explicitly pinned ezdxf runtime" OFF)
 set(LIBDXFRW_EZDXF_PYTHON_EXECUTABLE "" CACHE FILEPATH
@@ -32,6 +34,9 @@ if(LIBDXFRW_BUILD_DWG2DXF AND NOT LIBDXFRW_BUILD_LIBRARY)
 endif()
 if(LIBDXFRW_BUILD_TESTS AND NOT LIBDXFRW_BUILD_LIBRARY)
     message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires LIBDXFRW_BUILD_LIBRARY")
+endif()
+if(LIBDXFRW_BUILD_LIBFUZZER AND NOT LIBDXFRW_BUILD_LIBRARY)
+    message(FATAL_ERROR "LIBDXFRW_BUILD_LIBFUZZER requires LIBDXFRW_BUILD_LIBRARY")
 endif()
 if(LIBDXFRW_BUILD_LONG_FUZZ AND NOT LIBDXFRW_BUILD_TESTS)
     message(FATAL_ERROR "LIBDXFRW_BUILD_LONG_FUZZ requires LIBDXFRW_BUILD_TESTS")
@@ -107,6 +112,19 @@ if(LIBDXFRW_BUILD_LIBRARY)
     target_compile_features(dxfrw PUBLIC cxx_std_17)
     target_compile_options(dxfrw PRIVATE ${LIBDXFRW_WARNING_FLAGS})
     target_link_libraries(dxfrw PUBLIC Threads::Threads)
+    if(LIBDXFRW_BUILD_LIBFUZZER)
+        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            message(FATAL_ERROR
+                "LIBDXFRW_BUILD_LIBFUZZER requires Clang with libFuzzer support")
+        endif()
+        target_compile_options(dxfrw PRIVATE
+            -fsanitize=fuzzer-no-link,address,undefined
+            -fno-omit-frame-pointer
+            -fno-sanitize-recover=undefined)
+        if(BUILD_SHARED_LIBS)
+            target_link_options(dxfrw PRIVATE -fsanitize=address,undefined)
+        endif()
+    endif()
     if(MSVC)
         # The broad Wave 1 seam reaches five private dxfRW methods directly
         # through its test-only private->public header view.  Keep their
@@ -156,6 +174,41 @@ if(LIBDXFRW_BUILD_LIBRARY)
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
     )
+endif()
+
+if(LIBDXFRW_BUILD_LIBFUZZER)
+    set(LIBDXFRW_FUZZ_COMPILE_FLAGS
+        -fsanitize=fuzzer-no-link,address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=undefined)
+
+    foreach(kind IN ITEMS dxf_ascii dxf_binary dwg)
+        add_executable(libdxfrw_fuzz_${kind}
+            tests/fuzz/fuzz_${kind}.cpp)
+        target_compile_features(libdxfrw_fuzz_${kind} PRIVATE cxx_std_17)
+        target_compile_options(libdxfrw_fuzz_${kind} PRIVATE
+            ${LIBDXFRW_FUZZ_COMPILE_FLAGS}
+            ${LIBDXFRW_WARNING_FLAGS})
+        target_include_directories(libdxfrw_fuzz_${kind} PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz)
+        target_link_libraries(libdxfrw_fuzz_${kind} PRIVATE dxfrw)
+        target_link_options(libdxfrw_fuzz_${kind} PRIVATE
+            -fsanitize=fuzzer,address,undefined)
+    endforeach()
+
+    add_executable(libdxfrw_fuzz_seed_generator
+        tests/fuzz/generate_binary_seed.cpp)
+    target_compile_features(libdxfrw_fuzz_seed_generator PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_fuzz_seed_generator PRIVATE
+        -fsanitize=address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=undefined
+        ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_fuzz_seed_generator PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz)
+    target_link_libraries(libdxfrw_fuzz_seed_generator PRIVATE dxfrw)
+    target_link_options(libdxfrw_fuzz_seed_generator PRIVATE
+        -fsanitize=address,undefined)
 endif()
 
 if(LIBDXFRW_BUILD_DOC)
