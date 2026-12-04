@@ -64,7 +64,8 @@ public:
         return DRW_Entity::parseDwgCommon(version, &input, 0u);
     }
 
-    bool parseBoundary(const BoundaryPaths& source) {
+    bool parseBoundary(const BoundaryPaths& source,
+                       DRW::Version version = kVersion) {
         if (source.bitCount
             > static_cast<std::uint64_t>(
                 std::numeric_limits<std::uint32_t>::max()))
@@ -76,7 +77,7 @@ public:
         std::uint32_t totalBoundItems = 0u;
         std::vector<std::uint32_t> boundaryHandleCounts;
         bool havePixelSize = false;
-        return parseDwgBoundaryData(kVersion, &input, totalBoundItems,
+        return parseDwgBoundaryData(version, &input, totalBoundItems,
                                     boundaryHandleCounts, havePixelSize);
     }
 };
@@ -509,6 +510,122 @@ int runPatternLineCountCase() {
     return 0;
 }
 
+BoundaryPaths makeBoundarySplineBody(std::uint32_t knotCount) {
+    dwgBufferW output;
+    output.putBitLong(1); // One boundary path.
+    output.putBitLong(0); // Edge path.
+    output.putBitLong(1); // One spline edge.
+    output.putRawChar8(4); // Spline edge.
+    output.putBitLong(1); // Degree.
+    output.putBit(0); // Not rational.
+    output.putBit(0); // Not periodic.
+    output.putBitLong(static_cast<std::int32_t>(knotCount));
+    output.putBitLong(2); // Two control points.
+    for (std::uint32_t index = 0; index < knotCount; ++index)
+        output.putBitDouble(static_cast<double>(index));
+    output.put2RawDouble(DRW_Coord(0.0, 0.0, 0.0));
+    output.put2RawDouble(DRW_Coord(1.0, 0.0, 0.0));
+    output.putBitLong(0); // No boundary object handles.
+
+    BoundaryPaths result;
+    result.bytes = output.data();
+    result.bitCount = output.bitCount();
+    return result;
+}
+
+bool scanBoundarySplineBody(const BoundaryPaths& source,
+                            std::uint32_t expectedKnotCount,
+                            std::uint64_t* countStartBit = nullptr) {
+    if (source.bytes.empty())
+        return false;
+    dwgBuffer input(source.bytes.data(), source.bytes.size());
+    if (input.getBitLong() != 1 || input.getBitLong() != 0
+        || input.getBitLong() != 1 || input.getRawChar8() != 4
+        || input.getBitLong() != 1 || input.getBit() != 0
+        || input.getBit() != 0)
+        return false;
+    if (countStartBit != nullptr)
+        *countStartBit = input.getPosition() * 8u + input.getBitPos();
+    if (input.getBitLong()
+            != static_cast<std::int32_t>(expectedKnotCount)
+        || input.getBitLong() != 2)
+        return false;
+    for (std::uint32_t index = 0; index < kDashLimit; ++index)
+        if (input.getBitDouble() != static_cast<double>(index))
+            return false;
+    if (input.getRawDouble() != 0.0 || input.getRawDouble() != 0.0
+        || input.getRawDouble() != 1.0 || input.getRawDouble() != 0.0
+        || input.getBitLong() != 0 || !input.isGood())
+        return false;
+    return input.getPosition() * 8u + input.getBitPos() == source.bitCount;
+}
+
+bool containsBoundarySpline(const TestableHatch& hatch) {
+    if (hatch.loopsnum != 1 || hatch.looplist.size() != 1u
+        || !hatch.looplist.front()
+        || hatch.looplist.front()->objlist.size() != 1u)
+        return false;
+    const auto* spline = dynamic_cast<const DRW_Spline*>(
+        hatch.looplist.front()->objlist.front().get());
+    return spline != nullptr && spline->degree == 1
+        && spline->knotslist.size() == kDashLimit
+        && spline->controllist.size() == 2u
+        && spline->controllist[0] && spline->controllist[1]
+        && spline->controllist[0]->x == 0.0
+        && spline->controllist[0]->y == 0.0
+        && spline->controllist[1]->x == 1.0
+        && spline->controllist[1]->y == 0.0;
+}
+
+int runBoundarySplineKnotCountCase() {
+    const BoundaryPaths valid = makeBoundarySplineBody(kDashLimit);
+    std::uint64_t countStartBit = 0;
+    if (!scanBoundarySplineBody(valid, kDashLimit, &countStartBit)) {
+        std::cerr << "complete HATCH boundary-spline knot scan failed\n";
+        return 1;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitLong(static_cast<std::int32_t>(kDashLimit + 1u));
+    dwgBufferW validField;
+    validField.putBitLong(static_cast<std::int32_t>(kDashLimit));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH spline knot count mutation changes field width\n";
+        return 2;
+    }
+    BoundaryPaths overLimit = valid;
+    if (!replaceEncodedBits(overLimit.bytes, countStartBit, overLimitField)
+        || !scanBoundarySplineBody(overLimit, kDashLimit + 1u)) {
+        std::cerr << "complete over-limit HATCH spline knot scan failed\n";
+        return 3;
+    }
+
+    TestableHatch hatch;
+    if (!hatch.parseBoundary(valid, kDashVersion)
+        || !containsBoundarySpline(hatch)) {
+        std::cerr << "valid AC1021 HATCH boundary-spline control failed\n";
+        return 4;
+    }
+    if (hatch.parseBoundary(overLimit, kDashVersion)
+        || !containsBoundarySpline(hatch)) {
+        std::cerr << "over-limit HATCH spline knot refusal or state "
+                     "preservation failed\n";
+        return 5;
+    }
+    hatch.resetDwgState();
+    if (!hatch.parseBoundary(valid, kDashVersion)
+        || !containsBoundarySpline(hatch)) {
+        std::cerr << "corrected same-instance HATCH spline knot retry failed\n";
+        return 6;
+    }
+
+    std::cout << "AC1021 HATCH complete boundary-spline knot count guard "
+              << "and retry: PASS knots=" << kDashLimit
+              << " mutatedCount=" << kDashLimit + 1u
+              << " bodyBytes=" << valid.bytes.size() << '\n';
+    return 0;
+}
+
 int runSeedPointCountCase() {
     std::vector<std::uint8_t> validBytes;
     if (!encodeSeedControl(kDashLimit, validBytes)) {
@@ -706,5 +823,8 @@ int main(int argc, char** argv) {
         return runSeedPointCountCase();
     if (argc == 2 && std::string_view(argv[1]) == "--pattern-line-count")
         return runPatternLineCountCase();
+    if (argc == 2
+        && std::string_view(argv[1]) == "--boundary-spline-knot-count")
+        return runBoundarySplineKnotCountCase();
     return 2;
 }
