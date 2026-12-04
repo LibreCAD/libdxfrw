@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <cstdint>
+#include <array>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -25,7 +26,8 @@ public:
     static bool cleared(const DRW_Block_Record& record) {
         return record.handle == 0u && record.name.empty()
             && record.block == 0u && record.endBlock == 0u
-            && record.entMap.empty() && record.insertHandles.empty();
+            && record.entMap.empty() && record.insertHandles.empty()
+            && record.insertCount == 0u && record.layoutHandle == 0u;
     }
 
 };
@@ -34,11 +36,15 @@ namespace {
 
 constexpr DRW::Version kVersion = DRW::AC1024;
 constexpr std::uint32_t kOwnedCountGuard = 0xF00000u;
+// Mirrors the separate BLOCK_RECORD INSERT-chain ceiling in drw_objects.cpp.
+constexpr std::uint32_t kInsertCountGuard = 0xF00000u;
 
 struct Body {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0};
     std::uint64_t countEndBit {0};
+    std::uint64_t insertStartBit {0};
+    std::size_t insertMarkerCount {0};
 };
 
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
@@ -72,7 +78,8 @@ void appendStringStream(dwgBufferW& body, const dwgBufferW& strings) {
 }
 
 Body makeBlockRecord(std::uint32_t ownedCount,
-                     std::size_t paddingBytes = 0u) {
+                     std::size_t paddingBytes = 0u,
+                     std::size_t insertMarkers = 0u) {
     dwgBufferW body;
     dwgBufferW strings;
     dwgBufferW handles;
@@ -100,6 +107,17 @@ Body makeBlockRecord(std::uint32_t ownedCount,
 
     body.put3BitDouble(DRW_Coord(0.0, 0.0, 0.0));
     strings.putVariableText(kVersion, ""); // XREF path
+    const std::uint64_t insertStartBit = body.bitCount();
+    std::array<std::uint8_t, 64u * 1024u> markerChunk {};
+    markerChunk.fill(1u);
+    std::size_t markersRemaining = insertMarkers;
+    while (markersRemaining != 0u) {
+        const std::size_t chunkSize =
+            markersRemaining < markerChunk.size()
+                ? markersRemaining : markerChunk.size();
+        body.putBytes(markerChunk.data(), chunkSize);
+        markersRemaining -= chunkSize;
+    }
     body.putRawChar8(0u); // empty INSERT reference chain
     strings.putVariableText(kVersion, ""); // block description
     body.putBitLong(0); // no preview bytes
@@ -120,6 +138,8 @@ Body makeBlockRecord(std::uint32_t ownedCount,
     Body result;
     result.handleBits = static_cast<std::uint32_t>(handles.bitCount());
     result.countEndBit = countEndBit;
+    result.insertStartBit = insertStartBit;
+    result.insertMarkerCount = insertMarkers;
     result.bytes = body.data();
     result.bytes.insert(result.bytes.end(), handles.data().begin(),
                         handles.data().end());
@@ -166,6 +186,46 @@ bool inspectOwnedCount(const Body& source, std::uint32_t expected,
         && remainingBytes >= expected;
 }
 
+bool inspectInsertMarkers(const Body& source,
+                          std::uint64_t& remainingBytes) {
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    dwgBuffer body(source.bytes.data(), source.bytes.size(), &codec);
+    dwgBuffer strings = body;
+    DRW_Block_Record common;
+    if (!DwgBlockOwnershipTestAccess::parseCommon(
+            common, body, strings, source.handleBits)
+        || strings.getVariableText(kVersion, false)
+            != "GENERATED_SECURITY_BLOCK"
+        || body.getBitShort() != 0u)
+        return false;
+    for (unsigned index = 0u; index < 5u; ++index) {
+        if (body.getBit() != 0u)
+            return false;
+    }
+    if (body.getBitLong() != 0)
+        return false;
+    const DRW_Coord basePoint = body.get3BitDouble();
+    if (!body.isGood() || basePoint.x != 0.0 || basePoint.y != 0.0
+        || basePoint.z != 0.0)
+        return false;
+    if (strings.getVariableText(kVersion, false) != "")
+        return false;
+    const std::uint64_t insertStartBit =
+        body.getPosition() * 8u + body.getBitPos();
+    const int available = body.numRemainingBytes();
+    remainingBytes = available < 0 ? 0u : static_cast<std::uint64_t>(available);
+    if (!body.isGood() || insertStartBit != source.insertStartBit
+        || source.insertMarkerCount != static_cast<std::size_t>(kInsertCountGuard) + 1u
+        || remainingBytes <= kInsertCountGuard)
+        return false;
+    for (std::size_t index = 0u; index < source.insertMarkerCount; ++index) {
+        if (body.getRawChar8() != 1u || !body.isGood())
+            return false;
+    }
+    return body.getRawChar8() == 0u && body.isGood();
+}
+
 bool parse(DRW_Block_Record& record, const Body& source) {
     DRW_TextCodec codec;
     codec.setVersion(kVersion, false);
@@ -180,8 +240,54 @@ bool parse(DRW_Block_Record& record, const Body& source) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 || std::string(argv[1]) != "--security-owned-count") {
-        std::cerr << "expected --security-owned-count\n";
+    if (argc != 2) {
+        std::cerr << "expected --security-owned-count or --security-insert-count\n";
+        return 2;
+    }
+    const std::string mode(argv[1]);
+    if (mode == "--security-insert-count") {
+        const Body valid = makeBlockRecord(0u);
+        DRW_Block_Record record;
+        if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+            || record.handle != 0x200u || record.insertCount != 0u) {
+            std::cerr << "valid AC1024 BLOCK_RECORD insert-count control failed\n";
+            return 10;
+        }
+
+        const Body oversized = makeBlockRecord(
+            0u, 0u, static_cast<std::size_t>(kInsertCountGuard) + 1u);
+        std::uint64_t remainingBytes = 0u;
+        if (!inspectInsertMarkers(oversized, remainingBytes)) {
+            std::cerr << "independent prefix probe did not verify the exact "
+                      << "over-limit INSERT marker run; remaining-bytes="
+                      << remainingBytes << '\n';
+            return 11;
+        }
+
+        DRW_TextCodec codec;
+        codec.setVersion(kVersion, false);
+        dwgBuffer malformed(oversized.bytes.data(), oversized.bytes.size(),
+                            &codec);
+        if (DwgBlockOwnershipTestAccess::parse(
+                record, malformed, oversized.handleBits)
+            || malformed.isGood()
+            || !DwgBlockOwnershipTestAccess::cleared(record)) {
+            std::cerr << "over-limit AC1024 BLOCK_RECORD INSERT chain was not "
+                      << "refused/reset\n";
+            return 12;
+        }
+        if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+            || record.handle != 0x200u || record.insertCount != 0u) {
+            std::cerr << "corrected AC1024 BLOCK_RECORD INSERT retry failed\n";
+            return 13;
+        }
+        std::cout << "AC1024 generated BLOCK_RECORD INSERT chain exceeds "
+                  << kInsertCountGuard << " after " << remainingBytes
+                  << " bytes remain; reset/retry PASS\n";
+        return 0;
+    }
+    if (mode != "--security-owned-count") {
+        std::cerr << "unknown security mode: " << mode << '\n';
         return 2;
     }
 

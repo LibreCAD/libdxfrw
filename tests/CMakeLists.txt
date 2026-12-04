@@ -631,6 +631,11 @@ add_test(NAME libdxfrw_security_ac1024_block_record_owned_count
 set_tests_properties(libdxfrw_security_ac1024_block_record_owned_count PROPERTIES
     LABELS "security;dwg;generated;count;limit;retry"
     TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1024_block_record_insert_count
+    COMMAND libdxfrw_dwg_block_record_count_security_tests --security-insert-count)
+set_tests_properties(libdxfrw_security_ac1024_block_record_insert_count PROPERTIES
+    LABELS "security;dwg;generated;count;limit;retry"
+    TIMEOUT 60)
 
 # Optional independently produced large LTYPE_CONTROL callback graph. ODA
 # and LibreDWG are external and generated drawings stay in the build tree.

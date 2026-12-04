@@ -8625,12 +8625,50 @@
         "parent": "SEC.untrusted-input-resilience",
         "stage": "test",
         "scopePolicy": "Split by owning source/version and exact guard; one generated object profile does not qualify other DWG count/length owners.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1024-block-record-insert-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-block-record-insert"
+        ],
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-block-record",
         "deliverable": "Qualify other versioned DWG count and length guards",
         "readiness": "conditional",
         "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
         "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the completed AC1024 LTYPE_CONTROL MaxOwnedObjectCount case and AC1024 BLOCK_RECORD 0xF00000 reader-guard case. Keep source-bound page arithmetic and full-file publication in their separate gates.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "readinessReason": "Retired after selecting and completing the separate AC1024 BLOCK_RECORD INSERT-chain count guard; retain the next DWG count/length owner as a conditional residual."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "scopePolicy": "Split by exact owning source, version and guard; one BLOCK_RECORD marker profile does not qualify other DWG count/length owners.",
+        "supersededBy": [],
+        "id": "SEC.4.ac1024-block-record-insert-count-corpus",
+        "deliverable": "Qualify the AC1024 BLOCK_RECORD INSERT-chain exact reader guard and corrected same-object retry",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_Block_Record::parseDwg marker owner, exact 0xF00000 guard, ODA §20.4.52 RC sequence and generated buffer primitives are identified in the current repository.",
+        "acceptance": "Generate an empty-chain valid AC1024 BLOCK_RECORD and a body with exactly 0xF00000+1 nonzero RC markers followed by the zero terminator. Independently decode the common/name/body prefix and entire marker run, confirm sufficient body bytes remain, and require refusal on the first marker beyond the guard before parsedInsertHandles reservation. Verify input invalidation, prior-state reset and corrected retry on the same DRW_Block_Record under AddressSanitizer. Treat the threshold as a reader guard, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-block-record-insert-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-block-record-insert-count-corpus-2026-12-04.json",
+          "tests/dwg_block_record_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "readinessReason": "The generated AC1024 prefix probe verifies all 0xF00000+1 nonzero RC markers with sufficient remaining bytes. The ASan CTest refused before handle-list reservation, reset prior state and passed corrected same-object retry."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "scopePolicy": "Split by exact owning source, version and guard; one BLOCK_RECORD marker profile does not qualify other DWG count/length owners.",
+        "supersededBy": [],
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-block-record-insert",
+        "deliverable": "Qualify other versioned DWG count and length guards",
+        "readiness": "conditional",
+        "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
+        "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the AC1024 LTYPE_CONTROL MaxOwnedObjectCount case, AC1024 BLOCK_RECORD 0xF00000 owned-object guard, and AC1024 BLOCK_RECORD 0xF00000 INSERT-chain guard. Keep source-bound page arithmetic and full-file publication in their separate gates.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
@@ -10839,6 +10877,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-block-record-owned-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-block-record-owned-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item still spans independent owners and versions. Retire it after closing the generated AC1024 BLOCK_RECORD INSERT-chain reader guard with its RC terminator, bounded refusal and same-object retry; keep the next DWG count/length profile conditional. Scope expansion adds one active child and only this selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-block-record-insert-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-block-record-insert"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-block-record"
+      ],
+      "oldActiveTotal": 18,
+      "newActiveTotal": 19,
+      "oldCompletedTotal": 13,
+      "newCompletedTotal": 14,
+      "evidence": [
+        "docs/research/parser-security-ac1024-block-record-insert-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-block-record-insert-count-corpus-2026-12-04.json"
       ]
     }
   ],
