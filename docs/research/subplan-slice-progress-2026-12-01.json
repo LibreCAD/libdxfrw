@@ -10706,12 +10706,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE and LWPOLYLINE controls, AC1024+ LWPOLYLINE vertex IDs, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root breaks/line points/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE and LWPOLYLINE vertex/bulge/width controls, AC1024+ LWPOLYLINE vertex IDs, generated AC1024 MESH vertex/face-stream/edge/crease counts, AC1024 IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-spline-control-point-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-spline-control-point-count"
+        ],
+        "readinessReason": "The generated AC1024 SPLINE control-point count boundary control is complete; other exact source/version count and length owners remain unselected."
+      },
+      {
+        "id": "SEC.4.ac1024-spline-control-point-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 SPLINE control-point count and degree-one structural boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "AC1024 DRW_Spline::parseDwgSplineBody, the 1,000,000-item local knot/control bounds, the degree-one layout relation knotCount = controlCount + degree + 1, and ODA §20.4.40 are available.",
+        "acceptance": "Generate a degree-one AC1024 SPLINE body with 1,000,000 knots and 999,998 control points, independently scan the positive body, then change only the same-width BL control count to 1,000,001. Prove exact local count-guard refusal before consuming the field or reserving/traversing control vectors, preserve the previously parsed spline, and parse the corrected body on the same instance under AddressSanitizer. ODA §20.4.40 defines BL Numctrlpts and repeated 3BD control points; the one-million-item bound is local policy. Keep evidence limited to direct body-helper parsing.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spline-control-point-count-2026-12-04.json",
+          "docs/research/parser-security-ac1024-spline-control-point-count-2026-12-04.md",
+          "tests/dwg_ac1024_spline_control_point_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners. Keep generated local-profile body controls separate from physical entity-frame, full-file and native qualification.",
+        "supersededBy": [],
+        "readinessReason": "The generated positive body is independently scanned through one million knots and 999,998 control records and parses successfully. A count-only same-width mutation to 1,000,001 is refused before the count field is consumed or control vectors are reserved/traversed; previously parsed state is preserved and corrected same-instance retry passes under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-spline-control-point-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 SPLINE control-point count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next exact source/version count or length owner has been selected after the generated AC1024 MLEADER text column-size-count control."
+        "readinessReason": "No next exact source/version count or length owner has been selected after the generated AC1024 SPLINE control-point-count control."
       }
     ]
   },
@@ -14037,6 +14075,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-mleader-column-size-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-mleader-column-size-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1024 SPLINE control-point count boundary is complete with ODA §20.4.40 field layout, an independently scanned positive body, count-only over-limit refusal, state preservation and corrected same-instance retry. Retire the prior count/length residual, record exact local-boundary evidence, and retain other source/version owners. The one-million-item bounds and generated direct-body profile do not establish physical-file or independent-producer/native qualification.",
+      "addedIds": [
+        "SEC.4.ac1024-spline-control-point-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-spline-control-point-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mleader-column-size-count"
+      ],
+      "oldActiveTotal": 74,
+      "newActiveTotal": 75,
+      "oldCompletedTotal": 69,
+      "newCompletedTotal": 70,
+      "evidence": [
+        "docs/research/parser-security-ac1024-spline-control-point-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-spline-control-point-count-2026-12-04.json"
       ]
     }
   ],
