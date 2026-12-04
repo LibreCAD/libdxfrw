@@ -9703,20 +9703,53 @@
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-count",
         "parent": "SEC.untrusted-input-resilience",
-        "deliverable": "Qualify the next versioned DWG count or length guard after the AC1021 HATCH gradient-color count",
+        "deliverable": "Qualify the next versioned DWG count or length guard after the AC1021 HATCH gradient-text budget",
         "stage": "test",
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible acceptance path.",
         "acceptance": "For one exact versioned DWG owner, prove the local count/length guard using an authoritative ODA field layout, valid control, bounded over-limit or truncation input, state/output preservation and corrected retry where supported. Do not repeat completed count owners.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
-        "readinessReason": "The AC1021 HATCH gradient-color count and prior listed count owners are covered; select another exact source-backed owner before the next corpus is ready.",
+        "readinessReason": "Retired after qualifying the AC1021 HATCH aggregate gradient-text byte budget through the generated color-name control; other exact count/length owners and text fields remain open.",
         "supersededBy": [
-          "SEC.4.ac1021-hatch-gradient-color-count-corpus",
-          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-count"
+          "SEC.4.ac1021-hatch-gradient-text-budget-length-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-text-budget"
         ]
+      },
+      {
+        "id": "SEC.4.ac1021-hatch-gradient-text-budget-length-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 HATCH aggregate gradient color-name text budget and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 HATCH gradient parser, generated writer and local aggregate string-byte guard are available; ODA v5.4.1 §20.4.75 defines the gradient records and optional text fields.",
+        "acceptance": "Generate a full AC1021 HATCH with 512 complete gradient records and color names totaling exactly 16 MiB decoded UTF-8. Independently scan all records and encoded text, mutate only the final same-width UTF-16 length by one unit, prove full-parser refusal at the aggregate text guard and state reset, then corrected same-instance retry. The local text budget is not a DWG format maximum; this control does not claim independent producer/native CAD support or separate coverage for color-book names and non-empty gradient names.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-hatch-gradient-text-budget-length-2026-12-04.md",
+          "docs/research/parser-security-ac1021-hatch-gradient-text-budget-length-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 HATCH aggregate color-name text-budget control is complete; keep color-book-name and gradient-name contributions, producer/native CAD, other owners, graph and page qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "The full parser accumulates decoded bytes for gradient color names, color-book names and the gradient name against 16 MiB. The generated exact-budget control, same-width one-unit mutation, refusal/reset and corrected retry all pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-text-budget",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count/length owners and HATCH gradient text fields",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact versioned DWG count/length owner or an independently tested HATCH color-book/gradient-name budget contribution; bind its source guard and valid control before authoring the mutation.",
+        "acceptance": "For one exact owner/field, use authoritative ODA layout where applicable and a bounded valid control. Prove over-limit or truncation refusal, caller/object state preservation and corrected retry where supported. Do not repeat completed count owners or infer a format maximum from the reader budget.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source-bound owner/field per child; keep independent text fields or DWG owners as explicit residual work.",
+        "supersededBy": [],
+        "readinessReason": "The AC1021 color-name aggregate budget is now covered. Other DWG count/length owners and the color-book-name and non-empty gradient-name contributions remain unqualified; select one concrete owner before marking it ready."
       }
     ]
   },
@@ -12501,6 +12534,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-hatch-gradient-color-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-hatch-gradient-color-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length residual still spans distinct owners and the HATCH gradient text budget has separately accounted color-name, color-book-name and gradient-name fields. Retire the residual after closing the generated AC1021 color-name aggregate-budget control; retain other count/length owners and untested text fields as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-hatch-gradient-text-budget-length-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-text-budget"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-count"
+      ],
+      "oldActiveTotal": 47,
+      "newActiveTotal": 48,
+      "oldCompletedTotal": 42,
+      "newCompletedTotal": 43,
+      "evidence": [
+        "docs/research/parser-security-ac1021-hatch-gradient-text-budget-length-2026-12-04.md",
+        "docs/research/parser-security-ac1021-hatch-gradient-text-budget-length-2026-12-04.json"
       ]
     }
   ],
