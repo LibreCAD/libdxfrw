@@ -18,7 +18,7 @@ constexpr DRW::Version kVersion = DRW::AC1021;
 constexpr std::uint32_t kMaximumVertexCount = 1000000u;
 constexpr std::int32_t kOverLimitVertexCount = 1000001;
 
-enum class CountField { VertexCount, BulgeCount };
+enum class CountField { VertexCount, BulgeCount, WidthCount };
 
 class LWPolylineProbe final : public DRW_LWPolyline {
 public:
@@ -32,8 +32,10 @@ public:
             || !body.isGood() || oType != 77u)
             return false;
         const std::uint16_t flags = body.getBitShort();
-        if (field == CountField::BulgeCount) {
-            if (!body.isGood() || (flags & 16u) == 0u)
+        if (field != CountField::VertexCount) {
+            const std::uint16_t requiredFlag =
+                field == CountField::BulgeCount ? 16u : 32u;
+            if (!body.isGood() || (flags & requiredFlag) == 0u)
                 return false;
             const std::int32_t vertexCount = body.getBitLong();
             if (!body.isGood()
@@ -49,7 +51,8 @@ public:
 };
 
 std::vector<std::uint8_t> makeLWPolylineObject(std::uint32_t vertexCount,
-                                               bool includeBulges = false) {
+                                               bool includeBulges = false,
+                                               bool includeWidths = false) {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
     DRW_LWPolyline polyline;
@@ -62,6 +65,10 @@ std::vector<std::uint8_t> makeLWPolylineObject(std::uint32_t vertexCount,
     vertex->y = 0.0;
     if (includeBulges)
         vertex->bulge = 1.0;
+    if (includeWidths) {
+        vertex->stawidth = 1.0;
+        vertex->endwidth = 2.0;
+    }
     polyline.vertlist.assign(vertexCount, vertex);
 
     if (!writer.encodeEntity(&polyline))
@@ -105,9 +112,11 @@ bool patchBitLong(std::vector<std::uint8_t>& data,
 
 int runCountCase(CountField field) {
     const bool bulgeCount = field == CountField::BulgeCount;
-    const char* const countName = bulgeCount ? "bulge" : "vertex";
+    const bool widthCount = field == CountField::WidthCount;
+    const char* const countName = bulgeCount ? "bulge"
+        : (widthCount ? "width" : "vertex");
     std::vector<std::uint8_t> maximum =
-        makeLWPolylineObject(kMaximumVertexCount, bulgeCount);
+        makeLWPolylineObject(kMaximumVertexCount, bulgeCount, widthCount);
     if (maximum.empty()) {
         std::cerr << "could not encode AC1021 LWPOLYLINE maximum "
                   << countName << "-count control\n";
@@ -133,7 +142,12 @@ int runCountCase(CountField field) {
         || probe.vertlist.size() != kMaximumVertexCount
         || (bulgeCount
             && (probe.vertlist.front()->bulge != 1.0
-                || probe.vertlist.back()->bulge != 1.0))) {
+                || probe.vertlist.back()->bulge != 1.0))
+        || (widthCount
+            && (probe.vertlist.front()->stawidth != 1.0
+                || probe.vertlist.front()->endwidth != 2.0
+                || probe.vertlist.back()->stawidth != 1.0
+                || probe.vertlist.back()->endwidth != 2.0))) {
         std::cerr << "AC1021 LWPOLYLINE maximum " << countName
                   << "-count control failed\n";
         return 3;
@@ -191,12 +205,14 @@ int runCountCase(CountField field) {
     }
 
     const std::vector<std::uint8_t> corrected =
-        makeLWPolylineObject(2u, bulgeCount);
+        makeLWPolylineObject(2u, bulgeCount, widthCount);
     dwgBuffer retryInput(corrected.data(), corrected.size());
     if (corrected.empty() || !probe.parseDwg(kVersion, &retryInput, 0u)
         || !retryInput.isGood() || probe.handle != 0x120u
         || probe.vertexnum != 2 || probe.vertlist.size() != 2u
-        || (bulgeCount && probe.vertlist[0]->bulge != 1.0)) {
+        || (bulgeCount && probe.vertlist[0]->bulge != 1.0)
+        || (widthCount && (probe.vertlist[0]->stawidth != 1.0
+                           || probe.vertlist[0]->endwidth != 2.0))) {
         std::cerr << "corrected same-object LWPOLYLINE " << countName
                   << "-count retry failed\n";
         return 9;
@@ -218,6 +234,8 @@ int main(int argc, char** argv) {
         return runCountCase(CountField::VertexCount);
     if (argc == 2 && std::string(argv[1]) == "--bulge-count")
         return runCountCase(CountField::BulgeCount);
-    std::cerr << "expected optional --bulge-count selector\n";
+    if (argc == 2 && std::string(argv[1]) == "--width-count")
+        return runCountCase(CountField::WidthCount);
+    std::cerr << "expected optional --bulge-count or --width-count selector\n";
     return 64;
 }

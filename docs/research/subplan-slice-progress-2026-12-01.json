@@ -10242,6 +10242,24 @@
         "readinessReason": "Retired after the AC1021 LWPOLYLINE one-million bulge-count control; the new residual excludes the vertex and bulge count guards and keeps other versioned count/length owners conditional."
       },
       {
+        "id": "SEC.4.ac1021-lwpolyline-width-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 LWPOLYLINE optional width-count reader guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.85 defines conditional numwidths BL followed by repeated 2BD width pairs; committed DRW_LWPolyline::parseDwg checks this field with kMaxLWPolylineVertices.",
+        "acceptance": "Generate and fully parse one million AC1021 LWPOLYLINE vertices and width pairs. Change only one bit in the same-width numwidths BL to 1,000,001, then prove refusal at the local count guard after bounded pointer-vector reservation but before vertex materialization and coordinate/width traversal; prove reset and corrected same-object retry under ASan. The limit is local reader policy.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-lwpolyline-width-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-lwpolyline-width-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 LWPOLYLINE optional width-count field and reader-guard outcome is atomic. Other optional counts, producers, native CAD and versions remain separate.",
+        "supersededBy": [],
+        "readinessReason": "ODA defines the conditional width count and the source count guard is bound; the maximum positive control, same-width one-bit over-limit mutation, exact refusal/reset and corrected retry passed under ASan."
+      },
+      {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-bulge-count",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 LWPOLYLINE bulge count",
@@ -10249,12 +10267,30 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE profiles, LWPOLYLINE vertex and bulge counts, and INSERT/MINSERT owned-object controls and previously completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D/3D/PFACE/MESH POLYLINE, LWPOLYLINE vertex/bulge counts, INSERT and MINSERT count controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1021-lwpolyline-width-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-width-count"
+        ],
+        "readinessReason": "Retired after the AC1021 LWPOLYLINE one-million width-count control; the new residual excludes the vertex, bulge and width count guards and keeps other versioned count/length owners conditional."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-width-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 LWPOLYLINE width count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE profiles, LWPOLYLINE vertex, bulge and width counts, and INSERT/MINSERT owned-object controls and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D/3D/PFACE/MESH POLYLINE, LWPOLYLINE vertex/bulge/width counts, INSERT and MINSERT count controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 LWPOLYLINE bulge-count control."
+        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 LWPOLYLINE width-count control."
       }
     ]
   },
@@ -13340,6 +13376,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-lwpolyline-bulge-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-lwpolyline-bulge-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 LWPOLYLINE one-million width-count control is complete. Retire the prior bulge-count residual, record this exact optional count and guard outcome, and retain other source/version owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-lwpolyline-width-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-width-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-bulge-count"
+      ],
+      "oldActiveTotal": 62,
+      "newActiveTotal": 63,
+      "oldCompletedTotal": 57,
+      "newCompletedTotal": 58,
+      "evidence": [
+        "docs/research/parser-security-ac1021-lwpolyline-width-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-lwpolyline-width-count-2026-12-04.json"
       ]
     }
   ],

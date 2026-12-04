@@ -8455,6 +8455,12 @@ add_test(NAME libdxfrw_security_ac1021_lwpolyline_bulge_count_corpus
 set_tests_properties(libdxfrw_security_ac1021_lwpolyline_bulge_count_corpus
     PROPERTIES LABELS "security;dwg;fast;AC1021;generated;lwpolyline;bulge;count;retry"
     TIMEOUT 180)
+add_test(NAME libdxfrw_security_ac1021_lwpolyline_width_count_corpus
+    COMMAND libdxfrw_security_ac1021_lwpolyline_vertex_count_tests
+        --width-count)
+set_tests_properties(libdxfrw_security_ac1021_lwpolyline_width_count_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1021;generated;lwpolyline;width;count;retry"
+    TIMEOUT 180)
 
 add_executable(libdxfrw_security_ac1021_insert_owned_attribute_count_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_insert_owned_attribute_count_security_tests.cpp)
