@@ -1,0 +1,151 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-04",
+  "slice": "C5.3.s01",
+  "status": "LOCAL_HOST_INTAKE_INVENTORY_COMPLETE_NATIVE_PROFILE_UNKNOWN",
+  "scope": "Record available remote ObjectARX host input and exact profile fields still missing; no connection, build, native operation, or support qualification.",
+  "intake": {
+    "path": "tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md",
+    "sha256": "12caa4a79fe7dc88878335e3c57a7d521307695a7145a6c90901890ba7047628",
+    "hostAvailability": "user-confirmed",
+    "profileResponseDate": "2026-12-03",
+    "response": "release/build, Windows, SDK/toolchain and artifact-return details are unknown",
+    "unknownFields": [
+      "AutoCAD product, year, full build and ACADVER",
+      "Windows edition, version and build",
+      "Full AutoCAD scratch open/save/close/reopen capability",
+      "ObjectARX SDK release, compiler/toolset, and plugin build/load capability",
+      "Artifact-return route for drawings, logs, screenshots and hashes"
+    ],
+    "machineIdentityCollected": false,
+    "credentialsCollected": false
+  },
+  "readinessReceipt": {
+    "path": "docs/research/p8-consumer-inventory-readiness-2026-12-02.json",
+    "sha256": "dac79882cce87c98359e0e1d06ecc6e4a706da018b11cb131bbd09d140006ae2"
+  },
+  "packetInventory": [
+    {
+      "gate": "P4-B",
+      "status": "OWNER_INVENTORY_ONLY_NO_DEDICATED_NATIVE_PACKET_IDENTIFIED",
+      "requiredDiscriminator": "An API-known AC1032 nested associative-network graph matched to an exact saved drawing and independently decoded wire graph.",
+      "ownerReadiness": {
+        "path": "docs/research/p4-ac1032-assocnetwork-evidence-readiness-2026-11-17.json",
+        "sha256": "d47702f08fb52b9a160b807a0b621fa3ebbfb84b218d9a8707463b6072cb57ff"
+      },
+      "dedicatedRunnablePacket": null
+    },
+    {
+      "gate": "P4-C",
+      "status": "PREPARED_FOR_VERSION_MATCHED_HOST_NOT_EXECUTED",
+      "requiredDiscriminator": "AutoCAD 2024 creates an AC1027 sweep pair with two distinct documented ScaleFactor states, followed by native reopen and independent source/wire comparison.",
+      "packetReadiness": {
+        "path": "docs/research/p4c-autocad-2024-managed-witness-packet-2026-11-18.json",
+        "sha256": "0a220ecca7a808406ed671b2d4c7d1567f38742708030c8f08ac75981dea5a93"
+      },
+      "files": [
+        {"path": "tools/research/P4C_SWEEP_WITNESS_README.md", "sha256": "3a0ea18e8d4ea897c9c88b1a7d2532de1b54a0db6e67fa0689759261a2dab3bb"},
+        {"path": "tools/research/p4c_sweep_witness.cs", "sha256": "be0748c695748e2f40e9eeb1fc81639712c211c94dab31b1466f1c091790a79e"},
+        {"path": "tools/research/p4c_sweep_witness.csproj", "sha256": "566191a645e95d47a942bb89c5e99aa5f5fe7ec2b5ba2b3d25387c289855e930"}
+      ]
+    },
+    {
+      "gate": "P4-D",
+      "status": "PREPARED_NOT_EXECUTED_ON_NATIVE_HOST",
+      "requiredDiscriminator": "Open and reopen the exact candidate DXFs and record warnings, layout/view/UCS behavior and the selected aerial SUN or SORTENTSTABLE source graph.",
+      "files": [
+        {"path": "tools/research/P4D_LAYOUT_REOPEN_README.md", "sha256": "f09ee9604580cca075292e9b3fbbf2887465d90ad951e3d109afaabb3f8d0a1f"},
+        {"path": "tools/research/p4d_layout_reopen.cs", "sha256": "4c07b28ea0f6e3db9c9ff67a0d7eb2f1b9bf960c80ae1f1f45931de961e48353"},
+        {"path": "tools/research/p4d_layout_reopen.csproj", "sha256": "1629ccdffe6764ede7cf73ef6540c8c5ceffe3e77ac76972ded10ec78667d8cd"},
+        {"path": "tools/research/P4D_AERIAL_SUN_OBSERVER.md", "sha256": "a3c37abcb29d2799cc2152582319d78d8af147e21113a09d9424f615c65f5bec"},
+        {"path": "tools/research/p4d_aerial_sun_observer.cs", "sha256": "d9f0d98453e7c43a8c5a16c28eb1d704a43fbfe693c09ee0aff2ff65f82ea0b4"},
+        {"path": "tools/research/p4d_aerial_sun_observer.csproj", "sha256": "da91b7542bba429cb70ccf5ff87668b045f85190d5b22eda31b8eb724fff6659"}
+      ]
+    },
+    {
+      "gate": "P5-D",
+      "status": "PREPARED_NOT_BUILT_OR_RUN_ON_AUTODESK",
+      "targetProfile": "Full AutoCAD 2024 Windows x64 and .NET Framework 4.8; another profile requires review.",
+      "requiredDiscriminator": "An AC1024 TABLE block-content cell contains an ATTDEF with P5D_NOTE=DEFAULT_NOTE while the effective cell value is OVERRIDDEN_NOTE; record exact owners and independent reopen.",
+      "historicalReadinessReceipt": {
+        "path": "docs/research/p5d-ac1024-objectarx-witness-packet-readiness-2026-11-19.json",
+        "sha256": "c149c4079dfb51f9b80bdd64b41b17e45580367ec92d6a3a314ded849bbd23a8"
+      },
+      "files": [
+        {"path": "tools/research/P5D_AC1024_TABLE_WITNESS_README.md", "sha256": "828e33dec34eeb1816de5c187f1b37b00d67e0e4f95072447e8364526e62f6ab"},
+        {"path": "tools/research/p5d_ac1024_table_witness.cs", "sha256": "300447c2763e5c31d9e5c45de7a10960e5156992b070593b571f9a758892e5d7"},
+        {"path": "tools/research/p5d_ac1024_table_witness.csproj", "sha256": "53219c720ef97b311a2057c4e5ede8aad813f3b8972d3c68c320ac540e1b1912"}
+      ],
+      "sourceHashNote": "Use the current file hashes above for this receipt; the historical packet-readiness receipt records an older source-file revision."
+    },
+    {
+      "gate": "P6-A",
+      "status": "PREPARED_NOT_BUILT_OR_RUN_ON_AUTODESK",
+      "targetProfile": "Full AutoCAD 2024 Windows x64 and .NET Framework 4.8; another release requires packet review.",
+      "requiredDiscriminator": "A native IMAGEDEF/IMAGE/reactor graph through create/register, save/reopen, remove/erase, clone and WBLOCK operations.",
+      "roleReadiness": {
+        "path": "docs/research/p6-imagedef-objectarx-parent-role-boundary-2026-11-14.json",
+        "sha256": "3c8960386a1baad570a2b80724b043d73f62e06753524ac4f82c9bcd4487a4f9"
+      },
+      "files": [
+        {"path": "tools/research/P6A_IMAGEDEF_WITNESS_README.md", "sha256": "d26798355badece3745e5e1da4ef485850cacc5956b8b892eacdcc1250cec717"},
+        {"path": "tools/research/p6a_imagedef_witness.cs", "sha256": "33bd2bafa35ff116a5cdc7f806d046f52c9b5575521f611fd4da05949bf80799"},
+        {"path": "tools/research/p6a_imagedef_witness.csproj", "sha256": "5cf4d2f6e9ed8294078a57ea22f88ff4e96c352f324e8f5ccb58b586f2a290e4"}
+      ]
+    },
+    {
+      "gate": "AC1012 dictionary witness",
+      "status": "SCRATCH_PACKET_GENERATION_RECORDED_NATIVE_SEMANTICS_OPEN",
+      "requiredDiscriminator": "On a normal-open AC1012 source, observe physical 280/281 fields and dictionary clone/merge behavior for controlled distinguishable entries; keep source output and native operation identities separate.",
+      "packetReadiness": {
+        "path": "docs/research/p6-ac1012-generated-native-packet-2026-11-21.json",
+        "sha256": "67874ffdff62191470e669497b6e8d113ec43e2d9409e0415203400a427aef02"
+      },
+      "files": [
+        {"path": "tools/research/AC1012_DICTIONARY_NATIVE_WITNESS.md", "sha256": "f63bb01d5bde16202192c7c1956f3fb88ec2bee07614d7b4ace3ea34314c265b"},
+        {"path": "tools/research/package_ac1012_dictionary_witness.py", "sha256": "6e1838c4aacdbde641698ac0cd88f76ad829c0199f00f0afddc13ba1bf171ac9"},
+        {"path": "tools/research/generate_ac1012_dictionary_witness.py", "sha256": "e894a15e91ab489efcee19651f1595a1f68b931f6baaaa5064883a32231f0d3a"},
+        {"path": "tools/research/generate_ac1012_dictionary_merge_samples.py", "sha256": "3182cf0faf183f828090a834caa3dc821fbfacd0ea92ec6a7df9f0a6d0919288"}
+      ],
+      "generatedSourcesInRepository": false
+    },
+    {
+      "gate": "P8-D3 XDATA scale",
+      "status": "MOCK_STUB_COMPILED_NATIVE_PACKET_NOT_RUN",
+      "targetProfile": "Full AutoCAD 2024 Windows x64 and .NET Framework 4.8.",
+      "requiredDiscriminator": "Compare direct XDataTransformBy separately from built-in Entity.TransformBy and independently read each role-classified XDATA value."
+    }
+  ],
+  "packetDiscriminators": {
+    "P4-B": "API-known AC1032 associative network compared with exact saved and decoded wire graph",
+    "P4-C": "AutoCAD 2024 sweep packet; exact source objects and expected sweep values",
+    "P4-D": "Native open/reopen of exact DXFs; warnings, layout and viewport behavior",
+    "P5-D": "AutoCAD 2024 Windows x64 and .NET Framework 4.8 TABLE witness, or packet-specific profile review",
+    "P6-A": "IMAGEDEF create/register, save/reopen, remove/erase, clone and WBLOCK lifecycle",
+    "AC1012 dictionary": "R14 clone/ownership fields and duplicate-merge behavior",
+    "P8-D3 XDATA": "AutoCAD 2024 Windows x64 direct XDataTransformBy separated from built-in Entity.TransformBy"
+  },
+  "p8d3Packet": {
+    "readinessReceipt": "docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json",
+    "readinessReceiptSha256": "86648eb31f8c5a9f55f726eec74b7f1828e27c9e2256de45e8552e340227fd30",
+    "mockOnly": true,
+    "sourceFiles": [
+      {
+        "path": "tools/research/P8D_XDATA_SCALE_WITNESS.md",
+        "sha256": "f48d5e510cc658c9c1cce57efa6ff9f0fcc96e87a9c0450a4cf66e9d6d7724cf"
+      },
+      {
+        "path": "tools/research/p8d_xdata_scale_witness.cs",
+        "sha256": "2cf3ba76a6df2babd3dc79bc6e9b8bf783726fc2f3090630059155a7cd05b6f6"
+      },
+      {
+        "path": "tools/research/p8d_xdata_scale_witness.csproj",
+        "sha256": "fdb8bcdb18a600f9e89a49e9ab4c4b51071fdd9a2b73003908b664158f1baae5"
+      }
+    ]
+  },
+  "nativeSourceOrOutputHashes": [],
+  "remainingSlice": "C5.3.s02",
+  "remainingPrerequisite": "Return the AutoCAD/Windows/SDK and artifact-route profile, then run only the compatible native packets with source/output hashes and operation transcripts.",
+  "supportClaimEffect": "none"
+}

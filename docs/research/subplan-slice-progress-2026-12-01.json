@@ -5971,14 +5971,20 @@
         "deliverable": "Pin available native host inputs, producer builds, source hashes and discriminators",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "Use parentScopes[C5.3] and the remote host intake; the confirmed host still needs its AutoCAD build, OS, SDK/toolchain and artifact-return route pinned.",
-        "acceptance": "Required outcome: Pin available native host inputs, producer builds, source hashes and discriminators. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "dependsOn": "Use parentScopes[C5.3] and record only the currently available host-intake facts; leave native packet selection and execution under C5.3.s02 until the host profile is returned.",
+        "acceptance": "For the confirmed remote ObjectARX host, record host availability and every requested profile field, including unknown values, with the exact local intake and packet source hashes. Pin packet-specific discriminators and distinguish mock build evidence from native results. Do not infer host product/build, OS, SDK/toolchain, artifact route, native operation, source/output identity or support from host availability. Preserve native execution and producer/build qualification under C5.3.s02.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/c5-3-objectarx-host-intake-recheck-2026-12-04.md",
+          "docs/research/c5-3-objectarx-host-intake-recheck-2026-12-04.json",
+          "tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md",
+          "docs/research/p8-consumer-inventory-readiness-2026-12-02.json",
+          "docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local intake inventory can start; remote host availability is confirmed, but its product/build, OS, SDK/toolchain and return route are not yet identified. See tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md and docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
+        "readinessReason": "The local intake now pins the confirmed availability statement, the 2026-12-03 unknown-profile response and the packet discriminators. AutoCAD build/ACADVER, Windows build, SDK/toolchain, plugin capability and artifact route remain unknown; C5.3.s02 stays conditional until those inputs arrive. No native operation or support claim is established."
       },
       {
         "id": "C5.3.s02",

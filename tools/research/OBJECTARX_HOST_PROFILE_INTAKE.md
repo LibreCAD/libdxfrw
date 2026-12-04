@@ -13,6 +13,8 @@ not yet been identified. The P5-D TABLE packet additionally needs AutoCAD
 2024 Windows x64 with .NET Framework 4.8, or a profile-specific review before
 it is built on a different release.
 
+On 2026-12-03 the user replied that the requested release/build, Windows, SDK/toolchain and artifact-return details are **unknown**. Host availability was previously confirmed; this answer does not establish that the host or any specific capability is unavailable. The profile-dependent runs remain conditional until the missing details are obtained.
+
 ## Host details to return
 
 - AutoCAD product name, release/year, full build/update, and `ACADVER` value
