@@ -20,6 +20,9 @@ struct BoundaryPaths {
     std::uint64_t bitCount {0u};
     std::uint32_t pathCount {0u};
     std::uint32_t vertexCount {0u};
+    std::uint32_t boundaryHandleCount {0u};
+    std::vector<std::uint8_t> handleBytes;
+    std::uint64_t handleBitCount {0u};
 };
 
 class TestableHatch final : public DRW_Hatch {
@@ -61,7 +64,8 @@ void expectedVertex(std::uint32_t index, double& x, double& y) {
 }
 
 BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount,
-                                std::uint32_t vertexCount) {
+                                std::uint32_t vertexCount,
+                                std::uint32_t boundaryHandleCount = 0u) {
     dwgBufferW output;
     output.putBitLong(static_cast<std::int32_t>(pathCount));
     for (std::uint32_t path = 0u; path < pathCount; ++path) {
@@ -76,7 +80,7 @@ BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount,
             output.putRawDouble(x);
             output.putRawDouble(y);
         }
-        output.putBitLong(0); // No source boundary handles.
+        output.putBitLong(static_cast<std::int32_t>(boundaryHandleCount));
     }
 
     BoundaryPaths result;
@@ -84,6 +88,21 @@ BoundaryPaths makeBoundaryPaths(std::uint32_t pathCount,
     result.bitCount = output.bitCount();
     result.pathCount = pathCount;
     result.vertexCount = vertexCount;
+    result.boundaryHandleCount = boundaryHandleCount;
+    dwgBufferW handles;
+    for (std::uint32_t index = 0u; index < boundaryHandleCount; ++index) {
+        dwgHandle reference;
+        reference.code = DRW::DwgSoftPointer;
+        reference.ref = 0xA00000u + index;
+        reference.ref64 = reference.ref;
+        for (std::uint32_t value = reference.ref; value != 0u;
+             value >>= 8u)
+            ++reference.size;
+        handles.putHandle(reference);
+    }
+    handles.alignToByte();
+    result.handleBytes = handles.data();
+    result.handleBitCount = handles.bitCount();
     return result;
 }
 
@@ -113,12 +132,30 @@ bool scanCompleteBoundaryBody(const BoundaryPaths& source,
                 || input.getRawDouble() != expectedY)
                 return false;
         }
-        if (input.getBitLong() != 0)
+        if (input.getBitLong()
+            != static_cast<std::int32_t>(source.boundaryHandleCount))
             return false;
     }
 
     return input.isGood()
         && input.getPosition() * 8u + input.getBitPos() == source.bitCount;
+}
+
+bool scanCompleteBoundaryHandleRun(const BoundaryPaths& source) {
+    if (source.boundaryHandleCount != kPathLimit + 1u
+        || source.handleBytes.empty())
+        return false;
+    dwgBuffer handles(source.handleBytes.data(), source.handleBytes.size());
+    for (std::uint32_t index = 0u;
+         index < source.boundaryHandleCount; ++index) {
+        const dwgHandle reference = handles.getHandle();
+        if (!handles.isGood() || reference.code != DRW::DwgSoftPointer
+            || reference.ref64 != 0xA00000u + index)
+            return false;
+    }
+    return handles.isGood()
+        && handles.getPosition() * 8u + handles.getBitPos()
+               == source.handleBitCount;
 }
 
 bool containsTriangle(const TestableHatch& hatch) {
@@ -183,10 +220,45 @@ int runCountCase(bool vertexCountCase) {
     return 0;
 }
 
+int runBoundaryHandleCountCase() {
+    const BoundaryPaths valid = makeBoundaryPaths(1u, 3u);
+    const BoundaryPaths overLimit = makeBoundaryPaths(
+        1u, 3u, kPathLimit + 1u);
+    if (!scanCompleteBoundaryBody(overLimit, 1u, 3u)
+        || !scanCompleteBoundaryHandleRun(overLimit)) {
+        std::cerr << "complete HATCH boundary-handle control scan failed\n";
+        return 1;
+    }
+
+    TestableHatch hatch;
+    if (!hatch.parseBoundary(valid) || !containsTriangle(hatch)) {
+        std::cerr << "valid AC1024 HATCH boundary control failed\n";
+        return 2;
+    }
+    if (hatch.parseBoundary(overLimit) || !containsTriangle(hatch)) {
+        std::cerr << "over-limit HATCH boundary-handle refusal or state "
+                     "preservation failed\n";
+        return 3;
+    }
+
+    hatch.resetDwgState();
+    if (!hatch.parseBoundary(valid) || !containsTriangle(hatch)) {
+        std::cerr << "corrected same-instance HATCH retry failed\n";
+        return 4;
+    }
+    std::cout << "AC1024 HATCH complete boundary-handle count guard and retry: "
+              << "PASS refs=" << overLimit.boundaryHandleCount
+              << " bodyBytes=" << overLimit.bytes.size()
+              << " handleBytes=" << overLimit.handleBytes.size() << '\n';
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc == 1)
         return runCountCase(false);
     if (argc == 2 && std::string_view(argv[1]) == "--polyline-vertex-count")
         return runCountCase(true);
+    if (argc == 2 && std::string_view(argv[1]) == "--boundary-handle-count")
+        return runBoundaryHandleCountCase();
     return 2;
 }

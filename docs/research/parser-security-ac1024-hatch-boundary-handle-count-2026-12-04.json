@@ -1,0 +1,77 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1024-hatch-boundary-handle-count-corpus",
+  "status": "passed",
+  "sourceBaseline": "309caf64eafc45d9cd945583438f7abf48d20520",
+  "sourceBlobsAtBaseline": {
+    "src/drw_entities.cpp": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "src/drw_entities.h": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+    "tests/CMakeLists.txt": "49aa40649eeed0dd5221fa8d71c0da5f973a93c4",
+    "tests/dwg_ac1024_hatch_path_count_security_tests.cpp": "9a982f368780669fc238e4d3d5a0ed10a61f531d"
+  },
+  "baselineAbsentFiles": [],
+  "testedWorktreeSha256": {
+    "tests/dwg_ac1024_hatch_path_count_security_tests.cpp": "a22b671880c66e71114e83deafa57d80213a9f3626aedc49d2fc2f563ffaaeab",
+    "tests/CMakeLists.txt": "d93d9fb33254d789ca2cd86f98ce40431ccb140b733714ec6bc09eda4ab2b97b"
+  },
+  "committedCmakeSnapshotSha256": "d93d9fb33254d789ca2cd86f98ce40431ccb140b733714ec6bc09eda4ab2b97b",
+  "changedFiles": [
+    "tests/dwg_ac1024_hatch_path_count_security_tests.cpp",
+    "tests/CMakeLists.txt",
+    "docs/research/parser-security-ac1024-hatch-boundary-handle-count-2026-12-04.md",
+    "docs/research/parser-security-ac1024-hatch-boundary-handle-count-2026-12-04.json",
+    "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+    "docs/research/subplan-implementation-slices-2026-12-01.md",
+    "docs/research/subplan-slice-progress-2026-12-01.json"
+  ],
+  "owner": {
+    "positiveParser": "DRW_Hatch::parseDwgBoundaryData via TestableHatch",
+    "source": "src/drw_entities.cpp:25285-25537, boundary-handle count guard at :25522-25525",
+    "guardedRead": "After reading a complete HATCH boundary path, the helper reads the BL per-path boundary-object-handle count with kMaxHatchItems (10,000) and a zero body-bit minimum. It refuses values over the local bound before publishing that loop. ODA places the repeated soft-pointer references in the separate entity handle stream.",
+    "sourceChange": "No parser code or resource-limit change. This slice extends the generated HATCH corpus with a complete per-path boundary-handle count and separate handle-run control, registers a focused CTest, and adds paired evidence receipts and plan/ledger updates."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, §20.4.75 HATCH (varies), printed pages 195-198.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "Each HATCH path has a BL boundary-object-handle count. The common entity handle stream then contains the aggregate number of H type 330 boundary handles, each a soft pointer. The 10,000-item local reader ceiling is not a format maximum."
+  },
+  "vector": {
+    "generator": "tests/dwg_ac1024_hatch_path_count_security_tests.cpp using dwgBufferW.",
+    "profile": "AC1024 / R2010 HATCH boundary-body helper plus an independently encoded handle-stream run; no entity envelope or common entity handles.",
+    "provenance": "Test-local generated body and soft-pointer bytes only; no external or native-producer claim.",
+    "positiveControl": "One closed triangle polyline path with three 2RD vertices, BL boundary-handle count zero and no boundary references.",
+    "malformedControl": "The complete 57-byte body has one closed triangle path and a BL boundary-handle count of 10,001. A separate complete 40,004-byte handle stream contains all 10,001 soft-pointer references. Independent scanners verify the count, all references/roles and exact ends; the body helper refuses over-limit before publishing the loop.",
+    "stateAndRetry": "Parse the zero-handle triangle; reject the complete over-limit body on the same TestableHatch instance and verify the prior loop count and triangle remain published; reset that instance and parse the corrected zero-handle body successfully."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1024_hatch_boundary_handle_count",
+    "selector": "^libdxfrw_security_ac1024_hatch_boundary_handle_count$",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_hatch_boundary_handle_count$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.37,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "configureCommand": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_hatch_path_count_security_tests -j4",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0,
+    "controlOutput": "AC1024 HATCH complete boundary-handle count guard and retry: PASS refs=10001 bodyBytes=57 handleBytes=40004",
+    "combinedRegressionCommand": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_(hatch_(path_count|polyline_vertex_count|boundary_handle_count)|idbuffer_object_id_count|geodata_(face|point)_count|spline_(knot_count|fit_point_count|fit_point_tail_truncation))$' --output-on-failure",
+    "combinedRegressionPassed": 9,
+    "combinedRegressionFailed": 0,
+    "combinedRegressionSeconds": 3.38
+  },
+  "limitations": [
+    "The 10,000 value is a local reader resource limit and does not establish a DWG semantic maximum.",
+    "The test calls the HATCH boundary-body helper and scans the boundary handle run separately; it does not qualify the full entity envelope, common entity handles, handle resolution against an actual owner, reader dispatch or producer interoperability.",
+    "The generated soft-pointer references do not establish target-object graph closure."
+  ]
+}
