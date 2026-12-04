@@ -10275,14 +10275,14 @@
         "deliverable": "Qualify remaining nested-reference and object-graph cycle guards",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "The generated SAB 21800 face-loop cycle and AC1015 R13-R2000 legacy entity-chain cycle profiles are complete. Select the next exact nested-reference or graph-cycle owner, bind accepted semantics and output state, and keep its version/profile distinct.",
-        "acceptance": "For one exact owner/profile, construct a valid control and cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit cycle diagnostic, and the exact caller/output publication boundary. Require corrected retry only where that owner supports reset after publication. Exclude the completed SAB 21800 face-loop and AC1015 legacy entity-chain controls.",
+        "dependsOn": "The generated SAB 21800 face-loop, AC1015 legacy entity-chain, and AC1015 INSERT/ATTRIB staging-cycle controls are complete. Select the next exact nested-reference or graph-cycle owner and bind accepted semantics, positive control, bounded traversal, and the caller/output state boundary.",
+        "acceptance": "For one exact remaining owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the completed generated SAB 21800, AC1015 legacy entity-chain, and AC1015 INSERT/ATTRIB staging-cycle controls.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
         "supersededBy": [],
-        "readinessReason": "Two cycle owners now have source-bound generated controls: ACIS SAB 21800 face-loop projection and AC1015 legacy next-entity traversal. A further reference owner and its state/rollback contract still need selection."
+        "readinessReason": "The SAB 21800 face-loop and two AC1015 graph-cycle profiles are qualified. No next exact nested-reference or graph-walk owner, semantics, and state/output boundary has yet been source-bound."
       },
       {
         "id": "SEC.4.ac1021-lwpolyline-bulge-count-corpus",
@@ -11072,6 +11072,22 @@
           "metadata/qualification-required-tests-v1.json"
         ],
         "readinessReason": "ODA field roles, the legacy cycle guard, and the exact partial callback/sentinel behavior are source-bound. The dedicated generated AC1015 CTest passes under AddressSanitizer and is included in the frozen CTest inventory."
+      },
+      {
+        "id": "SEC.4.ac1015-legacy-insert-attrib-cycle-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify bounded rejection and no compound publication for the AC1015 legacy INSERT/ATTRIB self-cycle at the staging boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The existing libdxfrw_dwg_insert_staging_index control provides a valid AC1015 first/last ATTRIB chain and a self-linking cycle; ODA v5.4.1 \u00a7\u00a720.4.2 and 20.4.9 define the versioned link roles.",
+        "acceptance": "Run the focused existing staging CTest under AddressSanitizer; verify the valid chain commits in link order, the self-cycle is rejected within the staged-attribute traversal bound before compound INSERT publication, and validateState() passes. Record exact source/profile evidence and do not claim a wire-level test, cycle diagnostic, or retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1015-insert-attrib-cycle-2026-12-04.md",
+          "docs/research/parser-security-ac1015-insert-attrib-cycle-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "readinessReason": "The exact AC1015 staging owner and existing generated controls are source-bound; the focused CTest passed 1/1 under AddressSanitizer and hosted-inventory/workflow checks passed."
       }
     ]
   },

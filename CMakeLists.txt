@@ -2031,7 +2031,7 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_insert_staging_index
         COMMAND libdxfrw_dwg_reader_matrix_tests --insert-staging-index)
     set_tests_properties(libdxfrw_dwg_insert_staging_index PROPERTIES
-        LABELS "fast;dwg;insert;generated"
+        LABELS "fast;security;dwg;AC1015;insert;attrib-chain;generated;graph;cycle;transaction;no-publication"
         TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_block_record_xref_index
         COMMAND libdxfrw_dwg_reader_matrix_tests --block-record-xref-index)
