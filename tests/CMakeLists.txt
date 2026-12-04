@@ -8424,6 +8424,13 @@ set_tests_properties(libdxfrw_security_ac1021_polyline_3d_owned_object_count_cor
     PROPERTIES LABELS "security;dwg;fast;AC1021;generated;polyline;3d;count;retry"
     TIMEOUT 180)
 
+add_test(NAME libdxfrw_security_ac1021_polyline_mesh_owned_object_count_corpus
+    COMMAND libdxfrw_security_ac1021_polyline_owned_object_count_tests
+        --security-owned-count-mesh)
+set_tests_properties(libdxfrw_security_ac1021_polyline_mesh_owned_object_count_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1021;generated;polyline;mesh;count;retry"
+    TIMEOUT 180)
+
 add_executable(libdxfrw_security_ac1021_insert_owned_attribute_count_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_insert_owned_attribute_count_security_tests.cpp)
 target_compile_features(libdxfrw_security_ac1021_insert_owned_attribute_count_tests PRIVATE cxx_std_14)

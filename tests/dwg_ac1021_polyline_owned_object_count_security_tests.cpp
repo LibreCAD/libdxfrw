@@ -18,25 +18,36 @@ constexpr DRW::Version kVersion = DRW::AC1021;
 constexpr std::uint32_t kMaxOwnedObjectCount = 1000000u;
 constexpr std::int32_t kOverLimitOwnedObjectCount = 1000001;
 
+enum class PolylineKind { TwoD, ThreeD, Mesh };
+
 class PolylineProbe final : public DRW_Polyline {
 public:
     using DRW_Polyline::parseDwg;
 
     bool findOwnedObjectCount(std::vector<std::uint8_t>& data,
-                              bool polyline3D,
+                              PolylineKind kind,
                               std::uint64_t& countStartBit,
                               std::uint64_t& countEndBit,
                               std::int32_t& count) {
         dwgBuffer body(data.data(), data.size());
+        const std::uint16_t expectedType = kind == PolylineKind::ThreeD
+            ? 0x10u : (kind == PolylineKind::Mesh ? 0x1eu : 0x0fu);
         if (!DRW_Entity::parseDwgCommon(kVersion, &body, 0u)
-            || !body.isGood() || oType != (polyline3D ? 0x10 : 0x0f))
+            || !body.isGood() || oType != expectedType)
             return false;
 
-        // ODA v5.4.1 §§20.4.16-17: the 2D fields or 3D raw flag bytes
-        // precede the R2004+ owned-object BL and repeated hard-owner handles.
-        if (polyline3D) {
+        // ODA v5.4.1 §§20.4.16-17, 20.4.34: each type has a distinct
+        // prefix before the R2004+ owned-object BL and repeated handles.
+        if (kind == PolylineKind::ThreeD) {
             (void)body.getRawChar8(); // Curve/spline flags.
             (void)body.getRawChar8(); // Closed flag.
+        } else if (kind == PolylineKind::Mesh) {
+            (void)body.getBitShort(); // Flags.
+            (void)body.getBitShort(); // Curve type.
+            (void)body.getBitShort(); // M vertex count.
+            (void)body.getBitShort(); // N vertex count.
+            (void)body.getBitShort(); // M density.
+            (void)body.getBitShort(); // N density.
         } else {
             (void)body.getBitShort(); // Flags.
             (void)body.getBitShort(); // Curve type.
@@ -54,13 +65,19 @@ public:
 };
 
 std::vector<std::uint8_t> makePolylineObject(std::uint32_t vertexCount,
-                                             bool polyline3D) {
+                                             PolylineKind kind) {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
     DRW_Polyline polyline;
     polyline.handle = 0x120u;
-    if (polyline3D)
+    if (kind == PolylineKind::ThreeD) {
         polyline.flags = 8;
+    } else if (kind == PolylineKind::Mesh) {
+        polyline.flags = 16;
+        polyline.vertexcount = vertexCount == kMaxOwnedObjectCount ? 1000 : 1;
+        polyline.facecount = vertexCount == kMaxOwnedObjectCount ? 1000
+                                                                 : static_cast<int>(vertexCount);
+    }
     polyline.setDwgSeqEndHandle(0xa50u);
 
     // Repeated references keep the generated full-count handle run compact.
@@ -110,10 +127,11 @@ bool patchBitLong(std::vector<std::uint8_t>& data,
     return bits.isGood();
 }
 
-int runOwnedCountCase(bool polyline3D) {
-    const char* const entityName = polyline3D ? "3D POLYLINE" : "2D POLYLINE";
+int runOwnedCountCase(PolylineKind kind) {
+    const char* const entityName = kind == PolylineKind::ThreeD ? "3D POLYLINE"
+        : (kind == PolylineKind::Mesh ? "POLYLINE MESH" : "2D POLYLINE");
     std::vector<std::uint8_t> maximum =
-        makePolylineObject(kMaxOwnedObjectCount, polyline3D);
+        makePolylineObject(kMaxOwnedObjectCount, kind);
     if (maximum.empty()) {
         std::cerr << "could not encode AC1021 " << entityName
                   << " maximum-count control\n";
@@ -124,7 +142,7 @@ int runOwnedCountCase(bool polyline3D) {
     std::uint64_t countStartBit = 0u;
     std::uint64_t countEndBit = 0u;
     std::int32_t encodedCount = 0;
-    if (!probe.findOwnedObjectCount(maximum, polyline3D,
+    if (!probe.findOwnedObjectCount(maximum, kind,
                                     countStartBit, countEndBit,
                                     encodedCount)
         || encodedCount != static_cast<std::int32_t>(kMaxOwnedObjectCount)) {
@@ -134,11 +152,15 @@ int runOwnedCountCase(bool polyline3D) {
     }
 
     dwgBuffer validInput(maximum.data(), maximum.size());
+    const int expectedFlags = kind == PolylineKind::ThreeD ? 8
+        : (kind == PolylineKind::Mesh ? 16 : 0);
     if (!probe.parseDwg(kVersion, &validInput, 0u) || !validInput.isGood()
         || probe.handle != 0x120u
-        || probe.flags != (polyline3D ? 8 : 0)
+        || probe.flags != expectedFlags
         || probe.dwgHandleListSize() != kMaxOwnedObjectCount
-        || probe.dwgSeqEndHandle() != 0xa50u) {
+        || probe.dwgSeqEndHandle() != 0xa50u
+        || (kind == PolylineKind::Mesh
+            && (probe.vertexcount != 1000 || probe.facecount != 1000))) {
         std::cerr << "AC1021 " << entityName
                   << " maximum-count control failed\n";
         return 3;
@@ -153,7 +175,7 @@ int runOwnedCountCase(bool polyline3D) {
     std::uint64_t verifyStartBit = 0u;
     std::uint64_t verifyEndBit = 0u;
     std::int32_t mutatedCount = 0;
-    if (!probe.findOwnedObjectCount(overLimit, polyline3D,
+    if (!probe.findOwnedObjectCount(overLimit, kind,
                                     verifyStartBit, verifyEndBit,
                                     mutatedCount)
         || verifyStartBit != countStartBit || verifyEndBit != countEndBit
@@ -187,19 +209,22 @@ int runOwnedCountCase(bool polyline3D) {
     if (probe.parseDwg(kVersion, &overLimitInput, 0u)
         || overLimitInput.isGood() || probe.handle != 0u
         || probe.flags != 0 || probe.dwgHandleListSize() != 0u
-        || probe.dwgSeqEndHandle() != 0u) {
+        || probe.dwgSeqEndHandle() != 0u
+        || probe.vertexcount != 0 || probe.facecount != 0) {
         std::cerr << "over-limit " << entityName
                   << " count did not refuse and reset\n";
         return 8;
     }
 
-    const std::vector<std::uint8_t> corrected = makePolylineObject(2u, polyline3D);
+    const std::vector<std::uint8_t> corrected = makePolylineObject(2u, kind);
     dwgBuffer retryInput(corrected.data(), corrected.size());
     if (corrected.empty() || !probe.parseDwg(kVersion, &retryInput, 0u)
         || !retryInput.isGood() || probe.handle != 0x120u
-        || probe.flags != (polyline3D ? 8 : 0)
+        || probe.flags != expectedFlags
         || probe.dwgHandleListSize() != 2u
-        || probe.dwgSeqEndHandle() != 0xa50u) {
+        || probe.dwgSeqEndHandle() != 0xa50u
+        || (kind == PolylineKind::Mesh
+            && (probe.vertexcount != 1 || probe.facecount != 2))) {
         std::cerr << "corrected same-object " << entityName
                   << " retry failed\n";
         return 9;
@@ -223,9 +248,11 @@ int main(int argc, char** argv) {
     }
     const std::string selector(argv[1]);
     if (selector == "--security-owned-count")
-        return runOwnedCountCase(false);
+        return runOwnedCountCase(PolylineKind::TwoD);
     if (selector == "--security-owned-count-3d")
-        return runOwnedCountCase(true);
+        return runOwnedCountCase(PolylineKind::ThreeD);
+    if (selector == "--security-owned-count-mesh")
+        return runOwnedCountCase(PolylineKind::Mesh);
     std::cerr << "unknown security test selector\n";
     return 64;
 }
