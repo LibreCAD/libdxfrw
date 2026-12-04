@@ -790,6 +790,18 @@ set_tests_properties(libdxfrw_security_ac1024_spline_control_point_count_corpus 
     LABELS "security;dwg;fast;AC1024;generated;spline;control;count;retry"
     TIMEOUT 240)
 
+add_executable(libdxfrw_security_ac1024_leader_point_count_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_leader_point_count_security_tests.cpp)
+target_compile_features(libdxfrw_security_ac1024_leader_point_count_tests PRIVATE cxx_std_14)
+target_compile_options(libdxfrw_security_ac1024_leader_point_count_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_security_ac1024_leader_point_count_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_security_ac1024_leader_point_count_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1024_leader_point_count_corpus
+    COMMAND libdxfrw_security_ac1024_leader_point_count_tests)
+set_tests_properties(libdxfrw_security_ac1024_leader_point_count_corpus PROPERTIES
+    LABELS "security;dwg;fast;AC1024;generated;leader;point;count;retry"
+    TIMEOUT 180)
+
 add_executable(libdxfrw_dwg_ac1024_geodata_face_count_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_geodata_face_count_security_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1024_geodata_face_count_security_tests PRIVATE cxx_std_17)
