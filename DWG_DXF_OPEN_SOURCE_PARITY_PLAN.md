@@ -14,14 +14,14 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 
 ## Current progress, readiness and speed
 
-The latest committed check is `41ac4c25e71a` against `d43789df1dc0`. It closes the bounded AC1021 TABLE inventory: codec **86/281 (30.6%) → 87/281 (31.0%)**, **+1 unit / +0.355872 earned percentage points**. Consumer and refactoring each earned **0 units / +0.0 pp**. The exact progress, readiness, and rolling cadence report is recorded below.
+The latest committed check is `970866e38f95` against `41ac4c25e71a`. The three existing plans are unchanged. The new cybersecurity workstream adds five outcomes and closes its source-inventory slice: **1/5 (20.0%)**, with **+1 unit / +20.000000 earned pp**. Its ratio was undefined at the prior 0/0 scope; the denominator grew by five. Full four-plan progress, readiness and cadence are recorded below.
 
-| Workstream | Committed at `41ac4c25e71a` | Current worktree ledger projection | Open in worktree | Ready / conditional / blocked |
+| Workstream | Committed at `970866e38f95` | Current worktree ledger projection | Open in worktree | Ready / conditional / blocked |
 |---|---:|---:|---:|---:|
 | Codec | 87/281 (31.0%) | 93/285 (32.6%) | 192 | 1 / 189 / 2 |
 | Consumer / 3D / qualification | 8/101 (7.9%) | 8/101 (7.9%) | 93 | 5 / 88 / 0 |
 | Refactoring / API | 7/38 (18.4%) | 7/38 (18.4%) | 31 | 1 / 30 / 0 |
-| Cybersecurity / parser resilience | Not scoped at parent `41ac4c25e` | 1/5 (20.0%) | 4 | 1 / 3 / 0 |
+| Cybersecurity / parser resilience | 1/5 (20.0%) | 2/5 (40.0%) | 3 | 0 / 3 / 0 |
 
 This plan edit earns **0 units / 0.0% / +0.0 pp**. The existing pending ledger changes would yield six codec closures and four added active slices if committed against this parent. At that denominator, the projection is **+2.105263 earned pp**, **−0.429544 denominator pp**, and **+1.675720 net pp** (**+1.7 pp displayed**). The local ISO reader-candidate group is **0/5**; its open frame slice has passed **6/7** focused work stages. The historical coarse baseline was codec **27/82 (32.9%)**, consumer **2/49 (4.1%)**, and refactoring **6/22 (27.3%)**.
 
@@ -88,7 +88,7 @@ The ledger percentage estimates completed outcomes at the current scope. Slice s
 | AC1024 ISO LINE/EED reader | Continue the ready `.reader-candidate.frames` work on the pinned drawing. | Complete the physical over-cap and final-parent acceptance in the frame checklist. Keep same-read graph, staged BLOCKS, and output eligibility gated on their own evidence. |
 | Consumer qualification | Run the five ready input inventories: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, and `P8-D3.input.s01`. | Pin the drawing, build and provider for each eligible route, and record what operation can be verified. C4 output acceptance requires the same-profile C1 source proof and C2/C3 staged checks before independent save/reopen acceptance. |
 | Refactoring and API | Measure `R6.1.s02` in the replayed LibreCAD `4544d679` bundled/system configurations. | Compare clean and incremental build fanout and record the private planar predicate boundary. R5 implementation depends on a proven shipped ABI baseline. |
-| Parser security | Run ready slice `SEC.2.long-campaign-asan-ubsan` from the cybersecurity plan. | Build and run the opt-in deterministic parser campaign under ASan/UBSan, bind exact source/build state, and record results. |
+| Parser security | No security slice is currently ready; await a supported libFuzzer/AFL runtime and continue another ready workstream. | Local AppleClang 21 lacks `libclang_rt.fuzzer_osx.a`; reopen coverage-guided fuzzing when a supported host/runtime is identified. The deterministic ASan/UBSan campaign is complete. |
 
 Two codec inventories are blocked. The sweep slice `P4-C.1.s01` needs an identified AC1027 producer and the native default/nondefault source and paired output. The HEADER slice `P6-E.1.s01` needs version-specific primary producer authority or a source-distinct independent discriminator with the required native state. The existing partial receipts identify the missing inputs. [Sweep owner inventory](docs/research/p4-c-ac1027-sweep-owner-inventory-2026-12-03.md) · [HEADER discriminator inventory](docs/research/p6-e1-header-suffix-discriminator-availability-2026-12-03.json)
 
@@ -194,4 +194,33 @@ First-parent window `0fb26e1a0d2b..41ac4c25e71a`: 1/10 commits (10.0%) touched `
 - **codec:** +6 net completed units in the window; closures in source-changing commits 1, other commits 5.
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `970866e38f95`
+
+Commit `970866e38f9597d461d5e50e1ddb0499e14e7338` compared with first parent `41ac4c25e71ae93d87c903f5f9273aae90b18f83`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 8/101 (7.9%; ratio 7.920792%) | 8/101 (7.9%; ratio 7.920792%) | 93 → 93 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 7/38 (18.4%; ratio 18.421053%) | 7/38 (18.4%; ratio 18.421053%) | 31 → 31 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 0/0 (n/a; ratio n/a) | 1/5 (20.0%; ratio 20.000000%) | 0 → 4 | +1 | +1 units, +20.000000 pp (shown +20.0 pp) | n/a (denominator +5) | +0.000000 pp | n/a | n/a |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 5 → 5, conditional 88 → 88, blocked 0 → 0; next ready: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, `P8-D3.input.s01`.
+- **refactoring_api:** ready 0 → 0, conditional 31 → 31, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 1, conditional 0 → 3, blocked 0 → 0; next ready: `SEC.2.long-campaign-asan-ubsan`.
+  - closed: `SEC.1.surface-inventory`.
+  - added: `SEC.1.surface-inventory`, `SEC.2.long-campaign-asan-ubsan`, `SEC.3.coverage-guided-drivers`, `SEC.4.hostile-record-corpus`, `SEC.5.security-release-gate`.
+
+### Implementation speed
+First-parent window `5f3835d3d5bc..970866e38f95`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 115315 seconds elapsed.
+- **codec:** +5 net completed units in the window; closures in source-changing commits 0, other commits 5.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +1 net completed units in the window; closures in source-changing commits 0, other commits 1.
 Cadence records observed commit activity; it is not an effort estimate or ETA.

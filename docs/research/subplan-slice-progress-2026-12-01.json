@@ -8107,12 +8107,13 @@
         "readiness": "ready",
         "dependsOn": "CMakeLists.txt defines LIBDXFRW_BUILD_LONG_FUZZ and test target libdxfrw_long_fuzz; the local AppleClang ASan/UBSan runtime smoke passed.",
         "acceptance": "Configure a clean temporary build with LIBDXFRW_BUILD_TESTS=ON and LIBDXFRW_BUILD_LONG_FUZZ=ON, compile library and long-fuzz target with -fsanitize=address,undefined and frame pointers, then run only CTest libdxfrw_long_fuzz under a bounded timeout. Record compiler, exact flags, all changed source/test/build hashes, exit code, sanitizer output and generated iteration/length bounds from both DXF and DWG lanes. Any sanitizer finding, uncaught exception or timeout leaves the slice open and becomes a separately tracked fix.",
-        "status": "open",
+        "status": "complete",
         "evidence": [
-          "CYBERSECURITY_IMPLEMENTATION_PLAN.md"
+          "docs/research/parser-security-long-campaign-asan-ubsan-2026-12-04.md",
+          "docs/research/parser-security-long-campaign-asan-ubsan-2026-12-04.json"
         ],
         "completionCommit": null,
-        "readinessReason": "The target and opt-in CTest are already registered; exact generated iteration counts and size caps are explicit. A local ASan/UBSan runtime smoke succeeds, and all required source/build inputs are present."
+        "readinessReason": "The opt-in long hardening target built with AppleClang 21, AddressSanitizer and UndefinedBehaviorSanitizer. CTest libdxfrw_long_fuzz passed 1/1 in 1.95 seconds with no sanitizer output; its deterministic generators exercised 8,192 malformed memory vectors, 65,536 ASCII DXF inputs and 16,384 DWG buffers. Binary DXF coverage, coverage-guided fuzzing and physical page/decompression corpus cases remain open."
       },
       {
         "parent": "SEC.untrusted-input-resilience",
