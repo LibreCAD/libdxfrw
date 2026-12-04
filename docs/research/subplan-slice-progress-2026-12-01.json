@@ -8933,12 +8933,50 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed FIELDLIST item-count case.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1024-sortents-table-entry-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-sortents-table"
+        ],
+        "readinessReason": "Retired after the bounded AC1024 SORTENTSTABLE entry-count case; the next independent DWG owner and version-specific source boundary remain to be selected."
+      },
+      {
+        "id": "SEC.4.ac1024-sortents-table-entry-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 SORTENTSTABLE entry-count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_SortEntsTable::parseDwg owner, 100,000-entry reader ceiling, ODA §20.4.93 BL/CODE 0 sort-handle/soft-pointer entity layout and generated bit/handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid one-entry AC1024 SORTENTSTABLE and the exact first over-limit BL Numentries value 100,001 with the complete main-bitstream CODE 0 sort-handle run, common handle prefix, required owner reference and all soft-pointer entity handles present. Independently decode every sort handle and entity reference and prove the exact count boundary and object/string/handle frame lengths. Require refusal at kMaxEntries before body-budget proof, vector reservation or traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_SortEntsTable under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.json",
+          "tests/dwg_sort_ents_table_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 SORTENTSTABLE entry-count field through the direct parser only; dispatch, all other versions/count-bearing objects, native producers, sort semantics, graph closure, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe verifies the exact 100,001 count, every CODE 0 sort handle, common parent, owner and all soft-pointer entity handles. Focused ASan CTests refuse before body-budget proof or reservation, clear prior state and pass corrected same-object retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-sortents-table",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed SORTENTSTABLE entry-count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the FIELDLIST count result does not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the SORTENTSTABLE count result does not establish another profile."
       }
     ]
   },
@@ -11303,6 +11341,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-field-list-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-field-list-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after closing the generated AC1024 SORTENTSTABLE entry-count reader guard with complete main-bitstream sort handles and all soft-pointer entity handles present, bounded refusal and same-object retry; keep the next count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-sortents-table-entry-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-sortents-table"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-field-list"
+      ],
+      "oldActiveTotal": 26,
+      "newActiveTotal": 27,
+      "oldCompletedTotal": 21,
+      "newCompletedTotal": 22,
+      "evidence": [
+        "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-sortents-table-entry-count-corpus-2026-12-04.json"
       ]
     }
   ],
