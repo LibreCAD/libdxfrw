@@ -1,0 +1,66 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1024-ltype-control-owned-count-corpus",
+  "status": "passed",
+  "sourceBaseline": "4cf8631acf065330c44ce9f69334e68422c0acce",
+  "sourceBlobsAtBaseline": {
+    "src/intern/dwgreader.cpp": "136abf6737ad445faed4d9ba86888c7051340b6b",
+    "src/intern/dwgsafety.h": "052db0825f015bb3539cf544e90c8a5ad146a893",
+    "tests/dwg_ltype_multiversion_count_tests.cpp": "60c88e02573a72ef5aa42c3c2323e7adb5fb0658",
+    "tests/CMakeLists.txt": "f9db14b81d399192427d701c74d4b2b9cb942c82"
+  },
+  "testedWorktreeSha256": {
+    "src/intern/dwgreader.cpp": "0c5f2c5f44c8b22bcece6ad31c2ec8f548e1e64f8816450e3f8e6dc586349e2f",
+    "src/intern/dwgsafety.h": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+    "tests/dwg_ltype_multiversion_count_tests.cpp": "c180628740a3a09b4bb0562851e1709c3b8758885349817a24af966042674551",
+    "tests/CMakeLists.txt": "abfbb8a819d94cf4343c5bc94b81aa342eb902b3b6acbe1d651c8f5b03b3a98d"
+  },
+  "changedFiles": [
+    "tests/dwg_ltype_multiversion_count_tests.cpp",
+    "tests/CMakeLists.txt"
+  ],
+  "owner": {
+    "positiveParser": "DRW_ObjControl::parseDwg",
+    "source": "src/intern/dwgreader.cpp:18030; count ceiling at line 18527; resource constant src/intern/dwgsafety.h:146",
+    "guardedRead": "AC1024 LTYPE_CONTROL decodes the BL numentries field within the declared object-data boundary, rejects MaxOwnedObjectCount+1 before it walks member handles, clears previous semantic state and accepts a corrected control on the same object.",
+    "sourceChange": "No parser or safety-limit code change is included. Only a focused generated security entry point and its CTest registration are added. The selected count-guard code is unchanged from sourceBaseline; src/intern/dwgreader.cpp has other unrelated worktree edits."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, §20.4.57 LINETYPE CONTROL, printed page 170.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "Common Numentries is BL; it excludes BYBLOCK and BYLAYER while the fixed linetype entries follow in the handle references. ODA does not specify libdxfrw’s one-million resource ceiling as a format semantic."
+  },
+  "vector": {
+    "generator": "tests/dwg_ltype_multiversion_count_tests.cpp --security-owned-count branch, using dwgBufferW and repository DWG bit writers.",
+    "profile": "AC1024 / R2010 LTYPE_CONTROL object, type DRW::DwgLTypeControlObjectType.",
+    "provenance": "Test-local generated wire controls only; no external DWG sample or producer claim.",
+    "positiveControl": "The existing generated AC1024 LTYPE_CONTROL with one counted member parses and publishes the expected handle slots and roles.",
+    "malformedControl": "Generate a bounded object-data prefix with exact BL count 1,000,001 (MaxOwnedObjectCount+1), a matching count-field boundary, and an absent-string flag; no million-entry vector or handle stream is allocated. Refusal leaves the cursor immediately after the count, proving the count prefix/boundary was accepted before the count guard.",
+    "stateAndRetry": "Reuse the object that parsed the positive control. The over-limit call returns false, invalidates the input, and clears the old handle/ordered-slot state. Parse the corrected positive body on that same DRW_ObjControl and require success."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1024_ltype_control_owned_count",
+    "selector": "^libdxfrw_security_ac1024_ltype_control_owned_count$",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_ltype_control_owned_count$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.35,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_ltype_multiversion_count_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0
+  },
+  "limitations": [
+    "This is a direct object-parser control for one AC1024 LTYPE_CONTROL count and its one-million reader resource ceiling; it is not a complete DWG-file or source-page test.",
+    "The test does not exercise reader-level destination publication, application callbacks, a particular diagnostic message, or another count-bearing control/profile.",
+    "The generated positive and malformed controls are interoperability-independent and do not qualify a native producer or format-wide maximum. Other DWG count/length owners remain open."
+  ]
+}

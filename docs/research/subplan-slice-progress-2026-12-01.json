@@ -8265,12 +8265,15 @@
         "readiness": "conditional",
         "dependsOn": "Select one version-specific AC1021 or R2004+ section/page/object-map count or length guard, its exact source field, and a bounded valid control.",
         "acceptance": "Mutate only the selected count/length field; prove the intended versioned guard and diagnostic are reached before unbounded allocation or traversal. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Consult ODA v5.4.1 for any changed DWG page or record wire layout; do not infer a format maximum from a resource ceiling.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "The shared aggregate handle-map budget is now covered. AC1021 and R2004+ retain separate page and section owners; bind one exact version-specific count/length mutation before expanding the corpus."
+        "supersededBy": [
+          "SEC.4.ac1024-ltype-control-owned-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-corpus"
+        ],
+        "readinessReason": "Retired after isolating the AC1024 LTYPE_CONTROL count guard; other versioned DWG count/length owners remain conditional."
       },
       {
         "id": "SEC.4.dwg-page-decompression-corpus",
@@ -8521,6 +8524,41 @@
         "scopePolicy": "Keep profile-specific owners separate as evidence and readiness allow; do not claim whole-file or cross-version coverage from a focused child.",
         "supersededBy": [],
         "readinessReason": "The next DXF record or DWG owner and exact malformed field are not selected; choose and source-bind one profile before making the residual ready."
+      },
+      {
+        "id": "SEC.4.ac1024-ltype-control-owned-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 LTYPE_CONTROL exact over-limit owned-count guard and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Use the locally generated AC1024 LTYPE_CONTROL wire builder, DRW_ObjControl::parseDwg and dwgSafety::MaxOwnedObjectCount. ODA v5.4.1 \u00a720.4.57 binds the field type and role without treating the resource ceiling as format semantics.",
+        "acceptance": "Parse a valid generated one-member AC1024 LTYPE_CONTROL. Generate a bounded body prefix with BL count MaxOwnedObjectCount+1 and an exact matching object-data/count boundary; prove refusal occurs after count decoding and before handle traversal/allocation, clears existing semantic state, invalidates the input, then parse the corrected body on the same DRW_ObjControl instance.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.json",
+          "tests/dwg_ltype_multiversion_count_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 LTYPE_CONTROL direct object-parser count guard. Other DWG count/length owners and full-file publication remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The authoritative count field, exact reader resource guard, bounded generated mutation, cursor-at-guard evidence, cleared state, corrected retry, focused ASan CTest and limits are recorded in the paired receipt."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify other versioned DWG count and length guards",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
+        "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the completed AC1024 LTYPE_CONTROL MaxOwnedObjectCount case. Keep source-bound page arithmetic and full-file publication in their separate gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split by owning source/version and guard as soon as a focused child is selected; no cross-version completion from one object profile.",
+        "supersededBy": [],
+        "readinessReason": "No next DWG count/length owner and source boundary are selected. Bind one exact owner/profile before making this residual ready."
       }
     ]
   },
@@ -10665,6 +10703,26 @@
       "evidence": [
         "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.md",
         "docs/research/parser-security-ascii-binary-dxf-whole-source-truncation-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length item still spans distinct versions and count-bearing owners. Retire it after closing the generated AC1024 LTYPE_CONTROL BL count-over-limit guard and same-object reset/retry; keep all other DWG count/length profiles conditional. Scope expansion adds one active child and only this selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-ltype-control-owned-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-versioned-count-length-corpus"
+      ],
+      "oldActiveTotal": 15,
+      "newActiveTotal": 16,
+      "oldCompletedTotal": 10,
+      "newCompletedTotal": 11,
+      "evidence": [
+        "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.json"
       ]
     }
   ],

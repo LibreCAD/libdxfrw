@@ -2,6 +2,7 @@
 #include "intern/dwgobjectframe.h"
 #include "intern/dwgreader.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgsafety.h"
 #include "intern/dwgwriter18.h"
 #include "intern/dwgwriter21.h"
 #include "intern/dwgwriter24.h"
@@ -405,6 +406,44 @@ public:
 };
 
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--security-owned-count") {
+        auto valid=build(DRW::AC1024,1,false);
+        DRW_ObjControl control;
+        if(!parse(valid,DRW::AC1024,1,control)) {
+            std::cerr<<"valid AC1024 LTYPE_CONTROL failed\n";return 1;
+        }
+        dwgBufferW oversized;
+        oversized.putObjType(DRW::AC1024,DRW::DwgLTypeControlObjectType);
+        oversized.putHandle(ref(0,DRW::DwgLtypeControlHandle));
+        oversized.putBitShort(0); // no EED
+        oversized.putBitLong(0); // no persistent reactors
+        oversized.putBit(0); // xdictionary handle is present
+        oversized.putBitLong(static_cast<std::int32_t>(
+            dwgSafety::MaxOwnedObjectCount + 1u));
+        const auto countEndBit=oversized.bitCount();
+        oversized.putBit(0); // no string stream
+        const auto objectDataEndBit=oversized.bitCount();
+        oversized.alignToByte();
+        const auto malformedBytes=oversized.data();
+        const auto totalBits=static_cast<std::uint64_t>(malformedBytes.size())*8u;
+        if(totalBits<objectDataEndBit||totalBits-objectDataEndBit>UINT32_MAX)
+            return 2;
+        const auto handleBits=static_cast<std::uint32_t>(totalBits-objectDataEndBit);
+        dwgBuffer malformed(malformedBytes.data(),malformedBytes.size());
+        if(control.parseDwg(DRW::AC1024,&malformed,handleBits)
+            ||malformed.isGood()
+            ||malformed.getPosition()*8u+malformed.getBitPos()!=countEndBit
+            ||control.handle!=0u||!control.orderedHandleSlots.empty()
+            ||!control.orderedHandleRoles.empty()) {
+            std::cerr<<"over-limit AC1024 LTYPE_CONTROL count was not refused at its guard\n";
+            return 3;
+        }
+        if(!parse(valid,DRW::AC1024,1,control)) {
+            std::cerr<<"corrected AC1024 LTYPE_CONTROL retry failed\n";return 4;
+        }
+        std::cout<<"AC1024 LTYPE_CONTROL exact over-limit count refusal/reset/retry PASS\n";
+        return 0;
+    }
     if(argc==8&&std::string(argv[1])=="--physical") {
         const std::string v(argv[2]);
         const DRW::Version version=v=="ac1018"?DRW::AC1018:v=="ac1024"?DRW::AC1024:

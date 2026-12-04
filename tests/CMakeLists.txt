@@ -609,6 +609,11 @@ target_include_directories(libdxfrw_dwg_ltype_multiversion_count_tests PRIVATE $
 target_link_libraries(libdxfrw_dwg_ltype_multiversion_count_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_ltype_multiversion_count COMMAND libdxfrw_dwg_ltype_multiversion_count_tests)
 set_tests_properties(libdxfrw_dwg_ltype_multiversion_count PROPERTIES LABELS "dwg;fast;ltype" TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1024_ltype_control_owned_count
+    COMMAND libdxfrw_dwg_ltype_multiversion_count_tests --security-owned-count)
+set_tests_properties(libdxfrw_security_ac1024_ltype_control_owned_count PROPERTIES
+    LABELS "security;dwg;generated;count;limit;retry"
+    TIMEOUT 30)
 
 # Optional independently produced large LTYPE_CONTROL callback graph. ODA
 # and LibreDWG are external and generated drawings stay in the build tree.
