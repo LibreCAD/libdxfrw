@@ -53,7 +53,8 @@ target_link_libraries(libdxfrw_table_legacy_prefix_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_table_legacy_prefix
     COMMAND libdxfrw_table_legacy_prefix_tests)
 set_tests_properties(libdxfrw_table_legacy_prefix PROPERTIES
-    LABELS "fast;dwg;table;AC1012;AC1014;transaction" TIMEOUT 30)
+    LABELS "security;fast;dwg;table;AC1012;AC1014;generated;truncation;retry;transaction"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_legacy_layout_handle_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/legacy_layout_handle_tests.cpp)

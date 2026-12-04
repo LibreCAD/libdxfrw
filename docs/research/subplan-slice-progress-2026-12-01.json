@@ -8331,14 +8331,52 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1012-ac1014-table-truncation-corpus",
+          "SEC.4.remaining-dxf-dwg-truncation-corpus"
+        ],
         "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
         "readiness": "conditional",
         "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
         "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and the intended diagnostic, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Do not duplicate the completed AC1021 SOLID/TRACE body case.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after isolating the generated AC1012/AC1014 TABLE-body truncation and retry contract; other DWG owners and DXF profiles remain conditional."
+      },
+      {
+        "id": "SEC.4.ac1012-ac1014-table-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify generated AC1012/AC1014 TABLE handle-tail truncation with same-parser recovery",
+        "readiness": "ready",
+        "dependsOn": "For the selected outcome: use the test-local R13/R14 TABLE body generator and DRW_Table::parseDwg; preserve complete controls for ATTRIB/SEQEND and BLOCK_HEADER handle tails.",
+        "acceptance": "For both AC1012 and AC1014, require the complete generated TABLE bodies to parse; the four-byte ATTRIB/SEQEND truncation and one-byte BLOCK_HEADER-tail truncation must refuse and reset semantic state; corrected bodies must succeed on the same parser instance.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.json",
+          "tests/table_legacy_prefix_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The local generator, parser owner, two exact truncation points per selected profile, reset assertions, same-instance corrected retry and focused AddressSanitizer CTest are pinned in the receipt."
+      },
+      {
+        "id": "SEC.4.remaining-dxf-dwg-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
+        "readiness": "conditional",
+        "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
+        "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and the intended diagnostic, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Exclude the completed AC1021 SOLID/TRACE and AC1012/AC1014 TABLE body cases.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The AC1021 SOLID/TRACE direct body case is complete. The next concrete DXF or other DWG owner and its source mutation have not yet been selected; choose one profile before making this residual ready."
+        "readinessReason": "The AC1021 SOLID/TRACE and AC1012/AC1014 TABLE body cases are complete. The next concrete DXF or other DWG owner and its source mutation have not yet been selected; choose one profile before making this residual ready."
       },
       {
         "id": "SEC.4.reference-cycle-corpus",
@@ -10433,6 +10471,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining truncation/retry item still included independently owned profiles. Retire it after closing the locally generated AC1012/AC1014 TABLE-body handle-tail case; retain other DXF and DWG truncation owners as a conditional residual. Scope expansion adds one active child; only the evidenced TABLE child earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1012-ac1014-table-truncation-corpus",
+        "SEC.4.remaining-dxf-dwg-truncation-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-truncation-retry-corpus"
+      ],
+      "oldActiveTotal": 11,
+      "newActiveTotal": 12,
+      "oldCompletedTotal": 6,
+      "newCompletedTotal": 7,
+      "evidence": [
+        "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.json"
       ]
     }
   ],
