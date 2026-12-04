@@ -2169,6 +2169,12 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_proxy_subentity_markers PROPERTIES
         LABELS "fast;dwg;generated;proxy-graphics"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_security_acis_sab21800_face_loop_cycle
+        COMMAND libdxfrw_graph_preservation_tests
+            --security-acis-face-loop-cycle)
+    set_tests_properties(libdxfrw_security_acis_sab21800_face_loop_cycle
+        PROPERTIES LABELS "security;acis;generated;graph;cycle;retry"
+        TIMEOUT 60)
 
     add_executable(libdxfrw_writer_primitives_tests
         tests/writer_primitives_tests.cpp)

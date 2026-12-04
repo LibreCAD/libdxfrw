@@ -17026,10 +17026,22 @@ int main(int argc, char** argv) {
         std::cout << "Proxy subentity marker tests: PASS\n";
         return 0;
     }
+    if (argc == 2
+        && std::string(argv[1]) == "--security-acis-face-loop-cycle") {
+        testAcisRootedBodyProjection(context);
+        if (context.failures != 0) {
+            std::cerr << context.failures
+                      << " ACIS rooted projection assertion(s) failed\n";
+            return 1;
+        }
+        std::cout << "ACIS SAB 21800 face-loop cycle controls: PASS\n";
+        return 0;
+    }
     if (argc != 1) {
         std::cerr << "Usage: libdxfrw_graph_preservation_tests"
                      " [--datastorage-bounds|--datastorage-schema-profiles"
-                     "|--proxy-subentity-markers]\n";
+                     "|--proxy-subentity-markers"
+                     "|--security-acis-face-loop-cycle]\n";
         return 2;
     }
     testFramePublicationContract(context);

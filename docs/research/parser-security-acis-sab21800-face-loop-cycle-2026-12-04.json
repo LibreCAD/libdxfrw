@@ -1,0 +1,69 @@
+{
+  "schema": "libdxfrw-parser-security-cycle-receipt-v1",
+  "slice": "SEC.4.acis-sab21800-face-loop-cycle-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "ACIS SAB",
+    "version": "21800",
+    "object": "rooted face-loop next-link graph",
+    "operation": "drw_parseSab -> drw_buildAcisModelWithLimits -> drw_extractAcisBodyWireframes"
+  },
+  "owner": {
+    "source": "src/drw_acis.cpp",
+    "member": "face loop next-chain projection",
+    "cycle_guard_lines": "3328-3340",
+    "budget_lines": "120-134",
+    "default_extraction_work_limit": 1000000,
+    "default_output_item_limit": 500000,
+    "committed_blob": "3c0f62bdc480b36c73612b4e34ae54dbc0829705"
+  },
+  "control": {
+    "generator": "tests/graph_preservation_tests.cpp SAB 21800 serializer over generated ACIS graph records",
+    "pipeline": "parse generated SAB bytes, build a bounded model, then project rooted body wireframes",
+    "positive_control": {
+      "face_loop_next_chain": "root -> second -> null",
+      "diagnostic": "null-terminated; no cycle"
+    },
+    "mutation": "change only the generated root face-loop next reference to secondLoop, producing a repeated node in the same profile",
+    "cyclic_control": {
+      "parser_and_projector_result": "success with bounded projection",
+      "loop_chain_cycle_detected": true,
+      "null_terminated": false,
+      "first_repeated_node": "secondLoop",
+      "coverage": "ProjectedSubsetWithKnownGaps"
+    },
+    "budgeting": "Each traversal iteration charges extraction work; each unique projected loop charges output items; defaults cap extraction at 1000000 work units and output at 500000 items",
+    "refusal": "not claimed; this profile reports cycle evidence rather than rejecting the graph",
+    "retry": "not applicable to the accepted projection diagnostic"
+  },
+  "limitations": [
+    "The cycle control is generated locally and does not establish producer-wide ACIS semantics.",
+    "Only a SAB 21800 face-loop next-link cycle is covered; other graph roles and versions remain open.",
+    "The result does not qualify native CAD interoperability or refusal of every malformed cycle."
+  ],
+  "artifacts": {
+    "test_source": "tests/graph_preservation_tests.cpp",
+    "test_source_sha256": "5e0437ab2bc31d2d278c4754beaa428b8dbf947697c30bf1ba327f1562dc1ae8",
+    "cmake": "CMakeLists.txt",
+    "cmake_sha256": "75baea9a83a460cd2b9b69184467c6d073a3eeabaf5caf760027c71fc7002134",
+    "ctest": "libdxfrw_security_acis_sab21800_face_loop_cycle",
+    "direct_output": "ACIS SAB 21800 face-loop cycle controls: PASS"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_graph_preservation_tests -j2",
+      "result": "passed with AddressSanitizer enabled"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_acis_sab21800_face_loop_cycle$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.89 seconds"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

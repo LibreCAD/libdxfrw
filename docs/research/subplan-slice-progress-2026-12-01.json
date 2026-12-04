@@ -8468,12 +8468,15 @@
         "readiness": "conditional",
         "dependsOn": "Select a concrete nested reference and graph-walk owner; identify whether parsing, resolution, conversion or output traversal owns the cycle guard.",
         "acceptance": "Construct a valid acyclic graph and a locally generated cyclic or misnested mutation for the same owner. Prove bounded traversal, the exact refusal/diagnostic and caller/output preservation, then verify corrected retry wherever supported.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
-        "readinessReason": "No exact cycle-sensitive owner and accepted cycle semantics are currently bound; select the graph walk before constructing the mutation."
+        "supersededBy": [
+          "SEC.4.acis-sab21800-face-loop-cycle-corpus",
+          "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
+        ],
+        "readinessReason": "Split after qualifying one parser-fed SAB 21800 face-loop cycle diagnostic; retain other nested-reference and graph-cycle owners as conditional work."
       },
       {
         "parent": "SEC.untrusted-input-resilience",
@@ -9895,6 +9898,39 @@
         "scopePolicy": "Select one exact source/version/truncation boundary per child; do not combine independent owners.",
         "supersededBy": [],
         "readinessReason": "No next source/version truncation owner has been selected after the AC1024 VIEWPORT handle-tail control."
+      },
+      {
+        "id": "SEC.4.acis-sab21800-face-loop-cycle-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify bounded SAB 21800 face-loop next-link cycle diagnostics",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The generated SAB 21800 serializer, drw_parseSab/model build, face-loop cycle guard and extraction budgets are available in the existing rooted projection tests.",
+        "acceptance": "Run a generated null-terminated face-loop control and a generated one-link cyclic mutation through SAB serialization, drw_parseSab, bounded model construction and body projection. Prove the positive chain is null-terminated; prove the cycle stops at a repeated node, records the cycle diagnostic and remains marked incomplete under configured extraction-work/output-item limits. This accepted diagnostic path is not required to refuse or retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.md",
+          "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact SAB 21800 face-loop next-link cycle is atomic; it does not qualify other ACIS graph roles, versions or non-ACIS references.",
+        "supersededBy": [],
+        "readinessReason": "A generated acyclic control and one-link cycle both pass through parse, bounded model build and projection; the cycle guard records the repeated node and stops while budget counters bound traversal/output."
+      },
+      {
+        "id": "SEC.4.reference-cycle-after-acis-sab21800-face-loop",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining nested-reference and object-graph cycle guards",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact nested-reference or graph-walk owner and profile; bind accepted cycle semantics, a valid control and the caller/output state boundary.",
+        "acceptance": "For one exact owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the generated SAB 21800 face-loop next-link cycle diagnostic.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
+        "supersededBy": [],
+        "readinessReason": "No next source-bound graph-cycle owner and accepted semantics have been selected after the SAB 21800 face-loop control."
       }
     ]
   },
@@ -12780,6 +12816,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.md",
         "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated SAB 21800 face-loop cycle diagnostic is complete. Retire the broad reference-cycle slice, record the exact bounded diagnostic, and keep other nested-reference and graph-cycle owners conditional.",
+      "addedIds": [
+        "SEC.4.acis-sab21800-face-loop-cycle-corpus",
+        "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
+      ],
+      "retiredIds": [
+        "SEC.4.reference-cycle-corpus"
+      ],
+      "oldActiveTotal": 52,
+      "newActiveTotal": 53,
+      "oldCompletedTotal": 47,
+      "newCompletedTotal": 48,
+      "evidence": [
+        "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.md",
+        "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.json"
       ]
     }
   ],
