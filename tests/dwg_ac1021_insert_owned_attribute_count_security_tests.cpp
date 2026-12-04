@@ -22,15 +22,16 @@ public:
     using DRW_Insert::parseDwg;
 
     bool findOwnedAttributeCount(std::vector<std::uint8_t>& data,
+                                 bool minsert,
                                  std::uint64_t& countStartBit,
                                  std::uint64_t& countEndBit,
                                  std::int32_t& count) {
         dwgBuffer body(data.data(), data.size());
         if (!DRW_Entity::parseDwgCommon(kVersion, &body, 0u)
-            || !body.isGood() || oType != 7) // Plain INSERT.
+            || !body.isGood() || oType != (minsert ? 8 : 7))
             return false;
 
-        // ODA v5.4.1 §20.4.9: insertion point, scale selector/data,
+        // ODA v5.4.1 §§20.4.9-10: insertion point, scale selector/data,
         // rotation, extrusion and ATTRIB flag precede the R2004+ BL count.
         (void)body.getBitDouble();
         (void)body.getBitDouble();
@@ -49,7 +50,8 @@ public:
     }
 };
 
-std::vector<std::uint8_t> makeInsertObject(std::uint32_t attributeCount) {
+std::vector<std::uint8_t> makeInsertObject(std::uint32_t attributeCount,
+                                           bool minsert) {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
     DRW_Insert insert;
@@ -57,6 +59,8 @@ std::vector<std::uint8_t> makeInsertObject(std::uint32_t attributeCount) {
     insert.parentHandle = DRW::NoHandle;
     insert.space = DRW::ModelSpace;
     insert.blockRecH.ref = DRW::DwgModelSpaceBlockRecordHandle;
+    if (minsert)
+        insert.colcount = 2;
     insert.seqendH.ref = 0xa50u;
     dwgHandle attribute;
     attribute.ref = 0x130u;
@@ -101,11 +105,13 @@ bool patchBitLong(std::vector<std::uint8_t>& data,
     return bits.isGood();
 }
 
-int runOwnedAttributeCountCase() {
+int runOwnedAttributeCountCase(bool minsert) {
+    const char* const entityName = minsert ? "MINSERT" : "INSERT";
     std::vector<std::uint8_t> maximum =
-        makeInsertObject(kMaxOwnedAttributeCount);
+        makeInsertObject(kMaxOwnedAttributeCount, minsert);
     if (maximum.empty()) {
-        std::cerr << "could not encode AC1021 INSERT maximum-count control\n";
+        std::cerr << "could not encode AC1021 " << entityName
+                  << " maximum-count control\n";
         return 1;
     }
 
@@ -113,10 +119,11 @@ int runOwnedAttributeCountCase() {
     std::uint64_t countStartBit = 0u;
     std::uint64_t countEndBit = 0u;
     std::int32_t encodedCount = 0;
-    if (!probe.findOwnedAttributeCount(maximum, countStartBit, countEndBit,
+    if (!probe.findOwnedAttributeCount(maximum, minsert, countStartBit, countEndBit,
                                        encodedCount)
         || encodedCount != static_cast<std::int32_t>(kMaxOwnedAttributeCount)) {
-        std::cerr << "AC1021 INSERT count scanner found an unexpected field\n";
+        std::cerr << "AC1021 " << entityName
+                  << " count scanner found an unexpected field\n";
         return 2;
     }
 
@@ -124,8 +131,11 @@ int runOwnedAttributeCountCase() {
     if (!probe.parseDwg(kVersion, &validInput, 0u) || !validInput.isGood()
         || probe.handle != 0x120u
         || probe.attribHandles.size() != kMaxOwnedAttributeCount
+        || probe.colcount != (minsert ? 2 : 1)
+        || probe.rowcount != 1
         || probe.seqendH.ref != 0xa50u) {
-        std::cerr << "AC1021 INSERT maximum-count control failed\n";
+        std::cerr << "AC1021 " << entityName
+                  << " maximum-count control failed\n";
         return 3;
     }
 
@@ -138,11 +148,13 @@ int runOwnedAttributeCountCase() {
     std::uint64_t verifyStartBit = 0u;
     std::uint64_t verifyEndBit = 0u;
     std::int32_t mutatedCount = 0;
-    if (!probe.findOwnedAttributeCount(overLimit, verifyStartBit, verifyEndBit,
+    if (!probe.findOwnedAttributeCount(overLimit, minsert,
+                                       verifyStartBit, verifyEndBit,
                                        mutatedCount)
         || verifyStartBit != countStartBit || verifyEndBit != countEndBit
         || mutatedCount != kOverLimitOwnedAttributeCount) {
-        std::cerr << "mutated INSERT owned count did not stay in its field\n";
+        std::cerr << "mutated " << entityName
+                  << " owned count did not stay in its field\n";
         return 5;
     }
     std::size_t changedBits = 0u;
@@ -153,14 +165,16 @@ int runOwnedAttributeCountCase() {
         const bool after = (overLimit[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
         if (before != after) {
             if (bit < countStartBit || bit >= countEndBit) {
-                std::cerr << "INSERT mutation changed bits outside the count\n";
+                std::cerr << entityName
+                          << " mutation changed bits outside the count\n";
                 return 6;
             }
             ++changedBits;
         }
     }
     if (changedBits != 1u) {
-        std::cerr << "same-width INSERT count mutation was not isolated\n";
+        std::cerr << "same-width " << entityName
+                  << " count mutation was not isolated\n";
         return 7;
     }
 
@@ -168,22 +182,29 @@ int runOwnedAttributeCountCase() {
     if (probe.parseDwg(kVersion, &overLimitInput, 0u)
         || overLimitInput.isGood() || probe.handle != 0u
         || !probe.attribHandles.empty() || probe.seqendH.ref != 0u
-        || probe.blockRecH.ref != 0u) {
-        std::cerr << "over-limit INSERT count did not refuse and reset\n";
+        || probe.blockRecH.ref != 0u || probe.colcount != 1
+        || probe.rowcount != 1 || probe.colspace != 0.0
+        || probe.rowspace != 0.0) {
+        std::cerr << "over-limit " << entityName
+                  << " count did not refuse and reset\n";
         return 8;
     }
 
-    const std::vector<std::uint8_t> corrected = makeInsertObject(2u);
+    const std::vector<std::uint8_t> corrected = makeInsertObject(2u, minsert);
     dwgBuffer retryInput(corrected.data(), corrected.size());
     if (corrected.empty() || !probe.parseDwg(kVersion, &retryInput, 0u)
         || !retryInput.isGood() || probe.handle != 0x120u
         || probe.attribHandles.size() != 2u || probe.seqendH.ref != 0xa50u
+        || probe.colcount != (minsert ? 2 : 1)
+        || probe.rowcount != 1
         || probe.blockRecH.ref != DRW::DwgModelSpaceBlockRecordHandle) {
-        std::cerr << "corrected same-object INSERT retry failed\n";
+        std::cerr << "corrected same-object " << entityName
+                  << " retry failed\n";
         return 9;
     }
 
-    std::cout << "AC1021 INSERT owned-attribute count and retry: PASS "
+    std::cout << "AC1021 " << entityName
+              << " owned-attribute count and retry: PASS "
               << "maximumCount=" << kMaxOwnedAttributeCount
               << " mutatedCount=" << kOverLimitOwnedAttributeCount
               << " objectBytes=" << maximum.size()
@@ -194,9 +215,15 @@ int runOwnedAttributeCountCase() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 || std::string(argv[1]) != "--security-owned-count") {
-        std::cerr << "expected --security-owned-count\n";
+    if (argc != 2) {
+        std::cerr << "expected one security test selector\n";
         return 64;
     }
-    return runOwnedAttributeCountCase();
+    const std::string selector(argv[1]);
+    if (selector == "--security-owned-count")
+        return runOwnedAttributeCountCase(false);
+    if (selector == "--security-minsert-owned-count")
+        return runOwnedAttributeCountCase(true);
+    std::cerr << "unknown security test selector\n";
+    return 64;
 }

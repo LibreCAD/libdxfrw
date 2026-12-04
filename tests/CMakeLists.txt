@@ -8429,3 +8429,10 @@ add_test(NAME libdxfrw_security_ac1021_insert_owned_attribute_count_corpus
 set_tests_properties(libdxfrw_security_ac1021_insert_owned_attribute_count_corpus
     PROPERTIES LABELS "security;dwg;fast;AC1021;generated;insert;count;retry"
     TIMEOUT 180)
+
+add_test(NAME libdxfrw_security_ac1021_minsert_owned_attribute_count_corpus
+    COMMAND libdxfrw_security_ac1021_insert_owned_attribute_count_tests
+        --security-minsert-owned-count)
+set_tests_properties(libdxfrw_security_ac1021_minsert_owned_attribute_count_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1021;generated;minsert;count;retry"
+    TIMEOUT 180)
