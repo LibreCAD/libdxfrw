@@ -9888,6 +9888,39 @@
         "readinessReason": "The ODA field and repeated handle role are source-bound; the maximum valid generated control, one-bit same-width mutation, guard refusal, state reset and retry all pass under ASan."
       },
       {
+        "id": "SEC.4.ac1021-polyline-3d-owned-object-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the maximum AC1021 3D POLYLINE owned-VERTEX count guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.17 defines the 3D POLYLINE two-RC prefix, R2004+ owned-object BL and repeated VERTEX hard-owner handles; the in-tree AC1021 writer and DRW_Polyline::parseDwg support this exact profile.",
+        "acceptance": "Generate and fully parse an AC1021 3D POLYLINE with exactly 1,000,000 encoded VERTEX references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the local count guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The ceiling is local reader policy, not a DWG format maximum. Repeated targets do not qualify graph closure or independent/native behavior.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-polyline-3d-owned-object-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-polyline-3d-owned-object-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 3D POLYLINE prefix and owned-object count is atomic. 2D POLYLINE, PFACE/MESH, unique target identities, graph closure and other versions/count owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA 3D prefix, count and hard-owner role are source-bound; the maximum valid generated control, one-bit same-width mutation, guard refusal, state reset and retry all pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-3d-owned-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 POLYLINE, INSERT and MINSERT owned-object counts",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D/3D POLYLINE and plain INSERT/MINSERT owned-object counts and previously completed count/length controls.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and valid control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the completed AC1021 2D and 3D POLYLINE and INSERT/MINSERT owned-object counts and all prior completed count/length outcomes.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 3D POLYLINE owned-object count."
+      },
+      {
         "id": "SEC.4.ac1021-insert-owned-attribute-count-corpus",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify the AC1021 INSERT owned-attribute count guard",
@@ -9931,12 +9964,15 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D POLYLINE, plain INSERT and MINSERT owned-object counts and previously completed count/length controls.",
         "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and valid control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the AC1021 POLYLINE, INSERT and MINSERT owned-object counts and all prior completed count/length outcomes.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 MINSERT owned-attribute count."
+        "supersededBy": [
+          "SEC.4.ac1021-polyline-3d-owned-object-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-3d-owned-count"
+        ],
+        "readinessReason": "Retired after the exact AC1021 3D POLYLINE owned-object count was qualified; the replacement keeps the next versioned count/length owner conditional."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-insert-owned-count",
@@ -13060,6 +13096,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-minsert-owned-attribute-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-minsert-owned-attribute-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 3D POLYLINE maximum owned-object count control is complete. Retire the previous broad count/length residual, record the exact 3D raw-flag-prefix profile, and retain other owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-polyline-3d-owned-object-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-3d-owned-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-minsert-owned-count"
+      ],
+      "oldActiveTotal": 57,
+      "newActiveTotal": 58,
+      "oldCompletedTotal": 52,
+      "newCompletedTotal": 53,
+      "evidence": [
+        "docs/research/parser-security-ac1021-polyline-3d-owned-object-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-polyline-3d-owned-object-count-2026-12-04.json"
       ]
     }
   ],

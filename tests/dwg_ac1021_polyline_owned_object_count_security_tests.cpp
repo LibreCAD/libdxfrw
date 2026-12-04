@@ -23,23 +23,29 @@ public:
     using DRW_Polyline::parseDwg;
 
     bool findOwnedObjectCount(std::vector<std::uint8_t>& data,
+                              bool polyline3D,
                               std::uint64_t& countStartBit,
                               std::uint64_t& countEndBit,
                               std::int32_t& count) {
         dwgBuffer body(data.data(), data.size());
         if (!DRW_Entity::parseDwgCommon(kVersion, &body, 0u)
-            || !body.isGood() || oType != 0x0f) // 2D POLYLINE
+            || !body.isGood() || oType != (polyline3D ? 0x10 : 0x0f))
             return false;
 
-        // ODA v5.4.1 §20.4.16: 2D POLYLINE fields before the R2004+ owned
-        // object count, followed by one VERTEX hard-owner handle per count.
-        (void)body.getBitShort(); // Flags.
-        (void)body.getBitShort(); // Curve type.
-        (void)body.getBitDouble(); // Default start width.
-        (void)body.getBitDouble(); // Default end width.
-        (void)body.getThickness(true);
-        (void)body.getBitDouble(); // Elevation.
-        (void)body.getExtrusion(true);
+        // ODA v5.4.1 §§20.4.16-17: the 2D fields or 3D raw flag bytes
+        // precede the R2004+ owned-object BL and repeated hard-owner handles.
+        if (polyline3D) {
+            (void)body.getRawChar8(); // Curve/spline flags.
+            (void)body.getRawChar8(); // Closed flag.
+        } else {
+            (void)body.getBitShort(); // Flags.
+            (void)body.getBitShort(); // Curve type.
+            (void)body.getBitDouble(); // Default start width.
+            (void)body.getBitDouble(); // Default end width.
+            (void)body.getThickness(true);
+            (void)body.getBitDouble(); // Elevation.
+            (void)body.getExtrusion(true);
+        }
         countStartBit = body.getPosition() * 8u + body.getBitPos();
         count = body.getBitLong();
         countEndBit = body.getPosition() * 8u + body.getBitPos();
@@ -47,11 +53,14 @@ public:
     }
 };
 
-std::vector<std::uint8_t> makePolylineObject(std::uint32_t vertexCount) {
+std::vector<std::uint8_t> makePolylineObject(std::uint32_t vertexCount,
+                                             bool polyline3D) {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
     DRW_Polyline polyline;
     polyline.handle = 0x120u;
+    if (polyline3D)
+        polyline.flags = 8;
     polyline.setDwgSeqEndHandle(0xa50u);
 
     // Repeated references keep the generated full-count handle run compact.
@@ -101,11 +110,13 @@ bool patchBitLong(std::vector<std::uint8_t>& data,
     return bits.isGood();
 }
 
-int runOwnedCountCase() {
+int runOwnedCountCase(bool polyline3D) {
+    const char* const entityName = polyline3D ? "3D POLYLINE" : "2D POLYLINE";
     std::vector<std::uint8_t> maximum =
-        makePolylineObject(kMaxOwnedObjectCount);
+        makePolylineObject(kMaxOwnedObjectCount, polyline3D);
     if (maximum.empty()) {
-        std::cerr << "could not encode AC1021 POLYLINE maximum-count control\n";
+        std::cerr << "could not encode AC1021 " << entityName
+                  << " maximum-count control\n";
         return 1;
     }
 
@@ -113,19 +124,23 @@ int runOwnedCountCase() {
     std::uint64_t countStartBit = 0u;
     std::uint64_t countEndBit = 0u;
     std::int32_t encodedCount = 0;
-    if (!probe.findOwnedObjectCount(maximum, countStartBit, countEndBit,
+    if (!probe.findOwnedObjectCount(maximum, polyline3D,
+                                    countStartBit, countEndBit,
                                     encodedCount)
         || encodedCount != static_cast<std::int32_t>(kMaxOwnedObjectCount)) {
-        std::cerr << "AC1021 POLYLINE count scanner found an unexpected field\n";
+        std::cerr << "AC1021 " << entityName
+                  << " count scanner found an unexpected field\n";
         return 2;
     }
 
     dwgBuffer validInput(maximum.data(), maximum.size());
     if (!probe.parseDwg(kVersion, &validInput, 0u) || !validInput.isGood()
         || probe.handle != 0x120u
+        || probe.flags != (polyline3D ? 8 : 0)
         || probe.dwgHandleListSize() != kMaxOwnedObjectCount
         || probe.dwgSeqEndHandle() != 0xa50u) {
-        std::cerr << "AC1021 POLYLINE maximum-count control failed\n";
+        std::cerr << "AC1021 " << entityName
+                  << " maximum-count control failed\n";
         return 3;
     }
 
@@ -138,11 +153,13 @@ int runOwnedCountCase() {
     std::uint64_t verifyStartBit = 0u;
     std::uint64_t verifyEndBit = 0u;
     std::int32_t mutatedCount = 0;
-    if (!probe.findOwnedObjectCount(overLimit, verifyStartBit, verifyEndBit,
+    if (!probe.findOwnedObjectCount(overLimit, polyline3D,
+                                    verifyStartBit, verifyEndBit,
                                     mutatedCount)
         || verifyStartBit != countStartBit || verifyEndBit != countEndBit
         || mutatedCount != kOverLimitOwnedObjectCount) {
-        std::cerr << "mutated POLYLINE owned count did not stay in its field\n";
+        std::cerr << "mutated " << entityName
+                  << " owned count did not stay in its field\n";
         return 5;
     }
     std::size_t changedBits = 0u;
@@ -153,14 +170,16 @@ int runOwnedCountCase() {
         const bool after = (overLimit[static_cast<std::size_t>(bit / 8u)] & mask) != 0u;
         if (before != after) {
             if (bit < countStartBit || bit >= countEndBit) {
-                std::cerr << "POLYLINE mutation changed bits outside the count\n";
+                std::cerr << entityName
+                          << " mutation changed bits outside the count\n";
                 return 6;
             }
             ++changedBits;
         }
     }
     if (changedBits != 1u) {
-        std::cerr << "same-width POLYLINE count mutation was not isolated\n";
+        std::cerr << "same-width " << entityName
+                  << " count mutation was not isolated\n";
         return 7;
     }
 
@@ -169,21 +188,25 @@ int runOwnedCountCase() {
         || overLimitInput.isGood() || probe.handle != 0u
         || probe.flags != 0 || probe.dwgHandleListSize() != 0u
         || probe.dwgSeqEndHandle() != 0u) {
-        std::cerr << "over-limit POLYLINE count did not refuse and reset\n";
+        std::cerr << "over-limit " << entityName
+                  << " count did not refuse and reset\n";
         return 8;
     }
 
-    const std::vector<std::uint8_t> corrected = makePolylineObject(2u);
+    const std::vector<std::uint8_t> corrected = makePolylineObject(2u, polyline3D);
     dwgBuffer retryInput(corrected.data(), corrected.size());
     if (corrected.empty() || !probe.parseDwg(kVersion, &retryInput, 0u)
         || !retryInput.isGood() || probe.handle != 0x120u
+        || probe.flags != (polyline3D ? 8 : 0)
         || probe.dwgHandleListSize() != 2u
         || probe.dwgSeqEndHandle() != 0xa50u) {
-        std::cerr << "corrected same-object POLYLINE retry failed\n";
+        std::cerr << "corrected same-object " << entityName
+                  << " retry failed\n";
         return 9;
     }
 
-    std::cout << "AC1021 POLYLINE owned-object count and retry: PASS "
+    std::cout << "AC1021 " << entityName
+              << " owned-object count and retry: PASS "
               << "maximumCount=" << kMaxOwnedObjectCount
               << " mutatedCount=" << kOverLimitOwnedObjectCount
               << " objectBytes=" << maximum.size()
@@ -194,9 +217,15 @@ int runOwnedCountCase() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2 || std::string(argv[1]) != "--security-owned-count") {
-        std::cerr << "expected --security-owned-count\n";
+    if (argc != 2) {
+        std::cerr << "expected one security test selector\n";
         return 64;
     }
-    return runOwnedCountCase();
+    const std::string selector(argv[1]);
+    if (selector == "--security-owned-count")
+        return runOwnedCountCase(false);
+    if (selector == "--security-owned-count-3d")
+        return runOwnedCountCase(true);
+    std::cerr << "unknown security test selector\n";
+    return 64;
 }
