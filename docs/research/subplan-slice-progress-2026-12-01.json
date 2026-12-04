@@ -8705,10 +8705,48 @@
         "readiness": "conditional",
         "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
         "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the completed AC1024 LTYPE_CONTROL MaxOwnedObjectCount case, BLOCK_RECORD owned-object count, INSERT-chain count and preview-size cases. Keep source-bound page arithmetic and full-file publication in their separate gates.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split by exact owning source, version and guard; one BLOCK_RECORD preview-size profile does not qualify other DWG count/length owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-block-record-reactor-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-block-record-reactors"
+        ],
+        "readinessReason": "Retired after selecting and completing the AC1024 common reactor-count guard with the complete handle run, bounded refusal, state reset and same-object retry; retain the next DWG count/length owner as a conditional residual."
+      },
+      {
+        "id": "SEC.4.ac1024-block-record-reactor-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 common reactor-count exact reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_TableEntry::parseDwgImpl common reactor-count owner, 1,000,000 reader ceiling, ODA §20.4.52 Numreactors/soft-pointer sequence and generated handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid zero-reactor AC1024 BLOCK_RECORD and an over-limit common reactor count of exactly 1,000,001 with the complete corresponding reactor soft-pointer run and following table-entry handles. Independently decode the common object prefix and exact count, then scan every declared reactor handle and the tail handles to prove the field boundary and complete stream. Require refusal at validReactorCount before handle walking/reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Block_Record under AddressSanitizer. Treat 1,000,000 as a reader resource ceiling, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.json",
+          "tests/dwg_block_record_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 common reactor-count field through a BLOCK_RECORD table entry only; all other versions/objects, native producers, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe verifies the exact 1,000,001 count, all declared reactor handles and following handle references. Focused ASan CTests refuse at the count ceiling, clear prior state and pass corrected same-object retry; the adjacent BLOCK_RECORD count and length guards also pass."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-block-record-reactors",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify other versioned DWG count and length guards",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next DWG entity, object, section/page or reader aggregate count/length owner and version; bind its exact wire field, source boundary and destination/state contract.",
+        "acceptance": "For each selected profile, construct a valid local control and exact over-limit/truncated mutation that reaches the named guard; prove bounded refusal, destination/state preservation and corrected retry wherever supported. Exclude the completed AC1024 LTYPE_CONTROL MaxOwnedObjectCount case, BLOCK_RECORD owned-object count, INSERT-chain count, preview-size, and common reactor-count cases. Keep source-bound page arithmetic and full-file publication in their separate gates.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split by exact owning source, version and guard; one common reactor-count profile does not qualify other DWG count/length owners.",
         "supersededBy": [],
         "readinessReason": "The next count/length owner and version-specific source boundary remain unselected; bind one exact owner before making the residual ready."
       }
@@ -10955,6 +10993,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-block-record-preview-size-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-block-record-preview-size-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after closing the generated AC1024 common reactor-count guard with the complete handle run, bounded refusal and same-object retry; keep the next count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-block-record-reactor-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-block-record-reactors"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-block-record-preview"
+      ],
+      "oldActiveTotal": 20,
+      "newActiveTotal": 21,
+      "oldCompletedTotal": 15,
+      "newCompletedTotal": 16,
+      "evidence": [
+        "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.json"
       ]
     }
   ],

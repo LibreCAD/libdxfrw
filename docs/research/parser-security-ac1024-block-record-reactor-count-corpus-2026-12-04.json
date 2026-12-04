@@ -1,0 +1,75 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1024-block-record-reactor-count-corpus",
+  "status": "passed",
+  "sourceBaseline": "9cff96057ae6daba9e3fa66f2888351b9997a08c",
+  "sourceBlobsAtBaseline": {
+    "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+    "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+    "src/intern/dwgsafety.h": "052db0825f015bb3539cf544e90c8a5ad146a893",
+    "tests/CMakeLists.txt": "a0ad5dc0604ec6bffd5dd24a2ad0ca705fc3a2de",
+    "tests/dwg_block_record_count_security_tests.cpp": "a7dc59bc56e2f25d77f3a5ff269570fa4cde05b4"
+  },
+  "testedWorktreeSha256": {
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_objects.h": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41",
+    "src/intern/dwgsafety.h": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+    "tests/CMakeLists.txt": "39116f40414bbb3875fad47760577e6631e4ff9f58eca03e6ab05fdfa4daec36",
+    "tests/dwg_block_record_count_security_tests.cpp": "34c0eba5b33abbc3367487e8dba2871eadeb51e178d5c996e44f2e0196aeebe1"
+  },
+  "changedFiles": [
+    "tests/dwg_block_record_count_security_tests.cpp",
+    "tests/CMakeLists.txt",
+    "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.md",
+    "docs/research/parser-security-ac1024-block-record-reactor-count-corpus-2026-12-04.json",
+    "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+    "docs/research/subplan-implementation-slices-2026-12-01.md",
+    "docs/research/subplan-slice-progress-2026-12-01.json"
+  ],
+  "owner": {
+    "positiveParser": "DRW_TableEntry::parseDwgImpl as called by DRW_Block_Record::parseDwg",
+    "source": "src/drw_objects.cpp:3932-3935; shared threshold in src/intern/dwgsafety.h:142 and validReactorCount at line 176",
+    "guardedRead": "The common table-entry prefix reads the reactor count through readBitLongWithinBody and validates it against MaxReactorCount before reading the XDictionary flag or attempting the common reactor handle walk. The BLOCK_RECORD failure path clears the prior model and accepts a corrected zero-reactor retry.",
+    "sourceChange": "No parser or safety-limit code change is included. A focused generated security mode, CTest registration, evidence receipts and plan queue records qualify the existing guard."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, §20.4.52 BLOCK HEADER, printed pages 164-165.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "ODA names Numreactors as the common count of persistent reactors and includes reactor soft-pointer handles in the following common handle sequence. It does not specify libdxfrw's 1,000,000 resource ceiling as a semantic maximum."
+  },
+  "vector": {
+    "generator": "tests/dwg_block_record_count_security_tests.cpp --security-reactor-count using dwgBufferW and repository DWG bit/handle writers.",
+    "profile": "AC1024 / R2010 BLOCK_RECORD table entry, internal type DRW::DwgBlockRecordObjectType.",
+    "provenance": "Test-local generated wire controls only; no external DWG sample or producer claim.",
+    "positiveControl": "A generated zero-owned-entity, zero-reactor BLOCK_RECORD parses and publishes the record.",
+    "malformedControl": "Generate the exact current reader over-limit count 1,000,001 and a complete corresponding handle stream: a null soft-pointer BLOCK_CONTROL handle, 1,000,001 soft-pointer reactor handles targeting 0x301, a null XDictionary handle, and the four following BLOCK_RECORD handles. The independent probe verifies the common object prefix, exact count, count boundary, all reactor handles and the trailing handle entries. It measures 3,000,068 remaining source bytes, including the handle stream, and 59 object-data bytes after the count field. The parser refuses while validating the count, before it walks or reserves reactor handles.",
+    "stateAndRetry": "Reuse the same DRW_Block_Record that parsed the positive control. The over-limit parse returns false, invalidates input and clears the previous name, handle, reactor count, delimiters, entity map, insert count, insert handles, layout handle and preview data. The same object then parses the corrected zero-reactor control."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1024_block_record_reactor_count",
+    "selector": "libdxfrw_security_ac1024_block_record_(owned_count|insert_count|preview_size|reactor_count)$",
+    "command": "ctest --test-dir build-asan-custom -R 'libdxfrw_security_ac1024_block_record_(owned_count|insert_count|preview_size|reactor_count)$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 4,
+    "failed": 0,
+    "observedSeconds": 18.23,
+    "timeoutSeconds": 60,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "configureCommand": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_block_record_count_security_tests -j2",
+    "buildExitCode": 0,
+    "reactorCountTestSeconds": 0.63,
+    "sanitizerFindings": 0
+  },
+  "limitations": [
+    "This is a direct parser control for one AC1024 common reactor-count reader ceiling; the generated threshold does not establish a DWG format maximum.",
+    "The test does not qualify every version/object's reactor-count encoding, native producer output, full-file section/page parsing, callback publication or output destination preservation.",
+    "Other DWG count/length owners and the separate page, truncation, graph and release gates remain open."
+  ]
+}
