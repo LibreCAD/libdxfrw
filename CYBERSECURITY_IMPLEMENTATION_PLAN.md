@@ -19,6 +19,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 | `SEC.3.coverage-guided-drivers` | Three bounded libFuzzer targets exercise public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers under ASan/UBSan. All three smoke runs completed without sanitizer findings or crash artifacts. [Receipt](docs/research/parser-security-libfuzzer-2026-12-04.md) |
 | `SEC.4.dxf-budget-corpus` | Focused CTest selection for generated DXF record-count, token-length and input-byte boundary vectors, including resource diagnostics and same-facade retry. Passed under AddressSanitizer. [Receipt](docs/research/parser-security-dxf-budget-corpus-2026-12-04.md) |
 | `SEC.4.dwg-object-map-budget-corpus` | Generated one-entry DWG handle-map vector reaches the aggregate object-budget guard; zero-budget refusal leaves the published map empty, and the one-object control passes under AddressSanitizer. [Receipt](docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md) |
+| `SEC.4.ac1021-solid-trace-truncation-corpus` | Eight generated AC1021 SOLID/TRACE bodies reject one-byte truncation and accept the corrected body on the same parser under AddressSanitizer. [Receipt](docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md) |
 
 ## Remaining execution queue
 
@@ -26,7 +27,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 |---|---|---|
 | `SEC.4.dwg-versioned-count-length-corpus` | Conditional | Bind an AC1021 or R2004+ count/length owner and source profile; add a locally generated valid control plus an exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry wherever supported. |
 | `SEC.4.dwg-page-decompression-corpus` | Conditional | Build source-bound AC1021 and R2004+ page geometry/compression mutations from the authoritative ODA layout; prove the exact arithmetic/decompression guard is reached, work stays bounded and corrected controls still parse. |
-| `SEC.4.truncation-retry-corpus` | Conditional | Select concrete ASCII/Binary DXF and DWG record boundaries, truncate each at the owner’s guarded read, and verify diagnostic, callback/output state and corrected same-instance retry where supported. |
+| `SEC.4.remaining-truncation-retry-corpus` | Conditional | Select the next concrete ASCII/Binary DXF or other DWG owner and profile; cover before/within-field truncation, intended diagnostic, caller/callback/output preservation and corrected same-instance retry where supported. Exclude the completed AC1021 SOLID/TRACE body case. |
 | `SEC.4.reference-cycle-corpus` | Conditional | Select a concrete nested-reference and object-graph owner; construct valid and cyclic/misnested local controls, prove bounded traversal and refusal/diagnostic, preserve state and test corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
@@ -41,7 +42,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **5/10 (50.0%)** complete after splitting the DWG count/length child into a shared object-map budget control and a versioned residual, then completing the source-bound object-budget control. From 4/9 (44.4%), this closure earns +10.000000 percentage points at the new denominator; the added child contributes -4.444444 pp, for a net +5.555556 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining children name the required owner and next evidence, and none is marked ready until its concrete source mutation is selected. [Exact post-commit checkpoint](DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#post-commit-progress--d3841ade83f8).
+The workstream is **6/11 (54.5%)** complete after splitting the truncation/retry item and completing the generated AC1021 SOLID/TRACE body boundary. From 5/10 (50.0%), this closure earns +9.090909 percentage points at the new denominator; the added residual contributes -4.545455 pp, for a net +4.545455 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining children name the required owner and next evidence; the residual truncation item stays conditional until the next source owner/profile is selected. [Slice evidence](docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md).
 
 ## Post-commit progress — `970866e38f95`
 

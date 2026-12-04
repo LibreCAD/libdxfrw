@@ -371,7 +371,8 @@ target_include_directories(libdxfrw_dwg_solid_trace_elevation_tests PRIVATE ${CM
 target_link_libraries(libdxfrw_dwg_solid_trace_elevation_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_solid_trace_elevation COMMAND libdxfrw_dwg_solid_trace_elevation_tests)
 set_tests_properties(libdxfrw_dwg_solid_trace_elevation PROPERTIES
-    LABELS "dwg;fast;AC1021;transaction" TIMEOUT 30)
+    LABELS "security;dwg;fast;AC1021;generated;truncation;retry;transaction"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dxf_lwpoly_wcs_vertices_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_lwpoly_wcs_vertices_tests.cpp)

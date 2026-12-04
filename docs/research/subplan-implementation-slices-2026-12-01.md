@@ -523,9 +523,12 @@ Historical and selected evidence:
 
 ## Cybersecurity and parser resilience
 
-**2 open** · 0 ready · 2 conditional · 0 blocked
+**5 open** · 0 ready · 5 conditional · 0 blocked
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
-| `SEC.4.hostile-record-corpus` | Add source-verified malformed controls for page/decompression, parser budgets and bounded graph traversal | test | open | conditional | Select the first concrete gap from the completed campaign, then pin its parser owner, exact guard, valid control, malformed mutation and retry/output-preservation expectations. |
-| `SEC.5.security-release-gate` | Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate | integration | open | conditional | Pin supported release toolchains and CI runner constraints after SEC.3/SEC.4 corpora and regression outputs are established. |
+| `SEC.4.dwg-versioned-count-length-corpus` | Qualify version-specific AC1021 or R2004+ count/length owners | test | open | conditional | Bind the exact parser owner/version and source profile, then generate a valid control plus an exact over-limit mutation and verify bounded refusal, destination preservation and corrected retry where supported. |
+| `SEC.4.dwg-page-decompression-corpus` | Qualify source-bound page geometry and decompression limits | test | open | conditional | Use ODA v5.4.1 and a selected source profile to reach the exact AC1021 or R2004+ arithmetic/decompression guard; verify bounded work and corrected controls. |
+| `SEC.4.remaining-truncation-retry-corpus` | Qualify remaining DXF/DWG truncation boundaries | test | open | conditional | Select a concrete ASCII/Binary DXF or other DWG owner/profile and guarded read; preserve state and verify corrected same-instance retry where supported. The generated AC1021 SOLID/TRACE body boundary is complete. |
+| `SEC.4.reference-cycle-corpus` | Bound nested-reference and object-graph cycle handling | test | open | conditional | Select the graph owner and construct locally generated valid and cyclic/misnested controls with bounded traversal, refusal, state preservation and corrected retry. |
+| `SEC.5.security-release-gate` | Integrate reproducible sanitizer, fuzz and malformed-output checks into release qualification | integration | open | conditional | Pin supported release toolchains and CI runner constraints after the SEC.3/SEC.4 corpora and regression outputs are established. |

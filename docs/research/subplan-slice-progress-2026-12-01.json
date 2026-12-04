@@ -8295,12 +8295,50 @@
         "readiness": "conditional",
         "dependsOn": "Select exact record/frame truncation points for the named parser owner and version, with the complete source as the positive control.",
         "acceptance": "For each selected boundary, truncate immediately before and within the guarded field, assert bounded termination and the intended diagnostic, verify caller/output state, then retry the corrected input on the same object where reuse is supported.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "SEC.4.ac1021-solid-trace-truncation-corpus",
+          "SEC.4.remaining-truncation-retry-corpus"
+        ],
+        "readinessReason": "Retired after selecting a source-local AC1021 SOLID/TRACE generated-body boundary; the other DXF/DWG boundaries remain a separate conditional outcome."
+      },
+      {
+        "id": "SEC.4.ac1021-solid-trace-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "The current broad deterministic campaign does not identify a concrete stage boundary or prove same-object recovery for a selected DXF/DWG parser owner."
+        "deliverable": "Qualify generated AC1021 SOLID and TRACE body truncation with corrected same-parser retry",
+        "readiness": "ready",
+        "dependsOn": "For the selected outcome: use the repository dwgWriter21 to generate AC1021 SOLID/TRACE object bodies; keep the complete body as positive control and target the direct parseDwg owner.",
+        "acceptance": "For each generated SOLID/TRACE control, require the complete body to parse, a one-byte truncation to fail, and the corrected body to parse on the same parser object. Keep this claim limited to the selected body boundary.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.json",
+          "tests/dwg_solid_trace_elevation_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The local generator, exact parser owner, complete and truncated controls, same-instance corrected retry, and focused AddressSanitizer CTest are recorded in the receipt."
+      },
+      {
+        "id": "SEC.4.remaining-truncation-retry-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
+        "readiness": "conditional",
+        "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
+        "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and the intended diagnostic, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Do not duplicate the completed AC1021 SOLID/TRACE body case.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The AC1021 SOLID/TRACE direct body case is complete. The next concrete DXF or other DWG owner and its source mutation have not yet been selected; choose one profile before making this residual ready."
       },
       {
         "id": "SEC.4.reference-cycle-corpus",
@@ -10375,6 +10413,26 @@
       "evidence": [
         "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md",
         "docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The truncation/retry child still covered multiple independently owned profiles. Retire it after closing the source-local generated AC1021 SOLID/TRACE body boundary; retain other DXF and DWG truncation work as a conditional residual. Scope expansion adds one active child; only the evidenced SOLID/TRACE child earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1021-solid-trace-truncation-corpus",
+        "SEC.4.remaining-truncation-retry-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.truncation-retry-corpus"
+      ],
+      "oldActiveTotal": 10,
+      "newActiveTotal": 11,
+      "oldCompletedTotal": 5,
+      "newCompletedTotal": 6,
+      "evidence": [
+        "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.json"
       ]
     }
   ],
