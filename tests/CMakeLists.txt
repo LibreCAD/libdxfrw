@@ -873,6 +873,11 @@ add_test(NAME libdxfrw_security_ac1021_hatch_gradient_book_text_budget_length
 set_tests_properties(libdxfrw_security_ac1021_hatch_gradient_book_text_budget_length PROPERTIES
     LABELS "security;dwg;generated;length;limit;retry"
     TIMEOUT 60)
+add_test(NAME libdxfrw_security_ac1021_hatch_gradient_name_text_budget_length
+    COMMAND libdxfrw_dwg_hatch_path_count_security_tests --gradient-all-field-budget-length)
+set_tests_properties(libdxfrw_security_ac1021_hatch_gradient_name_text_budget_length PROPERTIES
+    LABELS "security;dwg;generated;length;limit;retry"
+    TIMEOUT 60)
 
 add_executable(libdxfrw_dwg_field_handle_count_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_field_handle_count_security_tests.cpp)

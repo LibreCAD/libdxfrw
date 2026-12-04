@@ -52,6 +52,15 @@ constexpr std::uint32_t kGradientTextCharsPerName =
     kGradientTextByteBudget / kGradientTextStopCount;
 constexpr std::uint32_t kGradientTextUnitsPerName =
     kGradientTextCharsPerName + 1u; // Include the UTF-16 terminator.
+constexpr std::uint32_t kGradientAllFieldTextEach = 16325u;
+constexpr std::uint32_t kGradientAllFieldTextUnits =
+    kGradientAllFieldTextEach + 1u;
+constexpr std::uint32_t kGradientFinalNameBytes = 60416u;
+constexpr std::uint32_t kGradientFinalNameUnits =
+    kGradientFinalNameBytes + 1u;
+static_assert(2u * kGradientTextStopCount * kGradientAllFieldTextEach
+                  + kGradientFinalNameBytes == kGradientTextByteBudget,
+              "gradient text lengths must exactly fill the aggregate budget");
 
 struct BoundaryPaths {
     std::vector<std::uint8_t> bytes;
@@ -303,6 +312,33 @@ bool encodeGradientTextBudgetControl(std::vector<std::uint8_t>& bytes,
             writer, source.handle, bytes);
 }
 
+bool encodeGradientAllFieldBudgetControl(std::vector<std::uint8_t>& bytes) {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    const std::string colorName(kGradientAllFieldTextEach, 'C');
+    const std::string colorBookName(kGradientAllFieldTextEach, 'B');
+    DRW_Hatch source;
+    source.name = "GRADIENT-ALL-FIELD-BUDGET";
+    source.gradName = std::string(kGradientFinalNameBytes, 'G');
+    source.solid = 1;
+    source.isGradient = 1;
+    source.gradColors.reserve(kGradientTextStopCount);
+    for (std::uint32_t index = 0; index < kGradientTextStopCount; ++index) {
+        const double value = static_cast<double>(index)
+            / static_cast<double>(kGradientTextStopCount - 1u);
+        source.gradColors.emplace_back(value, 0x00A6FF, 0, 0xC2u,
+                                       colorName, colorBookName);
+    }
+    return writer.encodeEntity(&source)
+        && DwgBlockRecordXrefWireTestAccess::frame(
+            writer, source.handle, bytes);
+}
+
 bool scanDashControl(const std::vector<std::uint8_t>& bytes,
                      std::uint32_t expectedCount,
                      std::uint64_t* countStartBit = nullptr) {
@@ -444,6 +480,68 @@ bool scanGradientTextBudgetControl(const std::vector<std::uint8_t>& bytes,
     const UTF8STRING hatchName = strings.getVariableText(kDashVersion, false);
     return body.isGood() && strings.isGood() && gradientName.empty()
         && hatchName == "GRADIENT-STRING-BUDGET";
+}
+
+bool scanGradientAllFieldBudgetControl(const std::vector<std::uint8_t>& bytes,
+                                       std::uint64_t* finalNameLengthStartBit) {
+    if (bytes.empty() || finalNameLengthStartBit == nullptr)
+        return false;
+    DRW_TextCodec decoder;
+    decoder.setVersion(kDashVersion, false);
+    dwgBuffer body(bytes.data(), bytes.size(), &decoder);
+    dwgBuffer strings(bytes.data(), bytes.size(), &decoder);
+    TestableHatch common;
+    if (!common.parseCommonStreams(kDashVersion, body, strings))
+        return false;
+
+    if (body.getBitLong() != 1 || body.getBitLong() != 0
+        || body.getBitDouble() != 0.0 || body.getBitDouble() != 0.0
+        || body.getBitLong() != 0 || body.getBitDouble() != 0.0
+        || body.getBitLong()
+            != static_cast<std::int32_t>(kGradientTextStopCount))
+        return false;
+    const std::int32_t expectedPackedColor =
+        static_cast<std::int32_t>(0xC200A6FFu);
+    for (std::uint32_t index = 0; index < kGradientTextStopCount; ++index) {
+        const double expectedValue = static_cast<double>(index)
+            / static_cast<double>(kGradientTextStopCount - 1u);
+        if (body.getBitDouble() != expectedValue
+            || body.getBitShort() != 0
+            || body.getBitLong() != expectedPackedColor
+            || body.getRawChar8() != 3u)
+            return false;
+
+        for (const std::uint8_t expectedChar : {std::uint8_t('C'),
+                                                std::uint8_t('B')}) {
+            if (strings.getBitShort() != kGradientAllFieldTextUnits)
+                return false;
+            for (std::uint32_t unit = 0;
+                 unit < kGradientAllFieldTextUnits; ++unit) {
+                const std::uint8_t low = strings.getRawChar8();
+                const std::uint8_t high = strings.getRawChar8();
+                const bool isTerminator =
+                    unit + 1u == kGradientAllFieldTextUnits;
+                if (low != (isTerminator ? 0u : expectedChar) || high != 0u)
+                    return false;
+            }
+        }
+    }
+
+    *finalNameLengthStartBit = strings.getPosition() * 8u
+        + strings.getBitPos();
+    if (strings.getBitShort() != kGradientFinalNameUnits)
+        return false;
+    for (std::uint32_t unit = 0; unit < kGradientFinalNameUnits; ++unit) {
+        const std::uint8_t low = strings.getRawChar8();
+        const std::uint8_t high = strings.getRawChar8();
+        const bool isTerminator = unit + 1u == kGradientFinalNameUnits;
+        if (low != (isTerminator ? 0u : static_cast<std::uint8_t>('G'))
+            || high != 0u)
+            return false;
+    }
+    const UTF8STRING hatchName = strings.getVariableText(kDashVersion, false);
+    return body.isGood() && strings.isGood()
+        && hatchName == "GRADIENT-ALL-FIELD-BUDGET";
 }
 
 bool replaceEncodedBits(std::vector<std::uint8_t>& target,
@@ -683,6 +781,85 @@ int runGradientTextBudgetLengthCase(bool useColorBookName = false) {
                   << " mutatedUnits=" << kGradientTextUnitsPerName + 1u
                   << " frameBytes=" << validBytes.size() << '\n';
     }
+    return 0;
+}
+
+bool containsGradientAllFieldBudgetHatch(const TestableHatch& hatch) {
+    if (hatch.isGradient != 1
+        || hatch.gradColors.size() != kGradientTextStopCount
+        || hatch.gradName.size() != kGradientFinalNameBytes)
+        return false;
+    const auto& first = hatch.gradColors.front();
+    const auto& last = hatch.gradColors.back();
+    return first.value == 0.0 && last.value == 1.0
+        && first.rgb == 0x00A6FF && last.rgb == 0x00A6FF
+        && first.colorMethod == 0xC2u && last.colorMethod == 0xC2u
+        && first.colorName.size() == kGradientAllFieldTextEach
+        && first.colorBookName.size() == kGradientAllFieldTextEach
+        && last.colorName.size() == kGradientAllFieldTextEach
+        && last.colorBookName.size() == kGradientAllFieldTextEach;
+}
+
+int runGradientAllFieldBudgetLengthCase() {
+    std::vector<std::uint8_t> validBytes;
+    if (!encodeGradientAllFieldBudgetControl(validBytes)) {
+        std::cerr << "could not encode AC1021 HATCH all-field text budget control\n";
+        return 1;
+    }
+    std::uint64_t lengthStartBit = 0;
+    if (!scanGradientAllFieldBudgetControl(validBytes, &lengthStartBit)) {
+        std::cerr << "complete HATCH all-field gradient text scan failed\n";
+        return 2;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitShort(
+        static_cast<std::uint16_t>(kGradientFinalNameUnits + 1u));
+    dwgBufferW validField;
+    validField.putBitShort(static_cast<std::uint16_t>(kGradientFinalNameUnits));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH final gradient-name mutation changes field width\n";
+        return 3;
+    }
+    std::vector<std::uint8_t> overLimitBytes = validBytes;
+    if (!replaceEncodedBits(overLimitBytes, lengthStartBit, overLimitField)
+        || !differsOnlyWithinBits(validBytes, overLimitBytes, lengthStartBit,
+                                  validField.bitCount())) {
+        std::cerr << "HATCH final gradient-name mutation changed other frame bits\n";
+        return 4;
+    }
+
+    DRW_TextCodec decoder;
+    decoder.setVersion(kDashVersion, false);
+    TestableHatch hatch;
+    dwgBuffer validInput(validBytes.data(), validBytes.size(), &decoder);
+    if (!hatch.parseDwg(kDashVersion, &validInput, 0u)
+        || !containsGradientAllFieldBudgetHatch(hatch)) {
+        std::cerr << "valid AC1021 HATCH all-field text budget failed\n";
+        return 5;
+    }
+    dwgBuffer overLimitInput(overLimitBytes.data(), overLimitBytes.size(),
+                             &decoder);
+    if (hatch.parseDwg(kDashVersion, &overLimitInput, 0u)
+        || hatch.isGradient != 0 || !hatch.gradName.empty()
+        || !hatch.gradColors.empty()) {
+        std::cerr << "over-budget HATCH final gradient-name refusal/reset failed\n";
+        return 6;
+    }
+    dwgBuffer retryInput(validBytes.data(), validBytes.size(), &decoder);
+    if (!hatch.parseDwg(kDashVersion, &retryInput, 0u)
+        || !containsGradientAllFieldBudgetHatch(hatch)) {
+        std::cerr << "corrected same-instance all-field text retry failed\n";
+        return 7;
+    }
+
+    std::cout << "AC1021 HATCH all-field aggregate gradient text guard: PASS "
+              << "stopTextBytes="
+              << 2u * kGradientTextStopCount * kGradientAllFieldTextEach
+              << " gradientNameBytes=" << kGradientFinalNameBytes
+              << " totalTextBytes=" << kGradientTextByteBudget
+              << " mutatedUnits=" << kGradientFinalNameUnits + 1u
+              << " frameBytes=" << validBytes.size() << '\n';
     return 0;
 }
 
@@ -1449,5 +1626,8 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string_view(argv[1]) == "--gradient-book-string-budget-length")
         return runGradientTextBudgetLengthCase(true);
+    if (argc == 2
+        && std::string_view(argv[1]) == "--gradient-all-field-budget-length")
+        return runGradientAllFieldBudgetLengthCase();
     return 2;
 }

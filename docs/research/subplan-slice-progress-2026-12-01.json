@@ -9781,12 +9781,15 @@
         "readiness": "ready",
         "dependsOn": "The in-tree AC1021 HATCH writer emits the final TV gradient name after color records; readBoundedHatchGradient adds its decoded bytes to the same aggregate budget; ODA v5.4.1 §20.4.75 identifies the final gradient-name field.",
         "acceptance": "Generate a full AC1021 HATCH with 512 complete records whose color-name and color-book-name bytes total 16,716,800, plus a 60,416-byte final gradient name, for exactly 16 MiB aggregate decoded text. Independently scan all stop records and strings, mutate only the final same-width TV length by one UTF-16 unit, and prove full-parser refusal/reset plus corrected same-instance retry. Keep every encoded string within the AC1021 BS length range; do not infer a format maximum from the local budget.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.md",
+          "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "This exact AC1021 HATCH aggregate final-gradient-name budget control is one atomic field contribution; other DWG count/length owners remain a separate conditional residual.",
         "supersededBy": [],
-        "readinessReason": "The owner, final TV field, local aggregate guard, writer path and exact bounded data lengths are identified. The fully accounted stop-name budget leaves 60,416 bytes for a representable final name; one-unit length mutation and same-parser retry are direct controls."
+        "readinessReason": "The generated exact-budget AC1021 control covers both optional stop strings and the final TV gradient name. A same-width one-unit TV mutation triggers full-parser refusal/reset and corrected same-instance retry under ASan; every field length is within BS range."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-book-budget",
@@ -9796,12 +9799,30 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact source-bound versioned DWG count/length owner and its authoritative field layout, valid control and bounded refusal/retry path.",
         "acceptance": "For one exact owner/version, use a valid generated control and mutate only the selected count/length field. Prove the intended bounded refusal, state/output preservation and corrected retry where supported. Exclude all completed owners and the three AC1021 HATCH gradient text-budget field controls.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select and qualify one exact source-bound owner/version per child; do not repeat completed count owners or combine independent fields.",
+        "supersededBy": [
+          "SEC.4.ac1021-hatch-gradient-name-text-budget-length-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-name-budget"
+        ],
+        "readinessReason": "Retired after qualifying the full AC1021 HATCH aggregate text budget across color names, color-book names and the final gradient name; other DWG count/length owners remain conditional."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-name-budget",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count/length owner after HATCH gradient text budgets",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact source-bound versioned DWG count/length owner, its authoritative field layout, valid control and bounded refusal/retry path.",
+        "acceptance": "For one exact owner/version, use a valid generated control and mutate only the selected count/length field. Prove intended bounded refusal, state/output preservation and corrected retry where supported. Exclude all completed count/length owners and the complete AC1021 HATCH aggregate gradient-text budget.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select and qualify one exact source-bound owner/version per child; do not repeat completed count owners or combine independent fields.",
         "supersededBy": [],
-        "readinessReason": "The HATCH color-name, color-book-name and final gradient-name text-budget contributions are separately scoped. Select another exact DWG count/length owner before marking this residual ready."
+        "readinessReason": "AC1021 HATCH aggregate text contribution from color names, color-book names and final gradient name is now covered. Select another exact DWG count/length owner before marking this residual ready."
       }
     ]
   },
@@ -12627,6 +12648,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-hatch-gradient-color-book-text-budget-length-2026-12-04.md",
         "docs/research/parser-security-ac1021-hatch-gradient-color-book-text-budget-length-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The ready AC1021 HATCH gradient-name budget control is complete. Retire the previous residual and retain the remaining versioned DWG count/length work with the full HATCH gradient text budget excluded.",
+      "addedIds": [
+        "SEC.4.ac1021-hatch-gradient-name-text-budget-length-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-name-budget"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-book-budget"
+      ],
+      "oldActiveTotal": 50,
+      "newActiveTotal": 50,
+      "oldCompletedTotal": 44,
+      "newCompletedTotal": 45,
+      "evidence": [
+        "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.md",
+        "docs/research/parser-security-ac1021-hatch-gradient-name-text-budget-length-2026-12-04.json"
       ]
     }
   ],
