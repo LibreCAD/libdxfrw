@@ -27,7 +27,8 @@ public:
         return record.handle == 0u && record.name.empty()
             && record.block == 0u && record.endBlock == 0u
             && record.entMap.empty() && record.insertHandles.empty()
-            && record.insertCount == 0u && record.layoutHandle == 0u;
+            && record.insertCount == 0u && record.layoutHandle == 0u
+            && record.previewData.empty();
     }
 
 };
@@ -38,6 +39,7 @@ constexpr DRW::Version kVersion = DRW::AC1024;
 constexpr std::uint32_t kOwnedCountGuard = 0xF00000u;
 // Mirrors the separate BLOCK_RECORD INSERT-chain ceiling in drw_objects.cpp.
 constexpr std::uint32_t kInsertCountGuard = 0xF00000u;
+constexpr std::uint32_t kPreviewSizeGuard = 0xA00000u;
 
 struct Body {
     std::vector<std::uint8_t> bytes;
@@ -45,6 +47,8 @@ struct Body {
     std::uint64_t countEndBit {0};
     std::uint64_t insertStartBit {0};
     std::size_t insertMarkerCount {0};
+    std::uint64_t previewSizeEndBit {0};
+    std::uint32_t previewSize {0};
 };
 
 dwgHandle reference(std::uint8_t role, std::uint32_t value) {
@@ -79,7 +83,9 @@ void appendStringStream(dwgBufferW& body, const dwgBufferW& strings) {
 
 Body makeBlockRecord(std::uint32_t ownedCount,
                      std::size_t paddingBytes = 0u,
-                     std::size_t insertMarkers = 0u) {
+                     std::size_t insertMarkers = 0u,
+                     std::uint32_t previewSize = 0u,
+                     std::size_t previewPayloadBytes = 0u) {
     dwgBufferW body;
     dwgBufferW strings;
     dwgBufferW handles;
@@ -120,7 +126,12 @@ Body makeBlockRecord(std::uint32_t ownedCount,
     }
     body.putRawChar8(0u); // empty INSERT reference chain
     strings.putVariableText(kVersion, ""); // block description
-    body.putBitLong(0); // no preview bytes
+    body.putBitLong(static_cast<std::int32_t>(previewSize));
+    const std::uint64_t previewSizeEndBit = body.bitCount();
+    if (previewPayloadBytes != 0u) {
+        const std::vector<std::uint8_t> preview(previewPayloadBytes, 0u);
+        body.putBytes(preview.data(), preview.size());
+    }
     body.putBitShort(0u); // insert units
     body.putBit(1u); // explodable
     body.putRawChar8(0u); // block scaling
@@ -140,6 +151,8 @@ Body makeBlockRecord(std::uint32_t ownedCount,
     result.countEndBit = countEndBit;
     result.insertStartBit = insertStartBit;
     result.insertMarkerCount = insertMarkers;
+    result.previewSizeEndBit = previewSizeEndBit;
+    result.previewSize = previewSize;
     result.bytes = body.data();
     result.bytes.insert(result.bytes.end(), handles.data().begin(),
                         handles.data().end());
@@ -226,6 +239,59 @@ bool inspectInsertMarkers(const Body& source,
     return body.getRawChar8() == 0u && body.isGood();
 }
 
+bool inspectPreviewSize(const Body& source,
+                        std::uint64_t& remainingBytes,
+                        std::uint64_t& bodyBytesAfterSize) {
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    dwgBuffer body(source.bytes.data(), source.bytes.size(), &codec);
+    dwgBuffer strings = body;
+    DRW_Block_Record common;
+    if (!DwgBlockOwnershipTestAccess::parseCommon(
+            common, body, strings, source.handleBits)
+        || strings.getVariableText(kVersion, false)
+            != "GENERATED_SECURITY_BLOCK"
+        || body.getBitShort() != 0u)
+        return false;
+    for (unsigned index = 0u; index < 5u; ++index) {
+        if (body.getBit() != 0u)
+            return false;
+    }
+    if (body.getBitLong() != 0)
+        return false;
+    const DRW_Coord basePoint = body.get3BitDouble();
+    if (!body.isGood() || basePoint.x != 0.0 || basePoint.y != 0.0
+        || basePoint.z != 0.0 || strings.getVariableText(kVersion, false) != ""
+        || body.getRawChar8() != 0u
+        || strings.getVariableText(kVersion, false) != "")
+        return false;
+
+    const std::int32_t previewSize = body.getBitLong();
+    const std::uint64_t currentBit =
+        body.getPosition() * 8u + body.getBitPos();
+    const std::uint64_t objectEndBit =
+        static_cast<std::uint64_t>(source.bytes.size()) * 8u
+        - source.handleBits;
+    std::uint64_t stringStart = 0u;
+    std::uint64_t stringEnd = 0u;
+    if (!strings.getR2007StringStreamBounds(objectEndBit, stringStart,
+                                             stringEnd))
+        return false;
+    const int available = body.numRemainingBytes();
+    remainingBytes = available < 0 ? 0u : static_cast<std::uint64_t>(available);
+    if (!body.isGood() || previewSize < 0
+        || static_cast<std::uint32_t>(previewSize) != source.previewSize
+        || source.previewSize != kPreviewSizeGuard + 1u
+        || currentBit != source.previewSizeEndBit
+        || currentBit > stringStart
+        || static_cast<std::uint64_t>(previewSize)
+            > (stringStart - currentBit) / 8u
+        || remainingBytes < static_cast<std::uint64_t>(previewSize))
+        return false;
+    bodyBytesAfterSize = (stringStart - currentBit) / 8u;
+    return bodyBytesAfterSize >= source.previewSize;
+}
+
 bool parse(DRW_Block_Record& record, const Body& source) {
     DRW_TextCodec codec;
     codec.setVersion(kVersion, false);
@@ -241,10 +307,57 @@ bool parse(DRW_Block_Record& record, const Body& source) {
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::cerr << "expected --security-owned-count or --security-insert-count\n";
+        std::cerr << "expected --security-owned-count, --security-insert-count, "
+                     "or --security-preview-size\n";
         return 2;
     }
     const std::string mode(argv[1]);
+    if (mode == "--security-preview-size") {
+        const Body valid = makeBlockRecord(0u);
+        DRW_Block_Record record;
+        if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+            || record.handle != 0x200u || !record.previewData.empty()) {
+            std::cerr << "valid AC1024 BLOCK_RECORD preview-size control failed\n";
+            return 20;
+        }
+
+        const Body oversized = makeBlockRecord(
+            0u, 0u, 0u, kPreviewSizeGuard + 1u,
+            static_cast<std::size_t>(kPreviewSizeGuard) + 128u);
+        std::uint64_t remainingBytes = 0u;
+        std::uint64_t bodyBytesAfterSize = 0u;
+        if (!inspectPreviewSize(oversized, remainingBytes, bodyBytesAfterSize)) {
+            std::cerr << "independent prefix probe did not verify the exact "
+                      << "over-limit preview size; remaining-bytes="
+                      << remainingBytes << " body-bytes="
+                      << bodyBytesAfterSize << '\n';
+            return 21;
+        }
+
+        DRW_TextCodec codec;
+        codec.setVersion(kVersion, false);
+        dwgBuffer malformed(oversized.bytes.data(), oversized.bytes.size(),
+                            &codec);
+        if (DwgBlockOwnershipTestAccess::parse(
+                record, malformed, oversized.handleBits)
+            || malformed.isGood()
+            || !DwgBlockOwnershipTestAccess::cleared(record)) {
+            std::cerr << "over-limit AC1024 BLOCK_RECORD preview was not "
+                         "refused/reset\n";
+            return 22;
+        }
+        if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+            || record.handle != 0x200u || !record.previewData.empty()) {
+            std::cerr << "corrected AC1024 BLOCK_RECORD preview retry failed\n";
+            return 23;
+        }
+        std::cout << "AC1024 generated BLOCK_RECORD preview size "
+                  << (kPreviewSizeGuard + 1u) << " exceeds the reader guard "
+                  << kPreviewSizeGuard << " with " << remainingBytes
+                  << " bytes and " << bodyBytesAfterSize
+                  << " body bytes available; reset/retry PASS\n";
+        return 0;
+    }
     if (mode == "--security-insert-count") {
         const Body valid = makeBlockRecord(0u);
         DRW_Block_Record record;
