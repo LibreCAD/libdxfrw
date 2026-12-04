@@ -8964,6 +8964,26 @@
         "readinessReason": "The independent probe verifies the exact 100,001 count, every CODE 0 sort handle, common parent, owner and all soft-pointer entity handles. Focused ASan CTests refuse before body-budget proof or reservation, clear prior state and pass corrected same-object retry."
       },
       {
+        "id": "SEC.4.ac1021-cell-style-map-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 CELLSTYLEMAP cell-style-count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 DRW_CellStyleMap::parseDwgImpl owner, 100,000-item reader ceiling, ODA §20.4.102 BL/repeated-style layout and generated bit/text/handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid one-style AC1021 CELLSTYLEMAP and the exact first over-limit BL count 100,001 with every repeated body record, style name, bounded R2007+ string-stream length and parent/owner reference present. Independently decode the count, every style record/name/reference and stream boundary. Require refusal at kMaxTableStyleItems before vector reservation or record traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_CellStyleMap under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-cell-style-map-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1021-cell-style-map-count-corpus-2026-12-04.json",
+          "tests/dwg_cell_style_map_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1021 CELLSTYLEMAP cell-style-count field through the direct parser only; dispatch, native producers, later versions, table-style semantics, graph closure, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe decodes the exact 100,001 count, every repeated style record and name, bounded string-stream framing and parent/owner reference. The focused ASan test refuses after the bounded body/stream checks but before vector reservation, clears prior state and passes corrected same-object retry."
+      },
+      {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-sortents-table",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify the next remaining versioned DWG count or length guard",
@@ -8971,12 +8991,30 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed SORTENTSTABLE entry-count case.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1021-cell-style-map-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-cell-style-map"
+        ],
+        "readinessReason": "Retired after qualifying the AC1021 CELLSTYLEMAP cell-style count; the residual remains for other source-bound DWG count and length owners."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-cell-style-map",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed AC1021 CELLSTYLEMAP cell-style-count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the SORTENTSTABLE count result does not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the CELLSTYLEMAP count result does not establish another profile."
       }
     ]
   },
