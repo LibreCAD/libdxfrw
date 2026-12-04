@@ -8391,3 +8391,9 @@ add_test(NAME libdxfrw_security_ac1024_viewport_frozen_layer_count
 set_tests_properties(libdxfrw_security_ac1024_viewport_frozen_layer_count PROPERTIES
     LABELS "security;dwg;fast;AC1024;generated;count;limit;retry"
     TIMEOUT 60)
+add_test(NAME libdxfrw_security_ac1024_viewport_handle_tail_truncation_corpus
+    COMMAND libdxfrw_security_ac1024_viewport_frozen_layer_count_tests
+        --truncation-corpus)
+set_tests_properties(libdxfrw_security_ac1024_viewport_handle_tail_truncation_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1024;generated;truncation;retry"
+    TIMEOUT 60)

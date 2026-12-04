@@ -9315,12 +9315,15 @@
         "readiness": "conditional",
         "dependsOn": "Select the next specific source/version/owner and exact bounded field; bind a complete control and the one-field truncation mutation to its parser boundary.",
         "acceptance": "Select a concrete remaining DXF record or DWG entity/object/file-frame truncation. Assert the intended bounded refusal and diagnostic, preserve caller/output state, and accept a corrected same-instance retry wherever the owner supports it. Keep full parent exit conditions.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
-        "supersededBy": [],
-        "readinessReason": "One AC1024 SPLINE fit-coordinate tail is complete. A separate remaining owner/version and exact failure boundary must be selected before the next truncation corpus is ready."
+        "supersededBy": [
+          "SEC.4.ac1024-viewport-handle-tail-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-viewport-handle-tail"
+        ],
+        "readinessReason": "Retired after qualifying the final byte of a generated AC1024 VIEWPORT handle stream; retain other DXF/DWG truncation owners as conditional work."
       },
       {
         "id": "SEC.4.ac1024-idbuffer-object-id-count-corpus",
@@ -9859,6 +9862,39 @@
         "scopePolicy": "Select and qualify one exact source/version/guard per child; do not repeat completed count owners or combine independent fields.",
         "supersededBy": [],
         "readinessReason": "No next exact source/version count or length owner has been selected after the VIEWPORT frozen-layer control."
+      },
+      {
+        "id": "SEC.4.ac1024-viewport-handle-tail-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 VIEWPORT final handle-stream byte truncation boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; DRW_Viewport::parseDwg reads its bounded handle stream through the final R2007+ reference fields; ODA v5.4.1 §20.4.38 is the applicable object profile.",
+        "acceptance": "Parse a valid generated AC1024 VIEWPORT, remove exactly the final byte of its encoded handle stream while keeping the declared handle-bit bound unchanged, and prove full-parser refusal, input invalidation, reset of previously parsed state, and corrected same-object retry under AddressSanitizer. Do not generalize to whole-file truncation or other versions.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 VIEWPORT handle-tail truncation is atomic; one object control does not qualify other truncation paths.",
+        "supersededBy": [],
+        "readinessReason": "The exact handle-stream byte span is measured in the generated control. Removing the final byte causes the full parser to invalidate input and reset prior state; intact same-object retry passes under ASan."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-viewport-handle-tail",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact DXF/DWG source owner, version and bounded field; bind a complete control, the truncation point and caller/output state contract.",
+        "acceptance": "Select one remaining concrete DXF record or DWG entity/object/file-frame truncation. Assert bounded refusal at the intended boundary, caller/output preservation and corrected same-instance retry wherever supported. Exclude all completed truncation controls, including the AC1024 VIEWPORT final handle-stream byte.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/truncation boundary per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "No next source/version truncation owner has been selected after the AC1024 VIEWPORT handle-tail control."
       }
     ]
   },
@@ -12724,6 +12760,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-viewport-frozen-layer-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The AC1024 VIEWPORT final handle-stream byte truncation is complete. Retire the broad truncation residual, add the exact source-bound VIEWPORT slice, and retain other DXF/DWG truncation owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-viewport-handle-tail-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-viewport-handle-tail"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-spline-fit-point-tail"
+      ],
+      "oldActiveTotal": 51,
+      "newActiveTotal": 52,
+      "oldCompletedTotal": 46,
+      "newCompletedTotal": 47,
+      "evidence": [
+        "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1024-viewport-handle-tail-truncation-2026-12-04.json"
       ]
     }
   ],
