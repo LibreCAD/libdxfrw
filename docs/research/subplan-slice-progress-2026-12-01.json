@@ -8280,12 +8280,50 @@
         "readiness": "conditional",
         "dependsOn": "Build source-bound AC1021 and R2004+ page controls with the exact owner fields identified from ODA v5.4.1.",
         "acceptance": "For each selected version, retain a valid generated page, mutate geometry/compressed sizes into the named arithmetic or decompression guard, assert bounded refusal and a clear diagnostic, then rerun the corrected control. Record memory/time bounds and exact source profile; do not use third-party wire claims.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "SEC.4.dwg-decompressor-size-bounds-corpus",
+          "SEC.4.dwg-page-profile-corpus"
+        ],
+        "readinessReason": "Retired after separating direct decompressor API cursor-width limits from the still-open source-bound DWG page-profile qualification."
+      },
+      {
+        "id": "SEC.4.dwg-decompressor-size-bounds-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "No page/decompression mutation is yet bound to both a physical or generated valid control and the authoritative versioned layout."
+        "deliverable": "Qualify R2004/R2007 decompressor input/output cursor-width refusal and retry",
+        "readiness": "ready",
+        "dependsOn": "For this exact outcome: use the existing generated R2004/R2007 compressed streams and focused testDecompressor entry point; assert size-window guard behavior before buffer use.",
+        "acceptance": "For both decompress18 and decompress21, reject input and output sizes above UINT32_MAX before accessing the bounded local buffers, leave destination sentinels and decompressedBytes unchanged, then accept the valid control on the same compressor object.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.md",
+          "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.json",
+          "tests/wave1_tests.cpp",
+          "CMakeLists.txt"
+        ],
+        "readinessReason": "The generated valid streams, both exact oversized-window mutations, sentinel preservation, same-instance retry and focused AddressSanitizer CTest are recorded in the receipt."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify source-bound AC1021 and R2004+ DWG page geometry and decompression profiles",
+        "readiness": "conditional",
+        "dependsOn": "Select a source/profile and page owner from the authoritative ODA layout; bind page-map/header fields to a concrete AC1021 or R2004+ input and identify its arithmetic/decompression guard.",
+        "acceptance": "Build a valid source-bound page control and exact geometry/compression mutations that reach the selected reader guard; demonstrate bounded work/refusal diagnostics and a corrected full-page or full-file retry where supported. Direct decompressor API size-window checks are already covered separately.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The direct decompressor API size-window boundary is complete, but page-header/page-map geometry and a source-bound page mutation have not been selected. The ODA page layout and a concrete source profile are prerequisites."
       },
       {
         "id": "SEC.4.truncation-retry-corpus",
@@ -10549,6 +10587,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The page/decompression child mixed direct compressor cursor-width checks with source-bound DWG page geometry and file-level decompression. Retire it after closing the generated R2004/R2007 decompressor API size-window case, while keeping page-layout qualification conditional. Scope expansion adds one active child; only the focused API outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.dwg-decompressor-size-bounds-corpus",
+        "SEC.4.dwg-page-profile-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-page-decompression-corpus"
+      ],
+      "oldActiveTotal": 13,
+      "newActiveTotal": 14,
+      "oldCompletedTotal": 8,
+      "newCompletedTotal": 9,
+      "evidence": [
+        "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.md",
+        "docs/research/parser-security-dwg-decompressor-size-bounds-2026-12-04.json"
       ]
     }
   ],

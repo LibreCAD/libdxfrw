@@ -1435,7 +1435,7 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_decompressor_size_bounds
         COMMAND libdxfrw_wave1_tests --dwg-decompressor-size-bounds)
     set_tests_properties(libdxfrw_dwg_decompressor_size_bounds PROPERTIES
-        LABELS "fast;dwg;hardening"
+        LABELS "security;fast;dwg;hardening;compression;generated;retry"
         TIMEOUT 10)
     add_test(NAME libdxfrw_dxf_code_type_boundaries
         COMMAND libdxfrw_wave1_tests --dxf-code-type-boundaries)
