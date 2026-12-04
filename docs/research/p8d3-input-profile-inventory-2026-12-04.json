@@ -1,0 +1,71 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-12-04",
+  "slice": "P8-D3.input.s01",
+  "status": "GENERATED_INPUT_AND_OPERATION_INVENTORY_COMPLETE_NATIVE_RESULT_OPEN",
+  "supportClaimEffect": "none",
+  "scope": "Pin the exact generated XDATA input recipe, target host profile, operation distinction and transform matrix; do not claim a native execution or emitted source/output file.",
+  "consumer": {
+    "product": "Full AutoCAD 2024",
+    "platform": "Windows x64",
+    "framework": ".NET Framework 4.8",
+    "matchingManagedAssembliesRequired": true,
+    "hostProfileReturned": false,
+    "hostProfileReceipt": "docs/research/c5-3-objectarx-host-intake-recheck-2026-12-04.json"
+  },
+  "input": {
+    "kind": "Generated in a fresh side Autodesk Database by the packet; no preexisting drawing input",
+    "entity": "LINE",
+    "lineStart": [0, 0, 0],
+    "lineEnd": [1, 0, 0],
+    "application": "DXFRW_SCALE_WITNESS",
+    "orderedXdata": [
+      {"code": 1001, "value": "DXFRW_SCALE_WITNESS"},
+      {"code": 1010, "value": [1, 2, 3]},
+      {"code": 1011, "value": [4, 5, 6]},
+      {"code": 1012, "value": [7, 8, 9]},
+      {"code": 1013, "value": [0, 1, 0]},
+      {"code": 1040, "value": 4.0},
+      {"code": 1041, "values": [12.0, -12.0]},
+      {"code": 1042, "values": [3.0, -3.0]}
+    ],
+    "nativeDrawingHash": null
+  },
+  "operations": [
+    {
+      "name": "direct XDATA transform",
+      "api": "DBObject.XDataTransformBy(Matrix3d)",
+      "mustRemainDistinctFrom": "Entity.TransformBy(Matrix3d)"
+    },
+    {
+      "name": "built-in LINE transform",
+      "api": "Entity.TransformBy(Matrix3d)",
+      "mustRemainDistinctFrom": "DBObject.XDataTransformBy(Matrix3d)"
+    }
+  ],
+  "matrices": [
+    {"case": "uniform", "diagonal": [2, 2, 2]},
+    {"case": "xy-uniform", "diagonal": [2, 2, 1]},
+    {"case": "nonuniform", "diagonal": [2, 3, 1]},
+    {"case": "reflection", "diagonal": [-1, 2, 1]},
+    {"case": "negative-uniform", "diagonal": [-2, -2, -2]},
+    {"case": "zero", "diagonal": [0, 0, 0], "singular": true}
+  ],
+  "caseCount": 24,
+  "caseCountFormula": "2 distinct operations x 2 scalar signs x 6 matrices; case attempts, not successes",
+  "packetFiles": [
+    {"path": "tools/research/p8d_xdata_scale_witness.cs", "sha256": "2cf3ba76a6df2babd3dc79bc6e9b8bf783726fc2f3090630059155a7cd05b6f6"},
+    {"path": "tools/research/p8d_xdata_scale_witness.csproj", "sha256": "fdb8bcdb18a600f9e89a49e9ab4c4b51071fdd9a2b73003908b664158f1baae5"},
+    {"path": "tools/research/P8D_XDATA_SCALE_WITNESS.md", "sha256": "f48d5e510cc658c9c1cce57efa6ff9f0fcc96e87a9c0450a4cf66e9d6d7724cf"}
+  ],
+  "priorReadinessReceipt": {
+    "path": "docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json",
+    "sha256": "86648eb31f8c5a9f55f726eec74b7f1828e27c9e2256de45e8552e340227fd30",
+    "mockStubCompileOnly": true,
+    "autodeskBuildOrNativeResult": false
+  },
+  "expectedObservation": "Per-case matrix, handle, before/after geometry and ordered XDATA, exact transform rejection or return, hashes for AC1032 DWG/ASCII DXF/Binary DXF, and exact same-handle reopened DWG snapshot; independently decode emitted files and perform native reopen before inferring semantics.",
+  "remainingSlices": ["P8-D3.input.s02", "P8-D3.implement.s01", "P8-D3.implement.s02", "P8-D3.fast.s01", "P8-D3.fast.s02", "P8-D3.exit.s01", "P8-D3.exit.s02"],
+  "remainingPrerequisite": "Return and verify the AutoCAD/Windows/SDK profile and artifact route under C5.3.s02, then run the packet on a matching host or review/adapt a separate producer profile.",
+  "nativeSourceOrOutputHashes": []
+}

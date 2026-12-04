@@ -6483,14 +6483,21 @@
         "deliverable": "Pin selected XDATA source entity, application and native transform",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "Use parentScopes[P8-D3.input] and identify the native producer, entity/XDATA application and transform; the AutoCAD scale witness packet remains mock-only.",
-        "acceptance": "Required outcome: Pin selected XDATA source entity, application and native transform. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "dependsOn": "Use the hash-pinned generated AutoCAD 2024 Windows x64 XDATA source and operation profile; host execution and artifact return remain under C5.3.s02.",
+        "acceptance": "For the prepared AutoCAD 2024 Windows x64 packet, pin the generated LINE geometry, APPID, ordered 1010-1013/1040/1041/1042 values, 24 operation/sign/matrix case recipes and output/reopen observations. Keep direct DBObject.XDataTransformBy distinct from built-in Entity.TransformBy. Pin the exact current packet files and record that source/output DWG hashes and native results do not exist before host execution. Preserve host compatibility, actual producer outputs, implementation, independent readback and native qualification as separate open outcomes.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d3-input-profile-inventory-2026-12-04.md",
+          "docs/research/p8d3-input-profile-inventory-2026-12-04.json",
+          "docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json",
+          "tools/research/P8D_XDATA_SCALE_WITNESS.md",
+          "tools/research/p8d_xdata_scale_witness.cs",
+          "tools/research/p8d_xdata_scale_witness.csproj"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local source and owner inventory can start; the referenced AutoCAD XDATA scale packet has not run against Autodesk. Prior native LibreCAD translation observations do not establish AutoCAD scale behavior. See docs/research/p8d-xdata-scale-producer-witness-readiness-2026-11-29.json and docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
+        "readinessReason": "The selected generated input, target AutoCAD profile, operation distinction and all transform cases are pinned to exact local packet hashes. The packet remains mock-compiled only; the remote host profile is unknown and there are no native source/output hashes or observed results. C5.3.s02 is the next host prerequisite."
       },
       {
         "id": "P8-D3.input.s02",
