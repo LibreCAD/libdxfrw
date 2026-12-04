@@ -2022,7 +2022,7 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_dwg_r2004_system_terminators PROPERTIES
         LABELS "fast;dwg;system-pages;generated;framing" TIMEOUT 30)
     set_tests_properties(libdxfrw_dwg_r2007_section_map_page_extent PROPERTIES
-        LABELS "fast;dwg;section-map;generated;AC1021"
+        LABELS "fast;security;dwg;section-map;geometry;generated;AC1021;truncation;retry"
         TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_polyline_staging_growth
         COMMAND libdxfrw_dwg_reader_matrix_tests --polyline-staging-growth)

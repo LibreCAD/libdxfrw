@@ -8319,14 +8319,52 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-section-map-page-extent-profile",
+          "SEC.4.dwg-page-profile-after-ac1021-section-map-extent"
+        ],
         "deliverable": "Qualify source-bound AC1021 and R2004+ DWG page geometry and decompression profiles",
         "readiness": "conditional",
         "dependsOn": "Select a source/profile and page owner from the authoritative ODA layout; bind page-map/header fields to a concrete AC1021 or R2004+ input and identify its arithmetic/decompression guard.",
         "acceptance": "Build a valid source-bound page control and exact geometry/compression mutations that reach the selected reader guard; demonstrate bounded work/refusal diagnostics and a corrected full-page or full-file retry where supported. Direct decompressor API size-window checks are already covered separately.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after qualifying the generated AC1021 section-map extent profile and retaining other physical data-page and R2004+ profiles as conditional work."
+      },
+      {
+        "id": "SEC.4.ac1021-section-map-page-extent-profile",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify the generated AC1021 section-map page uncompressed-extent guard through the production and public full-file readers.",
+        "readiness": "ready",
+        "dependsOn": "The local AC1021 writer, production dwgReader21 section-map parser and public in-memory dwgRW reader are available.",
+        "acceptance": "Generate a valid full AC1021 file, mutate one decoded section-map page uncompressed extent to one byte beyond the declared section while repairing enclosing checksums, prove intended PageRange refusal with no descriptors/callbacks, and accept corrected full-file retry on the same readers under AddressSanitizer.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.md",
+          "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.json",
+          "tests/dwg_reader_matrix_tests.cpp",
+          "CMakeLists.txt"
+        ],
+        "readinessReason": "ODA v5.4.1 \u00a75.1 and \u00a75.5 bind the AC1021 page/section-map profile. The generated complete-file control reaches the production PageRange guard with valid enclosing checksums, preserves publication state on refusal, and accepts corrected retry through the same full-file reader under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-section-map-extent",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining DWG page geometry and compression profiles by exact version and page owner.",
+        "readiness": "conditional",
+        "dependsOn": "The generated AC1021 section-map uncompressed-extent guard is complete. Select the next distinct AC1021 physical data-page or R2004+ system/data-page profile and bind its layout to ODA v5.4.1 and a concrete reader source path.",
+        "acceptance": "Build a valid source-bound page control and an exact geometry or compression mutation that reaches the selected reader guard; prove bounded refusal, diagnostic and output-state behavior, and corrected page/full-file retry where supported. Keep AC1021 physical data-page and R2004+ profiles distinct.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The direct decompressor API size-window boundary is complete, but page-header/page-map geometry and a source-bound page mutation have not been selected. The ODA page layout and a concrete source profile are prerequisites."
+        "readinessReason": "One AC1021 section-map page extent is now qualified; the remaining physical page-compression and R2004+ page layouts are distinct profiles and need a specific owner before a complete mutation can be prepared."
       },
       {
         "id": "SEC.4.truncation-retry-corpus",
@@ -14439,6 +14477,26 @@
       "evidence": [
         "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.md",
         "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The existing generated AC1021 section-map page-extent control satisfies one exact page profile: it changes one decoded page uncompressed extent to one byte beyond the declared section, repairs checksums, receives the intended PageRange refusal before descriptor/callback publication, and accepts corrected same-reader full-file retry under ASan. Retire the broad page-profile item into this completion and a conditional residual for physical data-page and R2004+ profiles.",
+      "addedIds": [
+        "SEC.4.ac1021-section-map-page-extent-profile",
+        "SEC.4.dwg-page-profile-after-ac1021-section-map-extent"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-page-profile-corpus"
+      ],
+      "oldActiveTotal": 81,
+      "newActiveTotal": 82,
+      "oldCompletedTotal": 76,
+      "newCompletedTotal": 77,
+      "evidence": [
+        "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.md",
+        "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.json"
       ]
     }
   ],
