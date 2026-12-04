@@ -2175,6 +2175,11 @@ if(LIBDXFRW_BUILD_TESTS)
     set_tests_properties(libdxfrw_security_acis_sab21800_face_loop_cycle
         PROPERTIES LABELS "security;acis;generated;graph;cycle;retry"
         TIMEOUT 60)
+    add_test(NAME libdxfrw_security_ac1015_legacy_entity_chain_cycle
+        COMMAND libdxfrw_dwg_reader_matrix_tests --legacy-layout-block-chains)
+    set_tests_properties(libdxfrw_security_ac1015_legacy_entity_chain_cycle
+        PROPERTIES LABELS "security;dwg;AC1015;generated;graph;cycle;diagnostic;bounded"
+        TIMEOUT 30)
 
     add_executable(libdxfrw_writer_primitives_tests
         tests/writer_primitives_tests.cpp)

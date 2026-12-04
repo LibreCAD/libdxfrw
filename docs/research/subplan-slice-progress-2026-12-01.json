@@ -10275,14 +10275,14 @@
         "deliverable": "Qualify remaining nested-reference and object-graph cycle guards",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "Select another exact nested-reference or graph-walk owner and profile; bind accepted cycle semantics, a valid control and the caller/output state boundary.",
-        "acceptance": "For one exact owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the generated SAB 21800 face-loop next-link cycle diagnostic.",
+        "dependsOn": "The generated SAB 21800 face-loop cycle and AC1015 R13-R2000 legacy entity-chain cycle profiles are complete. Select the next exact nested-reference or graph-cycle owner, bind accepted semantics and output state, and keep its version/profile distinct.",
+        "acceptance": "For one exact owner/profile, construct a valid control and cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit cycle diagnostic, and the exact caller/output publication boundary. Require corrected retry only where that owner supports reset after publication. Exclude the completed SAB 21800 face-loop and AC1015 legacy entity-chain controls.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
         "supersededBy": [],
-        "readinessReason": "No next source-bound graph-cycle owner and accepted semantics have been selected after the SAB 21800 face-loop control."
+        "readinessReason": "Two cycle owners now have source-bound generated controls: ACIS SAB 21800 face-loop projection and AC1015 legacy next-entity traversal. A further reference owner and its state/rollback contract still need selection."
       },
       {
         "id": "SEC.4.ac1021-lwpolyline-bulge-count-corpus",
@@ -11050,6 +11050,28 @@
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
         "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; one generic scalar record does not qualify other DXF or DWG owners."
+      },
+      {
+        "id": "SEC.4.ac1015-legacy-entity-chain-cycle-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify bounded refusal and exact output behavior for an AC1015 legacy entity-chain cycle.",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 \u00a7\u00a720.4.2 and 20.4.52 define the AC1015 previous/next relative soft pointers and block first/last entity references. The existing generated AC1015 chain control supplies a two-node cycle, a positive chain, a diagnostic, and a following sentinel.",
+        "acceptance": "The generated cycle must terminate at the repeated first handle, return a failed walk, record exactly one BlockFinalize failure with the owner/handle, publish the exact reachable callback prefix, and leave the following sentinel untouched. This internal one-pass walk has no corrected same-reader retry seam after frames are consumed and callbacks published; do not claim retry for it.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1015-legacy-entity-chain-cycle-2026-12-04.md",
+          "docs/research/parser-security-ac1015-legacy-entity-chain-cycle-2026-12-04.json",
+          "tests/dwg_reader_matrix_tests.cpp",
+          "src/intern/dwgreader.cpp",
+          "CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "readinessReason": "ODA field roles, the legacy cycle guard, and the exact partial callback/sentinel behavior are source-bound. The dedicated generated AC1015 CTest passes under AddressSanitizer and is included in the frozen CTest inventory."
       }
     ]
   },

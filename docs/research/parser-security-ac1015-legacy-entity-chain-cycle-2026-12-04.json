@@ -1,0 +1,101 @@
+{
+  "schema": "libdxfrw-parser-security-ac1015-legacy-entity-chain-cycle-receipt-v1",
+  "slice": "SEC.4.ac1015-legacy-entity-chain-cycle-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1015 / R2000",
+    "family": "R13-R2000 legacy entity-chain ownership",
+    "owner": "dwgReader::walkBlockRecordEntities pre-AC1018 branch",
+    "operations": [
+      "relative previous/next entity links",
+      "firstEH-to-lastEH block chain walk",
+      "visited-handle cycle refusal"
+    ]
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1",
+    "local_pdf": "~/doc/dwg/dwg.pdf",
+    "local_pdf_sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "\u00a720.4.2 Common Entity Handle Data",
+      "\u00a720.4.52 BLOCK HEADER"
+    ],
+    "format_claim": "ODA specifies R13-R2000 previous/next entity handles as relative soft pointers and the block header first/last entity references as soft pointers. A repeated handle prevents the chain from reaching its declared last entity; cycle refusal is reader integrity policy.",
+    "urls": [
+      "https://www.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=110",
+      "https://www.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=165"
+    ]
+  },
+  "owner": {
+    "parser_source": "src/intern/dwgreader.cpp",
+    "parser_member": "dwgReader::walkBlockRecordEntities legacy R13-R2000 next-entity traversal",
+    "guard_lines": "11707-11724",
+    "guard_span_sha256": "7075e806ca44d5a03ea83940b6dd68060875085dfa61a783de9fd5241996d0c3",
+    "parser_blob_at_tested_revision": "136abf6737ad445faed4d9ba86888c7051340b6b",
+    "test_source": "tests/dwg_reader_matrix_tests.cpp",
+    "test_member": "testLegacyLayoutBlockChains AC1015 explicit-link cycle control",
+    "test_span_lines": [
+      "7229-7281"
+    ],
+    "test_span_sha256": [
+      "ba0b9d62c2835cd8d7a96c933924e208ab2caa538dec3845e9c159ed5ff1a104"
+    ],
+    "test_blob_at_tested_revision": "de1a117f4b23470be8046a37f046dc339ef5aa93",
+    "ctest_source": "CMakeLists.txt",
+    "ctest_registration_lines": "2178-2182",
+    "ctest_registration_sha256": "0588cd4f25d06f65de6701311591cffc94b8a581585cf714b27eb0f5b6412f4f",
+    "ctest_registration_blob_at_tested_worktree": "3d2304acaed5d382239aaa1dccb7d3fc77ab9aec",
+    "tested_revision": "ebc685b3efdc48432b165009d6f5275b48c5f7aa"
+  },
+  "control": {
+    "generator": "test-only LegacyLayoutFrameWriter::encodeOwnerlessLineWithExplicitLinks generated AC1015 entity frames",
+    "positive": "The same test function accepts valid generated first/last entity chains and preserves their exact line identities, layout membership, and following sentinel before exercising the cyclic profile.",
+    "cycle": "cycleFirst (0xC10) links to cycleSecond (0xC11); cycleSecond links back to cycleFirst. A separate following sentinel (0xC12) is present in the object map. The generated block record names cycleFirst as firstEH and the sentinel as lastEH.",
+    "guard": "The legacy block walker visits cycleFirst and cycleSecond, then recognizes cycleFirst as already visited. It returns false, records one DwgEntityFailurePhase::BlockFinalize failure on cycleFirst for block 0x531, and increments the entity parse-failure count once.",
+    "output_boundary": "Cycle detection occurs after the two reachable line callbacks have been published. The test asserts exactly that two-line prefix and confirms the following sentinel remains untouched in ObjectMap. This is partial-prefix publication, not an all-or-nothing callback transaction.",
+    "same_reader_retry": "Not supported by this internal one-pass walk: the source frames are consumed and their callbacks are already published before the repeated handle is discovered. No same-reader corrected retry is claimed for this profile.",
+    "ctest": "libdxfrw_security_ac1015_legacy_entity_chain_cycle",
+    "ctest_labels": [
+      "security",
+      "dwg",
+      "AC1015",
+      "generated",
+      "graph",
+      "cycle",
+      "diagnostic",
+      "bounded"
+    ],
+    "direct_output": "PASS"
+  },
+  "limitations": [
+    "The control is generated in-tree and is not an independent CAD-producer or complete DWG-file witness.",
+    "This qualifies the AC1015 legacy next-entity cycle diagnostic and exact partial callback prefix only; it does not qualify other object-reference cycles, versions, or transactional callback rollback.",
+    "Corrected same-reader retry is not available at this one-pass internal walker boundary."
+  ],
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_dwg_reader_matrix_tests -j2",
+      "result": "passed"
+    },
+    {
+      "command": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1015_legacy_entity_chain_cycle$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer (1.05 seconds)"
+    },
+    {
+      "command": "python3 -B tools/run_native_qualification.py check-inventory --build-dir build --manifest metadata/qualification-required-tests-v1.json (clean temporary checkout at the recorded tested revision)",
+      "result": "passed; frozen hosted-profile inventory contains 1,504 CTests and excludes local untracked sample-only tests"
+    },
+    {
+      "command": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json (same clean temporary checkout)",
+      "result": "passed"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}
