@@ -9279,12 +9279,15 @@
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 GEODATA point and face counts and every prior owner named in the security plan.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
-        "supersededBy": [],
-        "readinessReason": "Both AC1024 GEODATA mesh-array count guards are covered; select a new distinct owner and source-backed boundary before the next count/length corpus is ready."
+        "supersededBy": [
+          "SEC.4.ac1024-idbuffer-object-id-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-idbuffer-object-id-count"
+        ],
+        "readinessReason": "Retired after qualifying the AC1024 IDBUFFER object-ID count with its complete handle run and corrected same-object retry; the next unselected count/length owner remains conditional."
       },
       {
         "id": "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
@@ -9318,6 +9321,38 @@
         "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
         "supersededBy": [],
         "readinessReason": "One AC1024 SPLINE fit-coordinate tail is complete. A separate remaining owner/version and exact failure boundary must be selected before the next truncation corpus is ready."
+      },
+      {
+        "id": "SEC.4.ac1024-idbuffer-object-id-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 IDBUFFER object-ID count reader ceiling and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The IDBUFFER parser, generated AC1024 object framing and ODA v5.4.1 \u00a720.4.79 are available locally.",
+        "acceptance": "Generate a valid AC1024 IDBUFFER control and a complete over-limit frame with 100,001 object IDs and every soft-pointer handle. Independently scan the count and handle roles through the stream end, prove refusal at the local 100,000-ID guard before vector reservation/traversal, assert published-state reset and corrected same-object retry under AddressSanitizer. Do not treat the reader ceiling as a DWG format maximum or claim target graph closure.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.md",
+          "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 IDBUFFER object-ID count owner is complete; keep graph closure, producer, dispatch, page and other-version qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "ODA \u00a720.4.79 defines the RC class version, BL object-ID count and repeated soft-pointer handle role. The complete generated over-limit frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-idbuffer-object-id-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after AC1024 IDBUFFER object IDs",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 IDBUFFER object-ID count, GEODATA point and face counts, and every prior owner named in the security plan.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "readinessReason": "The AC1024 IDBUFFER count and the prior listed count owners are covered; select a new distinct owner and source-backed boundary before the next count/length corpus is ready."
       }
     ]
   },
@@ -11882,6 +11917,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-geodata-point-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length queue spans distinct owners and versions. Retire its current candidate after qualifying the generated AC1024 IDBUFFER object-ID count with all 100,001 soft-pointer handles, complete common object framing and corrected same-object retry; retain the next unselected count/length owner as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-idbuffer-object-id-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-idbuffer-object-id-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-geodata-point-count"
+      ],
+      "oldActiveTotal": 36,
+      "newActiveTotal": 37,
+      "oldCompletedTotal": 31,
+      "newCompletedTotal": 32,
+      "evidence": [
+        "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.json"
       ]
     }
   ],
