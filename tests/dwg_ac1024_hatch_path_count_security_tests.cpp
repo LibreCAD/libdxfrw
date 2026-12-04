@@ -511,7 +511,9 @@ int runPatternLineCountCase() {
 }
 
 BoundaryPaths makeBoundarySplineBody(std::uint32_t knotCount,
-                                     std::uint32_t controlCount) {
+                                     std::uint32_t controlCount,
+                                     std::uint32_t fitCount = 0u,
+                                     bool includeFitTail = false) {
     dwgBufferW output;
     output.putBitLong(1); // One boundary path.
     output.putBitLong(0); // Edge path.
@@ -527,6 +529,14 @@ BoundaryPaths makeBoundarySplineBody(std::uint32_t knotCount,
     for (std::uint32_t index = 0; index < controlCount; ++index)
         output.put2RawDouble(
             DRW_Coord(static_cast<double>(index), 0.0, 0.0));
+    if (includeFitTail) {
+        output.putBitLong(static_cast<std::int32_t>(fitCount));
+        for (std::uint32_t index = 0; index < fitCount; ++index)
+            output.put2RawDouble(
+                DRW_Coord(static_cast<double>(index), 1.0, 0.0));
+        output.put2RawDouble(DRW_Coord(2.0, 3.0, 0.0));
+        output.put2RawDouble(DRW_Coord(4.0, 5.0, 0.0));
+    }
     output.putBitLong(0); // No boundary object handles.
 
     BoundaryPaths result;
@@ -568,6 +578,49 @@ bool scanBoundarySplineBody(const BoundaryPaths& source,
             || input.getRawDouble() != 0.0)
             return false;
     if (input.getBitLong() != 0 || !input.isGood())
+        return false;
+    return input.getPosition() * 8u + input.getBitPos() == source.bitCount;
+}
+
+bool scanBoundarySplineFitBody(const BoundaryPaths& source,
+                               std::uint32_t expectedWireKnotCount,
+                               std::uint32_t physicalKnotCount,
+                               std::uint32_t expectedWireControlCount,
+                               std::uint32_t physicalControlCount,
+                               std::uint32_t expectedWireFitCount,
+                               std::uint32_t physicalFitCount,
+                               std::uint64_t* fitCountStartBit = nullptr) {
+    if (source.bytes.empty())
+        return false;
+    dwgBuffer input(source.bytes.data(), source.bytes.size());
+    if (input.getBitLong() != 1 || input.getBitLong() != 0
+        || input.getBitLong() != 1 || input.getRawChar8() != 4
+        || input.getBitLong() != 1 || input.getBit() != 0
+        || input.getBit() != 0
+        || input.getBitLong()
+            != static_cast<std::int32_t>(expectedWireKnotCount)
+        || input.getBitLong()
+            != static_cast<std::int32_t>(expectedWireControlCount))
+        return false;
+    for (std::uint32_t index = 0; index < physicalKnotCount; ++index)
+        if (input.getBitDouble() != static_cast<double>(index))
+            return false;
+    for (std::uint32_t index = 0; index < physicalControlCount; ++index)
+        if (input.getRawDouble() != static_cast<double>(index)
+            || input.getRawDouble() != 0.0)
+            return false;
+    if (fitCountStartBit != nullptr)
+        *fitCountStartBit = input.getPosition() * 8u + input.getBitPos();
+    if (input.getBitLong()
+        != static_cast<std::int32_t>(expectedWireFitCount))
+        return false;
+    for (std::uint32_t index = 0; index < physicalFitCount; ++index)
+        if (input.getRawDouble() != static_cast<double>(index)
+            || input.getRawDouble() != 1.0)
+            return false;
+    if (input.getRawDouble() != 2.0 || input.getRawDouble() != 3.0
+        || input.getRawDouble() != 4.0 || input.getRawDouble() != 5.0
+        || input.getBitLong() != 0 || !input.isGood())
         return false;
     return input.getPosition() * 8u + input.getBitPos() == source.bitCount;
 }
@@ -614,6 +667,35 @@ bool containsBoundarySplineShape(const TestableHatch& hatch,
                 && spline->controllist.back()->x
                     == static_cast<double>(controlCount - 1u)
                 && spline->controllist.back()->y == 0.0));
+}
+
+bool containsBoundarySplineFitShape(const TestableHatch& hatch,
+                                    std::uint32_t knotCount,
+                                    std::uint32_t controlCount,
+                                    std::uint32_t fitCount) {
+    if (!containsBoundarySplineShape(hatch, knotCount, controlCount)
+        || hatch.looplist.front()->objlist.size() != 1u)
+        return false;
+    const auto* spline = dynamic_cast<const DRW_Spline*>(
+        hatch.looplist.front()->objlist.front().get());
+    return spline != nullptr && spline->nfit
+            == static_cast<std::int32_t>(fitCount)
+        && spline->fitlist.size() == fitCount
+        && (fitCount == 0u
+            || (spline->fitlist.front()
+                && spline->fitlist.front()->x == 0.0
+                && spline->fitlist.front()->y == 1.0))
+        && (fitCount < 2u
+            || (spline->fitlist[1]
+                && spline->fitlist[1]->x == 1.0
+                && spline->fitlist[1]->y == 1.0))
+        && (fitCount < 3u
+            || (spline->fitlist.back()
+                && spline->fitlist.back()->x
+                    == static_cast<double>(fitCount - 1u)
+                && spline->fitlist.back()->y == 1.0))
+        && spline->tgStart.x == 2.0 && spline->tgStart.y == 3.0
+        && spline->tgEnd.x == 4.0 && spline->tgEnd.y == 5.0;
 }
 
 int runBoundarySplineKnotCountCase() {
@@ -714,6 +796,59 @@ int runBoundarySplineControlCountCase() {
 
     std::cout << "AC1021 HATCH complete boundary-spline control count guard "
               << "and retry: PASS controls=" << kDashLimit
+              << " mutatedCount=" << kDashLimit + 1u
+              << " bodyBytes=" << valid.bytes.size() << '\n';
+    return 0;
+}
+
+int runBoundarySplineFitPointCountCase() {
+    const BoundaryPaths seed = makeBoundarySplineBody(3u, 2u, 2u, true);
+    const BoundaryPaths valid =
+        makeBoundarySplineBody(3u, 2u, kDashLimit, true);
+    std::uint64_t countStartBit = 0;
+    if (!scanBoundarySplineFitBody(valid, 3u, 3u, 2u, 2u,
+                                   kDashLimit, kDashLimit, &countStartBit)) {
+        std::cerr << "complete HATCH boundary-spline fit-point scan failed\n";
+        return 1;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitLong(static_cast<std::int32_t>(kDashLimit + 1u));
+    dwgBufferW validField;
+    validField.putBitLong(static_cast<std::int32_t>(kDashLimit));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH spline fit-point count mutation changes field width\n";
+        return 2;
+    }
+    BoundaryPaths overLimit = valid;
+    if (!replaceEncodedBits(overLimit.bytes, countStartBit, overLimitField)
+        || !scanBoundarySplineFitBody(overLimit, 3u, 3u, 2u, 2u,
+                                      kDashLimit + 1u, kDashLimit)) {
+        std::cerr << "complete over-limit HATCH fit-point scan failed\n";
+        return 3;
+    }
+
+    TestableHatch hatch;
+    if (!hatch.parseBoundary(seed, kVersion)
+        || !containsBoundarySplineFitShape(hatch, 3u, 2u, 2u)) {
+        std::cerr << "valid AC1024 HATCH spline fit-point seed failed\n";
+        return 4;
+    }
+    if (hatch.parseBoundary(overLimit, kVersion)
+        || !containsBoundarySplineFitShape(hatch, 3u, 2u, 2u)) {
+        std::cerr << "over-limit HATCH fit-point refusal or state "
+                     "preservation failed\n";
+        return 5;
+    }
+    hatch.resetDwgState();
+    if (!hatch.parseBoundary(valid, kVersion)
+        || !containsBoundarySplineFitShape(hatch, 3u, 2u, kDashLimit)) {
+        std::cerr << "corrected same-instance HATCH fit-point retry failed\n";
+        return 6;
+    }
+
+    std::cout << "AC1024 HATCH complete boundary-spline fit-point count guard "
+              << "and retry: PASS fitPoints=" << kDashLimit
               << " mutatedCount=" << kDashLimit + 1u
               << " bodyBytes=" << valid.bytes.size() << '\n';
     return 0;
@@ -922,5 +1057,8 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string_view(argv[1]) == "--boundary-spline-control-count")
         return runBoundarySplineControlCountCase();
+    if (argc == 2
+        && std::string_view(argv[1]) == "--boundary-spline-fit-point-count")
+        return runBoundarySplineFitPointCountCase();
     return 2;
 }
