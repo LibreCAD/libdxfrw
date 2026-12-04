@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "drw_objects.h"
+#include "intern/dwgbuffer.h"
+#include "intern/dwgbufferw.h"
+#include "intern/drw_textcodec.h"
+
+class DwgBlockOwnershipTestAccess {
+public:
+    static bool parseCommon(DRW_Block_Record& record, dwgBuffer& body,
+                            dwgBuffer& strings, std::uint32_t handleBits) {
+        return record.DRW_TableEntry::parseDwg(DRW::AC1024, &body, &strings,
+                                               handleBits);
+    }
+
+    static bool parse(DRW_Block_Record& record, dwgBuffer& input,
+                      std::uint32_t handleBits) {
+        return record.parseDwg(DRW::AC1024, &input, handleBits);
+    }
+
+    static bool cleared(const DRW_Block_Record& record) {
+        return record.handle == 0u && record.name.empty()
+            && record.block == 0u && record.endBlock == 0u
+            && record.entMap.empty() && record.insertHandles.empty();
+    }
+
+};
+
+namespace {
+
+constexpr DRW::Version kVersion = DRW::AC1024;
+constexpr std::uint32_t kOwnedCountGuard = 0xF00000u;
+
+struct Body {
+    std::vector<std::uint8_t> bytes;
+    std::uint32_t handleBits {0};
+    std::uint64_t countEndBit {0};
+};
+
+dwgHandle reference(std::uint8_t role, std::uint32_t value) {
+    dwgHandle result;
+    result.code = value == 0u ? 0u : role;
+    result.size = 0u;
+    result.ref = value;
+    result.ref64 = value;
+    for (std::uint32_t remaining = value; remaining != 0u;
+         remaining >>= 8u)
+        ++result.size;
+    return result;
+}
+
+void appendStringStream(dwgBufferW& body, const dwgBufferW& strings) {
+    const std::uint64_t stringBits = strings.bitCount();
+    for (std::uint64_t bit = 0u; bit < stringBits; ++bit) {
+        const std::uint8_t value = static_cast<std::uint8_t>(
+            (strings.data()[static_cast<std::size_t>(bit / 8u)]
+             >> (7u - bit % 8u)) & 1u);
+        body.putBit(value);
+    }
+    std::uint64_t encodedStringBits = stringBits;
+    while ((encodedStringBits & 7u) != 7u) {
+        body.putBit(0u);
+        ++encodedStringBits;
+    }
+    body.putRawShort16(static_cast<std::uint16_t>(encodedStringBits));
+    body.putBit(1u);
+    body.alignToByte();
+}
+
+Body makeBlockRecord(std::uint32_t ownedCount,
+                     std::size_t paddingBytes = 0u) {
+    dwgBufferW body;
+    dwgBufferW strings;
+    dwgBufferW handles;
+
+    body.putObjType(kVersion, DRW::DwgBlockRecordObjectType);
+    body.putFixedHandle(0u, 2u, 0x200u); // record handle
+    body.putBitShort(0u); // EED terminator
+    body.putBitLong(0); // no reactors
+    body.putBit(0u); // XDictionary handle is present in the handle stream
+
+    strings.putVariableText(kVersion, "GENERATED_SECURITY_BLOCK");
+    body.putBitShort(0u); // resolved state
+    body.putBit(0u); // anonymous
+    body.putBit(0u); // has attributes
+    body.putBit(0u); // XREF
+    body.putBit(0u); // overlaid XREF
+    body.putBit(0u); // XREF loaded state
+    body.putBitLong(static_cast<std::int32_t>(ownedCount));
+    const std::uint64_t countEndBit = body.bitCount();
+
+    if (paddingBytes != 0u) {
+        const std::vector<std::uint8_t> padding(paddingBytes, 0u);
+        body.putBytes(padding.data(), padding.size());
+    }
+
+    body.put3BitDouble(DRW_Coord(0.0, 0.0, 0.0));
+    strings.putVariableText(kVersion, ""); // XREF path
+    body.putRawChar8(0u); // empty INSERT reference chain
+    strings.putVariableText(kVersion, ""); // block description
+    body.putBitLong(0); // no preview bytes
+    body.putBitShort(0u); // insert units
+    body.putBit(1u); // explodable
+    body.putRawChar8(0u); // block scaling
+    body.alignToByte();
+    appendStringStream(body, strings);
+
+    handles.putHandle(reference(DRW::DwgSoftPointer, 0u)); // BLOCK_CONTROL
+    handles.putHandle(reference(DRW::DwgNullReference, 0u)); // XDictionary
+    handles.putHandle(reference(DRW::DwgHardPointer, 0u)); // XREF block
+    handles.putHandle(reference(DRW::DwgHardOwnership, 0u)); // BLOCK entity
+    handles.putHandle(reference(DRW::DwgHardOwnership, 0u)); // ENDBLK entity
+    handles.putHandle(reference(DRW::DwgHardPointer, 0u)); // LAYOUT
+    handles.alignToByte();
+
+    Body result;
+    result.handleBits = static_cast<std::uint32_t>(handles.bitCount());
+    result.countEndBit = countEndBit;
+    result.bytes = body.data();
+    result.bytes.insert(result.bytes.end(), handles.data().begin(),
+                        handles.data().end());
+    return result;
+}
+
+bool inspectOwnedCount(const Body& source, std::uint32_t expected,
+                       std::uint64_t& countEndBit,
+                       std::uint64_t& remainingBytes) {
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    dwgBuffer body(source.bytes.data(), source.bytes.size(), &codec);
+    dwgBuffer strings = body;
+    DRW_Block_Record common;
+    if (!DwgBlockOwnershipTestAccess::parseCommon(
+            common, body, strings, source.handleBits)) {
+        return false;
+    }
+    std::uint64_t stringStart = 0u;
+    std::uint64_t stringEnd = 0u;
+    const std::uint64_t objectEndBit =
+        static_cast<std::uint64_t>(source.bytes.size()) * 8u
+        - source.handleBits;
+    const bool hasBounds = strings.getR2007StringStreamBounds(
+        objectEndBit, stringStart, stringEnd);
+    const std::uint64_t stringCursor =
+        strings.getPosition() * 8u + strings.getBitPos();
+    if (!hasBounds || stringCursor != stringStart || stringEnd <= stringStart)
+        return false;
+    const std::string parsedName = strings.getVariableText(kVersion, false);
+    if (parsedName != "GENERATED_SECURITY_BLOCK")
+        return false;
+    if (body.getBitShort() != 0u)
+        return false;
+    for (unsigned index = 0u; index < 5u; ++index) {
+        if (body.getBit() != 0u)
+            return false;
+    }
+    const std::int32_t count = body.getBitLong();
+    countEndBit = body.getPosition() * 8u + body.getBitPos();
+    remainingBytes = static_cast<std::uint64_t>(body.numRemainingBytes());
+    return body.isGood() && count == static_cast<std::int32_t>(expected)
+        && countEndBit == source.countEndBit
+        && remainingBytes >= expected;
+}
+
+bool parse(DRW_Block_Record& record, const Body& source) {
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    dwgBuffer input(source.bytes.data(), source.bytes.size(), &codec);
+    const bool parsed = DwgBlockOwnershipTestAccess::parse(
+        record, input, source.handleBits);
+    if (!parsed || !input.isGood())
+        std::cerr << "BLOCK_RECORD parser rejected generated control\n";
+    return parsed && input.isGood();
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2 || std::string(argv[1]) != "--security-owned-count") {
+        std::cerr << "expected --security-owned-count\n";
+        return 2;
+    }
+
+    const Body valid = makeBlockRecord(0u);
+    std::uint64_t validCountEnd = 0u;
+    std::uint64_t validRemaining = 0u;
+    if (!inspectOwnedCount(valid, 0u, validCountEnd, validRemaining)) {
+        std::cerr << "valid count prefix probe failed at " << validCountEnd
+                  << " remaining=" << validRemaining << '\n';
+        return 6;
+    }
+    DRW_Block_Record record;
+    if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+        || record.handle != 0x200u || record.entityMapCount() != 0u) {
+        std::cerr << "valid AC1024 BLOCK_RECORD control failed\n";
+        return 1;
+    }
+
+    const Body oversized = makeBlockRecord(kOwnedCountGuard,
+                                           kOwnedCountGuard + 128u);
+    std::uint64_t countEndBit = 0u;
+    std::uint64_t remainingBytes = 0u;
+    if (!inspectOwnedCount(oversized, kOwnedCountGuard, countEndBit,
+                           remainingBytes)) {
+        std::cerr << "independent prefix probe did not reach the exact count;"
+                  << " count-end-bit=" << countEndBit
+                  << " remaining-bytes=" << remainingBytes << '\n';
+        return 3;
+    }
+
+    dwgBuffer malformed(oversized.bytes.data(), oversized.bytes.size());
+    if (DwgBlockOwnershipTestAccess::parse(
+            record, malformed, oversized.handleBits)
+        || malformed.isGood()
+        || !DwgBlockOwnershipTestAccess::cleared(record)) {
+        std::cerr << "over-limit AC1024 BLOCK_RECORD count was not refused/reset\n";
+        return 4;
+    }
+    if (!parse(record, valid) || record.name != "GENERATED_SECURITY_BLOCK"
+        || record.handle != 0x200u || record.entityMapCount() != 0u) {
+        std::cerr << "corrected AC1024 BLOCK_RECORD same-instance retry failed\n";
+        return 5;
+    }
+
+    std::cout << "AC1024 generated BLOCK_RECORD owned count "
+              << kOwnedCountGuard << " reaches the count guard with "
+              << remainingBytes << " bytes remaining; reset/retry PASS\n";
+    return 0;
+}
