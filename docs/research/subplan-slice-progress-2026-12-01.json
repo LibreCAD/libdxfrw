@@ -8395,14 +8395,52 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-page-map-physical-envelope-corpus",
+          "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope"
+        ],
         "deliverable": "Qualify remaining AC1021 page range/arithmetic cases and R2004+ page geometry/compression profiles.",
         "readiness": "conditional",
         "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
         "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after isolating the AC1021 page-map cumulative physical page-end bound; a separate page owner or later-version page format remains to be selected."
+      },
+      {
+        "id": "SEC.4.ac1021-page-map-physical-envelope-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 page-map cumulative physical extent against actual file size",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 dwgReader21::parseSectionPageMap owner and ODA v5.4.1 §5.2 Int64 SIZE/ID page-map record are identified. The page base is 0x480 and the checked cumulative end is bounded by physical file size.",
+        "acceptance": "Generate one complete decoded SIZE/ID pair ending exactly at fileSize. Change only SIZE so its end exceeds fileSize by one byte. Require PageMapFailure::PageRange before publishing parsed pages, preserve the prior output map and accept the corrected same-map retry. Keep system-page decoding and full-file validation outside this direct page-map child.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
+          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json",
+          "tests/dwg_ac1021_page_map_physical_extent_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1021 page-map physical end boundary per child; keep system-page framing, other range arithmetic and other versions separate.",
+        "supersededBy": [],
+        "readinessReason": "ODA binds SIZE/ID pairs and cumulative page offsets; the source applies checked addition and file-size validation. The generated exact one-byte mutation passes the focused AddressSanitizer CTest with prior-map preservation and corrected retry."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining AC1021 and later-version DWG physical page range and arithmetic owners after page-map extent",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1021 page-map cumulative physical page-end bound is complete. Select the next exact AC1021 page/range owner or a source-bound R2004+ system/data-page profile.",
+        "acceptance": "Bind one exact page-format/version field to ODA and its reader owner. Prove bounded refusal, diagnostic/state behavior and corrected page/full-file retry where supported. Keep direct decompressor API size windows separate from file-backed page geometry.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The AC1021 section-map extent and core data-page transform profiles are qualified. Remaining AC1021 range/arithmetic cases and R2004+ page formats require their own exact version and reader owner."
+        "completionCommit": null,
+        "scopePolicy": "One physical page range or versioned page field per child; keep the unselected page owners in this residual.",
+        "supersededBy": [],
+        "readinessReason": "The selected AC1021 cumulative page-end guard is qualified; the next physical page arithmetic case or a later-version page format is not yet source-bound."
       },
       {
         "id": "SEC.4.truncation-retry-corpus",
@@ -14727,6 +14765,26 @@
       "evidence": [
         "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.md",
         "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining page-profile child included independently owned physical page range/arithmetic cases and later-version page formats. Qualify one exact AC1021 global page-map SIZE physical-end bound; keep remaining page arithmetic and versioned profiles conditional.",
+      "addedIds": [
+        "SEC.4.ac1021-page-map-physical-envelope-corpus",
+        "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages"
+      ],
+      "oldActiveTotal": 88,
+      "newActiveTotal": 89,
+      "oldCompletedTotal": 84,
+      "newCompletedTotal": 85,
+      "evidence": [
+        "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
+        "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json"
       ]
     }
   ],

@@ -765,6 +765,18 @@ set_tests_properties(libdxfrw_security_ac1032_table_style_count PROPERTIES
     LABELS "security;dwg;AC1032;generated;count;border-count;limit;retry"
     TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_page_map_physical_extent_security_tests.cpp)
+target_compile_features(libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1021_page_map_physical_extent
+    COMMAND libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests)
+set_tests_properties(libdxfrw_security_ac1021_page_map_physical_extent PROPERTIES
+    LABELS "security;dwg;AC1021;generated;page-map;range;retry"
+    TIMEOUT 30)
+
 add_executable(libdxfrw_dwg_ac1024_layer_index_count_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_layer_index_count_security_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1024_layer_index_count_security_tests PRIVATE cxx_std_17)

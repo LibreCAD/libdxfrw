@@ -1,0 +1,71 @@
+{
+  "schema": "libdxfrw-parser-security-ac1021-page-map-physical-extent-v1",
+  "slice": "SEC.4.ac1021-page-map-physical-envelope-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "sourceBaseline": "b654d5225d0ed357c7f6b8e103ef0e73eec2f3ab",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007",
+    "object": "global page-map record SIZE and cumulative physical page extent",
+    "operation": "dwgReader21::parseSectionPageMap direct parse"
+  },
+  "owner": {
+    "source": "src/intern/dwgreader21.cpp",
+    "parserBlob": "25301dc6837f9bcdb905b4e19b3493cbbd2435768",
+    "parserMember": "parseSectionPageMap checked addition and pageEnd <= fileSize",
+    "guardLinesAtBaseline": "168-173",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_ac1021_page_map_physical_extent_security_tests.cpp",
+    "testBlob": "b6eaf724a0d8ac2708c3646d71c7c70884c8d963",
+    "testSourceSha256": "7af60b20cf26ca346520eada5c1f7d5f37f5e9935e5e2fb78b31d78c75f82318",
+    "testControlLines": "27-47, 60-103",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "cmakeBlobBeforeSlice": "072d5e9076beabe511052054739b2ce50b76d607",
+    "cmakeBlobAfterSlice": "d14a9ee2ae4f473ece7130d195e4c0cba2c2286a",
+    "ctestName": "libdxfrw_security_ac1021_page_map_physical_extent"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "localPdf": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "sections": [
+      "5.1 Sections and pages overview, printed page 36",
+      "5.2 R2007 File Header and page-map records, printed pages 39-40",
+      "5.4 Data section page alignment, printed page 52"
+    ],
+    "wireRule": "The decoded global page map is a sequence of Int64 SIZE and Int64 ID pairs. ODA describes cumulative page offsets; the file begins with 0x80 metadata and a 0x400 file header, and the reader applies base address 0x480. Data-page starts are 0x20-aligned.",
+    "qualification": "The physical end must be representable and no greater than the supplied file size. This is a physical input bound, not a format maximum for page size."
+  },
+  "control": {
+    "generator": "Test-local writer emits one 16-byte little-endian decoded page-map SIZE/ID record.",
+    "parameters": "expectedRecordCount=1, maxPageId=1, fileSize=0x500; the record address begins at 0x480.",
+    "valid": "SIZE=0x80 and ID=1 produce page [0x480, 0x500), ending exactly at fileSize.",
+    "mutation": "Change only SIZE from 0x80 to 0x81; preserve ID, record count, input length and fileSize. A byte comparison verifies all source bytes outside the first Int64 are identical.",
+    "refusal": "The parser returns PageMapFailure::PageRange when checked page end is 0x501, before publishing its temporary page map.",
+    "state": "The previously published page map remains intact after refusal.",
+    "retry": "The corrected SIZE=0x80 record parses again into the same output map."
+  },
+  "checks": {
+    "configureCommand": "cmake -S . -B build-asan -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Debug '-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer' -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_TESTS=ON",
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "cmake": "4.5.1",
+    "buildTarget": "libdxfrw_dwg_ac1021_page_map_physical_extent_security_tests",
+    "ctestCommand": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 ctest --test-dir build-asan -R '^libdxfrw_security_ac1021_page_map_physical_extent$' --output-on-failure",
+    "ctestResult": "passed 1/1 under AddressSanitizer; no sanitizer report",
+    "directOutput": "AC1021 page-map SIZE 0x80 accepted at file boundary; count-preserving 0x81 mutation refused as PageRange, prior map retained and corrected retry passed",
+    "inventoryCommand": "python3 -B tools/run_native_qualification.py check-inventory --build-dir build-asan --manifest metadata/qualification-required-tests-v1.json",
+    "inventoryResult": "passed; 1,505 CTests",
+    "workflowCommand": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json",
+    "workflowResult": "passed",
+    "cleanSnapshot": "/private/tmp/libdxfrw-page-map-security-b654d5225d0e"
+  },
+  "limitations": [
+    "This direct decoded page-map record control does not test R2007 system-page decoding, full-file page framing or object publication.",
+    "The test-generated record demonstrates the parser boundary and is not an independently produced DWG page map.",
+    "No production parser source changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}
