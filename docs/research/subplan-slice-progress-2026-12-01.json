@@ -17,7 +17,7 @@
     "afterEveryCommit": "Report each subplan completed/total and percentage, readiness, IDs closed and completed-slice delta, plus shared implementation speed. A commit completing no slice has delta zero; do not award progress merely for a commit.",
     "completion": "The named deliverable itself must be complete, not merely inventoried or proposed. For a code deliverable, land the scoped behavior or extraction and its focused positive, failure/rollback and retry controls. For an explicitly named inventory or independent/native witness, record that specific outcome and provenance. Link durable evidence; no prior-baseline work is credited again. Git history identifies the closing commit without a self-referential hash.",
     "scopeChanges": "If the active slice itself still spans more profiles, operations or source families than the next change can finish, retire that slice and create explicit selected child slices plus residual slice(s); an already atomic child is not split merely because its original parent is broad. Record reason, retired ID, replacement IDs, old/new active totals and evidence in the same change. Previously completed work is not counted twice. Scope expansion or reopening invalid evidence can reduce the percentage; report that adjustment separately from completed-slice delta.",
-    "parentGates": "Every original parent remains an exit gate: all of its active children and the parent\u2019s original done condition must be satisfied. Splitting and counting a child does not promote format or native support.",
+    "parentGates": "Every original parent remains an exit gate: all of its active children and the parent’s original done condition must be satisfied. Splitting and counting a child does not promote format or native support.",
     "readiness": "Each slice records ready, conditional, or blocked plus a concrete reason. Ready means its immediate local work can start; conditional means named prerequisites must be checked; blocked means a specifically required unavailable input is recorded. Refresh these statuses when evidence or access changes; native qualification remains a separate gate.",
     "overlap": "Subplan slices differ in effort and can overlap; do not combine their percentages or use them as an ETA.",
     "statuses": "Allowed slice statuses: open, complete, retired. Count open and complete as active; count only complete in the numerator. A retired slice records nonempty replacement IDs, which must exist and retain its parent scope. A complete slice requires durable evidence and the named deliverable; an open slice has no completion credit. Scope-change records name old and new active totals and replacement IDs.",
@@ -220,7 +220,7 @@
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system",
         "deliverable": "Map the same LibreCAD filter contract against one explicitly installed system libdxfrw provider",
         "dependsOn": "Select one LibreCAD candidate tree and pin its full dirty/clean state. Capture the exact configured build cache, package metadata, resolved include directory, library path/hash, architecture and provider source/release provenance when known. A host prefix or pkg-config version alone does not identify the linked artifact.",
-        "acceptance": "Record the exact consumer target and resolved external provider, compiler/version, C++ mode, compile/link flags, ABI-affecting definitions and package identity. Map the filter\u2019s public headers/types/member accesses, callbacks and virtual overrides, ownership/lifetime assumptions and selected DXF/DWG operations to their source declarations and provider definitions. Compare the mapped contract with the bundled profile and list every missing symbol, changed signature/layout or unverified runtime use. Hash dirty consumer changes and the provider binary. A successful selected operation does not qualify all callbacks or ABI.",
+        "acceptance": "Record the exact consumer target and resolved external provider, compiler/version, C++ mode, compile/link flags, ABI-affecting definitions and package identity. Map the filter’s public headers/types/member accesses, callbacks and virtual overrides, ownership/lifetime assumptions and selected DXF/DWG operations to their source declarations and provider definitions. Compare the mapped contract with the bundled profile and list every missing symbol, changed signature/layout or unverified runtime use. Hash dirty consumer changes and the provider binary. A successful selected operation does not qualify all callbacks or ABI.",
         "evidence": [
           "docs/research/p0-cxx14-legacy-local-provider-inventory-2026-12-02.json",
           "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
@@ -240,7 +240,7 @@
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system",
         "deliverable": "Map LibreCAD_3 persistence API use against its resolved system libdxfrw package",
         "dependsOn": "Pin the LibreCAD_3 source tree including staged and worktree changes, the persistence target configuration, CMake cache, and the exact find_package(libdxfrw) result. Record submodule gitlink separately; do not assume the checked-in submodule is linked when the target resolves an installed package.",
-        "acceptance": "Record repository and submodule revisions/tree state, persistence target, compiler/version, declared C++ standard, compile definitions, imported target properties, include and library paths, artifact hash and architecture. Map DXFimpl and related adapters\u2019 included headers, data types/member access, every DRW_Interface override/callback, object ownership/lifetime assumptions, and DXF read/write operations to source declarations and resolved provider definitions. Verify provider selection from generated build metadata or link command, not CMake source alone. Record the source tree dirty-state hashes; keep output fidelity, ABI and broad application workflow separate.",
+        "acceptance": "Record repository and submodule revisions/tree state, persistence target, compiler/version, declared C++ standard, compile definitions, imported target properties, include and library paths, artifact hash and architecture. Map DXFimpl and related adapters’ included headers, data types/member access, every DRW_Interface override/callback, object ownership/lifetime assumptions, and DXF read/write operations to source declarations and resolved provider definitions. Verify provider selection from generated build metadata or link command, not CMake source alone. Record the source tree dirty-state hashes; keep output fidelity, ABI and broad application workflow separate.",
         "evidence": [
           "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
           "docs/research/p0-cxx14-legacy-local-provider-inventory-2026-12-02.json"
@@ -256,7 +256,7 @@
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary",
-        "deliverable": "Resolve FreeCAD\u2019s DWG/DXF import boundary and identify any direct libdxfrw API dependency",
+        "deliverable": "Resolve FreeCAD’s DWG/DXF import boundary and identify any direct libdxfrw API dependency",
         "dependsOn": "Pin the FreeCAD source/patch set and exact importer module or executable used by the selected workflow. Trace the converter selection and command line from importer entry through conversion and DXF reopen; identify whether any linked target actually includes or links libdxfrw.",
         "acceptance": "Record source commit and patch/tree hashes, importer target/runtime, converter executable hash/version and arguments, intermediate DXF handoff, and any direct libdxfrw headers/symbols if present. If the route invokes an external DWG converter and does not directly consume libdxfrw, document that as an explicit C0.2 scope disposition and identify the separate workflow gate that owns FreeCAD import behavior. Do not count an indirect converter workflow as C++ source or binary ABI compatibility evidence.",
         "evidence": [
@@ -2323,7 +2323,7 @@
         "deliverable": "Compose source-bound linetype and layer identities with the existing selected staged LINE transaction",
         "stage": "implementation",
         "readiness": "conditional",
-        "dependsOn": "C1.2 source-buffer binding and C3.1.s02\u2013s03 for the same source; production admission also requires C1.1 slot semantics.",
+        "dependsOn": "C1.2 source-buffer binding and C3.1.s02–s03 for the same source; production admission also requires C1.1 slot semantics.",
         "acceptance": "Required outcome: Compose source-bound linetype and layer identities with the existing selected staged LINE transaction. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
         "status": "open",
         "evidence": [],
@@ -5019,7 +5019,7 @@
         "stage": "source-evidence",
         "readiness": "ready",
         "deliverable": "Independently decode the selected ISO named-block LINE and its source owner, EED, APPID and LAYER membership",
-        "dependsOn": "Pinned /Users/dli/doc/dwg/title_block-iso.dwg AC1024 source SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, unknown producer; local LibreDWG peer and ODA v5.4.1 \u00a7\u00a720.1\u20132, 20.4.21, 20.4.51\u201354, 20.4.65\u201366 and 28. Existing source graph evidence and named-line feasibility receipt.",
+        "dependsOn": "Pinned /Users/dli/doc/dwg/title_block-iso.dwg AC1024 source SHA-256 b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2, unknown producer; local LibreDWG peer and ODA v5.4.1 §§20.1–2, 20.4.21, 20.4.51–54, 20.4.65–66 and 28. Existing source graph evidence and named-line feasibility receipt.",
         "acceptance": "Using diagnostic-only capture, retain complete CRC-checked frame bodies and exact source locations, map ordinals, widths, versions and types from one read for LINE 0x2159, BLOCK_HEADER 0x127, BLOCK_CONTROL 0x01, APPID 0x1FB, APPID_CONTROL 0x1B, LAYER 0x04 and LAYER_CONTROL 0x10, including required extension state. Independently walk the physical source spans, ownership roles, exact EED APPID and 1070/1071/1005 values, layer link, names and complete ordered control and 117-member block relationships; prove unique selected occurrence and target membership without coordinate matching. Compare an independent peer, preserve source hash, producer uncertainty, CRC and logical-offset provenance, and distinguish library decompression from independent decoding. Exercise feasible wrong role/target, duplicate/missing member, truncation, stale or foreign session and restored or reimport retry controls, stating whether mutations affect actual DWG or only captured diagnostics. This is source evidence only, not admission or output qualification.",
         "scopePolicy": "One pinned local source and the selected LINE and its exact owner, APPID and LAYER edges; no general block, EED, wider-handle or native claim.",
         "readinessReason": "Selected seven-frame physical walk, peer and test-only session controls passed; immutable production witness, staged identity and combined output remain open."
@@ -5673,7 +5673,7 @@
         "deliverable": "Prove isolated positive finalization after C1 and C3 prerequisites with independent readback",
         "stage": "implementation",
         "readiness": "conditional",
-        "dependsOn": "C2.1\u2013C2.4 selected material/plot slices and same-candidate C1 source semantics plus C3 staged graph evidence; keep production refusal until all prerequisites pass.",
+        "dependsOn": "C2.1–C2.4 selected material/plot slices and same-candidate C1 source semantics plus C3 staged graph evidence; keep production refusal until all prerequisites pass.",
         "acceptance": "Required outcome: Prove isolated positive finalization after C1 and C3 prerequisites with independent readback. Land the named scoped behavior, extraction or explicitly authorized disposition for an exact version, producer, operation and consumer. Run applicable positive and negative controls, failure/rollback and corrected retry, and record durable evidence. Inventory or tests alone do not close an implementation outcome; retain the complete original parent gate.",
         "status": "open",
         "evidence": [],
@@ -5688,7 +5688,7 @@
         "deliverable": "Enable only the qualified same-candidate production profile after rollback and all source/graph gates",
         "stage": "implementation",
         "readiness": "conditional",
-        "dependsOn": "C2.1\u2013C2.4 selected material/plot slices and same-candidate C1 source semantics plus C3 staged graph evidence; keep production refusal until all prerequisites pass.",
+        "dependsOn": "C2.1–C2.4 selected material/plot slices and same-candidate C1 source semantics plus C3 staged graph evidence; keep production refusal until all prerequisites pass.",
         "acceptance": "Required outcome: Enable only the qualified same-candidate production profile after rollback and all source/graph gates. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
         "status": "open",
         "evidence": [],
@@ -7370,7 +7370,7 @@
         "supersededBy": [],
         "deliverable": "Inventory AC1027 SPLINE BL fields and SPLINE/HELIX publication contracts",
         "readiness": "ready",
-        "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2\u20132.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
+        "dependsOn": "Committed candidate e6b3d65f76bf855ed4457bb57f3711d201a2df95, ODA v5.4.1 sections 2.2–2.5 and 20.4.40, existing bounded-field audit and generated dwg_spline_bitlong_boundary controls.",
         "acceptance": "Produce a reproducible durable, source-hash-bound inventory for the AC1027 SPLINE body scenario, spline flags 1, knot parameter and degree BL fields, and both SPLINE and HELIX enclosing publication contexts. Record origins, effective body window, selector and reserved-selector handling, live versus independent cursors, partial body mutation, enclosing failure/reset, callback publication and corrected retry; inspect or add focused truncation, reserved-selector and retry controls as needed. Distinguish generated controls from independent physical producer evidence. Preserve all remaining callers, sharing, API/ABI, producer-wire, native and output gates. No parsing behavior change or speculative wire claim.",
         "scopePolicy": "One AC1027 spline-body BL caller and its SPLINE/HELIX enclosing publication contexts; do not close remaining callers or the sharing decision. Prior receipts remain historical; the current rebind records exact-source revalidation.",
         "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
@@ -7437,7 +7437,7 @@
         "supersededBy": [],
         "deliverable": "Compare selected AC1027 SPLINE degree and IMAGEDEF class-version BL caller contracts",
         "readiness": "ready",
-        "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 \u00a7\u00a72.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
+        "dependsOn": "Pinned candidate 97b6be3a0772620bf9122e8a2909d508041df268: src/drw_entities.cpp blob f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264 and src/drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778; ODA v5.4.1 §§2.3, 20.4.40 and 20.4.81; prior bounded-field and SPLINE BL audits.",
         "acceptance": "Produce a reproducible durable source comparison of the AC1027 SPLINE degree BL and IMAGEDEF class-version BL from their field callers through the enclosing parser and publication/failure paths. Bind exact source, test and ODA identities; record bit origin, object-data/backing windows, all selector widths, reserved selector 11, live versus independent cursors, direct/local output mutation, enclosing reset/rollback and retry, and any I/O failure or publication limits. Run existing generated SPLINE boundary/selector/window/retry controls and focused generated IMAGEDEF positive, reserved-selector, short-window and corrected retry controls as needed; distinguish simulated window exhaustion from physical truncation. Decide whether whole wrappers are behavior-identical, documenting differences; do not move source or infer that any scalar-sharing extraction is safe. Preserve residual callers, independent producer/native wire, output and ABI gates.",
         "scopePolicy": "One generated AC1027 SPLINE degree and IMAGEDEF class-version caller-pair comparison only; remaining pairs and all implementation/sharing gates stay open.",
         "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
@@ -7564,7 +7564,7 @@
         "supersededBy": [],
         "deliverable": "Inventory AC1032 MLINE LTYPE_CONTROL and AC1024 DICTIONARY item handle contracts",
         "readiness": "ready",
-        "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 \u00a7\u00a72.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
+        "dependsOn": "Candidate e7b09ea0afdec80f9512629512b5d5ce1790e087; dwgreader.cpp blob ed10057deb4154ef0a0165ae2374c70a84c29852, drw_objects.cpp blob 65bb0d9dbde12c5064d3c6fa4e716ee9fe537778, ODA v5.4.1 §§2.13, 20.4.44, 20.4.57 and 20.4.73; existing AC1032 ODA two-LTYPE preview and generated AC1024 dictionary role controls.",
         "acceptance": "Produce a durable exact-source inventory comparing the AC1032 MLINE preview LTYPE_CONTROL counted member handle walk and AC1024 DICTIONARY item handle walk. Pin source/test blobs, ODA reference, producer/fixture provenance and exercised operations. Tabulate each physical origin and window, raw versus resolved token, role, counter length, null, relative, full-width alias, duplicate, next-boundary, failure/cursor, typed publication and corrected-retry policy. Re-run applicable producer-backed and generated controls and distinguish decoded-buffer simulated-admission mutants from pre-admission whole-file proof. Record observed matching or nonmatching mechanics without assuming whole wrappers are interchangeable. Preserve all remaining consumers, independent producer/native, output, ABI, R2.1.s02 decision and R2.2 extraction gates; no production change.",
         "scopePolicy": "Only the selected AC1032 preview LTYPE_CONTROL and AC1024 DICTIONARY item source/consumer inventory; no shared-walker implementation or broader physical/native support claim.",
         "readinessReason": "Named controls revalidated against the frozen alpha candidate; original profile, output and native limits remain."
@@ -8440,7 +8440,7 @@
           "tests/dwg_vertex_tangent_units_tests.cpp",
           "tests/CMakeLists.txt"
         ],
-        "readinessReason": "The exact generated body, direct parser owner, reset assertion and corrected retry pass in a dedicated AddressSanitizer CTest. The broader test\u2019s later writer assertion is recorded separately."
+        "readinessReason": "The exact generated body, direct parser owner, reset assertion and corrected retry pass in a dedicated AddressSanitizer CTest. The broader test’s later writer assertion is recorded separately."
       },
       {
         "id": "SEC.4.residual-dxf-dwg-truncation-corpus",
@@ -8537,7 +8537,7 @@
         "deliverable": "Qualify the AC1024 LTYPE_CONTROL exact over-limit owned-count guard and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "Use the locally generated AC1024 LTYPE_CONTROL wire builder, DRW_ObjControl::parseDwg and dwgSafety::MaxOwnedObjectCount. ODA v5.4.1 \u00a720.4.57 binds the field type and role without treating the resource ceiling as format semantics.",
+        "dependsOn": "Use the locally generated AC1024 LTYPE_CONTROL wire builder, DRW_ObjControl::parseDwg and dwgSafety::MaxOwnedObjectCount. ODA v5.4.1 §20.4.57 binds the field type and role without treating the resource ceiling as format semantics.",
         "acceptance": "Parse a valid generated one-member AC1024 LTYPE_CONTROL. Generate a bounded body prefix with BL count MaxOwnedObjectCount+1 and an exact matching object-data/count boundary; prove refusal occurs after count decoding and before handle traversal/allocation, clears existing semantic state, invalidates the input, then parse the corrected body on the same DRW_ObjControl instance.",
         "status": "complete",
         "evidence": [
@@ -8656,7 +8656,7 @@
         "id": "SEC.4.ac1024-block-record-insert-count-corpus",
         "deliverable": "Qualify the AC1024 BLOCK_RECORD INSERT-chain exact reader guard and corrected same-object retry",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_Block_Record::parseDwg marker owner, exact 0xF00000 guard, ODA \u00a720.4.52 RC sequence and generated buffer primitives are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_Block_Record::parseDwg marker owner, exact 0xF00000 guard, ODA §20.4.52 RC sequence and generated buffer primitives are identified in the current repository.",
         "acceptance": "Generate an empty-chain valid AC1024 BLOCK_RECORD and a body with exactly 0xF00000+1 nonzero RC markers followed by the zero terminator. Independently decode the common/name/body prefix and entire marker run, confirm sufficient body bytes remain, and require refusal on the first marker beyond the guard before parsedInsertHandles reservation. Verify input invalidation, prior-state reset and corrected retry on the same DRW_Block_Record under AddressSanitizer. Treat the threshold as a reader guard, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -8692,7 +8692,7 @@
         "deliverable": "Qualify the AC1024 BLOCK_RECORD preview-size exact reader guard and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_Block_Record::parseDwg preview-size owner, exact 0xA00000 guard, ODA \u00a720.4.52 BL field and generated buffer primitives are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_Block_Record::parseDwg preview-size owner, exact 0xA00000 guard, ODA §20.4.52 BL field and generated buffer primitives are identified in the current repository.",
         "acceptance": "Generate a valid empty-preview AC1024 BLOCK_RECORD and an over-limit preview size of exactly 0xA00000+1 with at least that many preview bytes remaining after the field. Independently decode the common/name/body prefix and verify the size field, exact remaining data and body boundary so truncation is not the refusal cause. Require bounded refusal before preview-vector resize, input invalidation, prior-state reset and corrected retry on the same DRW_Block_Record under AddressSanitizer. Treat the threshold as a reader guard, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -8730,7 +8730,7 @@
         "deliverable": "Qualify the AC1024 common reactor-count exact reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_TableEntry::parseDwgImpl common reactor-count owner, 1,000,000 reader ceiling, ODA \u00a720.4.52 Numreactors/soft-pointer sequence and generated handle writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_TableEntry::parseDwgImpl common reactor-count owner, 1,000,000 reader ceiling, ODA §20.4.52 Numreactors/soft-pointer sequence and generated handle writer are identified in the current repository.",
         "acceptance": "Generate a valid zero-reactor AC1024 BLOCK_RECORD and an over-limit common reactor count of exactly 1,000,001 with the complete corresponding reactor soft-pointer run and following table-entry handles. Independently decode the common object prefix and exact count, then scan every declared reactor handle and the tail handles to prove the field boundary and complete stream. Require refusal at validReactorCount before handle walking/reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Block_Record under AddressSanitizer. Treat 1,000,000 as a reader resource ceiling, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -8768,7 +8768,7 @@
         "deliverable": "Qualify the AC1024 GROUP member-handle count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_Group::parseDwg owner, 100,000 member-handle reader ceiling, ODA \u00a720.4.72 GROUP count/handle roles and generated handle writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_Group::parseDwg owner, 100,000 member-handle reader ceiling, ODA §20.4.72 GROUP count/handle roles and generated handle writer are identified in the current repository.",
         "acceptance": "Generate a valid zero-member AC1024 GROUP and an over-limit Numhandles count of exactly 100,001 with the complete corresponding hard-pointer member-handle run. Independently decode the GROUP prefix, exact count and handle roles; prove the field boundary and complete stream. Require refusal at kMaxEntityHandles before GROUP member-handle seeking/walking/reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Group under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -8806,8 +8806,8 @@
         "deliverable": "Qualify the AC1024 TABLEGEOMETRY maximum cell-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_TableGeometry::parseDwg owner, 10,000-cell reader ceiling, ODA \u00a720.4.103 row\u00d7column/cell-body/soft-pointer layout and generated bit/handle writer are identified in the current repository.",
-        "acceptance": "Generate a valid 1\u00d71 AC1024 TABLEGEOMETRY and an over-limit row\u00d7column count of exactly 10,001 using 73\u00d7137, with all cell bodies and soft-pointer handles present. Independently decode every declared cell body and handle, and prove the cell-count body-capacity check can pass before the kMaxCells guard. Require refusal before vector reservation/traversal, input invalidation, prior-state reset and corrected retry on the same DRW_TableGeometry under AddressSanitizer. Treat 10,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
+        "dependsOn": "The AC1024 DRW_TableGeometry::parseDwg owner, 10,000-cell reader ceiling, ODA §20.4.103 row×column/cell-body/soft-pointer layout and generated bit/handle writer are identified in the current repository.",
+        "acceptance": "Generate a valid 1×1 AC1024 TABLEGEOMETRY and an over-limit row×column count of exactly 10,001 using 73×137, with all cell bodies and soft-pointer handles present. Independently decode every declared cell body and handle, and prove the cell-count body-capacity check can pass before the kMaxCells guard. Require refusal before vector reservation/traversal, input invalidation, prior-state reset and corrected retry on the same DRW_TableGeometry under AddressSanitizer. Treat 10,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
           "docs/research/parser-security-ac1024-table-geometry-cell-count-corpus-2026-12-04.md",
@@ -8818,7 +8818,7 @@
         "completionCommit": null,
         "scopePolicy": "One AC1024 TABLEGEOMETRY cell-count field through the direct parser only; dispatch, all other versions/count-bearing objects, native producers, pages, output and other count/length owners remain separate.",
         "supersededBy": [],
-        "readinessReason": "The independent probe verifies a product-consistent 73\u00d7137 grid, all 10,001 minimal cell bodies and every declared soft-pointer handle. Focused ASan CTests refuse at the reader ceiling, clear prior state and pass corrected same-object retry."
+        "readinessReason": "The independent probe verifies a product-consistent 73×137 grid, all 10,001 minimal cell bodies and every declared soft-pointer handle. Focused ASan CTests refuse at the reader ceiling, clear prior state and pass corrected same-object retry."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-table-geometry",
@@ -8844,7 +8844,7 @@
         "deliverable": "Qualify the AC1024 SPATIAL_FILTER boundary-point count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_SpatialFilter::parseDwg owner, 10,000-point reader ceiling, ODA \u00a720.4.94 Numpts/2RD point layout and generated raw-double writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_SpatialFilter::parseDwg owner, 10,000-point reader ceiling, ODA §20.4.94 Numpts/2RD point layout and generated raw-double writer are identified in the current repository.",
         "acceptance": "Generate a valid four-point AC1024 SPATIAL_FILTER and the exact first over-limit BS Numpts value 10,001 with all following 2RD points, remaining body fields and common handle tail present. Independently decode the exact count, every point and the remaining fields. Require refusal at kMaxBoundaryPoints before the body-capacity proof or boundary-vector reservation, input invalidation, prior-state reset and corrected retry on the same DRW_SpatialFilter under AddressSanitizer. Treat 10,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -8882,7 +8882,7 @@
         "deliverable": "Qualify the AC1024 DICTIONARY item-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_Dictionary::parseDwgImpl owner, 100,000-entry reader ceiling, ODA \u00a720.4.44 Numitems/TV-name/soft-owner-handle layout, and generated bit/text/handle writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_Dictionary::parseDwgImpl owner, 100,000-entry reader ceiling, ODA §20.4.44 Numitems/TV-name/soft-owner-handle layout, and generated bit/text/handle writer are identified in the current repository.",
         "acceptance": "Generate a valid one-entry AC1024 DICTIONARY and an exact first over-limit Numitems value of 100,001 with every distinct TV name, the complete extended string-stream footer, common parent handle and all soft-owner item handles present. Independently decode all names and handles and prove the exact count boundary and stream lengths. Require refusal at kMaxEntries before remaining-body reads, name decoding or vector reservation, input invalidation, prior-state reset and corrected retry on the same DRW_Dictionary under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -8920,7 +8920,7 @@
         "deliverable": "Qualify the AC1024 FIELDLIST item-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_FieldList::parseDwg owner, 100,000-item reader ceiling, ODA \u00a720.4.77 BL/B/H field layout and generated bit/handle writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_FieldList::parseDwg owner, 100,000-item reader ceiling, ODA §20.4.77 BL/B/H field layout and generated bit/handle writer are identified in the current repository.",
         "acceptance": "Generate a valid one-field AC1024 FIELDLIST and the exact first over-limit BL count 100,001 with the B flag, full common handle prefix, and all 100,001 soft-pointer field handles present. Independently decode every field handle and prove the exact count boundary, seven trailing body bits and handle/footer frame lengths. Require refusal at kMaxItems before the remaining-body proof, handle-budget check, vector reservation or handle traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_FieldList under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep class dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -8958,7 +8958,7 @@
         "deliverable": "Qualify the AC1024 SORTENTSTABLE entry-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_SortEntsTable::parseDwg owner, 100,000-entry reader ceiling, ODA \u00a720.4.93 BL/CODE 0 sort-handle/soft-pointer entity layout and generated bit/handle writer are identified in the current repository.",
+        "dependsOn": "The AC1024 DRW_SortEntsTable::parseDwg owner, 100,000-entry reader ceiling, ODA §20.4.93 BL/CODE 0 sort-handle/soft-pointer entity layout and generated bit/handle writer are identified in the current repository.",
         "acceptance": "Generate a valid one-entry AC1024 SORTENTSTABLE and the exact first over-limit BL Numentries value 100,001 with the complete main-bitstream CODE 0 sort-handle run, common handle prefix, required owner reference and all soft-pointer entity handles present. Independently decode every sort handle and entity reference and prove the exact count boundary and object/string/handle frame lengths. Require refusal at kMaxEntries before body-budget proof, vector reservation or traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_SortEntsTable under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -8978,7 +8978,7 @@
         "deliverable": "Qualify the AC1021 CELLSTYLEMAP cell-style-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 DRW_CellStyleMap::parseDwgImpl owner, 100,000-item reader ceiling, ODA \u00a720.4.102 BL/repeated-style layout and generated bit/text/handle writer are identified in the current repository.",
+        "dependsOn": "The AC1021 DRW_CellStyleMap::parseDwgImpl owner, 100,000-item reader ceiling, ODA §20.4.102 BL/repeated-style layout and generated bit/text/handle writer are identified in the current repository.",
         "acceptance": "Generate a valid one-style AC1021 CELLSTYLEMAP and the exact first over-limit BL count 100,001 with every repeated body record, style name, bounded R2007+ string-stream length and parent/owner reference present. Independently decode the count, every style record/name/reference and stream boundary. Require refusal at kMaxTableStyleItems before vector reservation or record traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_CellStyleMap under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -9016,7 +9016,7 @@
         "deliverable": "Qualify the AC1021 FIELD child-field and field-object handle-count reader ceilings and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 DRW_Field::parseDwg owner, 100,000-item ceiling, ODA \u00a720.4.76 BL counts and child hard-owner/object soft-pointer roles, and generated FIELD encoder are identified in the current repository.",
+        "dependsOn": "The AC1021 DRW_Field::parseDwg owner, 100,000-item ceiling, ODA §20.4.76 BL counts and child hard-owner/object soft-pointer roles, and generated FIELD encoder are identified in the current repository.",
         "acceptance": "Generate a valid one-child/one-object AC1021 FIELD and separate exact first over-limit controls for the child count and object count, each at 100,001. Preserve the complete valid FIELD body tail and detached string stream; include every declared role-correct handle in each complete handle stream. Independently decode counts, evaluator/code, body tail, bounded string framing, all references and frame end. Require refusal at DRW_Field::kMaxItems before further field-value reads, vector reservation or handle traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_Field under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -9072,7 +9072,7 @@
         "deliverable": "Qualify the AC1032 R24 TABLESTYLE cell-style-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The DRW_TableStyle::parseDwg R24 owner, 100,000-item reader ceiling, ODA \u00a720.4.101.2 BL/repeated-style layout and generated bit/text/handle writer are identified in the repository.",
+        "dependsOn": "The DRW_TableStyle::parseDwg R24 owner, 100,000-item reader ceiling, ODA §20.4.101.2 BL/repeated-style layout and generated bit/text/handle writer are identified in the repository.",
         "acceptance": "Generate a valid three-style AC1032 TABLESTYLE and the exact first over-limit BL count 100,001 with all repeated style indexes, minimal style bodies, IDs, classes, names, bounded R2007+ string framing and role-correct common/class-specific owner handles present. Independently decode the count, every repeated body record and name, string bounds, both owner roles and frame end. Require refusal at kMaxTableStyleItems before vector reservation or repeated-record traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_TableStyle under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -9110,7 +9110,7 @@
         "deliverable": "Qualify the AC1024 LAYER_INDEX entry-count reader ceiling and corrected same-object retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_LayerIndex::parseDwg owner, 100,000-entry reader ceiling, ODA \u00a720.4.83 BL/index/TV/handle layout and generated bit/text/handle writer are identified in the repository.",
+        "dependsOn": "The AC1024 DRW_LayerIndex::parseDwg owner, 100,000-entry reader ceiling, ODA §20.4.83 BL/index/TV/handle layout and generated bit/text/handle writer are identified in the repository.",
         "acceptance": "Generate a valid one-entry AC1024 LAYER_INDEX and the exact first over-limit BL count 100,001 with every indexed body value, distinct TV name, bounded R2007+ string framing, common parent and all hard-pointer entry handles present. Independently decode the count, each index/name, string bounds, every handle role/target and frame end. Require refusal at DRW_LayerIndex::kMaxEntries before the minimum-record proof, vector reservation or body/handle traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_LayerIndex under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object dispatch outside this direct-parser slice.",
         "status": "complete",
         "evidence": [
@@ -9151,7 +9151,7 @@
         "deliverable": "Qualify AC1024 SPLINE knot-count reader ceiling and corrected same-body retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 SPLINE body parser, test harness and ODA v5.4.1 \u00a720.4.40 are available locally.",
+        "dependsOn": "The AC1024 SPLINE body parser, test harness and ODA v5.4.1 §20.4.40 are available locally.",
         "acceptance": "Generate a structurally complete AC1024 degree-one scenario-1 body with the exact first over-limit BL knot count, all repeated knot and control records present, and a matching control count. Assert the direct body parser refuses at the count without vector publication, keeps the seeded vectors and live input cursor bounded, then accepts a corrected same-instance retry. Record the authoritative wire basis and sanitizer evidence. The 1,000,000 reader ceiling is not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -9190,7 +9190,7 @@
         "deliverable": "Qualify AC1024 SPLINE fit-point count reader ceiling and corrected same-body retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 SPLINE body parser, generated test target and ODA v5.4.1 \u00a720.4.40 are locally available.",
+        "dependsOn": "The AC1024 SPLINE body parser, generated test target and ODA v5.4.1 §20.4.40 are locally available.",
         "acceptance": "Generate a complete AC1024 degree-one scenario-2 body with the exact first over-limit BL fit-point count and all 3BD points. Independently verify the full body, then assert parser refusal at the count, bounded cursor and seeded fit-list preservation, followed by corrected same-instance retry. Record authoritative wire layout and sanitizer evidence. The 1,000,000 count ceiling is a local resource guard, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -9226,7 +9226,7 @@
         "deliverable": "Qualify the AC1024 GEODATA mesh-face count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The GEODATA parser, AC1024 generated-object framing and ODA v5.4.1 \u00a720.4.78 are available locally.",
+        "dependsOn": "The GEODATA parser, AC1024 generated-object framing and ODA v5.4.1 §20.4.78 are available locally.",
         "acceptance": "Generate a valid AC1024 GEODATA object-version-2 control and a complete frame with 50,001 faces, all three BL indices per face, the bounded string stream, role-correct handles and full CIVIL tail. Independently verify the count and repeated face run, prove refusal at the local 50,000-item guard before vector reservation/traversal, assert object state reset and corrected same-instance retry under AddressSanitizer. Do not treat the reader ceiling as a DWG format maximum.",
         "status": "complete",
         "evidence": [
@@ -9236,7 +9236,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 GEODATA face-count owner is complete; keep producer, page, dispatch, graph and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.78 binds the object-version-2 mesh and CIVIL layout, and the generated complete frame reaches the exact local face-count guard; valid parse, refusal/reset and same-object retry pass under ASan."
+        "readinessReason": "ODA §20.4.78 binds the object-version-2 mesh and CIVIL layout, and the generated complete frame reaches the exact local face-count guard; valid parse, refusal/reset and same-object retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-geodata-face-count",
@@ -9262,7 +9262,7 @@
         "deliverable": "Qualify the AC1024 GEODATA mesh-point count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The GEODATA parser, AC1024 generated-object framing and ODA v5.4.1 \u00a720.4.78 are available locally.",
+        "dependsOn": "The GEODATA parser, AC1024 generated-object framing and ODA v5.4.1 §20.4.78 are available locally.",
         "acceptance": "Generate a valid AC1024 GEODATA object-version-2 control and a complete over-limit frame with 50,001 points, all source/destination 2RD pairs, the zero face-count field, bounded string stream, role-correct handles and full CIVIL tail. Independently verify the count and repeated records, prove refusal at the local 50,000-item guard before vector reservation/traversal, assert object-state reset and corrected same-instance retry under AddressSanitizer. Do not treat the reader ceiling as a DWG format maximum.",
         "status": "complete",
         "evidence": [
@@ -9272,7 +9272,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 GEODATA mesh-point count owner is complete; keep producer, dispatch, graph, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.78 defines the BL point count and repeated source/destination 2RD pairs. The generated complete frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
+        "readinessReason": "ODA §20.4.78 defines the BL point count and repeated source/destination 2RD pairs. The generated complete frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-geodata-point-count",
@@ -9298,7 +9298,7 @@
         "deliverable": "Qualify AC1024 SPLINE final fit-point coordinate truncation and corrected same-body retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 SPLINE scenario-2 body parser and ODA v5.4.1 \u00a720.4.40 are available locally.",
+        "dependsOn": "The AC1024 SPLINE scenario-2 body parser and ODA v5.4.1 §20.4.40 are available locally.",
         "acceptance": "Generate a complete scenario-2 body, then bound it one bit before the final fit point Z BD completes. Assert refusal at the final Z field, no live-cursor overrun, and preservation of the previously published fit list; then accept the full corrected body on the same direct parser instance. Record ODA source layout and sanitizer evidence.",
         "status": "complete",
         "evidence": [
@@ -9334,7 +9334,7 @@
         "deliverable": "Qualify the AC1024 IDBUFFER object-ID count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The IDBUFFER parser, generated AC1024 object framing and ODA v5.4.1 \u00a720.4.79 are available locally.",
+        "dependsOn": "The IDBUFFER parser, generated AC1024 object framing and ODA v5.4.1 §20.4.79 are available locally.",
         "acceptance": "Generate a valid AC1024 IDBUFFER control and a complete over-limit frame with 100,001 object IDs and every soft-pointer handle. Independently scan the count and handle roles through the stream end, prove refusal at the local 100,000-ID guard before vector reservation/traversal, assert published-state reset and corrected same-object retry under AddressSanitizer. Do not treat the reader ceiling as a DWG format maximum or claim target graph closure.",
         "status": "complete",
         "evidence": [
@@ -9344,7 +9344,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 IDBUFFER object-ID count owner is complete; keep graph closure, producer, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.79 defines the RC class version, BL object-ID count and repeated soft-pointer handle role. The complete generated over-limit frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
+        "readinessReason": "ODA §20.4.79 defines the RC class version, BL object-ID count and repeated soft-pointer handle role. The complete generated over-limit frame reaches the local guard; valid parse, refusal/reset and same-object retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-idbuffer-object-id-count",
@@ -9370,7 +9370,7 @@
         "deliverable": "Qualify the AC1024 HATCH boundary-path count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The HATCH boundary-body parser, generated AC1024 controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The HATCH boundary-body parser, generated AC1024 controls and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1024 HATCH boundary-body control and a complete over-limit body with 10,001 closed polyline paths, each containing all three 2RD vertices and its boundary-handle count. Independently scan every repeated record through the exact body end; prove refusal at the local 10,000-path guard before loop reservation, preserve the preexisting parsed loop state and retry the corrected body on the same parser object after reset. Do not claim full entity-envelope, handle-stream, graph-closure or producer qualification.",
         "status": "complete",
         "evidence": [
@@ -9380,7 +9380,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH boundary-path count owner is complete; keep full-entity, producer, handle-stream, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 defines the BL HATCH path count and repeated polyline path layout. The complete generated body reaches the local count guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
+        "readinessReason": "ODA §20.4.75 defines the BL HATCH path count and repeated polyline path layout. The complete generated body reaches the local count guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-path-count",
@@ -9406,7 +9406,7 @@
         "deliverable": "Qualify the AC1024 HATCH polyline-vertex count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The HATCH boundary-body parser, generated AC1024 controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The HATCH boundary-body parser, generated AC1024 controls and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1024 HATCH boundary-body control and a complete over-limit body with one closed polyline path containing 10,001 vertices, every 2RD pair and the trailing boundary-handle count. Independently scan all points through the exact body end; prove refusal at the local 10,000-vertex guard before vector reservation, preserve the preexisting parsed loop state and retry the corrected body on the same parser object after reset. Do not claim full entity-envelope, handle-stream, graph-closure or producer qualification.",
         "status": "complete",
         "evidence": [
@@ -9416,7 +9416,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH polyline-vertex count owner is complete; keep full-entity, producer, handle-stream, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 defines the BL HATCH polyline segment count and repeated 2RD layout. The complete generated body reaches the local guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
+        "readinessReason": "ODA §20.4.75 defines the BL HATCH polyline segment count and repeated 2RD layout. The complete generated body reaches the local guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-polyline-vertex-count",
@@ -9442,7 +9442,7 @@
         "deliverable": "Qualify the AC1024 HATCH boundary-object-handle count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The HATCH boundary-body parser, generated AC1024 body and handle controls, and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The HATCH boundary-body parser, generated AC1024 body and handle controls, and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1024 HATCH boundary-body control and an over-limit one-path body with BL boundary-handle count 10,001 plus the complete corresponding soft-pointer handle run. Independently scan the body and each handle role/reference through exact stream ends; prove refusal at the local 10,000-handle guard before publishing the loop, preserve prior parsed state and retry the corrected body on the same parser object after reset. Do not claim full entity-envelope or owner-resolution qualification.",
         "status": "complete",
         "evidence": [
@@ -9452,7 +9452,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 defines the per-path BL boundary-object-handle count and repeated H-type 330 soft pointers. The complete generated body and handle run reach the local guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
+        "readinessReason": "ODA §20.4.75 defines the per-path BL boundary-object-handle count and repeated H-type 330 soft pointers. The complete generated body and handle run reach the local guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-handle-count",
@@ -9478,7 +9478,7 @@
         "deliverable": "Qualify the AC1021 HATCH pattern dash-count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1021 HATCH frame with one non-solid pattern line and 10,000 complete BD dash values. Independently decode the full valid run, mutate only the same-width BS count to 10,001 while retaining all 10,000 encoded values, and prove bounded parser refusal before reserve/iteration, state reset, and corrected same-instance retry under AddressSanitizer. The reader ceiling is not a format maximum; this does not claim a physical 10,001st dash record.",
         "status": "complete",
         "evidence": [
@@ -9488,7 +9488,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.197 specifies BS 79 followed by repeated BD 49 dash lengths. The test exercises the complete 10,000-value permitted payload, same-width count mutation, reader refusal, state reset and corrected same-instance retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.197 specifies BS 79 followed by repeated BD 49 dash lengths. The test exercises the complete 10,000-value permitted payload, same-width count mutation, reader refusal, state reset and corrected same-instance retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-dash-count",
@@ -9514,7 +9514,7 @@
         "deliverable": "Qualify the AC1021 HATCH seed-point count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1021 HATCH frame with 10,000 complete seed-point 2RD pairs. Independently decode the full valid run, mutate only the same-width BL count to 10,001 while retaining all 10,000 encoded pairs, and prove bounded parser refusal before reserve/iteration, state reset and corrected same-instance retry under AddressSanitizer. The reader ceiling is not a format maximum; this does not claim a physical 10,001st point.",
         "status": "complete",
         "evidence": [
@@ -9524,7 +9524,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.198 specifies BL 98 followed by repeated 2RD point records. The test exercises the complete 10,000-point permitted payload, same-width count mutation, reader refusal, state reset and corrected retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.198 specifies BL 98 followed by repeated 2RD point records. The test exercises the complete 10,000-point permitted payload, same-width count mutation, reader refusal, state reset and corrected retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-seed-point-count",
@@ -9550,7 +9550,7 @@
         "deliverable": "Qualify the AC1021 HATCH pattern-definition-line count reader ceiling and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 HATCH typed-object parser, local dwgWriter21 frame builder and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a valid AC1021 HATCH frame with 10,000 complete pattern-definition-line records, including each five BD fields and zero dash count. Independently decode the full valid run, mutate only the same-width BS count to 10,001 while retaining all 10,000 records, and prove bounded parser refusal before reserve/iteration, state reset and corrected same-instance retry under AddressSanitizer. The reader ceiling is not a format maximum; this does not claim a physical 10,001st record.",
         "status": "complete",
         "evidence": [
@@ -9560,7 +9560,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.197 specifies BS 78 followed by repeated pattern-definition records. The test exercises the complete 10,000-record permitted payload, same-width count mutation, reader refusal, state reset and corrected retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.197 specifies BS 78 followed by repeated pattern-definition records. The test exercises the complete 10,000-record permitted payload, same-width count mutation, reader refusal, state reset and corrected retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-pattern-line-count",
@@ -9586,7 +9586,7 @@
         "deliverable": "Qualify the AC1021 HATCH boundary-spline knot-count guard and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH boundary-body helper, generated spline-edge controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 HATCH boundary-body helper, generated spline-edge controls and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a bounded AC1021 HATCH boundary body with one spline edge, 10,000 complete BD knots, two complete 2RD controls and the trailing boundary-handle count. Independently decode the full body, mutate only the same-width BL knot count to 10,001 while retaining every allowed record, and prove bounded helper refusal, preservation of a previously parsed spline and corrected same-instance retry. The reader ceiling is not a format maximum; this does not claim a physical 10,001st knot.",
         "status": "complete",
         "evidence": [
@@ -9596,7 +9596,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.196 specifies BL 95 followed by repeated BD knots and BL 96 control count. The generated body carries all 10,000 knots, following controls and handle count; the direct helper refuses above its ceiling, preserves the prior spline, and accepts reset/retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.196 specifies BL 95 followed by repeated BD knots and BL 96 control count. The generated body carries all 10,000 knots, following controls and handle count; the direct helper refuses above its ceiling, preserves the prior spline, and accepts reset/retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-knot-count",
@@ -9622,7 +9622,7 @@
         "deliverable": "Qualify the AC1021 HATCH boundary-spline control-point count guard and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH boundary-body helper, generated spline-edge controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 HATCH boundary-body helper, generated spline-edge controls and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a bounded AC1021 HATCH boundary body with one spline edge, three complete BD knots, 10,000 complete 2RD control points and the trailing boundary-handle count. Independently decode the full body, mutate only the same-width BL control-point count to 10,001 while retaining all allowed points and following data, and prove bounded helper refusal, preservation of a previously parsed spline and corrected same-instance retry. The reader ceiling is not a format maximum; this does not claim a physical 10,001st control point.",
         "status": "complete",
         "evidence": [
@@ -9632,7 +9632,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.196 specifies BL 96 followed by repeated 2RD control points. The generated body carries all 10,000 points and trailing handle count; the direct helper refuses above its ceiling, preserves the prior spline, and accepts reset/retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.196 specifies BL 96 followed by repeated 2RD control points. The generated body carries all 10,000 points and trailing handle count; the direct helper refuses above its ceiling, preserves the prior spline, and accepts reset/retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-control-count",
@@ -9658,7 +9658,7 @@
         "deliverable": "Qualify the AC1024 HATCH boundary-spline fit-point count guard and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 HATCH boundary-body helper, generated R2010+ spline-edge controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1024 HATCH boundary-body helper, generated R2010+ spline-edge controls and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate a bounded AC1024 HATCH boundary body with one spline edge, three complete BD knots, two complete 2RD controls, 10,000 complete 2RD fit points, both tangent vectors and the trailing boundary-handle count. Independently decode the full body, mutate only the same-width BL fit-point count to 10,001 while retaining all allowed points and following data, and prove bounded helper refusal, preservation of a previously parsed spline and corrected same-instance retry. The reader ceiling is not a format maximum; this does not claim a physical 10,001st fit point.",
         "status": "complete",
         "evidence": [
@@ -9668,7 +9668,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 p.196 specifies R24 BL 97, repeated 2RD fit points and both 2RD tangents. The AC1024 R2010+ parser branch reads this tail; the generated body carries all 10,000 points and trailing fields, and the direct helper refuses above its ceiling while preserving the prior spline and accepting corrected retry under ASan."
+        "readinessReason": "ODA §20.4.75 p.196 specifies R24 BL 97, repeated 2RD fit points and both 2RD tangents. The AC1024 R2010+ parser branch reads this tail; the generated body carries all 10,000 points and trailing fields, and the direct helper refuses above its ceiling while preserving the prior spline and accepting corrected retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-fit-point-count",
@@ -9694,7 +9694,7 @@
         "deliverable": "Qualify the AC1021 HATCH gradient-color count guard and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 generated HATCH writer control, gradient-color parser guard and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "dependsOn": "The AC1021 generated HATCH writer control, gradient-color parser guard and ODA v5.4.1 §20.4.75 are available locally.",
         "acceptance": "Generate an AC1021 HATCH frame with 10,000 complete gradient-color records. Independently decode all repeated fields, mutate only the same-width BL color count to 10,001, and verify every other frame bit and the frame length are unchanged. Prove full-parser refusal before vector reserve/record iteration, parser-state reset and corrected same-instance retry. The reader ceiling is not a format maximum; this does not claim a physical 10,001st color record or independent producer/native CAD support.",
         "status": "complete",
         "evidence": [
@@ -9704,7 +9704,7 @@
         "completionCommit": null,
         "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
         "supersededBy": [],
-        "readinessReason": "ODA \u00a720.4.75 pp.194-195 specifies BL 453 and its repeated gradient-color record. The full AC1021 HATCH parser bounds the count before reserve; the generated frame carries all 10,000 records, count-only mutation, full-parser refusal/reset and corrected retry under ASan."
+        "readinessReason": "ODA §20.4.75 pp.194-195 specifies BL 453 and its repeated gradient-color record. The full AC1021 HATCH parser bounds the count before reserve; the generated frame carries all 10,000 records, count-only mutation, full-parser refusal/reset and corrected retry under ASan."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-gradient-color-count",
@@ -9730,7 +9730,7 @@
         "deliverable": "Qualify the AC1021 HATCH aggregate gradient color-name text budget and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH gradient parser, generated writer and local aggregate string-byte guard are available; ODA v5.4.1 \u00a720.4.75 defines the gradient records and optional text fields.",
+        "dependsOn": "The AC1021 HATCH gradient parser, generated writer and local aggregate string-byte guard are available; ODA v5.4.1 §20.4.75 defines the gradient records and optional text fields.",
         "acceptance": "Generate a full AC1021 HATCH with 512 complete gradient records and color names totaling exactly 16 MiB decoded UTF-8. Independently scan all records and encoded text, mutate only the final same-width UTF-16 length by one unit, prove full-parser refusal at the aggregate text guard and state reset, then corrected same-instance retry. The local text budget is not a DWG format maximum; this control does not claim independent producer/native CAD support or separate coverage for color-book names and non-empty gradient names.",
         "status": "complete",
         "evidence": [
@@ -9767,7 +9767,7 @@
         "deliverable": "Qualify the AC1021 HATCH aggregate gradient color-book-name text budget and corrected retry",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1021 HATCH gradient parser, generated writer and local aggregate string-byte guard are available; ODA v5.4.1 \u00a720.4.75 defines the gradient records and optional text fields.",
+        "dependsOn": "The AC1021 HATCH gradient parser, generated writer and local aggregate string-byte guard are available; ODA v5.4.1 §20.4.75 defines the gradient records and optional text fields.",
         "acceptance": "Generate an AC1021 HATCH frame with 512 complete gradient records and color-book names totaling exactly 16 MiB decoded UTF-8. Independently scan all records and encoded text, mutate only the final same-width UTF-16 length by one unit, and prove full-parser refusal/reset plus corrected same-instance retry. The local budget is not a DWG format maximum; this control does not claim independent producer/native CAD support or final gradient-name coverage.",
         "status": "complete",
         "evidence": [
@@ -9785,7 +9785,7 @@
         "deliverable": "Qualify the AC1021 HATCH final gradient-name contribution to the aggregate text budget",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The in-tree AC1021 HATCH writer emits the final TV gradient name after color records; readBoundedHatchGradient adds its decoded bytes to the same aggregate budget; ODA v5.4.1 \u00a720.4.75 identifies the final gradient-name field.",
+        "dependsOn": "The in-tree AC1021 HATCH writer emits the final TV gradient name after color records; readBoundedHatchGradient adds its decoded bytes to the same aggregate budget; ODA v5.4.1 §20.4.75 identifies the final gradient-name field.",
         "acceptance": "Generate a full AC1021 HATCH with 512 complete records whose color-name and color-book-name bytes total 16,716,800, plus a 60,416-byte final gradient name, for exactly 16 MiB aggregate decoded text. Independently scan all stop records and strings, mutate only the final same-width TV length by one UTF-16 unit, and prove full-parser refusal/reset plus corrected same-instance retry. Keep every encoded string within the AC1021 BS length range; do not infer a format maximum from the local budget.",
         "status": "complete",
         "evidence": [
@@ -9839,7 +9839,7 @@
         "deliverable": "Qualify the AC1024 VIEWPORT frozen-layer count resource guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 DRW_Viewport::parseDwg BL frozen-layer count guard and in-tree encoder are available; ODA v5.4.1 \u00a720.4.38 identifies the VIEWPORT entity profile.",
+        "dependsOn": "The AC1024 DRW_Viewport::parseDwg BL frozen-layer count guard and in-tree encoder are available; ODA v5.4.1 §20.4.38 identifies the VIEWPORT entity profile.",
         "acceptance": "Generate a complete AC1024 VIEWPORT with 512 frozen-layer references. Independently scan the common prefix and preceding fields to locate the BL count; mutate only that same-width field from 512 to 513. Prove the full parser refuses before count-driven handle traversal, clears previously parsed state, and accepts corrected same-object retry under AddressSanitizer. Treat 512 as a local reader bound, not a DWG format maximum; do not claim independent producer/native CAD qualification.",
         "status": "complete",
         "evidence": [
@@ -9867,7 +9867,7 @@
           "SEC.4.ac1021-polyline-owned-object-count-corpus",
           "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-owned-count"
         ],
-        "readinessReason": "This broad residual was split after the exact AC1021 2D POLYLINE owned-object count was bound to ODA \u00a720.4.16, the in-tree writer and full parser."
+        "readinessReason": "This broad residual was split after the exact AC1021 2D POLYLINE owned-object count was bound to ODA §20.4.16, the in-tree writer and full parser."
       },
       {
         "id": "SEC.4.ac1021-polyline-owned-object-count-corpus",
@@ -9875,7 +9875,7 @@
         "deliverable": "Qualify the maximum AC1021 2D POLYLINE owned-VERTEX count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.16 defines the 2D POLYLINE owned-object BL and repeated VERTEX hard-owner handles; in-tree AC1021 dwgWriter21 encoding and DRW_Polyline::parseDwg support the exact profile.",
+        "dependsOn": "ODA v5.4.1 §20.4.16 defines the 2D POLYLINE owned-object BL and repeated VERTEX hard-owner handles; in-tree AC1021 dwgWriter21 encoding and DRW_Polyline::parseDwg support the exact profile.",
         "acceptance": "Generate and fully parse an AC1021 2D POLYLINE with exactly 1,000,000 encoded VERTEX references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the local guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The limit is local reader policy, not a DWG format maximum; do not claim graph closure or producer/native qualification.",
         "status": "complete",
         "evidence": [
@@ -9893,7 +9893,7 @@
         "deliverable": "Qualify the maximum AC1021 3D POLYLINE owned-VERTEX count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.17 defines the 3D POLYLINE two-RC prefix, R2004+ owned-object BL and repeated VERTEX hard-owner handles; the in-tree AC1021 writer and DRW_Polyline::parseDwg support this exact profile.",
+        "dependsOn": "ODA v5.4.1 §20.4.17 defines the 3D POLYLINE two-RC prefix, R2004+ owned-object BL and repeated VERTEX hard-owner handles; the in-tree AC1021 writer and DRW_Polyline::parseDwg support this exact profile.",
         "acceptance": "Generate and fully parse an AC1021 3D POLYLINE with exactly 1,000,000 encoded VERTEX references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the local count guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The ceiling is local reader policy, not a DWG format maximum. Repeated targets do not qualify graph closure or independent/native behavior.",
         "status": "complete",
         "evidence": [
@@ -9911,8 +9911,8 @@
         "deliverable": "Qualify the maximum AC1021 POLYLINE MESH owned-VERTEX count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.34 defines POLYLINE MESH (oType 0x1E), six BS prefix fields, the R2004+ owned-object BL and repeated VERTEX references; the committed DRW_Polyline::parseDwg accepts this exact entity type and applies the shared count guard.",
-        "acceptance": "Generate and parse an AC1021 POLYLINE MESH body with a 1000\u00d71000 grid and 1,000,000 encoded VERTEX references. Change only one bit in the same-width BL count to 1,000,001; prove refusal at the local guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The low-level writer emits hard-owner references while ODA specifies soft pointers, so this slice qualifies count handling, not handle-role conformance or graph closure.",
+        "dependsOn": "ODA v5.4.1 §20.4.34 defines POLYLINE MESH (oType 0x1E), six BS prefix fields, the R2004+ owned-object BL and repeated VERTEX references; the committed DRW_Polyline::parseDwg accepts this exact entity type and applies the shared count guard.",
+        "acceptance": "Generate and parse an AC1021 POLYLINE MESH body with a 1000×1000 grid and 1,000,000 encoded VERTEX references. Change only one bit in the same-width BL count to 1,000,001; prove refusal at the local guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The low-level writer emits hard-owner references while ODA specifies soft pointers, so this slice qualifies count handling, not handle-role conformance or graph closure.",
         "status": "complete",
         "evidence": [
           "docs/research/parser-security-ac1021-polyline-mesh-owned-object-count-2026-12-04.md",
@@ -9929,7 +9929,7 @@
         "deliverable": "Qualify the AC1021 POLYLINE PFACE owned-VERTEX count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.33 defines POLYLINE PFACE (oType 0x1D), Numverts and Numfaces BS fields, the R2004+ owned-object BL and repeated VERTEX references; the committed DRW_Polyline::parseDwg dispatches this exact type and applies the shared count guard.",
+        "dependsOn": "ODA v5.4.1 §20.4.33 defines POLYLINE PFACE (oType 0x1D), Numverts and Numfaces BS fields, the R2004+ owned-object BL and repeated VERTEX references; the committed DRW_Polyline::parseDwg dispatches this exact type and applies the shared count guard.",
         "acceptance": "Generate and parse an AC1021 PFACE with the maximum two BS child counts (65,535 coordinate plus 65,535 face references; 131,070 total). Change only the same-width BL count field to 1,000,001; prove refusal at the local guard before handle traversal, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The low-level writer emits hard-owner VERTEX references while ODA specifies soft pointers; this slice qualifies count handling, not handle-role conformance or graph closure.",
         "status": "complete",
         "evidence": [
@@ -9947,7 +9947,7 @@
         "deliverable": "Qualify the AC1021 LWPOLYLINE vertex-count reader guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.85 defines the LWPOLYLINE numpoints BL and repeated 2D coordinates; committed DRW_LWPolyline::parseDwg reads this field with kMaxLWPolylineVertices.",
+        "dependsOn": "ODA v5.4.1 §20.4.85 defines the LWPOLYLINE numpoints BL and repeated 2D coordinates; committed DRW_LWPolyline::parseDwg reads this field with kMaxLWPolylineVertices.",
         "acceptance": "Generate and fully parse one million AC1021 LWPOLYLINE vertices; change only one bit in the same-width BL count to 1,000,001, then prove full-parser refusal at the local guard, input invalidation, reset and corrected same-object retry under ASan. The one-million ceiling is reader policy, not a format maximum.",
         "status": "complete",
         "evidence": [
@@ -10019,7 +10019,7 @@
         "deliverable": "Qualify the AC1021 INSERT owned-attribute count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.9 defines the R2004+ INSERT Owned Object Count BL and repeated ATTRIB hard-owner handles; the in-tree AC1021 writer and DRW_Insert::parseDwg support this exact profile.",
+        "dependsOn": "ODA v5.4.1 §20.4.9 defines the R2004+ INSERT Owned Object Count BL and repeated ATTRIB hard-owner handles; the in-tree AC1021 writer and DRW_Insert::parseDwg support this exact profile.",
         "acceptance": "Generate and fully parse an AC1021 INSERT with exactly 1,000,000 encoded ATTRIB references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the local count guard, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The ceiling is local reader policy, not a DWG format maximum. Repeated targets do not qualify graph closure or independent/native behavior.",
         "status": "complete",
         "evidence": [
@@ -10037,7 +10037,7 @@
         "deliverable": "Qualify the AC1021 MINSERT owned-attribute count guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.10 defines the R2004+ MINSERT Owned Object Count BL, array-grid fields and repeated ATTRIB soft-pointer handles; the in-tree AC1021 writer and DRW_Insert::parseDwg support this exact profile.",
+        "dependsOn": "ODA v5.4.1 §20.4.10 defines the R2004+ MINSERT Owned Object Count BL, array-grid fields and repeated ATTRIB soft-pointer handles; the in-tree AC1021 writer and DRW_Insert::parseDwg support this exact profile.",
         "acceptance": "Generate and fully parse an AC1021 MINSERT with a two-column grid and exactly 1,000,000 encoded ATTRIB references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the shared local guard before MINSERT grid reads or handle traversal, input invalidation, reset of prior entity/grid state and corrected same-object retry under AddressSanitizer. The ceiling is local reader policy, not a DWG format maximum; repeated targets do not qualify graph closure or independent/native behavior.",
         "status": "complete",
         "evidence": [
@@ -10109,7 +10109,7 @@
         "deliverable": "Qualify the AC1024 VIEWPORT final handle-stream byte truncation boundary",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; DRW_Viewport::parseDwg reads its bounded handle stream through the final R2007+ reference fields; ODA v5.4.1 \u00a720.4.38 is the applicable object profile.",
+        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; DRW_Viewport::parseDwg reads its bounded handle stream through the final R2007+ reference fields; ODA v5.4.1 §20.4.38 is the applicable object profile.",
         "acceptance": "Parse a valid generated AC1024 VIEWPORT, remove exactly the final byte of its encoded handle stream while keeping the declared handle-bit bound unchanged, and prove full-parser refusal, input invalidation, reset of previously parsed state, and corrected same-object retry under AddressSanitizer. Do not generalize to whole-file truncation or other versions.",
         "status": "complete",
         "evidence": [
@@ -10145,7 +10145,7 @@
         "deliverable": "Qualify the AC1024 VIEWPORT detached string-stream tail truncation boundary",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; its style-sheet text uses the detached string stream bounded by the body/footer layout; ODA v5.4.1 \u00a720.4.38 is the applicable object profile.",
+        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; its style-sheet text uses the detached string stream bounded by the body/footer layout; ODA v5.4.1 §20.4.38 is the applicable object profile.",
         "acceptance": "Parse a valid generated AC1024 VIEWPORT with a non-empty style-sheet string stream, remove exactly its final string byte while retaining the existing footer and declared handle-bit bound, and prove full-parser refusal, input invalidation, reset of previously parsed state, and corrected same-object retry under AddressSanitizer. Do not generalize to whole-file truncation or other versions.",
         "status": "complete",
         "evidence": [
@@ -10211,7 +10211,7 @@
         "deliverable": "Qualify the AC1021 LWPOLYLINE optional bulge-count reader guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.85 defines conditional numbulges BL followed by repeated BD values; committed DRW_LWPolyline::parseDwg checks this field with kMaxLWPolylineVertices.",
+        "dependsOn": "ODA v5.4.1 §20.4.85 defines conditional numbulges BL followed by repeated BD values; committed DRW_LWPolyline::parseDwg checks this field with kMaxLWPolylineVertices.",
         "acceptance": "Generate and fully parse one million AC1021 LWPOLYLINE vertices and bulges. Change only one bit in the same-width numbulges BL to 1,000,001, then prove refusal at the local count guard after bounded pointer-vector reservation but before vertex materialization and coordinate/bulge traversal; prove reset and corrected same-object retry under ASan. The limit is local reader policy.",
         "status": "complete",
         "evidence": [
@@ -10247,7 +10247,7 @@
         "deliverable": "Qualify the AC1021 LWPOLYLINE optional width-count reader guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "ODA v5.4.1 \u00a720.4.85 defines conditional numwidths BL followed by repeated 2BD width pairs; committed DRW_LWPolyline::parseDwg checks this field with kMaxLWPolylineVertices.",
+        "dependsOn": "ODA v5.4.1 §20.4.85 defines conditional numwidths BL followed by repeated 2BD width pairs; committed DRW_LWPolyline::parseDwg checks this field with kMaxLWPolylineVertices.",
         "acceptance": "Generate and fully parse one million AC1021 LWPOLYLINE vertices and width pairs. Change only one bit in the same-width numwidths BL to 1,000,001, then prove refusal at the local count guard after bounded pointer-vector reservation but before vertex materialization and coordinate/width traversal; prove reset and corrected same-object retry under ASan. The limit is local reader policy.",
         "status": "complete",
         "evidence": [
@@ -10301,7 +10301,7 @@
         "deliverable": "Qualify the AC1024 LWPOLYLINE R2010+ vertexIdCount guard",
         "stage": "test",
         "readiness": "ready",
-        "dependsOn": "The AC1024 dwgWriter24 entity-frame generator, local R2010+ vertexIdCount parser guard, ODA v5.4.1 \u00a720.4.85 and the focused ASan test are available.",
+        "dependsOn": "The AC1024 dwgWriter24 entity-frame generator, local R2010+ vertexIdCount parser guard, ODA v5.4.1 §20.4.85 and the focused ASan test are available.",
         "acceptance": "Generate and fully parse one million AC1024 LWPOLYLINE vertices and identifiers; mutate only one same-width vertexIdCount BL bit to 1,000,001 and prove refusal after bounded pointer-vector reservation but before vertex/coordinate/identifier traversal, state reset and corrected same-parser retry under AddressSanitizer. The one-million limit is local reader policy, not a DWG format maximum.",
         "status": "complete",
         "evidence": [
@@ -10313,7 +10313,7 @@
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "The generated AC1024 R2010+ positive control parses one million vertex IDs; a one-bit same-width over-limit mutation is refused at the local count guard before vertex materialization, parser state clears, and corrected same-object retry passes under AddressSanitizer. ODA \u00a720.4.85 defines the field. Independent producers, native CAD, graph closure and other count fields remain open."
+        "readinessReason": "The generated AC1024 R2010+ positive control parses one million vertex IDs; a one-bit same-width over-limit mutation is refused at the local count guard before vertex materialization, parser state clears, and corrected same-object retry passes under AddressSanitizer. ODA §20.4.85 defines the field. Independent producers, native CAD, graph closure and other count fields remain open."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-lwpolyline-vertex-id-count",
@@ -10400,12 +10400,51 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex and face-stream count guards, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior, and corrected retry wherever the contract supports it. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex and face-stream count guards, INSERT/MINSERT controls, and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-mesh-edge-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-edge-count"
+        ],
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH face-stream count control."
+      },
+      {
+        "id": "SEC.4.ac1024-mesh-edge-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 MESH edge-count reader ceiling in the generated local profile",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The in-tree AC1024 dwgWriter24 MESH encoder, the local DRW_Mesh::parseDwg edge-count guard, DwgObjectFrame frame extraction, and the focused ASan control are available.",
+        "acceptance": "Generate and fully parse an AC1024 MESH control with two vertices and 100,000 edges. Mutate only one same-width edge-count BL bit to 100,001 and prove direct entity-parser refusal before edge-vector reservation/traversal, prior-state reset, and corrected same-instance retry under AddressSanitizer. Limit the claim to this generated writer/parser profile; ODA v5.4.1 does not specify the modern AcDbSubDMesh DWG body, and no independent producer/native claim is made.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-mesh-edge-count-2026-12-04.json",
+          "docs/research/parser-security-ac1024-mesh-edge-count-2026-12-04.md",
+          "tests/dwg_ac1024_mesh_edge_count_security_tests.cpp",
+          "tests/dwg_ac1024_mesh_count_security_test_support.h",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners. Keep generated local-profile controls separate from physical wire and native qualification.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 writer-generated 100,000-edge positive control is independently scanned and parses. A one-bit same-width over-limit mutation refuses before edge reservation/traversal, parser state clears, and corrected same-object retry passes under AddressSanitizer. This is local writer/parser consistency only because ODA does not document the AcDbSubDMesh body."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-edge-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 MESH edge count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream and edge-count guards, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior, and corrected retry wherever the contract supports it. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream and edge-count guards, INSERT/MINSERT controls, and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH face-stream count control."
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH edge-count control."
       }
     ]
   },
@@ -13572,18 +13611,38 @@
         "docs/research/parser-security-ac1024-mesh-face-stream-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-mesh-face-stream-count-2026-12-04.json"
       ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1024 MESH edge-count guard control is complete for the in-tree writer/parser profile. Retire the prior versioned count/length residual, record this local bounded-refusal/reset/retry outcome, and retain other count/length owners as conditional work. The missing ODA AcDbSubDMesh body layout and physical/native witness keep interoperability claims out of scope.",
+      "addedIds": [
+        "SEC.4.ac1024-mesh-edge-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-edge-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-face-stream-count"
+      ],
+      "oldActiveTotal": 66,
+      "newActiveTotal": 67,
+      "oldCompletedTotal": 61,
+      "newCompletedTotal": 62,
+      "evidence": [
+        "docs/research/parser-security-ac1024-mesh-edge-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-mesh-edge-count-2026-12-04.json"
+      ]
     }
   ],
   "parentScopes": {
     "C0.1.remaining-after-raster-wire": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "1. **[C0.1.remaining-after-raster-wire] Inventory and ownership.** Re-pin all target revisions at integration. Requalify the merged LibreCAD `b7bd6b692` candidate with both providers and the final codec, including affected MTEXT, ATTRIB and filter tests; the bundled merged candidate passed 359 focused ELLIPSE/XDATA assertions, and the pre-elevation merge passed focused MTEXT/codec/attribute controls with one external-fixture skip. Independently pin and inventory LibreCAD_3 master and its adapter, callbacks and build configurations; record the FreeCAD importer invocation and installed converter interface before changing its patch stack. In a clean candidate checkout run `python3 -B tools/research/triage_parity_source_files.py --candidate <commit>`, then reconcile the locked family ledger with source lists, DWG dispatch, DXF sections/read-write routes, public facade, callbacks and CLI. Assign every delta to a bounded slice or a scoped exclusion with a reopening trigger; compare payloads and defaults, not just switches. The hash-bound review at source candidate `96e1c57d0` covers 16 of 86 source extras. The latest four cover symbol case folding, staged symbol identity and STYLE font carriers. Source inspection found differences in Unicode collision handling, STYLE font XDATA and STYLE row ownership. Whole-file ASCII and Binary comparisons confirm the modern bundled STYLE rows point to the LAYER table, while standalone points to the STYLE table. They also confirm the bundled reader and writer differ in ACAD and unrelated application font XDATA. Verify native rendering and plan any bundled fix separately. [Symbol and STYLE review](docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json) \u00b7 [Whole-file STYLE comparison](docs/research/p0-c0-style-bundled-whole-dxf-2026-11-30.json) The prior triage recorded 25 changed shared files without adaptation entries and 34 stale entries. [Block review](docs/research/p0-c0-dxf-block-source-review-2026-11-30.json) \u00b7 [Container review](docs/research/p0-c0-dwg-container-source-review-2026-11-30.json) These are file-level hints, not feature counts. Re-run after the next source commit; reviewed entries remain valid only while their exact blobs, modes and evidence match. The validator tests fail closed on forged provenance, altered locks and nonregular or unsupported source entries; Git-free source archives build and install, while provenance checks require the recorded ancestor history. [Transport review](docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json) Check pre-R13 and AcDs separately; unknown/encrypted/duplicate sections, SHX/MLINE/HELIX, OLE/OLE2, annotations, point clouds/geodata, proxy opcodes and unknown classes, code pages, thumbnails, VBA section versus object, diagnostics and resource availability all need dispositions. Record whether each consumer displays, edits, preserves, refuses or partially converts each route, separately for input and output. The checked 19-mode/blob input lock is `2043e525\u2026`; `512d8bd8\u2026` route artifacts are historical. Refresh stale provenance and regenerate route artifacts without a blanket allowlist. **Done when:** every delta has an owner, disposition, and an evidence link or an open slice. [Triage](docs/research/p0-parity-inventory-baseline-triage-2026-11-29.json) \u00b7 [Ledger](LIBRECAD_DXFRW_UPGRADE_PLAN.md#feature-family-inventory)",
+      "originalScope": "1. **[C0.1.remaining-after-raster-wire] Inventory and ownership.** Re-pin all target revisions at integration. Requalify the merged LibreCAD `b7bd6b692` candidate with both providers and the final codec, including affected MTEXT, ATTRIB and filter tests; the bundled merged candidate passed 359 focused ELLIPSE/XDATA assertions, and the pre-elevation merge passed focused MTEXT/codec/attribute controls with one external-fixture skip. Independently pin and inventory LibreCAD_3 master and its adapter, callbacks and build configurations; record the FreeCAD importer invocation and installed converter interface before changing its patch stack. In a clean candidate checkout run `python3 -B tools/research/triage_parity_source_files.py --candidate <commit>`, then reconcile the locked family ledger with source lists, DWG dispatch, DXF sections/read-write routes, public facade, callbacks and CLI. Assign every delta to a bounded slice or a scoped exclusion with a reopening trigger; compare payloads and defaults, not just switches. The hash-bound review at source candidate `96e1c57d0` covers 16 of 86 source extras. The latest four cover symbol case folding, staged symbol identity and STYLE font carriers. Source inspection found differences in Unicode collision handling, STYLE font XDATA and STYLE row ownership. Whole-file ASCII and Binary comparisons confirm the modern bundled STYLE rows point to the LAYER table, while standalone points to the STYLE table. They also confirm the bundled reader and writer differ in ACAD and unrelated application font XDATA. Verify native rendering and plan any bundled fix separately. [Symbol and STYLE review](docs/research/p0-c0-dxf-symbol-style-source-review-2026-11-30.json) · [Whole-file STYLE comparison](docs/research/p0-c0-style-bundled-whole-dxf-2026-11-30.json) The prior triage recorded 25 changed shared files without adaptation entries and 34 stale entries. [Block review](docs/research/p0-c0-dxf-block-source-review-2026-11-30.json) · [Container review](docs/research/p0-c0-dwg-container-source-review-2026-11-30.json) These are file-level hints, not feature counts. Re-run after the next source commit; reviewed entries remain valid only while their exact blobs, modes and evidence match. The validator tests fail closed on forged provenance, altered locks and nonregular or unsupported source entries; Git-free source archives build and install, while provenance checks require the recorded ancestor history. [Transport review](docs/research/p0-c0-dxf-transport-source-review-2026-11-30.json) Check pre-R13 and AcDs separately; unknown/encrypted/duplicate sections, SHX/MLINE/HELIX, OLE/OLE2, annotations, point clouds/geodata, proxy opcodes and unknown classes, code pages, thumbnails, VBA section versus object, diagnostics and resource availability all need dispositions. Record whether each consumer displays, edits, preserves, refuses or partially converts each route, separately for input and output. The checked 19-mode/blob input lock is `2043e525…`; `512d8bd8…` route artifacts are historical. Refresh stale provenance and regenerate route artifacts without a blanket allowlist. **Done when:** every delta has an owner, disposition, and an evidence link or an open slice. [Triage](docs/research/p0-parity-inventory-baseline-triage-2026-11-29.json) · [Ledger](LIBRECAD_DXFRW_UPGRADE_PLAN.md#feature-family-inventory)",
       "namedControls": [],
       "namedOwners": []
     },
     "C0.2.remaining-after-dwg-value-callback": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "2. **[C0.2.remaining-after-dwg-value-callback] C++14 compatibility.** The active repository instructions require C++14; `CMakeLists.txt` currently requires and exports C++17. Inventory production and installed-header language features, dependencies, build-system declarations and consumer compiler requirements. Installed headers expose C++17 types including `std::filesystem::path`, `std::optional` and `std::string_view`; replacing those can change signatures and ABI. Determine shipped ABI and compatibility under R5 first; design a compatible C++14 facade where possible or plan an explicitly authorized ABI-major transition with migration evidence. Replace or isolate C++17-only production use with shared C++14-compatible facilities, keeping tests or tools on a newer standard only when they do not impose it on the installed library. Compile the installed headers, library and minimal old/new adapters in C++14, then build the affected LibreCAD and LibreCAD_3 configurations and CMake/Autotools/qmake paths as applicable. Do not claim compatibility based on a header-only test. If a dependency makes C++14 infeasible, document the concrete blocker and seek an authorized requirements change before raising the minimum. Keep ABI and release checks in R5/P8-G. The shared private hexadecimal parser and uppercase formatter have strict C++14 and C++17 differential controls, and TABLECONTENT now reuses the parser for its bounded hexadecimal paths. The ASCII DXF writer uses C++14 arithmetic for padded signed decimal output, with locale and signed 64-bit boundary controls. Other `from_chars`/`to_chars` calls, public C++17 types and the complete library remain unresolved. The changed `dxfnumber.h` blob has been reviewed and re-bound in the standalone-source ledger. [Hex parser control](docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json) \u00b7 [Hex formatting control](docs/research/p0-cxx14-private-dxf-hex-format-2026-11-30.json) \u00b7 [TABLECONTENT control](docs/research/p0-cxx14-tablecontent-hex-2026-11-30.json) \u00b7 [Decimal writer control](docs/research/p0-cxx14-private-dxf-decimal-output-2026-11-30.json)",
+      "originalScope": "2. **[C0.2.remaining-after-dwg-value-callback] C++14 compatibility.** The active repository instructions require C++14; `CMakeLists.txt` currently requires and exports C++17. Inventory production and installed-header language features, dependencies, build-system declarations and consumer compiler requirements. Installed headers expose C++17 types including `std::filesystem::path`, `std::optional` and `std::string_view`; replacing those can change signatures and ABI. Determine shipped ABI and compatibility under R5 first; design a compatible C++14 facade where possible or plan an explicitly authorized ABI-major transition with migration evidence. Replace or isolate C++17-only production use with shared C++14-compatible facilities, keeping tests or tools on a newer standard only when they do not impose it on the installed library. Compile the installed headers, library and minimal old/new adapters in C++14, then build the affected LibreCAD and LibreCAD_3 configurations and CMake/Autotools/qmake paths as applicable. Do not claim compatibility based on a header-only test. If a dependency makes C++14 infeasible, document the concrete blocker and seek an authorized requirements change before raising the minimum. Keep ABI and release checks in R5/P8-G. The shared private hexadecimal parser and uppercase formatter have strict C++14 and C++17 differential controls, and TABLECONTENT now reuses the parser for its bounded hexadecimal paths. The ASCII DXF writer uses C++14 arithmetic for padded signed decimal output, with locale and signed 64-bit boundary controls. Other `from_chars`/`to_chars` calls, public C++17 types and the complete library remain unresolved. The changed `dxfnumber.h` blob has been reviewed and re-bound in the standalone-source ledger. [Hex parser control](docs/research/p0-cxx14-private-dxf-hex-2026-11-30.json) · [Hex formatting control](docs/research/p0-cxx14-private-dxf-hex-format-2026-11-30.json) · [TABLECONTENT control](docs/research/p0-cxx14-tablecontent-hex-2026-11-30.json) · [Decimal writer control](docs/research/p0-cxx14-private-dxf-decimal-output-2026-11-30.json)",
       "namedControls": [],
       "namedOwners": []
     },
@@ -13595,43 +13654,43 @@
     },
     "C0.4": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "4. **[C0.4] Consumer geometry and edits.** Complete nonplanar major-axis and negative-normal ELLIPSE support, arbitrary transforms, native rendering, Binary consumer output and R12 disposition separately; the bounded +Z elevated profile has private owned plane state and refusal/retry controls. Extend the non-axial observed-loss refusal to independently verified source ownership, system-codec runtime, Binary DXF and native producer profiles. Direct skipped entities currently mark the document because physical owner uniqueness is unproven; XREF copies carry separate conservative loss markers. Qualify child-read exceptions and deterministic allocator address reuse, other exporters and thread safety separately. Guard the pre-existing `clearBlocks()`-from-layer-listener lifetime issue before claiming general callback safety; never infer unread partial data. [Observed-loss control](docs/research/p0-c0-librecad-nonaxial-loss-refusal-2026-11-30.json) Continue the entity/operation matrix for LEADER, INSERT, CIRCLE, TEXT/ATTRIB and XDATA, including nonaxial transforms and observer exceptions after staged INSERT commit; retain conservative refusal where behavior is not proven. [Elevation control](docs/research/p0-c0-librecad-ellipse-owned-elevation-2026-11-30.json) \u00b7 [Observed-loss design](docs/research/p8d-librecad-nonaxial-ellipse-observed-loss-lifetime-2026-11-30.json) \u00b7 [Autodesk ELLIPSE](https://help.autodesk.com/cloudhelp/2018/ENU/AutoCAD-DXF/files/GUID-107CB04F-AD4D-4D2F-8EC9-AC90888063AB.htm) \u00b7 [Edit qualification](DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md#p8-d-consumers-and-workflows)",
+      "originalScope": "4. **[C0.4] Consumer geometry and edits.** Complete nonplanar major-axis and negative-normal ELLIPSE support, arbitrary transforms, native rendering, Binary consumer output and R12 disposition separately; the bounded +Z elevated profile has private owned plane state and refusal/retry controls. Extend the non-axial observed-loss refusal to independently verified source ownership, system-codec runtime, Binary DXF and native producer profiles. Direct skipped entities currently mark the document because physical owner uniqueness is unproven; XREF copies carry separate conservative loss markers. Qualify child-read exceptions and deterministic allocator address reuse, other exporters and thread safety separately. Guard the pre-existing `clearBlocks()`-from-layer-listener lifetime issue before claiming general callback safety; never infer unread partial data. [Observed-loss control](docs/research/p0-c0-librecad-nonaxial-loss-refusal-2026-11-30.json) Continue the entity/operation matrix for LEADER, INSERT, CIRCLE, TEXT/ATTRIB and XDATA, including nonaxial transforms and observer exceptions after staged INSERT commit; retain conservative refusal where behavior is not proven. [Elevation control](docs/research/p0-c0-librecad-ellipse-owned-elevation-2026-11-30.json) · [Observed-loss design](docs/research/p8d-librecad-nonaxial-ellipse-observed-loss-lifetime-2026-11-30.json) · [Autodesk ELLIPSE](https://help.autodesk.com/cloudhelp/2018/ENU/AutoCAD-DXF/files/GUID-107CB04F-AD4D-4D2F-8EC9-AC90888063AB.htm) · [Edit qualification](DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md#p8-d-consumers-and-workflows)",
       "namedControls": [],
       "namedOwners": []
     },
     "C0.5": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "5. **[C0.5] Consumer metadata.** Integrate the tested LibreCAD exact code-page candidate, then verify the ordinary and legacy choices, user-visible loss reporting, Binary DXF and other encodings in the clean downstream application. The compatibility alias can decode differently without triggering a loss observation, so the advisory does not certify exact decoding. For OLE, resolve top-level 330/410 identity, physical owner/layout and block-local ownership before allowing currently refused named-block, paper, unknown or XREF cases; revisit the conservative refusal caused by an unrelated duplicate source-block handle only with unambiguous ownership evidence; preserve clone/edit/delete and remap semantics, common entity appearance, quotas, Binary input and output, native behavior and older-codec fallback. XREF loss detection covers positively observed OLE only; unread portions of a failed partial import remain unknown. The authenticated source ticket is AC1018-only; AC1024 callback values alone cannot authenticate 330/67/410, and reactor 330 is not the common owner. Keep existing destination-preserving refusal until source binding and independent staged graph/readback proof. [OLE source binding](docs/research/p0-c0-ole-physical-source-binding-design-2026-11-29.json) \u00b7 [XREF refusal](docs/research/p0-c0-librecad-xref-ole-loss-refusal-2026-11-29.json) \u00b7 [Text loss](docs/research/p0-c0-librecad-dxf-text-loss-advisory-2026-11-29.json)",
+      "originalScope": "5. **[C0.5] Consumer metadata.** Integrate the tested LibreCAD exact code-page candidate, then verify the ordinary and legacy choices, user-visible loss reporting, Binary DXF and other encodings in the clean downstream application. The compatibility alias can decode differently without triggering a loss observation, so the advisory does not certify exact decoding. For OLE, resolve top-level 330/410 identity, physical owner/layout and block-local ownership before allowing currently refused named-block, paper, unknown or XREF cases; revisit the conservative refusal caused by an unrelated duplicate source-block handle only with unambiguous ownership evidence; preserve clone/edit/delete and remap semantics, common entity appearance, quotas, Binary input and output, native behavior and older-codec fallback. XREF loss detection covers positively observed OLE only; unread portions of a failed partial import remain unknown. The authenticated source ticket is AC1018-only; AC1024 callback values alone cannot authenticate 330/67/410, and reactor 330 is not the common owner. Keep existing destination-preserving refusal until source binding and independent staged graph/readback proof. [OLE source binding](docs/research/p0-c0-ole-physical-source-binding-design-2026-11-29.json) · [XREF refusal](docs/research/p0-c0-librecad-xref-ole-loss-refusal-2026-11-29.json) · [Text loss](docs/research/p0-c0-librecad-dxf-text-loss-advisory-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "C0.6.remaining-after-mline-style-wire": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "6. **[C0.6.remaining-after-mline-style-wire] Remaining family boundaries.** Qualify MLINE duplicate styles, allocation failure, 3D and native edits; HELIX exactly-once old/new adapter and DWG/block delivery, type-preserving save and approximation diagnostics (the candidate sends HELIX to `addSpline` for rebuilt spline-only adapters, while the pinned masters default to no-op); SHAPE/SHX resource encodings, nonempty row names, cell target closure, TABLESTYLE and DIMSTYLE-record roles, ARCALIGNEDTEXT names, unknown/forward targets, glyph rendering and the conflicting AC1018 cell-style flags using independent producer evidence. Recheck R12 DIMENSION-to-INSERT, TRACE edits and pre-R13 DWG independently. Qualify active VPORT view/grid rendering and unmodeled fields, as well as TEXT generation beyond planar flags 0/2/4/6, independent DWG readback, arbitrary OCS and native rendering. Keep SHX missing-resource and unproven target refusals. [Family triage](docs/research/p0-mline-helix-shape-parity-triage-2026-11-29.json) \u00b7 [Cell-style conflict](docs/research/p5-ac1018-cell-style-flag-peer-screen-2026-11-29.json) \u00b7 [R12 TRACE](docs/research/p0-c0-librecad-r12-block-trace-2026-11-29.json)",
+      "originalScope": "6. **[C0.6.remaining-after-mline-style-wire] Remaining family boundaries.** Qualify MLINE duplicate styles, allocation failure, 3D and native edits; HELIX exactly-once old/new adapter and DWG/block delivery, type-preserving save and approximation diagnostics (the candidate sends HELIX to `addSpline` for rebuilt spline-only adapters, while the pinned masters default to no-op); SHAPE/SHX resource encodings, nonempty row names, cell target closure, TABLESTYLE and DIMSTYLE-record roles, ARCALIGNEDTEXT names, unknown/forward targets, glyph rendering and the conflicting AC1018 cell-style flags using independent producer evidence. Recheck R12 DIMENSION-to-INSERT, TRACE edits and pre-R13 DWG independently. Qualify active VPORT view/grid rendering and unmodeled fields, as well as TEXT generation beyond planar flags 0/2/4/6, independent DWG readback, arbitrary OCS and native rendering. Keep SHX missing-resource and unproven target refusals. [Family triage](docs/research/p0-mline-helix-shape-parity-triage-2026-11-29.json) · [Cell-style conflict](docs/research/p5-ac1018-cell-style-flag-peer-screen-2026-11-29.json) · [R12 TRACE](docs/research/p0-c0-librecad-r12-block-trace-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "C0.7.remaining-after-ac1018-group": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "7. **[C0.7.remaining-after-ac1018-group] Reference-width and role closures.** Qualify GROUP relative member roles, native producers and other strict-output profiles; IDBUFFER output and native reference semantics; LAYER_INDEX native producer semantics and complete graph and output; TABLESTYLE/CELLSTYLEMAP, OBJECTCONTEXTDATA and IBL/SKYLIGHT whole-file wide references and native semantics. Keep raw/failed/refused dispositions and partial-output diagnostics explicit; generated vectors alone do not promote support. Start from each existing focused control and add physical source, graph/output, failure/retry and independent producer proof only for the relevant profile. [GROUP](docs/research/p4-group-member-role-raw-disposition-2026-11-29.json) \u00b7 [IDBUFFER](docs/research/p6-idbuffer-reference-disposition-2026-11-29.json) \u00b7 [LAYER_INDEX](docs/research/p6-layer-index-reference-width-2026-11-29.json) \u00b7 [TABLESTYLE](docs/research/p5-tablestyle-handle-width-2026-11-29.json) \u00b7 [Context](docs/research/p5-object-context-handle-width-2026-11-29.json) \u00b7 [BACKGROUND](docs/research/p4-background-handle-width-2026-11-29.json)",
+      "originalScope": "7. **[C0.7.remaining-after-ac1018-group] Reference-width and role closures.** Qualify GROUP relative member roles, native producers and other strict-output profiles; IDBUFFER output and native reference semantics; LAYER_INDEX native producer semantics and complete graph and output; TABLESTYLE/CELLSTYLEMAP, OBJECTCONTEXTDATA and IBL/SKYLIGHT whole-file wide references and native semantics. Keep raw/failed/refused dispositions and partial-output diagnostics explicit; generated vectors alone do not promote support. Start from each existing focused control and add physical source, graph/output, failure/retry and independent producer proof only for the relevant profile. [GROUP](docs/research/p4-group-member-role-raw-disposition-2026-11-29.json) · [IDBUFFER](docs/research/p6-idbuffer-reference-disposition-2026-11-29.json) · [LAYER_INDEX](docs/research/p6-layer-index-reference-width-2026-11-29.json) · [TABLESTYLE](docs/research/p5-tablestyle-handle-width-2026-11-29.json) · [Context](docs/research/p5-object-context-handle-width-2026-11-29.json) · [BACKGROUND](docs/research/p4-background-handle-width-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "C1.1.remaining": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "- **[C1.1.remaining] LTYPE_CONTROL.** Resolve the ODA \u00a720.4.57 special-entry order conflict with ODA 27.10 and the byte-walked Autodesk-hosted source; swapping the two slots changes observed LINE linetype semantics. Do not infer a universal ordering or enable semantic output until an authoritative or independently witnessed producer profile resolves it. ODA \u00a720.4.57 excludes the two final hard-owned special entries from the ordinary soft-owned count. Bind count, physical order, role and target identity, including arbitrary caller-supplied nonzero handles; keep strict refusal for the earlier LTYPE_CONTROL 30-bit-gap form and unclassified tails, and qualify larger controls and other versions separately. Reuse the physical-evidence bridge and CRC-resealed mutation/retry controls; rerun its hosted implicit/explicit profile lane with the final codec. [Conflict and counterfactual](docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json) \u00b7 [Source witness](docs/research/p6-ac1024-autodesk-ltype-control-slot-conflict-2026-11-29.json) \u00b7 [Consumer CI](docs/research/p8d-physical-source-consumer-ci-2026-11-29.json)",
+      "originalScope": "- **[C1.1.remaining] LTYPE_CONTROL.** Resolve the ODA §20.4.57 special-entry order conflict with ODA 27.10 and the byte-walked Autodesk-hosted source; swapping the two slots changes observed LINE linetype semantics. Do not infer a universal ordering or enable semantic output until an authoritative or independently witnessed producer profile resolves it. ODA §20.4.57 excludes the two final hard-owned special entries from the ordinary soft-owned count. Bind count, physical order, role and target identity, including arbitrary caller-supplied nonzero handles; keep strict refusal for the earlier LTYPE_CONTROL 30-bit-gap form and unclassified tails, and qualify larger controls and other versions separately. Reuse the physical-evidence bridge and CRC-resealed mutation/retry controls; rerun its hosted implicit/explicit profile lane with the final codec. [Conflict and counterfactual](docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json) · [Source witness](docs/research/p6-ac1024-autodesk-ltype-control-slot-conflict-2026-11-29.json) · [Consumer CI](docs/research/p8d-physical-source-consumer-ci-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "C1.2.remaining-after-ucs-control": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "- **[C1.2.remaining-after-ucs-control] Census and framing.** On a qualified no-tail source bind BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, empty GROUP, VIEW/UCS controls and all delivered frames to physical counts, roles, CRC and callback completeness. Disposition every frame; reject duplicates, unclassified tails, incomplete reports, unknown branches and quota failures. Test source mutation, refusal and same-instance retry. Keep the old NUL-plus-six-bit BLOCK tail and prior LINE/GROUP gaps refused until independently classified. [BLOCK source comparison](docs/research/p8d-ac1024-block-record-name-wire-2026-11-29.json) \u00b7 [VIEW/UCS census](docs/research/p8d-ac1024-view-ucs-delivered-control-census-2026-11-29.json) \u00b7 [LINE source](docs/research/p8d-ac1024-line-prehandle-source-2026-11-29.json)",
+      "originalScope": "- **[C1.2.remaining-after-ucs-control] Census and framing.** On a qualified no-tail source bind BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, empty GROUP, VIEW/UCS controls and all delivered frames to physical counts, roles, CRC and callback completeness. Disposition every frame; reject duplicates, unclassified tails, incomplete reports, unknown branches and quota failures. Test source mutation, refusal and same-instance retry. Keep the old NUL-plus-six-bit BLOCK tail and prior LINE/GROUP gaps refused until independently classified. [BLOCK source comparison](docs/research/p8d-ac1024-block-record-name-wire-2026-11-29.json) · [VIEW/UCS census](docs/research/p8d-ac1024-view-ucs-delivered-control-census-2026-11-29.json) · [LINE source](docs/research/p8d-ac1024-line-prehandle-source-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "C3.1.remaining-after-mechanical-header": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "**[C3.1.remaining-after-mechanical-header]** Reuse or extract a private indexed staged view, avoiding repeated full-file scans. Compose `inspectDxfPlainLineOutput` with existing material and dictionary inspectors; detect optional codec capability with a false-on-older-codec fallback. For the selected AC1024 planar LINE bind physical source presence separately from normalized default semantics. Verify all HEADER/LAYER/entity/OBJECTS references, membership, owners/reactors and expected inventory; accept legal group reorder and distinguish subclass/context for repeated 330. Expand only independently supported extrusion, visibility, linetype, color, lineweight, material, plot and sidecar profiles; check applicable groups 8/6/48/62/370/347/390 and 420/440 by version and style. Borrow source facets only during callbacks; retain owned bounded copies and honor `end(false)`. Cover missing/wrong-kind targets, late mutation, unaccounted records, Unicode name/collation and rollback. **Done when:** independent ASCII/Binary staged parsers catch each targeted mutation and stable source succeeds without implying whole-file qualification. [Rooted proof](docs/research/p4-rooted-ac1018-generated-output-test-correction-2026-11-29.json) \u00b7 [LAYER control](docs/research/p4-rooted-layer-eed-output-test-correction-2026-11-29.json)",
+      "originalScope": "**[C3.1.remaining-after-mechanical-header]** Reuse or extract a private indexed staged view, avoiding repeated full-file scans. Compose `inspectDxfPlainLineOutput` with existing material and dictionary inspectors; detect optional codec capability with a false-on-older-codec fallback. For the selected AC1024 planar LINE bind physical source presence separately from normalized default semantics. Verify all HEADER/LAYER/entity/OBJECTS references, membership, owners/reactors and expected inventory; accept legal group reorder and distinguish subclass/context for repeated 330. Expand only independently supported extrusion, visibility, linetype, color, lineweight, material, plot and sidecar profiles; check applicable groups 8/6/48/62/370/347/390 and 420/440 by version and style. Borrow source facets only during callbacks; retain owned bounded copies and honor `end(false)`. Cover missing/wrong-kind targets, late mutation, unaccounted records, Unicode name/collation and rollback. **Done when:** independent ASCII/Binary staged parsers catch each targeted mutation and stable source succeeds without implying whole-file qualification. [Rooted proof](docs/research/p4-rooted-ac1018-generated-output-test-correction-2026-11-29.json) · [LAYER control](docs/research/p4-rooted-layer-eed-output-test-correction-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
@@ -13677,7 +13736,7 @@
     },
     "P4-D.1": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
-      "originalScope": "1. [P4-D.1] **Input/owner:** Begin with the linked LAYOUT packet and select either the aerial VIEW\u2192SUN/XRECORD/BACKGROUND graph or the SORTENTSTABLE/extension graph. Inventory `src/drw_objects.cpp`, layout association tests, writer and the physical source identities.",
+      "originalScope": "1. [P4-D.1] **Input/owner:** Begin with the linked LAYOUT packet and select either the aerial VIEW→SUN/XRECORD/BACKGROUND graph or the SORTENTSTABLE/extension graph. Inventory `src/drw_objects.cpp`, layout association tests, writer and the physical source identities.",
       "namedControls": [],
       "namedOwners": [
         "src/drw_objects.cpp"
@@ -13953,7 +14012,7 @@
     },
     "C4.1": {
       "plan": "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
-      "originalScope": "1. [C4.1] Select an eligible no-tail AC1024 source from the existing repository, a locally authored generator, or an externally held witness with documented provenance. Record its generator or producer, version, source hash and exact controls; apply the fixture-commit rule above. Bind BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, empty GROUP, VIEW/UCS and remaining frame inventory; classify every counted source record and tail. The old NUL-plus-six-bit BLOCK tail and other unclassified forms stay refused. Resolve the documented LTYPE_CONTROL slot/role disagreement with a matching authoritative correction or independent producer witness; do not silently reverse ODA v5.4.1. [Source/counterfactual evidence](docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json) \u00b7 [Autodesk-hosted source](docs/research/p6-ac1024-autodesk-ltype-control-slot-conflict-2026-11-29.json).",
+      "originalScope": "1. [C4.1] Select an eligible no-tail AC1024 source from the existing repository, a locally authored generator, or an externally held witness with documented provenance. Record its generator or producer, version, source hash and exact controls; apply the fixture-commit rule above. Bind BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, empty GROUP, VIEW/UCS and remaining frame inventory; classify every counted source record and tail. The old NUL-plus-six-bit BLOCK tail and other unclassified forms stay refused. Resolve the documented LTYPE_CONTROL slot/role disagreement with a matching authoritative correction or independent producer witness; do not silently reverse ODA v5.4.1. [Source/counterfactual evidence](docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json) · [Autodesk-hosted source](docs/research/p6-ac1024-autodesk-ltype-control-slot-conflict-2026-11-29.json).",
       "namedControls": [],
       "namedOwners": []
     },
@@ -14233,13 +14292,13 @@
     },
     "P8-G.4": {
       "plan": "DWG_DXF_CONSUMER_3D_QUALIFICATION_SUBPLAN.md",
-      "originalScope": "4. [P8-G.4] Record intended claim \u2192 exact evidence linkage and require no red mandatory lane. Separate implementation completion, package-gate completion, downstream merge/submission and release/claim promotion. Publish only the exact supported version/producer/operation/platform combinations with eligible evidence. [Qualification matrix](metadata/qualification-required-tests-v1.json) \u00b7 [Support status](metadata/qualified-format-status-v1.json).",
+      "originalScope": "4. [P8-G.4] Record intended claim → exact evidence linkage and require no red mandatory lane. Separate implementation completion, package-gate completion, downstream merge/submission and release/claim promotion. Publish only the exact supported version/producer/operation/platform combinations with eligible evidence. [Qualification matrix](metadata/qualification-required-tests-v1.json) · [Support status](metadata/qualified-format-status-v1.json).",
       "namedControls": [],
       "namedOwners": []
     },
     "R1.1": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "1. **R1.1 \u00b7 Inventory matching contracts.** Compare `readBoundedBitLong`/related helpers in `src/drw_entities.cpp`, `readBitLongWithinBody` in `src/drw_objects.cpp`, and `src/intern/{dwgbuffer,dwgsafety,dwgobjectframe,dwg_wire_bits}.*`. Record bit origin and window, selector rules, speculative versus live cursor, sticky invalidation, output publication and failure/retry behavior for every candidate. Distinguish BL selector `11` from legal BS selector `11`. Identify actual duplicate mechanics, their consumers and the corresponding ODA fields; select the smallest safe move. **Done:** a caller-by-caller table establishes equal behavior or explicitly rejects sharing. No production behavior changes.",
+      "originalScope": "1. **R1.1 · Inventory matching contracts.** Compare `readBoundedBitLong`/related helpers in `src/drw_entities.cpp`, `readBitLongWithinBody` in `src/drw_objects.cpp`, and `src/intern/{dwgbuffer,dwgsafety,dwgobjectframe,dwg_wire_bits}.*`. Record bit origin and window, selector rules, speculative versus live cursor, sticky invalidation, output publication and failure/retry behavior for every candidate. Distinguish BL selector `11` from legal BS selector `11`. Identify actual duplicate mechanics, their consumers and the corresponding ODA fields; select the smallest safe move. **Done:** a caller-by-caller table establishes equal behavior or explicitly rejects sharing. No production behavior changes.",
       "namedControls": [],
       "namedOwners": [
         "src/drw_entities.cpp",
@@ -14249,7 +14308,7 @@
     },
     "R1.2.remaining": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "2. **R1.2.remaining \u00b7 Share remaining position/window mechanics.** Beyond the completed proxy, surface and dictionary range checks, move only identical bit-position, overflow and end-bound checks to one existing suitable private utility, or a narrowly scoped private utility if none fits. Preserve each caller's cursor and failure policy, section-specific frame boundaries and independent data/string/handle windows. Update callers and build/package inventories; do not add a public facade. **Fast acceptance:** unaligned, exact-end and one-bit-short values for both callers; cursor position and unchanged outputs on failure; corrected same-reader retry; applicable `libdxfrw_dwg_ac1014_dictionaryvar`, reserved-flag and writer primitive controls. Compare legacy and modern frame families where touched.",
+      "originalScope": "2. **R1.2.remaining · Share remaining position/window mechanics.** Beyond the completed proxy, surface and dictionary range checks, move only identical bit-position, overflow and end-bound checks to one existing suitable private utility, or a narrowly scoped private utility if none fits. Preserve each caller's cursor and failure policy, section-specific frame boundaries and independent data/string/handle windows. Update callers and build/package inventories; do not add a public facade. **Fast acceptance:** unaligned, exact-end and one-bit-short values for both callers; cursor position and unchanged outputs on failure; corrected same-reader retry; applicable `libdxfrw_dwg_ac1014_dictionaryvar`, reserved-flag and writer primitive controls. Compare legacy and modern frame families where touched.",
       "namedControls": [
         "libdxfrw_dwg_ac1014_dictionaryvar"
       ],
@@ -14257,13 +14316,13 @@
     },
     "R1.3": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R1.3 \u00b7 Consolidate scalar mechanics only where proven identical.** Share matching BL/BS/BD/BLL decode mechanics after R1.1; retain explicit wrapper policies for `readBoundedBitLong`'s live read and conditional selector handling versus `readBitLongWithinBody`'s fork, reserved-selector refusal and commit. Keep raster relative-handle restrictions with its caller. **Done:** no selector, cursor, rejection or callback differences in behavior-preserving vectors; an independent Python/peer physical walk remains separate. A rule correction or MLINESTYLE seam is a separate change with refusal/publication/rollback/retry tests, not bundled into this move. [Signed bitshort boundary controls](docs/research/p0-ac1018-signed-bitshort-body-window-2026-11-29.json)",
+      "originalScope": "3. **R1.3 · Consolidate scalar mechanics only where proven identical.** Share matching BL/BS/BD/BLL decode mechanics after R1.1; retain explicit wrapper policies for `readBoundedBitLong`'s live read and conditional selector handling versus `readBitLongWithinBody`'s fork, reserved-selector refusal and commit. Keep raster relative-handle restrictions with its caller. **Done:** no selector, cursor, rejection or callback differences in behavior-preserving vectors; an independent Python/peer physical walk remains separate. A rule correction or MLINESTYLE seam is a separate change with refusal/publication/rollback/retry tests, not bundled into this move. [Signed bitshort boundary controls](docs/research/p0-ac1018-signed-bitshort-body-window-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "R2.1": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "1. **R2.1 \u00b7 Map raw token consumers.** Inventory raw and resolved handle walkers for dictionary, entity/object frame, proxy, TABLEGEOMETRY and raster cases, including `getHandle()` versus `getOffsetHandle()`, nulls, origin, bit limits, counter length, reserved selectors, output disposition and retry. Compare `src/intern/dwg_wire_bits.h` and existing independently authored probes. **Done:** identify at least two callers with exactly matching mechanics and retain role/version/relative-token policies at each call site.",
+      "originalScope": "1. **R2.1 · Map raw token consumers.** Inventory raw and resolved handle walkers for dictionary, entity/object frame, proxy, TABLEGEOMETRY and raster cases, including `getHandle()` versus `getOffsetHandle()`, nulls, origin, bit limits, counter length, reserved selectors, output disposition and retry. Compare `src/intern/dwg_wire_bits.h` and existing independently authored probes. **Done:** identify at least two callers with exactly matching mechanics and retain role/version/relative-token policies at each call site.",
       "namedControls": [],
       "namedOwners": [
         "src/intern/dwg_wire_bits.h"
@@ -14271,61 +14330,61 @@
     },
     "R2.2": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "2. **R2.2 \u00b7 Extract the common walk.** Reuse a small private bounded token/field-span helper for the matching callers; leave reference roles, duplicate and ordered-reactor rules, legacy origins and output decisions with the families. Add dictionary and frame controls to the separate physical-byte probe. **Fast acceptance:** correct role, typed null, relative under/overflow, wide token, duplicate and following-boundary handling; no invented source identity, callback, remap or published partial record after failure.",
+      "originalScope": "2. **R2.2 · Extract the common walk.** Reuse a small private bounded token/field-span helper for the matching callers; leave reference roles, duplicate and ordered-reactor rules, legacy origins and output decisions with the families. Add dictionary and frame controls to the separate physical-byte probe. **Fast acceptance:** correct role, typed null, relative under/overflow, wide token, duplicate and following-boundary handling; no invented source identity, callback, remap or published partial record after failure.",
       "namedControls": [],
       "namedOwners": []
     },
     "R2.3.remaining": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R2.3.remaining \u00b7 Proxy and TABLEGEOMETRY policy closure.** Preserve generic tolerant relative codes 6/8 pending producer evidence. Investigate interleaved null versus terminator/alignment with physical source spans; a stricter or raw-only proxy path is a separate slice requiring frame identity, common links, explicit incomplete disposition, no lost callbacks and no support promotion. Verify whole-file callback coverage, strict/partial destination behavior and independently witnessed handle roles; generated controls do not establish producer wire proof. [Generated token controls](docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json) \u00b7 [Relative counter and null evidence](docs/research/p6-proxy-relative-counter-null-disposition-2026-11-29.json)",
+      "originalScope": "3. **R2.3.remaining · Proxy and TABLEGEOMETRY policy closure.** Preserve generic tolerant relative codes 6/8 pending producer evidence. Investigate interleaved null versus terminator/alignment with physical source spans; a stricter or raw-only proxy path is a separate slice requiring frame identity, common links, explicit incomplete disposition, no lost callbacks and no support promotion. Verify whole-file callback coverage, strict/partial destination behavior and independently witnessed handle roles; generated controls do not establish producer wire proof. [Generated token controls](docs/research/r2-proxy-object-relative-token-controls-2026-11-30.json) · [Relative counter and null evidence](docs/research/p6-proxy-relative-counter-null-disposition-2026-11-29.json)",
       "namedControls": [],
       "namedOwners": []
     },
     "R2.4": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "4. **R2.4 \u00b7 Share physical DXF tag mechanics.** Inventory ASCII and Binary readers and staged auditors for identical physical tag typing and scoped references. Extract only shared mechanics and retain independent physical-byte or peer controls, ordering and application-scoped 1005 policy. **Done:** valid reordering, malformed boundaries and source/output checks agree in both encodings without using the same production helper as the only oracle.",
+      "originalScope": "4. **R2.4 · Share physical DXF tag mechanics.** Inventory ASCII and Binary readers and staged auditors for identical physical tag typing and scoped references. Extract only shared mechanics and retain independent physical-byte or peer controls, ordering and application-scoped 1005 policy. **Done:** valid reordering, malformed boundaries and source/output checks agree in both encodings without using the same production helper as the only oracle.",
       "namedControls": [],
       "namedOwners": []
     },
     "R3.3": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R3.3 \u00b7 Generalize only the proven second graph.** Migrate the second family only if lifecycle, quota and policy contracts match; otherwise document the distinct responsibility and leave it local. Retain near-linear census/remap within existing aggregate limits and the staged view's validity through final audit and backpatch. **Done:** no duplicated graph planner or second scan unless measured and justified; accepted outputs are independently verified, not certified by shared production logic.",
+      "originalScope": "3. **R3.3 · Generalize only the proven second graph.** Migrate the second family only if lifecycle, quota and policy contracts match; otherwise document the distinct responsibility and leave it local. Retain near-linear census/remap within existing aggregate limits and the staged view's validity through final audit and backpatch. **Done:** no duplicated graph planner or second scan unless measured and justified; accepted outputs are independently verified, not certified by shared production logic.",
       "namedControls": [],
       "namedOwners": []
     },
     "R4.3": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R4.3 \u00b7 Repeat by family when needed.** Apply R4.1\u2013R4.2 separately to geometry/annotations, graph objects and modeler carriers touched by active work. Preserve narrow version boundaries and shared codecs, measure clean/incremental builds and `/bigobj` or exception removal only after the owning target passes without them. Rebaseline path-sensitive qualification receipts against the new tracked source digest; a pure move does not itself requalify a support profile.",
+      "originalScope": "3. **R4.3 · Repeat by family when needed.** Apply R4.1–R4.2 separately to geometry/annotations, graph objects and modeler carriers touched by active work. Preserve narrow version boundaries and shared codecs, measure clean/incremental builds and `/bigobj` or exception removal only after the owning target passes without them. Rebaseline path-sensitive qualification receipts against the new tracked source digest; a pure move does not itself requalify a support profile.",
       "namedControls": [],
       "namedOwners": []
     },
     "R5.1": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "1. **R5.1 \u00b7 Establish the actual release baseline.** Determine whether any incompatible ABI-3 artifacts were shipped; capture tag/commit, compiler, architecture, configuration, installed headers, SONAME/DLL identity, exported symbols, type layouts and `DRW_Interface` vtable. Untagged incompatible ABI-3 snapshots are not interchangeable. Make and retain a minimal old adapter binary against each actually supported release, including callback and subclass use. **Decision:** preserve the shipped same-major ABI, choose an explicit compatible release strategy, or obtain authorization for an ABI-major migration. An unverified old package remains an open gate; do not assume default virtual methods preserve binary compatibility. [Measured prerelease ABI drift](docs/research/p0-helix-abi3-baseline-compatibility-2026-11-29.json) \u00b7 [Consumer interface](src/drw_interface.h)",
+      "originalScope": "1. **R5.1 · Establish the actual release baseline.** Determine whether any incompatible ABI-3 artifacts were shipped; capture tag/commit, compiler, architecture, configuration, installed headers, SONAME/DLL identity, exported symbols, type layouts and `DRW_Interface` vtable. Untagged incompatible ABI-3 snapshots are not interchangeable. Make and retain a minimal old adapter binary against each actually supported release, including callback and subclass use. **Decision:** preserve the shipped same-major ABI, choose an explicit compatible release strategy, or obtain authorization for an ABI-major migration. An unverified old package remains an open gate; do not assume default virtual methods preserve binary compatibility. [Measured prerelease ABI drift](docs/research/p0-helix-abi3-baseline-compatibility-2026-11-29.json) · [Consumer interface](src/drw_interface.h)",
       "namedControls": [],
       "namedOwners": []
     },
     "R5.2": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "2. **R5.2 \u00b7 Inventory the C++14 boundary.** Compare installed headers and compiled production sources/dependencies against C0.2: `std::filesystem::path`, `std::optional`, `std::string_view`, other post-C++14 syntax/library calls, exported signatures and types. Classify each as private replacement, compatible facade, or ABI-breaking change. The current CMake requirement is C++17. Test the full installed library and real minimal adapters, not only a header parse; keep unrelated tests/tools on newer C++ only when they do not impose it on consumers. **Done:** exact feasible route and blockers, without silently raising the instructed minimum.",
+      "originalScope": "2. **R5.2 · Inventory the C++14 boundary.** Compare installed headers and compiled production sources/dependencies against C0.2: `std::filesystem::path`, `std::optional`, `std::string_view`, other post-C++14 syntax/library calls, exported signatures and types. Classify each as private replacement, compatible facade, or ABI-breaking change. The current CMake requirement is C++17. Test the full installed library and real minimal adapters, not only a header parse; keep unrelated tests/tools on newer C++ only when they do not impose it on consumers. **Done:** exact feasible route and blockers, without silently raising the instructed minimum.",
       "namedControls": [],
       "namedOwners": []
     },
     "R5.3": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R5.3 \u00b7 Simplify internally first.** Put common capture/diagnostic/audit mechanics behind current entry points; preserve installed names, includes, macros, signatures, layouts, callback order and defaults. A narrow additive, read-only typed API is a separate candidate only after two actual consumers need it; document version/scope/status, ownership, quota, callback precedence and opt-in overhead. **Fast acceptance:** old/new source adapters and consumer targets build; opted-in/out dispatch and callback order match. No new virtual per record and no generic untyped callback.",
+      "originalScope": "3. **R5.3 · Simplify internally first.** Put common capture/diagnostic/audit mechanics behind current entry points; preserve installed names, includes, macros, signatures, layouts, callback order and defaults. A narrow additive, read-only typed API is a separate candidate only after two actual consumers need it; document version/scope/status, ownership, quota, callback precedence and opt-in overhead. **Fast acceptance:** old/new source adapters and consumer targets build; opted-in/out dispatch and callback order match. No new virtual per record and no generic untyped callback.",
       "namedControls": [],
       "namedOwners": []
     },
     "R5.4": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "4. **R5.4 \u00b7 Prove release compatibility.** On the chosen supported toolchains build shared/static packages and compare layouts, vtables and exported symbols; run the old prebuilt adapter against the new library and new adapters against installed packages. Check ELF/macOS symbols and Windows `dumpbin`, DLL import/export and naming. Exercise LibreCAD, LibreCAD_3, pkg-config, CMake and applicable qmake/Autotools consumers. If an ABI-major/Pimpl transition is authorized, document explicit rebuild, migration and parallel-install policy separately; otherwise do not alter public layout or vtables. Final platform evidence belongs to P8-G. [Shared ABI qualification workflow](.github/workflows/shared-abi-qualification.yml)",
+      "originalScope": "4. **R5.4 · Prove release compatibility.** On the chosen supported toolchains build shared/static packages and compare layouts, vtables and exported symbols; run the old prebuilt adapter against the new library and new adapters against installed packages. Check ELF/macOS symbols and Windows `dumpbin`, DLL import/export and naming. Exercise LibreCAD, LibreCAD_3, pkg-config, CMake and applicable qmake/Autotools consumers. If an ABI-major/Pimpl transition is authorized, document explicit rebuild, migration and parallel-install policy separately; otherwise do not alter public layout or vtables. Final platform evidence belongs to P8-G. [Shared ABI qualification workflow](.github/workflows/shared-abi-qualification.yml)",
       "namedControls": [],
       "namedOwners": []
     },
     "R6.1": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "1. **R6.1 \u00b7 Inventory actual filter seams.** In the pinned consumer candidate, map AC1024 source predicates and material callback orchestration in `librecad/src/lib/filters/rs_filterdxfrw.cpp`, its header and existing `lc_dwg_material_plan.{h,cpp}`. Record current macro definitions for system and bundled codecs, include paths, Qt/compiler flags, owners and snapshot lifetimes. Separate exact BLOCK-name matching from case-folded symbol matching and UI/model policy. Measure include fanout before changing a metadata header. **Done:** choose a small self-contained extraction that reuses the single existing material plan and does not add conditional class fields.",
+      "originalScope": "1. **R6.1 · Inventory actual filter seams.** In the pinned consumer candidate, map AC1024 source predicates and material callback orchestration in `librecad/src/lib/filters/rs_filterdxfrw.cpp`, its header and existing `lc_dwg_material_plan.{h,cpp}`. Record current macro definitions for system and bundled codecs, include paths, Qt/compiler flags, owners and snapshot lifetimes. Separate exact BLOCK-name matching from case-folded symbol matching and UI/model policy. Measure include fanout before changing a metadata header. **Done:** choose a small self-contained extraction that reuses the single existing material plan and does not add conditional class fields.",
       "namedControls": [],
       "namedOwners": [
         "librecad/src/lib/filters/rs_filterdxfrw.cpp"
@@ -14333,7 +14392,7 @@
     },
     "R6.2": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "2. **R6.2 \u00b7 Extract one adapter responsibility.** Move unchanged predicates or callback orchestration to a private consumer unit with explicit dependencies; preserve operation-scoped plan ownership, callback order and borrowing/retention quotas. Add the unit to CMake `SHARED_SOURCES` and `librecad_filter_compile_check` and to `librecad/src/src.pro`. Apply `LIBRECAD_SYSTEM_LIBDXFRW` and equivalent include/feature definitions to every extracted source for system builds; verify no translation unit sees a different `RS_FilterDXFRW` layout. Keep facade and UI policy in the adapter. **Fast acceptance:** bundled/system filter builds; selected material/graph, rollback and retry tests; output/source identity and callback order unchanged.",
+      "originalScope": "2. **R6.2 · Extract one adapter responsibility.** Move unchanged predicates or callback orchestration to a private consumer unit with explicit dependencies; preserve operation-scoped plan ownership, callback order and borrowing/retention quotas. Add the unit to CMake `SHARED_SOURCES` and `librecad_filter_compile_check` and to `librecad/src/src.pro`. Apply `LIBRECAD_SYSTEM_LIBDXFRW` and equivalent include/feature definitions to every extracted source for system builds; verify no translation unit sees a different `RS_FilterDXFRW` layout. Keep facade and UI policy in the adapter. **Fast acceptance:** bundled/system filter builds; selected material/graph, rollback and retry tests; output/source identity and callback order unchanged.",
       "namedControls": [],
       "namedOwners": [
         "librecad/src/src.pro"
@@ -14341,7 +14400,7 @@
     },
     "R6.3": {
       "plan": "REFACTORING_IMPLEMENTATION_PLAN.md",
-      "originalScope": "3. **R6.3 \u00b7 Extend extraction only on demonstrated reuse.** Split further families when active work needs them, one cohesive move at a time. Split large test units only after shared fixture ownership, unique test names and registrations are preserved. Verify qmake bundled build where supported, old and new adapter source compatibility, clean and incremental build impact, and external symbols on all target platforms. **Done:** no duplicate normalization/planner, hidden macro mismatch, accidental public symbol or behavior drift.",
+      "originalScope": "3. **R6.3 · Extend extraction only on demonstrated reuse.** Split further families when active work needs them, one cohesive move at a time. Split large test units only after shared fixture ownership, unique test names and registrations are preserved. Verify qmake bundled build where supported, old and new adapter source compatibility, clean and incremental build impact, and external symbols on all target platforms. **Done:** no duplicate normalization/planner, hidden macro mismatch, accidental public symbol or behavior drift.",
       "namedControls": [],
       "namedOwners": []
     },
