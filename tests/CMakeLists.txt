@@ -771,6 +771,12 @@ add_test(NAME libdxfrw_security_ac1024_spline_fit_point_count
 set_tests_properties(libdxfrw_security_ac1024_spline_fit_point_count PROPERTIES
     LABELS "security;dwg;generated;count;limit;retry"
     TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1024_spline_fit_point_tail_truncation
+    COMMAND libdxfrw_dwg_ac1024_spline_knot_count_security_tests
+            --fit-point-tail-truncation)
+set_tests_properties(libdxfrw_security_ac1024_spline_fit_point_tail_truncation PROPERTIES
+    LABELS "security;dwg;generated;truncation;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_field_handle_count_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_field_handle_count_security_tests.cpp)

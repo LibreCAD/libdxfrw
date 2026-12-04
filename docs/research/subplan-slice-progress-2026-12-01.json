@@ -8594,12 +8594,18 @@
         "readiness": "conditional",
         "dependsOn": "Select the next concrete DXF record or DWG entity/object/file-frame parser and version/source profile; bind the exact guarded field, valid generator and state/output contract.",
         "acceptance": "For each selected remaining owner, construct locally generated valid and truncated controls at the guarded field; prove bounded refusal, intended diagnostic and caller/callback/output preservation where supported, then retry corrected input on the same facade. Exclude completed ASCII/Binary whole-source DXF, AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, AC1021 VERTEX, and AC1021 CIRCLE/ARC direct-body cases.",
-        "status": "open",
-        "evidence": [],
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
-        "supersededBy": [],
-        "readinessReason": "The next DXF record or DWG entity/object/file-frame owner and exact malformed field are not selected; source-bind one profile before making this residual ready."
+        "supersededBy": [
+          "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-spline-fit-point-tail"
+        ],
+        "readinessReason": "Retired after qualifying the AC1024 SPLINE scenario-2 final fit-point coordinate truncation; remaining DXF/DWG truncation owners and versions stay conditional."
       },
       {
         "parent": "SEC.untrusted-input-resilience",
@@ -9207,6 +9213,39 @@
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
         "readinessReason": "Both AC1024 SPLINE knot and fit-point guards have been qualified. Select and source-bind the next distinct versioned owner before authoring its control."
+      },
+      {
+        "id": "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify AC1024 SPLINE final fit-point coordinate truncation and corrected same-body retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 SPLINE scenario-2 body parser and ODA v5.4.1 \u00a720.4.40 are available locally.",
+        "acceptance": "Generate a complete scenario-2 body, then bound it one bit before the final fit point Z BD completes. Assert refusal at the final Z field, no live-cursor overrun, and preservation of the previously published fit list; then accept the full corrected body on the same direct parser instance. Record ODA source layout and sanitizer evidence.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
+        "supersededBy": [],
+        "readinessReason": "The exact final Z-component field, one-bit boundary, previous fit-list preservation, corrected same-instance retry and ASan run are recorded in the paired receipt."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-spline-fit-point-tail",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries after the AC1024 SPLINE fit-point tail",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next specific source/version/owner and exact bounded field; bind a complete control and the one-field truncation mutation to its parser boundary.",
+        "acceptance": "Select a concrete remaining DXF record or DWG entity/object/file-frame truncation. Assert the intended bounded refusal and diagnostic, preserve caller/output state, and accept a corrected same-instance retry wherever the owner supports it. Keep full parent exit conditions.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
+        "supersededBy": [],
+        "readinessReason": "One AC1024 SPLINE fit-coordinate tail is complete. A separate remaining owner/version and exact failure boundary must be selected before the next truncation corpus is ready."
       }
     ]
   },
@@ -11711,6 +11750,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-spline-fit-point-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The residual DXF/DWG truncation item spans independent owners and versions. Retire it after qualifying the generated AC1024 SPLINE scenario-2 final fit-point Z truncation with an exact one-bit-short boundary, fit-list preservation and corrected same-instance retry; retain a residual for other formats, owners and versions.",
+      "addedIds": [
+        "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-spline-fit-point-tail"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-circle-arc"
+      ],
+      "oldActiveTotal": 33,
+      "newActiveTotal": 34,
+      "oldCompletedTotal": 28,
+      "newCompletedTotal": 29,
+      "evidence": [
+        "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.json"
       ]
     }
   ],

@@ -1,0 +1,78 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
+  "status": "passed",
+  "sourceBaseline": "20441abfbc32e6ef874bec67acff1bd8f42d7448",
+  "sourceBlobsAtBaseline": {
+    "src/drw_entities.cpp": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "src/drw_entities.h": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+    "tests/CMakeLists.txt": "51b9682a378287f1e23069538f1c039a4f8a3f7d",
+    "tests/dwg_ac1024_spline_knot_count_security_tests.cpp": "6b41f726eaa65733ae236be24a04f7289aac5a67"
+  },
+  "baselineAbsentFiles": [],
+  "testedWorktreeSha256": {
+    "tests/dwg_ac1024_spline_knot_count_security_tests.cpp": "fe59ee484de3424d1ffb029e0bcb63496077c23daf1d361d53256183c6ac40ec",
+    "tests/CMakeLists.txt": "33c90c62de4c2200e88620c1de5a5ef8846fa90882761c300dd3b1171f31d306",
+    "src/drw_entities.cpp": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45",
+    "src/drw_entities.h": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc"
+  },
+  "changedFiles": [
+    "tests/dwg_ac1024_spline_knot_count_security_tests.cpp",
+    "tests/CMakeLists.txt",
+    "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.md",
+    "docs/research/parser-security-ac1024-spline-fit-point-tail-truncation-2026-12-04.json",
+    "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+    "docs/research/subplan-implementation-slices-2026-12-01.md",
+    "docs/research/subplan-slice-progress-2026-12-01.json"
+  ],
+  "owner": {
+    "positiveParser": "DRW_Spline::parseDwgSplineBody via TestableSplineBody",
+    "source": "src/drw_entities.cpp:26370-26575",
+    "guardedRead": "AC1024 scenario-2 fit-point coordinates are read as three bounded BD components per ODA 3BD point. The generated body is complete and parses with its full boundary; a second attempt declares an end one bit before the final point\u2019s Z-component BD selector is complete, so readBoundedBitDouble refuses at that exact component without advancing the live cursor.",
+    "sourceChange": "No parser or resource-limit change. This slice adds a generated direct-body truncation CTest mode, receipt and plan records."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, \u00a720.4.40 SPLINE, printed page 142.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "ODA defines scenario 2 followed by fit tolerance, beginning/ending tangent vectors, a BL fit-point count, and repeated 3BD fit points. Each point contains three BD coordinate components; the test truncates the final Z BD by exactly one available bit."
+  },
+  "vector": {
+    "generator": "tests/dwg_ac1024_spline_knot_count_security_tests.cpp using dwgBufferW.",
+    "profile": "AC1024 / R2010 SPLINE scenario 2, direct body parser; full entity common-data framing, dispatch and file pages are outside this control.",
+    "provenance": "Test-local generated bodies only; no external or native-producer claim.",
+    "positiveControl": "A complete two-point scenario-2 body seeds the parser. The complete three-point corrected body is 32 bytes / 254 bits and independently scanned to identify the last Z-component boundary.",
+    "malformedControl": "Present the complete three-point byte buffer but bound the parser body to 253 bits, removing exactly the final available bit of the last Z BD. The parser stops at the recorded lastZStartBit with a good live cursor and returns false.",
+    "stateAndRetry": "Use the same parser instance: parse a two-point seed, reject the one-bit-truncated three-point body and verify the old two-point fitlist remains published, then parse the corrected complete three-point body and verify all three new point values."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1024_spline_fit_point_tail_truncation",
+    "selector": "^libdxfrw_security_ac1024_spline_fit_point_tail_truncation$",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_spline_fit_point_tail_truncation$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.28,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "configureCommand": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug -DLIBDXFRW_ENABLE_ASAN=ON",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_ac1024_spline_knot_count_security_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0,
+    "combinedRegressionCommand": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_spline_(knot_count|fit_point_count|fit_point_tail_truncation)$' --output-on-failure",
+    "combinedRegressionPassed": 3,
+    "combinedRegressionFailed": 0,
+    "combinedRegressionSeconds": 2.89,
+    "controlOutput": "AC1024 SPLINE final fit-point coordinate truncation and retry: PASS fitCount=3 bodyBytes=32 bodyBits=254 truncationBits=1"
+  },
+  "limitations": [
+    "This qualifies one AC1024 direct SPLINE-body scenario-2 final-coordinate truncation and retry, not the full DRW_Spline entity reset or every fit-point boundary.",
+    "The direct body helper can update scalar fields parsed before the failure; the test specifically proves the previously published fit list remains intact and corrected retry replaces it.",
+    "Native producer output, full-file page parsing, other versions and remaining DXF/DWG truncation boundaries remain outside this slice."
+  ]
+}

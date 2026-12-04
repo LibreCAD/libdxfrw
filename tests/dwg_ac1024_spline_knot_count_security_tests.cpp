@@ -40,6 +40,7 @@ struct SplineFitBody {
     std::uint64_t bitCount{0u};
     std::uint64_t fitCountStartBit{0u};
     std::uint64_t fitCountEndBit{0u};
+    std::uint64_t lastFitZStartBit{0u};
     std::uint32_t fitCount{0u};
 };
 
@@ -84,8 +85,11 @@ SplineBody makeSplineBody(bool overLimit) {
     return result;
 }
 
-SplineFitBody makeSplineFitBody(bool overLimit) {
-    const std::uint32_t fitCount = overLimit ? kOversizedKnotCount : 2u;
+SplineFitBody makeSplineFitBody(bool overLimit,
+                                std::uint32_t regularFitCount = 2u,
+                                double regularFitPointStep = 2.0) {
+    const std::uint32_t fitCount = overLimit ? kOversizedKnotCount
+                                             : regularFitCount;
     dwgBufferW body;
     body.putBitLong(2); // Fit-point-only scenario.
     body.putBitLong(1); // Degree.
@@ -97,7 +101,8 @@ SplineFitBody makeSplineFitBody(bool overLimit) {
     const std::uint64_t fitCountEndBit = body.bitCount();
     for (std::uint32_t i = 0u; i < fitCount; ++i) {
         const double x = overLimit ? static_cast<double>(i)
-                                   : static_cast<double>(i * 2u);
+                                   : static_cast<double>(i)
+                                         * regularFitPointStep;
         body.put3BitDouble(DRW_Coord(x, 0.0, 0.0));
     }
 
@@ -107,6 +112,29 @@ SplineFitBody makeSplineFitBody(bool overLimit) {
     result.fitCountStartBit = fitCountStartBit;
     result.fitCountEndBit = fitCountEndBit;
     result.fitCount = fitCount;
+    if (!overLimit && fitCount != 0u) {
+        dwgBuffer probe(result.bytes.data(), result.bytes.size());
+        if (probe.getBitLong() != 2 || probe.getBitLong() != 1)
+            return {};
+        (void)probe.getBitDouble();
+        (void)probe.get3BitDouble();
+        (void)probe.get3BitDouble();
+        if (!probe.isGood()
+            || probe.getBitLong() != static_cast<std::int32_t>(fitCount))
+            return {};
+        for (std::uint32_t i = 0u; i < fitCount; ++i) {
+            (void)probe.getBitDouble();
+            (void)probe.getBitDouble();
+            if (i + 1u == fitCount)
+                result.lastFitZStartBit =
+                    probe.getPosition() * 8u + probe.getBitPos();
+            (void)probe.getBitDouble();
+            if (!probe.isGood())
+                return {};
+        }
+        if (probe.getPosition() * 8u + probe.getBitPos() != result.bitCount)
+            return {};
+    }
     return result;
 }
 
@@ -247,9 +275,55 @@ bool runFitCountSecurityControl(const SplineFitBody& overLimit) {
         && retryInput.isGood() && fitSeedMatches(spline);
 }
 
+bool runFitPointTailTruncationControl(const SplineFitBody& complete) {
+    const SplineFitBody seed = makeSplineFitBody(false, 2u, 2.0);
+    if (seed.bytes.empty() || complete.bytes.empty()
+        || complete.lastFitZStartBit >= complete.bitCount
+        || complete.bitCount < 2u)
+        return false;
+
+    TestableSplineBody spline;
+    dwgBuffer seedInput(seed.bytes.data(), seed.bytes.size());
+    if (!spline.parseBody(seedInput, seed.bitCount)
+        || !seedInput.isGood() || !fitSeedMatches(spline))
+        return false;
+
+    dwgBuffer truncatedInput(complete.bytes.data(), complete.bytes.size());
+    const std::uint64_t truncatedEndBit = complete.bitCount - 1u;
+    if (spline.parseBody(truncatedInput, truncatedEndBit)
+        || !truncatedInput.isGood()
+        || truncatedInput.getPosition() * 8u + truncatedInput.getBitPos()
+               != complete.lastFitZStartBit
+        || spline.fitlist.size() != 2u || spline.fitlist[0] == nullptr
+        || spline.fitlist[0]->x != 0.0 || spline.fitlist[1] == nullptr
+        || spline.fitlist[1]->x != 2.0)
+        return false;
+
+    dwgBuffer correctedInput(complete.bytes.data(), complete.bytes.size());
+    return spline.parseBody(correctedInput, complete.bitCount)
+        && correctedInput.isGood() && spline.m_scenario == 2
+        && spline.degree == 1 && spline.nfit == 3
+        && spline.fitlist.size() == 3u && spline.fitlist[0] != nullptr
+        && spline.fitlist[0]->x == 0.0 && spline.fitlist[1] != nullptr
+        && spline.fitlist[1]->x == 4.0 && spline.fitlist[2] != nullptr
+        && spline.fitlist[2]->x == 8.0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--fit-point-tail-truncation") {
+        const SplineFitBody complete = makeSplineFitBody(false, 3u, 4.0);
+        const bool passed = runFitPointTailTruncationControl(complete);
+        std::cout << "AC1024 SPLINE final fit-point coordinate truncation and retry: "
+                  << (passed ? "PASS" : "FAIL")
+                  << " fitCount=" << complete.fitCount
+                  << " bodyBytes=" << complete.bytes.size()
+                  << " bodyBits=" << complete.bitCount
+                  << " truncationBits=1\n";
+        return passed ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--fit-count") {
         const SplineFitBody overLimit = makeSplineFitBody(true);
         const bool passed = runFitCountSecurityControl(overLimit);
