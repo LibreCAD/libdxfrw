@@ -1,0 +1,216 @@
+{
+  "kind": "p5-i-ac1021-table-tail-style-inventory",
+  "date": "2026-12-03",
+  "commit": "29457247d3559c074eab679b0345f6f0f9d8c901",
+  "version": "AC1021",
+  "producer": "AutoCAD 2007 per existing source-attribution receipt",
+  "scope": "Inventory selected 171-cell witness TABLE-wide tail, style/reference graph and code owners. Does not classify all source bytes or qualify production TABLE output.",
+  "inputAndOutputSha256": {
+    "/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg": "7d5507da05fb70ba55875d99e676524ca2caa0ed7a5582ad130c3c06e8d925f1",
+    "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "/opt/homebrew/bin/dwgread": "536eef295f1dfdc2e63b4f1cd2961905f98c55bbd1fe017ef3574c0f1345f1ff",
+    "/private/tmp/pr106-p5i-clean-build/libdxfrw.a": "89f525ddc84062c2793fad2838d6601dbde2e4827e1433e42d2f527dfb135162",
+    "/private/tmp/pr106-p5i-clean-build/dwg2dxf/dwg2dxf": "f1abf549eeae616a41c9f2d080e9688720708667d5ccf0517b1aca9fbaf3c27a",
+    "/private/tmp/pr106-p5i-clean-probe": "973fa33a900251fb0945685db8fa1dbbdb980e420afa8c0690d00eb42c7c8fd1",
+    "/private/tmp/pr106-p5i-probe.cpp": "8265366d5e16bd16aee0a985f8950fce41f81bb816237519f5ae6109fbe1e7c6",
+    "/private/tmp/pr106-p5i-compare.py": "518f4e061613e93f65330e69beac0dddbe0911cec46ee93e24d0d0ec983e8516",
+    "/private/tmp/pr106-p5i-clean-probe.log": "6e365a5e6fc8e140dc9615e6a817185e6e98f27ed6c78652356984b7c6be60ef",
+    "/private/tmp/pr106-p5i-metric-libredwg.json": "4232f2a397ab6658facc1493e6fc78a87b7f3953a60e9a48160e110fa6dc632e",
+    "/private/tmp/pr106-p5i-comparison.json": "63f1b944f9ef930a6fa263b7e75c27d5d319c6853b6ed019eec34f9829ea31d9",
+    "/private/tmp/pr106-p5i-clean-strict.log": "06afc0e9b036237b43deaf74a41eb8370f63904befb09c9e1c7cc89b838066ac",
+    "/private/tmp/pr106-p5i-clean-source/docs/research/p5-ac1021-autocad2007-table-full-cell-spans-2026-11-24.json": "454c71821e7f17d1f77805e33a7a0e4246aecfe22e0673a26ea947524d023c76",
+    "/private/tmp/pr106-p5i-clean-source/docs/research/p5-ac1021-autodesk-2007-table-source-attribution-2026-11-17.json": "f10a6d7b8dd40e9f3dd4434613c947c1f410e015a40c46744bfce435973ac6dd"
+  },
+  "sourceGitBlobIds": {
+    "src/drw_entities.cpp": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "src/drw_entities.h": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+    "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+    "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+    "src/intern/dwgreader.cpp": "1e8d86da76a7d6a531172c2d479c62d97df22637",
+    "src/libdxfrw.cpp": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+    "dwg2dxf/dx_iface.cpp": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+    "dwg2dxf/dx_iface.h": "f4773b5015fcb1ee1f24936aec73682082aa3629"
+  },
+  "peerVersion": "LibreDWG 0.14",
+  "previousIndependentReader": "ACadSharp 3a52a52047e84670759c1f9ad3916ec3ce85ff56; comparison uses the prior committed receipt, whose original scratch trace was unavailable",
+  "comparison": {
+    "tables": [
+      {
+        "handle": "0x2856e",
+        "candidate": {
+          "style": "0x70e5",
+          "blockName": "*T25",
+          "rows": 9,
+          "columns": 9,
+          "valueFlag": 22,
+          "tableOverrideBits": {
+            "start": 279994,
+            "length": 4,
+            "count": 0,
+            "markedComplete": true
+          },
+          "semanticCompleteReported": true
+        },
+        "peer": {
+          "blockHeader": "0x28497",
+          "blockName": "*T",
+          "extensionDictionary": "0x2856f",
+          "layer": "0xc3a8",
+          "reportedTableStyle": "0x0",
+          "reportedValueFlag": 164,
+          "unknownBits": 23066
+        },
+        "independentCellSpanReceipt": {
+          "objectStartBit": 1527048,
+          "cellBodyEndBit": 1807042,
+          "cellTextStartBit": 1807046
+        }
+      },
+      {
+        "handle": "0x2a974",
+        "candidate": {
+          "style": "0x70e5",
+          "blockName": "*T26",
+          "rows": 10,
+          "columns": 9,
+          "valueFlag": 22,
+          "tableOverrideBits": {
+            "start": 314207,
+            "length": 4,
+            "count": 0,
+            "markedComplete": true
+          },
+          "semanticCompleteReported": true
+        },
+        "peer": {
+          "blockHeader": "0x2a987",
+          "blockName": "*T",
+          "extensionDictionary": "0x2a975",
+          "layer": "0xc3a8",
+          "reportedTableStyle": "0x0",
+          "reportedValueFlag": 164,
+          "unknownBits": 24994
+        },
+        "independentCellSpanReceipt": {
+          "objectStartBit": 1814152,
+          "cellBodyEndBit": 2128359,
+          "cellTextStartBit": 2128363
+        }
+      }
+    ],
+    "dictionary": "0x6805",
+    "peerReactors0x70e5": [
+      "0x6805",
+      "0x2856e",
+      "0x2a974"
+    ],
+    "caveat": "Reported TABLE style/value fields have not been independently proven to map the same physical wire fields; do not call the differing values a wire contradiction."
+  },
+  "strictExport": {
+    "exitCode": 1,
+    "diagnostic": "FIELD/FIELDLIST carriers have no qualified DXF serializer",
+    "destinationSentinelSha256": "e1044c670bef0244cff759389d4a034fdd7116604270496b248004e574ea821a",
+    "preserved": true
+  },
+  "disposition": "Retain the P5-I parent, FIELD/FIELDLIST and strict output/native gates. Reported style and value flags have not been shown to be identical physical wire fields across readers. The four-bit tail boundary is corroborated against earlier independent cell-span receipt, not re-decoded by the current peer.",
+  "commands": [
+    {
+      "command": "git archive 29457247d3559c074eab679b0345f6f0f9d8c901 | tar -x -C /private/tmp/pr106-p5i-clean-source",
+      "exitCode": 0
+    },
+    {
+      "command": "cmake -S /private/tmp/pr106-p5i-clean-source -B /private/tmp/pr106-p5i-clean-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON",
+      "exitCode": 0
+    },
+    {
+      "command": "cmake --build /private/tmp/pr106-p5i-clean-build --target dwg2dxf -j2",
+      "exitCode": 0
+    },
+    {
+      "command": "c++ -std=c++17 -I /private/tmp/pr106-p5i-clean-source/src -I /private/tmp/pr106-p5i-clean-source/src/intern -I /private/tmp/pr106-p5i-clean-source/dwg2dxf /private/tmp/pr106-p5i-probe.cpp /private/tmp/pr106-p5i-clean-build/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_iface.cpp.o /private/tmp/pr106-p5i-clean-build/libdxfrw.a -o /private/tmp/pr106-p5i-clean-probe",
+      "exitCode": 0
+    },
+    {
+      "command": "/private/tmp/pr106-p5i-clean-probe '/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg' > /private/tmp/pr106-p5i-clean-probe.log 2> /private/tmp/pr106-p5i-clean-probe.stderr",
+      "exitCode": 0
+    },
+    {
+      "command": "dwgread -O JSON -o /private/tmp/pr106-p5i-metric-libredwg.json '/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg'",
+      "exitCode": 0
+    },
+    {
+      "command": "python3 -B /private/tmp/pr106-p5i-compare.py '/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg' /private/tmp/pr106-p5i-metric-libredwg.json /private/tmp/pr106-p5i-clean-probe.log docs/research/p5-ac1021-autocad2007-table-full-cell-spans-2026-11-24.json > /private/tmp/pr106-p5i-comparison.json",
+      "cwd": "/private/tmp/pr106-p5i-clean-source",
+      "exitCode": 0
+    },
+    {
+      "command": "/private/tmp/pr106-p5i-clean-build/dwg2dxf/dwg2dxf '/Users/dli/doc/dwg/blocks_and_tables_-_metric.dwg' -o /private/tmp/pr106-p5i-clean-sentinel.dxf -y -v2010",
+      "exitCode": 1,
+      "expectedRefusal": true
+    }
+  ],
+  "isolatedCandidateRecheck": {
+    "commit": "626cdcc1cdafdb80e09d4547b178b5ca2c6ade66",
+    "sourceGitBlobIds": {
+      "src/drw_entities.cpp": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+      "src/drw_entities.h": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+      "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+      "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+      "src/intern/dwgreader.cpp": "70cc200cf594a73f56e0eb2b0250fcbadc6d005f",
+      "src/intern/dwgobjectframe.cpp": "f82d8b66718c7353d6a138979d56f54877f6589a",
+      "src/libdxfrw.cpp": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+      "dwg2dxf/dx_iface.cpp": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+      "dwg2dxf/dx_iface.h": "f4773b5015fcb1ee1f24936aec73682082aa3629"
+    },
+    "artifactSha256": {
+      "/private/tmp/libdxfrw-readonly-walk-build/libdxfrw.a": "c7c060a709b967ab249a98f4aac0f207a7fab337ece086ff73f523cfa62d6b5b",
+      "/private/tmp/libdxfrw-readonly-walk-build/dwg2dxf/dwg2dxf": "a34ee2bc7bf1407fbf6c42ca5f08b4b322b196c00074a1071bca80e9b8257ee3",
+      "/private/tmp/pr106-p5i-current-probe": "25a36c5edbf2814e7f4ea3b956c50f69bbce0ce54afea5380859c445bb52220e",
+      "/private/tmp/pr106-p5i-current-probe.log": "6e365a5e6fc8e140dc9615e6a817185e6e98f27ed6c78652356984b7c6be60ef",
+      "/private/tmp/pr106-p5i-current-comparison.json": "63f1b944f9ef930a6fa263b7e75c27d5d319c6853b6ed019eec34f9829ea31d9",
+      "/private/tmp/pr106-p5i-current-strict.log": "06afc0e9b036237b43deaf74a41eb8370f63904befb09c9e1c7cc89b838066ac",
+      "/private/tmp/pr106-p5i-current-sentinel.dxf": "e1044c670bef0244cff759389d4a034fdd7116604270496b248004e574ea821a"
+    },
+    "probeLogMatchesClean294ByteForByte": true,
+    "comparisonMatchesClean294ByteForByte": true,
+    "strictExitCode": 1,
+    "strictSentinelPreserved": true,
+    "scope": "Current HEAD recheck; production source files were clean. Previous independent cell-span instrumentation was not rerun."
+  },
+  "currentWorktreeRecheck": {
+    "commit": "21e0e290f1222e49167ea9fb6a8ac43c2ce28c06",
+    "workingTreeModified": true,
+    "sourceGitBlobIds": {
+      "src/drw_entities.cpp": "20e5908104d47beae9fb8b22e40d01183cc8048e",
+      "src/drw_entities.h": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+      "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+      "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+      "src/intern/dwgreader.cpp": "ac704a9389a5814b097221c76591f11de537b603",
+      "src/intern/dwgobjectframe.cpp": "43bac9c100d22764e079d295fe2334d9c21964c9",
+      "src/libdxfrw.cpp": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+      "dwg2dxf/dx_iface.cpp": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+      "dwg2dxf/dx_iface.h": "f4773b5015fcb1ee1f24936aec73682082aa3629"
+    },
+  "toolchain": {
+    "cmake": "4.5.1",
+      "compiler": "AppleClang 21.0.0.21000334"
+    },
+    "configureCommand": "cmake -S . -B /private/tmp/libdxfrw-current-plan-audit-build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_INSTALL_DEV=OFF",
+    "buildCommand": "cmake --build /private/tmp/libdxfrw-current-plan-audit-build --target dwg2dxf -j2",
+    "artifactSha256": {
+      "libdxfrw.a": "5ce22b3d0a31dff7c4911b77cf84337026f3291ec37d871f1dc0dea848cdb0cc",
+      "dwg2dxf": "a5e2356acbe5aea391c6913a61264cdbd6e61694712b2379dfcd54f74f7176ac",
+      "probeSource": "8265366d5e16bd16aee0a985f8950fce41f81bb816237519f5ae6109fbe1e7c6",
+      "probeExecutable": "63aa639c91c5d16dda703451a91e64c954d7abf5a9e01b069132c648b61c45bb",
+      "probeLog": "6e365a5e6fc8e140dc9615e6a817185e6e98f27ed6c78652356984b7c6be60ef",
+      "comparison": "63f1b944f9ef930a6fa263b7e75c27d5d319c6853b6ed019eec34f9829ea31d9",
+      "strictSentinel": "077682a927efa2fda3eed588761235a545912ba024d53b5cc772a832fb0e1e97"
+    },
+    "probeLogMatchesIsolatedCleanProbeByteForByte": true,
+    "comparisonMatchesIsolatedCleanComparisonByteForByte": true,
+    "strictExitCode": 1,
+    "strictDiagnostic": "FIELD/FIELDLIST carriers have no qualified DXF serializer",
+    "strictSentinelPreserved": true,
+    "scope": "Rebuilt from the actual primary worktree, with dirty tracked source files. This binds the observed candidate contents by working-tree blob IDs; HEAD alone does not identify those contents."
+  }
+}
