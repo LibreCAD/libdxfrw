@@ -8819,12 +8819,50 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed TABLEGEOMETRY cell-count case.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1024-spatial-filter-point-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-spatial-filter"
+        ],
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the TABLEGEOMETRY count result does not establish another profile."
+      },
+      {
+        "id": "SEC.4.ac1024-spatial-filter-point-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 SPATIAL_FILTER boundary-point count reader ceiling and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 DRW_SpatialFilter::parseDwg owner, 10,000-point reader ceiling, ODA §20.4.94 Numpts/2RD point layout and generated raw-double writer are identified in the current repository.",
+        "acceptance": "Generate a valid four-point AC1024 SPATIAL_FILTER and the exact first over-limit BS Numpts value 10,001 with all following 2RD points, remaining body fields and common handle tail present. Independently decode the exact count, every point and the remaining fields. Require refusal at kMaxBoundaryPoints before the body-capacity proof or boundary-vector reservation, input invalidation, prior-state reset and corrected retry on the same DRW_SpatialFilter under AddressSanitizer. Treat 10,000 as a reader resource ceiling, not a format maximum. Keep object-type dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.json",
+          "tests/dwg_spatial_filter_point_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1024 SPATIAL_FILTER boundary-point count through the direct parser only; dispatch, all other versions/count-bearing objects, native producers, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe verifies the exact 10,001 count and all raw point and tail fields. Focused ASan CTests refuse at the reader ceiling, clear prior state and pass corrected same-object retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-spatial-filter",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed SPATIAL_FILTER point-count case.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the TABLEGEOMETRY count result does not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the SPATIAL_FILTER count result does not establish another profile."
       }
     ]
   },
@@ -11129,6 +11167,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-table-geometry-cell-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-table-geometry-cell-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The remaining DWG count/length item spans independent owners and versions. Retire it after closing the generated AC1024 SPATIAL_FILTER boundary-point count reader guard with all points and tail fields present, bounded refusal and same-object retry; keep the next count/length owner conditional. Scope expansion adds one active child and only the selected parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1024-spatial-filter-point-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-spatial-filter"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-table-geometry"
+      ],
+      "oldActiveTotal": 23,
+      "newActiveTotal": 24,
+      "oldCompletedTotal": 18,
+      "newCompletedTotal": 19,
+      "evidence": [
+        "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1024-spatial-filter-point-count-corpus-2026-12-04.json"
       ]
     }
   ],
