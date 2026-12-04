@@ -11,6 +11,7 @@
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include "intern/dwgwriter21.h"
+#include "intern/dwgwriter24.h"
 
 class DwgBlockRecordXrefWireTestAccess {
 public:
@@ -235,6 +236,31 @@ bool encodeDashControl(std::uint32_t dashCount,
             writer, source.handle, bytes);
 }
 
+bool encodeGradientColorControl(std::uint32_t colorCount,
+                                std::vector<std::uint8_t>& bytes) {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    DRW_Hatch source;
+    source.name = "GRADIENT-COUNT-CONTROL";
+    source.solid = 1;
+    source.isGradient = 1;
+    source.gradColors.reserve(colorCount);
+    for (std::uint32_t index = 0; index < colorCount; ++index) {
+        const double value = colorCount > 1u
+            ? static_cast<double>(index) / static_cast<double>(colorCount - 1u)
+            : 0.0;
+        source.gradColors.emplace_back(value, 0x00A6FF, 0, 0xC2u);
+    }
+    return writer.encodeEntity(&source)
+        && DwgBlockRecordXrefWireTestAccess::frame(
+            writer, source.handle, bytes);
+}
+
 bool scanDashControl(const std::vector<std::uint8_t>& bytes,
                      std::uint32_t expectedCount,
                      std::uint64_t* countStartBit = nullptr) {
@@ -273,6 +299,58 @@ bool scanDashControl(const std::vector<std::uint8_t>& bytes,
     return input.getBitLong() == 0 && input.isGood(); // No seed points.
 }
 
+bool scanGradientColorControl(const std::vector<std::uint8_t>& bytes,
+                              std::uint32_t expectedWireCount,
+                              std::uint32_t physicalColorCount,
+                              std::uint64_t* countStartBit = nullptr) {
+    if (bytes.empty())
+        return false;
+    dwgBuffer input(bytes.data(), bytes.size());
+    TestableHatch common;
+    if (!common.parseCommon(kDashVersion, input)) {
+        std::cerr << "gradient scan: AC1021 common data failed\n";
+        return false;
+    }
+    const std::int32_t isGradient = input.getBitLong();
+    const std::int32_t reserved = input.getBitLong();
+    const double angle = input.getBitDouble();
+    const double shift = input.getBitDouble();
+    const std::int32_t singleColor = input.getBitLong();
+    const double tint = input.getBitDouble();
+    if (isGradient != 1 || reserved != 0 || angle != 0.0 || shift != 0.0
+        || singleColor != 0 || tint != 0.0) {
+        std::cerr << "gradient scan: prologue mismatch " << isGradient << ' '
+                  << reserved << ' ' << angle << ' ' << shift << ' '
+                  << singleColor << ' ' << tint << '\n';
+        return false;
+    }
+    if (countStartBit != nullptr)
+        *countStartBit = input.getPosition() * 8u + input.getBitPos();
+    if (input.getBitLong()
+        != static_cast<std::int32_t>(expectedWireCount)) {
+        std::cerr << "gradient scan: count mismatch expected="
+                  << expectedWireCount << " good=" << input.isGood() << '\n';
+        return false;
+    }
+    const std::int32_t expectedPackedColor =
+        static_cast<std::int32_t>(0xC200A6FFu);
+    for (std::uint32_t index = 0; index < physicalColorCount; ++index) {
+        const double expectedValue = physicalColorCount > 1u
+            ? static_cast<double>(index)
+                / static_cast<double>(physicalColorCount - 1u)
+            : 0.0;
+        if (input.getBitDouble() != expectedValue
+            || input.getBitShort() != 0
+            || input.getBitLong() != expectedPackedColor
+            || input.getRawChar8() != 0u) {
+            std::cerr << "gradient scan: color record mismatch index="
+                      << index << " good=" << input.isGood() << '\n';
+            return false;
+        }
+    }
+    return input.isGood();
+}
+
 bool replaceEncodedBits(std::vector<std::uint8_t>& target,
                         std::uint64_t targetStartBit,
                         const dwgBufferW& replacement) {
@@ -304,6 +382,99 @@ bool containsDashRun(const TestableHatch& hatch) {
             != static_cast<double>(index + 1u))
             return false;
     return true;
+}
+
+bool containsGradientColorRun(const TestableHatch& hatch) {
+    return hatch.isGradient == 1 && hatch.gradColors.size() == kDashLimit
+        && hatch.gradColors.front().value == 0.0
+        && hatch.gradColors.front().rgb == 0x00A6FF
+        && hatch.gradColors.front().colorMethod == 0xC2u
+        && hatch.gradColors.back().value == 1.0
+        && hatch.gradColors.back().rgb == 0x00A6FF
+        && hatch.gradColors.back().colorMethod == 0xC2u;
+}
+
+bool differsOnlyWithinBits(const std::vector<std::uint8_t>& original,
+                           const std::vector<std::uint8_t>& mutated,
+                           std::uint64_t startBit,
+                           std::uint64_t bitCount) {
+    if (original.size() != mutated.size()
+        || startBit > static_cast<std::uint64_t>(original.size()) * 8u
+        || bitCount > static_cast<std::uint64_t>(original.size()) * 8u
+            - startBit)
+        return false;
+    for (std::uint64_t bit = 0;
+         bit < static_cast<std::uint64_t>(original.size()) * 8u; ++bit) {
+        if (bit >= startBit && bit < startBit + bitCount)
+            continue;
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            0x80u >> (bit % 8u));
+        if ((original[bit / 8u] & mask) != (mutated[bit / 8u] & mask))
+            return false;
+    }
+    return true;
+}
+
+int runGradientColorCountCase() {
+    std::vector<std::uint8_t> validBytes;
+    if (!encodeGradientColorControl(kDashLimit, validBytes)) {
+        std::cerr << "could not encode AC1024 HATCH gradient-color control\n";
+        return 1;
+    }
+    std::uint64_t countStartBit = 0;
+    if (!scanGradientColorControl(validBytes, kDashLimit, kDashLimit,
+                                  &countStartBit)) {
+        std::cerr << "complete HATCH gradient-color run scan failed\n";
+        return 2;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitLong(static_cast<std::int32_t>(kDashLimit + 1u));
+    dwgBufferW validField;
+    validField.putBitLong(static_cast<std::int32_t>(kDashLimit));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH gradient-color count mutation changes field width\n";
+        return 3;
+    }
+    std::vector<std::uint8_t> overLimitBytes = validBytes;
+    if (!replaceEncodedBits(overLimitBytes, countStartBit, overLimitField)
+        || !differsOnlyWithinBits(validBytes, overLimitBytes, countStartBit,
+                                  validField.bitCount())
+        || !scanGradientColorControl(overLimitBytes, kDashLimit + 1u,
+                                     kDashLimit)) {
+        std::cerr << "complete over-limit HATCH gradient-color scan failed\n";
+        return 4;
+    }
+
+    TestableHatch hatch;
+    dwgBuffer validInput(validBytes.data(), validBytes.size());
+    const bool validParsed = hatch.parseDwg(kDashVersion, &validInput, 0u);
+    if (!validParsed || !containsGradientColorRun(hatch)) {
+        std::cerr << "valid AC1021 maximum HATCH gradient-color control failed\n";
+        std::cerr << "  parsed=" << validParsed
+                  << " inputGood=" << validInput.isGood()
+                  << " gradient=" << hatch.isGradient
+                  << " colors=" << hatch.gradColors.size() << '\n';
+        return 5;
+    }
+    dwgBuffer overLimitInput(overLimitBytes.data(), overLimitBytes.size());
+    if (hatch.parseDwg(kDashVersion, &overLimitInput, 0u)
+        || hatch.isGradient != 0 || !hatch.gradColors.empty()) {
+        std::cerr << "over-limit HATCH gradient-color refusal or state reset failed\n";
+        return 6;
+    }
+    dwgBuffer retryInput(validBytes.data(), validBytes.size());
+    if (!hatch.parseDwg(kDashVersion, &retryInput, 0u)
+        || !containsGradientColorRun(hatch)) {
+        std::cerr << "corrected same-instance HATCH gradient-color retry failed\n";
+        return 7;
+    }
+
+    std::cout << "AC1021 HATCH complete gradient-color count guard and retry: "
+              << "PASS colors=" << kDashLimit
+              << " mutatedCount=" << kDashLimit + 1u
+              << " frameBytes=" << validBytes.size() << '\n';
+    return 0;
 }
 
 void expectedSeedPoint(std::uint32_t index, double& x, double& y) {
@@ -1060,5 +1231,8 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string_view(argv[1]) == "--boundary-spline-fit-point-count")
         return runBoundarySplineFitPointCountCase();
+    if (argc == 2
+        && std::string_view(argv[1]) == "--gradient-color-count")
+        return runGradientColorCountCase();
     return 2;
 }
