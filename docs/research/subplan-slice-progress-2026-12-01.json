@@ -10478,12 +10478,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior, and corrected retry wherever the contract supports it. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, INSERT/MINSERT controls, and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-image-clip-vertex-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-image-clip-vertex-count"
+        ],
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH crease-count control."
+      },
+      {
+        "id": "SEC.4.ac1024-image-clip-vertex-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 IMAGE polygon clip-vertex count reader ceiling",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 dwgWriter24 IMAGE encoder, the local DRW_Image::parseDwg clipping-count guard, DwgObjectFrame frame extraction and ODA §20.4.80 field layout are available.",
+        "acceptance": "Generate an AC1024 IMAGE polygon clip body with 100,000 distinct finite 2RD points. Independently scan the complete positive count and payload, mutate only one same-width BL 91 bit to 100,001, and prove direct entity-parser refusal before clip-path reservation/traversal, prior-state reset and corrected same-instance retry under AddressSanitizer. ODA §20.4.80 defines the field layout; 100,000 is the local ceiling, not a DWG format maximum. Limit the result to body parsing; do not claim image dependency graph closure or outer-file parsing.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.json",
+          "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.md",
+          "tests/dwg_ac1024_image_clip_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners. Keep parser body/resource evidence separate from graph closure and native qualification.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 writer-generated polygon body is frame-extracted, independently scanned and parsed at 100,000 points. A one-bit over-limit mutation refuses before clip-path reserve/traversal, prior IMAGE state clears, and corrected same-instance retry passes under AddressSanitizer. ODA §20.4.80 documents the field layout; the 100,000 cap remains local policy."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-image-clip-vertex-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 IMAGE clip-vertex count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, the AC1024 IMAGE clip-vertex count, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, the AC1024 IMAGE clip-vertex count, INSERT/MINSERT controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MESH crease-count control."
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 IMAGE clip-vertex count control."
       }
     ]
   },
@@ -13689,6 +13727,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-mesh-crease-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-mesh-crease-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The AC1024 IMAGE polygon clip-vertex count outcome is complete with the ODA §20.4.80 field layout and a local writer/parser boundary control. Retire the prior count/length residual, record the exact BL 91 refusal/reset/retry result, and retain other source/version owners. The 100,000 limit is local policy, and image dependency/native qualification remains outside this body-count slice.",
+      "addedIds": [
+        "SEC.4.ac1024-image-clip-vertex-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-image-clip-vertex-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mesh-crease-count"
+      ],
+      "oldActiveTotal": 68,
+      "newActiveTotal": 69,
+      "oldCompletedTotal": 63,
+      "newCompletedTotal": 64,
+      "evidence": [
+        "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.json"
       ]
     }
   ],
