@@ -1,19 +1,48 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <cstdint>
+#include <algorithm>
 #include <iostream>
 #include <limits>
 #include <string_view>
 #include <vector>
 
 #include "drw_entities.h"
+#include "drw_header.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwgwriter21.h"
+
+class DwgBlockRecordXrefWireTestAccess {
+public:
+    static bool frame(dwgWriter15& writer, std::uint32_t handle,
+                      std::vector<std::uint8_t>& bytes) {
+        const auto found = std::find_if(
+            writer.m_objectMap.begin(), writer.m_objectMap.end(),
+            [handle](const auto& entry) { return entry.first == handle; });
+        if (found == writer.m_objectMap.end())
+            return false;
+        const auto& data = writer.buffer();
+        dwgBuffer frame(data.data() + found->second,
+                        data.size() - found->second);
+        const std::int32_t byteCount = frame.getModularShort();
+        const std::size_t start = frame.getPosition();
+        if (!frame.isGood() || byteCount <= 0
+            || start + static_cast<std::size_t>(byteCount) + 2u
+                > data.size() - found->second)
+            return false;
+        bytes.assign(data.begin() + found->second + start,
+                     data.begin() + found->second + start + byteCount);
+        return true;
+    }
+};
 
 namespace {
 
 constexpr DRW::Version kVersion = DRW::AC1024;
+constexpr DRW::Version kDashVersion = DRW::AC1021;
 constexpr std::uint32_t kPathLimit =
     static_cast<std::uint32_t>(DRW_Hatch::kMaxDxfItems);
+constexpr std::uint32_t kDashLimit = kPathLimit;
 
 struct BoundaryPaths {
     std::vector<std::uint8_t> bytes;
@@ -28,7 +57,12 @@ struct BoundaryPaths {
 class TestableHatch final : public DRW_Hatch {
 public:
     using DRW_Hatch::parseDwgBoundaryData;
+    using DRW_Hatch::parseDwg;
     using DRW_Hatch::resetDwgState;
+
+    bool parseCommon(DRW::Version version, dwgBuffer& input) {
+        return DRW_Entity::parseDwgCommon(version, &input, 0u);
+    }
 
     bool parseBoundary(const BoundaryPaths& source) {
         if (source.bitCount
@@ -177,6 +211,154 @@ bool containsTriangle(const TestableHatch& hatch) {
         && polyline->vertlist[2]->y == 1.0;
 }
 
+bool encodeDashControl(std::uint32_t dashCount,
+                       std::vector<std::uint8_t>& bytes) {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    DRW_Hatch source;
+    source.name = "ANSI31";
+    source.solid = 0;
+    source.scale = 1.0;
+    DRW_Hatch::PatternLine line;
+    line.dashList.reserve(dashCount);
+    for (std::uint32_t index = 0; index < dashCount; ++index)
+        line.dashList.push_back(static_cast<double>(index + 1u));
+    source.patternLines.push_back(std::move(line));
+    return writer.encodeEntity(&source)
+        && DwgBlockRecordXrefWireTestAccess::frame(
+            writer, source.handle, bytes);
+}
+
+bool scanDashControl(const std::vector<std::uint8_t>& bytes,
+                     std::uint32_t expectedCount,
+                     std::uint64_t* countStartBit = nullptr) {
+    if (bytes.empty())
+        return false;
+    dwgBuffer input(bytes.data(), bytes.size());
+    TestableHatch common;
+    if (!common.parseCommon(kDashVersion, input))
+        return false;
+    if (input.getBitLong() != 0 || input.getBitLong() != 0
+        || input.getBitDouble() != 0.0 || input.getBitDouble() != 0.0
+        || input.getBitLong() != 0 || input.getBitDouble() != 0.0
+        || input.getBitLong() != 0 || input.getBitDouble() != 0.0)
+        return false;
+    (void)input.get3BitDouble();
+    if (input.getBit() != 0 || input.getBit() != 0
+        || input.getBitLong() != 0)
+        return false;
+    (void)input.getBitShort(); // HATCH style.
+    (void)input.getBitShort(); // HATCH pattern type.
+    (void)input.getBitDouble(); // Overall angle.
+    (void)input.getBitDouble(); // Scale or spacing.
+    if (input.getBit() != 0 || input.getBitShort() != 1)
+        return false;
+    (void)input.getBitDouble(); // Pattern-line angle.
+    for (int field = 0; field < 4; ++field)
+        (void)input.getBitDouble(); // Base and offset coordinates.
+
+    if (countStartBit != nullptr)
+        *countStartBit = input.getPosition() * 8u + input.getBitPos();
+    if (input.getBitShort() != expectedCount)
+        return false;
+    for (std::uint32_t index = 0; index < kDashLimit; ++index)
+        if (input.getBitDouble() != static_cast<double>(index + 1u))
+            return false;
+    return input.getBitLong() == 0 && input.isGood(); // No seed points.
+}
+
+bool replaceEncodedBits(std::vector<std::uint8_t>& target,
+                        std::uint64_t targetStartBit,
+                        const dwgBufferW& replacement) {
+    if (targetStartBit > static_cast<std::uint64_t>(target.size()) * 8u
+        || replacement.bitCount()
+            > static_cast<std::uint64_t>(target.size()) * 8u
+                - targetStartBit)
+        return false;
+    for (std::uint64_t index = 0; index < replacement.bitCount(); ++index) {
+        const bool set = ((replacement.data()[index / 8u]
+                           >> (7u - index % 8u)) & 1u) != 0;
+        const std::uint64_t targetBit = targetStartBit + index;
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            0x80u >> (targetBit % 8u));
+        if (set)
+            target[targetBit / 8u] |= mask;
+        else
+            target[targetBit / 8u] &= static_cast<std::uint8_t>(~mask);
+    }
+    return true;
+}
+
+bool containsDashRun(const TestableHatch& hatch) {
+    if (hatch.deflines != 1 || hatch.patternLines.size() != 1u
+        || hatch.patternLines.front().dashList.size() != kDashLimit)
+        return false;
+    for (std::uint32_t index = 0; index < kDashLimit; ++index)
+        if (hatch.patternLines.front().dashList[index]
+            != static_cast<double>(index + 1u))
+            return false;
+    return true;
+}
+
+int runPatternDashCountCase() {
+    std::vector<std::uint8_t> validBytes;
+    if (!encodeDashControl(kDashLimit, validBytes)) {
+        std::cerr << "could not encode AC1021 HATCH dash control\n";
+        return 1;
+    }
+    std::uint64_t countStartBit = 0;
+    if (!scanDashControl(validBytes, kDashLimit, &countStartBit)) {
+        std::cerr << "complete HATCH dash-run scan failed\n";
+        return 2;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitShort(static_cast<std::uint16_t>(kDashLimit + 1u));
+    dwgBufferW validField;
+    validField.putBitShort(static_cast<std::uint16_t>(kDashLimit));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH dash count mutation changes field width\n";
+        return 3;
+    }
+    std::vector<std::uint8_t> overLimitBytes = validBytes;
+    if (!replaceEncodedBits(overLimitBytes, countStartBit, overLimitField)
+        || !scanDashControl(overLimitBytes, kDashLimit + 1u)) {
+        std::cerr << "complete over-limit HATCH dash control scan failed\n";
+        return 4;
+    }
+
+    TestableHatch hatch;
+    dwgBuffer validInput(validBytes.data(), validBytes.size());
+    if (!hatch.parseDwg(kDashVersion, &validInput, 0u)
+        || !containsDashRun(hatch)) {
+        std::cerr << "valid AC1021 maximum HATCH dash control failed\n";
+        return 5;
+    }
+    dwgBuffer overLimitInput(overLimitBytes.data(), overLimitBytes.size());
+    if (hatch.parseDwg(kDashVersion, &overLimitInput, 0u)
+        || !hatch.patternLines.empty() || hatch.deflines != 0) {
+        std::cerr << "over-limit HATCH dash refusal or state reset failed\n";
+        return 6;
+    }
+    dwgBuffer retryInput(validBytes.data(), validBytes.size());
+    if (!hatch.parseDwg(kDashVersion, &retryInput, 0u)
+        || !containsDashRun(hatch)) {
+        std::cerr << "corrected same-instance HATCH dash retry failed\n";
+        return 7;
+    }
+
+    std::cout << "AC1021 HATCH complete pattern dash count guard and retry: "
+              << "PASS dashes=" << kDashLimit
+              << " mutatedCount=" << kDashLimit + 1u
+              << " frameBytes=" << validBytes.size() << '\n';
+    return 0;
+}
+
 } // namespace
 
 int runCountCase(bool vertexCountCase) {
@@ -260,5 +442,7 @@ int main(int argc, char** argv) {
         return runCountCase(true);
     if (argc == 2 && std::string_view(argv[1]) == "--boundary-handle-count")
         return runBoundaryHandleCountCase();
+    if (argc == 2 && std::string_view(argv[1]) == "--pattern-dash-count")
+        return runPatternDashCountCase();
     return 2;
 }
