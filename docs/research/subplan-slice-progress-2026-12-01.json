@@ -8357,14 +8357,52 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-r2007-data-page-profile-corpus",
+          "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages"
+        ],
         "deliverable": "Qualify remaining DWG page geometry and compression profiles by exact version and page owner.",
         "readiness": "conditional",
         "dependsOn": "The generated AC1021 section-map uncompressed-extent guard is complete. Select the next distinct AC1021 physical data-page or R2004+ system/data-page profile and bind its layout to ODA v5.4.1 and a concrete reader source path.",
         "acceptance": "Build a valid source-bound page control and an exact geometry or compression mutation that reaches the selected reader guard; prove bounded refusal, diagnostic and output-state behavior, and corrected page/full-file retry where supported. Keep AC1021 physical data-page and R2004+ profiles distinct.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after qualifying the generated AC1021 R2007 data-page transform and ambiguity profiles while retaining other AC1021 range and R2004+ profiles as conditional work."
+      },
+      {
+        "id": "SEC.4.ac1021-r2007-data-page-profile-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify generated AC1021 data-page transform selection, ambiguous extent refusal and corrected page retry.",
+        "readiness": "ready",
+        "dependsOn": "The production dwgReader21::parseDataPage path, ODA v5.4.1 \u00a75.4 and generated AC1021 page buffers are available.",
+        "acceptance": "Accept generated verbatim and RS page profiles and compressed+RS pages; reject a compressed page at a raw-only extent with PageGeometry and unchanged output; reject an uncompressed raw/RS extent collision without CRC evidence, preserve output, then accept corrected pages on the same decoder under AddressSanitizer.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.md",
+          "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.json",
+          "tests/dwg_reader_matrix_tests.cpp",
+          "CMakeLists.txt"
+        ],
+        "readinessReason": "ODA v5.4.1 \u00a75.4 documents the AC1021 data-page transform sequence. The generated positive, malformed-profile, ambiguous-extent, output-preservation and same-reader retry controls pass in a focused ASan CTest."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining AC1021 page range/arithmetic cases and R2004+ page geometry/compression profiles.",
+        "readiness": "conditional",
+        "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
+        "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "One AC1021 section-map page extent is now qualified; the remaining physical page-compression and R2004+ page layouts are distinct profiles and need a specific owner before a complete mutation can be prepared."
+        "readinessReason": "The AC1021 section-map extent and core data-page transform profiles are qualified. Remaining AC1021 range/arithmetic cases and R2004+ page formats require their own exact version and reader owner."
       },
       {
         "id": "SEC.4.truncation-retry-corpus",
@@ -14497,6 +14535,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.md",
         "docs/research/parser-security-ac1021-section-map-page-extent-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The existing generated AC1021 data-page control closes one exact profile: it accepts verbatim/RS and compressed+RS pages, rejects a compressed raw-only extent, rejects an uncompressed raw/RS extent collision without CRC evidence while preserving output, and accepts corrected pages on the same decoder. Retire the prior page residual into this completion and a conditional residual for remaining AC1021 range arithmetic and R2004+ profiles.",
+      "addedIds": [
+        "SEC.4.ac1021-r2007-data-page-profile-corpus",
+        "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages"
+      ],
+      "retiredIds": [
+        "SEC.4.dwg-page-profile-after-ac1021-section-map-extent"
+      ],
+      "oldActiveTotal": 82,
+      "newActiveTotal": 83,
+      "oldCompletedTotal": 77,
+      "newCompletedTotal": 78,
+      "evidence": [
+        "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.md",
+        "docs/research/parser-security-ac1021-data-page-profile-2026-12-04.json"
       ]
     }
   ],

@@ -1996,7 +1996,7 @@ if(LIBDXFRW_BUILD_TESTS)
     add_test(NAME libdxfrw_dwg_r2007_data_page_crc_profiles
         COMMAND libdxfrw_dwg_reader_matrix_tests --r2007-data-page-profiles)
     set_tests_properties(libdxfrw_dwg_r2007_data_page_crc_profiles PROPERTIES
-        LABELS "fast;dwg;crc;generated;AC1021"
+        LABELS "fast;security;dwg;data-page;profile;crc;generated;AC1021;geometry;compression;retry;transaction"
         TIMEOUT 30)
     add_test(NAME libdxfrw_dwg_r2007_section_map_page_extent
         COMMAND libdxfrw_dwg_reader_matrix_tests
