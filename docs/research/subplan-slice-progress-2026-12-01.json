@@ -6365,12 +6365,17 @@
         "readiness": "ready",
         "dependsOn": "Use parentScopes[P8-D2.input] and identify a distinct source-bound HEADER/TABLES/root/entity/OBJECTS graph and consumer owner; prior mechanical graph and circle evidence must not be credited again.",
         "acceptance": "Required outcome: Pin a selected HEADER, TABLES, root, entity and OBJECTS graph. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d2-input-profile-inventory-2026-12-04.md",
+          "docs/research/p8d2-input-profile-inventory-2026-12-04.json",
+          "docs/research/p8-d2-generated-graph-preflight-2026-12-03.md",
+          "docs/research/p8-d2-generated-graph-evidence-2026-12-03.tar.gz"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local graph inventory can start; prior mechanical HEADER/material/layer and associated circle evidence overlaps the initial candidate. Identify a materially distinct source occurrence and consumer comparison; see docs/research/p8-consumer-inventory-readiness-2026-12-02.json."
+        "readinessReason": "One distinct generated AC1024 material graph, its generator/consumer identities, historical operation, selected physical links and peer comparison are pinned. This closes input/owner inventory only; producer DWG, C2/C3 graph closure, fresh current-header consumer build, native operations and output support remain open."
       },
       {
         "id": "P8-D2.input.s02",
