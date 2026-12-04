@@ -1,0 +1,75 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1024-mleader-leader-line-count-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010",
+    "entity": "MLEADER (AcDbMLeader), root leader-line count",
+    "operation": "DRW_MLeader::parseDwg direct entity-body parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "parseMLeaderRoot leader-line count, root.leaderLines reservation and repeated line parsing",
+    "guard_lines": "32708-32713",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_helper_span_sha256": "ed474d600a5e0c62526a24b4a830447fa6ed42847f0922e5143216f634aaa1a6",
+    "worktree_spans_match_committed_head": true
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "url": "https://static.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=207",
+    "section": "20.4.86 MLeaderAnnotContext",
+    "field_layout": "Each leader root has a BL number-of-leader-lines field followed by repeated leader-line records.",
+    "format_claim": "ODA documents the count field and repeated-record relationship. The 5,000 ceiling exercised here is local reader policy, not a DWG format maximum."
+  },
+  "control": {
+    "generator": "in-tree AC1024 dwgWriter24::encodeEntity",
+    "root_profile": "one root with 5,000 leader lines, each containing two finite points; no root or line breaks and no text/block content",
+    "positive_count": 5000,
+    "mutated_count": 5001,
+    "object_bytes": 163008,
+    "changed_count_bits": 1,
+    "positive": "The generated object frame passes DwgObjectFrame validation. An independent cursor scanner confirms the line count and walks all 5,000 line records in the current local writer representation; DRW_MLeader::parseDwg parses the complete body and publishes all 5,000 lines and their points.",
+    "mutation": "Change one bit in the same-width leader-line-count BL from 5,000 to 5,001, leaving all 5,000 line records unchanged.",
+    "refusal": "The local readTableBodyCount/kMaxMLeaderItems guard refuses before root.leaderLines reservation and line traversal.",
+    "state_on_refusal": "The prior MLEADER handle and context roots, including all leader lines and their points, are reset.",
+    "retry": "A corrected one-line, two-point root parses on the same DRW_MLeader instance.",
+    "direct_output": "AC1024 MLEADER leader-line count and retry: PASS positiveCount=5000 mutatedCount=5001 objectBytes=163008 changedCountBits=1"
+  },
+  "limitations": [
+    "The 5,000 leader-line ceiling is local reader policy, not a DWG format maximum.",
+    "This is a generated in-tree writer/parser profile, not an independent-producer wire qualification.",
+    "ODA §20.4.86 lists additional per-line break-info and segment-index fields that the current model/writer/parser representation does not encode; the scanner follows the local representation and does not establish interoperability for those line records.",
+    "The mutated entity body is parsed directly; the test does not recompute the frame CRC or run the outer file parser.",
+    "The local MLEADER-style handle is null; style/object graph closure and native annotation behavior are not qualified."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1024_mleader_leader_line_count_security_tests.cpp",
+    "test_source_sha256": "e6ebccbd0ce79befc1dd1d306779fdfb82c7ecf467c99289b8468d1efed5c81a",
+    "cmake": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ac1024_mleader_leader_line_count_corpus"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_security_ac1024_mleader_leader_line_count_tests -j2",
+      "result": "passed with AddressSanitizer and -Werror; test target declares a C++14 minimum"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R ^libdxfrw_security_ac1024_mleader_leader_line_count_corpus$ --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.71 seconds"
+    },
+    {
+      "command": "build-asan-custom/tests/libdxfrw_security_ac1024_mleader_leader_line_count_tests",
+      "result": "passed; 5,000 leader lines accepted and one-bit mutation to 5,001 refused; corrected retry passed"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}
