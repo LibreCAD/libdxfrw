@@ -9888,6 +9888,39 @@
         "readinessReason": "The ODA field and repeated handle role are source-bound; the maximum valid generated control, one-bit same-width mutation, guard refusal, state reset and retry all pass under ASan."
       },
       {
+        "id": "SEC.4.ac1021-insert-owned-attribute-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 INSERT owned-attribute count guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.9 defines the R2004+ INSERT Owned Object Count BL and repeated ATTRIB hard-owner handles; the in-tree AC1021 writer and DRW_Insert::parseDwg support this exact profile.",
+        "acceptance": "Generate and fully parse an AC1021 INSERT with exactly 1,000,000 encoded ATTRIB references. Change only one bit in the same-width BL count to 1,000,001; prove full-parser refusal at the local count guard, input invalidation, reset of prior state and corrected same-object retry under AddressSanitizer. The ceiling is local reader policy, not a DWG format maximum. Repeated targets do not qualify graph closure or independent/native behavior.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-insert-owned-attribute-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-insert-owned-attribute-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 plain INSERT owned-attribute count is atomic. MINSERT, unique target identities, graph closure and other versions/count owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA field and hard-owner role are source-bound; the maximum valid generated control, one-bit same-width mutation, guard refusal, state reset and retry all pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-insert-owned-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 POLYLINE and INSERT owned-object counts",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D POLYLINE and plain INSERT owned-object counts and previously completed count/length controls.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and valid control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the AC1021 POLYLINE and INSERT owned-object counts and all prior completed count/length outcomes.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 INSERT owned-attribute count."
+      },
+      {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-owned-count",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining versioned DWG count and length owners after the AC1021 POLYLINE owned-object count",
@@ -9895,12 +9928,15 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D POLYLINE owned-object count and previously completed count/length controls.",
         "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and valid control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude the AC1021 2D POLYLINE owned-object count and all prior completed count/length outcomes.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 2D POLYLINE owned-object count."
+        "supersededBy": [
+          "SEC.4.ac1021-insert-owned-attribute-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-insert-owned-count"
+        ],
+        "readinessReason": "Retired after the exact AC1021 INSERT owned-attribute count was qualified; the replacement keeps the next versioned count/length owner conditional."
       },
       {
         "id": "SEC.4.ac1024-viewport-handle-tail-truncation-corpus",
@@ -12948,6 +12984,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-polyline-owned-object-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-polyline-owned-object-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 INSERT maximum owned-attribute count control is complete. Retire the previous broad count/length residual, record this exact source-bound INSERT case, and retain other owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-insert-owned-attribute-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-insert-owned-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-owned-count"
+      ],
+      "oldActiveTotal": 55,
+      "newActiveTotal": 56,
+      "oldCompletedTotal": 50,
+      "newCompletedTotal": 51,
+      "evidence": [
+        "docs/research/parser-security-ac1021-insert-owned-attribute-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-insert-owned-attribute-count-2026-12-04.json"
       ]
     }
   ],
