@@ -1,0 +1,73 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1021-hatch-gradient-color-book-text-budget-length-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007",
+    "object": "HATCH",
+    "operation": "full DRW_Hatch::parseDwg parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "readBoundedHatchGradient",
+    "aggregate_guard_lines": "2288-2294",
+    "color_book_field_guard_lines": "2350-2355",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "resource_ceiling_bytes": 16777216,
+    "ceiling_semantics": "local decoded UTF-8 byte budget, not a DWG format maximum"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "section": "20.4.75 HATCH",
+    "fields": [
+      {"name": "gradient color record", "wire": "BD/BS/BL/RC plus optional text", "repeat": "gradient color count"},
+      {"name": "optional gradient color-book name", "wire": "TV", "condition": "color flag 0x02"},
+      {"name": "gradient name", "wire": "TV", "dxf_group": 470}
+    ]
+  },
+  "control": {
+    "generator": "in-tree AC1021 DWG writer plus decoded string-stream scanner and scalar UTF-16 unit-length mutation",
+    "valid_color_count": 512,
+    "color_book_name_bytes_each": 32768,
+    "aggregate_decoded_text_bytes": 16777216,
+    "frame_bytes": 33563709,
+    "mutation": "replace only the final color-book-name encoded UTF-16 length from 32769 to 32770 units; field width, frame size, and all bits outside the field remain unchanged",
+    "record_scan": "all 512 gradient records, packed colors, color flag 0x02, each encoded color-book length and UTF-16 code unit, empty gradient name, and HATCH name",
+    "refusal": "full parser rejects when accumulated decoded text exceeds the local aggregate byte budget",
+    "state_on_refusal": "gradient state and gradient color list are reset",
+    "retry": "corrected frame accepted on the same parser instance"
+  },
+  "limitations": [
+    "This slice reaches the aggregate guard using color-book names; it does not independently qualify a non-empty final gradient-name contribution.",
+    "The over-budget mutation increases the encoded length by one UTF-16 unit without a matching physical color-book character.",
+    "The control is produced by the in-tree AC1021 writer; independent producer/native CAD qualification and gradient semantic interoperability are not established.",
+    "This does not qualify graph resolution, other count/length owners, or release-level fuzz/sanitizer coverage."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1024_hatch_path_count_security_tests.cpp",
+    "test_source_sha256": "1d980c2a7290c73cccec46386d1c2714a9f6a645aa5225315ded2be938ebb7b7",
+    "cmake": "tests/CMakeLists.txt",
+    "cmake_sha256": "4eb5a59cd7edda7d0151ed5dc7a73b17e9107bb4a50e0e42e677f0d2d5de10d0",
+    "ctest": "libdxfrw_security_ac1021_hatch_gradient_book_text_budget_length",
+    "direct_output": "AC1021 HATCH aggregate gradient color-book text guard: PASS records=512 textBytes=16777216 mutatedUnits=32770 frameBytes=33563709"
+  },
+  "checks": [
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_dwg_hatch_path_count_security_tests -j2",
+      "result": "passed"
+    },
+    {
+      "command": "build-asan-custom/tests/libdxfrw_dwg_hatch_path_count_security_tests --gradient-book-string-budget-length",
+      "result": "passed under AddressSanitizer"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R 'libdxfrw_security_ac102[124]_hatch' --output-on-failure",
+      "result": "passed 12/12 under AddressSanitizer in 37.30 seconds"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

@@ -274,7 +274,8 @@ bool encodeGradientColorControl(std::uint32_t colorCount,
             writer, source.handle, bytes);
 }
 
-bool encodeGradientTextBudgetControl(std::vector<std::uint8_t>& bytes) {
+bool encodeGradientTextBudgetControl(std::vector<std::uint8_t>& bytes,
+                                     bool useColorBookName = false) {
     DRW_Header header;
     dwgWriter21 writer(nullptr, &header);
     if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
@@ -282,7 +283,8 @@ bool encodeGradientTextBudgetControl(std::vector<std::uint8_t>& bytes) {
         || !writer.writeDwgObjects())
         return false;
 
-    const std::string colorName(kGradientTextCharsPerName, 'A');
+    const std::string gradientText(kGradientTextCharsPerName,
+                                   useColorBookName ? 'B' : 'A');
     DRW_Hatch source;
     source.name = "GRADIENT-STRING-BUDGET";
     source.solid = 1;
@@ -291,8 +293,10 @@ bool encodeGradientTextBudgetControl(std::vector<std::uint8_t>& bytes) {
     for (std::uint32_t index = 0; index < kGradientTextStopCount; ++index) {
         const double value = static_cast<double>(index)
             / static_cast<double>(kGradientTextStopCount - 1u);
-        source.gradColors.emplace_back(value, 0x00A6FF, 0, 0xC2u,
-                                       colorName);
+        source.gradColors.emplace_back(
+            value, 0x00A6FF, 0, 0xC2u,
+            useColorBookName ? UTF8STRING() : gradientText,
+            useColorBookName ? gradientText : UTF8STRING());
     }
     return writer.encodeEntity(&source)
         && DwgBlockRecordXrefWireTestAccess::frame(
@@ -391,7 +395,8 @@ bool scanGradientColorControl(const std::vector<std::uint8_t>& bytes,
 
 bool scanGradientTextBudgetControl(const std::vector<std::uint8_t>& bytes,
                                    std::uint64_t* lastNameLengthStartBit =
-                                       nullptr) {
+                                       nullptr,
+                                   bool useColorBookName = false) {
     if (bytes.empty())
         return false;
     DRW_TextCodec decoder;
@@ -416,7 +421,7 @@ bool scanGradientTextBudgetControl(const std::vector<std::uint8_t>& bytes,
         if (body.getBitDouble() != expectedValue
             || body.getBitShort() != 0
             || body.getBitLong() != expectedPackedColor
-            || body.getRawChar8() != 1u)
+            || body.getRawChar8() != (useColorBookName ? 2u : 1u))
             return false;
 
         if (index + 1u == kGradientTextStopCount
@@ -429,7 +434,8 @@ bool scanGradientTextBudgetControl(const std::vector<std::uint8_t>& bytes,
             const std::uint8_t low = strings.getRawChar8();
             const std::uint8_t high = strings.getRawChar8();
             const bool isTerminator = unit + 1u == kGradientTextUnitsPerName;
-            if (low != (isTerminator ? 0u : static_cast<std::uint8_t>('A'))
+            const std::uint8_t expectedChar = useColorBookName ? 'B' : 'A';
+            if (low != (isTerminator ? 0u : expectedChar)
                 || high != 0u)
                 return false;
         }
@@ -585,7 +591,8 @@ int runGradientColorCountCase() {
     return 0;
 }
 
-bool containsGradientTextBudgetHatch(const TestableHatch& hatch) {
+bool containsGradientTextBudgetHatch(const TestableHatch& hatch,
+                                     bool useColorBookName = false) {
     if (hatch.isGradient != 1
         || hatch.gradColors.size() != kGradientTextStopCount)
         return false;
@@ -593,22 +600,31 @@ bool containsGradientTextBudgetHatch(const TestableHatch& hatch) {
         static_cast<std::size_t>(kGradientTextCharsPerName);
     const auto& first = hatch.gradColors.front();
     const auto& last = hatch.gradColors.back();
+    const UTF8STRING& firstText = useColorBookName
+        ? first.colorBookName : first.colorName;
+    const UTF8STRING& lastText = useColorBookName
+        ? last.colorBookName : last.colorName;
+    const UTF8STRING& firstOtherText = useColorBookName
+        ? first.colorName : first.colorBookName;
+    const UTF8STRING& lastOtherText = useColorBookName
+        ? last.colorName : last.colorBookName;
     return first.value == 0.0 && first.rgb == 0x00A6FF
         && first.colorMethod == 0xC2u
-        && first.colorName.size() == expectedBytes
+        && firstText.size() == expectedBytes && firstOtherText.empty()
         && last.value == 1.0 && last.rgb == 0x00A6FF
         && last.colorMethod == 0xC2u
-        && last.colorName.size() == expectedBytes;
+        && lastText.size() == expectedBytes && lastOtherText.empty();
 }
 
-int runGradientTextBudgetLengthCase() {
+int runGradientTextBudgetLengthCase(bool useColorBookName = false) {
     std::vector<std::uint8_t> validBytes;
-    if (!encodeGradientTextBudgetControl(validBytes)) {
+    if (!encodeGradientTextBudgetControl(validBytes, useColorBookName)) {
         std::cerr << "could not encode AC1021 HATCH gradient-text budget control\n";
         return 1;
     }
     std::uint64_t lengthStartBit = 0;
-    if (!scanGradientTextBudgetControl(validBytes, &lengthStartBit)) {
+    if (!scanGradientTextBudgetControl(validBytes, &lengthStartBit,
+                                       useColorBookName)) {
         std::cerr << "complete HATCH gradient-text budget scan failed\n";
         return 2;
     }
@@ -636,7 +652,7 @@ int runGradientTextBudgetLengthCase() {
     TestableHatch hatch;
     dwgBuffer validInput(validBytes.data(), validBytes.size(), &decoder);
     if (!hatch.parseDwg(kDashVersion, &validInput, 0u)
-        || !containsGradientTextBudgetHatch(hatch)) {
+        || !containsGradientTextBudgetHatch(hatch, useColorBookName)) {
         std::cerr << "valid AC1021 HATCH gradient-text budget control failed\n";
         return 5;
     }
@@ -649,16 +665,24 @@ int runGradientTextBudgetLengthCase() {
     }
     dwgBuffer retryInput(validBytes.data(), validBytes.size(), &decoder);
     if (!hatch.parseDwg(kDashVersion, &retryInput, 0u)
-        || !containsGradientTextBudgetHatch(hatch)) {
+        || !containsGradientTextBudgetHatch(hatch, useColorBookName)) {
         std::cerr << "corrected same-instance gradient-text retry failed\n";
         return 7;
     }
 
-    std::cout << "AC1021 HATCH aggregate gradient-text length guard and retry: "
-              << "PASS colorNames=" << kGradientTextStopCount
-              << " textBytes=" << kGradientTextByteBudget
-              << " mutatedUnits=" << kGradientTextUnitsPerName + 1u
-              << " frameBytes=" << validBytes.size() << '\n';
+    if (useColorBookName) {
+        std::cout << "AC1021 HATCH aggregate gradient color-book text guard: "
+                  << "PASS records=" << kGradientTextStopCount
+                  << " textBytes=" << kGradientTextByteBudget
+                  << " mutatedUnits=" << kGradientTextUnitsPerName + 1u
+                  << " frameBytes=" << validBytes.size() << '\n';
+    } else {
+        std::cout << "AC1021 HATCH aggregate gradient-text length guard and retry: "
+                  << "PASS colorNames=" << kGradientTextStopCount
+                  << " textBytes=" << kGradientTextByteBudget
+                  << " mutatedUnits=" << kGradientTextUnitsPerName + 1u
+                  << " frameBytes=" << validBytes.size() << '\n';
+    }
     return 0;
 }
 
@@ -1422,5 +1446,8 @@ int main(int argc, char** argv) {
     if (argc == 2
         && std::string_view(argv[1]) == "--gradient-string-budget-length")
         return runGradientTextBudgetLengthCase();
+    if (argc == 2
+        && std::string_view(argv[1]) == "--gradient-book-string-budget-length")
+        return runGradientTextBudgetLengthCase(true);
     return 2;
 }
