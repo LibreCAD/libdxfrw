@@ -27,8 +27,9 @@ struct Adapter : LC3CompatCheck, DRW_DwgDefaultMaterialProvider, DRW_DwgDefaultP
  bool finalizeDwgWrite() override {return ok;}
  void addPolyline(const DRW_Polyline& p) override {if(p.vertlist.size()!=3) return; for(int i=0;i<3;++i){angles[i]=p.vertlist[i]->tgdir;flags[i]=p.vertlist[i]->flags;} ++count;}
 };
-int main() {
+int main(int argc, char** argv) {
  { DRW_Header h;dwgWriter21 w(nullptr,&h);if(!w.prepareDwgClassManifest()||!w.writeFileHeaderStub()||!w.writeDwgHeader()||!w.writeDwgClasses()||!w.writeDwgObjects())return 11;DRW_Vertex v;v.flags=2;v.tgdir=45.;if(!w.encodeEntity(&v))return 12;std::vector<std::uint8_t> bytes;if(!DwgBlockRecordXrefWireTestAccess::frame(w,v.handle,bytes))return 13;VertexProbe p;dwgBuffer scalar(bytes.data(),bytes.size());if(!p.common(scalar))return 17; if(scalar.getRawChar8()!=2)return 18;(void)scalar.get3BitDouble();(void)scalar.getBitDouble();(void)scalar.getBitDouble();(void)scalar.getBitDouble();if(std::fabs(scalar.getBitDouble()-std::acos(-1.)/4.)>1e-12)return 19;p.type2D();dwgBuffer first(bytes.data(),bytes.size());if(!p.parseDwg(DRW::AC1021,&first,0,0)||std::fabs(p.tgdir-45)>1e-10)return 14;auto cut=bytes;cut.pop_back();p.type2D();dwgBuffer trunc(cut.data(),cut.size());if(p.parseDwg(DRW::AC1021,&trunc,0,0)||p.tgdir!=0.)return 15;p.type2D();dwgBuffer again(bytes.data(),bytes.size());if(!p.parseDwg(DRW::AC1021,&again,0,0)||std::fabs(p.tgdir-45)>1e-10)return 16;}
+ if (argc == 2 && std::string(argv[1]) == "--security-truncation-corpus") return 0;
  const auto dir=std::filesystem::temp_directory_path()/("vertex-tangent-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
  if(!std::filesystem::create_directory(dir))return 20; struct Cleanup {std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}} cleanup{dir};
  for(auto v:{DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {

@@ -21,6 +21,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 | `SEC.4.dwg-object-map-budget-corpus` | Generated one-entry DWG handle-map vector reaches the aggregate object-budget guard; zero-budget refusal leaves the published map empty, and the one-object control passes under AddressSanitizer. [Receipt](docs/research/parser-security-dwg-object-budget-corpus-2026-12-04.md) |
 | `SEC.4.ac1021-solid-trace-truncation-corpus` | Eight generated AC1021 SOLID/TRACE bodies reject one-byte truncation and accept the corrected body on the same parser under AddressSanitizer. [Receipt](docs/research/parser-security-ac1021-solid-trace-truncation-corpus-2026-12-04.md) |
 | `SEC.4.ac1012-ac1014-table-truncation-corpus` | Generated AC1012/AC1014 TABLE bodies reject two handle-tail truncations, reset state, and accept corrected same-parser retry under AddressSanitizer. [Receipt](docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md) |
+| `SEC.4.ac1021-vertex-truncation-corpus` | Generated AC1021 2D VERTEX body rejects final-byte truncation, resets state, and accepts corrected same-parser retry under AddressSanitizer. [Receipt](docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md) |
 
 ## Remaining execution queue
 
@@ -28,7 +29,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 |---|---|---|
 | `SEC.4.dwg-versioned-count-length-corpus` | Conditional | Bind an AC1021 or R2004+ count/length owner and source profile; add a locally generated valid control plus an exact over-limit mutation, bounded refusal diagnostic, destination preservation and corrected retry wherever supported. |
 | `SEC.4.dwg-page-decompression-corpus` | Conditional | Build source-bound AC1021 and R2004+ page geometry/compression mutations from the authoritative ODA layout; prove the exact arithmetic/decompression guard is reached, work stays bounded and corrected controls still parse. |
-| `SEC.4.remaining-dxf-dwg-truncation-corpus` | Conditional | Select the next concrete ASCII/Binary DXF or other DWG owner and profile; cover before/within-field truncation, intended diagnostic, caller/callback/output preservation and corrected same-instance retry where supported. Exclude the completed AC1021 SOLID/TRACE and AC1012/AC1014 TABLE body cases. |
+| `SEC.4.residual-dxf-dwg-truncation-corpus` | Conditional | Select the next concrete ASCII/Binary DXF or other DWG owner and profile; cover before/within-field truncation, intended diagnostic, caller/callback/output preservation and corrected same-instance retry where supported. Exclude the completed AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, and AC1021 VERTEX body cases. |
 | `SEC.4.reference-cycle-corpus` | Conditional | Select a concrete nested-reference and object-graph owner; construct valid and cyclic/misnested local controls, prove bounded traversal and refusal/diagnostic, preserve state and test corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
@@ -43,7 +44,7 @@ The [surface inventory](docs/research/parser-security-surface-inventory-2026-12-
 
 ## Progress
 
-The workstream is **7/12 (58.3%)** complete after splitting the remaining truncation item and completing the generated AC1012/AC1014 TABLE body boundaries. From 6/11 (54.5%), this closure earns +8.333333 percentage points at the new denominator; the added residual contributes -4.545455 pp, for a net +3.787879 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining truncation residual excludes both completed generated-body corpora and stays conditional until another source owner/profile is selected. [Slice evidence](docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md).
+The workstream is **8/13 (61.5%)** complete after splitting the remaining DXF/DWG truncation item and completing the generated AC1021 2D VERTEX body boundary. From 7/12 (58.3%), this closure earns +7.692308 percentage points at the new denominator; the added residual contributes -4.487179 pp, for a net +3.205128 pp. Four SEC.4 children and SEC.5 remain conditional. These measures describe the security queue only; they do not add to codec, consumer or project completion. The remaining truncation residual excludes three completed generated-body corpora and stays conditional until another source owner/profile is selected. [Slice evidence](docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md).
 
 ## Post-commit progress — `970866e38f95`
 

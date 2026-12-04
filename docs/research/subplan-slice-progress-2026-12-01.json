@@ -8369,14 +8369,52 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-vertex-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-corpus"
+        ],
         "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
         "readiness": "conditional",
         "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
         "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and the intended diagnostic, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Exclude the completed AC1021 SOLID/TRACE and AC1012/AC1014 TABLE body cases.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after isolating a generated AC1021 2D VERTEX body boundary with direct refusal, state reset and corrected same-parser retry; other DXF/DWG profiles remain conditional."
+      },
+      {
+        "id": "SEC.4.ac1021-vertex-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify generated AC1021 2D VERTEX body truncation with corrected same-parser retry",
+        "readiness": "ready",
+        "dependsOn": "For the selected outcome: use the repository dwgWriter21 AC1021 VERTEX control and the direct DRW_Vertex::parseDwg owner; isolate parser truncation from the separate 3D writer check.",
+        "acceptance": "Require a full generated AC1021 2D VERTEX body to parse; a final-byte truncation must fail and reset tangent state; the corrected body must parse on the same parser instance.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.json",
+          "tests/dwg_vertex_tangent_units_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The exact generated body, direct parser owner, reset assertion and corrected retry pass in a dedicated AddressSanitizer CTest. The broader test\u2019s later writer assertion is recorded separately."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining selected DXF and DWG truncation boundaries with corrected retry",
+        "readiness": "conditional",
+        "dependsOn": "Select the next concrete ASCII or Binary DXF record owner or another DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, and callback/output state contract.",
+        "acceptance": "For each selected remaining boundary, truncate immediately before and within the guarded field; prove bounded refusal and intended diagnostics, preserve caller/callback/output state, and retry the corrected input on the same facade where reuse is supported. Exclude the completed AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, and AC1021 VERTEX body cases.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The AC1021 SOLID/TRACE and AC1012/AC1014 TABLE body cases are complete. The next concrete DXF or other DWG owner and its source mutation have not yet been selected; choose one profile before making this residual ready."
+        "readinessReason": "Three generated body-level DWG truncation outcomes are complete. The next concrete DXF or other DWG owner and source mutation have not yet been selected; choose a profile before making this residual ready."
       },
       {
         "id": "SEC.4.reference-cycle-corpus",
@@ -10491,6 +10529,26 @@
       "evidence": [
         "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1012-ac1014-table-truncation-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The selected DXF/DWG truncation residual still spanned multiple owners. Retire it after closing one generated AC1021 2D VERTEX body boundary, isolated from a separate failing writer assertion; keep the remaining DXF/DWG profiles conditional. Scope expansion adds one active child; only the focused parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1021-vertex-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-corpus"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dxf-dwg-truncation-corpus"
+      ],
+      "oldActiveTotal": 12,
+      "newActiveTotal": 13,
+      "oldCompletedTotal": 7,
+      "newCompletedTotal": 8,
+      "evidence": [
+        "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1021-vertex-truncation-corpus-2026-12-04.json"
       ]
     }
   ],

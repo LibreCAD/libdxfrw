@@ -7473,6 +7473,11 @@ target_include_directories(libdxfrw_dwg_vertex_tangent_units_tests PRIVATE ${CMA
 target_link_libraries(libdxfrw_dwg_vertex_tangent_units_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_vertex_tangent_units COMMAND libdxfrw_dwg_vertex_tangent_units_tests)
 set_tests_properties(libdxfrw_dwg_vertex_tangent_units PROPERTIES LABELS "fast;dwg;geometry;transaction" TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1021_vertex_truncation_corpus
+    COMMAND libdxfrw_dwg_vertex_tangent_units_tests --security-truncation-corpus)
+set_tests_properties(libdxfrw_security_ac1021_vertex_truncation_corpus PROPERTIES
+    LABELS "security;dwg;fast;AC1021;generated;truncation;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1027_empty_view_ucs_controls_tests.cpp)
