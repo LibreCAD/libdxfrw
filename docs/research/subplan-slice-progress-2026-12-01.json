@@ -11042,14 +11042,14 @@
         "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and the ASCII DXF group 10 numeric-record truncation are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
-        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "dependsOn": "The AC1024 VIEWPORT string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and ASCII and Binary DXF group 10 numeric-field truncation controls are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate; exclude the completed ASCII and Binary DXF group 10 numeric-field controls.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
-        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; one generic scalar record does not qualify other DXF or DWG owners."
+        "readinessReason": "The ASCII and Binary DXF group 10 scalar-record truncation profiles are qualified. The next distinct DXF or DWG truncation owner and its state/output contract have not yet been source-bound."
       },
       {
         "id": "SEC.4.ac1015-legacy-entity-chain-cycle-corpus",
@@ -11088,6 +11088,22 @@
         ],
         "completionCommit": null,
         "readinessReason": "The exact AC1015 staging owner and existing generated controls are source-bound; the focused CTest passed 1/1 under AddressSanitizer and hosted-inventory/workflow checks passed."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group10-truncated-real-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify one-byte truncation refusal and corrected same-reader retry for Binary DXF group 10 real records",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The existing ASCII group 10 security CTest supplies the complete-value, one-byte-truncation and same-reader retry pattern. dxfReaderBinary::readCode reads a two-byte little-endian group code and readDouble reads exactly eight little-endian bytes; the Binary DXF signature and group-code/value layout are generated in-process.",
+        "acceptance": "Extend the existing security CTest with a complete Binary DXF group 10 real record, remove exactly one payload byte, and prove the malformed record is invalidated without observer publication and the corrected record is accepted by the same reader under AddressSanitizer. Preserve the CTest name and hosted inventory; state that the test is low-level and generated.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group10-truncated-real-2026-12-04.md",
+          "docs/research/parser-security-binary-dxf-group10-truncated-real-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "readinessReason": "The exact binary record reader and value width are source-bound; the existing CTest passed 1/1 under AddressSanitizer, and hosted inventory/workflow checks passed."
       }
     ]
   },

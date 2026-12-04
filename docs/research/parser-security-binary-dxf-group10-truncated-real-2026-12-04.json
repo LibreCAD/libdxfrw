@@ -1,0 +1,78 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-group10-truncated-real-receipt-v1",
+  "slice": "SEC.4.binary-dxf-group10-truncated-real-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "R13+ two-byte group codes",
+    "owner": "dxfReaderBinary::readCode/readDouble record boundary",
+    "operation": "group-code 10 finite real, exact eight-byte little-endian payload"
+  },
+  "owner": {
+    "parser_source": "src/intern/dxfreader.cpp",
+    "parser_member": "dxfReaderBinary::readCode and dxfReaderBinary::readDouble",
+    "parser_blob_at_tested_revision": "bf547e4b3755e3963b1e81ea1a782933b2b3aa6b",
+    "test_source": "tests/dxf_ascii_group10_truncated_real_security_tests.cpp",
+    "test_member": "run Binary DXF branch: complete value, seven-byte truncation, corrected same-reader retry",
+    "test_source_sha256": "fcd623c4b4b12e2e07aeef6b79e8fe196bd430d2a657d29f9e9eb40d3a3d5b65",
+    "test_blob_before_slice": "d27998e90952bd71a8996be6b0da00a21bcc0829",
+    "ctest_source": "tests/CMakeLists.txt",
+    "ctest_name": "libdxfrw_security_ascii_dxf_group10_truncated_real",
+    "ctest_registration_lines": "2330-2339",
+    "ctest_source_sha256": "102a6d1ca3d37257feea48fd9d4532f3683376260e6dad2188ca105a7f679fa2",
+    "tested_revision": "ebc685b3efdc48432b165009d6f5275b48c5f7aa",
+    "current_revision_at_receipt": "dc888c81bc3be7c610c819f850595f9f7bc206d7",
+    "provenance": "ASan build used a clean temporary checkout at tested_revision with the changed test source and CTest labels copied in. The production binary reader source blob at tested_revision matches the current commit."
+  },
+  "control": {
+    "generator": "In-process Binary DXF byte vector with the 22-byte signature, little-endian two-byte group code 10, and IEEE-754 little-endian real value 100.0.",
+    "positive": "The complete eight-byte real value reads as 100.0 and publishes one group-10 record to the observer.",
+    "malformed": "The generated mutation removes exactly the final byte of the eight-byte real payload, leaving seven bytes.",
+    "refusal": "dxfReaderBinary::readDouble cannot fill its eight-byte buffer; readRec returns false, invalidates the current record, clears retained record data and publishes no malformed observer record.",
+    "retry": "The corrected complete value is then accepted by the same dxfReaderBinary instance and observer.",
+    "ascii_control": "The same existing CTest continues to exercise the ASCII value 1e+2, its one-byte truncation to 1e+, and corrected same-reader retry.",
+    "output_boundary": "Low-level record observer only; no malformed record callback. This is not a complete dxfRW::readBuffer/file parse or entity semantic control.",
+    "ctest_labels": [
+      "security",
+      "dxf",
+      "ascii",
+      "binary",
+      "generated",
+      "truncation",
+      "record",
+      "retry"
+    ],
+    "direct_output": "PASS"
+  },
+  "checks": [
+    {
+      "command": "cmake -S /private/tmp/libdxfrw-cybersecurity-inventory -B /private/tmp/libdxfrw-cybersecurity-inventory/build-asan -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Debug '-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer' -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON -DLIBDXFRW_BUILD_LONG_FUZZ=OFF -DLIBDXFRW_BUILD_QUALIFICATION=OFF -DLIBDXFRW_BUILD_TESTS=ON",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build /private/tmp/libdxfrw-cybersecurity-inventory/build-asan --target libdxfrw_dxf_ascii_group10_truncated_real_security_tests -j2",
+      "result": "passed"
+    },
+    {
+      "command": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 ctest --test-dir /private/tmp/libdxfrw-cybersecurity-inventory/build-asan -R '^libdxfrw_security_ascii_dxf_group10_truncated_real$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer (0.13 seconds); no sanitizer report"
+    },
+    {
+      "command": "python3 -B tools/run_native_qualification.py check-inventory --build-dir build --manifest metadata/qualification-required-tests-v1.json",
+      "result": "passed; frozen hosted-profile CTest inventory remains 1,504 entries because the existing CTest name was retained"
+    },
+    {
+      "command": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json",
+      "result": "passed"
+    }
+  ],
+  "limitations": [
+    "The test exercises the low-level Binary DXF record reader after the signature, not a complete file-backed or in-memory dxfRW parse.",
+    "The payload is generated in-tree and is not an independent producer or native CAD witness.",
+    "Only group code 10 numeric truncation is qualified; other binary value widths and codes remain open.",
+    "No production parser source changed."
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

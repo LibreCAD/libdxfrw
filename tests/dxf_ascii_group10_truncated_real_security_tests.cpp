@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "intern/dxfreader.h"
 
+#include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -27,6 +29,29 @@ public:
         return strData.empty() && rawData.empty();
     }
 };
+
+class BinaryReaderProbe : public dxfReaderBinary {
+public:
+    using dxfReaderBinary::dxfReaderBinary;
+
+    void replaceStream(std::istream* stream) { filestr = stream; }
+    bool hasNoRecordData() const {
+        return strData.empty() && rawData.empty();
+    }
+};
+
+static std::string binaryGroup10(std::size_t realBytes) {
+    std::string wire("AutoCAD Binary DXF\r\n\x1a\0", 22u);
+    wire.push_back(static_cast<char>(10));
+    wire.push_back('\0');
+
+    const double real = 100.0;
+    std::uint64_t bits = 0;
+    std::memcpy(&bits, &real, sizeof(bits));
+    for (std::size_t i = 0; i < realBytes; ++i)
+        wire.push_back(static_cast<char>((bits >> (i * 8u)) & 0xffu));
+    return wire;
+}
 
 static bool run() {
     const std::string complete = "10\n1e+2\n";
@@ -65,7 +90,46 @@ static bool run() {
         || observer.real != 100.0)
         return false;
 
-    std::cout << "ASCII DXF group 10 truncated real field and retry: PASS"
+    const std::string binaryComplete = binaryGroup10(8u);
+    const std::string binaryTruncated = binaryGroup10(7u);
+    std::istringstream firstBinaryInput(
+        binaryComplete, std::ios::in | std::ios::binary);
+    firstBinaryInput.seekg(22, std::ios::beg);
+    BinaryReaderProbe binaryReader(&firstBinaryInput);
+    RecordProbe binaryObserver;
+    binaryReader.exchangeRecordObserver(&binaryObserver);
+
+    if (!binaryReader.readRec(&code) || code != 10
+        || binaryReader.type != dxfReader::DOUBLE
+        || binaryReader.getDouble() != 100.0
+        || binaryObserver.calls != 1u || binaryObserver.code != 10
+        || binaryObserver.real != 100.0)
+        return false;
+
+    std::istringstream truncatedBinaryInput(
+        binaryTruncated, std::ios::in | std::ios::binary);
+    truncatedBinaryInput.seekg(22, std::ios::beg);
+    binaryReader.replaceStream(&truncatedBinaryInput);
+    if (binaryReader.readRec(&code) || binaryReader.type != dxfReader::INVALID
+        || !binaryReader.hasNoRecordData()
+        || binaryReader.getDouble() != 0.0
+        || binaryReader.currentRecordView(published)
+        || binaryObserver.calls != 1u)
+        return false;
+
+    std::istringstream retryBinaryInput(
+        binaryComplete, std::ios::in | std::ios::binary);
+    retryBinaryInput.seekg(22, std::ios::beg);
+    binaryReader.replaceStream(&retryBinaryInput);
+    if (!binaryReader.readRec(&code) || code != 10
+        || binaryReader.type != dxfReader::DOUBLE
+        || binaryReader.getDouble() != 100.0
+        || !binaryReader.currentRecordView(published) || published.code != 10
+        || binaryObserver.calls != 2u || binaryObserver.code != 10
+        || binaryObserver.real != 100.0)
+        return false;
+
+    std::cout << "ASCII and Binary DXF group 10 truncated real fields and retry: PASS"
               << " removedBytes=1 malformedPublished=0 retrySameReader=1\n";
     return true;
 }
