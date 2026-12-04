@@ -9348,11 +9348,47 @@
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 IDBUFFER object-ID count, GEODATA point and face counts, and every prior owner named in the security plan.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "readinessReason": "Retired after qualifying the AC1024 HATCH boundary-path count with every complete repeated path record and corrected same-instance retry; the next unselected count/length owner remains conditional.",
+        "supersededBy": [
+          "SEC.4.ac1024-hatch-boundary-path-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-path-count"
+        ]
+      },
+      {
+        "id": "SEC.4.ac1024-hatch-boundary-path-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 HATCH boundary-path count reader ceiling and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The HATCH boundary-body parser, generated AC1024 controls and ODA v5.4.1 \u00a720.4.75 are available locally.",
+        "acceptance": "Generate a valid AC1024 HATCH boundary-body control and a complete over-limit body with 10,001 closed polyline paths, each containing all three 2RD vertices and its boundary-handle count. Independently scan every repeated record through the exact body end; prove refusal at the local 10,000-path guard before loop reservation, preserve the preexisting parsed loop state and retry the corrected body on the same parser object after reset. Do not claim full entity-envelope, handle-stream, graph-closure or producer qualification.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-hatch-path-count-2026-12-04.md",
+          "docs/research/parser-security-ac1024-hatch-path-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 HATCH boundary-path count owner is complete; keep full-entity, producer, handle-stream, graph, dispatch, page and other-version qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "ODA \u00a720.4.75 defines the BL HATCH path count and repeated polyline path layout. The complete generated body reaches the local count guard; valid body parse, bounded refusal/state preservation and corrected same-instance retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-path-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after AC1024 HATCH boundary-path count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible direct-parser acceptance path.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep a complete valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling. Exclude the completed AC1024 HATCH boundary-path, IDBUFFER object-ID, GEODATA point and face counts, and every prior owner named in the security plan.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
-        "readinessReason": "The AC1024 IDBUFFER count and the prior listed count owners are covered; select a new distinct owner and source-backed boundary before the next count/length corpus is ready."
+        "readinessReason": "The AC1024 HATCH boundary-path count and the prior listed count owners are covered; select a new distinct owner and source-backed boundary before the next count/length corpus is ready."
       }
     ]
   },
@@ -11937,6 +11973,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-idbuffer-object-id-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length queue spans distinct owners and versions. Retire its current candidate after qualifying the generated AC1024 HATCH boundary-path count with all 10,001 closed three-vertex paths and corrected same-instance retry; retain the next unselected count/length owner as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-hatch-boundary-path-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-path-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-idbuffer-object-id-count"
+      ],
+      "oldActiveTotal": 37,
+      "newActiveTotal": 38,
+      "oldCompletedTotal": 32,
+      "newCompletedTotal": 33,
+      "evidence": [
+        "docs/research/parser-security-ac1024-hatch-path-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-hatch-path-count-2026-12-04.json"
       ]
     }
   ],
