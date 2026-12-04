@@ -10516,12 +10516,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, the AC1024 IMAGE clip-vertex count, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, the AC1024 IMAGE clip-vertex count, INSERT/MINSERT controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-mleader-root-break-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mleader-root-break-count"
+        ],
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 IMAGE clip-vertex count control."
+      },
+      {
+        "id": "SEC.4.ac1024-mleader-root-break-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 MLEADER leader-root break-pair count reader ceiling",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 dwgWriter24 MLEADER encoder, the local parseMLeaderRoot break-count guard, DwgObjectFrame frame extraction and ODA §20.4.86 field layout are available.",
+        "acceptance": "Generate an AC1024 MLEADER control with one root and 5,000 break start/end 3BD pairs. Independently scan the complete positive count and pair payload, mutate only one same-width BL count bit to 5,001, and prove direct entity-parser refusal before break-vector reservation/traversal, prior-state reset and corrected same-instance retry under AddressSanitizer. ODA §20.4.86 defines the field layout; 5,000 is local reader policy, not a DWG format maximum. Limit the result to body parsing; do not claim MLEADER style graph closure or outer-file parsing.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-mleader-root-break-count-2026-12-04.json",
+          "docs/research/parser-security-ac1024-mleader-root-break-count-2026-12-04.md",
+          "tests/dwg_ac1024_mleader_root_break_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners. Keep parser body/resource evidence separate from graph closure and native qualification.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 writer-generated MLEADER body is frame-extracted, independently scanned and parsed with all 5,000 root break pairs. A one-bit over-limit mutation refuses before break-vector reserve/traversal, parser state clears, and corrected same-instance retry passes under AddressSanitizer. ODA §20.4.86 documents the field layout; the 5,000 cap remains local policy."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mleader-root-break-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 MLEADER root-break count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, AC1024 IMAGE clip-vertex and MLEADER root-break counts, INSERT/MINSERT owned-object controls, and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its source-supported count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE and LWPOLYLINE count controls, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 MESH vertex, face-stream, edge and crease-count guards, AC1024 IMAGE clip-vertex and MLEADER root-break counts, INSERT/MINSERT controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 IMAGE clip-vertex count control."
+        "readinessReason": "No next source/version count or length owner has been selected after the generated AC1024 MLEADER root-break count control."
       }
     ]
   },
@@ -13747,6 +13785,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.md",
         "docs/research/parser-security-ac1024-image-clip-vertex-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The AC1024 MLEADER root break-pair count outcome is complete with the ODA §20.4.86 field layout and a local writer/parser boundary control. Retire the prior count/length residual, record the exact BL refusal/reset/retry result and retain other source/version owners. The 5,000 limit is local policy, and style graph/native qualification remains outside this body-count slice.",
+      "addedIds": [
+        "SEC.4.ac1024-mleader-root-break-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mleader-root-break-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-image-clip-vertex-count"
+      ],
+      "oldActiveTotal": 69,
+      "newActiveTotal": 70,
+      "oldCompletedTotal": 64,
+      "newCompletedTotal": 65,
+      "evidence": [
+        "docs/research/parser-security-ac1024-mleader-root-break-count-2026-12-04.md",
+        "docs/research/parser-security-ac1024-mleader-root-break-count-2026-12-04.json"
       ]
     }
   ],
