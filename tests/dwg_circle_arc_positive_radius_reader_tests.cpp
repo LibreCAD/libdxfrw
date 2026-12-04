@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
+#include <string>
 #include <vector>
 
 class DwgBlockRecordXrefWireTestAccess {
@@ -145,7 +146,103 @@ static bool run() {
     return true;
 }
 
-int main() {
+static bool runTruncation() {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    DRW_Circle circle;
+    circle.basePoint = {11.0, 12.0, 13.0};
+    circle.radious = 2.5;
+    if (!writer.encodeEntity(&circle))
+        return false;
+    DRW_Arc arc;
+    arc.basePoint = {21.0, 22.0, 23.0};
+    arc.radious = 2.5;
+    arc.staangle = 0.25;
+    arc.endangle = 1.0;
+    if (!writer.encodeEntity(&arc))
+        return false;
+
+    std::vector<std::uint8_t> circleBody;
+    std::vector<std::uint8_t> arcBody;
+    if (!DwgBlockRecordXrefWireTestAccess::frame(writer, circle.handle, circleBody)
+        || !DwgBlockRecordXrefWireTestAccess::frame(writer, arc.handle, arcBody))
+        return false;
+
+    std::size_t circleTruncatedBytes = 0;
+    CircleProbe parsedCircle;
+    dwgBuffer validCircle(circleBody.data(), circleBody.size());
+    if (!parsedCircle.parseDwg(DRW::AC1021, &validCircle, 0u))
+        return false;
+    for (std::size_t removed = 1; removed < circleBody.size(); ++removed) {
+        auto truncated = circleBody;
+        truncated.resize(truncated.size() - removed);
+        dwgBuffer input(truncated.data(), truncated.size());
+        if (parsedCircle.parseDwg(DRW::AC1021, &input, 0u))
+            continue;
+        if (input.isGood() || parsedCircle.radious != 0.0
+            || parsedCircle.basePoint.x != 0.0
+            || parsedCircle.basePoint.y != 0.0
+            || parsedCircle.basePoint.z != 0.0)
+            return false;
+        circleTruncatedBytes = removed;
+        dwgBuffer retry(circleBody.data(), circleBody.size());
+        if (!parsedCircle.parseDwg(DRW::AC1021, &retry, 0u)
+            || parsedCircle.radious != 2.5
+            || parsedCircle.basePoint.x != 11.0
+            || parsedCircle.basePoint.y != 12.0
+            || parsedCircle.basePoint.z != 13.0)
+            return false;
+        break;
+    }
+    if (circleTruncatedBytes == 0u)
+        return false;
+
+    std::size_t arcTruncatedBytes = 0;
+    ArcProbe parsedArc;
+    dwgBuffer validArc(arcBody.data(), arcBody.size());
+    if (!parsedArc.parseDwg(DRW::AC1021, &validArc, 0u))
+        return false;
+    for (std::size_t removed = 1; removed < arcBody.size(); ++removed) {
+        auto truncated = arcBody;
+        truncated.resize(truncated.size() - removed);
+        dwgBuffer input(truncated.data(), truncated.size());
+        if (parsedArc.parseDwg(DRW::AC1021, &input, 0u))
+            continue;
+        if (input.isGood() || parsedArc.radious != 0.0
+            || parsedArc.basePoint.x != 0.0
+            || parsedArc.basePoint.y != 0.0
+            || parsedArc.basePoint.z != 0.0
+            || parsedArc.staangle != 0.0 || parsedArc.endangle != 0.0)
+            return false;
+        arcTruncatedBytes = removed;
+        dwgBuffer retry(arcBody.data(), arcBody.size());
+        if (!parsedArc.parseDwg(DRW::AC1021, &retry, 0u)
+            || parsedArc.radious != 2.5
+            || parsedArc.basePoint.x != 21.0
+            || parsedArc.basePoint.y != 22.0
+            || parsedArc.basePoint.z != 23.0
+            || parsedArc.staangle != 0.25 || parsedArc.endangle != 1.0)
+            return false;
+        break;
+    }
+    if (arcTruncatedBytes == 0u)
+        return false;
+    std::cout << "AC1021 generated CIRCLE removed=" << circleTruncatedBytes
+              << " bytes; ARC removed=" << arcTruncatedBytes
+              << " bytes; refusal/reset/same-parser retry PASS\n";
+    return true;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--security-truncation") {
+        const bool passed = runTruncation();
+        return passed ? 0 : 1;
+    }
     const bool passed = run();
     std::cout << "DWG CIRCLE/ARC positive-radius parser refusal and retry: "
               << (passed ? "PASS" : "FAIL") << '\n';

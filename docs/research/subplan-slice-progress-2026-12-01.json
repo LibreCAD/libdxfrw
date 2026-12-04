@@ -8518,12 +8518,15 @@
         "readiness": "conditional",
         "dependsOn": "Select the next concrete DXF record parser or DWG entity/object/file-frame owner; bind its version/profile, exact guarded read, valid generator/control, state contract and acceptance diagnostic.",
         "acceptance": "For each selected remaining owner, create locally generated valid and truncated controls at the guarded field; prove bounded refusal, the intended diagnostic and caller/callback/output preservation where supported, then retry the corrected input on the same facade where reuse is supported. Exclude the completed ASCII/Binary whole-source readBuffer outcome and the AC1021 SOLID/TRACE, AC1012/AC1014 TABLE and AC1021 VERTEX body outcomes.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Keep profile-specific owners separate as evidence and readiness allow; do not claim whole-file or cross-version coverage from a focused child.",
-        "supersededBy": [],
-        "readinessReason": "The next DXF record or DWG owner and exact malformed field are not selected; choose and source-bind one profile before making the residual ready."
+        "supersededBy": [
+          "SEC.4.ac1021-circle-arc-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-circle-arc"
+        ],
+        "readinessReason": "Retired after isolating generated AC1021 CIRCLE/ARC one-byte body truncation; other DXF record and DWG entity/object/file-frame owners remain conditional."
       },
       {
         "id": "SEC.4.ac1024-ltype-control-owned-count-corpus",
@@ -8559,6 +8562,41 @@
         "scopePolicy": "Split by owning source/version and guard as soon as a focused child is selected; no cross-version completion from one object profile.",
         "supersededBy": [],
         "readinessReason": "No next DWG count/length owner and source boundary are selected. Bind one exact owner/profile before making this residual ready."
+      },
+      {
+        "id": "SEC.4.ac1021-circle-arc-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify generated AC1021 CIRCLE/ARC body truncation, state reset and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Use the existing dwgWriter21-generated CIRCLE/ARC frames and direct DRW_Circle::parseDwg / DRW_Arc::parseDwg owners.",
+        "acceptance": "Require complete generated AC1021 CIRCLE and ARC frames to parse; removing one final byte from each must fail and clear geometry state; retry each corrected frame on the same parser instance and verify center/radius/angles.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-circle-arc-truncation-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1021-circle-arc-truncation-corpus-2026-12-04.json",
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Paired AC1021 CIRCLE and ARC direct body parsers only. File/page, callback, output and other version/type gates remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The repository writer-generated frames, exact one-byte truncations, invalid cursor, cleared state, corrected same-parser retries and focused ASan CTest are in the paired receipt."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-circle-arc",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next concrete DXF record or DWG entity/object/file-frame parser and version/source profile; bind the exact guarded field, valid generator and state/output contract.",
+        "acceptance": "For each selected remaining owner, construct locally generated valid and truncated controls at the guarded field; prove bounded refusal, intended diagnostic and caller/callback/output preservation where supported, then retry corrected input on the same facade. Exclude completed ASCII/Binary whole-source DXF, AC1021 SOLID/TRACE, AC1012/AC1014 TABLE, AC1021 VERTEX, and AC1021 CIRCLE/ARC direct-body cases.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split remaining owners into exact child profiles when selected; a direct body control does not establish file-level or cross-version behavior.",
+        "supersededBy": [],
+        "readinessReason": "The next DXF record or DWG entity/object/file-frame owner and exact malformed field are not selected; source-bind one profile before making this residual ready."
       }
     ]
   },
@@ -10723,6 +10761,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.md",
         "docs/research/parser-security-ac1024-ltype-control-owned-count-corpus-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The other-DXF/DWG truncation item still spans independently owned profiles. Retire it after closing the locally generated AC1021 CIRCLE/ARC direct-body one-byte truncation and corrected same-parser retries; keep all remaining DXF record and DWG entity/object/file-frame owners conditional. Scope expansion adds one active child and only this paired parser outcome earns completion credit.",
+      "addedIds": [
+        "SEC.4.ac1021-circle-arc-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-circle-arc"
+      ],
+      "retiredIds": [
+        "SEC.4.other-dxf-dwg-truncation-corpus"
+      ],
+      "oldActiveTotal": 16,
+      "newActiveTotal": 17,
+      "oldCompletedTotal": 11,
+      "newCompletedTotal": 12,
+      "evidence": [
+        "docs/research/parser-security-ac1021-circle-arc-truncation-corpus-2026-12-04.md",
+        "docs/research/parser-security-ac1021-circle-arc-truncation-corpus-2026-12-04.json"
       ]
     }
   ],

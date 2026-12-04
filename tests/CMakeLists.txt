@@ -352,6 +352,11 @@ add_test(NAME libdxfrw_dwg_circle_arc_positive_radius_reader
     COMMAND libdxfrw_dwg_circle_arc_positive_radius_reader_tests)
 set_tests_properties(libdxfrw_dwg_circle_arc_positive_radius_reader PROPERTIES
     LABELS "dwg;fast;reader;circle;arc;AC1021;retry" TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1021_circle_arc_truncation
+    COMMAND libdxfrw_dwg_circle_arc_positive_radius_reader_tests --security-truncation)
+set_tests_properties(libdxfrw_security_ac1021_circle_arc_truncation PROPERTIES
+    LABELS "security;dwg;generated;truncation;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_ellipse_geometry_reader_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ellipse_geometry_reader_tests.cpp)
