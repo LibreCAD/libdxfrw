@@ -1,0 +1,68 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1024-viewport-string-stream-truncation-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010",
+    "object": "VIEWPORT",
+    "operation": "full DRW_Viewport::parseDwg parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "entityBodyDataEndBit and DRW_Viewport::parseDwg detached text boundary",
+    "string_boundary_lines": "1250-1267",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_worktree_sha256": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "section": "20.4.38 VIEWPORT ENTITY",
+    "field": {
+      "name": "VIEWPORT style-sheet text in AC1024 detached string stream",
+      "wire": "versioned DWG text stream with object footer"
+    }
+  },
+  "control": {
+    "generator": "in-tree AC1024 VIEWPORT writer",
+    "style_sheet": "support.ctb",
+    "string_stream_bytes": 26,
+    "complete_frame_bytes": 172,
+    "declared_handle_bits": 216,
+    "mutation": "remove exactly the final detached string-stream byte while leaving the existing string footer and declared handle-bit bound unchanged",
+    "truncation_boundary": "the generated string-stream start and exact byte length are measured before the final byte is erased",
+    "refusal": "full parser rejects the inconsistent/truncated detached string stream and invalidates the input buffer",
+    "state_on_refusal": "previous own handle, non-default width, style sheet, frozen-layer list and optional reference handles reset",
+    "retry": "intact frame accepted on the same parser object"
+  },
+  "limitations": [
+    "The control is produced by the in-tree AC1024 writer; independent producer and native CAD qualification are not established.",
+    "This does not establish whole-file DWG truncation or other object/version string-stream boundaries."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1024_viewport_frozen_layer_count_security_tests.cpp",
+    "test_source_sha256": "8038b4dd21cb9b8ea3dd58403fe279f9356d6b2afdeb578b61fc5c7edf6c7bdf",
+    "cmake": "tests/CMakeLists.txt",
+    "cmake_sha256": "8ec516400b569bcc23c6880471f0559b7a8b2ccfefffb8cb3d1f7cd4eef8b0ac",
+    "ctest": "libdxfrw_security_ac1024_viewport_string_stream_truncation_corpus",
+    "direct_output": "AC1024 VIEWPORT string-stream truncation and retry: PASS truncatedBytes=1 stringBytes=26 frameBytes=172"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_security_ac1024_viewport_frozen_layer_count_tests -j2",
+      "result": "passed with -fsanitize=address -fno-omit-frame-pointer -Wall -Wextra -pedantic -Werror"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1024_viewport_(frozen_layer_count|handle_tail_truncation_corpus|string_stream_truncation_corpus)$' --output-on-failure",
+      "result": "passed 3/3 under AddressSanitizer in 0.10 seconds"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

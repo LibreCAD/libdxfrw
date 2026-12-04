@@ -9891,13 +9891,49 @@
         "stage": "test",
         "readiness": "conditional",
         "dependsOn": "Select another exact DXF/DWG source owner, version and bounded field; bind a complete control, the truncation point and caller/output state contract.",
-        "acceptance": "Select one remaining concrete DXF record or DWG entity/object/file-frame truncation. Assert bounded refusal at the intended boundary, caller/output preservation and corrected same-instance retry wherever supported. Exclude all completed truncation controls, including the AC1024 VIEWPORT final handle-stream byte.",
+        "acceptance": "Retired when the AC1024 VIEWPORT detached string-stream tail was selected and completed; remaining DXF/DWG truncation owners stay conditional.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/truncation boundary per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1024-viewport-string-stream-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-viewport-string-stream"
+        ],
+        "readinessReason": "This broad residual was split after an exact AC1024 VIEWPORT detached string-stream boundary was completed."
+      },
+      {
+        "id": "SEC.4.ac1024-viewport-string-stream-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 VIEWPORT detached string-stream tail truncation boundary",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "A complete generated AC1024 VIEWPORT can be encoded locally; its style-sheet text uses the detached string stream bounded by the body/footer layout; ODA v5.4.1 §20.4.38 is the applicable object profile.",
+        "acceptance": "Parse a valid generated AC1024 VIEWPORT with a non-empty style-sheet string stream, remove exactly its final string byte while retaining the existing footer and declared handle-bit bound, and prove full-parser refusal, input invalidation, reset of previously parsed state, and corrected same-object retry under AddressSanitizer. Do not generalize to whole-file truncation or other versions.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-viewport-string-stream-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1024-viewport-string-stream-truncation-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 VIEWPORT detached style-sheet string-stream tail truncation is atomic; one object control does not qualify other truncation paths.",
+        "supersededBy": [],
+        "readinessReason": "The generated control measures the non-empty detached string-stream span. Removing its final byte while keeping footer/handle-bit bounds unchanged causes full-parser refusal and reset; intact same-object retry passes under ASan."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-viewport-string-stream",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact DXF/DWG source owner, version and bounded field; bind a complete control, the truncation point and caller/output state contract.",
+        "acceptance": "Select one remaining concrete DXF record or DWG entity/object/file-frame truncation. Assert bounded refusal at the intended boundary, caller/output preservation and corrected same-instance retry wherever supported. Exclude all completed truncation controls, including the AC1024 VIEWPORT detached string-stream tail and final handle-stream byte.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/truncation boundary per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "No next source/version truncation owner has been selected after the AC1024 VIEWPORT handle-tail control."
+        "readinessReason": "No next source/version truncation owner has been selected after the AC1024 VIEWPORT detached string-stream control."
       },
       {
         "id": "SEC.4.acis-sab21800-face-loop-cycle-corpus",
@@ -12836,6 +12872,26 @@
       "evidence": [
         "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.md",
         "docs/research/parser-security-acis-sab21800-face-loop-cycle-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1024 VIEWPORT detached string-stream tail truncation control is complete. Retire the broad truncation residual, record the exact source-bound VIEWPORT slice, and retain other DXF/DWG truncation owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1024-viewport-string-stream-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-viewport-string-stream"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-viewport-handle-tail"
+      ],
+      "oldActiveTotal": 53,
+      "newActiveTotal": 54,
+      "oldCompletedTotal": 48,
+      "newCompletedTotal": 49,
+      "evidence": [
+        "docs/research/parser-security-ac1024-viewport-string-stream-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1024-viewport-string-stream-truncation-2026-12-04.json"
       ]
     }
   ],

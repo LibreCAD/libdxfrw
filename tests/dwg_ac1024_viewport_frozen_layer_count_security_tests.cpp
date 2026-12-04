@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -29,6 +30,7 @@ struct ViewportFrame {
     std::vector<std::uint8_t> stringBytes;
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0u};
+    std::size_t stringStreamStartByte {0u};
     std::size_t handleStreamStartByte {0u};
 };
 
@@ -45,6 +47,7 @@ bool makeViewportFrame(ViewportProbe& source, ViewportFrame& frame) {
     body.alignToByte();
     frame.bodyBytes = body.data();
     frame.stringBytes = strings.data();
+    frame.stringStreamStartByte = body.size();
     if (!strings.data().empty())
         body.putBytes(strings.data().data(), strings.size());
     for (int bit = 0; bit < 7; ++bit)
@@ -300,11 +303,100 @@ int runHandleTailTruncationCase() {
     return 0;
 }
 
+int runStringStreamTruncationCase() {
+    ViewportProbe source;
+    source.handle = 0x700u;
+    source.parentHandle = 0x710u;
+    source.pswidth = 123.75;
+    source.styleSheet = "support.ctb";
+    source.frozenLayerHandles = {0x1000u};
+    source.clipBoundaryHandle = 0x9000u;
+    source.namedUcsHandle = 0x9001u;
+    source.baseUcsHandle = 0x9002u;
+    source.backgroundHandle = 0x9003u;
+    source.visualStyleHandle = 0x9004u;
+    source.shadePlotHandle = 0x9005u;
+
+    ViewportFrame frame;
+    if (!makeViewportFrame(source, frame)
+        || frame.stringBytes.empty()
+        || frame.stringStreamStartByte + frame.stringBytes.size()
+            > frame.handleStreamStartByte) {
+        std::cerr << "could not encode AC1024 VIEWPORT string-stream control\n";
+        return 1;
+    }
+
+    DRW_TextCodec codec;
+    codec.setVersion(kVersion, false);
+    ViewportProbe parsed;
+    dwgBuffer validInput(frame.bytes.data(), frame.bytes.size(), &codec);
+    if (!parsed.parseDwg(kVersion, &validInput, frame.handleBits)
+        || !validInput.isGood() || parsed.handle != source.handle
+        || parsed.pswidth != source.pswidth
+        || parsed.styleSheet != source.styleSheet
+        || parsed.frozenLayerHandles != source.frozenLayerHandles
+        || parsed.clipBoundaryHandle != source.clipBoundaryHandle
+        || parsed.namedUcsHandle != source.namedUcsHandle
+        || parsed.baseUcsHandle != source.baseUcsHandle
+        || parsed.backgroundHandle != source.backgroundHandle
+        || parsed.visualStyleHandle != source.visualStyleHandle
+        || parsed.shadePlotHandle != source.shadePlotHandle) {
+        std::cerr << "valid AC1024 VIEWPORT string-stream control failed\n";
+        return 2;
+    }
+
+    std::vector<std::uint8_t> truncatedBytes = frame.bytes;
+    const std::size_t removedByte = frame.stringStreamStartByte
+        + frame.stringBytes.size() - 1u;
+    if (removedByte >= frame.handleStreamStartByte
+        || removedByte >= truncatedBytes.size()) {
+        std::cerr << "VIEWPORT truncation does not point inside string stream\n";
+        return 3;
+    }
+    truncatedBytes.erase(truncatedBytes.begin()
+                             + static_cast<std::ptrdiff_t>(removedByte));
+    dwgBuffer truncatedInput(truncatedBytes.data(), truncatedBytes.size(),
+                             &codec);
+    if (parsed.parseDwg(kVersion, &truncatedInput, frame.handleBits)
+        || truncatedInput.isGood() || parsed.handle != 0u
+        || parsed.pswidth != 205.0 || !parsed.styleSheet.empty()
+        || !parsed.frozenLayerHandles.empty()
+        || parsed.clipBoundaryHandle != 0u || parsed.namedUcsHandle != 0u
+        || parsed.baseUcsHandle != 0u || parsed.backgroundHandle != 0u
+        || parsed.visualStyleHandle != 0u || parsed.shadePlotHandle != 0u) {
+        std::cerr << "truncated VIEWPORT string stream did not refuse and reset\n";
+        return 4;
+    }
+
+    dwgBuffer retryInput(frame.bytes.data(), frame.bytes.size(), &codec);
+    if (!parsed.parseDwg(kVersion, &retryInput, frame.handleBits)
+        || !retryInput.isGood() || parsed.handle != source.handle
+        || parsed.pswidth != source.pswidth
+        || parsed.styleSheet != source.styleSheet
+        || parsed.frozenLayerHandles != source.frozenLayerHandles
+        || parsed.clipBoundaryHandle != source.clipBoundaryHandle
+        || parsed.namedUcsHandle != source.namedUcsHandle
+        || parsed.baseUcsHandle != source.baseUcsHandle
+        || parsed.backgroundHandle != source.backgroundHandle
+        || parsed.visualStyleHandle != source.visualStyleHandle
+        || parsed.shadePlotHandle != source.shadePlotHandle) {
+        std::cerr << "corrected same-object VIEWPORT string-stream retry failed\n";
+        return 5;
+    }
+
+    std::cout << "AC1024 VIEWPORT string-stream truncation and retry: PASS "
+              << "truncatedBytes=1 stringBytes=" << frame.stringBytes.size()
+              << " frameBytes=" << frame.bytes.size() << '\n';
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--truncation-corpus")
         return runHandleTailTruncationCase();
+    if (argc == 2 && std::string(argv[1]) == "--string-stream-truncation")
+        return runStringStreamTruncationCase();
     if (argc != 1) {
         std::cerr << "unknown security test mode\n";
         return 64;
