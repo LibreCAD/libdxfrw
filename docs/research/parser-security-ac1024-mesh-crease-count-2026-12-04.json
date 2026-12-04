@@ -1,0 +1,76 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1024-mesh-crease-count-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010",
+    "entity": "MESH / AcDbSubDMesh (class 520), base-cage edge-crease count",
+    "operation": "DRW_Mesh::parseDwg direct entity-body parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "DRW_Mesh::parseDwg crease count, edge-reference bound and crease-vector reservation",
+    "guard_lines": "12016-12020",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_method_span_sha256": "7491c7b6023bc94b719cedf4c180680564ce2f622c13eb84852732ae5d6f69b0",
+    "worktree_method_matches_committed_head": true
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "url": "https://static.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf",
+    "finding": "The specification documents legacy POLYLINE (MESH) and VERTEX (MESH), but not the modern AcDbSubDMesh DWG body.",
+    "format_claim": "The test qualifies only the generated in-tree writer/parser profile; it makes no DWG wire-format or native semantic claim.",
+    "related_evidence": "docs/research/p6-mesh-dwg-unrepresented-tail-guard-2026-11-02.json"
+  },
+  "control": {
+    "generator": "in-tree AC1024 dwgWriter24::encodeEntity",
+    "crease_geometry": "100,000 repeated {0,1} edges over two finite vertices with 100,000 crease values of 1.0",
+    "positive_count": 100000,
+    "mutated_count": 100001,
+    "object_bytes": 175029,
+    "changed_count_bits": 1,
+    "positive": "The extracted body independently scans all 100,000 edge pairs and crease values, then DRW_Mesh::parseDwg publishes the complete edge and crease vectors.",
+    "mutation": "Change one bit in the same-width crease-count BL from 100,000 to 100,001, leaving the original crease-value payload unchanged.",
+    "refusal": "The local readTableBodyCount/kMaxMeshItems guard refuses before crease-vector reservation and value traversal.",
+    "state_on_refusal": "The previous entity handle, vertices, faces, edges, creases and unknown-tail state are reset.",
+    "retry": "A corrected one-edge, one-crease control parses on the same DRW_Mesh instance.",
+    "direct_output": "AC1024 MESH crease count and retry: PASS positiveCount=100000 edges=100000 mutatedCount=100001 objectBytes=175029 changedCountBits=1"
+  },
+  "limitations": [
+    "The 100,000 crease ceiling is local reader policy, not a DWG format maximum.",
+    "ODA v5.4.1 does not specify the modern AcDbSubDMesh DWG body; this is generated writer/parser consistency only.",
+    "The entity-body mutation is parsed directly and does not include a recomputed frame CRC or outer file-parser pass.",
+    "Repeated edge connectivity is used to exercise the count boundary; native geometry semantics, independent producers and graph closure are not qualified."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1024_mesh_crease_count_security_tests.cpp",
+    "test_source_sha256": "a5d78c1cf160128ee1d4479a80897b7023a7503f7261b291556dc50ed97a6bd6",
+    "test_support_header": "tests/dwg_ac1024_mesh_count_security_test_support.h",
+    "test_support_header_sha256": "91afd0e2bcc573ebea76e0e888cae9985435423488a7a2687f1824fed75d1a75",
+    "cmake": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ac1024_mesh_crease_count_corpus"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_security_ac1024_mesh_crease_count_tests -j2",
+      "result": "passed with AddressSanitizer and -Werror; test target declares a C++14 minimum"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R ^libdxfrw_security_ac1024_mesh_crease_count_corpus$ --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.93 seconds"
+    },
+    {
+      "command": "build-asan-custom/tests/libdxfrw_security_ac1024_mesh_crease_count_tests",
+      "result": "passed; 100,000 crease values accepted and one-bit mutation to 100,001 refused; corrected retry passed"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

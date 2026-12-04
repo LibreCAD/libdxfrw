@@ -8510,6 +8510,18 @@ set_tests_properties(libdxfrw_security_ac1024_mesh_edge_count_corpus
     PROPERTIES LABELS "security;dwg;fast;AC1024;generated;mesh;edge;count;retry"
     TIMEOUT 180)
 
+add_executable(libdxfrw_security_ac1024_mesh_crease_count_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_mesh_crease_count_security_tests.cpp)
+target_compile_features(libdxfrw_security_ac1024_mesh_crease_count_tests PRIVATE cxx_std_14)
+target_compile_options(libdxfrw_security_ac1024_mesh_crease_count_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_security_ac1024_mesh_crease_count_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_security_ac1024_mesh_crease_count_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1024_mesh_crease_count_corpus
+    COMMAND libdxfrw_security_ac1024_mesh_crease_count_tests)
+set_tests_properties(libdxfrw_security_ac1024_mesh_crease_count_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1024;generated;mesh;crease;count;retry"
+    TIMEOUT 240)
+
 add_executable(libdxfrw_security_ac1021_insert_owned_attribute_count_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1021_insert_owned_attribute_count_security_tests.cpp)
 target_compile_features(libdxfrw_security_ac1021_insert_owned_attribute_count_tests PRIVATE cxx_std_14)
