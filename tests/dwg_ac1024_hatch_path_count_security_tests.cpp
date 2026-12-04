@@ -305,6 +305,139 @@ bool containsDashRun(const TestableHatch& hatch) {
     return true;
 }
 
+void expectedSeedPoint(std::uint32_t index, double& x, double& y) {
+    x = static_cast<double>(index) + 0.25;
+    y = -static_cast<double>(index) - 0.5;
+}
+
+bool encodeSeedControl(std::uint32_t seedPointCount,
+                       std::vector<std::uint8_t>& bytes) {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    DRW_Hatch source;
+    source.name = "SOLID-SEED-COUNT";
+    source.solid = 1;
+    source.seedPoints.reserve(seedPointCount);
+    for (std::uint32_t index = 0; index < seedPointCount; ++index) {
+        double x = 0.0;
+        double y = 0.0;
+        expectedSeedPoint(index, x, y);
+        source.seedPoints.emplace_back(x, y, 0.0);
+    }
+    return writer.encodeEntity(&source)
+        && DwgBlockRecordXrefWireTestAccess::frame(
+            writer, source.handle, bytes);
+}
+
+bool scanSeedControl(const std::vector<std::uint8_t>& bytes,
+                     std::uint32_t expectedCount,
+                     std::uint64_t* countStartBit = nullptr) {
+    if (bytes.empty())
+        return false;
+    dwgBuffer input(bytes.data(), bytes.size());
+    TestableHatch common;
+    if (!common.parseCommon(kDashVersion, input))
+        return false;
+    if (input.getBitLong() != 0 || input.getBitLong() != 0
+        || input.getBitDouble() != 0.0 || input.getBitDouble() != 0.0
+        || input.getBitLong() != 0 || input.getBitDouble() != 0.0
+        || input.getBitLong() != 0 || input.getBitDouble() != 0.0)
+        return false;
+    const DRW_Coord extrusion = input.get3BitDouble();
+    if (!input.isGood() || extrusion.x != 0.0 || extrusion.y != 0.0
+        || extrusion.z != 1.0 || input.getBit() != 1
+        || input.getBit() != 0 || input.getBitLong() != 0)
+        return false;
+    (void)input.getBitShort(); // HATCH style.
+    (void)input.getBitShort(); // HATCH pattern type.
+    if (countStartBit != nullptr)
+        *countStartBit = input.getPosition() * 8u + input.getBitPos();
+    if (input.getBitLong() != static_cast<std::int32_t>(expectedCount))
+        return false;
+    for (std::uint32_t index = 0; index < kDashLimit; ++index) {
+        double expectedX = 0.0;
+        double expectedY = 0.0;
+        expectedSeedPoint(index, expectedX, expectedY);
+        if (input.getRawDouble() != expectedX
+            || input.getRawDouble() != expectedY)
+            return false;
+    }
+    return input.isGood();
+}
+
+bool containsSeedRun(const TestableHatch& hatch) {
+    if (hatch.seedPoints.size() != kDashLimit)
+        return false;
+    for (std::uint32_t index = 0; index < kDashLimit; ++index) {
+        double expectedX = 0.0;
+        double expectedY = 0.0;
+        expectedSeedPoint(index, expectedX, expectedY);
+        if (hatch.seedPoints[index].x != expectedX
+            || hatch.seedPoints[index].y != expectedY)
+            return false;
+    }
+    return true;
+}
+
+int runSeedPointCountCase() {
+    std::vector<std::uint8_t> validBytes;
+    if (!encodeSeedControl(kDashLimit, validBytes)) {
+        std::cerr << "could not encode AC1021 HATCH seed-point control\n";
+        return 1;
+    }
+    std::uint64_t countStartBit = 0;
+    if (!scanSeedControl(validBytes, kDashLimit, &countStartBit)) {
+        std::cerr << "complete HATCH seed-point run scan failed\n";
+        return 2;
+    }
+
+    dwgBufferW overLimitField;
+    overLimitField.putBitLong(static_cast<std::int32_t>(kDashLimit + 1u));
+    dwgBufferW validField;
+    validField.putBitLong(static_cast<std::int32_t>(kDashLimit));
+    if (overLimitField.bitCount() != validField.bitCount()) {
+        std::cerr << "HATCH seed-point count mutation changes field width\n";
+        return 3;
+    }
+    std::vector<std::uint8_t> overLimitBytes = validBytes;
+    if (!replaceEncodedBits(overLimitBytes, countStartBit, overLimitField)
+        || !scanSeedControl(overLimitBytes, kDashLimit + 1u)) {
+        std::cerr << "complete over-limit HATCH seed-point scan failed\n";
+        return 4;
+    }
+
+    TestableHatch hatch;
+    dwgBuffer validInput(validBytes.data(), validBytes.size());
+    if (!hatch.parseDwg(kDashVersion, &validInput, 0u)
+        || !containsSeedRun(hatch)) {
+        std::cerr << "valid AC1021 maximum HATCH seed-point control failed\n";
+        return 5;
+    }
+    dwgBuffer overLimitInput(overLimitBytes.data(), overLimitBytes.size());
+    if (hatch.parseDwg(kDashVersion, &overLimitInput, 0u)
+        || !hatch.seedPoints.empty()) {
+        std::cerr << "over-limit HATCH seed-point refusal or state reset failed\n";
+        return 6;
+    }
+    dwgBuffer retryInput(validBytes.data(), validBytes.size());
+    if (!hatch.parseDwg(kDashVersion, &retryInput, 0u)
+        || !containsSeedRun(hatch)) {
+        std::cerr << "corrected same-instance HATCH seed-point retry failed\n";
+        return 7;
+    }
+
+    std::cout << "AC1021 HATCH complete seed-point count guard and retry: "
+              << "PASS points=" << kDashLimit
+              << " mutatedCount=" << kDashLimit + 1u
+              << " frameBytes=" << validBytes.size() << '\n';
+    return 0;
+}
+
 int runPatternDashCountCase() {
     std::vector<std::uint8_t> validBytes;
     if (!encodeDashControl(kDashLimit, validBytes)) {
@@ -444,5 +577,7 @@ int main(int argc, char** argv) {
         return runBoundaryHandleCountCase();
     if (argc == 2 && std::string_view(argv[1]) == "--pattern-dash-count")
         return runPatternDashCountCase();
+    if (argc == 2 && std::string_view(argv[1]) == "--seed-point-count")
+        return runSeedPointCountCase();
     return 2;
 }
