@@ -1,0 +1,80 @@
+{
+  "schema": "libdxfrw-parser-security-corpus-v1",
+  "slice": "SEC.4.ac1021-field-handle-counts-corpus",
+  "status": "passed",
+  "sourceBaseline": "27c2592f8f719aee942c5b7a0c89bb8de7859685",
+  "sourceBlobsAtBaseline": {
+    "src/drw_objects.cpp": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+    "src/drw_objects.h": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+    "src/intern/dwgsafety.h": "052db0825f015bb3539cf544e90c8a5ad146a893",
+    "tests/CMakeLists.txt": "cac238f16fe20b501ff2d16db2583b3effe252fa"
+  },
+  "baselineAbsentFiles": [
+    "tests/dwg_field_handle_count_security_tests.cpp"
+  ],
+  "testedWorktreeSha256": {
+    "src/drw_objects.cpp": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5",
+    "src/drw_objects.h": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41",
+    "src/intern/dwgsafety.h": "cabbc7648f9e1571ae13028bc7cf335b980fcd96a8078aaf30360d8bc5d8a0e3",
+    "tests/CMakeLists.txt": "34460756a1114246b0dec7de0a4f6dc410f2a3761f3d6a42682379103e3df00e",
+    "tests/dwg_field_handle_count_security_tests.cpp": "999d3be8f42ac3008c14f7ed00f8eee50fc7b460608e3ce6fa268ad187118a64"
+  },
+  "changedFiles": [
+    "tests/dwg_field_handle_count_security_tests.cpp",
+    "tests/CMakeLists.txt",
+    "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.md",
+    "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.json",
+    "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+    "docs/research/subplan-implementation-slices-2026-12-01.md",
+    "docs/research/subplan-slice-progress-2026-12-01.json"
+  ],
+  "owner": {
+    "positiveParser": "DRW_Field::parseDwg",
+    "source": "src/drw_objects.cpp:12739-12836; kMaxItems in src/drw_objects.h:4107",
+    "guardedRead": "After reading the evaluator ID and field code, the AC1021 parser reads the BL child and object counts and rejects negative or over-limit values before the remaining value fields, either handle-vector reservation or handle traversal. Failure invalidates input and resets typed/common state.",
+    "sourceChange": "No parser or safety-limit code change is included. A generated direct-parser test and CTest registration qualify both existing FIELD count guards."
+  },
+  "formatAuthority": {
+    "document": "Open Design Specification for .dwg files, v5.4.1, §20.4.76 FIELD, printed pages 199–200.",
+    "localCopy": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "relevantWireRule": "ODA defines Number of child fields as BL followed by H child-field handles with the hard-owner role, then Number of field objects as BL followed by H field-object handles with the soft-pointer role. The local 100,000 ceiling is not specified as a format maximum."
+  },
+  "vector": {
+    "generator": "tests/dwg_field_handle_count_security_tests.cpp using the FIELD encoder, repository DWG bit/text/handle writers and a same-seed body-tail copy.",
+    "profile": "AC1021 / R2007 FIELD object, parsed directly; object-type dispatch is not under test.",
+    "provenance": "Test-local generated wire controls only; no external DWG sample or producer claim.",
+    "positiveControl": "A complete generated AC1021 FIELD with one hard-owner child field, one soft-pointer field object, a scalar value and detached string stream parses and publishes both expected references.",
+    "malformedControls": [
+      "Mutate the child-field BL count to the exact first over-limit value, 100,001, keep the field-object count at 1 and include all 100,001 hard-owner child references plus the one soft-pointer field-object reference.",
+      "Mutate the field-object BL count to the exact first over-limit value, 100,001, keep the child-field count at 1 and include the one hard-owner child reference plus all 100,001 soft-pointer field-object references."
+    ],
+    "independentProbe": "For each frame, decode both counts, the evaluator ID and field code, compare the full body tail bit-for-bit with the encoded valid seed, verify bounded R2007+ string-stream boundaries, decode every handle with its ODA role and verify frame termination. Each count pair has 400,108 total source bytes and 14 object-data bytes available after it.",
+    "stateAndRetry": "Reuse the same DRW_Field: parse the valid one-child/one-object control, reject/reset the child-count overflow, accept corrected retry, reject/reset the object-count overflow, then accept corrected retry again."
+  },
+  "test": {
+    "name": "libdxfrw_security_ac1021_field_handle_counts",
+    "selector": "^libdxfrw_security_ac1021_field_handle_counts$",
+    "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1021_field_handle_counts$' --output-on-failure",
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "observedSeconds": 0.44,
+    "timeoutSeconds": 30,
+    "sanitizer": "AddressSanitizer",
+    "compiler": "Apple clang 21.0.0",
+    "compilerPath": "/usr/bin/c++",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "flags": "-fsanitize=address -fno-omit-frame-pointer",
+    "configureCommand": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug",
+    "buildCommand": "cmake --build build-asan-custom --target libdxfrw_dwg_field_handle_count_security_tests -j2",
+    "buildExitCode": 0,
+    "sanitizerFindings": 0
+  },
+  "limitations": [
+    "This is a direct-parser AC1021 FIELD count control; 100,000 is a local reader resource ceiling, not an established DWG semantic maximum.",
+    "The test does not qualify FIELD object dispatch, native producer output, other versions, field-value semantics, graph closure, callbacks, output publication or full-file page parsing.",
+    "Other DWG count/length owners and the separate page, truncation, graph-cycle and security-release gates remain open."
+  ]
+}

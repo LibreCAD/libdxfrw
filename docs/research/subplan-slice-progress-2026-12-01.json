@@ -9002,6 +9002,26 @@
         "readinessReason": "Retired after qualifying the AC1021 CELLSTYLEMAP cell-style count; the residual remains for other source-bound DWG count and length owners."
       },
       {
+        "id": "SEC.4.ac1021-field-handle-counts-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 FIELD child-field and field-object handle-count reader ceilings and corrected same-object retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 DRW_Field::parseDwg owner, 100,000-item ceiling, ODA §20.4.76 BL counts and child hard-owner/object soft-pointer roles, and generated FIELD encoder are identified in the current repository.",
+        "acceptance": "Generate a valid one-child/one-object AC1021 FIELD and separate exact first over-limit controls for the child count and object count, each at 100,001. Preserve the complete valid FIELD body tail and detached string stream; include every declared role-correct handle in each complete handle stream. Independently decode counts, evaluator/code, body tail, bounded string framing, all references and frame end. Require refusal at DRW_Field::kMaxItems before further field-value reads, vector reservation or handle traversal; input invalidation; prior-state reset; and corrected retry on the same DRW_Field under AddressSanitizer. Treat 100,000 as a reader resource ceiling, not a format maximum. Keep object dispatch outside this direct-parser slice.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.md",
+          "docs/research/parser-security-ac1021-field-handle-counts-corpus-2026-12-04.json",
+          "tests/dwg_field_handle_count_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "The two FIELD child/object handle-count fields through the AC1021 direct parser only; dispatch, producers, other versions, field-value semantics, graph closure, pages, output and other count/length owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The independent probe checks the exact 100,001 child and object counts separately, complete body-tail bits, bounded text framing and all 100,001 hard-owner or soft-pointer references. The focused ASan test refuses before vector reservation or traversal, clears prior state and passes corrected same-object retry after each mutation."
+      },
+      {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-cell-style-map",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify the next remaining versioned DWG count or length guard",
@@ -9009,12 +9029,30 @@
         "readiness": "conditional",
         "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed AC1021 CELLSTYLEMAP cell-style-count case.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "supersededBy": [
+          "SEC.4.ac1021-field-handle-counts-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-field-handle-counts"
+        ],
+        "readinessReason": "Retired after qualifying both AC1021 FIELD handle-count guards; the residual remains for other source-bound DWG count and length owners."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-field-handle-counts",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next remaining versioned DWG count or length guard",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select the next exact DWG entity/object/section/page or aggregate count/length owner, version and source boundary after the completed AC1021 FIELD child/object handle-count cases.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep a valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a reader resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
         "supersededBy": [],
-        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the CELLSTYLEMAP count result does not establish another profile."
+        "readinessReason": "The next DWG count/length owner and version-specific source boundary remain to be selected; the FIELD handle-count results do not establish another profile."
       }
     ]
   },
