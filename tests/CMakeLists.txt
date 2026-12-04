@@ -357,6 +357,11 @@ add_test(NAME libdxfrw_security_ac1021_circle_arc_truncation
 set_tests_properties(libdxfrw_security_ac1021_circle_arc_truncation PROPERTIES
     LABELS "security;dwg;generated;truncation;retry"
     TIMEOUT 30)
+add_test(NAME libdxfrw_security_ac1021_arc_end_angle_truncation
+    COMMAND libdxfrw_dwg_circle_arc_positive_radius_reader_tests --security-end-angle-truncation)
+set_tests_properties(libdxfrw_security_ac1021_arc_end_angle_truncation PROPERTIES
+    LABELS "security;dwg;AC1021;generated;truncation;arc;retry"
+    TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_ellipse_geometry_reader_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ellipse_geometry_reader_tests.cpp)

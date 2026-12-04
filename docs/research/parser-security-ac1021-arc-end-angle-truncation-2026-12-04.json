@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-truncation-receipt-v1",
+  "slice": "SEC.4.ac1021-arc-end-angle-truncation-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007",
+    "entity": "ARC (AcDbArc), final end-angle field",
+    "operation": "DRW_Arc::parseDwg direct entity-frame-body parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "DRW_Arc::parseDwg bounded end-angle BitDouble read and reset-on-failure path",
+    "guard_lines": "10652-10721",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_parser_span_sha256": "48069d73d241168f038d1df35bac5a9ea6b0ddd4582629304d2f31c066a26d23",
+    "worktree_spans_match_committed_head": true
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "url": "https://www.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf#page=118",
+    "section": "20.4.18 ARC (17)",
+    "field_layout": "Common Entity Data; center 3BD; radius BD; thickness BT; extrusion BE; start angle BD; end angle BD; Common Entity Handle Data.",
+    "format_claim": "ODA documents the ARC field order. The generated control tests one local AC1021 writer/parser truncation boundary and is not an independent-producer witness."
+  },
+  "control": {
+    "generator": "in-tree AC1021 dwgWriter21::encodeEntity",
+    "profile": "ARC center (21, 22, 23), radius 2.5, zero thickness, default extrusion (0, 0, 1), start angle 0.25 and end angle 1.0.",
+    "object_bytes": 58,
+    "end_angle_start_bit": 434,
+    "end_angle_end_bit": 436,
+    "original_object_data_end_bit": 440,
+    "mutated_object_data_end_bit": 435,
+    "positive": "DwgObjectFrame extracts the complete body. An independent cursor scan verifies the common prefix, center, radius, thickness, extrusion, start angle and complete final end angle. DRW_Arc::parseDwg accepts and publishes the complete ARC.",
+    "mutation": "Change only the 32-bit object-data end field. Set its value to one bit before the final end-angle field ends; all frame payload bits outside the size field remain identical and the full physical body is retained.",
+    "refusal": "The bounded BitDouble read cannot consume the final end-angle field within the declared data end and the parser refuses before reading the trailing common handle stream.",
+    "state_on_refusal": "The parser invalidates the malformed input cursor and resets the prior ARC geometry, radius and angles to defaults.",
+    "retry": "The complete original frame parses on the same DRW_Arc instance after refusal.",
+    "direct_output": "AC1021 ARC end-angle field truncation and retry: PASS objectBytes=58 fieldBits=434..436 objectDataEnd=440->435 changedOutsideField=0"
+  },
+  "limitations": [
+    "The generated AC1021 writer/parser control is not an independent-producer or native CAD witness.",
+    "The body is parsed directly after frame extraction; the test does not recompute the outer frame CRC or exercise full-file page and object-map parsing.",
+    "The control qualifies one required ARC end-angle boundary; it does not close other DXF/DWG truncation owners or graph, output, page or release gates."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
+    "test_source_sha256": "e753ad274bfb6791b65cfe3c0d3513a0d42dec65be5efc1b040b8643e669de43",
+    "cmake": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ac1021_arc_end_angle_truncation"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_dwg_circle_arc_positive_radius_reader_tests -j2",
+      "result": "passed with AddressSanitizer, -Werror, and C++17 target settings inherited from the existing circle/arc test target"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1021_arc_end_angle_truncation$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 0.42 seconds"
+    },
+    {
+      "command": "build-asan-custom/tests/libdxfrw_dwg_circle_arc_positive_radius_reader_tests --security-end-angle-truncation",
+      "result": "passed; exact end-angle scan, complete payload retention, reset, and corrected same-instance retry verified"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}

@@ -45,7 +45,138 @@ struct CircleProbe : DRW_Circle {
 
 struct ArcProbe : DRW_Arc {
     using DRW_Arc::parseDwg;
+
+    bool scanEndAngle(const std::vector<std::uint8_t>& body,
+                      std::uint64_t& sizeFieldStartBit,
+                      std::uint32_t& objectDataEndBit,
+                      std::uint64_t& angleStartBit,
+                      std::uint64_t& angleEndBit) {
+        dwgBuffer prefix(body.data(), body.size());
+        if (prefix.getObjType(DRW::AC1021) != 17u || !prefix.isGood())
+            return false;
+        sizeFieldStartBit = prefix.getPosition() * 8u + prefix.getBitPos();
+        objectDataEndBit = prefix.getRawLong32();
+        if (!prefix.isGood())
+            return false;
+
+        dwgBuffer input(body.data(), body.size());
+        if (!DRW_Entity::parseDwg(DRW::AC1021, &input, nullptr, 0u)
+            || !input.isGood())
+            return false;
+        const DRW_Coord center = input.get3BitDouble();
+        const double radius = input.getBitDouble();
+        const double parsedThickness = input.getThickness(true);
+        const DRW_Coord extrusion = input.getExtrusion(true);
+        const double parsedStart = input.getBitDouble();
+        angleStartBit = input.getPosition() * 8u + input.getBitPos();
+        const double parsedEnd = input.getBitDouble();
+        angleEndBit = input.getPosition() * 8u + input.getBitPos();
+        return input.isGood() && center.x == 21.0 && center.y == 22.0
+            && center.z == 23.0 && radius == 2.5 && parsedThickness == 0.0
+            && extrusion.x == 0.0 && extrusion.y == 0.0
+            && extrusion.z == 1.0 && parsedStart == 0.25
+            && parsedEnd == 1.0 && angleStartBit < angleEndBit
+            && objectDataEndBit >= angleEndBit;
+    }
 };
+
+static bool patchRawLong32(std::vector<std::uint8_t>& body,
+                           std::uint64_t fieldStartBit,
+                           std::uint32_t value) {
+    dwgBufferW encoded;
+    encoded.putRawLong32(value);
+    if (!encoded.isGood() || encoded.bitCount() != 32u
+        || fieldStartBit + 32u > body.size() * 8u)
+        return false;
+    dwgBuffer bits(encoded.data().data(), encoded.data().size());
+    for (std::uint64_t i = 0u; i < 32u; ++i) {
+        const std::uint64_t targetBit = fieldStartBit + i;
+        const std::size_t byteIndex = static_cast<std::size_t>(targetBit / 8u);
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            1u << (7u - static_cast<unsigned>(targetBit & 7u)));
+        if (bits.getBit() != 0u)
+            body[byteIndex] = static_cast<std::uint8_t>(body[byteIndex] | mask);
+        else
+            body[byteIndex] = static_cast<std::uint8_t>(body[byteIndex] & ~mask);
+    }
+    return bits.isGood();
+}
+
+static bool onlyObjectSizeChanged(const std::vector<std::uint8_t>& original,
+                                  const std::vector<std::uint8_t>& changed,
+                                  std::uint64_t fieldStartBit) {
+    if (original.size() != changed.size())
+        return false;
+    for (std::uint64_t bit = 0u; bit < original.size() * 8u; ++bit) {
+        if (bit >= fieldStartBit && bit < fieldStartBit + 32u)
+            continue;
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            1u << (7u - static_cast<unsigned>(bit & 7u)));
+        if ((original[static_cast<std::size_t>(bit / 8u)] & mask)
+            != (changed[static_cast<std::size_t>(bit / 8u)] & mask))
+            return false;
+    }
+    return true;
+}
+
+static bool runEndAngleTruncation(std::uint64_t& angleStartBit,
+                                  std::uint64_t& angleEndBit,
+                                  std::uint32_t& originalDataEndBit,
+                                  std::uint32_t& truncatedDataEndBit,
+                                  std::size_t& objectBytes) {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    if (!writer.prepareDwgClassManifest() || !writer.writeFileHeaderStub()
+        || !writer.writeDwgHeader() || !writer.writeDwgClasses()
+        || !writer.writeDwgObjects())
+        return false;
+
+    DRW_Arc arc;
+    arc.handle = 0x15Au;
+    arc.basePoint = {21.0, 22.0, 23.0};
+    arc.radious = 2.5;
+    arc.staangle = 0.25;
+    arc.endangle = 1.0;
+    if (!writer.encodeEntity(&arc))
+        return false;
+
+    std::vector<std::uint8_t> complete;
+    if (!DwgBlockRecordXrefWireTestAccess::frame(writer, arc.handle, complete))
+        return false;
+    objectBytes = complete.size();
+
+    std::uint64_t sizeFieldStartBit = 0u;
+    ArcProbe scanner;
+    if (!scanner.scanEndAngle(complete, sizeFieldStartBit,
+                              originalDataEndBit, angleStartBit,
+                              angleEndBit))
+        return false;
+
+    ArcProbe parser;
+    dwgBuffer valid(complete.data(), complete.size());
+    if (!parser.parseDwg(DRW::AC1021, &valid, 0u)
+        || parser.endangle != 1.0 || parser.staangle != 0.25
+        || parser.radious != 2.5 || parser.basePoint.x != 21.0)
+        return false;
+
+    std::vector<std::uint8_t> truncated = complete;
+    truncatedDataEndBit = static_cast<std::uint32_t>(angleEndBit - 1u);
+    if (!patchRawLong32(truncated, sizeFieldStartBit, truncatedDataEndBit)
+        || !onlyObjectSizeChanged(complete, truncated, sizeFieldStartBit))
+        return false;
+    dwgBuffer malformed(truncated.data(), truncated.size());
+    if (parser.parseDwg(DRW::AC1021, &malformed, 0u)
+        || malformed.isGood() || parser.endangle != 0.0
+        || parser.staangle != 0.0 || parser.radious != 0.0
+        || parser.basePoint.x != 0.0 || parser.basePoint.y != 0.0
+        || parser.basePoint.z != 0.0)
+        return false;
+
+    dwgBuffer retry(complete.data(), complete.size());
+    return parser.parseDwg(DRW::AC1021, &retry, 0u) && retry.isGood()
+        && parser.endangle == 1.0 && parser.staangle == 0.25
+        && parser.radious == 2.5 && parser.basePoint.x == 21.0;
+}
 
 static bool putBitField(std::vector<std::uint8_t>& body, double from,
                         double to) {
@@ -239,6 +370,24 @@ static bool runTruncation() {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1])
+            == "--security-end-angle-truncation") {
+        std::uint64_t angleStartBit = 0u;
+        std::uint64_t angleEndBit = 0u;
+        std::uint32_t originalDataEndBit = 0u;
+        std::uint32_t truncatedDataEndBit = 0u;
+        std::size_t objectBytes = 0u;
+        const bool passed = runEndAngleTruncation(
+            angleStartBit, angleEndBit, originalDataEndBit,
+            truncatedDataEndBit, objectBytes);
+        std::cout << "AC1021 ARC end-angle field truncation and retry: "
+                  << (passed ? "PASS" : "FAIL")
+                  << " objectBytes=" << objectBytes
+                  << " fieldBits=" << angleStartBit << ".." << angleEndBit
+                  << " objectDataEnd=" << originalDataEndBit << "->"
+                  << truncatedDataEndBit << " changedOutsideField=0\n";
+        return passed ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--security-truncation") {
         const bool passed = runTruncation();
         return passed ? 0 : 1;

@@ -10854,12 +10854,50 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle and AC1021 ELLIPSE end-parameter controls are complete. Select the next source/version/field and identify its bounded refusal and caller/output contract before writing its control.",
         "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation, and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "supersededBy": [
+          "SEC.4.ac1021-arc-end-angle-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-ac1021-arc-end-angle"
+        ],
+        "readinessReason": "Retired after isolating the generated AC1021 ARC end-angle boundary; other DXF record and DWG entity/object/file-frame owners remain conditional."
+      },
+      {
+        "id": "SEC.4.ac1021-arc-end-angle-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 ARC final end-angle truncation boundary and corrected same-parser retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Use the in-tree AC1021 dwgWriter21 ARC frame and the source-bound DRW_Arc::parseDwg final end-angle bounded read; ODA \u00a720.4.18 specifies the field sequence.",
+        "acceptance": "Require the complete generated ARC body to parse; change only the 32-bit object-data end to one bit short of the final end-angle field; require bounded refusal, invalid cursor, cleared geometry and corrected same-instance retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.md",
+          "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.json",
+          "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "AC1021 ARC direct body only. The separate CIRCLE/ARC one-byte tail control, outer file/page, callback, output, independent producer and other version/type gates remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA-defined field order, generated full frame, isolated declared-end mutation, parser reset, same-instance retry and focused ASan CTest are all reproducible."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ac1021-arc-end-angle",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter and ARC end-angle controls are complete. Select the next exact DXF or DWG owner, version and field; bind its valid control, bounded refusal and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
-        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; do not infer coverage from the completed ELLIPSE field control."
+        "readinessReason": "The next exact source/version truncation owner and its state/output contract remain to be selected; completed endpoint-field controls do not imply coverage of other owners."
       }
     ]
   },
@@ -14265,6 +14303,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.md",
         "docs/research/parser-security-ac1021-ellipse-end-angle-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 ARC final end-angle truncation control is complete with ODA \u00a720.4.18 field order, a full positive frame, only the object-data end field changed to one bit short of the final angle, parser reset and corrected same-instance retry. Retire the broader residual into this exact completion and a new conditional residual; outer-file CRC, independent producer and other truncation owners remain open.",
+      "addedIds": [
+        "SEC.4.ac1021-arc-end-angle-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-arc-end-angle"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ac1021-ellipse-end-parameter"
+      ],
+      "oldActiveTotal": 78,
+      "newActiveTotal": 79,
+      "oldCompletedTotal": 73,
+      "newCompletedTotal": 74,
+      "evidence": [
+        "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.md",
+        "docs/research/parser-security-ac1021-arc-end-angle-truncation-2026-12-04.json"
       ]
     }
   ],
