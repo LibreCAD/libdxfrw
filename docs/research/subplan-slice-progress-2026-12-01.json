@@ -5703,14 +5703,24 @@
         "deliverable": "Pin eligible source and account for BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, GROUP, VIEW/UCS and remaining frames",
         "stage": "inventory",
         "readiness": "ready",
-        "dependsOn": "C4.1 selected source and C2/C3 same-candidate evidence; C4.3/C4.4 additionally require the preceding C4 staged and operation controls.",
+        "dependsOn": "Pin one selected source input, generator, exact reader/consumer and independently decoded object map. C2/C3 graph closure remains a separate output prerequisite; C4.3/C4.4 additionally require preceding C4 staged and operation controls.",
         "acceptance": "Required outcome: Pin eligible source and account for BLOCK_RECORD, HEADER, LINE, LAYER, LTYPE, GROUP, VIEW/UCS and remaining frames. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/c4-1-ac1024-frame-inventory-2026-12-04.md",
+          "docs/research/c4-1-ac1024-frame-inventory-2026-12-04.json",
+          "docs/research/c4-1-ac1024-frame-inventory-evidence-2026-12-04.tar.gz",
+          "docs/research/c4-1-ac1024-same-source-graph-evidence-2026-12-03.tar.gz",
+          "docs/research/c4-1-ac1024-generated-source-partial-census-2026-12-03.md",
+          "docs/research/p8d-ac1024-block-record-name-wire-2026-11-29.json",
+          "docs/research/p8d-ac1024-view-ucs-delivered-control-census-2026-11-29.json",
+          "docs/research/p6-ac1024-ltype-slot-semantic-counterfactual-2026-11-29.json",
+          "docs/research/p6-ac1024-autodesk-ltype-control-slot-conflict-2026-11-29.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "The exact generated AC1024 input and generator, pinned reader and consumer test, HEADER/page map, all 32 object-map locations/type codes/body bit counts, selected owners, and matching independent LibreDWG handle/type inventory are recorded. Unclassified BLOCK_HEADER suffix bits, the LTYPE slot conflict, independent producer provenance, C2/C3 closure, output readback and native CAD operations remain open under separate gates."
       },
       {
         "id": "C4.1.s02",
