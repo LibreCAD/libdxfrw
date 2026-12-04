@@ -9942,6 +9942,24 @@
         "readinessReason": "The ODA prefix and shared parser guard are source-bound; the maximum BS child-count sum control, same-width count-field mutation, refusal, reset and corrected retry passed under ASan. The documented low-level writer role caveat limits the claim to count handling."
       },
       {
+        "id": "SEC.4.ac1021-lwpolyline-vertex-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 LWPOLYLINE vertex-count reader guard",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.85 defines the LWPOLYLINE numpoints BL and repeated 2D coordinates; committed DRW_LWPolyline::parseDwg reads this field with kMaxLWPolylineVertices.",
+        "acceptance": "Generate and fully parse one million AC1021 LWPOLYLINE vertices; change only one bit in the same-width BL count to 1,000,001, then prove full-parser refusal at the local guard, input invalidation, reset and corrected same-object retry under ASan. The one-million ceiling is reader policy, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-lwpolyline-vertex-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-lwpolyline-vertex-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1021 LWPOLYLINE vertex-count field and reader-guard outcome is atomic. Independent producers, native CAD, graph behavior and other versions/count owners remain separate.",
+        "supersededBy": [],
+        "readinessReason": "The ODA count field and shared source guard are bound; the exact one-million positive control, same-width one-bit over-limit mutation, refusal/reset and corrected same-object retry passed under ASan."
+      },
+      {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-pface-owned-count",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 POLYLINE, INSERT and MINSERT owned-object counts",
@@ -9949,12 +9967,15 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside the completed AC1021 2D/3D/PFACE/MESH POLYLINE and plain INSERT/MINSERT owned-object counts and previously completed controls.",
         "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D, 3D, PFACE and MESH POLYLINE and INSERT/MINSERT owned-object count controls and prior completed outcomes.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "supersededBy": [],
-        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 PFACE count control."
+        "supersededBy": [
+          "SEC.4.ac1021-lwpolyline-vertex-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-vertex-count"
+        ],
+        "readinessReason": "Retired after the AC1021 LWPOLYLINE one-million-vertex count control; the new residual excludes this vertex-count guard and keeps other versioned count/length owners conditional."
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-mesh-owned-count",
@@ -10183,6 +10204,21 @@
         "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
         "supersededBy": [],
         "readinessReason": "No next source-bound graph-cycle owner and accepted semantics have been selected after the SAB 21800 face-loop control."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-vertex-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after AC1021 LWPOLYLINE vertex count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE, LWPOLYLINE vertex-count and plain INSERT/MINSERT owned-object controls and previously completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind the exact count/length field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever the contract supports it. Exclude completed AC1021 2D/3D/PFACE/MESH POLYLINE, LWPOLYLINE vertex-count, INSERT and MINSERT count controls and prior completed outcomes.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "No next source/version count or length owner has yet been selected after the AC1021 LWPOLYLINE vertex-count control."
       }
     ]
   },
@@ -13228,6 +13264,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-polyline-pface-owned-object-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1021 LWPOLYLINE one-million vertex-count control is complete. Retire the prior versioned count/length residual, record the exact coordinate-count guard outcome, and retain other source/version owners as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-lwpolyline-vertex-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-lwpolyline-vertex-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-polyline-pface-owned-count"
+      ],
+      "oldActiveTotal": 60,
+      "newActiveTotal": 61,
+      "oldCompletedTotal": 55,
+      "newCompletedTotal": 56,
+      "evidence": [
+        "docs/research/parser-security-ac1021-lwpolyline-vertex-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-lwpolyline-vertex-count-2026-12-04.json"
       ]
     }
   ],

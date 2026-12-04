@@ -1,0 +1,72 @@
+{
+  "schema": "libdxfrw-parser-security-dwg-count-receipt-v1",
+  "slice": "SEC.4.ac1021-lwpolyline-vertex-count-corpus",
+  "status": "complete",
+  "date": "2026-12-04",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007",
+    "entity": "LWPOLYLINE (oType 0x4D)",
+    "operation": "DRW_LWPolyline::parseDwg entity parse"
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "member": "DRW_LWPolyline::parseDwg vertex-count guard",
+    "guard_lines": "18305-18307",
+    "committed_blob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "tested_owner_span_sha256": "97f070106ed2400a9c412ac3a1dbb36285261bd7bb773cf3ff30c6818221d1e2",
+    "worktree_method_matches_committed_head": true
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "url": "https://static.opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf",
+    "section": "20.4.85 LWPOLYLINE",
+    "field": {
+      "name": "numpoints",
+      "wire": "BL vertex count followed by the repeated 2D coordinate records"
+    },
+    "format_note": "The 1,000,000 limit is local reader policy, not a DWG format maximum."
+  },
+  "control": {
+    "generator": "in-tree AC1021 dwgWriter21::encodeEntity",
+    "profile": "LWPOLYLINE with 1,000,000 repeated zero-valued 2D vertices",
+    "positive_count": 1000000,
+    "mutated_count": 1000001,
+    "object_bytes": 16500020,
+    "changed_count_bits": 1,
+    "positive": "DRW_LWPolyline::parseDwg accepts and publishes all 1,000,000 coordinate records.",
+    "mutation": "Change one bit in the same-width vertex-count BL from 1,000,000 to 1,000,001; all changed bits are inside the count field.",
+    "refusal": "DRW_LWPolyline::parseDwg rejects at the local count guard before vertex traversal and invalidates input.",
+    "state_on_refusal": "The prior entity handle, vertex count and vertex list are cleared.",
+    "retry": "A corrected two-vertex object parses on the same parser instance."
+  },
+  "limitations": [
+    "The count ceiling is local reader policy and is not a DWG semantic maximum.",
+    "The generated in-tree writer control does not qualify independent producer interoperability or native CAD.",
+    "The entity-level test does not qualify graph closure or other versions/count owners."
+  ],
+  "artifacts": {
+    "test_source": "tests/dwg_ac1021_lwpolyline_vertex_count_security_tests.cpp",
+    "test_source_sha256": "036cc86dbe932429353ecba3be309350c9bd70a3d5ed155867fbdad67079f308",
+    "cmake": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ac1021_lwpolyline_vertex_count_corpus",
+    "direct_output": "AC1021 LWPOLYLINE vertex count and retry: PASS positiveCount=1000000 mutatedCount=1000001 objectBytes=16500020 changedCountBits=1"
+  },
+  "checks": [
+    {
+      "command": "cmake -S . -B build-asan-custom -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+      "result": "passed"
+    },
+    {
+      "command": "cmake --build build-asan-custom --target libdxfrw_security_ac1021_lwpolyline_vertex_count_tests -j2",
+      "result": "passed with AddressSanitizer and -Werror; project library is configured for C++17 and the target declares a C++14 minimum"
+    },
+    {
+      "command": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1021_lwpolyline_vertex_count_corpus$' --output-on-failure",
+      "result": "passed 1/1 under AddressSanitizer in 6.15 seconds"
+    }
+  ],
+  "source_change": false,
+  "completion_commit": null
+}
