@@ -9600,14 +9600,50 @@
         "readiness": "conditional",
         "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible acceptance path.",
         "acceptance": "For one exact versioned DWG owner, prove the local count/length guard using an authoritative ODA field layout, valid control, bounded over-limit or truncation input, state/output preservation and corrected retry where supported. Do not repeat completed count owners.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
+        "readinessReason": "Retired after completing the AC1021 HATCH boundary-spline control-point-count child; the next unselected count/length owner remains conditional.",
+        "supersededBy": [
+          "SEC.4.ac1021-hatch-boundary-spline-control-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-control-count"
+        ]
+      },
+      {
+        "id": "SEC.4.ac1021-hatch-boundary-spline-control-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 HATCH boundary-spline control-point count guard and corrected retry",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 HATCH boundary-body helper, generated spline-edge controls and ODA v5.4.1 §20.4.75 are available locally.",
+        "acceptance": "Generate a bounded AC1021 HATCH boundary body with one spline edge, three complete BD knots, 10,000 complete 2RD control points and the trailing boundary-handle count. Independently decode the full body, mutate only the same-width BL control-point count to 10,001 while retaining all allowed points and following data, and prove bounded helper refusal, preservation of a previously parsed spline and corrected same-instance retry. The reader ceiling is not a format maximum; this does not claim a physical 10,001st control point.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-hatch-boundary-spline-control-count-2026-12-04.md",
+          "docs/research/parser-security-ac1021-hatch-boundary-spline-control-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "This exact AC1024 HATCH per-path boundary-handle count owner is complete; keep full-entity, owner-resolution, graph, dispatch, page and other-version qualification outside this child.",
+        "supersededBy": [],
+        "readinessReason": "ODA §20.4.75 p.196 specifies BL 96 followed by repeated 2RD control points. The generated body carries all 10,000 points and trailing handle count; the direct helper refuses above its ceiling, preserves the prior spline, and accepts reset/retry under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-control-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the next versioned DWG count or length guard after the AC1021 HATCH boundary-spline control-point count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another unqualified DWG owner/version and bind its exact ODA/source boundary and reproducible acceptance path.",
+        "acceptance": "For one exact versioned DWG owner, prove the local count/length guard using an authoritative ODA field layout, valid control, bounded over-limit or truncation input, state/output preservation and corrected retry where supported. Do not repeat completed count owners.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one source-bound owner/version and exact guard; if that candidate still spans multiple independent owners, split it before qualification.",
-        "readinessReason": "The AC1021 HATCH boundary-spline knot count and prior listed count owners are covered; select another exact source-backed owner before the next corpus is ready.",
+        "readinessReason": "The AC1021 HATCH boundary-spline control-point count and prior listed count owners are covered; select another exact source-backed owner before the next corpus is ready.",
         "supersededBy": [
-          "SEC.4.ac1021-hatch-boundary-spline-knot-count-corpus",
-          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-knot-count"
+          "SEC.4.ac1021-hatch-boundary-spline-control-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-control-count"
         ]
       }
     ]
@@ -12333,6 +12369,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-hatch-boundary-spline-knot-count-2026-12-04.md",
         "docs/research/parser-security-ac1021-hatch-boundary-spline-knot-count-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The DWG count/length queue spans distinct owners, fields and versions. Retire this candidate after qualifying the AC1021 HATCH boundary-spline control-point count with all 10,000 permitted 2RD points, the trailing handle count, bounded refusal with prior-state preservation and corrected same-instance retry; retain the next unselected owner as conditional work.",
+      "addedIds": [
+        "SEC.4.ac1021-hatch-boundary-spline-control-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-control-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-hatch-boundary-spline-knot-count"
+      ],
+      "oldActiveTotal": 44,
+      "newActiveTotal": 45,
+      "oldCompletedTotal": 39,
+      "newCompletedTotal": 40,
+      "evidence": [
+        "docs/research/parser-security-ac1021-hatch-boundary-spline-control-count-2026-12-04.md",
+        "docs/research/parser-security-ac1021-hatch-boundary-spline-control-count-2026-12-04.json"
       ]
     }
   ],
