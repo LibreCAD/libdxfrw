@@ -762,7 +762,7 @@ target_link_libraries(libdxfrw_dwg_r24_table_style_count_security_tests PRIVATE 
 add_test(NAME libdxfrw_security_ac1032_table_style_count
     COMMAND libdxfrw_dwg_r24_table_style_count_security_tests)
 set_tests_properties(libdxfrw_security_ac1032_table_style_count PROPERTIES
-    LABELS "security;dwg;generated;count;limit;retry"
+    LABELS "security;dwg;AC1032;generated;count;border-count;limit;retry"
     TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_ac1024_layer_index_count_security_tests

@@ -10867,11 +10867,14 @@
         "readiness": "conditional",
         "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
         "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
+        ],
         "readinessReason": "No next exact source/version count or length owner has been selected after the generated AC1024 LEADER point-count control."
       },
       {
@@ -11146,6 +11149,39 @@
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
         "supersededBy": [],
         "readinessReason": "The Binary DXF group 1 string-terminator owner is now source-bound and qualified; other record, entity, object and file-frame truncation owners remain unselected."
+      },
+      {
+        "id": "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1032 TABLESTYLE populated cell-style border-count field against the ODA 0..6 range",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1032 DRW_TableStyle parser and bounded BL field reader are available; ODA v5.4.1 §20.4.101.4 defines the exact 0..6 range.",
+        "acceptance": "Generate a complete positive AC1032 TABLESTYLE cell style with six border records. Change only the count field to 7 and prove the intended refusal occurs before reserve or traversal, state is reset, and corrected same-instance retry succeeds. Bind the exact field with an independent cursor scan and preserve native/producer limitations.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.md",
+          "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep larger TABLESTYLE counts and other versioned owners separate.",
+        "supersededBy": [],
+        "readinessReason": "The source guard, ODA count domain and generated exact-field mutation were available locally; the focused AddressSanitizer CTest passed."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DWG versioned count and length owners after the AC1032 TABLESTYLE cell-style border count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1032 TABLESTYLE cell-style border count and prior selected AC1021/AC1024/AC1032 count controls are complete. Select the next exact source/version count or length field and bind its authoritative layout.",
+        "acceptance": "Bind one source/version count or length owner to ODA v5.4.1 and the actual reader guard. Generate a complete positive control, mutate only the candidate field, and prove intended refusal before unbounded allocation or traversal, bounded state/output behavior and corrected retry where supported. Keep local resource ceilings distinct from format semantics.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The TABLESTYLE border count has been selected and completed; another distinct versioned count or length owner has not yet been source-bound."
       }
     ]
   },
@@ -14671,6 +14707,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.md",
         "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.101.4 defines the AC1032 TABLESTYLE populated cell-style border count as BL 0..6. The generated six-border control parses; changing only the count field to 7 is refused at the guard before reserve/traversal, with state reset and corrected same-instance retry. Retire the broad versioned-count residual into this exact completion and a narrower residual.",
+      "addedIds": [
+        "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count"
+      ],
+      "oldActiveTotal": 87,
+      "newActiveTotal": 88,
+      "oldCompletedTotal": 83,
+      "newCompletedTotal": 84,
+      "evidence": [
+        "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.md",
+        "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.json"
       ]
     }
   ],
