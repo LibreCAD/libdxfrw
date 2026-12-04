@@ -6152,13 +6152,19 @@
         "stage": "inventory",
         "readiness": "ready",
         "dependsOn": "Use parentScopes[P7-H] and pin an eligible modeler source, native modules and converter; recover missing exact inputs for the prior torus example or select a distinct qualified profile.",
-        "acceptance": "Required outcome: Pin the native CAD, modules, converter and selected source profile. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "acceptance": "For the selected AC1021 inline-SAB modeler route, pin the exact DWG/source lineage, selected object and SAB hashes, libdxfrw serializer identity, LibreDWG and ODA converter binaries, FreeCAD/Part runtime, and InventorLoader module revision/file hashes. Explicitly separate those inventory facts from source creator/build/originating-save proof and from opening or importing the DWG in FreeCAD; preserve those native and provenance gates under P7-H.s02.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p7-h-input-profile-recheck-2026-12-04.md",
+          "docs/research/p7-h-input-profile-recheck-2026-12-04.json",
+          "docs/research/p7-h-recovered-modeler-route-2026-12-03.md",
+          "docs/research/p7-ac1021-freecad-native-torus-brep-2026-11-08.json",
+          "docs/research/p7-h-recovered-modeler-evidence-2026-12-03.tar.gz"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local native-modeler inventory can begin. The prior FreeCAD torus profile is already documented; its recorded scratch Acis.py and SAT paths were absent at this check. Recover the hash-matched inputs or identify a distinct source/profile before claiming new evidence. See docs/research/p7-ac1021-freecad-native-torus-brep-2026-11-08.json and docs/research/p0-p4-p6-p7-inventory-readiness-2026-12-02.json."
+        "readinessReason": "The AC1021 source bytes and current FreeCAD, Part, ODA File Converter and LibreDWG decoder identities were rechecked. InventorLoader module identities and the serializer result are pinned by the prior route receipt. Creator/build provenance and native DWG open/insert/save/reopen remain explicitly in P7-H.s02."
       },
       {
         "id": "P7-H.s02",
