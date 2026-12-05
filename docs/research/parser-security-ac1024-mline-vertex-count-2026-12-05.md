@@ -17,6 +17,7 @@ The focused generated control parses a valid 3-vertex MLINE, mutates only the co
 - Regular focused CTest: `libdxfrw_security_ac1024_mline_vertex_count`, passed 1/1.
 - Focused AddressSanitizer CTest: same test, passed 1/1.
 - Both builds targeted `libdxfrw_dwg_object_vectors_tests`; exact commands and environment are in the JSON receipt.
+- Frozen hosted-profile CTest inventory: both newly registered security vectors are present, 1,507 total names (1,505 before); inventory and workflow validation passed. This validates registration, not execution of the full inventory.
 
 ## Limits
 

@@ -60,7 +60,14 @@
     "combinedCtestResult": "passed 1/1; existing ASCII/Binary record security controls remain green",
     "asanCtestCommand": "ctest --test-dir /tmp/libdxfrw-security-mline-asan -R '^libdxfrw_security_binary_dxf_group90_int32_truncation$' --output-on-failure",
     "asanCtestResult": "passed 1/1 in 0.10 seconds",
-    "asanBuildFlags": "-fsanitize=address -fno-omit-frame-pointer"
+    "asanBuildFlags": "-fsanitize=address -fno-omit-frame-pointer",
+    "freezeCommand": "python3 -B tools/run_native_qualification.py freeze-inventory --root /Users/dli/dev/libdxfrw --build-dir <clean hosted-profile build> --manifest metadata/qualification-required-tests-v1.json --output <temporary manifest>",
+    "generatedAtCommit": "774d369d421100c2f145d08dd1e90263ba546c62",
+    "inventoryResult": "frozen 1,507 tests; 1,505 prior names plus libdxfrw_security_ac1024_mline_vertex_count and libdxfrw_security_binary_dxf_group90_int32_truncation; no removals",
+    "checkInventoryCommand": "python3 -B tools/run_native_qualification.py check-inventory --build-dir <clean hosted-profile build> --manifest metadata/qualification-required-tests-v1.json",
+    "checkInventoryResult": "passed; 1,507 registered test names",
+    "workflowCommand": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json",
+    "workflowResult": "passed"
   },
   "limitations": [
     "This tests dxfReaderBinary::readRec directly after the generated signature; it does not exercise dxfRW::readBuffer or file-backed whole-file import.",

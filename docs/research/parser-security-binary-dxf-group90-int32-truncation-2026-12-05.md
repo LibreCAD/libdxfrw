@@ -10,6 +10,7 @@ The generated control first reads a complete group 90 record carrying `0x1234567
 
 - Dedicated CTest `libdxfrw_security_binary_dxf_group90_int32_truncation`: passed 1/1 in the regular build and under AddressSanitizer.
 - Existing combined ASCII/Binary DXF truncation CTest: passed 1/1.
+- Frozen hosted-profile CTest inventory: both newly registered security vectors are present, 1,507 total names (1,505 before); inventory and workflow validation passed. This validates registration, not execution of the full inventory.
 - No parser source changed. Exact commands, source hashes and environment are in the [JSON receipt](parser-security-binary-dxf-group90-int32-truncation-2026-12-05.json).
 
 ## Limits
