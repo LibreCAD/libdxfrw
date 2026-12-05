@@ -12242,11 +12242,50 @@
         "readiness": "conditional",
         "dependsOn": "SEC.3 public-API libFuzzer drivers and generated seed tooling exist locally. Select the hosted Clang/libFuzzer version, approved seed sources and artifact/resource limits before wiring a release lane.",
         "acceptance": "Add and run a hosted libFuzzer lane for ASCII DXF, Binary DXF and version-dispatched DWG using approved seeds. Bind every seed hash, compiler/runtime, source tree, sanitizer flags and max_total_time, timeout, RSS and max_len limits in the run artifact. Keep crash inputs and dispositions, promote minimized findings to deterministic regressions and state uncovered platforms and formats.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [
+          "SEC.5.coverage-guided-hosted-fuzzer-workflow",
+          "SEC.5.coverage-guided-hosted-run-evidence-after-fuzzer-workflow"
+        ],
+        "readinessReason": "The official ubuntu-24.04 runner image manifest lists Clang 18.1.3, which the new job verifies exactly. SEC.3 already supplies public-API fuzz drivers and an approved ASCII/DWG seed set; the AC1024 binary seed is generated locally. Split workflow registration from observing and triaging its hosted run."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "This child is limited to its named hosted workflow or observed run outcome. Do not infer release qualification from workflow registration or from an unobserved hosted run.",
+        "id": "SEC.5.coverage-guided-hosted-fuzzer-workflow",
+        "deliverable": "Register a bounded hosted Clang/libFuzzer smoke lane for ASCII DXF, Binary DXF and version-dispatched DWG",
+        "stage": "integration",
+        "readiness": "ready",
+        "dependsOn": "SEC.3 public-API libFuzzer targets, generator and approved seed provenance are committed. The pinned ubuntu-24.04 runner image lists Clang 18.1.3; the job verifies that exact compiler before configuring.",
+        "acceptance": "Add the Clang 18.1.3 hosted job to the parser-security workflow. Build the full instrumented library and three drivers; seed ASCII and DWG from their approved tracked fixtures and generate Binary DXF locally. Record hashes for seeds and final corpus files, source tree, compiler/runtime, compile commands, fuzz options, per-driver logs and crash artifacts. Enforce a 25-minute job timeout, five seconds per driver, three seconds per input, a 2048 MiB RSS limit and target-appropriate max_len. Upload corpus and crash artifacts for 90 days. This slice closes workflow registration only; no hosted outcome is implied.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.md",
+          "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.json",
+          ".github/workflows/parser-security.yml",
+          "tools/research/run_parser_security_libfuzzer.py"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "readinessReason": "The hosted compiler, three source-bound public API drivers, approved ASCII/DWG fixtures, local binary-seed generator and exact smoke/resource limits are all selected. The helper emits seed and final-corpus SHA-256 manifests and retains logs/crash artifacts.",
+        "result": "Workflow and evidence helper are registered. The first hosted execution and crash disposition remain separate conditional work."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "This child is limited to its named hosted workflow or observed run outcome. Do not infer release qualification from workflow registration or from an unobserved hosted run.",
+        "id": "SEC.5.coverage-guided-hosted-run-evidence-after-fuzzer-workflow",
+        "deliverable": "Capture and disposition the hosted coverage-guided fuzz campaign on an exact release candidate",
+        "stage": "release-gate",
+        "readiness": "conditional",
+        "dependsOn": "SEC.5.coverage-guided-hosted-fuzzer-workflow is registered, but no hosted run artifact is available from this local workspace.",
+        "acceptance": "Run the workflow on an exact release candidate and retain the seed/final-corpus SHA-256 manifest, source tree and compile commands, logs, final corpus and crash artifacts. Record actual per-driver input counts and resource observations. Triage every nonzero exit, sanitizer report, timeout or crash; promote minimized findings to deterministic regressions and state uncovered platforms/formats.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "supersededBy": [],
-        "readinessReason": "The existing local libFuzzer smoke does not select or qualify a supported hosted runtime, release seed set, artifact contract or CI resource budget."
+        "readinessReason": "The hosted runner has not executed the new job; actual input counts, RSS observations and crash dispositions require its uploaded artifact."
       }
     ]
   },
@@ -16374,6 +16413,28 @@
         "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.md",
         "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.json",
         ".github/workflows/parser-security.yml"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The hosted toolchain and seed-selection prerequisites are now source-bound: GitHub’s ubuntu-24.04 image manifest lists Clang 18.1.3, the workflow verifies it, existing local libFuzzer evidence records the approved seeds, and the binary seed generator is tracked. Split the former coverage-guided release-corpus item into completed workflow registration and conditional hosted-run evidence/triage.",
+      "addedIds": [
+        "SEC.5.coverage-guided-hosted-fuzzer-workflow",
+        "SEC.5.coverage-guided-hosted-run-evidence-after-fuzzer-workflow"
+      ],
+      "retiredIds": [
+        "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
+      ],
+      "oldActiveTotal": 118,
+      "newActiveTotal": 119,
+      "oldCompletedTotal": 113,
+      "newCompletedTotal": 114,
+      "evidence": [
+        "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.md",
+        "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.json",
+        ".github/workflows/parser-security.yml",
+        "tools/research/run_parser_security_libfuzzer.py"
       ]
     }
   ],
