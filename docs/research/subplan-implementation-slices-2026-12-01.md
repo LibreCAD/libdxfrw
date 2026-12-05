@@ -14,7 +14,7 @@ See the [parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#current-progress-
 
 Active queue below lists open slices only. Completed and retired history remains in the machine-readable ledger for progress and denominator accounting.
 
-**96/287 (33.4%)** complete. 191 open (1 ready, 188 conditional, 2 blocked).
+**97/287 (33.8%)** complete. 190 open (0 ready, 188 conditional, 2 blocked).
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -45,7 +45,6 @@ Active queue below lists open slices only. Completed and retired history remains
 | `C0.4.s03` | Bind observed-loss refusal to independently verified source ownership | source-evidence | open | conditional | For this exact outcome: Bind observed-loss refusal to independently verified source ownership. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker. |
 | `C0.4.s04` | Exercise callback exception, owner lifetime and deterministic reuse controls | test | open | conditional | For this exact outcome: Exercise callback exception, owner lifetime and deterministic reuse controls. Use the pinned source, owner and controls in parentScopes[C0.4]; record a specific missing input or witness as a blocker. |
 | `C0.4.s05.remaining.remaining.remaining.remaining.remaining.remaining` | Complete remaining selected LEADER, INSERT, CIRCLE, TEXT or XDATA operation profiles and retain matrix gaps | source-evidence | open | conditional | Preserve all original parent acceptance, source, subtype and native gates. |
-| `C0.5.s02` | Verify user-visible text loss reporting and ordinary and legacy choices | test | open | ready | The clean provider builds, menu probe and ASCII and Binary controls are available. Review the actual advisory and refusal/retry on those exact builds. |
 | `C0.5.s03` | Bind one selected OLE physical source and owner/layout identity | source-evidence | open | conditional | For this exact outcome: Bind one selected OLE physical source and owner/layout identity. Use the pinned source, owner and controls in parentScopes[C0.5]; record a specific missing input or witness as a blocker. |
 | `C0.5.s04` | Verify OLE edit, clone and remapped owner graph for that profile | test | open | conditional | For this exact outcome: Verify OLE edit, clone and remapped owner graph for that profile. Use the pinned source, owner and controls in parentScopes[C0.5]; record a specific missing input or witness as a blocker. |
 | `C0.5.s05` | Qualify Binary and native OLE behavior and older-codec fallback for the selected profile | implementation | open | conditional | For this exact outcome: Qualify Binary and native OLE behavior and older-codec fallback for the selected profile. Use the pinned source, owner and controls in parentScopes[C0.5]; record a specific missing input or witness as a blocker. |

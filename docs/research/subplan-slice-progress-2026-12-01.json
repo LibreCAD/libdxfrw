@@ -1301,14 +1301,15 @@
         "readiness": "ready",
         "dependsOn": "Use LibreCAD cccfe2805 and its pinned clean provider builds to observe actual command history alongside ordinary, legacy and exact open choices.",
         "acceptance": "Required outcome: Verify user-visible text loss reporting and ordinary and legacy choices. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
-        "status": "open",
+        "status": "complete",
         "evidence": [
-          "docs/research/p0-c05-librecad-exact-dxf-codepage-integration-2026-12-03.md"
+          "docs/research/p0-c05-librecad-codepage-command-history-2026-12-03.md",
+          "docs/research/p0-c05-librecad-codepage-command-history-2026-12-03.tar.gz"
         ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "The clean provider builds, menu probe and ASCII and Binary controls are available. Review the actual advisory and refusal/retry on those exact builds."
+        "readinessReason": "The two pinned clean cccfe2805 provider builds were checked through the actual command history and File menu, including ordinary, legacy, exact, refusal and corrected retry."
       },
       {
         "id": "C0.5.s03",
