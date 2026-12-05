@@ -11935,12 +11935,48 @@
         "readiness": "conditional",
         "dependsOn": "Select one unqualified field at a time. The exact AC1024 inline TABLECONTENT cell-content and custom-data subcounts are candidate owners; bind each to ODA, its parser guard and an available source-bound positive control before implementation. Exclude all count controls with closed cybersecurity receipts.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [
+          "SEC.4.ac1024-table-inline-cell-content-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-cell-content-count"
+        ],
+        "readinessReason": "Retired into the exact AC1024 inline TABLECONTENT cell-content-count qualification and a narrower residual for cell attribute/custom-item counts and other DWG count/length owners."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
         "supersededBy": [],
-        "readinessReason": "The AC1024 inline TABLECONTENT per-row cell count is closed. The next cell-content/custom-data or other DWG count/length owner remains conditional until its exact ODA field, parser guard, positive-control provenance and retry contract are selected."
+        "id": "SEC.4.ac1024-table-inline-cell-content-count-corpus",
+        "deliverable": "Qualify the AC1024 inline TABLECONTENT cell-content-count guard against ODA §20.4.97 and a generated valid TABLE",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-95 number-of-cell-contents field; the committed parseTableCell guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
+        "acceptance": "Generate a valid AC1024 TABLE with one cell content. Change only the BL count to 100001 while preserving the following body bits, detached string stream and handle stream. Prove the local cell-content guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.md",
+          "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.json"
+        ],
+        "readinessReason": "The AC1024 inline TABLECONTENT BL group-95 field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 100001 mutation, preserved body/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-cell-content-count",
+        "deliverable": "Qualify remaining AC1024 inline TABLECONTENT cell-attribute and column/cell/row custom-item counts, then other DWG versioned count and length owners",
+        "readiness": "conditional",
+        "dependsOn": "Candidate AC1024 inline TABLECONTENT owners are the cell attribute count and column, cell and row custom-item counts in parseTableContent/parseTableCell. Select one field at a time and bind its exact ODA definition, reader guard, generated positive frame, detached-stream/handle behavior and retry contract before implementation. Then continue with another versioned DWG count/length owner.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard is reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Preserve following body/string/handle data where the encoding allows. Do not infer a format maximum from a resource ceiling.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The cell-content count is closed. The next exact candidates are now enumerated, but each still needs its own field-to-guard binding and positive count-only control; other DWG count/length owner selection remains open."
       }
     ]
   },
@@ -15906,6 +15942,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.md",
         "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT cell-content count as BL group 95. A generated one-content TABLE parses; the paired count-100001 vector preserves the remaining body and detached string/handle streams, reaches the local 100000-item guard before vector reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for cell attribute/custom-item counts and other DWG owners.",
+      "addedIds": [
+        "SEC.4.ac1024-table-inline-cell-content-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-cell-content-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-cell-count"
+      ],
+      "oldActiveTotal": 109,
+      "newActiveTotal": 110,
+      "oldCompletedTotal": 105,
+      "newCompletedTotal": 106,
+      "evidence": [
+        "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.md",
+        "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.json"
       ]
     }
   ],
