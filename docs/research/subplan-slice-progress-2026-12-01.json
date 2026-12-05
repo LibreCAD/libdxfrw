@@ -14146,13 +14146,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xrecord-points-groups10-17-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-points-groups10-17-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 groups 160\u2013169, I16 groups 170\u2013179, 60\u201379, 270\u2013279, I32 groups 90\u201399, double groups 140\u2013149, and text groups 1\u20134, 6\u20139, and 300\u2013309. Other XDATA semantics, XRECORD output retention, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after splitting the residual into the completed generated Binary DXF XRECORD point truncation profile for groups 10\u201317 and a conditional residual for remaining DXF/DWG input/output owners."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xrecord-points-groups10-17-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncated Binary DXF double refusal for XRECORD point groups 10\u201317, typed COORD retention, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify double framing and complete XRECORD coordinate tuples for generated AC1027 input; keep independent producer, XRECORD output retention, and DWG evidence separate.",
+        "supersededBy": [],
+        "readiness": "ready",
+        "dependsOn": "Autodesk lists groups 10\u201317 as three-real points/vectors. xRecordCoordinateCode maps their component families, dxfReaderBinary::readDouble reads each component, and DRW_XRecord::parseCode assembles complete COORD values. The generated AC1027 XRECORD and dwg2dxf output route are established.",
+        "acceptance": "In a generated AC1027 Binary DXF XRECORD containing points 10\u201317, end the file after each component group and double payload prefixes zero through seven across X/Y/Z. Require refusal without XRECORD callback publication, destination sentinel preservation, and corrected same-reader/CLI success. On the complete control, verify all eight typed COORD values. Do not claim independent producer interoperability, DWG behavior, or CLI output retention.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-points-10-17-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-points-10-17-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xrecord_points_10_17_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "readinessReason": "One hundred ninety-two generated incomplete component doubles across points 10\u201317 pass file-reader refusal, callback withholding, destination sentinel, and corrected retry controls. The complete callback retains all eight expected COORD values. Regular and ASan/UBSan focused tests plus clean 1,539-test inventory, manifest, and workflow checks pass. No production parser code changed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-points-groups10-17-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after Binary DXF XRECORD points 10\u201317 truncation boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 groups 160\u2013169, I16 groups 170\u2013179, 60\u201379, 270\u2013279, I32 groups 90\u201399, double groups 140\u2013149, text groups 1\u20134, 6\u20139, and 300\u2013309, and point groups 10\u201317. Other XDATA semantics, XRECORD output retention, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected NUL-terminator XRECORD string boundary for groups 300\u2013309 is covered for generated AC1027 input. XRECORD CLI retention, independent producers, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
+        "readinessReason": "The selected X/Y/Z double truncation boundary for XRECORD point groups 10\u201317 is covered for generated AC1027 input. XRECORD CLI retention, independent producers, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
       }
     ]
   },
@@ -18464,6 +18504,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xrecord-text-300-309-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xrecord-text-300-309-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Autodesk lists XRECORD groups 10\u201317 as points or vectors of three reals; xRecordCoordinateCode maps X/Y/Z groups to exact tuples, and DRW_XRecord::parseCode assembles them as COORD values after the generic double reader consumes each component. Generated AC1027 controls cover all eight incomplete payload prefixes for 24 component fields, callback withholding and complete typed values, CLI destination preservation, and corrected retries. The completed scope is this exact XRECORD point reader boundary; CLI output retention, independent producers, and DWG behavior remain separate.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xrecord-points-groups10-17-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-points-groups10-17-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-text-groups300-309-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 119,
+      "newActiveTotal": 120,
+      "oldCompletedTotal": 114,
+      "newCompletedTotal": 115,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xrecord-points-10-17-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xrecord-points-10-17-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
