@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwg_appdata.h"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -8,6 +9,11 @@
 #include <iterator>
 #include <memory>
 #include <string>
+
+// Compatibility probes: these historically had external linkage despite
+// not being declared in an installed header.
+bool readDwgRepresentableTableAppDataHandle(const DRW_Variant&, int, std::uint32_t&);
+bool hasOnlyRepresentedTableAppData(const DRW_TableEntry&);
 
 namespace {
 using Order = DRW::DwgEedLayerByteOrder;
@@ -92,7 +98,7 @@ std::string bytes(const std::filesystem::path& path) {
 
 bool emit(const std::filesystem::path& path, Order order, bool flip = false,
           bool withEed = true, bool rawEed = false, bool named = false,
-          bool retainCommon = false) {
+          bool retainCommon = false, bool representedAppData = false) {
     dwgRW output(path.string().c_str());
     // Force the named target past one-byte handles while leaving the fixed
     // default plot-style graph at 0x30/0x31.
@@ -100,6 +106,12 @@ bool emit(const std::filesystem::path& path, Order order, bool flip = false,
         if (!output.reserveHandle(h)) return false;
     if (!output.setDwgWriteEedLayerByteOrder(order)) return false;
     Writer writer(output);
+    if (representedAppData) {
+        const std::list<DRW_Variant> group{{102, std::string("ACAD_REACTORS")},
+            {330, std::string("0")}, {102, std::string("}")}};
+        writer.line.appData.push_back(group);
+        writer.table.appData.push_back(group);
+    }
     writer.flipAtHeader = flip;
     if (retainCommon) writer.table.setDwgCommonLinkTailValidated(true);
     if (named) {
@@ -132,6 +144,71 @@ bool read(const std::filesystem::path& path, Order order, std::uint64_t raw,
     const bool tableResolved = rawReplay ? order == Order::BigEndian : resolved;
     return reader.tableRaw == expectedTable && reader.tableUnresolved != tableResolved
         && (!tableResolved || reader.tableText == name);
+}
+
+// The entity and table paths must apply the same 102-group policy without
+// losing unsupported application data during conversion to a DWG record.
+bool commonAppDataPolicyControls(const std::filesystem::path& path) {
+    using Group = std::list<DRW_Variant>;
+    using Groups = std::list<Group>;
+    const auto text = [](int code, const char* value) {
+        return DRW_Variant(code, std::string(value));
+    };
+    const Group reactors{text(102, "ACAD_REACTORS"), text(330, "abcd"),
+                         text(330, "0"), text(102, "}")};
+    const Group dictionary{text(102, "ACAD_XDICTIONARY"), text(360, "00000123"),
+                           text(102, "}")};
+    const auto check = [](const Groups& groups, const std::vector<std::uint32_t>& refs,
+                          std::uint32_t xdict, bool expected) {
+        DRW_Line line;
+        DRW_Layer layer;
+        line.appData = groups; line.reactorHandles = refs; line.xDictHandle = xdict;
+        layer.appData = groups; layer.reactorHandles = refs; layer.xDictHandle = xdict;
+        return dwgAppData::isRepresented(line.appData, line.reactorHandles, line.xDictHandle) == expected
+            && dwgAppData::isRepresented(layer.appData, layer.reactorHandles, layer.xDictHandle) == expected;
+    };
+    if (!check({}, {0xABCDu}, 0u, true)
+        || !check({reactors, dictionary}, {0xABCDu}, 0x123u, true)
+        || !check({reactors, dictionary}, {0xABCEu}, 0x123u, false)
+        || !check({reactors, dictionary}, {0xABCDu}, 0x124u, false)
+        || !check({reactors, dictionary, dictionary}, {0xABCDu}, 0x123u, false)
+        || !check({Group{text(102,"CUSTOM"), text(102,"}")}}, {}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(330,"100000000"), text(102,"}")}}, {}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(330,"12z"), text(102,"}")}}, {}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(360,"12"), text(102,"}")}}, {}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(330,"12")}}, {}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(330,"12"), text(102,"}"), text(1,"extra")}}, {0x12u}, 0u, false)
+        || !check({Group{text(102,"ACAD_REACTORS"), text(330,"000000000000000012"), text(102,"}")}}, {0x12u}, 0u, true))
+        return false;
+
+    // Keep the old externally linked helper's historical from_chars result:
+    // a partial valid prefix is published even though the call fails.
+    std::uint32_t legacy = 99u;
+    if (readDwgRepresentableTableAppDataHandle(text(330, "12z"), 330, legacy)
+        || legacy != 0x12u)
+        return false;
+    DRW_Layer legacyLayer;
+    legacyLayer.appData = {reactors, dictionary};
+    legacyLayer.reactorHandles = {0xABCDu};
+    legacyLayer.xDictHandle = 0x123u;
+    if (!hasOnlyRepresentedTableAppData(legacyLayer))
+        return false;
+
+    for (const bool entity : {true, false}) {
+        dwgRW output(path.string().c_str());
+        Writer writer(output);
+        auto& groups = entity ? writer.line.appData : writer.table.appData;
+        groups.push_back({text(102,"ACAD_REACTORS"), text(330,"12z"), text(102,"}")});
+        const std::string sentinel = "DWG app-data destination preserved\n";
+        { std::ofstream destination(path, std::ios::binary | std::ios::trunc); destination << sentinel; }
+        if (output.write(&writer, DRW::AC1015, true) || bytes(path) != sentinel)
+            return false;
+        auto field = std::next(groups.front().begin());
+        field->addString(330, "0");
+        if (!output.write(&writer, DRW::AC1015, true) || !writer.emitted || !writer.tableAdded)
+            return false;
+    }
+    return true;
 }
 
 bool controls(const std::filesystem::path& path) {
@@ -175,9 +252,9 @@ bool controls(const std::filesystem::path& path) {
 int main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == "--emit") {
         const std::string mode = argv[3];
-        if (mode != "big" && mode != "little" && mode != "none" && mode != "raw" && mode != "named" && mode != "retained") return 2;
+        if (mode != "big" && mode != "little" && mode != "none" && mode != "raw" && mode != "named" && mode != "retained" && mode != "appdata") return 2;
         return emit(argv[2], (mode == "big" || mode == "raw" || mode == "named" || mode == "retained") ? Order::BigEndian : Order::LegacyLittleEndian,
-                    false, mode != "none", mode == "raw", mode == "named", mode == "retained") ? 0 : 1;
+                    false, mode != "none", mode == "raw", mode == "named", mode == "retained", mode == "appdata") ? 0 : 1;
     }
     if (argc != 1) return 2;
     const auto path = std::filesystem::temp_directory_path() /
@@ -186,6 +263,7 @@ int main(int argc, char** argv) {
     struct Cleanup { std::filesystem::path path; ~Cleanup() {
         std::error_code error; std::filesystem::remove(path, error);
     }} cleanup{path};
+    if (!commonAppDataPolicyControls(path)) { std::cerr << "DWG app-data policy controls failed\n"; return 1; }
     if (!controls(path)) { std::cerr << "DWG EED layer writer controls failed\n"; return 1; }
     return 0;
 }

@@ -80,6 +80,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_tablestyle_ac1018_candidate.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_cellstylemap_ac1018_candidate.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_ltype_control_byblock_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_appdata.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_default_material.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_fixed_handles.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_header_time.h"

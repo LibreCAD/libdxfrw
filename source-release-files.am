@@ -435,6 +435,7 @@ EXTRA_DIST = \
     src/intern/dwg_ac1024_oda_line_source.h \
     src/intern/dwg_ac1024_planar_line_wire.h \
     src/intern/dwg_ac1024_space_block_wire.h \
+    src/intern/dwg_appdata.h \
     src/intern/dwg_cellstylemap_ac1018_candidate.cpp \
     src/intern/dwg_cellstylemap_ac1018_candidate.h \
     src/intern/dwg_datatable_ac1018_candidate.cpp \

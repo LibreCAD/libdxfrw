@@ -99,6 +99,7 @@ dist_noinst_HEADERS = \
     intern/dwg_tablestyle_ac1018_candidate.h \
     intern/dwg_cellstylemap_ac1018_candidate.h \
     intern/dwg_ltype_control_byblock_ac1018_candidate.h \
+    intern/dwg_appdata.h \
     intern/dwg_default_material.h \
     intern/dwg_header_time.h \
     intern/dwgbuffer.h \

@@ -37,6 +37,7 @@
 #include "dwgbuffer.h"
 #include "dwgbufferw.h"
 #include "dwg_header_time.h"
+#include "dwg_appdata.h"
 #include "dwg_default_material.h"
 #include "dwg_fixed_handles.h"
 #include "dwgobjectframe.h"
@@ -3254,6 +3255,9 @@ bool prepareDwgEedRefs(
     return haveAppId;
 }
 
+// Historically these functions have external linkage even though they are
+// not installed API. Keep their symbols and the handle helper's from_chars
+// failure behavior until the same-major ABI baseline is settled.
 bool readDwgRepresentableTableAppDataHandle(const DRW_Variant& value,
                                             int expectedCode,
                                             std::uint32_t& handle) {
@@ -3266,61 +3270,9 @@ bool readDwgRepresentableTableAppDataHandle(const DRW_Variant& value,
 }
 
 bool hasOnlyRepresentedTableAppData(const DRW_TableEntry& entry) {
-    if (entry.appData.empty())
-        return true;
-
-    std::vector<std::uint32_t> parsedReactors;
-    bool sawXDictionary = false;
-    for (const auto& group : entry.appData) {
-        if (group.size() < 2u)
-            return false;
-        auto field = group.cbegin();
-        if (field->code() != 102 || field->type() != DRW_Variant::STRING
-            || field->content.s == nullptr)
-            return false;
-        const std::string& opener = *field->content.s;
-        ++field;
-
-        if (opener == "ACAD_REACTORS") {
-            bool closed = false;
-            for (; field != group.cend(); ++field) {
-                if (field->code() == 102
-                    && field->type() == DRW_Variant::STRING
-                    && field->content.s != nullptr
-                    && *field->content.s == "}") {
-                    closed = std::next(field) == group.cend();
-                    break;
-                }
-                std::uint32_t handle = 0u;
-                if (!readDwgRepresentableTableAppDataHandle(*field, 330,
-                                                            handle))
-                    return false;
-                if (handle != 0u)
-                    parsedReactors.push_back(handle);
-            }
-            if (!closed)
-                return false;
-        } else if (opener == "ACAD_XDICTIONARY") {
-            if (sawXDictionary)
-                return false;
-            sawXDictionary = true;
-            if (field == group.cend())
-                return false;
-            std::uint32_t handle = 0u;
-            if (!readDwgRepresentableTableAppDataHandle(*field, 360, handle))
-                return false;
-            ++field;
-            if (field == group.cend() || field->code() != 102
-                || field->type() != DRW_Variant::STRING
-                || field->content.s == nullptr || *field->content.s != "}"
-                || std::next(field) != group.cend()
-                || handle != entry.xDictHandle)
-                return false;
-        } else {
-            return false;
-        }
-    }
-    return parsedReactors == entry.reactorHandles;
+    return dwgAppData::isRepresented(entry.appData, entry.reactorHandles,
+                                     entry.xDictHandle,
+                                     &readDwgRepresentableTableAppDataHandle);
 }
 
 template <typename Object>
