@@ -3139,3 +3139,33 @@ First-parent window `dcb100c03d9a..be57f50918fc`: 6/10 commits (60.0%) touched `
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** -36 net completed units in the window; closures in source-changing commits 0, other commits 0.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
+## Post-commit progress — `3a072c0abf0b`
+
+Commit `3a072c0abf0b5d05094808689fdfe3f67de413d3` compared with first parent `5f5b85ea4c23bc1980f56b54c6c351d1258571f6`. This commit is **source-changing**; source paths: `src/intern/dwgreader.cpp`.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 93/285 (32.6%; ratio 32.631579%) | 93/285 (32.6%; ratio 32.631579%) | 192 → 192 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 78/83 (94.0%; ratio 93.975904%) | 78/83 (94.0%; ratio 93.975904%) | 5 → 5 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 0 → 0, conditional 190 → 190, blocked 2 → 2; next ready: —.
+  - Blocked: `P4-C.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 5, blocked 0 → 0; next ready: —.
+
+### Scoped sub-plan percentages
+- **C3.1.iso-reader-candidate:** 0/5 (0.0%; ratio 0.000000%) → 0/5 (0.0%; ratio 0.000000%); +0 units; open 5 → 5; earned +0.000000 pp (shown +0.0 pp); membership effect +0.000000 pp; scope effect +0.000000 pp; completed retirements +0.000000 pp; ratio change +0.000000 pp; display change +0.0 pp; denominator +0; readiness 0/5/0.
+
+### Implementation speed
+First-parent window `fd7f3b6d268d..3a072c0abf0b`: 6/10 commits (60.0%) touched `src/` or `dwg2dxf/`; 2 distinct source paths; 3065 seconds elapsed.
+- **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+Cadence records observed commit activity; it is not an effort estimate or ETA.

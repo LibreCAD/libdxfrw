@@ -941,3 +941,9 @@ Source commit `c05e4e416a279014c0517a0a412fc6ce64429188` extends the candidate's
 Source commit `be57f50918fca47d1aa19ce1865631007e9d2794` adds same-read relationship checks requiring a nonempty selected BLOCK_RECORD name, its `parentHandle` to match the captured BLOCK_CONTROL, and a nonempty selected LAYER provider name. ODA v5.4.1 §20.4.52 identifies the BLOCK_CONTROL reference from BLOCK_HEADER as a soft pointer. These checks only determine optional candidate-evidence completeness and do not change ordinary read behavior. An isolated incremental `dwg2dxf` compile passed; no tests or probes ran, so the C3.1 candidate remains open and conditional.
 
 **Progress after this source commit:** codec **93/285 (32.6%)**, consumer/3D qualification **13/101 (12.9%)**, refactoring/API **8/38 (21.1%)**, cybersecurity **78/83 (94.0%)**. Readiness remains codec **0 ready / 190 conditional / 2 blocked**, consumer **0 / 88 / 0**, refactoring **0 / 30 / 0**, cybersecurity **0 / 5 / 0**. C3.1 remains **0/5 complete**, all conditional; no completed item was retired.
+
+## Post-commit implementation checkpoint — `3a072c0abf0b`
+
+Source commit `3a072c0abf0b5d05094808689fdfe3f67de413d3` ties typed LINE and selected control captures to the retained frame's source offset, source-map ordinal and offset space. This adds a same-read provenance check before copying the bounded evidence, while preserving the ordinary read path. An isolated incremental `dwg2dxf` compile passed. No tests or probes ran; independent framing and field comparison controls remain open.
+
+**Progress after this source commit:** codec **93/285 (32.6%)**, consumer/3D qualification **13/101 (12.9%)**, refactoring/API **8/38 (21.1%)**, cybersecurity **78/83 (94.0%)**. Readiness remains codec **0 ready / 190 conditional / 2 blocked**, consumer **0 / 88 / 0**, refactoring **0 / 30 / 0**, cybersecurity **0 / 5 / 0**. C3.1 remains **0/5 complete**, all conditional; no completed item was retired.
