@@ -872,6 +872,54 @@ static bool binaryDxfGroup1004LengthLimitBoundary(
     return writeFile(path,valid)&&reader.read(&sink,false)
         &&sink.pointCallbacks==2u&&sink.lineCallbacks==1u;
 }
+static bool writeBinaryDxfGroup1001TerminatorCliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n"
+        "0\nTABLE\n2\nAPPID\n5\n9\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nAPPID\n5\nA\n330\n9\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbRegAppTableRecord\n2\nSECURITY_APP\n70\n0\n"
+        "0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n1001\nSECURITY_APP\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete))return false;
+
+    const unsigned char codeBytes[]{0xe9u,0x03u};
+    std::string marker(reinterpret_cast<const char*>(codeBytes),sizeof(codeBytes));
+    marker.append("SECURITY_APP");
+    marker.push_back('\0');
+    const auto at=complete.find(marker);
+    if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos)
+        return false;
+    const std::size_t valueEnd=at+sizeof(codeBytes)+std::string("SECURITY_APP").size();
+    return writeFile(directory/"group1001-complete.dxf",complete)
+        &&writeFile(directory/"group1001-missing-terminator.dxf",
+            complete.substr(0u,valueEnd));
+}
+static bool binaryDxfGroup1001TerminatorFileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfGroup1001TerminatorCliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-group1001-terminator-callback-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream malformedInput(directory/"group1001-missing-terminator.dxf",
+        std::ios::binary);
+    if(!malformedInput)return false;
+    const std::string malformed((std::istreambuf_iterator<char>(malformedInput)),{});
+    if(!writeFile(path,malformed)||reader.read(&sink,false)
+        ||sink.pointCallbacks!=1u||sink.lineCallbacks!=0u)return false;
+
+    std::ifstream completeInput(directory/"group1001-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    return writeFile(path,complete)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==2u&&sink.lineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -918,6 +966,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-group1004-limit-cli-corpus"){
         return writeBinaryDxfGroup1004LimitCliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-group1001-terminator-cli-corpus"){
+        return writeBinaryDxfGroup1001TerminatorCliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -932,6 +983,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfChunkCodeFamilyFileCallbackBoundary(directory))return 60;
     if(!binaryDxfGroup1004FileCallbackBoundary(directory))return 61;
     if(!binaryDxfGroup1004LengthLimitBoundary(directory))return 62;
+    if(!binaryDxfGroup1001TerminatorFileCallbackBoundary(directory))return 63;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;
