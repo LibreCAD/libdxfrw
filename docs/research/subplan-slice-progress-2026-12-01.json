@@ -13229,14 +13229,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group319-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group319-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, other Binary DXF chunk, or conversion-output failure owner after the group 310 size-limit gate.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF group 90, group 10, group 310 length/payload and group 310 127-byte maximum CLI boundaries are complete. Other record and output failure owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the Binary DXF group 319 length/payload truncation route and dwg2dxf destination boundary was qualified; remaining DXF/DWG truncation and other binary chunk owners stay active in the replacement residual."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group319-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 319 file-backed length/payload and destination-publication boundary through dwg2dxf; keep other chunk codes and export-write failures separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify file-backed Binary DXF group 319 length/payload truncation, same-reader retry and dwg2dxf destination preservation.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies 310\u2013319 as binary, group 319 uses dxfReaderBinary::readBinary, and the file-backed reader and dwg2dxf import-before-export route are identified.",
+        "acceptance": "Reject a missing group 319 length byte and payload prefixes of zero through two bytes without publishing the malformed LINE callback; preserve an existing CLI destination for each. The same dxfRW reader must accept the complete corrected file, with the preceding POINT callback visible.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group319_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The shared 310\u2013319 binary classifier and reader were source-bound to group 319. Regular and ASan/UBSan focused tests pass for the missing-length and three payload-truncation cases, destination preservation and same-reader corrected retry."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group319-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, other Binary DXF chunk, or conversion-output failure owner after the group 319 CLI gate.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90, group 10, group 310 truncation/size-limit, and group 319 truncation CLI boundaries are complete. Other record and output failure owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected group 310 byte-size guard is qualified through file-backed import and CLI. Other DXF records, DWG entity/object/file-frame profiles, binary chunk codes and export-write failures remain unscreened."
+        "readinessReason": "The selected group 319 file-backed length/payload route is qualified. Other DXF records, DWG entity/object/file-frame profiles, additional binary chunk codes and export-write failures remain unscreened."
       }
     ]
   },
@@ -17088,6 +17127,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The next exact Binary DXF chunk owner was group 319, which shares the source-defined 310\u2013319 binary classifier and bounded readBinary path. The generated AC1027 file reader and CLI reject its missing length and all three incomplete payload prefixes, preserve the existing destination, withhold the malformed LINE callback and accept corrected same-reader/CLI input. Retire the broad residual into this completed child and a conditional residual for remaining DXF/DWG owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group319-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group319-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-size-limit-cli-destination.remaining"
+      ],
+      "oldActiveTotal": 96,
+      "newActiveTotal": 97,
+      "oldCompletedTotal": 91,
+      "newCompletedTotal": 92,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
