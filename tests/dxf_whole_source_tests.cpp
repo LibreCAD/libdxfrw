@@ -989,6 +989,59 @@ static bool binaryDxfXdataStringFamilyFileCallbackBoundary(
     }
     return true;
 }
+static bool writeBinaryDxfXdataBraceCliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n"
+        "0\nTABLE\n2\nAPPID\n5\n9\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nAPPID\n5\nA\n330\n9\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbRegAppTableRecord\n2\nSECURITY_APP\n70\n0\n0\nENDTAB\n"
+        "0\nTABLE\n2\nLAYER\n5\nB\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nLAYER\n5\nC\n330\nB\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbLayerTableRecord\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n"
+        "0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n1001\nSECURITY_APP\n"
+        "1002\n{\n1000\nnested xdata value\n1002\n}\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string balanced;
+    if(!encodeBinary(text,balanced))return false;
+
+    const unsigned char codeBytes[]{0xeau,0x03u};
+    std::string closing(reinterpret_cast<const char*>(codeBytes),sizeof(codeBytes));
+    closing.append("}");
+    closing.push_back('\0');
+    const auto at=balanced.find(closing);
+    if(at==std::string::npos||balanced.find(closing,at+1u)!=std::string::npos)
+        return false;
+    std::string unclosed=balanced;
+    unclosed.erase(at,closing.size());
+    return writeFile(directory/"xdata-brace-balanced.dxf",balanced)
+        &&writeFile(directory/"xdata-brace-unclosed.dxf",unclosed);
+}
+static bool binaryDxfXdataBraceFileReaderBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXdataBraceCliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xdata-brace-file-reader-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream unclosedInput(directory/"xdata-brace-unclosed.dxf",
+        std::ios::binary);
+    if(!unclosedInput)return false;
+    const std::string unclosed((std::istreambuf_iterator<char>(unclosedInput)),{});
+    if(!writeFile(path,unclosed)||!reader.read(&sink,false)
+        ||sink.pointCallbacks!=1u||sink.lineCallbacks!=1u)return false;
+
+    std::ifstream balancedInput(directory/"xdata-brace-balanced.dxf",
+        std::ios::binary);
+    if(!balancedInput)return false;
+    const std::string balanced((std::istreambuf_iterator<char>(balancedInput)),{});
+    return writeFile(path,balanced)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==2u&&sink.lineCallbacks==2u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -1041,6 +1094,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-string-family-cli-corpus"){
         return writeBinaryDxfXdataStringFamilyCliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-brace-cli-corpus"){
+        return writeBinaryDxfXdataBraceCliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -1057,6 +1113,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfGroup1004LengthLimitBoundary(directory))return 62;
     if(!binaryDxfGroup1001TerminatorFileCallbackBoundary(directory))return 63;
     if(!binaryDxfXdataStringFamilyFileCallbackBoundary(directory))return 64;
+    if(!binaryDxfXdataBraceFileReaderBoundary(directory))return 65;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

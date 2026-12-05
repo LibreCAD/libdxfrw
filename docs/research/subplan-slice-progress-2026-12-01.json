@@ -13463,14 +13463,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-group1002-structure-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-group1002-structure-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record or XDATA/string field, DWG entity/object/file-frame, or conversion-output failure owner after the group 1000/1003/1005 XDATA string-family profile.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF groups 10, 90, 310\u2013319, 1004, 1001, and XDATA string groups 1000, 1003 and 1005 truncation/size CLI profiles are complete. Other XDATA/string owners and input/output profiles remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the Binary DXF XDATA group 1002 unclosed-control output-preflight refusal and destination-preservation boundary were qualified; other XDATA values, input routes, and DXF/DWG owners remain active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xdata-group1002-structure-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 1002 XDATA structure output-preflight and dwg2dxf destination boundary; keep reader acceptance, other XDATA codes, and unrelated DXF/DWG owners distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify refusal of unclosed group 1002 XDATA during output preflight, destination preservation, and balanced corrected conversion.",
+        "readiness": "ready",
+        "dependsOn": "src/libdxfrw.cpp::validateDxfXdataGroups checks group 1002 nesting before serialization, and dwg2dxf uses staged output publication. The registered-APPID/layer whole-file fixture establishes the import and output routes; no destination-preservation control existed for unclosed XDATA structure.",
+        "acceptance": "In an AC1027 Binary DXF with registered SECURITY_APP and layer 0, keep the unclosed group 1002 LINE visible through file-backed import but refuse serialization with xdata-group-structure before replacing the destination. The same reader must accept the balanced corrected file, and CLI output must contain the LINE and nested XDATA value.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_brace_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The exact XDATA group 1002 output owner was selected and bound to a complete registered-APPID/layer AC1027 fixture. Regular and ASan/UBSan focused tests pass for preflight refusal, sentinel preservation, balanced output content, and same-reader reuse; clean hosted inventory adds exactly one test."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-group1002-structure-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified Binary DXF string/XDATA value or size, remaining DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the group 1002 XDATA structure output-preflight profile.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, and group 1002 structure output-preflight profiles are complete. Other XDATA/string values and remaining DXF/DWG input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The XDATA string family profile covers groups 1000, 1003 and 1005 with missing terminators. Other binary strings/XDATA values, remaining DXF/DWG owners and export-write failures remain unscreened."
+        "readinessReason": "Group 1002 unclosed-control output preflight is now covered. Remaining XDATA codes and values, other binary string and numeric boundaries, DWG owners, and export-write failures have not been selected or bound to exact controls."
       }
     ]
   },
@@ -17442,6 +17481,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-string-family-terminator-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-string-family-terminator-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Binary DXF group 1002 is a distinct XDATA structure output owner. A complete generated AC1027 file imports the unclosed group but refuses serialization at xdata-group-structure, preserves the CLI destination, and accepts the balanced same-reader/CLI correction. Retire the broad residual into this completed output boundary and a conditional residual for other XDATA and input/output owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-group1002-structure-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-group1002-structure-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-string-family-terminator-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 102,
+      "newActiveTotal": 103,
+      "oldCompletedTotal": 97,
+      "newCompletedTotal": 98,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

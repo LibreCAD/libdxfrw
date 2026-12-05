@@ -2439,6 +2439,15 @@ if(TARGET dwg2dxf)
     set_tests_properties(libdxfrw_security_binary_dxf_xdata_string_family_cli_destination
         PROPERTIES LABELS "security;dxf;binary;cli;destination;truncation;generated;retry;transaction;xdata;string"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_security_binary_dxf_xdata_brace_output_destination
+        COMMAND ${CMAKE_COMMAND}
+            "-DGENERATOR=$<TARGET_FILE:libdxfrw_whole_source_tests>"
+            "-DDWG2DXF=$<TARGET_FILE:dwg2dxf>"
+            "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run_binary_dxf_xdata_brace_output_test.cmake)
+    set_tests_properties(libdxfrw_security_binary_dxf_xdata_brace_output_destination
+        PROPERTIES LABELS "security;dxf;binary;cli;destination;generated;retry;transaction;xdata;structure;output"
+        TIMEOUT 30)
 endif()
 add_executable(libdxfrw_dxf_ascii_group10_truncated_real_security_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_ascii_group10_truncated_real_security_tests.cpp)

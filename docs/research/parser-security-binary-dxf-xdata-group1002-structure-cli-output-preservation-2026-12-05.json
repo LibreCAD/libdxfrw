@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xdata-group1002-structure-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group 1002 XDATA control strings",
+    "owner": "dxfRW import, XDATA output preflight, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies group 1002 as a NUL-terminated string.",
+    "outputValidation": "src/libdxfrw.cpp::validateDxfXdataGroups checks registered APPID groups and balanced group 1002 controls before serialization; dxfRW::preflightDxfXdataAppIds reports xdata-group-structure on an unclosed group.",
+    "qualification": "This slice qualifies the group 1002 structural output gate for one generated AC1027 Binary DXF entity through dwg2dxf destination preservation and corrected conversion. The file reader itself accepts and publishes the unclosed XDATA entity; no parser rejection or independent producer claim is made."
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXdataBraceCliCorpus",
+    "generatorLines": "992-1023",
+    "fileReaderMember": "binaryDxfXdataBraceFileReaderBoundary",
+    "fileReaderLines": "1025-1043",
+    "testSourceSha256": "4eafcb5dc3e0a81cbefbb92f5447928953fcb779698c7c0cc3772242c40e4cfe",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xdata_brace_output_destination",
+    "cmakeLines": "2442-2450",
+    "cmakeSourceSha256": "1080674e3808e55ca1f0bd6ef0aa2e0a6a922966cfe3a0464c3ccded5246cc70",
+    "testHarness": "tests/run_binary_dxf_xdata_brace_output_test.cmake",
+    "testHarnessSha256": "9d0e8cb111124d48088723ade37c2fc667950b5e8b921402255816ea28dc7f77",
+    "manifestSha256": "0c75ea00fe321c04a98cfa7afe2434779c323c8391887531f86c5a9cf7487b43",
+    "testedRevision": "eea22be0e16abb2e3fe5ab1a5a7be733b480f676",
+    "testedWorkingTree": "The test source, CMake registration and harness are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The local generator emits an AC1027 Binary DXF with registered SECURITY_APP, layer 0, a valid POINT followed by a LINE, and balanced group 1002 controls around a nested group 1000 value.",
+    "malformedInput": "Remove exactly the closing group 1002 '}' record while preserving the rest of the physically complete Binary DXF file.",
+    "fileReader": "The same dxfRW reader accepts the unclosed file and publishes both POINT and LINE callbacks. It then accepts the balanced corrected file on that same reader. The test does not claim parser refusal of the unclosed structure.",
+    "destination": "The CMake harness seeds the CLI destination with sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "The unclosed XDATA export fails with diagnostic xdata-group-structure, and the destination remains byte-for-byte equal to the sentinel.",
+    "correctedInput": "The balanced file converts successfully, replaces the sentinel, and the output contains the LINE entity and nested XDATA value.",
+    "limits": "Prior POINT and malformed LINE callbacks are visible during import. Destination preservation is established for this output-preflight refusal only; no output-write failure or native CAD producer behavior is qualified."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_brace_output_destination$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_brace_output_destination$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1521,
+      "candidateCount": 1522,
+      "added": [
+        "libdxfrw_security_binary_dxf_xdata_brace_output_destination"
+      ],
+      "removed": [],
+      "nameDigest": "c3f407df713760d197563b99c60cd7785d9cbafaf8fe74b760d3db6cfe5f760a",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
