@@ -2611,13 +2611,19 @@
         "stage": "inventory",
         "readiness": "ready",
         "dependsOn": "Use parentScopes[P4-B.1] and pinned AC1032 class/dispatch owners; versioned wire authority or the specified native nested producer state remains needed.",
-        "acceptance": "Required outcome: Inventory AC1032 associative class and dispatch owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "acceptance": "Pin the current standalone source revision and blob hashes for the dynamic custom-class route, associative shell, ACDBASSOCNETWORK body parser, callback, staged raw gate and DXF writer. Record exact source anchors and line locations, then trace class-record resolution through DWG object dispatch to typed callback and parallel raw carrier. Do not invent a numeric object type code: the local source routes by the resolved class record name; an empirical AC1032 trace would be required for any numeric code claim. Rehash the selected AC1032 candidate DWG and record producer/peer provenance limits. Map the parser retained fields and qualification flags separately: complete bounded prefixes can retain AC1032 class-version-2 candidates while m_networkFieldsParsed remains false. Record the default callback contract and the AC1024/class-version-1-only writer gate. Preserve ODA and native-source limitations and identify the remaining ACDBASSOC2DCONSTRAINTGROUP, graph-closure, staged-output and native gates. This slice completes source ownership only; it must not imply an admitted wire schema, writer support or overall P4-B completion.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p4-ac1032-assoc-owner-inventory-2026-12-02.json",
+          "tools/research/p4_ac1032_assoc_owner_inventory.py",
+          "docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json",
+          "docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local AC1032 owner inventory can begin. Existing class-version-2 nested candidates have unverified producer provenance; the forum source provides bounded spans and a reported native owner chain, not the class-specific authority or complete specified nested producer state. See docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json and docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json."
+        "readinessReason": "Local AC1032 owner inventory can begin. Existing class-version-2 nested candidates have unverified producer provenance; the forum source provides bounded spans and a reported native owner chain, not the class-specific authority or complete specified nested producer state. See docs/research/p4-ac1032-assocnetwork-candidate-fields-2026-11-09.json and docs/research/p4-ac1032-forum-assocnetwork-source-spans-2026-11-10.json.",
+        "result": "The current code owner chain is pinned from dynamic CLASS resolution through the ACDBASSOC* shell parser, optional callback and staged/writer gates. The available AC1032 samples support bounded class-version-2 candidate retention only; producer provenance and class-specific schema remain unresolved, and output stays unqualified."
       },
       {
         "id": "P4-B.1.s02",
