@@ -17572,6 +17572,7 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t cellContentCountStartBit {0};
     std::uint64_t cellContentCountEndBit {0};
     std::uint64_t cellAttributeCountStartBit {0};
+    std::uint64_t cellAttributeCountEndBit {0};
     std::uint64_t rowCustomItemCountStartBit {0};
     std::uint64_t rowCustomItemCountEndBit {0};
     std::uint64_t mergedRangeCountStartBit {0};
@@ -17867,6 +17868,8 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
                 if (row == 0u && column == 0u)
                     frame.cellAttributeCountStartBit = body.bitCount();
                 body.putBitLong(0); // no attributes
+                if (row == 0u && column == 0u)
+                    frame.cellAttributeCountEndBit = body.bitCount();
                 body.putBitShort(0); // no content-format override
                 body.putBitLong(1); // Cell override kind; no data follows
                 body.putBitShort(0);
@@ -17977,6 +17980,7 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
         body.putBitLong(referenceContentType != 0 ? 0
                            : multiContentBlockAttribute
                                ? 0 : static_cast<std::int32_t>(cellAttributeCount));
+        frame.cellAttributeCountEndBit = body.bitCount();
         if (referenceContentType == 0 && !multiContentBlockAttribute
             && cellAttributeCount == 1u) {
             dwgHandle attributeDefinition;
@@ -20212,6 +20216,52 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                      && retried.m_content.m_rows[0].m_cells[0]
                             .m_contents.size() == 1u,
                  "AC1024 inline TABLE same-instance retry accepts corrected row custom-item count");
+    }
+
+    R2010EmbeddedTableFrame overLimitCellAttributeFrame;
+    const bool overLimitCellAttributeBuilt = makeR2010EmbeddedTableFrame(
+        overLimitCellAttributeFrame, 1u, 1u, 1u, 0u, 0u, 0u, 1u,
+        0u, 10001u);
+    t.expect(overLimitCellAttributeBuilt,
+             "AC1024 inline TABLE over-limit cell-attribute-count control builds");
+    if (overLimitCellAttributeBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.cellAttributeCountStartBit,
+                     frame.cellAttributeCountEndBit,
+                     overLimitCellAttributeFrame,
+                     overLimitCellAttributeFrame.cellAttributeCountStartBit,
+                     overLimitCellAttributeFrame.cellAttributeCountEndBit),
+                 "AC1024 inline TABLE over-limit cell-attribute count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitCellAttributeFrame.bytes.data(),
+                                 overLimitCellAttributeFrame.bytes.size(),
+                                 &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput,
+            overLimitCellAttributeFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitCellAttributeFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit cell-attribute count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells[0]
+                            .m_contents.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected cell-attribute count");
     }
 
     const auto buildReferenceContentFrame = [](
