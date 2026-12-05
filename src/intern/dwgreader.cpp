@@ -1327,6 +1327,9 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
         evidence.line.ownerHandle == evidence.blockRecord.identity.handle &&
         evidence.blockRecord.identity.handle ==
             candidate->frames[blockIndex].handle &&
+        !evidence.blockRecord.identity.name.empty() &&
+        evidence.blockRecord.identity.parentHandle ==
+            evidence.blockControl.handle &&
         evidence.blockRecord.blockEntityHandle != 0u &&
         evidence.blockRecord.blockEntityHandle != DRW::NoHandle &&
         evidence.blockRecord.endBlockEntityHandle != 0u &&
@@ -1335,6 +1338,7 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
             evidence.blockRecord.endBlockEntityHandle &&
         evidence.appIdProvider.handle == candidate->frames[appIdIndex].handle &&
         evidence.layerProvider.handle == candidate->frames[layerIndex].handle &&
+        !evidence.layerProvider.name.empty() &&
         evidence.line.layerHandle == evidence.layerProvider.handle &&
         evidence.blockControl.handle == candidate->frames[
             static_cast<std::size_t>(DwgIsoCandidateFrameKind::BlockControl)].handle &&
