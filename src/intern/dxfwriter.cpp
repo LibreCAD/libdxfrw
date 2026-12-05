@@ -211,6 +211,8 @@ bool writeLittleEndian(std::ostream *stream, std::uint64_t value,
 } // namespace
 
 bool dxfWriter::observeRecordString(int code, std::string_view text) {
+    if (code == 0)
+        m_xrecordContext = dxfAsciiEqualIgnoreCase(text, "XRECORD");
     if (!m_recordInventoryEnabled)
         return true;
     if (code == 0) {
@@ -1269,16 +1271,19 @@ bool dxfWriterBinary::writeStringImpl(
 }*/
 
 bool dxfWriterBinary::writeInt16(int code, int data) {
+    const bool xrecordByte = isXrecordByteCode(code);
     if (!valueKindMatches(code, DxfValueKind::I16)
-        || !isDxfInt16Value(data)) {
+        || (xrecordByte ? (data < 0 || data > 255)
+                        : !isDxfInt16Value(data))) {
         DRW_DBG("dxfWriterBinary rejected int16 value, code ");
         DRW_DBG(code);
         DRW_DBG("\n");
         return recordWriteResult(false);
     }
-    const bool written = writeCode(code)
-        && writeLittleEndian(filestr,
-                             static_cast<std::uint16_t>(data), sizeof(std::uint16_t));
+    const bool written = writeCode(code) && (xrecordByte
+        ? writeLittleEndian(filestr, static_cast<std::uint8_t>(data), 1u)
+        : writeLittleEndian(filestr, static_cast<std::uint16_t>(data),
+                            sizeof(std::uint16_t)));
     return recordWriteResult(written);
 }
 
@@ -1397,7 +1402,8 @@ bool dxfWriterAscii::writeStringImpl(
 
 bool dxfWriterAscii::writeInt16(int code, int data) {
     if (!valueKindMatches(code, DxfValueKind::I16)
-        || !isDxfInt16Value(data))
+        || (isXrecordByteCode(code) ? (data < 0 || data > 255)
+                                    : !isDxfInt16Value(data)))
         return recordWriteResult(false);
     return recordWriteResult(writeAsciiDxfInteger(filestr, code, data));
 }

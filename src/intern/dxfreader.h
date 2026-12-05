@@ -782,6 +782,7 @@ protected:
     virtual bool readString(std::string *text) = 0;
     virtual bool readString() = 0;
     virtual bool readBinary() = 0;
+    virtual bool readInt8() = 0;
     virtual bool readInt16() = 0;
     virtual bool readInt32() = 0;
     virtual bool readInt64() = 0;
@@ -815,6 +816,9 @@ private:
     bool m_decodeSemanticStrings {false};
     bool m_materialUnsignedColorValues {false};
     bool m_visualStyleUnsignedColorValues {false};
+    // XRECORD's 280-289 application values are 8-bit, although the generic
+    // DXF classifier uses the wider legacy interpretation for other records.
+    bool m_xrecordContext {false};
     std::unordered_set<std::uint64_t> m_selfHandles;
     std::uint64_t m_currentSelfHandle {0};
     bool m_currentSelfHandleRegistered {false};
@@ -959,6 +963,7 @@ public:
     virtual bool readString(std::string *text);
     virtual bool readString();
     virtual bool readBinary();
+    virtual bool readInt8();
     virtual bool readInt16();
     virtual bool readInt32();
     virtual bool readInt64();
@@ -984,6 +989,7 @@ public:
     virtual bool readString(std::string *text);
     virtual bool readString();
     virtual bool readBinary();
+    virtual bool readInt8();
     virtual bool readInt16();
     virtual bool readDouble();
     virtual bool readInt32();

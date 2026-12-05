@@ -2944,6 +2944,126 @@ static bool binaryDxfXrecordHardOwners360To369FileCallbackBoundary(
     }
     return true;
 }
+static int binaryDxfXrecordByteValue280To289(int code){
+    static constexpr int values[]{0,255,128,127,1,2,3,64,200,42};
+    return code>=280&&code<=289?values[code-280]:-1;
+}
+static bool writeBinaryDxfXrecordByteGroups280To289CliCorpus(
+    const std::filesystem::path& directory){
+    std::ostringstream bytes(std::ios::out|std::ios::binary);
+    bytes.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    dxfWriterBinary writer(&bytes);
+    writer.setVersion("AC1027",true);
+    bool ok=writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"HEADER")
+        &&writer.writeString(9,"$ACADVER")
+        &&writer.writeString(1,"AC1027")
+        &&writer.writeString(0,"ENDSEC")
+        &&writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"OBJECTS")
+        &&writer.writeString(0,"XRECORD")
+        &&writer.writeString(5,"31")
+        &&writer.writeString(330,"0")
+        &&writer.writeString(100,"AcDbXrecord")
+        &&writer.writeInt16(280,4);
+    for(int code=280;code<=289&&ok;++code)
+        ok=writer.writeInt16(code,binaryDxfXrecordByteValue280To289(code));
+    ok=ok&&writer.writeString(300,"tail-after-byte-values")
+        &&writer.writeString(0,"ENDSEC")&&writer.writeString(0,"EOF")
+        &&!writer.hasWriteError();
+    if(!ok)return false;
+    const std::string complete=bytes.str();
+    if(!writeFile(directory/"xrecord-byte-groups-280-289-complete.dxf",complete))
+        return false;
+    const std::string subclass="AcDbXrecord";
+    const auto bodyAt=complete.find(subclass);
+    if(bodyAt==std::string::npos||bodyAt+subclass.size()+1u>=complete.size()
+        ||complete[bodyAt+subclass.size()]!='\0')return false;
+    std::size_t cursor=bodyAt+subclass.size()+1u;
+    const auto codeAt=[&](std::size_t at,int code){
+        return at+2u<=complete.size()
+            &&static_cast<unsigned char>(complete[at])
+                ==static_cast<unsigned char>(code&0xff)
+            &&static_cast<unsigned char>(complete[at+1u])
+                ==static_cast<unsigned char>((code>>8)&0xff);
+    };
+    if(!codeAt(cursor,280)||cursor+3u>complete.size()
+        ||static_cast<unsigned char>(complete[cursor+2u])!=4u)return false;
+    cursor+=3u;
+    for(int code=280;code<=289;++code){
+        if(!codeAt(cursor,code)||cursor+3u>complete.size()
+            ||static_cast<unsigned char>(complete[cursor+2u])
+                !=binaryDxfXrecordByteValue280To289(code))return false;
+        const auto malformed=complete.substr(0u,cursor+2u);
+        if(!writeFile(directory/("group"+std::to_string(code)
+                +"-byte-missing-payload.dxf"),malformed))return false;
+        cursor+=3u;
+    }
+    if(!codeAt(cursor,300))return false;
+
+    const std::string asciiPrefix=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nOBJECTS\n0\nXRECORD\n5\n31\n330\n0\n"
+        "100\nAcDbXrecord\n280\n4\n300\ntail\n280\n";
+    const std::string asciiSuffix="\n0\nENDSEC\n0\nEOF\n";
+    return writeFile(directory/"xrecord-byte-ascii-overflow-256.dxf",
+                     asciiPrefix+"256"+asciiSuffix)
+        &&writeFile(directory/"xrecord-byte-ascii-negative.dxf",
+                    asciiPrefix+"-1"+asciiSuffix);
+}
+class BinaryDxfXrecordByteSink280To289:public Bare{
+public:
+    unsigned xrecordCallbacks=0u;
+    bool xrecordValuesValid=true;
+    void addXRecord(const DRW_XRecord& record) override{
+        ++xrecordCallbacks;
+        if(record.m_cloning!=4||record.m_values.size()!=11u
+            ||record.m_dataEntries.size()!=11u){
+            xrecordValuesValid=false;return;
+        }
+        for(std::size_t i=0u;i<10u;++i){
+            const int code=280+static_cast<int>(i);
+            const int expected=binaryDxfXrecordByteValue280To289(code);
+            const auto& value=record.m_values[i];
+            const auto& entry=record.m_dataEntries[i];
+            if(value.code()!=code||value.type()!=DRW_Variant::INTEGER
+                ||value.i_val()!=expected||entry.code()!=code
+                ||entry.type()!=DRW_Variant::INTEGER||entry.i_val()!=expected)
+                xrecordValuesValid=false;
+        }
+        const auto& tail=record.m_dataEntries.back();
+        if(tail.code()!=300||tail.type()!=DRW_Variant::STRING
+            ||tail.content.s==nullptr||*tail.content.s!="tail-after-byte-values")
+            xrecordValuesValid=false;
+    }
+};
+static bool binaryDxfXrecordByteGroups280To289FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXrecordByteGroups280To289CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xrecord-byte-groups-280-289-callback-boundary.dxf";
+    BinaryDxfXrecordByteSink280To289 sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    const auto retry=[&](const std::filesystem::path& malformedPath){
+        std::ifstream malformedInput(malformedPath,std::ios::binary);
+        if(!malformedInput)return false;
+        const std::string malformed(
+            (std::istreambuf_iterator<char>(malformedInput)),{});
+        const unsigned previous=sink.xrecordCallbacks;
+        if(!writeFile(path,malformed)||reader.read(&sink,false)
+            ||sink.xrecordCallbacks!=previous)return false;
+        std::ifstream completeInput(
+            directory/"xrecord-byte-groups-280-289-complete.dxf",std::ios::binary);
+        if(!completeInput)return false;
+        const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+        return writeFile(path,complete)&&reader.read(&sink,false)
+            &&sink.xrecordCallbacks==previous+1u&&sink.xrecordValuesValid;
+    };
+    for(int code=280;code<=289;++code)
+        if(!retry(directory/("group"+std::to_string(code)
+                +"-byte-missing-payload.dxf")))return false;
+    return retry(directory/"xrecord-byte-ascii-overflow-256.dxf")
+        &&retry(directory/"xrecord-byte-ascii-negative.dxf");
+}
 static double binaryDxfXrecordPointValue10To17(int pointCode,int component){
     return static_cast<double>(pointCode*10+component)+0.125;
 }
@@ -3417,6 +3537,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-hard-owners-360-369-cli-corpus"){
         return writeBinaryDxfXrecordHardOwners360To369CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-byte-280-289-cli-corpus"){
+        return writeBinaryDxfXrecordByteGroups280To289CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-points-10-17-cli-corpus"){
         return writeBinaryDxfXrecordPoints10To17CliCorpus(argv[2])?0:1;
     }
@@ -3468,6 +3591,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXrecordHardPointers340To349FileCallbackBoundary(directory))return 89;
     if(!binaryDxfXrecordSoftOwners350To359FileCallbackBoundary(directory))return 90;
     if(!binaryDxfXrecordHardOwners360To369FileCallbackBoundary(directory))return 91;
+    if(!binaryDxfXrecordByteGroups280To289FileCallbackBoundary(directory))return 92;
     if(!binaryDxfXrecordPoints10To17FileCallbackBoundary(directory))return 82;
     if(!binaryDxfXrecordPoints210To219FileCallbackBoundary(directory))return 83;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;

@@ -14546,13 +14546,60 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xrecord-byte-groups280-289-framing-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-byte-groups280-289-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real 38\u201359/140\u2013149, binary chunks 310\u2013319, arbitrary handles 320\u2013329, soft-pointer IDs 330\u2013339, hard-pointer IDs 340\u2013349, soft-owner IDs 350\u2013359, hard-owner IDs 360\u2013369, text 1\u20134/6\u20139/300\u2013309, control group 102, points 10\u201317, and component groups 210\u2013219. XRECORD groups 280\u2013289 remain an exact open candidate pending resolution of the code-280 header role and binary type width. Other XDATA semantics, output retention/remapping, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.json"
+        ],
+        "readinessReason": "Retired after resolving and qualifying the generated AC1027 Binary DXF XRECORD groups 280\u2013289 one-byte framing, clone-header/application boundary, byte range, file-reader callback, CLI destination and corrected-retry behavior; non-XRECORD group-code behavior and other XDATA/DWG owners remain separate."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xrecord-byte-groups280-289-framing-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Fix and qualify Binary DXF XRECORD byte groups 280\u2013289 for exact one-byte framing, clone-header separation, value bounds, callback state, CLI destination preservation and corrected retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Autodesk\u2019s XRECORD-specific group-code table defines 280\u2013289 as 8-bit integers. DRW_XRecord already classifies them as byte values and consumes one raw byte in DWG, but Binary DXF\u2019s generic record reader/writer used the 16-bit path. Keep the correction scoped to XRECORD record context; do not modify or infer non-XRECORD generic group behavior from this slice.",
+        "acceptance": "For a generated AC1027 Binary DXF XRECORD, require exactly one byte after the explicit post-subclass clone group 280 and every application group 280\u2013289, retaining values 0\u2013255 and the following group-300 sentinel. Truncate each application byte, and supply ASCII values 256 and -1; require refusal without callback or CLI destination changes and corrected same-facade retry. Convert the complete control through dwg2dxf.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.json",
+          "src/intern/dxfreader.cpp",
+          "src/intern/dxfwriter.cpp",
+          "src/drw_objects.cpp",
+          "src/libdxfrw.cpp",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xrecord_byte_280_289_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Qualify only generated AC1027 XRECORD 280\u2013289 byte framing and value bounds; keep general non-XRECORD group-code behavior and independent producer/DWG proof separate.",
+        "supersededBy": [],
+        "readinessReason": "Ten missing-byte Binary DXF cases and two out-of-range ASCII cases refused without XRECORD callback or CLI destination mutation; all corrected retries passed. The physical writer scan confirms the clone header and ten application values each occupy one byte, and the callback verifies the following group-300 sentinel plus all ten typed values. Regular and ASan/UBSan focused CTests pass 2/2; clean 1,549-test inventory, manifest and workflow checks pass."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-byte-groups280-289-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after Binary DXF XRECORD byte groups 280\u2013289.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real 38\u201359/140\u2013149, byte 280\u2013289, binary chunks 310\u2013319, arbitrary handles 320\u2013329, soft-pointer IDs 330\u2013339, hard-pointer IDs 340\u2013349, soft-owner IDs 350\u2013359, hard-owner IDs 360\u2013369, text 1\u20134/6\u20139/300\u2013309, control group 102, points 10\u201317, and component groups 210\u2013219. The XRECORD-specific group-280 clone-header/application-byte boundary is qualified only for generated AC1027 input. Generic non-XRECORD group-280\u2013289 semantics, other XDATA meaning, output retention/remapping, independent producers, DWG behavior, graph closure and remaining DXF/DWG owners remain separate.",
+        "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected XRECORD hard-owner framing boundary for groups 360\u2013369 is covered for generated AC1027 input. Ownership graph closure/remapping, XRECORD CLI retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
+        "readinessReason": "The selected generated AC1027 XRECORD byte framing boundary for groups 280\u2013289 is closed. Generic non-XRECORD code-280\u2013289 behavior, ownership graph closure/remapping, XRECORD output retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners remain unqualified."
       }
     ]
   },
@@ -19064,6 +19111,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xrecord-hard-owners-360-369-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xrecord-hard-owners-360-369-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Autodesk\u2019s XRECORD-specific table defines groups 280\u2013289 as 8-bit integers. The local XRECORD byte predicate and DWG parser used one byte, but Binary DXF record framing used the generic 16-bit path. Generated AC1027 tests cover the clone-header/application group-280 boundary, every one-byte value group, the following sentinel, truncated values, ASCII out-of-range rejection, callback withholding, CLI destination preservation and corrected retry. Keep the fix scoped to XRECORD context; do not claim generic non-XRECORD or independent-producer behavior.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xrecord-byte-groups280-289-framing-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-byte-groups280-289-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-hard-owner-groups360-369-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 129,
+      "newActiveTotal": 130,
+      "oldCompletedTotal": 124,
+      "newCompletedTotal": 125,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

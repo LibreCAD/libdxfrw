@@ -69,6 +69,22 @@ bool isUnambiguousDxfHandleCode(int code) {
            (code >= 480 && code <= 481);
 }
 
+bool isDxfAsciiEqualIgnoreCase(std::string_view left,
+                               std::string_view right) {
+    if (left.size() != right.size())
+        return false;
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        const auto upper = [](unsigned char value) {
+            return value >= 'a' && value <= 'z'
+                ? static_cast<unsigned char>(value - 'a' + 'A') : value;
+        };
+        if (upper(static_cast<unsigned char>(left[i]))
+            != upper(static_cast<unsigned char>(right[i])))
+            return false;
+    }
+    return true;
+}
+
 
 }  // namespace
 
@@ -368,9 +384,13 @@ bool dxfReader::readRec(int *codeData) {
 
     *codeData = code;
     m_currentCode = code;
+    if (code == 0)
+        m_xrecordContext = false;
 
     bool valueOk = true;
-    switch (dxfValueKindForCode(code, m_classifierProfile)) {
+    if (m_xrecordContext && code >= 280 && code <= 289) {
+        valueOk = readInt8();
+    } else switch (dxfValueKindForCode(code, m_classifierProfile)) {
     case DxfValueKind::Str:    valueOk = readString(); break;
     case DxfValueKind::Dbl:    valueOk = readDouble(); break;
     case DxfValueKind::I16:    valueOk = readInt16();  break;
@@ -398,6 +418,8 @@ bool dxfReader::readRec(int *codeData) {
         invalidateRecord();
         return false;
     }
+    if (code == 0)
+        m_xrecordContext = isDxfAsciiEqualIgnoreCase(strData, "XRECORD");
     // Code 5 is intentionally excluded: DIMSTYLE uses it for a block-name
     // string in valid files. All other pointer/handle ranges are unambiguous.
     const bool validHandle = m_allowWideHandleLexemes
@@ -562,6 +584,16 @@ bool dxfReaderBinary::readInt16() {
     return true;
 }
 
+bool dxfReaderBinary::readInt8() {
+    type = INT32;
+    unsigned char value = 0;
+    if (!readInputBytes(reinterpret_cast<char*>(&value), sizeof(value)))
+        return false;
+    intData = static_cast<int>(value);
+    DRW_DBG(intData); DRW_DBG("\n");
+    return true;
+}
+
 bool dxfReaderBinary::readInt32() {
     type = INT32;
     unsigned char buffer[4] = {};
@@ -696,6 +728,27 @@ bool dxfReaderAscii::readInt16() {
         return true;
     }
     return false;
+}
+
+bool dxfReaderAscii::readInt8() {
+    std::string text;
+    if (!readString(&text))
+        return false;
+    char *end = nullptr;
+    errno = 0;
+    const long long parsed = DxfNumeric::strtollC(text.c_str(), &end);
+    while (end != nullptr && *end != '\0'
+           && DxfNumeric::isSpace(*end)) {
+        ++end;
+    }
+    if (end == text.c_str() || end == nullptr
+        || end != text.c_str() + text.size() || errno == ERANGE
+        || parsed < 0 || parsed > std::numeric_limits<std::uint8_t>::max())
+        return false;
+    type = INT32;
+    intData = static_cast<int>(parsed);
+    DRW_DBG(intData); DRW_DBG("\n");
+    return true;
 }
 
 bool dxfReaderAscii::readInt32() {

@@ -12099,6 +12099,8 @@ bool DRW_XRecord::parseCode(int code,
         || xRecordCodeIsInt16(code) || xRecordCodeIsInt32(code)
         || applicationKind == DxfValueKind::Bln) {
         const int value = reader->getInt32();
+        if (xRecordCodeIsByte(code) && (value < 0 || value > 255))
+            return false;
         // Newly admitted legacy Boolean fields must retain a canonical wire
         // value, not become a lossy truthiness rewrite on their next export.
         if (applicationKind == DxfValueKind::Bln && !xRecordCodeIsBool(code)

@@ -36688,6 +36688,16 @@ bool dxfRW::writeXRecordInternal(
             m_writeError = true;
             return false;
         }
+        if (value.code() >= 280 && value.code() <= 289
+            && (value.type() != DRW_Variant::INTEGER
+                || value.i_val() < 0 || value.i_val() > 255)) {
+            recordOperationDiagnostic(DRW::OperationPhase::Validation,
+                DRW::OperationCause::ValidationFailure,
+                "xrecord-byte-value",
+                "XRECORD byte values for groups 280-289 must be in 0..255");
+            m_writeError = true;
+            return false;
+        }
         // Binary DXF does not encode whether a 16-bit payload is signed.
         // Our typed reader returns it as int16_t, so accepting a larger
         // positive typed value would change its numeric value on readback.

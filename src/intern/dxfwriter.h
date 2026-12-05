@@ -215,6 +215,9 @@ protected:
     bool valueKindMatches(int code, DxfValueKind kind) const noexcept {
         return dxfValueKindForCode(code, m_classifierProfile) == kind;
     }
+    bool isXrecordByteCode(int code) const noexcept {
+        return m_xrecordContext && code >= 280 && code <= 289;
+    }
     bool observeRecordString(int code, std::string_view text);
     std::ostream *filestr;
 private:
@@ -249,6 +252,7 @@ private:
     DRW_TextCodec encoder;
     bool writeError = false;
     bool m_binaryStrings;
+    bool m_xrecordContext {false};
     DxfClassifierProfile m_classifierProfile {
         DxfClassifierProfile::StandaloneSafe};
     DRW::DxfTextWritePolicy m_textPolicy{DRW::DxfTextWritePolicy::Compatible};
