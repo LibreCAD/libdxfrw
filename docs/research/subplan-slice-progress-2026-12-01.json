@@ -13307,14 +13307,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group1004-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, group 1004 binary chunk, or conversion-output failure owner after the shared group 311\u2013318 reader-family profile.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF group 90, group 10, group 310, group 319 and shared group 311\u2013318 truncation CLI boundaries are complete. Group 1004 and other record/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after group 1004 XDATA missing-length/payload truncation, same-reader retry and dwg2dxf destination preservation were qualified; other DXF/DWG and output owners stay active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group1004-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 1004 XDATA file-backed parsing and dwg2dxf destination boundary; keep other XDATA codes and unrelated DXF/DWG owners distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify group 1004 XDATA missing-length and truncated-payload refusal, callback behavior, destination preservation and corrected retry.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies 1004 as DxfValueKind::Bin and isDxfBinaryChunkCode; dxfReaderBinary::readBinary provides the shared length and payload reader. No whole-file group 1004 XDATA failure controls were registered.",
+        "acceptance": "In an AC1027 Binary DXF with a registered APPID, reject a missing group 1004 length byte and payload prefixes of zero through two bytes; preserve the prior POINT callback, withhold the malformed LINE callback and preserve each CLI destination. The same dxfRW reader and CLI must accept the complete corrected XDATA file.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group1004_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The generated AC1027 XDATA file binds group 1004 to a registered APPID and exercises the source-classified binary reader. Regular and ASan/UBSan focused tests pass for all four malformed cases, destination preservation and same-reader/CLI corrected retry; the clean hosted inventory adds exactly one registered test."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, other XDATA value/size, DWG entity/object/file-frame, or conversion-output failure owner after the group 1004 XDATA profile.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90, group 10, group 310, group 319, shared groups 311\u2013318 and group 1004 XDATA truncation CLI boundaries are complete. Other XDATA values/sizes and input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The shared 311\u2013318 binary field family is qualified through file-backed import and CLI. Group 1004, other DXF records, DWG entity/object/file-frame profiles and export-write failures remain unscreened."
+        "readinessReason": "The group 1004 profile covers one three-byte XDATA payload and four truncations. Other XDATA codes and chunk sizes, other DXF records, DWG entity/object/file-frame profiles and export-write failures remain unscreened."
       }
     ]
   },
@@ -17206,6 +17245,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Group code 1004 is source-classified as Binary and uses dxfReaderBinary::readBinary, but its whole-file XDATA placement has separate APPID and entity context. The generated AC1027 APPID-bound XDATA controls reject the missing length and each truncated payload through file-backed import and CLI, preserve the existing destination, withhold the LINE callback, and accept corrected same-reader/CLI input. Retire the broad residual into this completed child and a conditional residual for other XDATA and remaining input/output owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group1004-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group311-318-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 98,
+      "newActiveTotal": 99,
+      "oldCompletedTotal": 93,
+      "newCompletedTotal": 94,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
