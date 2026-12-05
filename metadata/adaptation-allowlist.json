@@ -281,6 +281,20 @@
       "reason": "Keep the installed numeric legacy code page decoder used by the LibreCAD SHP and JWW routes. See docs/research/p0-c0-legacy-codepage-facade-source-review-2026-12-05.json.",
       "scope": "Shared legacy code page facade. Re-review on either source or facade/converter contract change.",
       "targetBlob": "219c1b643e47e2b8317dc7fb6dfcedb796ae567a"
+    },
+    {
+      "adaptedSha256": "58732badd4a2d9c2d8fcaaa9892d7480bd301d30fcb96886689958dbf1b2a797",
+      "path": "src/intern/dwgreader15.h",
+      "reason": "Retain the private Template reader override declaration for the selected physical or paged drawing-setting transport. See docs/research/p0-c0-dwg-template-reader-header-source-review-2026-12-05.json.",
+      "scope": "Selected AcDb:Template MEASUREMENT publication. Re-review when the declaration, reader owner or locked source changes.",
+      "targetBlob": "1b07736a5d58f97fde38ef96effa1cd4e006b610"
+    },
+    {
+      "adaptedSha256": "2089eaec9c2ce196de1744948d93864b645f5d67a0bcb1a2d8250de7f959b09b",
+      "path": "src/intern/dwgreader21.h",
+      "reason": "Retain the private Template reader override declaration for the selected physical or paged drawing-setting transport. See docs/research/p0-c0-dwg-template-reader-header-source-review-2026-12-05.json.",
+      "scope": "Selected AcDb:Template MEASUREMENT publication. Re-review when the declaration, reader owner or locked source changes.",
+      "targetBlob": "8168da4e043f954e557d14053a31e4bb97bba0e7"
     }
   ],
   "purpose": "Standalone build, packaging, CLI, and compatibility adaptations required around the pinned LibreCAD source snapshot.",

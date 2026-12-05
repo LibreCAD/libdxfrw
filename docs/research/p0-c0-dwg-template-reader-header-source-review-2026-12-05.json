@@ -1,0 +1,95 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-dwg-template-reader-header-source-review-2026-12-05",
+  "candidateCommit": "bd47fedc2e19426526a8c85dc8c031903a7e1a00",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "scope": "Reconcile the complete shared private declarations in dwgreader15.h and dwgreader21.h as one AcDb:Template source family.",
+  "sources": [
+    {
+      "path": "src/intern/dwgreader15.h",
+      "candidateBlob": "46571c996602957c5aaeb6efc9504d1cd035a557",
+      "candidateMode": "100644",
+      "candidateSha256": "58732badd4a2d9c2d8fcaaa9892d7480bd301d30fcb96886689958dbf1b2a797",
+      "targetPath": "libraries/libdxfrw/src/intern/dwgreader15.h",
+      "targetBlob": "1b07736a5d58f97fde38ef96effa1cd4e006b610",
+      "targetMode": "100644",
+      "targetSha256": "3861862f10e587f885ac71a4031c7ca6b924cffd2d18fe768c9ded712c86c692",
+      "role": "The AC1012, AC1014 and AC1015 reader family invokes the shared Template decoder on bytes from the located physical section. The locked reader records the legacy Template locator and logs a metadata word as MEASUREMENT. The locked read stage has no AcDb:Template customization or publication hook."
+    },
+    {
+      "path": "src/intern/dwgreader21.h",
+      "candidateBlob": "514f4dc13caefbd374b3855e364470620e83c177",
+      "candidateMode": "100644",
+      "candidateSha256": "2089eaec9c2ce196de1744948d93864b645f5d67a0bcb1a2d8250de7f959b09b",
+      "targetPath": "libraries/libdxfrw/src/intern/dwgreader21.h",
+      "targetBlob": "8168da4e043f954e557d14053a31e4bb97bba0e7",
+      "targetMode": "100644",
+      "targetSha256": "a67df90fe6d517e305f397a36b6aa3a0f05d2604637e70088aa6b966988bc580",
+      "role": "The independent AC1021 reader assembles the Template section through its existing data-page reader and dispatches the logical section to the same shared decoder. The locked AC1021 reader has no corresponding Template read hook."
+    }
+  ],
+  "ownerPins": {
+    "candidate": {
+      "src/intern/dwgreader15.cpp": "7aaeaabfe739316f75eaaeb6ac205b3d7ef08727",
+      "src/intern/dwgreader21.cpp": "5301dc6837f9bcdb905b4e19b3493cbbd2435768",
+      "src/intern/dwgreader.cpp": "377e10695963a6b96163801f43875f2d3a0eaaba",
+      "src/intern/dwgreader.h": "927ca531199cddd204e39430cfde20a5221324c7",
+      "src/intern/dwgtemplate.h": "8f16d676765009ddbe070855c869d7886481a011",
+      "src/libdwgr.cpp": "477596d6414aea57d340b03d20fa981de3e08ccb"
+    },
+    "target": {
+      "libraries/libdxfrw/src/intern/dwgreader15.cpp": "79d95745c1f49a0609acbecce8d3feebfd421a44",
+      "libraries/libdxfrw/src/intern/dwgreader21.cpp": "10d47f1c0313731fc6695b0dda8d7247dc492f88",
+      "libraries/libdxfrw/src/intern/dwgreader.cpp": "ae471df1928269fb8b81009bcd1821d304a003de",
+      "libraries/libdxfrw/src/intern/dwgreader.h": "fdf48bb242fac317e82addd7fbcf066e439fc3ad",
+      "libraries/libdxfrw/src/libdwgr.cpp": "d1237b166b0ac0a03120c3b2eb6213e890832862"
+    },
+    "introducingCommit": "8fd11bd032a1b84f3cbe88a4b79cb612b050a79e"
+  },
+  "comparison": {
+    "method": "In Bash, compare committed header blobs using the candidate and locked target commits. For each source use its path and targetPath below as path and target in the commands.",
+    "commands": [
+      "candidate=bd47fedc2e19426526a8c85dc8c031903a7e1a00; lock=2043e5254fbf71729e97bd54e48a184153161ff2",
+      "git ls-tree \"$candidate\" -- \"$path\"; git -C ../LibreCAD ls-tree \"$lock\" -- \"$target\"",
+      "git show \"$candidate:$path\" | shasum -a 256; git -C ../LibreCAD show \"$lock:$target\" | shasum -a 256",
+      "diff -u <(git -C ../LibreCAD show \"$lock:$target\") <(git show \"$candidate:$path\")",
+      "git -C ../LibreCAD grep -n -E 'readDwgTemplate|decodeDwgTemplate|missingDwgTemplate' \"$lock\" -- libraries/libdxfrw/src"
+    ],
+    "result": "Each header adds exactly the same one-line declaration, bool readDwgTemplate(DRW_Header& hdr) override;, between readDwgHeader and readDwgClasses. Both modes are unchanged. The locked source scan found no read hook or decoder symbol. The target modes and blobs match the committed target source manifest.",
+    "contract": [
+      "The candidate DWG facade invokes this virtual stage after the main HEADER read and before the class stage. Both private overrides delegate to one decoder and retain the distinct legacy physical-locator and AC1021 paged transports.",
+      "The selected Template profile publishes the drawing's MEASUREMENT field independently of INSUNITS. Missing legacy Template has no measurement value. Missing AC1021 Template keeps the compatible read and records a diagnostic."
+    ],
+    "authority": {
+      "title": "Open Design Specification for .dwg files v5.4.1",
+      "section": "22, page 250",
+      "localSha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+      "observation": "The section is optional for R13 through R2000 and mandatory in R2004 and later. The section carries MEASUREMENT independently of the main HEADER."
+    }
+  },
+  "verification": {
+    "sourceComparison": "Confirmed target manifest rows, source modes, owner and header blobs, file digests and the single declaration added to each header.",
+    "controlSourceBlob": "3df3747f9900888b2005c40ba2a9101523d103d2",
+    "registrationBlob": "5b0b1d3b98cdbf9d30846791418f055720689590",
+    "commands": [
+      "cmake --build build-gcc --target libdxfrw_dwg_reader_matrix_tests -j2",
+      "ctest --test-dir build-gcc -R '^libdxfrw_dwg_(template_fields|reader_matrix)$' --output-on-failure"
+    ],
+    "coverage": {
+      "libdxfrw_dwg_template_fields": "Focused logical section, measurement, description and callback controls.",
+      "libdxfrw_dwg_reader_matrix": "The full matrix also runs generated whole-file Template publication, including the AC1015 physical locator and AC1021 paged reader with measurements 0 and 1 and an independent INSUNITS value."
+    },
+    "relatedEvidence": [
+      "docs/research/p6-template-description-frame-2026-11-02.json",
+      "docs/research/p6-measurement-header-dxf-domain-2026-11-02.json"
+    ],
+    "localResult": "The configured build-gcc incrementally rebuilt the reader matrix target. CTest passed 2/2. The whole reader matrix took 0.57 seconds and the focused Template fields CTest reported 0.00 seconds."
+  },
+  "disposition": {
+    "kind": "paired exact-blob adaptations",
+    "justification": "Retain both declarations for publication of the one AcDb:Template drawing setting through the existing transport-specific reader routes.",
+    "reopenWhen": "Review again when either header or owner source changes, the virtual call site changes, the locked bundle adds equivalent publication, or new producer evidence changes the supported Template profile.",
+    "limits": "The adaptation covers two exact private declaration deltas. The full implementation files remain separate inventories. Generated controls and the prior profile receipt leave independent producer, native resource selection, broader DWG coverage and ABI gates open."
+  }
+}

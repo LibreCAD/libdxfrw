@@ -5534,12 +5534,14 @@
         "readiness": "ready",
         "dependsOn": "The pinned source blobs and both reader specializations, with libdxfrw_dwg_reader_matrix_tests in build-gcc.",
         "acceptance": "Compare both complete declarations against the locked provider, map the template stage and readers, run the focused Template and reader matrix controls, and record exact dispositions.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c0-dwg-template-reader-header-source-review-2026-12-05.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
         "supersededBy": [],
-        "readinessReason": "The locked and standalone declarations are available, with local Template field and reader matrix controls."
+        "readinessReason": "Both complete header comparisons and their owner pins are verified. The Template fields and whole-file reader matrix controls passed."
       },
       {
         "id": "C0.1.remaining-after-raster-wire.s02.remaining-after-codepage-template",
