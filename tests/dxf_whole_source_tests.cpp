@@ -530,6 +530,65 @@ static bool binaryGroup310FileCallbackBoundary(
         &&sink.pointCallbacks==previousPoints+1u
         &&sink.lineCallbacks==1u;
 }
+static bool writeBinaryGroup310LimitCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n0\nENDSEC\n0\nEOF\n";
+    std::string base;
+    if(!encodeBinary(text,base))return false;
+
+    const double value=400.0;
+    std::uint64_t bits=0u;
+    static_assert(sizeof(value)==sizeof(bits),"Binary DXF real size must be 64-bit");
+    std::memcpy(&bits,&value,sizeof(bits));
+    const char groupCode[]{10,'\0'};
+    std::string marker(groupCode,sizeof(groupCode));
+    for(unsigned int index=0u;index<8u;++index)
+        marker.push_back(static_cast<char>((bits>>(index*8u))&0xffu));
+    const auto at=base.find(marker);
+    if(at==std::string::npos||base.find(marker,at+1u)!=std::string::npos)
+        return false;
+
+    const unsigned char groupCode310[]{0x36u,0x01u};
+    const auto writeChunk=[&](const char* filename,std::size_t chunkLength){
+        std::string bytes=base.substr(0u,at);
+        bytes.append(reinterpret_cast<const char*>(groupCode310),
+            sizeof(groupCode310));
+        const auto declaredLength=static_cast<unsigned char>(chunkLength);
+        bytes.append(reinterpret_cast<const char*>(&declaredLength),1u);
+        std::vector<unsigned char> payload(chunkLength,0u);
+        for(std::size_t index=0u;index<payload.size();++index)
+            payload[index]=static_cast<unsigned char>(0x41u+(index%53u));
+        bytes.append(reinterpret_cast<const char*>(payload.data()),payload.size());
+        bytes.append(base.substr(at));
+        return writeFile(directory/filename,bytes);
+    };
+    return writeChunk("group310-limit-valid-127.dxf",127u)
+        &&writeChunk("group310-limit-malformed-128.dxf",128u);
+}
+static bool binaryGroup310LengthLimitBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryGroup310LimitCorpus(directory))return false;
+    const auto path=directory/"binary-group310-length-limit.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream malformedInput(directory/"group310-limit-malformed-128.dxf",
+        std::ios::binary);
+    if(!malformedInput)return false;
+    const std::string malformed((std::istreambuf_iterator<char>(malformedInput)),{});
+    if(!writeFile(path,malformed)||reader.read(&sink,false)
+        ||sink.pointCallbacks!=1u||sink.lineCallbacks!=0u)return false;
+    std::ifstream validInput(directory/"group310-limit-valid-127.dxf",
+        std::ios::binary);
+    if(!validInput)return false;
+    const std::string valid((std::istreambuf_iterator<char>(validInput)),{});
+    return writeFile(path,valid)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==2u&&sink.lineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -561,6 +620,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-group310-cli-corpus"){
         return writeBinaryGroup310CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-group310-limit-corpus"){
+        return writeBinaryGroup310LimitCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -570,6 +632,7 @@ int main(int argc,char* argv[]) {
     if(!asciiGroup10FileCallbackBoundary(directory))return 55;
     if(!binaryGroup10FileCallbackBoundary(directory))return 56;
     if(!binaryGroup310FileCallbackBoundary(directory))return 57;
+    if(!binaryGroup310LengthLimitBoundary(directory))return 58;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

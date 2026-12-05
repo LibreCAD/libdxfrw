@@ -13190,14 +13190,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group310-size-limit-cli-destination",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-size-limit-cli-destination.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the Binary DXF group 310 CLI gate.",
         "readiness": "conditional",
         "dependsOn": "The Binary DXF group 90 and ASCII/Binary DXF group 10 and group 310 CLI destination gates are complete. Their prefix behavior is known: earlier POINT callbacks may remain visible while malformed entities are withheld.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the group 310 127-byte maximum and over-limit refusal were qualified through the file-backed reader and CLI; remaining DXF/DWG truncation owners stay active in the replacement residual."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group310-size-limit-cli-destination",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the source-defined Binary DXF group 310 127-byte maximum through file-backed parsing and dwg2dxf; keep other chunk codes and export-write failures separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify the group 310 maximum-length boundary: accept 127 bytes and reject a complete 128-byte chunk without publishing the malformed entity or replacing the CLI destination.",
+        "readiness": "ready",
+        "dependsOn": "dxfReaderBinary::readBinary has a source-bound chunklen > 127 guard, and existing writer controls establish the 127-byte positive boundary. The file-backed reader and dwg2dxf import-before-export route are available.",
+        "acceptance": "Reject a physically complete 128-byte group 310 chunk after a valid POINT, withhold the malformed LINE callback and preserve an existing CLI destination. The same dxfRW reader and CLI must accept the corrected 127-byte chunk.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group310_size_limit_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The 127-byte guard is explicit in dxfReaderBinary::readBinary and the existing writer regression supplies a 127-byte positive. Regular and ASan/UBSan focused tests confirm a physically complete 128-byte refusal, callback behavior, destination preservation and same-reader corrected retry."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-size-limit-cli-destination.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, other Binary DXF chunk, or conversion-output failure owner after the group 310 size-limit gate.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90, group 10, group 310 length/payload and group 310 127-byte maximum CLI boundaries are complete. Other record and output failure owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected Binary DXF group 310 consumer route is qualified. Other DXF record, DWG entity/object/file-frame, other binary chunk and export-write failure owners remain unscreened."
+        "readinessReason": "The selected group 310 byte-size guard is qualified through file-backed import and CLI. Other DXF records, DWG entity/object/file-frame profiles, binary chunk codes and export-write failures remain unscreened."
       }
     ]
   },
@@ -17029,6 +17068,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group310-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group310-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The source-defined Binary DXF group 310 127-byte size guard is now qualified through full-file parsing: a physically complete 128-byte chunk refuses after the valid POINT callback and before the LINE callback, preserves the CLI destination, and the same reader/CLI accepts the corrected 127-byte chunk. Retire the broad residual into this completed maximum-length child and a conditional residual for other DXF/DWG and output-failure owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group310-size-limit-cli-destination",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-size-limit-cli-destination.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 96,
+      "oldCompletedTotal": 90,
+      "newCompletedTotal": 91,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group310-size-limit-2026-12-05.json"
       ]
     }
   ],
