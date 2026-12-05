@@ -13813,7 +13813,8 @@ enum class Ac1021TableContentCountField {
     Cell,
     CellContent,
     CellAttribute,
-    CellCustomItem
+    CellCustomItem,
+    MergedRange
 };
 
 struct GeneratedAc1021TableContentObject {
@@ -13856,6 +13857,14 @@ bool makeGeneratedAc1021TableContentObject(
     row.m_height = 1.0;
     row.m_cells.push_back(cell);
     source.m_content.m_rows.push_back(row);
+    if (field == Ac1021TableContentCountField::MergedRange) {
+        DRW_TableMergedRange range;
+        range.m_topRow = 0;
+        range.m_leftColumn = 0;
+        range.m_bottomRow = 0;
+        range.m_rightColumn = 0;
+        source.m_content.m_mergedRanges.push_back(range);
+    }
 
     dwgBufferW body(&codec), strings(&codec), handles(&codec);
     if (!source.encodeDwg(version, &body, &strings, &handles)
@@ -13891,14 +13900,16 @@ bool makeGeneratedAc1021TableContentObject(
             || field == Ac1021TableContentCountField::RowCustomItem
             || field == Ac1021TableContentCountField::CellContent
             || field == Ac1021TableContentCountField::CellAttribute
-            || field == Ac1021TableContentCountField::CellCustomItem) {
+            || field == Ac1021TableContentCountField::CellCustomItem
+            || field == Ac1021TableContentCountField::MergedRange) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
         if (field == Ac1021TableContentCountField::CellContent
             || field == Ac1021TableContentCountField::CellAttribute
             || field == Ac1021TableContentCountField::CellCustomItem
-            || field == Ac1021TableContentCountField::RowCustomItem) {
+            || field == Ac1021TableContentCountField::RowCustomItem
+            || field == Ac1021TableContentCountField::MergedRange) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
@@ -13919,6 +13930,37 @@ bool makeGeneratedAc1021TableContentObject(
                 || cellStyleType != 1 || cellStyleFlags != 0
                 || cellStyleId != 0 || cellGeometry != 0
                 || rowCustomData != 0)
+                return false;
+        }
+        if (field == Ac1021TableContentCountField::MergedRange) {
+            const std::int32_t cellFlags = bodyReader.getBitLong();
+            const std::int32_t cellCustomData = bodyReader.getBitLong();
+            const std::int32_t cellCustomItems = bodyReader.getBitLong();
+            const std::int32_t hasLinkedData = bodyReader.getBitLong();
+            const std::int32_t cellContents = bodyReader.getBitLong();
+            const std::int32_t cellStyleType = bodyReader.getBitLong();
+            const std::int16_t cellStyleFlags = bodyReader.getBitShort();
+            const std::int32_t cellStyleId = bodyReader.getBitLong();
+            const std::int32_t cellGeometry = bodyReader.getBitLong();
+            const std::int32_t rowCustomData = bodyReader.getBitLong();
+            const std::int32_t rowCustomItems = bodyReader.getBitLong();
+            const std::int32_t rowStyleType = bodyReader.getBitLong();
+            const std::int16_t rowStyleFlags = bodyReader.getBitShort();
+            const std::int32_t rowStyleId = bodyReader.getBitLong();
+            const double rowHeight = bodyReader.getBitDouble();
+            const std::int32_t fieldReferences = bodyReader.getBitLong();
+            const std::int32_t tableStyleType = bodyReader.getBitLong();
+            const std::int16_t tableStyleFlags = bodyReader.getBitShort();
+            if (!bodyReader.isGood() || cellFlags != 0
+                || cellCustomData != 0 || cellCustomItems != 0
+                || hasLinkedData != 0 || cellContents != 0
+                || cellStyleType != 1 || cellStyleFlags != 0
+                || cellStyleId != 0 || cellGeometry != 0
+                || rowCustomData != 0 || rowCustomItems != 0
+                || rowStyleType != 2 || rowStyleFlags != 0
+                || rowStyleId != 0 || rowHeight != 1.0
+                || fieldReferences != 0 || tableStyleType != 4
+                || tableStyleFlags != 0)
                 return false;
         }
         if (field == Ac1021TableContentCountField::CellContent
@@ -14109,6 +14151,12 @@ void testAc1021TableContentCountSecurity(
         && parser.m_content.m_columns.size() == 1u
         && parser.m_content.m_rows.size() == 1u
         && parser.m_content.m_rows[0].m_cells.size() == 1u
+        && (field != Ac1021TableContentCountField::MergedRange
+            || (parser.m_content.m_mergedRanges.size() == 1u
+                && parser.m_content.m_mergedRanges[0].m_topRow == 0
+                && parser.m_content.m_mergedRanges[0].m_leftColumn == 0
+                && parser.m_content.m_mergedRanges[0].m_bottomRow == 0
+                && parser.m_content.m_mergedRanges[0].m_rightColumn == 0))
         && (field != Ac1021TableContentCountField::CellAttribute
             || (parser.m_content.m_rows[0].m_cells[0].m_contents.size() == 1u
                 && parser.m_content.m_rows[0].m_cells[0].m_contents[0]
@@ -14139,7 +14187,9 @@ void testAc1021TableContentCountSecurity(
         && parser.m_parseComplete && parser.m_semanticContentComplete
         && parser.m_content.m_columns.size() == 1u
         && parser.m_content.m_rows.size() == 1u
-        && parser.m_content.m_rows[0].m_cells.size() == 1u;
+        && parser.m_content.m_rows[0].m_cells.size() == 1u
+        && (field != Ac1021TableContentCountField::MergedRange
+            || parser.m_content.m_mergedRanges.size() == 1u);
     t.expect(retried,
              std::string("corrected AC1021 TABLECONTENT ") + countName
                 + " count succeeds on the same parser instance");
@@ -14165,6 +14215,12 @@ void testAc1021TableContentRowCustomItemCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::RowCustomItem, 100000,
         "row-custom-item", 0);
+}
+
+void testAc1021TableContentMergedRangeCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::MergedRange, 100000,
+        "merged-range");
 }
 
 void testAc1021TableContentCellCountSecurity(TestContext& t) {
@@ -19625,6 +19681,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     testAc1021TableContentColumnCustomItemCountSecurity(t);
     testAc1021TableContentRowCountSecurity(t);
     testAc1021TableContentRowCustomItemCountSecurity(t);
+    testAc1021TableContentMergedRangeCountSecurity(t);
     testAc1021TableContentCellCountSecurity(t);
     testAc1021TableContentCellContentCountSecurity(t);
     testAc1021TableContentCellAttributeCountSecurity(t);

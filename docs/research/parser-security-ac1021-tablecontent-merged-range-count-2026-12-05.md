@@ -1,0 +1,9 @@
+# AC1021 standalone TABLECONTENT merged-range-count security receipt
+
+**Result:** a locally generated AC1021 standalone `TABLECONTENT` with one valid merged-cell range parses completely and retains the range. The test changes only its BL number-of-ranges count from 1 to 100001, preserves every body bit after the count, and updates the enclosing object-data boundary for the longer BL encoding. The parser refuses the count at its 100,000-item local guard before reserving or traversing the range vector, clears parser state, and accepts the corrected object on the same parser instance.
+
+The valid body and handles are emitted by `DRW_TableContentObject::encodeDwg`. Its single range covers the only cell (top/left/bottom/right indices 0/0/0/0). ODA v5.4.1 §20.4.97 specifies BL group 90 for the number of merged cell ranges and BL groups 91–94 for the top, left, bottom and right indices. ODA does not specify the implementation's 100,000-item resource cap. :codex-file-citation{path="/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf" purpose="source"}
+
+The control runs inside the existing `libdxfrw_persistent_manager_prefix_dispatch` CTest. The clean AppleClang 21 / CMake 4.5.1 Debug AddressSanitizer build passed the focused test 1/1 in 1.04 seconds without a sanitizer report. The qualification inventory passed with 1,505 registered tests and the workflow contract passed. No CTest was added and no production parser source changed.
+
+This vector is generated from the library encoder, not an independent CAD producer. It calls `DRW_TableContentObject::parseDwg` directly and does not qualify full-file import or object dispatch. Only the AC1021 standalone TABLECONTENT merged-range count is covered. The [JSON receipt](parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.json) records the exact source blobs, commands and scope limits.
