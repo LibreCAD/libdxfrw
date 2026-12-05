@@ -2511,6 +2511,15 @@ if(TARGET dwg2dxf)
     set_tests_properties(libdxfrw_security_binary_dxf_xrecord_i16_groups_170_179_cli_output
         PROPERTIES LABELS "security;dxf;binary;cli;destination;truncation;generated;retry;transaction;xrecord;i16"
         TIMEOUT 30)
+    add_test(NAME libdxfrw_security_binary_dxf_xrecord_i16_groups_60_79_cli_output
+        COMMAND ${CMAKE_COMMAND}
+            "-DGENERATOR=$<TARGET_FILE:libdxfrw_whole_source_tests>"
+            "-DDWG2DXF=$<TARGET_FILE:dwg2dxf>"
+            "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run_binary_dxf_xrecord_i16_60_79_cli_output_test.cmake)
+    set_tests_properties(libdxfrw_security_binary_dxf_xrecord_i16_groups_60_79_cli_output
+        PROPERTIES LABELS "security;dxf;binary;cli;destination;truncation;generated;retry;transaction;xrecord;i16"
+        TIMEOUT 30)
     add_test(NAME libdxfrw_security_binary_dxf_xdata_integer_cli_output
         COMMAND ${CMAKE_COMMAND}
             "-DGENERATOR=$<TARGET_FILE:libdxfrw_whole_source_tests>"
