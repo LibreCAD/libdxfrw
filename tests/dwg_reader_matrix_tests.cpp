@@ -13809,7 +13809,8 @@ enum class Ac1021TableContentCountField {
     Column,
     Row,
     Cell,
-    CellContent
+    CellContent,
+    CellAttribute
 };
 
 struct GeneratedAc1021TableContentObject {
@@ -13841,6 +13842,13 @@ bool makeGeneratedAc1021TableContentObject(
     column.m_width = 1.0;
     source.m_content.m_columns.push_back(column);
     DRW_TableCell cell;
+    if (field == Ac1021TableContentCountField::CellAttribute) {
+        DRW_TableCellContent content;
+        content.m_type = 1;
+        content.m_value.m_dataType = 4;
+        content.m_value.m_value = DRW_Variant(1, UTF8STRING("cell-content"));
+        cell.m_contents.push_back(content);
+    }
     DRW_TableRow row;
     row.m_height = 1.0;
     row.m_cells.push_back(cell);
@@ -13869,13 +13877,18 @@ bool makeGeneratedAc1021TableContentObject(
             || styleId != 0 || width != 1.0)
             return false;
         if (field == Ac1021TableContentCountField::Cell
-            || field == Ac1021TableContentCountField::CellContent) {
+            || field == Ac1021TableContentCountField::CellContent
+            || field == Ac1021TableContentCountField::CellAttribute) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
-        if (field == Ac1021TableContentCountField::CellContent) {
+        if (field == Ac1021TableContentCountField::CellContent
+            || field == Ac1021TableContentCountField::CellAttribute) {
             if (bodyReader.getBitLong() != 1)
                 return false;
+        }
+        if (field == Ac1021TableContentCountField::CellContent
+            || field == Ac1021TableContentCountField::CellAttribute) {
             const std::int32_t cellFlags = bodyReader.getBitLong();
             const std::int32_t customData = bodyReader.getBitLong();
             const std::int32_t customItems = bodyReader.getBitLong();
@@ -13884,13 +13897,25 @@ bool makeGeneratedAc1021TableContentObject(
                 || customItems != 0 || hasLinkedData != 0)
                 return false;
         }
+        if (field == Ac1021TableContentCountField::CellAttribute) {
+            const std::int32_t contentCount = bodyReader.getBitLong();
+            const std::int32_t contentType = bodyReader.getBitLong();
+            const std::int32_t valueFormatFlags = bodyReader.getBitLong();
+            const std::int32_t valueDataType = bodyReader.getBitLong();
+            const std::int32_t valueUnitType = bodyReader.getBitLong();
+            if (!bodyReader.isGood() || contentCount != 1
+                || contentType != 1 || valueFormatFlags != 0
+                || valueDataType != 4 || valueUnitType != 0)
+                return false;
+        }
         encodedCountStartBit =
             static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
             + bodyReader.getBitPos();
         encodedCount = bodyReader.getBitLong();
     }
     const std::int32_t expectedCount =
-        field == Ac1021TableContentCountField::CellContent ? 0 : 1;
+        field == Ac1021TableContentCountField::CellContent
+            || field == Ac1021TableContentCountField::CellAttribute ? 0 : 1;
     const std::uint64_t encodedCountEndBit =
         static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
         + bodyReader.getBitPos();
@@ -14040,7 +14065,14 @@ void testAc1021TableContentCountSecurity(
         && parser.m_parseComplete && parser.m_semanticContentComplete
         && parser.m_content.m_columns.size() == 1u
         && parser.m_content.m_rows.size() == 1u
-        && parser.m_content.m_rows[0].m_cells.size() == 1u;
+        && parser.m_content.m_rows[0].m_cells.size() == 1u
+        && (field != Ac1021TableContentCountField::CellAttribute
+            || (parser.m_content.m_rows[0].m_cells[0].m_contents.size() == 1u
+                && parser.m_content.m_rows[0].m_cells[0].m_contents[0]
+                       .m_value.m_value.type() == DRW_Variant::STRING
+                && std::string(parser.m_content.m_rows[0].m_cells[0]
+                                   .m_contents[0].m_value.m_value.c_str())
+                       == "cell-content"));
     t.expect(positiveControl,
              std::string("valid AC1021 TABLECONTENT ") + countName
                 + "-count control parses completely");
@@ -14089,6 +14121,12 @@ void testAc1021TableContentCellContentCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::CellContent, 100000,
         "cell-content", 0);
+}
+
+void testAc1021TableContentCellAttributeCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::CellAttribute, 10000,
+        "cell-attribute", 0);
 }
 
 class TableStyleDispatchReader final : public dwgReader32 {
@@ -19526,6 +19564,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     testAc1021TableContentRowCountSecurity(t);
     testAc1021TableContentCellCountSecurity(t);
     testAc1021TableContentCellContentCountSecurity(t);
+    testAc1021TableContentCellAttributeCountSecurity(t);
 
     GeneratedTableContentObject detachedValueObject;
     const bool detachedValueBuilt = makeGeneratedR24TableContentObject(
