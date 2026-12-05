@@ -384,11 +384,14 @@ bool dxfReader::readRec(int *codeData) {
 
     *codeData = code;
     m_currentCode = code;
-    if (code == 0)
+    if (code == 0) {
         m_xrecordContext = false;
+        m_dictionaryContext = false;
+    }
 
     bool valueOk = true;
-    if (m_xrecordContext && code >= 280 && code <= 289) {
+    if ((m_xrecordContext && code >= 280 && code <= 289)
+        || (m_dictionaryContext && (code == 280 || code == 281))) {
         valueOk = readInt8();
     } else switch (dxfValueKindForCode(code, m_classifierProfile)) {
     case DxfValueKind::Str:    valueOk = readString(); break;
@@ -418,8 +421,10 @@ bool dxfReader::readRec(int *codeData) {
         invalidateRecord();
         return false;
     }
-    if (code == 0)
+    if (code == 0) {
         m_xrecordContext = isDxfAsciiEqualIgnoreCase(strData, "XRECORD");
+        m_dictionaryContext = isDxfAsciiEqualIgnoreCase(strData, "DICTIONARY");
+    }
     // Code 5 is intentionally excluded: DIMSTYLE uses it for a block-name
     // string in valid files. All other pointer/handle ranges are unambiguous.
     const bool validHandle = m_allowWideHandleLexemes

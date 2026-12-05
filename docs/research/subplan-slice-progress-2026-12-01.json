@@ -14593,13 +14593,60 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-dictionary-byte-groups280-281-framing-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-dictionary-byte-groups280-281-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real 38\u201359/140\u2013149, byte 280\u2013289, binary chunks 310\u2013319, arbitrary handles 320\u2013329, soft-pointer IDs 330\u2013339, hard-pointer IDs 340\u2013349, soft-owner IDs 350\u2013359, hard-owner IDs 360\u2013369, text 1\u20134/6\u20139/300\u2013309, control group 102, points 10\u201317, and component groups 210\u2013219. The XRECORD-specific group-280 clone-header/application-byte boundary is qualified only for generated AC1027 input. Generic non-XRECORD group-280\u2013289 semantics, other XDATA meaning, output retention/remapping, independent producers, DWG behavior, graph closure and remaining DXF/DWG owners remain separate.",
         "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.md"
+        ],
+        "readinessReason": "The selected generated AC1027 XRECORD byte framing boundary for groups 280\u2013289 is closed. Generic non-XRECORD code-280\u2013289 behavior, ownership graph closure/remapping, XRECORD output retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners remain unqualified."
+      },
+      {
+        "id": "SEC.4.binary-dxf-dictionary-byte-groups280-281-framing-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify Binary DXF DICTIONARY hard-owner and cloning byte fields 280/281 with bounded refusal, output preservation and same-reader retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Autodesk defines object group codes 280\u2013289 as 8-bit values and assigns DICTIONARY groups 280/281 to the hard-owner and duplicate-record cloning flags. The selected generated AC1027 DICTIONARY record profile is bounded to these two fields.",
+        "acceptance": "Verify a one-byte valid control and following-record alignment; reject missing binary payloads, out-of-range unsigned byte values and cloning values outside 0\u20135; withhold callbacks, preserve existing CLI destinations and accept corrected same-facade retry. Keep other record contexts and independent producer claims separate.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.json",
+          "src/intern/dxfreader.cpp",
+          "src/intern/dxfwriter.cpp",
+          "src/drw_objects.cpp",
+          "src/libdxfrw.cpp",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_dictionary_byte_280_281_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One record grammar and exact group-code owner per child. Do not generalize byte framing to unrelated non-XRECORD records.",
+        "supersededBy": [],
+        "readinessReason": "The field owner, generated AC1027 profile, malformed cases, callback boundary, CLI output check and corrected retry were available and reproducibly tested."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-dictionary-byte-groups280-281-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after DICTIONARY byte groups 280/281.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover the named XDATA and XRECORD gates, including the XRECORD group-280\u2013289 byte boundary and DICTIONARY hard-owner/cloning byte flags 280/281 for generated AC1027 input. Generic non-XRECORD group-280\u2013289 grammars, other XDATA meaning, output retention/remapping, independent producers, DWG behavior, graph closure and remaining DXF/DWG owners remain unqualified.",
+        "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected generated AC1027 XRECORD byte framing boundary for groups 280\u2013289 is closed. Generic non-XRECORD code-280\u2013289 behavior, ownership graph closure/remapping, XRECORD output retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners remain unqualified."
+        "readinessReason": "The selected generated AC1027 DICTIONARY fields 280/281 are closed. Other non-XRECORD group-280\u2013289 grammars need exact record/version evidence; the next broader XDATA, DXF/DWG, graph, or output owner has not been selected."
       }
     ]
   },
@@ -19131,6 +19178,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xrecord-byte-280-289-framing-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The prior residual combined many independent DXF/DWG owners. Autodesk documents object group codes 280\u2013289 as 8-bit and defines DICTIONARY groups 280/281 as hard-owner and cloning flags. The reader/writer now use byte framing only in DICTIONARY context, validate the 0\u20131/0\u20135 field domains, and generated AC1027 controls prove physical alignment, malformed refusal, callback withholding, CLI destination preservation and corrected retry. Retire the broad residual after closing this exact grammar and preserve other non-XRECORD 280\u2013289 contexts and remaining parser owners as conditional work.",
+      "addedIds": [
+        "SEC.4.binary-dxf-dictionary-byte-groups280-281-framing-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-dictionary-byte-groups280-281-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-byte-groups280-289-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 130,
+      "newActiveTotal": 131,
+      "oldCompletedTotal": 125,
+      "newCompletedTotal": 126,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

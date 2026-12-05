@@ -218,6 +218,20 @@ protected:
     bool isXrecordByteCode(int code) const noexcept {
         return m_xrecordContext && code >= 280 && code <= 289;
     }
+    bool isDictionaryByteCode(int code) const noexcept {
+        return m_dictionaryContext && (code == 280 || code == 281);
+    }
+    bool isByteIntegerCode(int code) const noexcept {
+        return isXrecordByteCode(code) || isDictionaryByteCode(code);
+    }
+    bool isByteIntegerDataValid(int code, int data) const noexcept {
+        if (isXrecordByteCode(code))
+            return data >= 0 && data <= 255;
+        if (isDictionaryByteCode(code))
+            return code == 280 ? (data == 0 || data == 1)
+                               : (data >= 0 && data <= 5);
+        return false;
+    }
     bool observeRecordString(int code, std::string_view text);
     std::ostream *filestr;
 private:
@@ -253,6 +267,7 @@ private:
     bool writeError = false;
     bool m_binaryStrings;
     bool m_xrecordContext {false};
+    bool m_dictionaryContext {false};
     DxfClassifierProfile m_classifierProfile {
         DxfClassifierProfile::StandaloneSafe};
     DRW::DxfTextWritePolicy m_textPolicy{DRW::DxfTextWritePolicy::Compatible};

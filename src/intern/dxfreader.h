@@ -819,6 +819,8 @@ private:
     // XRECORD's 280-289 application values are 8-bit, although the generic
     // DXF classifier uses the wider legacy interpretation for other records.
     bool m_xrecordContext {false};
+    // DICTIONARY's defined hard-owner and cloning flags (280/281) are bytes.
+    bool m_dictionaryContext {false};
     std::unordered_set<std::uint64_t> m_selfHandles;
     std::uint64_t m_currentSelfHandle {0};
     bool m_currentSelfHandleRegistered {false};

@@ -3801,7 +3801,7 @@ bool dxfRW::setGeneratedDictionarySourceRecords(
     const auto valid = [&charge, &slots, &variant, &items](const DRW_Dictionary& value) {
         if (value.tType != DRW::DICTIONARY || value.handle == 0 || value.handle == DRW::NoHandle
             || value.hardOwner < 0 || value.hardOwner > 1 || value.cloning < 0
-            || value.cloning > std::numeric_limits<std::int16_t>::max()
+            || value.cloning > 5
             || value.m_entries.size() > DRW_Dictionary::kMaxEntries
             || !value.hasCompleteDwgEntries() || !value.m_pendingEntryName.empty()
             || value.countCap || value.hasDataStorageBinaryData()
@@ -36308,7 +36308,7 @@ bool dxfRW::writeDictionaryRecord(
     if (version < DRW::AC1014 || !preflightTableEntry(&dictionary)
         || dictionary.hardOwner < 0 || dictionary.hardOwner > 1
         || dictionary.cloning < 0
-        || dictionary.cloning > std::numeric_limits<std::int16_t>::max()
+        || dictionary.cloning > 5
         || count > DRW_Dictionary::kMaxEntries
         || (!projectedEntries && !dictionary.hasCompleteDxfEntries()))
         return failDxfWrite();

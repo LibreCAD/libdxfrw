@@ -11312,10 +11312,14 @@ bool DRW_Dictionary::parseCode(int code, const std::unique_ptr<dxfReader>& reade
         hardOwner = parsedHardOwner;
         break;
     }
-    case 281:
-        cloning = reader->getInt32();
+    case 281: {
+        const int parsedCloning = reader->getInt32();
+        if (parsedCloning < 0 || parsedCloning > 5)
+            return false;
+        cloning = parsedCloning;
         m_legacyDwgCloningAbsent = false;
         break;
+    }
     case 3: {
         if (!m_pendingEntryName.empty()
             || m_entries.size() >= DRW_Dictionary::kMaxEntries)

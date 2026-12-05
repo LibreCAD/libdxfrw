@@ -3064,6 +3064,113 @@ static bool binaryDxfXrecordByteGroups280To289FileCallbackBoundary(
     return retry(directory/"xrecord-byte-ascii-overflow-256.dxf")
         &&retry(directory/"xrecord-byte-ascii-negative.dxf");
 }
+static bool writeBinaryDxfDictionaryByteGroups280To281CliCorpus(
+    const std::filesystem::path& directory){
+    std::ostringstream bytes(std::ios::out|std::ios::binary);
+    bytes.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    dxfWriterBinary writer(&bytes);
+    writer.setVersion("AC1027",true);
+    const bool ok=writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"HEADER")
+        &&writer.writeString(9,"$ACADVER")
+        &&writer.writeString(1,"AC1027")
+        &&writer.writeString(0,"ENDSEC")
+        &&writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"OBJECTS")
+        &&writer.writeString(0,"DICTIONARY")
+        &&writer.writeString(5,"1")
+        &&writer.writeString(330,"0")
+        &&writer.writeString(100,"AcDbDictionary")
+        &&writer.writeInt16(280,1)
+        &&writer.writeInt16(281,5)
+        &&writer.writeString(0,"ENDSEC")
+        &&writer.writeString(0,"EOF")
+        &&!writer.hasWriteError();
+    if(!ok)return false;
+    const std::string complete=bytes.str();
+    if(!writeFile(directory/"dictionary-byte-groups-280-281-complete.dxf",complete))
+        return false;
+    const std::string subclass="AcDbDictionary";
+    const auto bodyAt=complete.find(subclass);
+    if(bodyAt==std::string::npos||bodyAt+subclass.size()+1u>=complete.size()
+        ||complete[bodyAt+subclass.size()]!='\0')return false;
+    std::size_t cursor=bodyAt+subclass.size()+1u;
+    const auto codeAt=[&](std::size_t at,int code){
+        return at+2u<=complete.size()
+            &&static_cast<unsigned char>(complete[at])
+                ==static_cast<unsigned char>(code&0xff)
+            &&static_cast<unsigned char>(complete[at+1u])
+                ==static_cast<unsigned char>((code>>8)&0xff);
+    };
+    for(const auto pair:{std::pair<int,int>{280,1},{281,5}}){
+        if(!codeAt(cursor,pair.first)||cursor+3u>complete.size()
+            ||static_cast<unsigned char>(complete[cursor+2u])
+                !=static_cast<unsigned char>(pair.second))return false;
+        if(!writeFile(directory/("group"+std::to_string(pair.first)
+                +"-dictionary-byte-missing-payload.dxf"),
+                complete.substr(0u,cursor+2u)))return false;
+        cursor+=3u;
+    }
+    if(!codeAt(cursor,0)||cursor+2u>=complete.size()
+        ||complete.compare(cursor+2u,7u,"ENDSEC\0",7u)!=0)return false;
+
+    const std::string asciiPrefix=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nOBJECTS\n0\nDICTIONARY\n5\n1\n330\n0\n"
+        "100\nAcDbDictionary\n280\n1\n281\n";
+    const std::string asciiSuffix="\n0\nENDSEC\n0\nEOF\n";
+    return writeFile(directory/"dictionary-byte-ascii-overflow-256.dxf",
+                     asciiPrefix+"256"+asciiSuffix)
+        &&writeFile(directory/"dictionary-byte-ascii-negative.dxf",
+                    asciiPrefix+"-1"+asciiSuffix)
+        &&writeFile(directory/"dictionary-byte-ascii-invalid-cloning-6.dxf",
+                    asciiPrefix+"6"+asciiSuffix);
+}
+class BinaryDxfDictionaryByteSink280To281:public Bare{
+public:
+    unsigned dictionaryCallbacks=0u;
+    bool dictionaryValuesValid=true;
+    void addNamedObjectDictionary(const DRW_Dictionary& dictionary) override{
+        observe(dictionary);
+    }
+    void addDictionary(const DRW_Dictionary& dictionary) override{
+        observe(dictionary);
+    }
+private:
+    void observe(const DRW_Dictionary& dictionary){
+        ++dictionaryCallbacks;
+        if(dictionary.hardOwner!=1||dictionary.cloning!=5
+            ||!dictionary.m_entries.empty())
+            dictionaryValuesValid=false;
+    }
+};
+static bool binaryDxfDictionaryByteGroups280To281FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfDictionaryByteGroups280To281CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-dictionary-byte-groups-280-281-callback-boundary.dxf";
+    BinaryDxfDictionaryByteSink280To281 sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    const auto retry=[&](const std::filesystem::path& sourcePath){
+        std::ifstream input(sourcePath,std::ios::binary);
+        if(!input)return false;
+        const std::string source((std::istreambuf_iterator<char>(input)),{});
+        const unsigned previous=sink.dictionaryCallbacks;
+        if(!writeFile(path,source)||reader.read(&sink,false)
+            ||sink.dictionaryCallbacks!=previous)return false;
+        std::ifstream completeInput(
+            directory/"dictionary-byte-groups-280-281-complete.dxf",std::ios::binary);
+        if(!completeInput)return false;
+        const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+        return writeFile(path,complete)&&reader.read(&sink,false)
+            &&sink.dictionaryCallbacks==previous+1u&&sink.dictionaryValuesValid;
+    };
+    for(const int code:{280,281})
+        if(!retry(directory/("group"+std::to_string(code)
+                +"-dictionary-byte-missing-payload.dxf")))return false;
+    return retry(directory/"dictionary-byte-ascii-overflow-256.dxf")
+        &&retry(directory/"dictionary-byte-ascii-negative.dxf")
+        &&retry(directory/"dictionary-byte-ascii-invalid-cloning-6.dxf");
+}
 static double binaryDxfXrecordPointValue10To17(int pointCode,int component){
     return static_cast<double>(pointCode*10+component)+0.125;
 }
@@ -3540,6 +3647,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-byte-280-289-cli-corpus"){
         return writeBinaryDxfXrecordByteGroups280To289CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-dictionary-byte-280-281-cli-corpus"){
+        return writeBinaryDxfDictionaryByteGroups280To281CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-points-10-17-cli-corpus"){
         return writeBinaryDxfXrecordPoints10To17CliCorpus(argv[2])?0:1;
     }
@@ -3592,6 +3702,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXrecordSoftOwners350To359FileCallbackBoundary(directory))return 90;
     if(!binaryDxfXrecordHardOwners360To369FileCallbackBoundary(directory))return 91;
     if(!binaryDxfXrecordByteGroups280To289FileCallbackBoundary(directory))return 92;
+    if(!binaryDxfDictionaryByteGroups280To281FileCallbackBoundary(directory))return 93;
     if(!binaryDxfXrecordPoints10To17FileCallbackBoundary(directory))return 82;
     if(!binaryDxfXrecordPoints210To219FileCallbackBoundary(directory))return 83;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;
