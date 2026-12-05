@@ -11863,12 +11863,48 @@
         "readiness": "conditional",
         "dependsOn": "Select one unqualified field at a time. The exact AC1024 inline TABLECONTENT row count, per-row cell count and remaining cell-content/custom-data counts are candidate owners; bind each to ODA, its parser guard and an available source-bound positive control before implementation. Exclude all count controls with closed cybersecurity receipts.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [
+          "SEC.4.ac1024-table-inline-row-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-count"
+        ],
+        "readinessReason": "This residual is retired into the exact AC1024 inline TABLECONTENT row-count qualification and a narrower residual for remaining unqualified cell and other DWG counts/lengths."
+      },
+      {
+        "id": "SEC.4.ac1024-table-inline-row-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 inline TABLECONTENT row-count guard against ODA §20.4.97 and a generated valid TABLE",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-91 number-of-rows field; the committed parseTableContent guard, local 10000-row cap, aggregate cell budget and generated AC1024 TABLE frame are available.",
+        "acceptance": "Generate a valid AC1024 TABLE with one inline row. Change only the BL count to 10001 while preserving subsequent body bits, detached string stream and handle stream. Prove the kMaxTableRows/aggregate-cell guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 10000 as a local resource cap, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.md",
+          "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 inline TABLECONTENT row BL field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 10001 mutation, preserved suffix/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining unqualified TABLE counts and other DWG versioned count and length owners after the AC1024 inline TABLECONTENT row count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one unqualified field at a time. The exact AC1024 inline TABLECONTENT per-row cell count and remaining cell-content/custom-data counts are candidate owners; bind each to ODA, its parser guard and an available source-bound positive control before implementation. Exclude all count controls with closed cybersecurity receipts.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
         "supersededBy": [],
-        "readinessReason": "The AC1024 inline TABLECONTENT column count is closed. The next row/cell subcount or other versioned count/length owner still needs its exact ODA field, source guard, positive-control provenance and retry contract selected."
+        "readinessReason": "The AC1024 inline TABLECONTENT row count child is closed. The per-row cell or other count/length owner remains conditional until its exact ODA field, parser guard, positive-control provenance and retry contract are selected."
       }
     ]
   },
@@ -15794,6 +15830,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.md",
         "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 specifies AC1024 inline TABLECONTENT row count as BL group 91. A generated one-row TABLE parses; a paired count-10001 vector preserves subsequent body bits and detached string/handle streams, reaches the local row/cell budget before vector reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for unqualified TABLE counts and other owners.",
+      "addedIds": [
+        "SEC.4.ac1024-table-inline-row-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-column-count"
+      ],
+      "oldActiveTotal": 107,
+      "newActiveTotal": 108,
+      "oldCompletedTotal": 103,
+      "newCompletedTotal": 104,
+      "evidence": [
+        "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.md",
+        "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.json"
       ]
     }
   ],

@@ -36,8 +36,8 @@
     "testControlLines": "19855-20485",
     "exactMutationLines": "19902-19935",
     "testInvocationLines": "34794-34797,35197",
-    "cmakeSource": "tests/CMakeLists.txt",
-    "cmakeBlob": "d14a9ee2ae4f473ece7130d195e4c0cba2c2286a",
+    "cmakeSource": "CMakeLists.txt",
+    "cmakeBlob": "76db360ba69cc885b003ad91ce19613e183f0a7d",
     "ctestName": "libdxfrw_ac1024_table_content_spec_vectors",
     "ctestNameAdded": false
   },
