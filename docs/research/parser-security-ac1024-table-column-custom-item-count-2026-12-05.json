@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw-parser-security-ac1024-table-column-custom-item-count-v1",
+  "slice": "SEC.4.ac1024-table-column-custom-item-count-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "78f2ed90cf87c6c23140c616b476c0ff08eac67a",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010 / AutoCAD 2010",
+    "object": "TABLE entity, inline AcDbTableContent",
+    "field": "Number of custom data items in column collection, BL group code 90",
+    "implementationLimit": 100000,
+    "formatMaximumSpecifiedByOda": null,
+    "operation": "DRW_Table::parseDwg -> parseTableContent column custom data"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "section": "20.4.97 TABLECONTENT; 20.4.100 Custom data collection",
+    "page": 241,
+    "fieldDefinition": "The TABLECONTENT column includes a custom-data collection; §20.4.100 defines BL group 90 as the number of custom data items, followed by repeated custom-data items.",
+    "limitQualification": "ODA specifies the count field and repeated-item layout; 100000 is the local kMaxTableItems resource limit, not a DWG format maximum."
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "parserBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "parserMember": "parseTableContent column loop readTableBodyCount guard before skipTableCustomData traversal",
+    "guardLinesAtBaseline": "5480-5484",
+    "limitDefinitionLinesAtBaseline": "667",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_object_vectors_tests.cpp",
+    "testBlobBeforeSlice": "9b0dc05e4d37b814ce4e39f3de8234c9e2a836b2",
+    "testBlobAfterSlice": "fd3eb9b1754377c97f44831c7bd5716aa991d89f",
+    "testControlLines": "19866-20665",
+    "exactMutationLines": "20079-20085",
+    "testInvocationLines": "34977,35377",
+    "cmakeSource": "CMakeLists.txt",
+    "cmakeBlob": "76db360ba69cc885b003ad91ce19613e183f0a7d",
+    "ctestName": "libdxfrw_ac1024_table_content_spec_vectors",
+    "ctestNameAdded": false
+  },
+  "control": {
+    "generator": "The test-local makeR2010EmbeddedTableFrame emits an AC1024 TABLE with one inline column, one row and one cell; the column custom-item count is zero in the positive control.",
+    "positive": "The zero-item control parses with semantically complete inline TABLECONTENT and retains its column, row, cell and content.",
+    "mutation": "A paired generated frame declares 100001 column custom items. Bit-range comparison proves the suffix after the count, detached string stream and handle stream are identical.",
+    "refusal": "The over-cap BL is rejected by the local column custom-item-count guard before calling skipTableCustomData. The parser preserves the validated TABLE entity prefix, leaves the cursor at tableContentStartBit and marks semantic content incomplete.",
+    "retry": "The same TableDwgCodecProbe instance then accepts the original zero-item frame with complete semantic content.",
+    "provenance": "Runtime-generated test frame; no external DWG input is used."
+  },
+  "checks": {
+    "compiler": "AppleClang 21.0.0.21000334, arm64-apple-darwin27.2.0",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "sanitizer": "none",
+    "configureCommand": "cmake -S <clean-snapshot> -B <clean-snapshot>/build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug -DLIBDXFRW_BUILD_TESTS=ON",
+    "buildCommand": "cmake --build <clean-snapshot>/build --target libdxfrw_dwg_object_vectors_tests -j2",
+    "ctestCommand": "ctest --test-dir <clean-snapshot>/build -R '^libdxfrw_ac1024_table_content_spec_vectors$' --output-on-failure",
+    "ctestResult": "passed 1/1 in 0.39 seconds",
+    "cleanSnapshot": "/private/tmp/libdxfrw-security-rowrange.gTXQJa",
+    "cleanSnapshotSourceBaseline": "cd1afb6b04fa1b935dcc05182b8ae2c54b1e0bda",
+    "baselineDifference": "The current test source was overlaid into the clean snapshot. Commits between the snapshot baseline and slice parent changed test and documentation files only; production source and root CTest registration are identical."
+  },
+  "limitations": [
+    "The generated TABLE frame is built by the local test helper and is not an independent CAD producer witness.",
+    "The test calls the TABLE parser directly; it does not qualify whole-file import, object dispatch or output.",
+    "100000 is a local resource cap, not an ODA format maximum.",
+    "Only the AC1024 inline TABLECONTENT column custom-item count is covered; cell/row custom-item counts, cell attributes and other DWG count/length owners remain open.",
+    "No production parser source changed and this focused run did not use a sanitizer."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

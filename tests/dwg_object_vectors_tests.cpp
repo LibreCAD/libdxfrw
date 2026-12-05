@@ -17566,6 +17566,7 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t rowCellCountStartBit {0};
     std::uint64_t rowCellCountEndBit {0};
     std::uint64_t columnCustomItemCountStartBit {0};
+    std::uint64_t columnCustomItemCountEndBit {0};
     std::uint64_t cellCustomItemCountStartBit {0};
     std::uint64_t cellContentCountStartBit {0};
     std::uint64_t cellContentCountEndBit {0};
@@ -17780,6 +17781,8 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
             frame.columnCustomItemCountStartBit = body.bitCount();
         body.putBitLong(static_cast<std::int32_t>(
             rectangularGrid ? 0u : columnCustomItemCount));
+        if (column == 0u)
+            frame.columnCustomItemCountEndBit = body.bitCount();
         // column custom-data items
         body.putBitLong(3); // Column override kind; no data follows
         body.putBitShort(0);
@@ -20064,6 +20067,52 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                      && retried.m_content.m_rows[0].m_cells[0]
                             .m_contents.size() == 1u,
                  "AC1024 inline TABLE same-instance retry accepts corrected cell-content count");
+    }
+
+    R2010EmbeddedTableFrame overLimitColumnCustomItemFrame;
+    const bool overLimitColumnCustomItemBuilt =
+        makeR2010EmbeddedTableFrame(
+            overLimitColumnCustomItemFrame, 1u, 1u, 1u, 100001u);
+    t.expect(overLimitColumnCustomItemBuilt,
+             "AC1024 inline TABLE over-limit column custom-item-count control builds");
+    if (overLimitColumnCustomItemBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.columnCustomItemCountStartBit,
+                     frame.columnCustomItemCountEndBit,
+                     overLimitColumnCustomItemFrame,
+                     overLimitColumnCustomItemFrame.columnCustomItemCountStartBit,
+                     overLimitColumnCustomItemFrame.columnCustomItemCountEndBit),
+                 "AC1024 inline TABLE over-limit column custom-item count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitColumnCustomItemFrame.bytes.data(),
+                                 overLimitColumnCustomItemFrame.bytes.size(),
+                                 &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput,
+            overLimitColumnCustomItemFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitColumnCustomItemFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit column custom-item count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells[0]
+                            .m_contents.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected column custom-item count");
     }
 
     const auto buildReferenceContentFrame = [](
