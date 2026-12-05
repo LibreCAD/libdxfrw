@@ -8308,11 +8308,14 @@
         "dependsOn": "For this exact outcome: Verify old/new adapter callbacks, defaults, opt-in behavior and ownership. Use the pinned source, owner and controls in parentScopes[R5.3]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Verify old/new adapter callbacks, defaults, opt-in behavior and ownership. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/r5-dwg-common-appdata-guard-refactor-2026-11-30.json — prior helper-symbol and byte-identity evidence; no consumer callback-order claim",
+          "docs/research/r5-dwg-common-appdata-current-build-2026-12-05.json — exact-source tests-off build and explicit historical hash boundary"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "R5.3.s01 is complete for the private AppData guard, and its receipts cover helper-symbol compatibility and byte identity. They do not establish old/new actual consumer-adapter builds or compare callback order, defaults, opt-in behavior and ownership. The current exact-source receipt covers only a tests-off dwg2dxf build; it documents caller-hash drift and does not claim an exact-source test rerun. Pin the old/new consumer pair and retain focused callback/lifetime/ownership controls before marking this gate ready or complete."
       },
       {
         "id": "R5.4.s01",
