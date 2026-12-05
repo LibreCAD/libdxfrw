@@ -13614,19 +13614,61 @@
         "readinessReason": "The exact 1070/1071 integer family was bound to the Binary DXF fixed-width reader and typed XDATA entity/writer paths. Regular and ASan/UBSan tests pass for all six malformed inputs, same-reader corrected retries and CLI destination preservation; clean hosted inventory adds exactly one test."
       },
       {
+        "id": "SEC.4.binary-dxf-xdata-unknown-type-group1006-1009-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify Binary DXF XDATA unknown group types 1006\u20131009 through file-backed refusal and CLI destination preservation.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies groups 1006\u20131009 as DxfValueKind::Unknown, and dxfReaderBinary::read fails closed before interpreting a value. A generated AC1027 Binary DXF with registered SECURITY_APP, layer 0, POINT and LINE provides a whole-file callback/output route.",
+        "acceptance": "For each group code 1006, 1007, 1008 and 1009, insert the unknown code before ENTITIES ENDSEC with no value payload. Require file-backed refusal after the prior POINT callback, no malformed LINE callback, unchanged CLI destination, and successful corrected same-reader/CLI control. State that no value encoding or external producer semantics are qualified.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_unknown_type_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Qualify only the current standalone-safe unknown-type fail-closed path; keep possible value semantics and other code families separate.",
+        "supersededBy": [],
+        "readinessReason": "The selected classifier and reader behavior were bound to four generated AC1027 file-backed controls. Regular and ASan/UBSan focused tests pass; all four malformed files preserve the destination and corrected input succeeds. This does not establish producer behavior or an encoding for unknown codes."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-1006-1009-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after Binary DXF unknown types 1006\u20131009.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF XDATA groups 1000/1003/1005 string terminators, 1001 terminator, 1002 output structure, 1004 binary values/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, and unknown types 1006\u20131009 have selected controls. Other XDATA values and remaining DXF/DWG input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The unknown-type refusal path for 1006\u20131009 is now covered. Other XDATA value families, remaining DXF/DWG owners, and external producer semantics for unknown codes have not been screened."
+      },
+      {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining",
         "parent": "SEC.untrusted-input-resilience",
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-unknown-type-group1006-1009-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-1006-1009-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified XDATA unknown/reserved code or value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after groups 1070/1071.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, group 1002 structure output preflight, vector groups 1010-1013, scalar doubles 1040-1042, and integer groups 1070/1071 truncation profiles are complete. Other XDATA codes and remaining DXF/DWG input/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
-        "status": "open",
-        "evidence": [],
-        "readinessReason": "The implemented XDATA string, vector, scalar-double and integer families have targeted controls. Unknown/reserved XDATA codes and remaining DXF/DWG owners remain unscreened."
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.json"
+        ],
+        "readinessReason": "Retired after closing the selected Binary DXF XDATA unknown-type gate for groups 1006\u20131009; other XDATA value families and DXF/DWG input/output owners remain conditional."
       }
     ]
   },
@@ -17678,6 +17720,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Binary DXF groups 1006\u20131009 are explicitly classified as unknown and the current Binary DXF reader fails closed before value interpretation. Four generated AC1027 files reach that path; file-backed reading withholds the malformed LINE callback, CLI output preserves each destination, and corrected same-reader/CLI controls pass. Retire the broad residual into this completed selected classifier profile and a conditional residual for other XDATA and DXF/DWG owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-unknown-type-group1006-1009-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-1006-1009-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 106,
+      "newActiveTotal": 107,
+      "oldCompletedTotal": 101,
+      "newCompletedTotal": 102,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
