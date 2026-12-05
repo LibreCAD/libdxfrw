@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-doubles-140-149-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-double-groups140-149-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD application-data group codes 140\u2013149 through the generic DxfValueKind::Dbl classifier and DRW_XRecord typed value path",
+    "owner": "dxfReaderBinary::readDouble, DRW_XRecord::parseCode, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies groups 140\u2013149 as Dbl; dxfReaderBinary::readDouble reads exactly eight bytes before record dispatch and rejects non-finite values.",
+    "model": "DRW_XRecord::parseCode includes groups 140\u2013149 in its typed DOUBLE path. Generated quarter-valued inputs verify the typed values.",
+    "external": "Autodesk documents groups 140\u2013149 as real values in the XRECORD group-code table. This generated case does not establish independent producer interoperability or DWG behavior. https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordDoubles140To149CliCorpus",
+    "generatorLines": "1825-1857",
+    "fileReaderMember": "binaryDxfXrecordDoubles140To149FileCallbackBoundary",
+    "fileReaderLines": "1875-1903",
+    "testSourceSha256": "1a2cdc1610321f49243e058500488916376b1962d823933de7f03bec9f4f37b9",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_doubles_140_149_cli_output",
+    "cmakeLines": "2541-2549",
+    "cmakeSourceSha256": "3f8f284ab0d3a09868cdde56c0a862aa1986fdba9199b50871f7a2194b800ac5",
+    "testHarness": "tests/run_binary_dxf_xrecord_doubles_140_149_cli_output_test.cmake",
+    "testHarnessSha256": "0b1ac4e66e69d39e499738876a707cbd92cd37f460e8c62ff78970dafde96f59",
+    "manifestSha256": "b0019aaf73f6f6023228d18e7e02907dc0591e480cd7003acf01a076ae9ad809",
+    "testedRevision": "9728c9e43422548f81e4e8647eb6c006858c0c18",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF contains one AcDbXrecord object with one DOUBLE value for each code 140\u2013149.",
+    "malformedInputs": "For each of ten codes, end the byte stream immediately after that group code and payload prefixes zero through seven. This produces 80 malformed files with no trailing bytes to satisfy an incomplete DOUBLE.",
+    "fileReader": "All 80 files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after each failure; the callback contains all ten expected DOUBLE values.",
+    "destination": "The CMake harness seeds a distinct output destination for every malformed input with sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All 80 truncated-DOUBLE files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete XRECORD control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies current generic 64-bit double framing and typed XRECORD values for generated AC1027 input. It does not establish independent producer interoperability, XRECORD output retention, or DWG encoding."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_doubles_140_149_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_doubles_140_149_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1534,
+      "candidateCount": 1535,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_doubles_140_149_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "0fe44f2c28d877d3761b35096515d11c8c5beabb0ce06267d07286bb76c6de18",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
