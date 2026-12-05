@@ -13058,14 +13058,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG failure owner per child; leave unrelated record, entity/object, framing and output-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ascii-dxf-group10-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record or DWG entity/object/file-frame failure owner after the Binary DXF group 90 CLI gate.",
         "readiness": "conditional",
         "dependsOn": "The Binary DXF group 90 destination-preservation gate is complete. The supported prefix callback behavior is documented: prior POINT callbacks can remain visible while the malformed LWPOLYLINE callback is withheld.",
         "acceptance": "Select one remaining exact reader or output owner; create a valid and malformed control, prove the intended refusal and state/output behavior, and demonstrate corrected retry where supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the ASCII DXF group 10 whole-file and dwg2dxf destination boundary was qualified; other DXF and DWG truncation owners remain active."
+      },
+      {
+        "id": "SEC.4.ascii-dxf-group10-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the ASCII DXF group 10 whole-file/CLI value-truncation boundary; keep other DXF and DWG records and output failures separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify file-backed ASCII DXF group 10 truncation, same-reader retry and dwg2dxf destination preservation.",
+        "readiness": "ready",
+        "dependsOn": "The ASCII group 10 numeric-token layout, direct record truncation guard, dxfRW file reader and dwg2dxf import-before-export branch are identified.",
+        "acceptance": "Reject an incomplete exponent and EOF during the group 10 value without publishing the malformed LINE callback; preserve an existing CLI destination for both. The same dxfRW reader must accept the complete corrected file, with the preceding POINT callback visible.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ascii-dxf-group10-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-ascii-dxf-group10-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_ascii_dxf_group10_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The group 10 direct-record layout and conversion path are known. Regular and ASan/UBSan focused tests pass for both malformed files, destination preservation, prefix callback behavior and same-reader corrected retry."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, DWG entity/object/frame, or conversion-output failure owner.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90 and ASCII DXF group 10 CLI destination gates are complete. Their prefix behavior is known: earlier POINT callbacks may remain visible while malformed entities are withheld.",
+        "acceptance": "Select one exact remaining reader or output owner; provide a valid and malformed control, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The CLI import-failure destination boundary is qualified. Remaining DXF record, DWG entity/object/frame, and export-write profiles have not yet been selected."
+        "readinessReason": "The selected group 10 consumer route is qualified. Other DXF record, DWG entity/object/file-frame, and export-write failure owners remain unscreened."
       }
     ]
   },

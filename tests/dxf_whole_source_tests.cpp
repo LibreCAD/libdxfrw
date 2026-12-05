@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <chrono>
 #include <filesystem>
+#include <iterator>
 #include <sstream>
 #include <type_traits>
 using namespace WholeSourceV2;
@@ -87,7 +88,7 @@ class Bare:public DRW_Interface,public Handler {
     const void* active=nullptr;std::shared_ptr<const Source> pending,finished;bool invalid=false;unsigned calls=0;
 public:
     bool enabled=true;
-    unsigned pointCallbacks=0u,polylineCallbacks=0u;
+    unsigned pointCallbacks=0u,lineCallbacks=0u,polylineCallbacks=0u;
     bool wantsWholeSource()const noexcept override{return enabled;}
     void wholeSourceBegin(const void* id)noexcept override {active=id;pending.reset();finished.reset();invalid=false;calls=0;}
     bool wholeSourceSelected(const void* id)const noexcept override{return active==id&&id;}
@@ -111,7 +112,7 @@ public:
     void setBlock(int) override {}
     void endBlock() override {}
     void addPoint(const DRW_Point &) override {++pointCallbacks;}
-    void addLine(const DRW_Line &) override {}
+    void addLine(const DRW_Line &) override {++lineCallbacks;}
     void addRay(const DRW_Ray &) override {}
     void addXline(const DRW_Xline &) override {}
     void addArc(const DRW_Arc &) override {}
@@ -360,6 +361,50 @@ static bool writeBinaryGroup90CliCorpus(
     }
     return true;
 }
+static bool writeAsciiGroup10CliCorpus(
+    const std::filesystem::path& directory){
+    const std::string complete=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n0\nENDSEC\n0\nEOF\n";
+    const std::string marker="10\n4e+2\n20\n";
+    const auto at=complete.find(marker);
+    if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos
+        ||!writeFile(directory/"group10-complete.dxf",complete))return false;
+
+    std::string truncatedValue=complete;
+    truncatedValue.replace(at,marker.size(),"10\n4e+\n20\n");
+    const std::string truncatedEof=complete.substr(0u,at)+"10\n4e+";
+    return writeFile(directory/"group10-truncated-value.dxf",truncatedValue)
+        &&writeFile(directory/"group10-truncated-eof.dxf",truncatedEof);
+}
+static bool asciiGroup10FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeAsciiGroup10CliCorpus(directory))return false;
+    const auto path=directory/"group10-file-callback-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    for(const char* name:{"group10-truncated-value.dxf",
+                          "group10-truncated-eof.dxf"}){
+        const auto input=directory/name;
+        std::ifstream stream(input,std::ios::binary);
+        if(!stream)return false;
+        const std::string bytes((std::istreambuf_iterator<char>(stream)),{});
+        const unsigned previousPoints=sink.pointCallbacks;
+        if(!writeFile(path,bytes)||reader.read(&sink,false)
+            ||sink.pointCallbacks!=previousPoints+1u
+            ||sink.lineCallbacks!=0u)return false;
+    }
+    std::ifstream completeInput(directory/"group10-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    const unsigned previousPoints=sink.pointCallbacks;
+    return writeFile(path,complete)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==previousPoints+1u
+        &&sink.lineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -382,12 +427,16 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-group90-cli-corpus"){
         return writeBinaryGroup90CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-ascii-group10-cli-corpus"){
+        return writeAsciiGroup10CliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
     const std::string root=directory.string()+"/";
     if(!generateInputs(directory))return 27;
     if(!binaryGroup90FileCallbackBoundary(directory))return 54;
+    if(!asciiGroup10FileCallbackBoundary(directory))return 55;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

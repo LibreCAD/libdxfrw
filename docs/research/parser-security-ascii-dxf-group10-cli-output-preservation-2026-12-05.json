@@ -1,0 +1,86 @@
+{
+  "schema": "libdxfrw-parser-security-ascii-dxf-group10-cli-output-preservation-v1",
+  "slice": "SEC.4.ascii-dxf-group10-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "ASCII DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group code 10 primary-point X numeric value",
+    "owner": "dxfReaderAscii record parse, dxfRW file reader and dwg2dxf::convertFile import/export boundary"
+  },
+  "authority": {
+    "document": "Autodesk DXF group-code references and existing source-bound receipt",
+    "priorReceipt": "docs/research/parser-security-ascii-dxf-group10-truncated-real-2026-12-04.json",
+    "layout": "Group code 10 is a DOUBLE point component. ASCII DXF stores the group code and its value on separate lines.",
+    "qualification": "This slice qualifies one whole-file truncated numeric value and conversion boundary; it does not add a format-size limit."
+  },
+  "owner": {
+    "consumerSource": "dwg2dxf/main.cpp",
+    "consumerMember": "convertFile calls fileImport and returns on failure before fileExport",
+    "consumerLines": "396-400, 446",
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeAsciiGroup10CliCorpus",
+    "generatorLines": "364-382",
+    "fileReaderMember": "asciiGroup10FileCallbackBoundary",
+    "fileReaderLines": "383-405",
+    "testSourceSha256": "9970990c9941093d0094de926453c8eb93110666ab38b926b1b963ea8175d1d1",
+    "testBlobAtTestedRevision": "14c1629b05942d36fe1f2c2604d8133db873a835",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_ascii_dxf_group10_cli_destination",
+    "cmakeLines": "2352-2360",
+    "cmakeSourceSha256": "8e9e986b228ca2b6d84b57fd76158a5d6cd75d49ab35c71be75bcffa6563fc6c",
+    "testHarness": "tests/run_ascii_dxf_group10_cli_output_test.cmake",
+    "testHarnessSha256": "252c2e1881a945ac873621aa3e6e161348ab9e6586f2e117457920f965659e12",
+    "testedRevision": "bddc22811214fe002d1fdcc4859b6f8655205407"
+  },
+  "control": {
+    "generator": "tests/dxf_whole_source_tests.cpp emits a locally generated ASCII DXF AC1027 document with a valid POINT followed by a LINE whose group 10 value is 4e+2.",
+    "malformedInputs": [
+      "Replace the group 10 value with the incomplete exponent 4e+ while retaining its line separator and following file content.",
+      "End the file during the same group 10 value, after 4e+ and before the line separator or the rest of the document."
+    ],
+    "fileReader": "The same dxfRW reader rejects both malformed files after publishing the earlier POINT callback and without publishing the malformed LINE callback. It accepts the corrected complete file on that reader; the next POINT and LINE callbacks arrive.",
+    "destination": "The CMake harness seeds the output with 'prior output sentinel\\n' and runs the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "Both malformed files fail with 'Error reading file' and leave the existing destination byte-for-byte equal to its sentinel.",
+    "correctedInput": "The complete ASCII DXF converts successfully over that same destination and the output contains EOF.",
+    "callbackContract": "Earlier POINT callbacks remain visible after later parse failure; the malformed LINE callback is withheld. No prefix-callback rollback is claimed.",
+    "ctestLabels": [
+      "security",
+      "dxf",
+      "ascii",
+      "cli",
+      "destination",
+      "truncation",
+      "generated",
+      "retry",
+      "transaction"
+    ],
+    "directOutput": "PASS"
+  },
+  "checks": {
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "regularBuild": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "regularCTest": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_ascii_dxf_group10_cli_destination$' --output-on-failure; passed 2/2",
+    "asanBuild": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "asanCTest": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_ascii_dxf_group10_cli_destination$' --output-on-failure; passed 2/2",
+    "inventoryBaseline": 1511,
+    "inventoryCandidate": 1512,
+    "inventoryDelta": {
+      "added": [
+        "libdxfrw_security_ascii_dxf_group10_cli_destination"
+      ],
+      "removed": []
+    },
+    "inventoryChecks": "freeze-inventory, check-inventory, check-manifest and check_qualification_workflow passed on a clean clone of the tested revision with only the intended CMake and test overlay."
+  },
+  "limitations": [
+    "The ASCII DXF source is generated locally and is not an independent CAD-producer witness.",
+    "The test qualifies destination preservation when import fails before export starts. It does not cover atomic replacement or preservation if output writing fails after export begins.",
+    "Prior POINT callbacks remain visible by design; consumer callbacks are not rolled back. Only the malformed LINE callback is withheld.",
+    "This does not close other DXF record, DWG entity/object, file-frame, conversion-write or platform profiles.",
+    "No production source behavior changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}
