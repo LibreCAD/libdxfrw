@@ -11287,12 +11287,48 @@
         "readiness": "conditional",
         "dependsOn": "The ASCII/Binary DXF group 10 numeric records, Binary DXF group 1 string terminator, 21-byte Binary DXF signature prefix and generated Binary DXF group 310 declared-payload truncation control are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner outside completed controls. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
+        "supersededBy": [
+          "SEC.4.binary-dxf-group310-length-byte-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte"
+        ],
+        "readinessReason": "The generated direct-reader control qualifies one Binary DXF group 310 payload boundary only. Other binary chunk groups, whole-source framing and DWG truncation owners remain unqualified; select another exact owner with its caller/output contract."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group310-length-byte-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncation before the Binary DXF group 310 one-byte payload length.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The Binary DXF record reader, group 310 code framing and generated same-reader retry harness are available locally.",
+        "acceptance": "Generate a complete Binary DXF group 310 record with a bounded payload; truncate at the boundary immediately before its one-byte length field; prove record refusal, invalidated state and no malformed observer publication; then prove corrected same-reader retry. Keep producer and whole-file qualification claims out of scope.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One exact source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
+        "supersededBy": [],
+        "readinessReason": "The direct Binary DXF group 310 positive, truncation immediately before the length byte, invalidation/no-publication and corrected same-reader retry control passed under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries after the Binary DXF group 310 length-byte boundary.",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The ASCII/Binary DXF group 10 numeric records, Binary DXF group 1 string terminator, 21-byte Binary DXF signature prefix, and generated Binary DXF group 310 missing-length-byte and declared-payload truncation controls are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner outside completed controls. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
         "supersededBy": [],
-        "readinessReason": "The generated direct-reader control qualifies one Binary DXF group 310 payload boundary only. Other binary chunk groups, whole-source framing and DWG truncation owners remain unqualified; select another exact owner with its caller/output contract."
+        "readinessReason": "The generated direct-reader controls qualify two distinct Binary DXF group 310 boundaries only. Other binary chunk groups, whole-source framing and DWG truncation owners remain unqualified; select another exact owner with its caller/output contract."
       }
     ]
   },
@@ -14898,6 +14934,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The next generated Binary DXF group 310 truncation boundary is the one-byte length field, distinct from the already qualified payload short-read. Retire the post-payload truncation residual into this exact child and a conditional residual for other DXF record and DWG entity/object/file-frame owners. The valid group 310 record, truncation at the start of its length byte, invalidation/no-publication and corrected same-reader retry pass under ASan; no producer or whole-file interoperability claim is made.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group310-length-byte-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310"
+      ],
+      "oldActiveTotal": 91,
+      "newActiveTotal": 92,
+      "oldCompletedTotal": 87,
+      "newCompletedTotal": 88,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json"
       ]
     }
   ],
