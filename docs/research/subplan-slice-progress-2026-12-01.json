@@ -13268,14 +13268,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group311-318-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group311-318-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, other Binary DXF chunk, or conversion-output failure owner after the group 319 CLI gate.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF group 90, group 10, group 310 truncation/size-limit, and group 319 truncation CLI boundaries are complete. Other record and output failure owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the shared Binary DXF group 311\u2013318 classifier/reader path was qualified for every code through file-backed parsing and CLI output; group 1004 and other input/output owners remain active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group311-318-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the shared Binary DXF group 311\u2013318 classification/readBinary path through file-backed parsing and dwg2dxf; keep group 310/319 and group 1004 profiles distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify missing-length and truncated-payload refusal, callback behavior, destination preservation and corrected retry for each Binary DXF group code 311 through 318.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h maps 310\u2013319 to DxfValueKind::Bin and dxfReaderBinary::readBinary provides the shared length and payload reader. No whole-file group 311\u2013318 controls were registered.",
+        "acceptance": "For every code 311 through 318, reject a missing length byte and payload prefixes of zero through two bytes; preserve a prior POINT callback, withhold the malformed LINE callback, preserve each CLI destination, and accept the corresponding complete file on the same reader and CLI.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group311_318_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The eight codes share one source-classified binary reader path, and generated complete/truncated files exercise every member. Regular and ASan/UBSan focused tests pass for all 32 malformed files, same-reader corrected retries and CLI destination preservation."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group311-318-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, group 1004 binary chunk, or conversion-output failure owner after the shared group 311\u2013318 reader-family profile.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90, group 10, group 310, group 319 and shared group 311\u2013318 truncation CLI boundaries are complete. Group 1004 and other record/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected group 319 file-backed length/payload route is qualified. Other DXF records, DWG entity/object/file-frame profiles, additional binary chunk codes and export-write failures remain unscreened."
+        "readinessReason": "The shared 311\u2013318 binary field family is qualified through file-backed import and CLI. Group 1004, other DXF records, DWG entity/object/file-frame profiles and export-write failures remain unscreened."
       }
     ]
   },
@@ -17147,6 +17186,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group319-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Groups 311 through 318 share the source-classified Binary DXF DxfValueKind::Bin route and readBinary implementation. Generated AC1027 full files cover every code, its missing length byte and all three incomplete payload sizes. Each malformed file preserves the valid POINT prefix but withholds the LINE callback, fails without destination replacement in dwg2dxf, and is followed by a successful same-reader/CLI corrected file. Retire the broad residual into this complete shared-family slice and a conditional residual for group 1004 and other input/output owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group311-318-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group311-318-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group319-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 97,
+      "newActiveTotal": 98,
+      "oldCompletedTotal": 92,
+      "newCompletedTotal": 93,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group311-318-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
