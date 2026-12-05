@@ -18,10 +18,10 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 |---|---:|---:|---:|
 | Codec | 95/287 (33.1%) | 192 | 0 / 190 / 2 |
 | Consumer / 3D / qualification | 14/101 (13.9%) | 87 | 0 / 87 / 0 |
-| Refactoring / API | 9/38 (23.7%) | 29 | 0 / 29 / 0 |
+| Refactoring / API | 10/38 (26.3%) | 28 | 0 / 28 / 0 |
 | Cybersecurity / parser resilience | 129/134 (96.3%) | 5 | 0 / 5 / 0 |
 
-The latest slice update records verification of the two shared Template reader declarations and their source owners. The slice ledger moves from 94/287 to 95/287 for this workstream. Earned progress is +0.348432 pp and the denominator effect is +0.000000 pp, for a net +0.348432 pp.
+The latest slice update records the verified LibreCAD planar predicate extraction from the local integration branch. The slice ledger moves from 9/38 to 10/38 for this workstream. Earned progress is +2.631579 pp and the denominator effect is +0.000000 pp, for a net +2.631579 pp.
 
 The codec queue includes five ISO reader candidate outcomes. The first frame child has a clean compile, with physical cap witnesses and source-matched behavior controls pending. [Frame acceptance](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md#frames-work-stage) · [Build evidence](docs/research/p0-c3-iso-reader-candidate-current-commit-build-2026-12-05.json)
 
@@ -88,7 +88,7 @@ The ledger percentage estimates completed outcomes at the current scope. Slice s
 | Codec source inventory | Select the next shared source family from the locked comparison. | The 23 unreconciled sources still need scoped owner comparisons. |
 | AC1024 ISO LINE/EED reader | `.reader-candidate.frames` is conditional on a physical exact-owner over-cap frame, a source-bound aggregate over-cap set, and final exact-parent binding. | The 60-payload/164-owner and 65-profile scans found no cap witness; maximum measured aggregates were 8,189 and 8,142 bytes. Preserve same-read graph, staged BLOCKS and output eligibility gates. [Readiness recheck](docs/research/p0-c3-iso-reader-candidate-readiness-recheck-2026-12-04.md). |
 | Consumer qualification | No consumer slice is ready. Resume when the named producer/profile or C2/C3 prerequisite for a conditional slice is available. | `C4.1.s01` now inventories all 32 object-map handles for one locally generated source. Its block-header suffix and LTYPE conflict remain under `C4.1.s02`; C2/C3 source-to-staged graph closure, output readback and native operations remain separate gates. P7-H, P8-D3 and P8-D2 input inventories are also complete while their independent source/native results remain open. |
-| Refactoring and API | No ready R6/R5 slice. `R6.1.s02` is complete with the matched affected-target baseline and the two-predicate private boundary. | Next, complete the R6.2 extraction gates; keep R5 implementation conditional on a proven shipped ABI baseline. [R6.1 evidence](docs/research/r61-filter-build-impact-2026-12-04.md). |
+| Refactoring and API | Rebind the committed planar extraction to the successor LibreCAD/codec pair. | R6.2.s01 is closed. Check callback lifetime and ordering, complete linkage and provider runtime under R6.2.s02. [Extraction integration](docs/research/r62-planar-source-downstream-integration-2026-12-03.md) |
 | Parser security | Select the next source and profile or collect hosted release evidence. | Five conditional outcomes with individual prerequisites in the [parser resilience queue](CYBERSECURITY_IMPLEMENTATION_PLAN.md#remaining-execution-queue). |
 
 Two codec inventories are blocked. The sweep slice `P4-C.1.s01` needs an identified AC1027 producer and the native default/nondefault source and paired output. The HEADER slice `P6-E.1.s01` needs version-specific primary producer authority or a source-distinct independent discriminator with the required native state. The existing partial receipts identify the missing inputs. [Sweep owner inventory](docs/research/p4-c-ac1027-sweep-owner-inventory-2026-12-03.md) · [HEADER discriminator inventory](docs/research/p6-e1-header-suffix-discriminator-availability-2026-12-03.json)

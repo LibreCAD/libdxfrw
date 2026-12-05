@@ -8446,15 +8446,19 @@
         "parent": "R6.2",
         "deliverable": "Extract one unchanged private adapter responsibility into all applicable build manifests",
         "stage": "implementation",
-        "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Extract one unchanged private adapter responsibility into all applicable build manifests. Use the pinned source, owner and controls in parentScopes[R6.2]; record a specific missing input or witness as a blocker.",
+        "readiness": "ready",
+        "dependsOn": "Land the selected extraction in the pinned LibreCAD candidate with both CMake provider paths and the bundled qmake manifest, then verify the focused controls.",
         "acceptance": "Required outcome: Extract one unchanged private adapter responsibility into all applicable build manifests. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/librecad-r62-planar-source-integration.bundle",
+          "docs/research/r62-planar-source-downstream-integration-2026-12-03.json",
+          "docs/research/r62-planar-source-downstream-integration-2026-12-03.md"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "LibreCAD a01f6762 lands the two unchanged metadata predicates. The bundle, exact CMake objects for both providers, qmake object and focused runtime checks are recorded."
       },
       {
         "id": "R6.2.s02",
@@ -8462,14 +8466,16 @@
         "deliverable": "Build both providers and verify callback lifetime, ordering and focused regressions",
         "stage": "implementation",
         "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Build both providers and verify callback lifetime, ordering and focused regressions. Use the pinned source, owner and controls in parentScopes[R6.2]; record a specific missing input or witness as a blocker.",
+        "dependsOn": "Use the committed LibreCAD extraction and a matching bundled and installed provider pair.",
         "acceptance": "Required outcome: Build both providers and verify callback lifetime, ordering and focused regressions. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/r62-planar-source-downstream-integration-2026-12-03.md"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Select the successor consumer and codec builds for callback ordering and lifetimes and complete application linkage. The extraction receipt covers the private move and focused relinks."
       },
       {
         "id": "R6.3.s01",
