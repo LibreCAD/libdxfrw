@@ -281,7 +281,6 @@ Historical and selected evidence:
 | `P5-F.3.s01` | Test precedence combinations and wrong-layer rollback retry | test | open | conditional | P5-F.2 selected implementation and the specific control or independent/native witness named by this slice. |
 | `P5-F.3.s02` | Independently inspect output values | test | open | conditional | P5-F.2 selected implementation and the specific control or independent/native witness named by this slice. |
 | `P5-F.3.s03` | Verify native rendering for the selected profile | native | open | conditional | P5-F.2 selected implementation and the specific control or independent/native witness named by this slice. |
-| `P5-G.1.s01` | Inventory constraint and evaluator ownership | inventory | open | ready | Pinned candidate and the named P5-G source and code owners; no implementation gate is implied. |
 | `P5-G.1.s02` | Obtain a populated native before/after model | witness | open | conditional | P5-G.1 inventory plus the named source or producer witness; a missing witness blocks this leaf only. |
 | `P5-G.1.s03` | Bind selected physical dependency roles | source-evidence | open | conditional | P5-G.1 inventory plus the named source or producer witness; a missing witness blocks this leaf only. |
 | `P5-G.2.s01` | Decode verified bounded constraint fields | implementation | open | conditional | P5-G.1 source, field and ownership evidence for the same selected profile; retain unresolved raw/refusal behavior. |

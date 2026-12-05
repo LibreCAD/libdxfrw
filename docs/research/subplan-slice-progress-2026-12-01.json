@@ -3682,12 +3682,15 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-G source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory constraint and evaluator ownership. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5g-constraint-evaluator-owner-inventory-2026-12-02.json",
+          "tools/research/p5g_constraint_evaluator_owner_inventory.py"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "The current source owner map and existing profile boundaries are recorded. Constraint solving remains conditional on a native before/after model, independent evaluation, and source-bound graph/output gates."
       },
       {
         "id": "P5-G.1.s02",
