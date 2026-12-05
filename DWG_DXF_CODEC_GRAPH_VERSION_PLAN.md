@@ -915,3 +915,11 @@ First-parent window `88e655cf160d..dcb100c03d9a`: 1/10 commits (10.0%) touched `
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +3 net completed units in the window; closures in source-changing commits 0, other commits 3.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit implementation checkpoint — `faac1de4effe`
+
+Source commit `faac1de4effe9b3bbcf145a98e6883e6414f773f` (parent `fd7f3b6d268dd2f9a2a36b85c97ae128bb2fd396`) adds a bounded same-read snapshot beside the seven retained AC1024 source frames. The callback now carries a read-only projection of the selected LINE's typed EED and common links, the selected BLOCK_RECORD's ordered member handles and preview bytes, the ordered APPID_CONTROL/LAYER_CONTROL slots and roles, and typed provider identities with owner, source location, reactors, and extension-dictionary links. Frame-only observers remain compatible. Same-read evidence is explicitly incomplete unless all required captures and selected membership checks succeed.
+
+An isolated clean-first `dwg2dxf` build passed with `LIBDXFRW_BUILD_TESTS=OFF`; the exact source, cache, library, executable, and log hashes are in [the build receipt](docs/research/p0-c3-iso-reader-same-read-evidence-build-2026-12-05.json). No tests or probes were run, so this source commit earns no slice credit and `.membership-eed` remains open. Independent frame rewalks, wire-role/width/target checks, comparisons for the 117-member/2,088-byte fixture, and fault/mutation controls remain required.
+
+**Progress after this source commit:** codec **93/285 (32.6%)**, consumer/3D qualification **13/101 (12.9%)**, refactoring/API **8/38 (21.1%)**, and cybersecurity **78/83 (94.0%)**. Readiness is codec **0 ready / 190 conditional / 2 blocked**, consumer **0 / 88 / 0**, refactoring **0 / 30 / 0**, and cybersecurity **0 / 5 / 0**. The C3.1 reader-candidate group remains **0/5 complete**, with all five children conditional. The exact post-commit report is appended in `DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md`.
