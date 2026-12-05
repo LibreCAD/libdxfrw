@@ -920,6 +920,75 @@ static bool binaryDxfGroup1001TerminatorFileCallbackBoundary(
     return writeFile(path,complete)&&reader.read(&sink,false)
         &&sink.pointCallbacks==2u&&sink.lineCallbacks==1u;
 }
+static bool writeBinaryDxfXdataStringFamilyCliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n"
+        "0\nTABLE\n2\nAPPID\n5\n9\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nAPPID\n5\nA\n330\n9\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbRegAppTableRecord\n2\nSECURITY_APP\n70\n0\n0\nENDTAB\n"
+        "0\nTABLE\n2\nLAYER\n5\nB\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nLAYER\n5\nC\n330\nB\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbLayerTableRecord\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n"
+        "0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n1001\nSECURITY_APP\n"
+        "1000\nsecurity xdata text\n1003\n0\n1005\n1\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete)
+        ||!writeFile(directory/"xdata-string-family-complete.dxf",complete))
+        return false;
+
+    for(const auto& item:std::vector<std::pair<int,std::string>>{
+            {1000,"security xdata text"},{1003,"0"},{1005,"1"}}){
+        const unsigned char codeBytes[]{
+            static_cast<unsigned char>(item.first&0xff),
+            static_cast<unsigned char>((item.first>>8)&0xff)};
+        std::string marker(reinterpret_cast<const char*>(codeBytes),sizeof(codeBytes));
+        marker.append(item.second);
+        marker.push_back('\0');
+        const auto at=complete.find(marker);
+        if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos)
+            return false;
+        const std::size_t valueEnd=at+sizeof(codeBytes)+item.second.size();
+        if(!writeFile(directory/("group"+std::to_string(item.first)
+                +"-missing-terminator.dxf"),complete.substr(0u,valueEnd)))
+            return false;
+    }
+    return true;
+}
+static bool binaryDxfXdataStringFamilyFileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXdataStringFamilyCliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xdata-string-family-callback-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    for(int code:{1000,1003,1005}){
+        const auto malformedPath=directory/("group"+std::to_string(code)
+            +"-missing-terminator.dxf");
+        std::ifstream malformedInput(malformedPath,std::ios::binary);
+        if(!malformedInput)return false;
+        const std::string malformed((std::istreambuf_iterator<char>(malformedInput)),{});
+        const unsigned previousPoints=sink.pointCallbacks;
+        const unsigned previousLines=sink.lineCallbacks;
+        if(!writeFile(path,malformed)||reader.read(&sink,false)
+            ||sink.pointCallbacks!=previousPoints+1u
+            ||sink.lineCallbacks!=previousLines)return false;
+
+        std::ifstream completeInput(directory/"xdata-string-family-complete.dxf",
+            std::ios::binary);
+        if(!completeInput)return false;
+        const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+        if(!writeFile(path,complete)||!reader.read(&sink,false)
+            ||sink.pointCallbacks!=previousPoints+2u
+            ||sink.lineCallbacks!=previousLines+1u)return false;
+    }
+    return true;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -969,6 +1038,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-group1001-terminator-cli-corpus"){
         return writeBinaryDxfGroup1001TerminatorCliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-string-family-cli-corpus"){
+        return writeBinaryDxfXdataStringFamilyCliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -984,6 +1056,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfGroup1004FileCallbackBoundary(directory))return 61;
     if(!binaryDxfGroup1004LengthLimitBoundary(directory))return 62;
     if(!binaryDxfGroup1001TerminatorFileCallbackBoundary(directory))return 63;
+    if(!binaryDxfXdataStringFamilyFileCallbackBoundary(directory))return 64;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

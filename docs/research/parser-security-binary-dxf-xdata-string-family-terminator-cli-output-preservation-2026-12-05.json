@@ -1,0 +1,90 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xdata-string-family-terminator-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xdata-string-family-terminator-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group codes 1000, 1003 and 1005 XDATA NUL-terminated string values",
+    "owner": "dxfReaderBinary::readString, dxfRW file reader and dwg2dxf import/export boundary"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies 999\u20131003 and 1005 as DxfValueKind::Str; the selected XDATA group codes 1000, 1003 and 1005 route through dxfReaderBinary::readString.",
+    "readerLimit": "src/intern/dxfreader.cpp::dxfReaderBinary::readString requires the NUL-delimited token to complete before copying the raw value into the current record.",
+    "qualification": "This slice qualifies missing-NUL refusal for generated AC1027 Binary DXF XDATA string values at group codes 1000, 1003 and 1005 through file-backed import and CLI destination preservation. A complete file containing all three values succeeds. It does not claim independent producer interoperability or every binary string field."
+  },
+  "owner": {
+    "consumerSource": "dwg2dxf/main.cpp",
+    "consumerMember": "convertFile calls fileImport and returns on failure before fileExport",
+    "consumerLines": "396-400, 446",
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXdataStringFamilyCliCorpus",
+    "generatorLines": "923-963",
+    "fileReaderMember": "binaryDxfXdataStringFamilyFileCallbackBoundary",
+    "fileReaderLines": "964-991",
+    "testSourceSha256": "0ea1a9af5ddc30156d9cc308e14589c4d494403269a471702321f1db524d0118",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xdata_string_family_cli_destination",
+    "cmakeLines": "2433-2441",
+    "cmakeSourceSha256": "38ae234eecf308e5dc4c7ccd8bcd8dc8357cf06506bd9f0deaab0e58a16c5d1f",
+    "testHarness": "tests/run_binary_dxf_xdata_string_family_cli_output_test.cmake",
+    "testHarnessSha256": "24c0de3354eccdcb143262e4c6ef44607599689f481645edcba5cbd5ef0bea22",
+    "testedRevision": "a17808bb37823302d7c2f2d16f7300d344a1495b",
+    "testedWorkingTree": "The test source, CMake registration and harness at the tested parent revision are pinned by the SHA-256 digests above."
+  },
+  "control": {
+    "generator": "tests/dxf_whole_source_tests.cpp emits locally generated AC1027 Binary DXF with registered SECURITY_APP and layer 0 table entries, a valid POINT followed by a LINE, and XDATA values for groups 1000, 1003 and 1005.",
+    "malformedInputs": [
+      "For group 1000, truncate immediately after its ASCII payload bytes, omitting its NUL terminator.",
+      "For group 1003, truncate immediately after its layer-name bytes, omitting its NUL terminator.",
+      "For group 1005, truncate immediately after its handle bytes, omitting its NUL terminator."
+    ],
+    "fileReader": "The same dxfRW reader rejects each of the three unterminated XDATA values after the preceding POINT callback and withholds the LINE callback. After every refusal, the same reader accepts the complete corrected file containing all three values.",
+    "destination": "The CMake harness seeds each malformed destination and the complete control destination with prior output sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All three missing-terminator files fail with Error reading file and leave their destinations byte-for-byte equal to the sentinel.",
+    "correctedInput": "The complete XDATA string-family file converts successfully through dwg2dxf, replacing its sentinel with DXF output containing EOF.",
+    "callbackContract": "Earlier POINT callbacks remain visible after later parse failure; the malformed LINE callback is withheld. No prefix-callback rollback is claimed.",
+    "ctestLabels": [
+      "security",
+      "dxf",
+      "binary",
+      "cli",
+      "destination",
+      "truncation",
+      "generated",
+      "retry",
+      "transaction",
+      "xdata",
+      "string"
+    ],
+    "directOutput": "PASS"
+  },
+  "checks": {
+    "compiler": "AppleClang 21.0.0.21000334",
+    "regularBuild": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "regularCTest": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_string_family_cli_destination$' --output-on-failure; passed 2/2",
+    "asanBuild": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "asanCTest": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_string_family_cli_destination$' --output-on-failure; passed 2/2",
+    "inventoryBaseline": 1520,
+    "inventoryCandidate": 1521,
+    "inventoryDelta": {
+      "added": [
+        "libdxfrw_security_binary_dxf_xdata_string_family_cli_destination"
+      ],
+      "removed": []
+    },
+    "inventoryChecks": "On a clean clone of testedRevision with only the intended CMake, test source, harness and candidate manifest overlay: freeze-inventory produced 1,521 tests; check-inventory, check-manifest and check_qualification_workflow passed.",
+    "freezeCommand": "python3 -B tools/run_native_qualification.py freeze-inventory --root . --build-dir build --manifest metadata/qualification-required-tests-v1.json --output /private/tmp/qualification-required-tests-sec-xdata-strings.json"
+  },
+  "limitations": [
+    "The Binary DXF input is generated locally and is not an independent CAD-producer witness.",
+    "This slice qualifies XDATA group codes 1000, 1003 and 1005 with one value each. It does not qualify other binary string fields, other XDATA codes or independent producers.",
+    "Prior POINT callbacks remain visible by design; consumer callbacks are not rolled back. Only the malformed LINE callback is withheld.",
+    "Destination preservation covers import failure before export begins. It does not cover atomic replacement or failures during output writing.",
+    "Other DXF record, DWG entity/object, file-frame, conversion-write and platform profiles remain open.",
+    "No production parser behavior changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}
