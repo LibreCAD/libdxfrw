@@ -13580,14 +13580,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-integer-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified numeric/string XDATA value or size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after XDATA groups 1010-1042.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, group 1002 structure output preflight, vector groups 1010-1013, and scalar doubles 1040-1042 truncation profiles are complete. Other XDATA codes and remaining DXF/DWG input/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after all incomplete Binary DXF XDATA integer payloads for groups 1070 and 1071 passed file-reader, corrected-retry and CLI destination-preservation controls; unknown XDATA and other DXF/DWG owners remain active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xdata-integer-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify Binary DXF XDATA integer groups 1070 and 1071; keep unknown XDATA codes and unrelated DXF/DWG owners distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify incomplete fixed-width integer payload refusal for XDATA groups 1070 and 1071, callback behavior, destination preservation, and corrected retry.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies group 1070 as I16 and group 1071 as I32; dxfReaderBinary uses fixed-width integer readers, and DRW_Entity plus the XDATA writer have explicit typed cases. The registered-APPID/layer whole-file route is established; no integer truncation CLI controls were registered.",
+        "acceptance": "In an AC1027 Binary DXF with registered SECURITY_APP and layer 0, truncate group 1070 after zero or one payload bytes and group 1071 after zero through three bytes. Reject each file after the prior POINT callback, withhold the LINE callback, preserve the CLI destination, and accept the complete corrected file on the same dxfRW reader and CLI.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_integer_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The exact 1070/1071 integer family was bound to the Binary DXF fixed-width reader and typed XDATA entity/writer paths. Regular and ASan/UBSan tests pass for all six malformed inputs, same-reader corrected retries and CLI destination preservation; clean hosted inventory adds exactly one test."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified XDATA unknown/reserved code or value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after groups 1070/1071.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, group 1002 structure output preflight, vector groups 1010-1013, scalar doubles 1040-1042, and integer groups 1070/1071 truncation profiles are complete. Other XDATA codes and remaining DXF/DWG input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The XDATA 1010-1013 vector and 1040-1042 scalar-double families are now covered. Other numeric XDATA value/size boundaries, remaining DXF/DWG owners and export-write failures have not been selected or bound to exact controls."
+        "readinessReason": "The implemented XDATA string, vector, scalar-double and integer families have targeted controls. Unknown/reserved XDATA codes and remaining DXF/DWG owners remain unscreened."
       }
     ]
   },
@@ -17619,6 +17658,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-scalar-double-family-truncation-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-scalar-double-family-truncation-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Binary DXF XDATA group 1070 and 1071 have explicit fixed-width integer reader and writer cases. Generated AC1027 controls exercise all six incomplete payloads, refuse before LINE publication, preserve the CLI destination, and accept corrected same-reader/CLI input. Retire the broad residual into this completed integer family and a conditional residual for unknown XDATA and other input/output owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-integer-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-scalar-double-family-truncation-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 105,
+      "newActiveTotal": 106,
+      "oldCompletedTotal": 100,
+      "newCompletedTotal": 101,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-integer-truncation-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
