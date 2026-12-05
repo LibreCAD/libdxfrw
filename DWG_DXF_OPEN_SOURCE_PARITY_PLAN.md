@@ -14,18 +14,16 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 
 ## Current progress, readiness and speed
 
-The latest committed check is `970866e38f95` against `41ac4c25e71a`. The three existing plans are unchanged. The new cybersecurity workstream adds five outcomes and closes its source-inventory slice: **1/5 (20.0%)**, with **+1 unit / +20.000000 earned pp**. Its ratio was undefined at the prior 0/0 scope; the denominator grew by five. Full four-plan progress, readiness and cadence are recorded below.
+Committed progress after the FreeCAD consumer-boundary inventory is calculated from the current ledger. This closes one codec inventory slice. The FreeCAD result is a bounded indirect-converter disposition; it does not establish C++ API or ABI compatibility. Worktree-only ledger changes are excluded from these committed figures.
 
-| Workstream | Committed at `970866e38f95` | Current worktree ledger projection | Open in worktree | Ready / conditional / blocked |
-|---|---:|---:|---:|---:|
-| Codec | 87/281 (31.0%) | 93/285 (32.6%) | 192 | 1 / 189 / 2 |
-| Consumer / 3D / qualification | 8/101 (7.9%) | 8/101 (7.9%) | 93 | 5 / 88 / 0 |
-| Refactoring / API | 7/38 (18.4%) | 7/38 (18.4%) | 31 | 1 / 30 / 0 |
-| Cybersecurity / parser resilience | 1/5 (20.0%) | 2/5 (40.0%) | 3 | 0 / 3 / 0 |
+| Workstream | Completed / active | Open | Ready / conditional / blocked |
+|---|---:|---:|---:|
+| Codec | 88/281 (31.3%) | 193 | 8 / 185 / 0 |
+| Consumer / 3D / qualification | 13/101 (12.9%) | 88 | 0 / 88 / 0 |
+| Refactoring / API | 8/38 (21.1%) | 30 | 0 / 30 / 0 |
+| Cybersecurity / parser resilience | 114/119 (95.8%) | 5 | 0 / 5 / 0 |
 
-This plan edit earns **0 units / 0.0% / +0.0 pp**. The existing pending ledger changes would yield six codec closures and four added active slices if committed against this parent. At that denominator, the projection is **+2.105263 earned pp**, **−0.429544 denominator pp**, and **+1.675720 net pp** (**+1.7 pp displayed**). The local ISO reader-candidate group is **0/5**; its open frame slice has passed **6/7** focused work stages. The historical coarse baseline was codec **27/82 (32.9%)**, consumer **2/49 (4.1%)**, and refactoring **6/22 (27.3%)**.
-
-Earlier checkpoints and closed work are traceable through the ledger, its evidence receipts and Git. The isolated PR #106 candidate has its own per-commit history through `80bcb0ac8f3e` and still needs integration evidence at its final parent. [Slice ledger](docs/research/subplan-slice-progress-2026-12-01.json) · [Historical baseline](docs/research/subplan-progress-baseline-2026-12-01.json) · [Frame-capture work stages](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md#frames-work-stage) · [Isolated candidate checkpoints](docs/research/p0-c3-pr106-local-checkpoints-2026-12-03.md)
+This slice moves codec from **87/281 (30.960854%)** to **88/281 (31.316726%)**: **+1 completed slice, +0.355872 earned percentage points**, with no denominator change. Codec readiness changes from **9 to 8 ready**; 185 conditional slices remain. Consumer, refactoring and cybersecurity completion and readiness are unchanged. The eight remaining ready codec IDs are listed in the current slice ledger. The cybersecurity queue has no ready slices; its five conditional outcomes remain tracked separately. [Slice ledger](docs/research/subplan-slice-progress-2026-12-01.json) · [Historical baseline](docs/research/subplan-progress-baseline-2026-12-01.json)
 
 ## Coverage and correctness contract
 

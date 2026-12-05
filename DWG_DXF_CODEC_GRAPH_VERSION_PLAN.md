@@ -631,3 +631,9 @@ First-parent window `0fb26e1a0d2b..41ac4c25e71a`: 1/10 commits (10.0%) touched `
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Current committed checkpoint — FreeCAD converter boundary
+
+The pinned FreeCAD open route is an indirect CLI consumer: it invokes the selected `dwg2dxf` executable and reopens the resulting DXF in `Import.so`. The exact module and audited sources show no direct libdxfrw dependency. This closes only `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`; workflow qualification remains under P8-D5, and this slice earns no C++ API/ABI credit.
+
+Codec progress: **87/281 (30.960854%) → 88/281 (31.316726%)**, **+1 slice / +0.355872 earned pp**, denominator unchanged. Codec readiness: **9 → 8 ready**, 185 conditional, 0 blocked. Consumer remains **13/101 (12.871287%)** with 0 ready / 88 conditional; refactoring remains **8/38 (21.052632%)** with 0 / 30; cybersecurity remains **114/119 (95.798319%)** with 0 / 5.

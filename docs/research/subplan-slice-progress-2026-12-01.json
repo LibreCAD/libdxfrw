@@ -261,16 +261,18 @@
         "acceptance": "Record source commit and patch/tree hashes, importer target/runtime, converter executable hash/version and arguments, intermediate DXF handoff, and any direct libdxfrw headers/symbols if present. If the route invokes an external DWG converter and does not directly consume libdxfrw, document that as an explicit C0.2 scope disposition and identify the separate workflow gate that owns FreeCAD import behavior. Do not count an indirect converter workflow as C++ source or binary ABI compatibility evidence.",
         "evidence": [
           "docs/research/p8d5-freecad-importer-input-inventory-2026-12-01.json",
-          "docs/research/p8d5-freecad-architectural-line-nodiscard-rebind-2026-12-02.json"
+          "docs/research/p0-cxx14-freecad-direct-link-disposition-2026-12-02.json",
+          "tools/research/freecad_direct_link_disposition.py"
         ],
         "scopePolicy": "One pinned FreeCAD import route and converter artifact. Other import/export backends or FreeCAD revisions remain outside this child and must be named in the residual if they consume libdxfrw.",
-        "readinessReason": "The importer source and selected converter route have been inventoried locally; the bounded outcome is to establish the actual dependency boundary, including a documented no-direct-link disposition if applicable.",
+        "readinessReason": "The pinned importer, converter route, runtime module, dependency and symbol evidence establish the bounded direct-consumer disposition.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
-        "status": "open",
+        "status": "complete",
         "completionCommit": null,
-        "supersededBy": []
+        "supersededBy": [],
+        "result": "For the pinned single open workflow, FreeCAD invokes an external current-source dwg2dxf executable, reopens its DXF through FreeCAD Import, and has no direct libdxfrw dependency in the loaded Import module or audited source. This closes the bounded direct-consumer disposition only; FreeCAD workflow qualification remains under P8-D5."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.residual",
