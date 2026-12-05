@@ -17559,6 +17559,8 @@ struct R2010EmbeddedTableFrame {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0};
     std::uint64_t tableContentStartBit {0};
+    std::uint64_t columnCountStartBit {0};
+    std::uint64_t columnCountEndBit {0};
     std::uint64_t rowCountStartBit {0};
     std::uint64_t rowCellCountStartBit {0};
     std::uint64_t columnCustomItemCountStartBit {0};
@@ -17764,7 +17766,9 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
         putR2010TableText(strings, "Attribute2010");
 
     frame.tableContentStartBit = body.bitCount();
+    frame.columnCountStartBit = body.bitCount();
     body.putBitLong(static_cast<std::int32_t>(columnCount)); // columns
+    frame.columnCountEndBit = body.bitCount();
     const std::uint32_t encodedColumnRecords = rectangularGrid
         ? columnCount : 1u;
     for (std::uint32_t column = 0; column < encodedColumnRecords; ++column) {
@@ -19890,6 +19894,46 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                  && table.m_content.m_tableStyleHandle == 0xA700u
                  && cursorBit(input) == frame.tableDataEndBit,
              "AC1024 inline TABLECONTENT preserves style handle and stops at table tail boundary");
+
+    R2010EmbeddedTableFrame overLimitColumnFrame;
+    const bool overLimitColumnBuilt = makeR2010EmbeddedTableFrame(
+        overLimitColumnFrame, 1001u);
+    t.expect(overLimitColumnBuilt,
+             "AC1024 inline TABLE over-limit column-count control builds");
+    if (overLimitColumnBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.columnCountStartBit,
+                     frame.columnCountEndBit, overLimitColumnFrame,
+                     overLimitColumnFrame.columnCountStartBit,
+                     overLimitColumnFrame.columnCountEndBit),
+                 "AC1024 inline TABLE over-limit column count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitColumnFrame.bytes.data(),
+                                 overLimitColumnFrame.bytes.size(), &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput, overLimitColumnFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitColumnFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit column count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected column count");
+    }
 
     const auto buildReferenceContentFrame = [](
             R2010EmbeddedTableFrame& referenceFrame,
