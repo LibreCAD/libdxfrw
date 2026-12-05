@@ -49,7 +49,7 @@ This sub-plan covers CAD format fidelity for C0, C1, C3 and package gates P4–P
 
 **Per-commit checkpoint.** Follow the parent plan's required checkpoint fields for every codec commit and report the consumer and refactoring snapshots alongside codec, even when they do not move. For codec, distinguish whole-plan slice credit from any scoped `progressGroup` percentage (currently the ISO reader-candidate group); show the exact child IDs and do not grant partial parent credit. Mark a slice complete only when its selected version/producer profile, named implementation or evidence deliverable, focused acceptance, and durable evidence all pass. A denominator-only split changes scope, not completion. After each commit, run `python3 -B tools/research/report_subplan_progress.py --revision <commit> --markdown` against its exact SHA and append the copy-ready cross-plan report here and to the main plan before starting another slice; use `--json` when machine-readable calculations are needed. Show before/after completed and active counts, rounded percentages and six-decimal ratios; net unit delta; earned progress at exact and display precision; ratio-derived net pp and separately rounded display pp; denominator effect and delta; closed/reopened/retired-completed IDs; readiness counts and next-ready IDs; and any codec `progressGroup` movement. Add the same checkpoint to the PR #106 progress update when authorized. A plan, evidence or build-only commit reports **0 units / 0.0% new progress / +0.0 earned pp**, while its cumulative ratio remains visible.
 
-**Current committed completion, readiness and speed.** At 7d50d109aba8, codec is **90/281 (32.028470%)**; the LibreCAD_3 system-provider inventory closed one slice for **+0.355872 earned percentage points**. Codec readiness is **6 ready / 185 conditional / 0 blocked**. The next ready slices are the C3.1 ISO reader candidate, P4-B.1.s01, P4-C.1.s01, P5-F.1.s01, P5-G.1.s01, and P6-E.1.s01. Consumer/3D/qualification is **13/101 (12.871287%)**, 0 ready / 88 conditional / 0 blocked; refactoring/API is **8/38 (21.052632%)**, 0 / 30 / 0; cybersecurity is **114/119 (95.798319%)**, 0 / 5 / 0. The first-parent ten-commit window 87f7e0a31ebc..7d50d109aba8 had **0/10 source-touching commits**, 0 source paths, and 5,254 seconds; it recorded three codec closures outside source-changing commits. Worktree-only ledger edits are excluded. Cadence is not an effort estimate or ETA.
+**Current committed completion, readiness and speed.** At 60517c56c34b, codec is **91/281 (32.384342%)**; the AC1032 associative owner inventory closed one slice for **+0.355872 earned percentage points**. Codec readiness is **5 ready / 185 conditional / 0 blocked**. The next ready slices are the C3.1 ISO reader candidate, P4-C.1.s01, P5-F.1.s01, P5-G.1.s01, and P6-E.1.s01. Consumer/3D/qualification is **13/101 (12.871287%)**, 0 ready / 88 conditional / 0 blocked; refactoring/API is **8/38 (21.052632%)**, 0 / 30 / 0; cybersecurity is **114/119 (95.798319%)**, 0 / 5 / 0. The first-parent ten-commit window 1d85b3bc8707..60517c56c34b had **0/10 source-touching commits**, 0 source paths, and 5,356 seconds; it recorded four codec closures outside source-changing commits. Worktree-only ledger edits are excluded. Cadence is not an effort estimate or ETA.
 
 **Uncommitted `.frames` implementation delta — 2026-12-03:** after a selected LINE parses successfully, the reader now compares its handle and parsed parent against the requested LINE and BLOCK_HEADER slots. Delivery requires that same-read owner match; mismatch or absent owner clears the optional retained frames and records `OwnerMismatch`. The control confirms the selected LINE/EED fields, read result and callback aggregate counts match the baseline; callback order and every payload were not compared. The previously reported full and focused builds used a separate candidate checkout and did not verify this worktree. The current workspace was subsequently configured at `/private/tmp/libdxfrw-current-owner-build`; its `dwg2dxf` target built successfully, and a separately linked enabled probe passed the pinned seven-frame comparator and typed LINE/EED observation. `git diff --check` passed; the owner-mismatch negative control passed with a different valid BLOCK_RECORD and a corrected same-reader retry. The physical exact-owner over-cap case, physical aggregate-cap source and durable integration remain open. This source change has no commit yet, so it earns **0 units / 0.0% new progress / +0.0 earned pp**, keeps the group at **0/5** and `.frames` at **0/1**, and does not change the committed speed window.
 
@@ -720,4 +720,32 @@ First-parent window `87f7e0a31ebc..7d50d109aba8`: 0/10 commits (0.0%) touched `s
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +7 net completed units in the window; closures in source-changing commits 0, other commits 7.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `60517c56c34b`
+
+Commit `60517c56c34bc0d9e1b0c9d4c14527e29cda343b` compared with first parent `7d50d109aba851102e6e150499c00ffb6e6f3b9b`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 90/281 (32.0%; ratio 32.028470%) | 91/281 (32.4%; ratio 32.384342%) | 191 → 190 | +1 | +1 units, +0.355872 pp (shown +0.4 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.355872 pp | +0.4 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 114/119 (95.8%; ratio 95.798319%) | 114/119 (95.8%; ratio 95.798319%) | 5 → 5 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 6 → 5, conditional 185 → 185, blocked 0 → 0; next ready: `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+  - closed: `P4-B.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 5, blocked 0 → 0; next ready: —.
+
+### Implementation speed
+First-parent window `1d85b3bc8707..60517c56c34b`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 5356 seconds elapsed.
+- **codec:** +4 net completed units in the window; closures in source-changing commits 0, other commits 4.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +6 net completed units in the window; closures in source-changing commits 0, other commits 6.
 Cadence records observed commit activity; it is not an effort estimate or ETA.

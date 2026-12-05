@@ -1,0 +1,335 @@
+{
+  "commands": {
+    "reproduce": "python3 -B tools/research/p5f_table_layer_cell_precedence_owner_inventory.py --revision 60517c56c34bc0d9e1b0c9d4c14527e29cda343b",
+    "scope": "Read-only inventory of committed source blobs and existing receipts. It does not parse a drawing, run a producer or consumer, change codec behavior, or qualify precedence/output."
+  },
+  "date": "2026-12-02",
+  "id": "p5f-table-layer-cell-precedence-owner-inventory-2026-12-02",
+  "observations": {
+    "precedenceDisposition": "Not established. Distinct storage and writer validation do not tell whether absent, explicit-default, and nondefault values resolve from TABLESTYLE, layer, row, column, cell, or content in a native CAD renderer.",
+    "producerWitness": "The selected Pool_Detail AC1021 receipt is a local source and callback owner inventory with unauthenticated original producer operation; it does not establish the P5-F competing-value matrix. The selected AC1018 appearance receipt uses generated codec controls and explicitly lacks native rendering evidence.",
+    "representations": [
+      "TABLE-level row text/fill and border overrides are separate from per-cell appearance fields.",
+      "Rows, columns, cells, and formatted table content retain distinct style IDs or override-style kinds.",
+      "LAYER retains independent BYLAYER defaults and appearance/resource fields.",
+      "TABLESTYLE supplies defaults/row styles and CELLSTYLEMAP is a distinct custom-style record.",
+      "DXF-only table metadata retains nested table/column/row/cell scopes and cell-content formats."
+    ]
+  },
+  "owners": {
+    "adapterAndStagedInspection": "dwg2dxf/dx_iface.cpp retains typed resources, checks rooted style dependencies, and compares staged TABLESTYLE/CELLSTYLEMAP bodies with typed source models before publication.",
+    "customCellStyles": "DRW_CellStyleMap owns the separate custom cell-style map; it has its own DXF/DWG parser and writer path. The source inventory does not infer the relationship between a map entry and a TABLE cell absent a producer witness.",
+    "dispatchAndCallbacks": "src/intern/dwgreader.cpp dispatches TABLESTYLE, standalone TABLECONTENT, and CELLSTYLEMAP callbacks; DRW_Interface exposes callbacks, with default no-op behavior for the newer object callbacks.",
+    "layerValues": "DRW_Layer owns layer color, truecolor/name, linetype, lineweight, plot state, and material/plot-style references with its own defaults and DXF/DWG parsers. dxfRW::writeLayer validates and serializes that resource; this does not define how a table consumer resolves BYLAYER against table or cell overrides.",
+    "nativeRendering": "No TABLE renderer is represented by these libdxfrw callback and serialization owners. Native resolution of competing table, layer, row, column, cell, and content values belongs to a CAD consumer and remains unobserved in this slice.",
+    "serialization": "src/libdxfrw.cpp owns DXF TABLE/TABLESTYLE/CELLSTYLEMAP output. src/intern/dwgwriter15.cpp owns the typed DWG TABLESTYLE path. The observed writer gates are profile-specific and do not establish native precedence.",
+    "styleDefaults": "DRW_TableStyle models table defaults, title/header/data row styles, the legacy table-cell style, and the bounded R2010+ cell-style records. Its DXF and DWG parsers are in src/drw_objects.cpp.",
+    "tableValues": "DRW_Table and DRW_TableContent model table-level flags and colors, per-row and per-column style IDs, per-cell style IDs and override flags, and scoped DXF metadata. DRW_Table::parseCode and parseDwg own the corresponding input paths."
+  },
+  "priorEvidence": {
+    "docs/research/p5-ac1018-table-cell-appearance-overrides-dwg-writer-2026-11-08.json": {
+      "limits": [
+        "No producer-backed cell appearance witness or native CAD rendering/readback was used.",
+        "The group-283 model field name does not establish whether native background fill is enabled or suppressed; only the wire/DXF boolean round-trip is tested.",
+        "No source span, complete TABLE graph, or source-to-output equivalence is established; public dwgRW::writeTable remains fail-closed."
+      ],
+      "scope": {
+        "at_this_slice": "the text-style hard pointer bit 0x10 is supported by the later cell text-style receipt",
+        "bits": {
+          "0x02": "background fill-none boolean; retained as the existing DRW_TableCell m_backgroundEnabled/group-283 model value",
+          "0x04": "background color CMC; maps to indexed m_fillColorRgb and DXF group 63",
+          "0x08": "content color CMC; maps to indexed m_textColorRgb and DXF group 64"
+        },
+        "cell_type": "text (1)",
+        "color_domain": "ByBlock index 0, ACI indices 1-255, or ByLayer index 256; no truecolor, named color, or color-book side channel",
+        "unsupported": [
+          "remaining unmodeled cell override bits",
+          "native visual meaning of the group-283 model boolean"
+        ],
+        "version": "AC1018"
+      },
+      "sha256": "c0dc15f97d2ba8aa3bf9514ca4a1794efcfd12096379a96efccdc9498c50e0e1"
+    },
+    "docs/research/p5e-selected-owner-inventory-2026-12-02.json": {
+      "limits": "Selected AC1021 TABLESTYLE/CELLSTYLEMAP owner inventory; no authenticated creation operation, full physical wire graph, emitted style values, or native reopen.",
+      "sha256": "382619c185aa19fb008b5064c92ef5be8e04a02d34a17280b0c5a10b2aa12ed4",
+      "sourceRevision": "5f3835d3d5bc4550eedf3dd02c508a882b9746cc"
+    }
+  },
+  "remainingGates": [
+    "Obtain a producer-backed TABLE with competing table, layer, row/column, and cell values and a documented absent/default/nondefault matrix.",
+    "Bind exact source fields, style/resource identities, version, entity and style graph, and source-to-model value origins for that matrix.",
+    "Implement explicit precedence only after the source and consumer semantics are established; preserve distinctions through output and remapping.",
+    "Check wrong/missing layer and style targets, destination preservation and corrected retry, independent output readback, and native render after reopen.",
+    "Keep the original P5-F parent exit open until the witnessed precedence matrix and matching native output pass."
+  ],
+  "schema": "libdxfrw-research-receipt-v1",
+  "scope": "Current source-owner inventory for table-level, row/column/cell override storage, TABLESTYLE defaults, CELLSTYLEMAP records, parser/callback/writer routes, and staged output checks. It does not select a winning value or claim CAD rendering behavior.",
+  "slice": "P5-F.1.s01",
+  "source": {
+    "anchors": {
+      "adapter_cell_style_map_staged_body_check": {
+        "lineNumbers": [
+          62603
+        ],
+        "needle": "TABLESTYLE staged CELLSTYLEMAP body mismatch",
+        "path": "dwg2dxf/dx_iface.cpp"
+      },
+      "adapter_table_content_refusal": {
+        "lineNumbers": [
+          92753
+        ],
+        "needle": "TABLECONTENT linked cell lacks one emitted DATALINK target",
+        "path": "dwg2dxf/dx_iface.cpp"
+      },
+      "adapter_table_style_staged_body_check": {
+        "lineNumbers": [
+          62861
+        ],
+        "needle": "TABLESTYLE staged TABLESTYLE field/body decode mismatch",
+        "path": "dwg2dxf/dx_iface.cpp"
+      },
+      "cell_style_map_dispatch_callback": {
+        "lineNumbers": [
+          16863
+        ],
+        "needle": "intfa.addCellStyleMap(e);",
+        "path": "src/intern/dwgreader.cpp"
+      },
+      "cell_style_map_dwg_parser": {
+        "lineNumbers": [
+          22042
+        ],
+        "needle": "bool DRW_CellStyleMap::parseDwg(",
+        "path": "src/drw_objects.cpp"
+      },
+      "cell_style_map_dxf_parser": {
+        "lineNumbers": [
+          21297
+        ],
+        "needle": "bool DRW_CellStyleMap::parseCode(",
+        "path": "src/drw_objects.cpp"
+      },
+      "cell_style_map_dxf_writer": {
+        "lineNumbers": [
+          16180
+        ],
+        "needle": "bool dxfRW::writeCellStyleMap(",
+        "path": "src/libdxfrw.cpp"
+      },
+      "cell_style_map_model": {
+        "lineNumbers": [
+          6446
+        ],
+        "needle": "class DRW_CellStyleMap : public DRW_TableEntry",
+        "path": "src/drw_objects.h"
+      },
+      "layer_default_color_and_lineweight": {
+        "lineNumbers": [
+          2569
+        ],
+        "needle": "color = 7;                           // default BYLAYER (256)",
+        "path": "src/drw_objects.h"
+      },
+      "layer_dwg_parser": {
+        "lineNumbers": [
+          5740
+        ],
+        "needle": "bool DRW_Layer::parseDwg(",
+        "path": "src/drw_objects.cpp"
+      },
+      "layer_dxf_parser": {
+        "lineNumbers": [
+          5670
+        ],
+        "needle": "bool DRW_Layer::parseCode(",
+        "path": "src/drw_objects.cpp"
+      },
+      "layer_dxf_writer": {
+        "lineNumbers": [
+          9752
+        ],
+        "needle": "bool dxfRW::writeLayer(DRW_Layer *ent)",
+        "path": "src/libdxfrw.cpp"
+      },
+      "layer_model_and_defaults": {
+        "lineNumbers": [
+          2561
+        ],
+        "needle": "class DRW_Layer : public DRW_TableEntry",
+        "path": "src/drw_objects.h"
+      },
+      "standalone_table_content_parser": {
+        "lineNumbers": [
+          17886
+        ],
+        "needle": "bool DRW_TableContentObject::parseDwg(",
+        "path": "src/drw_entities.cpp"
+      },
+      "table_callback_contract": {
+        "lineNumbers": [
+          453
+        ],
+        "needle": "virtual void addTable(const DRW_Table &data)",
+        "path": "src/drw_interface.h"
+      },
+      "table_cell_override_model": {
+        "lineNumbers": [
+          1995
+        ],
+        "needle": "struct DRW_TableCell {",
+        "path": "src/drw_entities.h"
+      },
+      "table_content_dispatch_callback": {
+        "lineNumbers": [
+          16804
+        ],
+        "needle": "intfa.addTableContent(e);",
+        "path": "src/intern/dwgreader.cpp"
+      },
+      "table_content_style_reference": {
+        "lineNumbers": [
+          2152
+        ],
+        "needle": "struct DRW_TableContent {",
+        "path": "src/drw_entities.h"
+      },
+      "table_dwg_parser": {
+        "lineNumbers": [
+          17359
+        ],
+        "needle": "bool DRW_Table::parseDwg(",
+        "path": "src/drw_entities.cpp"
+      },
+      "table_dxf_parser": {
+        "lineNumbers": [
+          14950
+        ],
+        "needle": "bool DRW_Table::parseCode(",
+        "path": "src/drw_entities.cpp"
+      },
+      "table_dxf_scoped_style_metadata": {
+        "lineNumbers": [
+          2413
+        ],
+        "needle": "struct DRW_TableContentDxfMetadata {",
+        "path": "src/drw_entities.h"
+      },
+      "table_dxf_writer": {
+        "lineNumbers": [
+          14422
+        ],
+        "needle": "bool dxfRW::writeTable(DRW_Table *ent)",
+        "path": "src/libdxfrw.cpp"
+      },
+      "table_level_override_fields": {
+        "lineNumbers": [
+          2304
+        ],
+        "needle": "std::array<DRW_DwgCmColor, 3> m_tableRowTextColors;",
+        "path": "src/drw_entities.h"
+      },
+      "table_row_and_column_style_ids": {
+        "lineNumbers": [
+          2131
+        ],
+        "needle": "struct DRW_TableColumn {",
+        "path": "src/drw_entities.h"
+      },
+      "table_style_callback_contract": {
+        "lineNumbers": [
+          160
+        ],
+        "needle": "virtual void addTableStyle(const DRW_TableStyle &data)",
+        "path": "src/drw_interface.h"
+      },
+      "table_style_default_and_row_models": {
+        "lineNumbers": [
+          6310
+        ],
+        "needle": "class DRW_TableStyle : public DRW_TableEntry",
+        "path": "src/drw_objects.h"
+      },
+      "table_style_dispatch_callback": {
+        "lineNumbers": [
+          16773
+        ],
+        "needle": "intfa.addTableStyle(e);",
+        "path": "src/intern/dwgreader.cpp"
+      },
+      "table_style_dwg_parser": {
+        "lineNumbers": [
+          20504
+        ],
+        "needle": "bool DRW_TableStyle::parseDwg(",
+        "path": "src/drw_objects.cpp"
+      },
+      "table_style_dwg_writer": {
+        "lineNumbers": [
+          4804
+        ],
+        "needle": "bool dwgWriter15::writeTableStyle(",
+        "path": "src/intern/dwgwriter15.cpp"
+      },
+      "table_style_dxf_parser": {
+        "lineNumbers": [
+          20107
+        ],
+        "needle": "bool DRW_TableStyle::parseCode(",
+        "path": "src/drw_objects.cpp"
+      },
+      "table_style_dxf_writer": {
+        "lineNumbers": [
+          15503
+        ],
+        "needle": "bool dxfRW::writeTableStyle(",
+        "path": "src/libdxfrw.cpp"
+      }
+    },
+    "revision": "60517c56c34bc0d9e1b0c9d4c14527e29cda343b",
+    "trackedSourceFiles": {
+      "dwg2dxf/dx_iface.cpp": {
+        "gitBlob": "b172e408a7ef70ab672f3dc432c75ac8ecb77cbd",
+        "sha256": "a84c3dcdd9df83c5e27017c94abbf37f551cc0e173fcc070807fe3168bdbc70a"
+      },
+      "src/drw_entities.cpp": {
+        "gitBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+        "sha256": "5e1ff9e3df0a67e465733c1bcf3d024c8ce80fb4c80c437f287be61a3d5cbf1b"
+      },
+      "src/drw_entities.h": {
+        "gitBlob": "07cb438bb42ab110a8a23c4b1e72712b88622832",
+        "sha256": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc"
+      },
+      "src/drw_interface.h": {
+        "gitBlob": "9b7753c95693c6dc94781126fb7053edef7d2ce5",
+        "sha256": "d3764a4d504aa8c1ab6e47533cd7aaef98ee4e4cba69d6f4420f4a5942887eec"
+      },
+      "src/drw_objects.cpp": {
+        "gitBlob": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+        "sha256": "2130950a67a56f57029676c706a6d79d719508195d0962809ca717a26e4a24f5"
+      },
+      "src/drw_objects.h": {
+        "gitBlob": "e8355e09206b9009ea1960d0bd94c543dd51ceea",
+        "sha256": "84191e1ef9fc001d50951d31a6f4c8d22b722c79ed562394ed92b4061fc28d41"
+      },
+      "src/intern/dwgreader.cpp": {
+        "gitBlob": "136abf6737ad445faed4d9ba86888c7051340b6b",
+        "sha256": "14ed500013c934f93a0edeb48f33be71aca5572738f8eb1c11619e9d2f513fce"
+      },
+      "src/intern/dwgwriter15.cpp": {
+        "gitBlob": "d1481361706f19b0c9458ab7d13527acd3c515b2",
+        "sha256": "5ee655b6f9508d68ee5622eac0529fe7adcd449be4518839e7f5d04257908df2"
+      },
+      "src/libdwgr.cpp": {
+        "gitBlob": "44db11adfcce59eb0d45f8c7253c8c30e7cff6e5",
+        "sha256": "221cb808fb75dc9bb6a2b1270b35ce8f8dd32156584dd0089b0b1d9512277f86"
+      },
+      "src/libdxfrw.cpp": {
+        "gitBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+        "sha256": "285d31f07f0bcb5fb8ab3280a6c677795ee5f278136ad605305077cc0217c3b5"
+      }
+    }
+  },
+  "status": "CURRENT_SOURCE_OWNER_INVENTORY_COMPLETE_PRECEDENCE_AND_NATIVE_GATES_OPEN",
+  "supportClaimEffect": "none"
+}

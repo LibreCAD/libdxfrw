@@ -14,16 +14,16 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 
 ## Current progress, readiness and speed
 
-Committed progress is calculated from the ledger at 7d50d109aba8. This commit closes the LibreCAD_3 system-provider inventory for one pinned dirty source tree and staged arm64 system SDK. It does not establish binary ABI, application runtime, or broad DXF/DWG workflow compatibility.
+Committed progress is calculated from the ledger at 60517c56c34b. This commit closes the AC1032 associative source-owner inventory against exact source blobs in the committed tree. Wire schema, graph closure, writer behavior and native qualification remain open.
 
 | Workstream | Completed / active | Open | Ready / conditional / blocked |
 |---|---:|---:|---:|
-| Codec | 90/281 (32.0%) | 191 | 6 / 185 / 0 |
+| Codec | 91/281 (32.4%) | 190 | 5 / 185 / 0 |
 | Consumer / 3D / qualification | 13/101 (12.9%) | 88 | 0 / 88 / 0 |
 | Refactoring / API | 8/38 (21.1%) | 30 | 0 / 30 / 0 |
 | Cybersecurity / parser resilience | 114/119 (95.8%) | 5 | 0 / 5 / 0 |
 
-Codec moves from **89/281 (31.672598%) to 90/281 (32.028470%)**: **+1 slice / +0.355872 earned percentage points**, with no denominator change. Readiness moves from **7 to 6 ready**; 185 conditional slices remain. The next ready codec slices are the C3.1 ISO reader candidate, P4-B.1, P4-C.1, P5-F.1, P5-G.1 and P6-E.1. Consumer, refactoring and cybersecurity counts are unchanged. The exact after-commit report below records plan ratios, readiness and rolling commit cadence. Worktree-only ledger changes are excluded.
+Codec moves from **90/281 (32.028470%) to 91/281 (32.384342%)**: **+1 slice / +0.355872 earned percentage points**, with no denominator change. Readiness moves from **6 to 5 ready**; 185 conditional slices remain. The next ready codec slices are the C3.1 ISO reader candidate, P4-C.1, P5-F.1, P5-G.1 and P6-E.1. Consumer, refactoring and cybersecurity counts are unchanged. The exact after-commit report below records plan ratios, readiness and rolling commit cadence. Worktree-only ledger changes are excluded.
 
 The historical coarse baseline was codec **27/82 (32.9%)**, consumer **2/49 (4.1%)**, and refactoring **6/22 (27.3%)**. Earlier checkpoints remain traceable through the ledger and Git. [Slice ledger](docs/research/subplan-slice-progress-2026-12-01.json) · [Historical baseline](docs/research/subplan-progress-baseline-2026-12-01.json) · [Frame-capture work stages](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md#frames-work-stage) · [Isolated candidate checkpoints](docs/research/p0-c3-pr106-local-checkpoints-2026-12-03.md)
 ## Coverage and correctness contract
@@ -841,4 +841,32 @@ First-parent window `87f7e0a31ebc..7d50d109aba8`: 0/10 commits (0.0%) touched `s
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +7 net completed units in the window; closures in source-changing commits 0, other commits 7.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `60517c56c34b`
+
+Commit `60517c56c34bc0d9e1b0c9d4c14527e29cda343b` compared with first parent `7d50d109aba851102e6e150499c00ffb6e6f3b9b`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 90/281 (32.0%; ratio 32.028470%) | 91/281 (32.4%; ratio 32.384342%) | 191 → 190 | +1 | +1 units, +0.355872 pp (shown +0.4 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.355872 pp | +0.4 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 114/119 (95.8%; ratio 95.798319%) | 114/119 (95.8%; ratio 95.798319%) | 5 → 5 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 6 → 5, conditional 185 → 185, blocked 0 → 0; next ready: `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+  - closed: `P4-B.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 5, blocked 0 → 0; next ready: —.
+
+### Implementation speed
+First-parent window `1d85b3bc8707..60517c56c34b`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 5356 seconds elapsed.
+- **codec:** +4 net completed units in the window; closures in source-changing commits 0, other commits 4.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +6 net completed units in the window; closures in source-changing commits 0, other commits 6.
 Cadence records observed commit activity; it is not an effort estimate or ETA.

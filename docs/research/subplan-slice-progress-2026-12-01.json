@@ -2750,15 +2750,17 @@
         "parent": "P4-C.1",
         "deliverable": "Inventory sweep and embedded LWPOLYLINE owners",
         "stage": "inventory",
-        "readiness": "ready",
-        "dependsOn": "Use parentScopes[P4-C.1] and the native sweep packet; the confirmed remote host needs its release/build and SDK profile, and the specified producer outputs remain unverified.",
-        "acceptance": "Required outcome: Inventory sweep and embedded LWPOLYLINE owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "readiness": "blocked",
+        "dependsOn": "The bounded local owner map is available. Obtain a verified eligible producer release/build, OS and SDK/toolchain profile and the originating default/nondefault AC1027 source and paired outputs from the sweep packet. Distinguish a newer AutoCAD back-save from a native AutoCAD 2013 save.",
+        "acceptance": "Bind the sweep and embedded LWPOLYLINE dispatch, parse, callback and output owners to the exact producer profile and candidate source blobs. Record a reproducible owner comparison and disposition. Preserve P4-C.1.s02 producer-witness qualification and P4-C.1.s03 physical-span qualification as separate deliverables.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p4-c-ac1027-sweep-owner-inventory-2026-12-03.md"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local sweep and embedded-LWPOLYLINE owner inventory can begin. The AutoCAD sweep packet is unexecuted; the confirmed remote host still needs its exact AutoCAD/OS/SDK profile and the specified AC1027 outputs. See tools/research/P4C_SWEEP_WITNESS_README.md and tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md."
+        "readinessReason": "Local owner review and a bounded unknown-producer comparison are recorded. The capture packet remains unexecuted and the eligible producer, host profile and originating outputs remain unverified. See tools/research/P4C_SWEEP_WITNESS_README.md and tools/research/OBJECTARX_HOST_PROFILE_INTAKE.md."
       },
       {
         "id": "P4-C.1.s02",
@@ -3542,12 +3544,15 @@
         "readiness": "ready",
         "dependsOn": "Pinned candidate and the named P5-F source and code owners; no implementation gate is implied.",
         "acceptance": "Required outcome: Inventory table, layer and cell precedence owners. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p5f-table-layer-cell-precedence-owner-inventory-2026-12-02.json",
+          "tools/research/p5f_table_layer_cell_precedence_owner_inventory.py"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Pinned baseline sources and the owning plan are available for the local inventory; verify exact current blobs before starting."
+        "readinessReason": "The current source-owner map is complete for this inventory slice. Precedence remains conditional on the named competing-value producer witness, source-to-model binding, independent output, and native rendering gates."
       },
       {
         "id": "P5-F.1.s02",
