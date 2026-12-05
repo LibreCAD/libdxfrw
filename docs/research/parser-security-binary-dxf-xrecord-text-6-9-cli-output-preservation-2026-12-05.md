@@ -1,0 +1,7 @@
+# Binary DXF XRECORD groups 6–9 text truncation and CLI preservation
+
+**Disposition: closed for the generated AC1027 XRECORD text reader profile.** Autodesk lists groups 6–9 as text in XRECORD application data ([DXF Groups for Xrecords](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm)). The local parser classifies codes 0–9 as strings and reads Binary DXF strings through a NUL-delimited token path. `DRW_XRecord::parseCode` retains the complete values as typed STRING variants. No independent producer or DWG behavior is claimed.
+
+The generated Binary DXF contains one XRECORD with codes 6–9. For each code, 17 files end after text prefixes zero through sixteen without the NUL terminator (68 malformed inputs). Each refuses without an XRECORD callback, preserves its CLI destination sentinel, and succeeds after corrected same-reader retry. The complete callback retains all four exact code/value pairs. The complete CLI control converts successfully; output retention is not asserted.
+
+Regular and ASan/UBSan focused CTests pass 2/2. The clean clone inventory adds exactly one CTest: 1,536 → 1,537, no removals; inventory, manifest and workflow checks pass. No production parser code changed. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](parser-security-binary-dxf-xrecord-text-6-9-cli-output-preservation-2026-12-05.json).
