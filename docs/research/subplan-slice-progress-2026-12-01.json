@@ -13097,14 +13097,68 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group10-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group10-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, DWG entity/object/frame, or conversion-output failure owner.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF group 90 and ASCII DXF group 10 CLI destination gates are complete. Their prefix behavior is known: earlier POINT callbacks may remain visible while malformed entities are withheld.",
         "acceptance": "Select one exact remaining reader or output owner; provide a valid and malformed control, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the Binary DXF group 10 whole-file and dwg2dxf destination boundary was qualified; remaining DXF/DWG truncation owners remain active in the replacement residual."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group10-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 10 DOUBLE destination-publication boundary through dwg2dxf; keep other records and export-write failures separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify file-backed Binary DXF group 10 truncation, same-reader retry and dwg2dxf destination preservation.",
+        "readiness": "ready",
+        "dependsOn": "The Binary DXF group 10 DOUBLE record layout, all eight physical truncation lengths, dxfRW file reader and dwg2dxf import-before-export branch are identified.",
+        "acceptance": "Reject all eight incomplete DOUBLE payload lengths without publishing the malformed LINE callback; preserve an existing CLI destination for each. The same dxfRW reader must accept the complete corrected file, with the preceding POINT callback visible.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group10-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group10-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group10_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The actual CLI and locally generated Binary DXF corpus are available. Regular and ASan/UBSan focused tests pass for all eight truncations, destination preservation, prefix callback behavior and same-reader corrected retry."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group10-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the Binary DXF group 10 CLI gate.",
+        "readiness": "conditional",
+        "dependsOn": "The Binary DXF group 90 and ASCII/Binary DXF group 10 CLI destination gates are complete. Their prefix behavior is known: earlier POINT callbacks may remain visible while malformed entities are withheld.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected group 10 consumer route is qualified. Other DXF record, DWG entity/object/file-frame, and export-write failure owners remain unscreened."
+        "readinessReason": "The selected Binary DXF group 10 consumer route is qualified. Other DXF record, DWG entity/object/file-frame, and export-write failure owners remain unscreened."
+      },
+      {
+        "id": "SEC.4.remaining-reference-cycle-after-sab21800-and-ac1015-cycle-controls.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify one remaining nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
+        "supersededBy": [],
+        "deliverable": "Select and qualify a nested-reference or object-graph cycle profile outside the completed SAB 21800 face-loop and AC1015 POLYLINE_3D/VERTEX repeated-next-link controls.",
+        "readiness": "conditional",
+        "dependsOn": "The generated SAB 21800 face-loop and AC1015 POLYLINE_3D/VERTEX repeated-next-link cycle profiles are closed. The next distinct reference or graph-walk owner has not been selected.",
+        "acceptance": "For one source-bound owner/profile, construct an acyclic positive control and a cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit diagnostic, caller/output behavior and corrected retry wherever supported.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "Other graph-cycle profiles are explicitly outside the two completed controls, but no next owner/version, bounded traversal expectation or positive/malformed control has yet been bound."
       }
     ]
   },
@@ -16895,6 +16949,27 @@
       "evidence": [
         "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.json",
         "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1027 Binary DXF group 10 profile rejects every incomplete DOUBLE payload length (zero through seven bytes), preserves the prior POINT/withholds the malformed LINE callback, passes corrected same-reader retry, and preserves the actual dwg2dxf destination for all malformed inputs. Retire the prior DXF/DWG truncation residual into this completed consumer-output child and a new residual. Reconcile the plan statement that other graph-cycle profiles remain open by adding one conditional cycle residual outside the already-completed SAB 21800 and AC1015 controls.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group10-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group10-cli-output-preservation.remaining",
+        "SEC.4.remaining-reference-cycle-after-sab21800-and-ac1015-cycle-controls.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 92,
+      "newActiveTotal": 94,
+      "oldCompletedTotal": 88,
+      "newCompletedTotal": 89,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group10-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group10-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

@@ -1,0 +1,85 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-group10-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-group10-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group code 10 primary-point X DOUBLE value",
+    "owner": "dxfReaderBinary record parse, dxfRW file reader and dwg2dxf import/export boundary"
+  },
+  "authority": {
+    "layout": "The generated Binary DXF encoder stores group code 10 as a little-endian Int16 followed by an IEEE-754 little-endian DOUBLE. The generated value is 400.0.",
+    "qualification": "This slice tests all physical truncation lengths of this selected DOUBLE and the file-backed CLI import-failure output boundary. It does not establish independent producer interoperability or an additional format-size rule.",
+    "priorReceipt": "docs/research/parser-security-binary-dxf-group10-truncated-real-2026-12-04.json"
+  },
+  "owner": {
+    "consumerSource": "dwg2dxf/main.cpp",
+    "consumerMember": "convertFile calls fileImport and returns on failure before fileExport",
+    "consumerLines": "396-400, 446",
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryGroup10CliCorpus",
+    "generatorLines": "410-439",
+    "fileReaderMember": "binaryGroup10FileCallbackBoundary",
+    "fileReaderLines": "440-464",
+    "testSourceSha256": "5bcddfb9a05834532cb0b4ab32084f5173291568589ec326d392aa1dc8ee19ae",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_group10_cli_destination",
+    "cmakeLines": "2361-2369",
+    "cmakeSourceSha256": "caa1cfcc08d6f2932350405658d6adcbf08f088ab41bf7747ad8c0b235915d5d",
+    "testHarness": "tests/run_binary_dxf_group10_cli_output_test.cmake",
+    "testHarnessSha256": "cbd6c7114c1707ab72314dd857372ef7b590a357cc5dae8aee4be35b10a8e037",
+    "testedRevision": "4bc479f9536dcd8614b97ff70ff29a9cb6ffb32b",
+    "testedWorkingTree": "The test source, CMake registration and harness at the tested parent revision are pinned by the SHA-256 digests above."
+  },
+  "control": {
+    "generator": "tests/dxf_whole_source_tests.cpp emits an AC1027 Binary DXF with a valid POINT followed by a LINE whose group 10 value is 400.0.",
+    "malformedInputs": [
+      "Truncate the Binary DXF immediately after the group 10 code, leaving zero DOUBLE payload bytes.",
+      "Truncate the same DOUBLE after each payload prefix from one through seven bytes."
+    ],
+    "fileReader": "The same dxfRW reader rejects all eight malformed files. Every failed parse increments the preceding POINT callback, publishes no LINE callback, and the same reader accepts the complete corrected file after the failures.",
+    "destination": "The CMake harness seeds a destination with 'prior output sentinel\\n' and invokes the actual dwg2dxf executable using -y -v2010 for each malformed input.",
+    "refusal": "Each malformed file fails with 'Error reading file' and leaves its destination byte-for-byte equal to the sentinel.",
+    "correctedInput": "The complete Binary DXF converts successfully over the sentinel and the output contains EOF.",
+    "callbackContract": "Earlier POINT callbacks remain visible after later parse failure; the malformed LINE callback is withheld. No prefix-callback rollback is claimed.",
+    "ctestLabels": [
+      "security",
+      "dxf",
+      "binary",
+      "cli",
+      "destination",
+      "truncation",
+      "generated",
+      "retry",
+      "transaction"
+    ],
+    "directOutput": "PASS"
+  },
+  "checks": {
+    "compiler": "AppleClang 21.0.0.21000334",
+    "regularBuild": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "regularCTest": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_group10_cli_destination$' --output-on-failure; passed 2/2",
+    "asanBuild": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "asanCTest": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_group10_cli_destination$' --output-on-failure; passed 2/2",
+    "inventoryBaseline": 1512,
+    "inventoryCandidate": 1513,
+    "inventoryDelta": {
+      "added": [
+        "libdxfrw_security_binary_dxf_group10_cli_destination"
+      ],
+      "removed": []
+    },
+    "inventoryChecks": "freeze-inventory, check-inventory, check-manifest and check_qualification_workflow passed on a clean clone of the tested revision with only the intended CMake and test overlay."
+  },
+  "limitations": [
+    "The Binary DXF source is generated locally and is not an independent CAD-producer witness.",
+    "Prior POINT callbacks remain visible by design; consumer callbacks are not rolled back. Only the malformed LINE callback is withheld.",
+    "The destination-preservation result covers import failure before export begins. It does not cover atomic replacement or failures during output writing.",
+    "Other DXF record, DWG entity/object, file-frame, conversion-write and platform profiles remain open.",
+    "No production parser behavior changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}
