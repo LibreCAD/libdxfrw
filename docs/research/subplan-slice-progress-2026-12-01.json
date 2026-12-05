@@ -12733,13 +12733,17 @@
         "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and the ASCII DXF group 10 numeric-record truncation are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
-        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "dependsOn": "Next candidate is standalone-safe Binary DXF group 90 (Int32). Bind the four-byte payload boundary to dxfReaderBinary::readInt32 and retain the direct-record observer/state controls; keep higher-level import/output preservation as an explicit parent gate.",
+        "acceptance": "Pin a complete Binary DXF group 90 record and exact truncations before and within its four-byte value. Prove bounded refusal, invalidated record state, no observer publication and corrected same-reader retry. Qualify the selected file-level callback/output preservation boundary; keep other DXF records and DWG entity/object/file-frame profiles as separate work.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.json — adjacent Binary DXF group-code coverage; group 90 remains uncovered",
+          "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json — adjacent binary-chunk length coverage; group 90 remains uncovered",
+          "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.json — adjacent binary-chunk payload coverage; group 90 remains uncovered"
+        ],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
-        "readinessReason": "The current exact truncation profiles are closed; the next DXF record or DWG entity/object/file-frame owner, malformed field boundary, caller/output preservation and corrected retry have not been selected."
+        "readinessReason": "Next candidate selected: Binary DXF group 90 (fixed-width Int32). The classifier maps codes 90–99 to Int32 in src/intern/dxfcode.h, and dxfReaderBinary::readInt32 requires all four payload bytes in src/intern/dxfreader.cpp. Closed group-10 and group-310 controls do not exercise this numeric field. Keep conditional until a current-source full/truncated/refusal/corrected-same-reader control proves record-state clearing and no observer publication, and the selected file-level callback/output preservation boundary is qualified."
       },
       {
         "parent": "SEC.untrusted-input-resilience",
