@@ -13641,13 +13641,19 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-group1043-double-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-type-group1043-truncation-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF XDATA groups 1000/1003/1005 string terminators, 1001 terminator, 1002 output structure, 1004 binary values/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, and unknown types 1006\u20131009 have selected controls. Other XDATA values and remaining DXF/DWG input/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
-        "status": "open",
-        "evidence": [],
-        "readinessReason": "The unknown-type refusal path for 1006\u20131009 is now covered. Other XDATA value families, remaining DXF/DWG owners, and external producer semantics for unknown codes have not been screened."
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.json"
+        ],
+        "readinessReason": "Retired after closing the Binary DXF group-1043 truncated-double reader boundary. Remaining XDATA semantics and other DXF/DWG input/output profiles remain conditional."
       },
       {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-truncation-cli-output-preservation.remaining",
@@ -13669,6 +13675,42 @@
           "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.json"
         ],
         "readinessReason": "Retired after closing the selected Binary DXF XDATA unknown-type gate for groups 1006\u20131009; other XDATA value families and DXF/DWG input/output owners remain conditional."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xdata-group1043-double-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncated Binary DXF group-1043 double-payload refusal, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies 1043 within the Dbl range 1010\u20131059, and dxfReaderBinary::readDouble reads eight bytes before dispatch. The registered-APPID/layer AC1027 whole-file callback and dwg2dxf output route is established. The entity model has no typed 1043 XDATA case.",
+        "acceptance": "In a generated AC1027 Binary DXF with registered SECURITY_APP and layer 0, make group 1043 the last LINE XDATA value. End the file after each payload prefix from zero through seven bytes; require refusal after the prior POINT callback, no LINE callback, CLI destination preservation, and corrected same-reader/CLI success. Do not claim standardized XDATA semantics or retention of a complete 1043 value.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_double_1043_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Qualify the current generic Binary DXF double-reader boundary only; keep unmodeled XDATA semantics and complete-value retention separate.",
+        "supersededBy": [],
+        "readinessReason": "Eight generated incomplete payload prefixes pass the file-reader refusal and corrected retry controls; CLI output preserves every sentinel. Regular and ASan/UBSan focused tests plus clean inventory/workflow checks pass. Complete-value retention is expressly out of scope."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-type-group1043-truncation-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the group-1043 truncated-double reader boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover XDATA string terminators 1000/1003/1005, 1001 terminator, 1002 output structure, 1004 binary value/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, unknown types 1006\u20131009, and the group-1043 truncated-double reader boundary. Other XDATA codes/semantics and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The group-1043 physical payload boundary is covered, without complete-value retention or standard/producer claims. Other XDATA code families and remaining DXF/DWG input/output owners have not been screened."
       }
     ]
   },
@@ -17740,6 +17782,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-unknown-type-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The current generic classifier routes group 1043 through the Binary DXF double reader, which requires eight bytes before record dispatch. Generated AC1027 controls cover all eight incomplete payload prefixes, prior-callback/LINE-withholding behavior, destination preservation, and corrected retries. The entity model has no typed group-1043 XDATA case, and Autodesk\u2019s group-code reference does not define 1043 as XDATA; therefore the completed scope is only the truncated-double read boundary, with value semantics/retention left open.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-group1043-double-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-type-group1043-truncation-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-unknown-1006-1009-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 107,
+      "newActiveTotal": 108,
+      "oldCompletedTotal": 102,
+      "newCompletedTotal": 103,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xdata-double-1043-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xdata-double-group1043-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group code 1043 through the current generic DxfValueKind::Dbl classifier",
+    "owner": "dxfReaderBinary::readDouble, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies groups 1010\u20131059 as DxfValueKind::Dbl; group 1043 therefore reaches the Binary DXF fixed-width double reader.",
+    "reader": "src/intern/dxfreader.cpp reads exactly eight bytes for a Binary DXF double and rejects incomplete or non-finite values before the record is dispatched.",
+    "model": "DRW_Entity::parseCode and encodeEedItem have typed XDATA cases for 1040\u20131042, not 1043. The control verifies only the current generic classifier/read boundary; it makes no claim that a complete 1043 value is retained or written.",
+    "external": "Autodesk\u2019s DXF group-code reference lists XDATA double codes 1040, 1041 and 1042, then 1070 and 1071; it does not define 1043 as an XDATA value. This generated profile is not evidence of standard or producer semantics. https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXdataDouble1043CliCorpus",
+    "generatorLines": "1201-1237",
+    "fileReaderMember": "binaryDxfXdataDouble1043FileCallbackBoundary",
+    "fileReaderLines": "1238-1269",
+    "testSourceSha256": "b3e062ce960f9d1ea31df2a9126ad52fa1d2fbfd4e582d68383c6ae18b45e6e3",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xdata_double_1043_cli_output",
+    "cmakeLines": "2469-2477",
+    "cmakeSourceSha256": "c7252aa8522839c41e3378fc1ea8a8273752e57ddbaa7cfa0866af71810f5ba9",
+    "testHarness": "tests/run_binary_dxf_xdata_double_1043_cli_output_test.cmake",
+    "testHarnessSha256": "a0971911da0947af366f1f97e9cd1c6c1dba849341ad0c52d063bb160c608371",
+    "manifestSha256": "c70dc4cb1f4cf6669faeff191547c393be90035cbd29ec0a8ac9de0aa5eac038",
+    "testedRevision": "0d8b7f20682ee65f19ca168a360fdb20810be0ca",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF registers SECURITY_APP and layer 0, contains a valid POINT followed by a LINE, and places group 1043 with value 12345.6789 as the final LINE XDATA value.",
+    "malformedInputs": "Generate eight files by ending the byte stream immediately after group 1043 and each payload prefix from zero through seven bytes; no later section bytes can be mistaken for the missing double payload.",
+    "fileReader": "All eight files fail while reading the LINE after the prior POINT callback; the malformed LINE callback is withheld. The same dxfRW reader accepts the complete corrected file after each failure.",
+    "destination": "The CMake harness seeds a distinct output destination with sentinel bytes for each prefix and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All eight truncated-double files fail during import and leave their destinations byte-for-byte equal to the sentinel.",
+    "correctedInput": "The complete generated control converts successfully through the CLI and emits the LINE. This checks framing and retry only; complete group 1043 retention/output is not asserted.",
+    "limits": "The fixture exercises a code classified generically as a double but without a typed DRW_Entity XDATA case. It does not establish that group 1043 is standard XDATA, valid for an external producer, or preserved by the entity model. Prior POINT callbacks remain visible."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_double_1043_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_double_1043_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1526,
+      "candidateCount": 1527,
+      "added": [
+        "libdxfrw_security_binary_dxf_xdata_double_1043_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "9424d60d973c46463f5719590081fa55e0f5e6e0afa57e15287c109e60e46f23",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
