@@ -65,6 +65,17 @@ static std::string binaryStringRecord(bool terminated) {
     return wire;
 }
 
+static std::string binaryChunk310Record(std::size_t payloadBytes) {
+    std::string wire("AutoCAD Binary DXF\r\n\x1a\0", 22u);
+    wire.push_back(static_cast<char>(0x36)); // group code 310, little-endian
+    wire.push_back(static_cast<char>(0x01));
+    wire.push_back(static_cast<char>(3)); // declared binary payload length
+    const unsigned char payload[] = {0xA1, 0x00, 0x7F};
+    for (std::size_t i = 0; i < payloadBytes; ++i)
+        wire.push_back(static_cast<char>(payload[i]));
+    return wire;
+}
+
 static bool runBinaryStringTerminator() {
     const std::string complete = binaryStringRecord(true);
     const std::string truncated = binaryStringRecord(false);
@@ -104,6 +115,50 @@ static bool runBinaryStringTerminator() {
         || !reader.currentRecordView(published) || published.code != 1
         || published.text != "NAME" || observer.calls != 2u
         || observer.code != 1 || observer.kind != DxfReadRecordView::Text)
+        return false;
+    return true;
+}
+
+static bool runBinaryChunkPayloadTruncation() {
+    const std::string complete = binaryChunk310Record(3u);
+    const std::string truncated = binaryChunk310Record(2u);
+    if (complete.size() != truncated.size() + 1u
+        || complete.compare(0u, truncated.size(), truncated) != 0)
+        return false;
+
+    int code = 0;
+    DxfReadRecordView published;
+    std::istringstream firstInput(complete, std::ios::in | std::ios::binary);
+    firstInput.seekg(22, std::ios::beg);
+    BinaryReaderProbe reader(&firstInput);
+    RecordProbe observer;
+    reader.exchangeRecordObserver(&observer);
+    if (!reader.readRec(&code) || code != 310
+        || reader.type != dxfReader::BINARY || reader.getString() != "A1007F"
+        || !reader.currentRecordView(published) || published.code != 310
+        || published.kind != DxfReadRecordView::Binary
+        || published.text != "A1007F" || observer.calls != 1u
+        || observer.code != 310 || observer.kind != DxfReadRecordView::Binary)
+        return false;
+
+    std::istringstream truncatedInput(truncated,
+                                      std::ios::in | std::ios::binary);
+    truncatedInput.seekg(22, std::ios::beg);
+    reader.replaceStream(&truncatedInput);
+    if (reader.readRec(&code) || reader.type != dxfReader::INVALID
+        || !reader.hasNoRecordData() || !reader.getString().empty()
+        || reader.currentRecordView(published) || observer.calls != 1u)
+        return false;
+
+    std::istringstream retryInput(complete, std::ios::in | std::ios::binary);
+    retryInput.seekg(22, std::ios::beg);
+    reader.replaceStream(&retryInput);
+    if (!reader.readRec(&code) || code != 310
+        || reader.type != dxfReader::BINARY || reader.getString() != "A1007F"
+        || !reader.currentRecordView(published) || published.code != 310
+        || published.kind != DxfReadRecordView::Binary
+        || published.text != "A1007F" || observer.calls != 2u
+        || observer.code != 310 || observer.kind != DxfReadRecordView::Binary)
         return false;
     return true;
 }
@@ -186,8 +241,10 @@ static bool run() {
 
     if (!runBinaryStringTerminator())
         return false;
+    if (!runBinaryChunkPayloadTruncation())
+        return false;
 
-    std::cout << "ASCII/Binary DXF group 10 and Binary DXF string truncation: PASS"
+    std::cout << "ASCII/Binary DXF group 10 and Binary DXF string/chunk truncation: PASS"
               << " removedBytes=1 malformedPublished=0 retrySameReader=1\n";
     return true;
 }
