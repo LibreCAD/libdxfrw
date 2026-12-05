@@ -462,6 +462,74 @@ static bool binaryGroup10FileCallbackBoundary(
         &&sink.pointCallbacks==previousPoints+1u
         &&sink.lineCallbacks==1u;
 }
+static bool writeBinaryGroup310CliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n0\nENDSEC\n0\nEOF\n";
+    std::string base;
+    if(!encodeBinary(text,base))return false;
+
+    const double value=400.0;
+    std::uint64_t bits=0u;
+    static_assert(sizeof(value)==sizeof(bits),"Binary DXF real size must be 64-bit");
+    std::memcpy(&bits,&value,sizeof(bits));
+    const char groupCode[]{10,'\0'};
+    std::string marker(groupCode,sizeof(groupCode));
+    for(unsigned int index=0u;index<8u;++index)
+        marker.push_back(static_cast<char>((bits>>(index*8u))&0xffu));
+    const auto at=base.find(marker);
+    if(at==std::string::npos||base.find(marker,at+1u)!=std::string::npos)
+        return false;
+
+    const char group310Bytes[]{0x36,0x01,0x03,
+        static_cast<char>(0xa1),0x00,0x7f};
+    const std::string group310(group310Bytes,sizeof(group310Bytes));
+    std::string complete=base;
+    complete.insert(at,group310);
+    if(!writeFile(directory/"group310-complete.dxf",complete))return false;
+
+    const std::string prefix=base.substr(0u,at);
+    if(!writeFile(directory/"group310-length-truncated.dxf",
+            prefix+group310.substr(0u,2u)))return false;
+    for(std::size_t payloadBytes=0u;payloadBytes<3u;++payloadBytes){
+        if(!writeFile(directory/("group310-payload-truncated-"
+                +std::to_string(payloadBytes)+".dxf"),
+                prefix+group310.substr(0u,3u+payloadBytes)))return false;
+    }
+    return true;
+}
+static bool binaryGroup310FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryGroup310CliCorpus(directory))return false;
+    const auto path=directory/"binary-group310-file-callback-boundary.dxf";
+    const std::vector<std::string> cases{
+        "group310-length-truncated",
+        "group310-payload-truncated-0",
+        "group310-payload-truncated-1",
+        "group310-payload-truncated-2"};
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    for(const auto& caseName:cases){
+        std::ifstream input(directory/(caseName+".dxf"),std::ios::binary);
+        if(!input)return false;
+        const std::string bytes((std::istreambuf_iterator<char>(input)),{});
+        const unsigned previousPoints=sink.pointCallbacks;
+        if(!writeFile(path,bytes)||reader.read(&sink,false)
+            ||sink.pointCallbacks!=previousPoints+1u
+            ||sink.lineCallbacks!=0u)return false;
+    }
+    std::ifstream completeInput(directory/"group310-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    const unsigned previousPoints=sink.pointCallbacks;
+    return writeFile(path,complete)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==previousPoints+1u
+        &&sink.lineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -490,6 +558,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-group10-cli-corpus"){
         return writeBinaryGroup10CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-group310-cli-corpus"){
+        return writeBinaryGroup310CliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -498,6 +569,7 @@ int main(int argc,char* argv[]) {
     if(!binaryGroup90FileCallbackBoundary(directory))return 54;
     if(!asciiGroup10FileCallbackBoundary(directory))return 55;
     if(!binaryGroup10FileCallbackBoundary(directory))return 56;
+    if(!binaryGroup310FileCallbackBoundary(directory))return 57;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;
