@@ -14426,13 +14426,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xrecord-hard-pointers340-349-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-hard-pointer-groups340-349-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real 38\u201359/140\u2013149, binary chunks 310\u2013319, arbitrary handles 320\u2013329, soft-pointer IDs 330\u2013339, text 1\u20134/6\u20139/300\u2013309, control group 102, points 10\u201317, and component groups 210\u2013219. XRECORD groups 280\u2013289 remain an exact open candidate pending resolution of the code-280 header role and binary type width. Other XDATA semantics, output retention/remapping, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after isolating the generated AC1027 Binary DXF XRECORD hard-pointer groups 340\u2013349 framing and typed-value boundary; pointer graph closure/remapping, independent producer interpretation, DWG behavior and other DXF/DWG owners remain conditional."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xrecord-hard-pointers340-349-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify Binary DXF XRECORD hard-pointer ID groups 340\u2013349 for missing-terminator refusal, typed handle retention, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "Autodesk classifies XRECORD groups 340\u2013349 as Hard pointer ID. Locally, xRecordCodeIsHandle includes these codes and the Binary DXF string reader requires a NUL terminator; the XRECORD parser retains the parsed values in m_handleValues and ordered m_dataEntries.",
+        "acceptance": "For each XRECORD group 340\u2013349 in a generated AC1027 Binary DXF, truncate the handle string at zero, one, and two payload bytes before its NUL. Require refusal without XRECORD callback publication, destination sentinel preservation, and corrected same-reader/CLI success. On the complete control, verify all ten code-ordered hard-pointer values. Do not claim pointer graph closure/remapping, independent producer interpretation, XRECORD output retention, or DWG behavior.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-hard-pointers-340-349-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-hard-pointers-340-349-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xrecord_hard_pointers_340_349_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Qualify this generated AC1027 Binary DXF XRECORD hard-pointer handle-string framing and typed-value boundary; keep pointer graph closure/remapping, independent producer interpretation, and DWG evidence separate.",
+        "supersededBy": [],
+        "readinessReason": "All thirty generated missing-NUL XRECORD hard-pointer variants across groups 340\u2013349 pass file-reader refusal, callback withholding, destination sentinel, and corrected retry controls. The complete callback retains ten expected typed hard-pointer values. Regular and ASan/UBSan focused tests plus clean 1,546-test inventory, manifest, and workflow checks pass. No production parser code changed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-hard-pointer-groups340-349-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after Binary DXF XRECORD hard-pointer groups 340\u2013349 truncation boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real 38\u201359/140\u2013149, binary chunks 310\u2013319, arbitrary handles 320\u2013329, soft-pointer IDs 330\u2013339, hard-pointer IDs 340\u2013349, text 1\u20134/6\u20139/300\u2013309, control group 102, points 10\u201317, and component groups 210\u2013219. XRECORD groups 280\u2013289 remain an exact open candidate pending resolution of the code-280 header role and binary type width. Other XDATA semantics, output retention/remapping, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected XRECORD soft-pointer framing boundary for groups 330\u2013339 is covered for generated AC1027 input. Pointer graph closure/remapping, XRECORD CLI retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
+        "readinessReason": "The selected XRECORD hard-pointer framing boundary for groups 340\u2013349 is covered for generated AC1027 input. Pointer graph closure/remapping, XRECORD CLI retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
       }
     ]
   },
@@ -18884,6 +18924,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xrecord-soft-pointers-330-339-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xrecord-soft-pointers-330-339-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Autodesk classifies XRECORD groups 340\u2013349 as Hard pointer ID. The local xRecordCodeIsHandle classifier includes these codes, the Binary DXF string reader requires a NUL terminator, and DRW_XRecord::parseCode retains parsed handles in the typed handle and ordered entry views. Generated AC1027 controls cover all zero-, one-, and two-byte unterminated prefixes for ten codes, complete typed values, callback withholding, CLI destination preservation, and corrected retries. The completed scope is this exact XRECORD hard-pointer handle-string framing boundary; pointer graph closure/remapping, independent producer interpretation, and DWG behavior remain separate.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xrecord-hard-pointers340-349-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-hard-pointer-groups340-349-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-soft-pointer-groups330-339-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 126,
+      "newActiveTotal": 127,
+      "oldCompletedTotal": 121,
+      "newCompletedTotal": 122,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xrecord-hard-pointers-340-349-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xrecord-hard-pointers-340-349-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

@@ -2626,6 +2626,112 @@ static bool binaryDxfXrecordSoftPointers330To339FileCallbackBoundary(
     }
     return true;
 }
+static std::uint32_t binaryDxfXrecordHardPointerValue340To349(int code){
+    const unsigned decimal=32u+static_cast<unsigned>(code-340);
+    return static_cast<std::uint32_t>((decimal/10u)*16u+decimal%10u);
+}
+static bool writeBinaryDxfXrecordHardPointers340To349CliCorpus(
+    const std::filesystem::path& directory){
+    std::ostringstream bytes(std::ios::out|std::ios::binary);
+    bytes.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    dxfWriterBinary writer(&bytes);
+    writer.setVersion("AC1027",true);
+    bool ok=writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"HEADER")
+        &&writer.writeString(9,"$ACADVER")
+        &&writer.writeString(1,"AC1027")
+        &&writer.writeString(0,"ENDSEC")
+        &&writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"OBJECTS")
+        &&writer.writeString(0,"XRECORD")
+        &&writer.writeString(5,"2F")
+        &&writer.writeString(330,"0")
+        &&writer.writeString(100,"AcDbXrecord");
+    for(int code=340;code<=349&&ok;++code)
+        ok=writer.writeString(code,std::to_string(32+code-340));
+    ok=ok&&writer.writeString(0,"ENDSEC")&&writer.writeString(0,"EOF")
+        &&!writer.hasWriteError();
+    if(!ok)return false;
+    const std::string complete=bytes.str();
+    if(!writeFile(directory/"xrecord-hard-pointer-groups-340-349-complete.dxf",complete))
+        return false;
+    const std::string body="AcDbXrecord";
+    const auto bodyAt=complete.find(body);
+    if(bodyAt==std::string::npos||bodyAt+body.size()>=complete.size()
+        ||complete[bodyAt+body.size()]!='\0')return false;
+    std::size_t searchFrom=bodyAt+body.size()+1u;
+    for(int code=340;code<=349;++code){
+        const unsigned char codeBytes[]{
+            static_cast<unsigned char>(code&0xff),
+            static_cast<unsigned char>((code>>8)&0xff)};
+        const std::string marker(reinterpret_cast<const char*>(codeBytes),
+                                 sizeof(codeBytes));
+        const auto at=complete.find(marker,searchFrom);
+        const std::string value=std::to_string(32+code-340);
+        if(at==std::string::npos||at+2u+value.size()>=complete.size()
+            ||complete.compare(at+2u,value.size(),value)!=0
+            ||complete[at+2u+value.size()]!='\0')return false;
+        searchFrom=at+2u+value.size()+1u;
+        for(std::size_t prefix=0u;prefix<=value.size();++prefix){
+            const auto malformed=complete.substr(0u,at+2u+prefix);
+            const auto name="group"+std::to_string(code)
+                +"-hard-pointer-prefix-"+std::to_string(prefix)+".dxf";
+            if(!writeFile(directory/name,malformed))return false;
+        }
+    }
+    return true;
+}
+class BinaryDxfXrecordHardPointerSink340To349:public Bare{
+public:
+    unsigned xrecordCallbacks=0u;
+    bool xrecordValuesValid=true;
+    void addXRecord(const DRW_XRecord& record) override{
+        ++xrecordCallbacks;
+        if(!record.m_values.empty()||record.m_handleValues.size()!=10u
+            ||record.m_dataEntries.size()!=10u){
+            xrecordValuesValid=false;return;
+        }
+        for(std::size_t i=0u;i<record.m_handleValues.size();++i){
+            const int code=340+static_cast<int>(i);
+            const auto expected=binaryDxfXrecordHardPointerValue340To349(code);
+            const auto& entry=record.m_dataEntries[i];
+            if(record.m_handleValues[i]
+                    !=std::make_pair(code,expected)
+                ||entry.code()!=code||entry.type()!=DRW_Variant::INTEGER64
+                ||static_cast<std::uint64_t>(entry.content.i64)!=expected)
+                xrecordValuesValid=false;
+        }
+    }
+};
+static bool binaryDxfXrecordHardPointers340To349FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXrecordHardPointers340To349CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xrecord-hard-pointers-340-349-callback-boundary.dxf";
+    BinaryDxfXrecordHardPointerSink340To349 sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream completeInput(
+        directory/"xrecord-hard-pointer-groups-340-349-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    for(int code=340;code<=349;++code){
+        const std::string value=std::to_string(32+code-340);
+        for(std::size_t prefix=0u;prefix<=value.size();++prefix){
+            const auto malformedPath=directory/("group"+std::to_string(code)
+                +"-hard-pointer-prefix-"+std::to_string(prefix)+".dxf");
+            std::ifstream malformedInput(malformedPath,std::ios::binary);
+            if(!malformedInput)return false;
+            const std::string malformed(
+                (std::istreambuf_iterator<char>(malformedInput)),{});
+            const unsigned previous=sink.xrecordCallbacks;
+            if(!writeFile(path,malformed)||reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous)return false;
+            if(!writeFile(path,complete)||!reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous+1u
+                ||!sink.xrecordValuesValid)return false;
+        }
+    }
+    return true;
+}
 static double binaryDxfXrecordPointValue10To17(int pointCode,int component){
     return static_cast<double>(pointCode*10+component)+0.125;
 }
@@ -3090,6 +3196,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-soft-pointers-330-339-cli-corpus"){
         return writeBinaryDxfXrecordSoftPointers330To339CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-hard-pointers-340-349-cli-corpus"){
+        return writeBinaryDxfXrecordHardPointers340To349CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-points-10-17-cli-corpus"){
         return writeBinaryDxfXrecordPoints10To17CliCorpus(argv[2])?0:1;
     }
@@ -3138,6 +3247,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXrecordChunks310To319FileCallbackBoundary(directory))return 86;
     if(!binaryDxfXrecordHandles320To329FileCallbackBoundary(directory))return 87;
     if(!binaryDxfXrecordSoftPointers330To339FileCallbackBoundary(directory))return 88;
+    if(!binaryDxfXrecordHardPointers340To349FileCallbackBoundary(directory))return 89;
     if(!binaryDxfXrecordPoints10To17FileCallbackBoundary(directory))return 82;
     if(!binaryDxfXrecordPoints210To219FileCallbackBoundary(directory))return 83;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;
