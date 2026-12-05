@@ -86,6 +86,14 @@ public:
   };
   using Frames = std::array<Frame, FrameCount>;
 
+  // Bounds-check an observer-supplied slot before indexing the fixed frame
+  // array. Returning a pointer to const keeps the retained frame read-only.
+  [[nodiscard]] static const Frame *frameAt(const Frames &frames,
+                                             FrameSlot slot) noexcept {
+    const std::size_t index = static_cast<std::size_t>(slot);
+    return index < FrameCount ? &frames[index] : nullptr;
+  }
+
   virtual ~DwgIsoReaderCandidateRequest() = default;
   // Fill slots in FrameSlot order. Invalid, null or duplicate handles decline
   // the optional capture without changing the ordinary read.

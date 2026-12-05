@@ -5329,7 +5329,9 @@
         "parent": "C3.1.remaining-after-mechanical-header",
         "status": "open",
         "evidence": [
-          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md",
+          "docs/research/p0-c3-iso-reader-frame-accessor-build-2026-12-05.log",
+          "docs/research/p0-c3-iso-reader-frame-accessor-build-2026-12-05.json"
         ],
         "completionCommit": null,
         "supersededBy": [],
@@ -5341,7 +5343,7 @@
         "acceptance": "Expose each retained frame, control and provider receipt through private checked accessors only. Return immutable owned body data, complete bit lengths, source offset/space and ordinal; reject every invalid control/member/frame index without changing state. Independently rewalk each returned body and verify frame type, handle, field windows, handle-token width/role/target and following boundary against that receipt. Compare the selected LINE owner, XY/Z, thickness, extrusion and modeled common state with independently walked bytes; compare EED items and APPID/LAYER names with their independently walked source frames and the same-read typed records. Use ODA §20 common framing and §28 EED carrier/item boundaries as layout authority. Keep unresolved or typed-only fields explicit.",
         "scopePolicy": "Private test/inspection access to one selected retained candidate; not a production API or immutable session witness.",
         "progressGroup": "C3.1.iso-reader-candidate",
-        "readinessReason": "The current observer receives the frame array by const reference, but checked slot/member accessors and an independent body rewalk comparing token roles, widths, targets, LINE fields, EED and provider names to typed same-read records are not implemented or source-matched."
+        "readinessReason": "A bounds-checked const frameAt accessor is implemented and the exact header candidate cleanly compiles (see build receipt). Invalid-index behavior has not been run; independent body framing/handle-token rewalk, LINE/EED/provider comparison and source-matched behavior controls remain open."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",

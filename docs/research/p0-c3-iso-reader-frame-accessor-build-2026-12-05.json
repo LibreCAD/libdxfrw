@@ -1,0 +1,53 @@
+{
+  "baseCommit": "b9c81abe3740fff03096c5db9fd924b7b8abc981",
+  "build": {
+    "artifacts": {
+      "build-c3/CMakeCache.txt": {
+        "bytes": 19394,
+        "sha256": "6c8d7c9a5538e93dbeffa3eeeb83a9ffb5254f0bdf072090dfa967e41acb2a10"
+      },
+      "build-c3/dwg2dxf/dwg2dxf": {
+        "bytes": 53244072,
+        "sha256": "3e2f52895965985364c4112b92ba64bf61e871b89c328278746e657d9e7e601c"
+      },
+      "build-c3/libdxfrw.a": {
+        "bytes": 59455120,
+        "sha256": "b5859a9576188b01d66a29ebf7553cd050c62a368eac67ab9f58aa38ede7e89f"
+      }
+    },
+    "command": "cmake --build build-c3 --target dwg2dxf --clean-first -j2",
+    "compiler": "Apple clang 21.0.0 via /usr/bin/c++",
+    "configureCommand": "cmake -S . -B build-c3 -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "exitCode": 0,
+    "generator": "Unix Makefiles",
+    "log": {
+      "bytes": 4420,
+      "path": "docs/research/p0-c3-iso-reader-frame-accessor-build-2026-12-05.log",
+      "sha256": "5d2f0509b267fb2062c28073cbb0b3c94fea73360f3a2a5c592fa7ee779f0be2"
+    },
+    "onlyWorktreeChange": "src/intern/dwgreader.h with the candidatePatch sha256 above",
+    "shellNotice": "The login shell printed a missing /private/tmp/libdxfrw-cargo/env notice before the build; the build still exited 0 and reached 100%.",
+    "testsAddedOrRun": false,
+    "worktree": "/private/tmp/libdxfrw-c3-dcb100c03",
+    "worktreeHead": "dcb100c03d9af69263d85ae1da32aaf697000a1f"
+  },
+  "candidatePatch": {
+    "bytes": 126981,
+    "patchSha256": "9a72146cf8bd924cdc48f0cb61894dafa74d222fdea727df1968d62f17154d8e",
+    "path": "src/intern/dwgreader.h",
+    "sha256": "6cc8d94fd665884c7414f4753314eeed0888dcc902f4143c96c20b485e964e04"
+  },
+  "date": "2026-12-05",
+  "disposition": {
+    "readiness": "conditional",
+    "remaining": "No invalid-slot runtime control was run. Independent body framing/handle-role/target rewalk, LINE/EED/provider comparison, source-matched callback controls and exact-parent integration remain open.",
+    "sliceCredit": 0,
+    "supportClaimEffect": "none"
+  },
+  "implementation": "Adds DwgIsoReaderCandidateRequest::frameAt(const Frames&, FrameSlot), returning a pointer to const Frame for in-range slots and nullptr for out-of-range enum values including Count.",
+  "schema": "libdxfrw-c3-iso-reader-frame-accessor-build-v1",
+  "slice": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk",
+  "sourceBaseCommit": "dcb100c03d9af69263d85ae1da32aaf697000a1f",
+  "sourceEquivalence": "The source blobs in src/intern/dwgreader.cpp, src/intern/dwgreader.h and src/libdwgr.cpp are identical between baseCommit and sourceBaseCommit before the candidate patch.",
+  "status": "partial implementation checkpoint; slice remains open"
+}

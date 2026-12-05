@@ -14,7 +14,7 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 
 ## Current progress, readiness and speed
 
-The ledger values below include the plan-only queue reconciliation on top of source checkpoint `dcb100c03d9a`. That source commit adds a private, opt-in AC1024 reader candidate with bounded frame capture and selected LINE-owner validation; it changes no public adapter or output-admission path and earns no slice credit. The current plan checkpoint changes scope/readiness only; the full C3.1 acceptance remains open.
+The ledger values below include the plan reconciliation at `b9c81abe` and the following source checkpoint. The AC1024 candidate retains bounded frames and validates the selected LINE owner; the new checked const frame accessor protects observer slot indexing. Neither change alters the public adapter or output admission, and neither earns slice credit. Invalid-index execution, independent frame rewalk and full C3.1 acceptance remain open.
 
 | Workstream | Completed / active | Open | Ready / conditional / blocked |
 |---|---:|---:|---:|
