@@ -2350,6 +2350,13 @@ add_test(NAME libdxfrw_security_ascii_dxf_group10_truncated_real
 set_tests_properties(libdxfrw_security_ascii_dxf_group10_truncated_real PROPERTIES
     LABELS "security;dxf;ascii;binary;string;terminator;generated;truncation;record;retry"
     TIMEOUT 30)
+add_test(NAME libdxfrw_security_binary_dxf_group90_int32_truncation
+    COMMAND libdxfrw_dxf_ascii_group10_truncated_real_security_tests
+        --binary-group90-int32-truncation)
+set_tests_properties(libdxfrw_security_binary_dxf_group90_int32_truncation
+    PROPERTIES
+        LABELS "security;dxf;binary;int32;generated;truncation;record;retry"
+        TIMEOUT 30)
 add_executable(libdxfrw_dwg2dxf_adapter_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf_adapter_tests.cpp
     ${_libdxfrw_test_adapter_source}

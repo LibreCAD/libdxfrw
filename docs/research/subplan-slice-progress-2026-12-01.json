@@ -12740,15 +12740,18 @@
         "readiness": "conditional",
         "dependsOn": "Next candidate is standalone-safe Binary DXF group 90 (Int32). Bind the four-byte payload boundary to dxfReaderBinary::readInt32 and retain the direct-record observer/state controls; keep higher-level import/output preservation as an explicit parent gate.",
         "acceptance": "Pin a complete Binary DXF group 90 record and exact truncations before and within its four-byte value. Prove bounded refusal, invalidated record state, no observer publication and corrected same-reader retry. Qualify the selected file-level callback/output preservation boundary; keep other DXF records and DWG entity/object/file-frame profiles as separate work.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
-          "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.json — adjacent Binary DXF group-code coverage; group 90 remains uncovered",
-          "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json — adjacent binary-chunk length coverage; group 90 remains uncovered",
-          "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.json — adjacent binary-chunk payload coverage; group 90 remains uncovered"
+          "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.json",
+          "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.md"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
-        "readinessReason": "Next candidate selected: Binary DXF group 90 (fixed-width Int32). The classifier maps codes 90–99 to Int32 in src/intern/dxfcode.h, and dxfReaderBinary::readInt32 requires all four payload bytes in src/intern/dxfreader.cpp. Closed group-10 and group-310 controls do not exercise this numeric field. Keep conditional until a current-source full/truncated/refusal/corrected-same-reader control proves record-state clearing and no observer publication, and the selected file-level callback/output preservation boundary is qualified."
+        "readinessReason": "Retired into the completed Binary DXF group 90 direct-record truncation control and an explicit residual for file-level callback/output behavior and subsequent DXF/DWG truncation profiles.",
+        "supersededBy": [
+          "SEC.4.binary-dxf-group90-int32-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90.remaining"
+        ]
       },
       {
         "parent": "SEC.untrusted-input-resilience",
@@ -12796,6 +12799,39 @@
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
         "supersededBy": [],
         "readinessReason": "No next exact source/version count or length owner has been selected; owner inventory is the prerequisite."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group90-int32-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Prove complete and truncated Binary DXF group 90 Int32 records clear record state, suppress malformed observer publication and permit corrected same-reader retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The Binary DXF group 90 classifier, fixed-width Int32 reader and direct-record observer contract are pinned in current source.",
+        "acceptance": "Generate a valid group 90 four-byte Int32 record and strict prefixes missing zero through three payload bytes. Prove valid decoding, bounded refusal, scalar/record-state clearing, no malformed observer publication and corrected retry on the same reader. Keep whole-file consumer callback/output behavior as a separate parent gate.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.json",
+          "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One exact record/version/value boundary per child; preserve file-level and later-profile work in explicit residual slices.",
+        "supersededBy": [],
+        "readinessReason": "The generated positive and all four payload truncations passed regular and AddressSanitizer focused CTests; corrected same-reader retry passed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify file-level callback/output preservation for Binary DXF group 90 and select subsequent DXF/DWG truncation boundaries.",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The direct Binary DXF group 90 reader control is closed. Select the file-backed dxfRW operation and callback/output boundary that consumes the malformed record, then identify later independent DXF and DWG truncation owners.",
+        "acceptance": "For the selected file-level group 90 profile, prove valid parsing, exact value truncation refusal, no consumer callback or destination replacement on failure, and corrected retry where supported. Then split subsequent DXF record and DWG entity/object/file-frame profiles into exact owner-specific controls; preserve the original parent exit conditions.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/record or file boundary per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "The direct reader is qualified, but the file-backed consumer/output owner and subsequent exact truncation profiles have not been selected."
       }
     ]
   },
@@ -16486,6 +16522,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.json",
         "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated Binary DXF group 90 direct-record profile now proves complete four-byte Int32 decoding, refusal at every incomplete value length (zero through three bytes), record/scalar reset, no malformed observer publication and corrected same-reader retry under regular and AddressSanitizer focused tests. Retire that direct-record outcome into a completed child while preserving the unqualified file-level callback/output boundary and subsequent DXF/DWG truncation work as a conditional residual.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group90-int32-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+      ],
+      "oldActiveTotal": 84,
+      "newActiveTotal": 85,
+      "oldCompletedTotal": 80,
+      "newCompletedTotal": 81,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.json",
+        "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.md"
       ]
     }
   ],

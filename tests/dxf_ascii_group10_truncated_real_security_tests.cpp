@@ -13,12 +13,14 @@ public:
     int code{0};
     DxfReadRecordView::Kind kind{DxfReadRecordView::Text};
     double real{0.0};
+    std::int32_t integer{0};
 
     void observe(const DxfReadRecordView& record) noexcept override {
         ++calls;
         code = record.code;
         kind = record.kind;
         real = record.real;
+        integer = record.integer;
     }
 };
 
@@ -52,6 +54,16 @@ static std::string binaryGroup10(std::size_t realBytes) {
     std::memcpy(&bits, &real, sizeof(bits));
     for (std::size_t i = 0; i < realBytes; ++i)
         wire.push_back(static_cast<char>((bits >> (i * 8u)) & 0xffu));
+    return wire;
+}
+
+static std::string binaryGroup90(std::size_t valueBytes) {
+    std::string wire("AutoCAD Binary DXF\r\n\x1a\0", 22u);
+    wire.push_back(static_cast<char>(90));
+    wire.push_back('\0');
+    constexpr std::uint32_t value = 0x12345678u;
+    for (std::size_t i = 0; i < valueBytes; ++i)
+        wire.push_back(static_cast<char>((value >> (i * 8u)) & 0xffu));
     return wire;
 }
 
@@ -264,6 +276,57 @@ static bool runBinaryGroupCodeTruncation() {
     return true;
 }
 
+static bool runBinaryGroup90Int32Truncation() {
+    constexpr std::int32_t value = 0x12345678;
+    const std::string complete = binaryGroup90(4u);
+    int code = 0;
+    DxfReadRecordView published;
+    std::istringstream firstInput(complete, std::ios::in | std::ios::binary);
+    firstInput.seekg(22, std::ios::beg);
+    BinaryReaderProbe reader(&firstInput);
+    RecordProbe observer;
+    reader.exchangeRecordObserver(&observer);
+    if (!reader.readRec(&code) || code != 90
+        || reader.type != dxfReader::INT32 || reader.getInt32() != value
+        || !reader.currentRecordView(published) || published.code != 90
+        || published.kind != DxfReadRecordView::Integer
+        || published.integer != value || observer.calls != 1u
+        || observer.code != 90 || observer.kind != DxfReadRecordView::Integer
+        || observer.integer != value)
+        return false;
+
+    for (std::size_t valueBytes = 0u; valueBytes < 4u; ++valueBytes) {
+        const std::string truncated = binaryGroup90(valueBytes);
+        if (truncated.size() != 24u + valueBytes
+            || complete.compare(0u, truncated.size(), truncated) != 0)
+            return false;
+
+        std::istringstream truncatedInput(
+            truncated, std::ios::in | std::ios::binary);
+        truncatedInput.seekg(22, std::ios::beg);
+        reader.replaceStream(&truncatedInput);
+        if (reader.readRec(&code) || reader.type != dxfReader::INVALID
+            || !reader.hasNoRecordData() || reader.getInt32() != 0
+            || reader.getUInt32() != 0u
+            || reader.currentRecordView(published)
+            || observer.calls != 1u)
+            return false;
+    }
+
+    std::istringstream retryInput(complete, std::ios::in | std::ios::binary);
+    retryInput.seekg(22, std::ios::beg);
+    reader.replaceStream(&retryInput);
+    if (!reader.readRec(&code) || code != 90
+        || reader.type != dxfReader::INT32 || reader.getInt32() != value
+        || !reader.currentRecordView(published) || published.code != 90
+        || published.kind != DxfReadRecordView::Integer
+        || published.integer != value || observer.calls != 2u
+        || observer.code != 90 || observer.kind != DxfReadRecordView::Integer
+        || observer.integer != value)
+        return false;
+    return true;
+}
+
 static bool run() {
     const std::string complete = "10\n1e+2\n";
     std::string truncated = complete;
@@ -348,13 +411,27 @@ static bool run() {
         return false;
     if (!runBinaryGroupCodeTruncation())
         return false;
+    if (!runBinaryGroup90Int32Truncation())
+        return false;
 
     std::cout << "ASCII/Binary DXF group 10 and Binary DXF string/chunk truncation: PASS"
               << " removedBytes=1 malformedPublished=0 retrySameReader=1\n";
     return true;
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2
+        && std::string(argv[1]) == "--binary-group90-int32-truncation") {
+        if (!runBinaryGroup90Int32Truncation()) {
+            std::cerr << "Binary DXF group 90 Int32 truncation and retry: FAIL\n";
+            return 1;
+        }
+        std::cout << "Binary DXF group 90 Int32 truncation and retry: PASS"
+                  << " valueTruncations=4 malformedPublished=0 retrySameReader=1\n";
+        return 0;
+    }
+    if (argc != 1)
+        return 2;
     if (!run()) {
         std::cerr << "ASCII DXF group 10 truncated real field and retry: FAIL\n";
         return 1;
