@@ -1,0 +1,59 @@
+{
+  "schema": "libdxfrw-parser-security-workflow-registration-v1",
+  "status": "implemented-hosted-execution-pending",
+  "workflow": ".github/workflows/parser-security.yml",
+  "triggerEvents": [
+    "push",
+    "pull_request",
+    "workflow_dispatch"
+  ],
+  "runner": {
+    "label": "ubuntu-24.04",
+    "architecture": "runner-provided-x64"
+  },
+  "toolchain": {
+    "compiler": "gcc-13 / g++-13",
+    "sanitizers": [
+      "AddressSanitizer",
+      "UndefinedBehaviorSanitizer"
+    ],
+    "compilerFlags": "-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined",
+    "linkerFlags": "-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+  },
+  "bounds": {
+    "jobTimeoutMinutes": 35,
+    "ctestPerTestTimeoutSeconds": 300,
+    "artifactRetentionDays": 90,
+    "perProcessRssLimit": null
+  },
+  "buildType": "Debug",
+  "targets": [
+    "libdxfrw_hardening_tests",
+    "libdxfrw_wave1_tests",
+    "libdxfrw_dwg_object_vectors_tests",
+    "libdxfrw_diagnostic_tests",
+    "libdxfrw_long_fuzz_tests"
+  ],
+  "ctestRegex": "^(libdxfrw_hardening|libdxfrw_security_dxf_budget_corpus|libdxfrw_security_dwg_object_budget_corpus|libdxfrw_dwg_decompressor_size_bounds|libdxfrw_ac1024_table_content_spec_vectors|libdxfrw_diagnostic|libdxfrw_long_fuzz)$",
+  "manifestFields": [
+    "checked-out Git commit and tree",
+    "runner image and architecture",
+    "compiler, CMake, Ninja and CTest versions",
+    "source and test generator SHA-256 values",
+    "relevant CMake cache values and sanitizer flags",
+    "test selection, configure/build/CTest logs and CTest exit code"
+  ],
+  "corpus": {
+    "kind": "deterministic runtime-generated parser vectors",
+    "individualVectorHashes": false,
+    "reason": "Current deterministic tests do not serialize or hash every generated vector."
+  },
+  "observedRuns": [],
+  "openEvidence": [
+    "Run the workflow on an exact release candidate and archive the hosted artifact.",
+    "Triage and record every sanitizer finding, timeout or crash artifact.",
+    "Add or select a bounded hosted coverage-guided corpus and record seed hashes.",
+    "Choose and enforce an explicit per-process memory bound where the hosted runner permits it.",
+    "State uncovered formats and platforms from observed results."
+  ]
+}

@@ -8595,17 +8595,21 @@
       {
         "parent": "SEC.untrusted-input-resilience",
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.5.hosted-asan-ubsan-regression-workflow",
+          "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
+          "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
+        ],
         "id": "SEC.5.security-release-gate",
         "deliverable": "Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate",
         "stage": "integration",
         "readiness": "conditional",
         "dependsOn": "SEC.2 sanitizer campaign and SEC.3/SEC.4 corpus and regression outputs; pin supported release toolchains and CI runner constraints.",
         "acceptance": "Run the supported sanitizer and bounded fuzz jobs on exact release source/build manifests. Publish corpus/input hashes, compiler flags, time and memory ceilings, completed tests, sanitizer logs and disposition of every crash. Include destination-preservation, parse-failure diagnostics and same-instance retry controls where applicable. Explicitly state uncovered platforms and formats.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "readinessReason": "No project-level security test workflow or sanitizer preset was found in the inspected CMake/test configuration; define supported CI runners after the parser campaign and fuzz runtime are established."
+        "readinessReason": "Repository inspection found existing cross-platform qualification and a deterministic fuzz job, so the prior no-project-workflow rationale was inaccurate. SEC.5 is split into the dedicated sanitizer workflow registration and separate hosted-run evidence and coverage-guided corpus outcomes."
       },
       {
         "id": "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
@@ -12193,6 +12197,56 @@
         "status": "open",
         "evidence": [],
         "readinessReason": "The AC1024 inline TABLECONTENT merged-range count is closed. No next independent count/length owner has yet been selected and source-bound; the conditional residual names the ODA/source/state prerequisites required to make that selection ready."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "This child is limited to its named hosted workflow or observed run outcome. Do not infer release qualification from workflow registration or from an unobserved hosted run.",
+        "id": "SEC.5.hosted-asan-ubsan-regression-workflow",
+        "deliverable": "Register a dedicated hosted GCC 13 ASan/UBSan job for deterministic parser-security regressions",
+        "stage": "integration",
+        "readiness": "ready",
+        "dependsOn": "SEC.2 deterministic sanitizer campaign, SEC.3 fuzz drivers and the SEC.4 generated regression vectors are available; the repository already pins the Ubuntu 24.04 runner and Actions revisions in its qualification workflows.",
+        "acceptance": "Add a push, pull-request and manual workflow on ubuntu-24.04 using gcc-13/g++-13 with ASan and UBSan. Build the named hardening, diagnostic, decompressor, AC1024 TABLE-vector and deterministic long-fuzz targets; bound each CTest to 300 seconds and the job to 35 minutes. Upload a run manifest binding commit/tree, runner and tool versions, relevant source/test hashes, CMake configuration, selected tests, CTest output and exit code. State explicitly that runtime-generated vectors are not individually serialized/hashed and the job has no per-process RSS cap. This slice closes workflow registration only; it makes no claim that the hosted job has run.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.md",
+          "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.json",
+          ".github/workflows/parser-security.yml"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "readinessReason": "The CMake targets, generated regression controls, fixed hosted runner and repository-pinned checkout/artifact actions are source-bound. The committed workflow adds the named execution and evidence contract without overstating an observed result.",
+        "result": "Registration is committed. The first hosted run, its result artifact and crash disposition remain separate conditional work."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "This child is limited to its named hosted workflow or observed run outcome. Do not infer release qualification from workflow registration or from an unobserved hosted run.",
+        "id": "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
+        "deliverable": "Capture and disposition the dedicated hosted sanitizer/regression run on a release candidate",
+        "stage": "release-gate",
+        "readiness": "conditional",
+        "dependsOn": "SEC.5.hosted-asan-ubsan-regression-workflow is registered. A hosted run for an exact release-candidate commit and its uploaded artifact are not available in this local workspace.",
+        "acceptance": "Run the workflow for an exact release candidate. Retain the run manifest, configured cache and CTest/sanitizer output; record actual compiler/build/test results and resource observations. Triage every finding, crash artifact, failure and timeout, and state the platforms and formats the result covers. Do not claim an RSS cap unless the run enforces one.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "readinessReason": "Execution requires a GitHub-hosted run of the committed workflow and an observed artifact; neither can be produced from this local repository state."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "This child is limited to its named hosted workflow or observed run outcome. Do not infer release qualification from workflow registration or from an unobserved hosted run.",
+        "id": "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow",
+        "deliverable": "Integrate a bounded hosted coverage-guided DXF/DWG corpus into release security qualification",
+        "stage": "release-gate",
+        "readiness": "conditional",
+        "dependsOn": "SEC.3 public-API libFuzzer drivers and generated seed tooling exist locally. Select the hosted Clang/libFuzzer version, approved seed sources and artifact/resource limits before wiring a release lane.",
+        "acceptance": "Add and run a hosted libFuzzer lane for ASCII DXF, Binary DXF and version-dispatched DWG using approved seeds. Bind every seed hash, compiler/runtime, source tree, sanitizer flags and max_total_time, timeout, RSS and max_len limits in the run artifact. Keep crash inputs and dispositions, promote minimized findings to deterministic regressions and state uncovered platforms and formats.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [],
+        "readinessReason": "The existing local libFuzzer smoke does not select or qualify a supported hosted runtime, release seed set, artifact contract or CI resource budget."
       }
     ]
   },
@@ -16298,6 +16352,28 @@
       "evidence": [
         "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.md",
         "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The prior SEC.5 rationale said no project-level qualification workflow existed, but repository inspection found cross-platform qualification workflows and a scheduled/manual deterministic fuzz job. The actual gap is a dedicated hosted ASan/UBSan security lane and observed release evidence. Split this broad outcome into the completed workflow-registration slice and independent conditional hosted-run and coverage-guided corpus gates.",
+      "addedIds": [
+        "SEC.5.hosted-asan-ubsan-regression-workflow",
+        "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
+        "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
+      ],
+      "retiredIds": [
+        "SEC.5.security-release-gate"
+      ],
+      "oldActiveTotal": 116,
+      "newActiveTotal": 118,
+      "oldCompletedTotal": 112,
+      "newCompletedTotal": 113,
+      "evidence": [
+        "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.md",
+        "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.json",
+        ".github/workflows/parser-security.yml"
       ]
     }
   ],
