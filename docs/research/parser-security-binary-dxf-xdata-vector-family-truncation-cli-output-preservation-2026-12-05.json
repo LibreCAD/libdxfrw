@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xdata-vector-family-truncation-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xdata-vector-family-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XDATA 3D point roles 1010-1013 and coordinate components 1020-1023/1030-1033",
+    "owner": "dxfReaderBinary::readDouble, DRW_Entity XDATA point assembly, file-backed dxfRW reader and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies group codes 1010-1059 as DxfValueKind::Dbl.",
+    "reader": "src/intern/dxfreader.cpp dispatches DxfValueKind::Dbl to readDouble; the binary record reader refuses incomplete 8-byte values.",
+    "entityParser": "src/drw_entities.cpp assembles the four XDATA point roles from each code and its +10/+20 coordinate components.",
+    "qualification": "This slice qualifies incomplete binary double payloads for all 12 XDATA vector components in group families 1010-1013, 1020-1023 and 1030-1033 through file-backed import and dwg2dxf destination preservation. It does not qualify other numeric XDATA codes or independent CAD producer behavior."
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXdataVectorFamilyCliCorpus",
+    "generatorLines": "1045-1091",
+    "fileReaderMember": "binaryDxfXdataVectorFamilyFileCallbackBoundary",
+    "fileReaderLines": "1092-1126",
+    "testSourceSha256": "7ef6f1731abfba9cba20da8033a9527b9b498d01e7b9e4ac795e7603a6a70a07",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xdata_vector_family_cli_output",
+    "cmakeLines": "2451-2459",
+    "cmakeSourceSha256": "be0cba0c2a3e8f44b04cce103af83e6c108e4dc64228440e88d3fac83d41b11d",
+    "testHarness": "tests/run_binary_dxf_xdata_vector_family_cli_output_test.cmake",
+    "testHarnessSha256": "49732660e91f2a289a943149972d13e68b6492f979053eac9cda950a59e6f263",
+    "manifestSha256": "e0574da9ac1154727cd964bbe7206d34e1c47ea9f17d603b374c8da78922d7b0",
+    "testedRevision": "6acfb4ce7fec412224ba0f62885c4223c146a625",
+    "testedWorkingTree": "The test source, CMake registration and harness are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The local generator emits an AC1027 Binary DXF with registered SECURITY_APP and layer 0, a valid POINT followed by a LINE, and four complete XDATA vectors (1010-1013), each containing distinct X/Y/Z values.",
+    "malformedInputs": "For each of the 12 component codes (1010, 1020, 1030, 1011, 1021, 1031, 1012, 1022, 1032, 1013, 1023, 1033), generate payload prefixes of zero through seven bytes after the 2-byte group code. This produces 96 physically truncated Binary DXF files.",
+    "fileReader": "The same dxfRW reader rejects every malformed file after the POINT callback and withholds the LINE callback. After each refusal, that same reader accepts the complete file and publishes both callbacks.",
+    "destination": "The CMake harness seeds a distinct destination with sentinel bytes for each of the 96 malformed inputs and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All 96 incomplete-double files fail during import and leave their destination byte-for-byte equal to the sentinel.",
+    "correctedInput": "The complete four-vector file converts successfully, replacing its sentinel; output contains the LINE and all four XDATA vector codes and their 12 distinct values.",
+    "limits": "Earlier POINT callbacks remain visible after later parse failure; no prefix-callback rollback is claimed. The fixtures are locally generated, with no independent producer or cross-platform claim."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_vector_family_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_vector_family_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1522,
+      "candidateCount": 1523,
+      "added": [
+        "libdxfrw_security_binary_dxf_xdata_vector_family_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "2a8bb05ab1102c2108ef631d619bed0d67e47536936c66d98ccd6bcf30d5a2ca",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}

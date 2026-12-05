@@ -13502,14 +13502,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-vector-family-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-vector-family-truncation-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified Binary DXF string/XDATA value or size, remaining DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the group 1002 XDATA structure output-preflight profile.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, and group 1002 structure output-preflight profiles are complete. Other XDATA/string values and remaining DXF/DWG input/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after all 12 Binary DXF XDATA 3D-vector component codes 1010-1013/1020-1023/1030-1033 passed incomplete-double file-reader, corrected-retry and CLI destination-preservation controls; other numeric XDATA and DXF/DWG owners remain active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xdata-vector-family-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF XDATA 3D-point vector family 1010-1013 and its +10/+20 coordinate records; keep other numeric XDATA codes and unrelated DXF/DWG owners distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify incomplete 8-byte double payload refusal for each XDATA vector coordinate, callback behavior, destination preservation, and corrected retry.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies 1010-1059 as doubles; dxfReaderBinary::readDouble reads the binary payload, and DRW_Entity::parseCode assembles vector roles 1010-1013 from their +10/+20 component codes. The registered-APPID/layer whole-file route is established; no vector-family incomplete-double CLI controls were registered.",
+        "acceptance": "In an AC1027 Binary DXF with registered SECURITY_APP and layer 0, truncate each of the 12 XDATA vector component doubles (codes 1010-1013, 1020-1023, 1030-1033) after every prefix of zero through seven bytes. Reject each file after the prior POINT callback, withhold the LINE callback, preserve the CLI destination, and accept the complete corrected file on the same dxfRW reader and CLI.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-vector-family-truncation-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-vector-family-truncation-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_vector_family_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The exact 3D-vector component family was bound to the binary double reader and entity assembly path. Regular and ASan/UBSan focused tests pass for all 96 malformed inputs, same-reader corrected retries and CLI destination preservation; clean hosted inventory adds exactly one test."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-vector-family-truncation-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified numeric/string XDATA value or size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the XDATA 1010-1013 vector-family profile.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF groups 10, 90, 310-319, 1004, 1001, XDATA groups 1000/1003/1005 terminators, group 1002 structure output preflight, and XDATA vector component groups 1010-1013 truncation profiles are complete. Other XDATA codes and remaining DXF/DWG input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "Group 1002 unclosed-control output preflight is now covered. Remaining XDATA codes and values, other binary string and numeric boundaries, DWG owners, and export-write failures have not been selected or bound to exact controls."
+        "readinessReason": "The XDATA 1010-1013 vector component family is now covered. Other numeric XDATA value/size boundaries, remaining DXF/DWG owners and export-write failures have not been selected or bound to exact controls."
       }
     ]
   },
@@ -17501,6 +17540,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-group1002-structure-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Binary DXF XDATA vector codes 1010-1013 and their +10/+20 component records use the classified double reader and typed three-coordinate assembly. Generated AC1027 controls exercise 96 incomplete payloads across all component codes, refuse before LINE publication, preserve the CLI destination, and accept corrected same-reader/CLI input. Retire the broad residual into this completed vector-family child and a conditional residual for other XDATA and input/output owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-vector-family-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-vector-family-truncation-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-group1002-structure-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 103,
+      "newActiveTotal": 104,
+      "oldCompletedTotal": 98,
+      "newCompletedTotal": 99,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-vector-family-truncation-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-vector-family-truncation-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
