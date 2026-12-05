@@ -1320,7 +1320,8 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
         DwgIsoCandidateFrameKind::Layer);
     evidence.complete = !candidate->evidenceCaptureFailed &&
         candidate->lineCaptured && candidate->tableEvidenceCaptured &&
-        candidate->appIdControlCaptured && candidate->layerControlCaptured &&
+        candidate->blockControlCaptured && candidate->appIdControlCaptured &&
+        candidate->layerControlCaptured &&
         !evidence.line.extendedData.empty() &&
         evidence.line.handle == candidate->frames[lineIndex].handle &&
         evidence.line.ownerHandle == evidence.blockRecord.identity.handle &&
@@ -1335,16 +1336,23 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
         evidence.appIdProvider.handle == candidate->frames[appIdIndex].handle &&
         evidence.layerProvider.handle == candidate->frames[layerIndex].handle &&
         evidence.line.layerHandle == evidence.layerProvider.handle &&
+        evidence.blockControl.handle == candidate->frames[
+            static_cast<std::size_t>(DwgIsoCandidateFrameKind::BlockControl)].handle &&
         evidence.appIdControl.handle == candidate->frames[
             static_cast<std::size_t>(DwgIsoCandidateFrameKind::AppIdControl)].handle &&
         evidence.layerControl.handle == candidate->frames[
             static_cast<std::size_t>(DwgIsoCandidateFrameKind::LayerControl)].handle &&
+        evidence.blockControl.orderedMemberSlots.size() ==
+            evidence.blockControl.orderedMemberRoles.size() &&
         evidence.appIdControl.orderedMemberSlots.size() ==
             evidence.appIdControl.orderedMemberRoles.size() &&
         evidence.layerControl.orderedMemberSlots.size() ==
             evidence.layerControl.orderedMemberRoles.size() &&
         hasExactlyOnce(evidence.blockRecord.orderedMemberHandles,
                        evidence.line.handle) &&
+        hasExactlyOnceWithRole(evidence.blockControl,
+                               evidence.blockRecord.identity.handle,
+                               DRW::DwgSoftOwnership) &&
         hasExactlyOnceWithRole(evidence.appIdControl,
                                evidence.appIdProvider.handle,
                                DRW::DwgSoftOwnership) &&
@@ -1368,6 +1376,7 @@ void dwgReader::failDwgIsoReaderCandidateEvidence() noexcept {
   candidate->evidenceCaptureFailed = true;
   candidate->evidence = {};
   candidate->retainedEvidenceBytes = 0u;
+  candidate->blockControlCaptured = false;
   candidate->appIdControlCaptured = false;
   candidate->layerControlCaptured = false;
   candidate->lineCaptured = false;
@@ -1406,7 +1415,10 @@ void dwgReader::captureDwgIsoReaderCandidateControl(
   try {
     DwgIsoReaderCandidateRequest::ControlMembership *target = nullptr;
     bool *captured = nullptr;
-    if (slot == DwgIsoCandidateFrameKind::AppIdControl) {
+    if (slot == DwgIsoCandidateFrameKind::BlockControl) {
+      target = &candidate->evidence.blockControl;
+      captured = &candidate->blockControlCaptured;
+    } else if (slot == DwgIsoCandidateFrameKind::AppIdControl) {
       target = &candidate->evidence.appIdControl;
       captured = &candidate->appIdControlCaptured;
     } else if (slot == DwgIsoCandidateFrameKind::LayerControl) {
@@ -10693,6 +10705,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       recordBlockControlMemberRoleError(oc, blockControl, offsetSpace);
     ret2 = ret2 && claimControlHandles(blockControl, /*skipAbsent=*/true);
     ret2 = ret2 && stageControlReceipt(oc, kBlockTable, blockControl);
+    captureDwgIsoReaderCandidateControl(
+        DwgIsoCandidateFrameKind::BlockControl, oc, blockControl);
     if (!ret2) {
       blockControl.handlesList.clear();
       DRW_DBG("\nWARNING: Block Record control parse failed\n");

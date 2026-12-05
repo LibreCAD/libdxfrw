@@ -143,6 +143,7 @@ public:
     } blockRecord;
     TableIdentity appIdProvider;
     TableIdentity layerProvider;
+    ControlMembership blockControl;
     ControlMembership appIdControl;
     ControlMembership layerControl;
   };
@@ -1477,6 +1478,7 @@ private:
     bool captureFailed{false};
     bool selectedLineOwnerValidated{false};
     bool evidenceCaptureFailed{false};
+    bool blockControlCaptured{false};
     bool appIdControlCaptured{false};
     bool layerControlCaptured{false};
     bool lineCaptured{false};
