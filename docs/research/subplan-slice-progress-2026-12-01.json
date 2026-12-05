@@ -13,15 +13,19 @@
     }
   },
   "countingPolicy": {
-    "formula": "100 * completed active slices / all active slices in that subplan, rounded to one decimal for display. Active means status open or complete; retired slices are excluded. The initial denominator remains fixed until an explicitly recorded scope change.",
-    "afterEveryCommit": "Report each subplan completed/total and percentage, readiness, IDs closed and completed-slice delta, plus shared implementation speed. A commit completing no slice has delta zero; do not award progress merely for a commit.",
+    "formula": "Completion equals 100 times completed active slices divided by all active slices. Active includes open and complete outcomes. Report open counts, one-decimal display percentages and six-decimal ratio-derived percentages. Calculate the net ratio change from integer counts. A zero denominator makes the ratio unavailable.",
+    "afterEveryCommit": "Compare every implementation, evidence, plan or scope commit with its first parent using python3 -B tools/research/report_subplan_progress.py --revision <commit> --markdown. Report all three plans, open counts, readiness, touched groups, scope effects and first-parent cadence. Refresh the latest snapshot in the main plan and link to it from each affected sub-plan. Checkpoint-only commits record the preceding commit.",
+    "checkpointZeroProgress": "Earned units equal closures minus reopenings. Earned pp equals 100 times earned units divided by the after-commit active denominator. A plan-only or scope-only change with zero closures and reopenings earns zero units and +0.0 pp, even if readiness or the cumulative ratio changes.",
+    "checkpointRecord": "Record exact commit and first-parent IDs, the bounded change and acceptance evidence, each plan's before/after open and completed counts, closure/reopening/retired-completed IDs, earned units and pp, denominator and completed-retirement effects, ratio-derived and displayed changes, readiness and next IDs, group effects and ten-commit cadence. Keep worktree projections labeled separately.",
     "completion": "The named deliverable itself must be complete, not merely inventoried or proposed. For a code deliverable, land the scoped behavior or extraction and its focused positive, failure/rollback and retry controls. For an explicitly named inventory or independent/native witness, record that specific outcome and provenance. Link durable evidence; no prior-baseline work is credited again. Git history identifies the closing commit without a self-referential hash.",
     "scopeChanges": "If the active slice itself still spans more profiles, operations or source families than the next change can finish, retire that slice and create explicit selected child slices plus residual slice(s); an already atomic child is not split merely because its original parent is broad. Record reason, retired ID, replacement IDs, old/new active totals and evidence in the same change. Previously completed work is not counted twice. Scope expansion or reopening invalid evidence can reduce the percentage; report that adjustment separately from completed-slice delta.",
     "parentGates": "Every original parent remains an exit gate: all of its active children and the parent’s original done condition must be satisfied. Splitting and counting a child does not promote format or native support.",
-    "readiness": "Each slice records ready, conditional, or blocked plus a concrete reason. Ready means its immediate local work can start; conditional means named prerequisites must be checked; blocked means a specifically required unavailable input is recorded. Refresh these statuses when evidence or access changes; native qualification remains a separate gate.",
+    "readiness": "Every open slice appears once in the execution queue. Ready means that the exact input, owning component, next action and reproducible acceptance check are available. Conditional names the prerequisite and the responsible workstream. Blocked names the unavailable input, the partial evidence and the event that would unblock work. Update dependent readiness when evidence changes. Remove completed rows from the queue and retain their IDs and evidence in this ledger.",
     "overlap": "Subplan slices differ in effort and can overlap; do not combine their percentages or use them as an ETA.",
     "statuses": "Allowed slice statuses: open, complete, retired. Count open and complete as active; count only complete in the numerator. A retired slice records nonempty replacement IDs, which must exist and retain its parent scope. A complete slice requires durable evidence and the named deliverable; an open slice has no completion credit. Scope-change records name old and new active totals and replacement IDs.",
-    "scopeChangeRecord": "For each later split or reopening, append a record with plan, reason, retired or reopened IDs, replacement IDs, old and new active totals, old and new completed totals, and supporting evidence. The initial decomposition record describes prior parent counts and active slice counts; no new work is credited."
+    "scopeChangeRecord": "For each later split or reopening, append a record with plan, reason, retired or reopened IDs, replacement IDs, old and new active totals, old and new completed totals, and supporting evidence. The initial decomposition record describes prior parent counts and active slice counts; no new work is credited.",
+    "implementationSpeed": "For the latest ten first-parent commits report exact endpoints, source-touching commits and percentage of the window, distinct src/ and dwg2dxf/ paths touched, elapsed committer-time span, and per-plan closures attributed separately to source-changing and other commits. These are observed integration cadence; unequal slice counts cannot be combined, converted to effort estimates, or used as an ETA. A window with no source-touching commits must show zero source-changing commits and zero source-attributed closures even if inventory or evidence slices closed in other commits.",
+    "progressGroups": "A progressGroup reports completed, open and active child counts alongside the owning plan. Group closures and reopenings earn credit. Completed member transfers and completed retirements change scope. With defined ratios, earned, denominator, retirement and membership effects sum to the group's net ratio change."
   },
   "plans": {
     "codec": [
@@ -260,14 +264,14 @@
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary",
         "deliverable": "Resolve FreeCAD’s DWG/DXF import boundary and identify any direct libdxfrw API dependency",
         "dependsOn": "Pin the FreeCAD source/patch set and exact importer module or executable used by the selected workflow. Trace the converter selection and command line from importer entry through conversion and DXF reopen; identify whether any linked target actually includes or links libdxfrw.",
-        "acceptance": "Record source commit and patch/tree hashes, importer target/runtime, converter executable hash/version and arguments, intermediate DXF handoff, and any direct libdxfrw headers/symbols if present. If the route invokes an external DWG converter and does not directly consume libdxfrw, document that as an explicit C0.2 scope disposition and identify the separate workflow gate that owns FreeCAD import behavior. Do not count an indirect converter workflow as C++ source or binary ABI compatibility evidence.",
+        "acceptance": "Pin the FreeCAD source commit, archive hash, patch-set digest, loaded importer module hashes and exact incremental build provenance. Trace DWG open through converter selection, complete argv, exit status, temporary DXF hash and reopen owner. Pin the converter executable and its libdxfrw library; state whether the CLI exposes a tool version or only an output-format option. For the exact loaded FreeCAD Import module, compare its hash to the runtime receipt, enumerate dynamic dependencies, scan defined and undefined demangled symbols, and hash-check the owning DXF implementation files for direct libdxfrw headers/tokens. Record a direct-link result or evidence-backed no-direct-link disposition. If this route only invokes an external converter, assign workflow behavior to the separate FreeCAD import gate and award no C++ API/ABI credit. Preserve exact profile and incremental-build/native/platform limitations.",
         "evidence": [
           "docs/research/p8d5-freecad-importer-input-inventory-2026-12-01.json",
           "docs/research/p0-cxx14-freecad-direct-link-disposition-2026-12-02.json",
           "tools/research/freecad_direct_link_disposition.py"
         ],
         "scopePolicy": "One pinned FreeCAD import route and converter artifact. Other import/export backends or FreeCAD revisions remain outside this child and must be named in the residual if they consume libdxfrw.",
-        "readinessReason": "The pinned importer, converter route, runtime module, dependency and symbol evidence establish the bounded direct-consumer disposition.",
+        "readinessReason": "The importer source and selected converter route have been inventoried locally; the bounded outcome is to establish the actual dependency boundary, including a documented no-direct-link disposition if applicable.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
@@ -5064,20 +5068,316 @@
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
-        "status": "open",
+        "status": "retired",
         "evidence": [
           "docs/research/p0-c3-iso-reader-candidate-remaining-2026-12-02.md"
         ],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls",
+          "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration"
+        ],
         "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate",
         "stage": "implementation",
-        "readiness": "ready",
+        "readiness": "conditional",
         "deliverable": "Retain a bounded non-admitting same-read ISO named-block LINE/EED reader candidate with source frames and control membership",
         "dependsOn": "Completed selected ISO physical-source and graph-source evidence; current source revision and applicable ODA DWG layout sections; selected external source remains local and producer unknown. Candidate is a private optional reader observation, not a source witness or an adapter/output capability.",
         "acceptance": "On the pinned local AC1024 ISO source, implement an explicitly opted-in private reader candidate that retains complete CRC-accepted bodies, bit lengths, offsets and ordinals for the selected LINE, its BLOCK_HEADER and BLOCK_CONTROL, APPID and APPID_CONTROL, and LAYER and LAYER_CONTROL from the same finalized reader. Preserve the 2634-byte block, 117 ordered member slots, 2088-byte opaque preview, ordered control slots including nulls and selected LINE EED, with checked per-frame, member and aggregate resource limits and no truncated or borrowed mutable state. Expose each retained control and provider source receipt, complete body and handle-bit length to the private observer through checked, read-only typed or bounds-checked accessors; test invalid indices and independently rewalk each returned frame. Walk physical types, applicable role/width/target tokens and ordered slots; compare the selected LINE owner, XY/Z, thickness, extrusion, modeled common state and resolved EED/APPID and LAYER names to independently walked bytes, and compare complete named-block membership and controls to same-read typed records and successfully replayed/finalized source publications. Verify selected LINE occurs once within the chosen block and in the parsed block census; distinguish this from proof that all possible block records were physically enumerated. Capture APPID and LAYER provider identity and extension pointers; explicitly characterize which BLOCK EED payloads and LAYER scalar fields remain typed-only or unverified. The private candidate is historical source evidence only: it has no dx_iface currentness, import-generation, foreign-session, extension-descendant, whole-drawing, staged writer or strict-output authority, and may remain readable after a later read. Do not expose it as the full witness. Exercise registered bounded wire and authentic external-source controls, wrong or missing providers/owners, role/width/target and duplicate/missing/member-order mutations, exact preview/body retention and over-cap/truncation; independently walk or compare pinned source frames and verify mutation cases reach their intended check. Exercise disabled and true null-sink baselines, ordinary callback/import parity, allocation/cap failure without lost callbacks, failed read/retry and separate-reader observations; distinguish historic identity from stale rejection. Keep optional capture allocations and frame rereads exclusive to explicit opt-in, measure reader size, allocation and bounded memory overhead against a true no-sink baseline; resolve or justify any unconditional increase. Preserve existing model-space/no-EED/no-extension behavior and test its registered regressions. Verify ISO strict ASCII and Binary output still refuses and preserves sentinels. Rebase to the exact integration parent and record relevant source-bound revalidations, clean build, affected 270-input FreeCAD and 791-input consumer workflows where their input manifests include changed reader/source files, and package/source inventories. No production output predicate, public interface vtable or format/native qualification is changed.",
         "scopePolicy": "A one-source, selected-reader observation only; no completion credit for the original full witness or any integrated/output gate. Historical source handle constants may select the external test but never confer production authority.",
-        "readinessReason": "Selected source and private candidate experiment are available; the documented comparator, resource and exact-parent revalidation work remains. The full witness and output gates are separate."
+        "readinessReason": "Split the broad candidate into five ordered outcomes with independent acceptance and per-commit progress; original candidate acceptance is preserved across the five leaves."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md",
+          "docs/research/p0-c3-iso-reader-candidate-frames-probe-2026-12-03.json",
+          "docs/research/p0-c3-iso-reader-physical-cap-corpus-2026-12-03.json",
+          "docs/research/p0-c3-iso-reader-candidate-readiness-recheck-2026-12-04.md",
+          "docs/research/p0-c3-iso-reader-candidate-current-commit-build-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Capture complete bounded source frames for the selected LINE, block owner and table providers behind explicit private opt-in",
+        "dependsOn": "The local generated controls and available corpus are complete, but obtain source-bound physical witnesses for an exact-owner BLOCK_HEADER over 65536 bytes and a distinct-frame aggregate above 262144 bytes with each frame at or below 65536 bytes. Then bind the candidate source/test/provider to an exact committed parent.",
+        "acceptance": "For the pinned AC1024 ISO input, when the private reader candidate is explicitly enabled, retain owned copies of the complete CRC-accepted object bodies for the selected LINE, BLOCK_HEADER, BLOCK_CONTROL, APPID, APPID_CONTROL, LAYER and LAYER_CONTROL. For each requested slot, require the resolved type to match its designated LINE/BLOCK_RECORD/BLOCK_CONTROL/APPID/APPID_CONTROL/LAYER/LAYER_CONTROL reader-dispatch type before retention. Require the retained BLOCK_HEADER full handle to equal the selected LINE `parentHandle` in the same read; a largest-block preview or unrelated type-correct BLOCK_RECORD is not an owner match. For every retained frame capture the full-width handle, decoded OBJECTS offset and address space, object-map ordinal, resolved/encoded type, body byte length, and exact available body/handle-stream bit lengths. Enforce per-frame and aggregate caps before allocation/copy. Never retain a pointer into a page buffer or mutable reader map. With capture disabled or a true null sink, allocate no candidate store and do not reread frames. Candidate allocation/cap failure may discard this optional observation but must preserve the ordinary read result and callbacks. A failed read and corrected retry must start with an empty candidate. This is a private observation only; it grants no adapter currentness, source witness or output authority. For corpus qualification, a sampled LINE provider profile is eligible only when its actual common-header layer handle resolves to the selected same-read LAYER and a code-1001 EED APPID name resolves to the selected same-read APPID; recheck both links on the candidate read. Count an exact-owner physical over-cap witness only when the oversized requested BLOCK_HEADER is the same-read LINE parent, and count an aggregate witness only for source-bound distinct requested frames whose individual bodies stay at or below 65,536 bytes while their measured sum exceeds 262,144 bytes. Type-correct unrelated frames, lower test caps, maximums below the limit, and provider inventories do not satisfy these physical-source gates.",
+        "scopePolicy": "One selected local AC1024 ISO read; optional reader observation only. No general support or admission claim.",
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "workStage": {
+          "asOfRevision": "21e0e290f1222e49167ea9fb6a8ac43c2ce28c06",
+          "scope": "Uncommitted worktree research checkpoint; this field does not alter status or accepted-unit totals.",
+          "completed": 6,
+          "total": 7,
+          "percent": 85.7,
+          "completedCheckpoints": [
+            "enabled-capture-path",
+            "pinned-frame-identity",
+            "true-null-sink",
+            "declined-disabled-request",
+            "callback-lifetime-member-clear",
+            "read-failure-and-retry"
+          ],
+          "partialCheckpoints": [],
+          "openCheckpoints": [
+            "durable-exact-parent-integration-binding"
+          ],
+          "acceptedChild": "0/1",
+          "acceptedProgressGroup": "0/5",
+          "previousCompleted": 5,
+          "previousPercent": 71.4,
+          "checkpointDelta": 1,
+          "percentPointDelta": 14.3,
+          "acceptedSliceDelta": 0
+        },
+        "readinessReason": "The exact dcb100c03 source compiles cleanly (see the build receipt), but the historical behavioral probe has different dwgreader.cpp and dwgreader.h hashes and cannot verify this commit. The 60-payload/164-owner and 65-profile scans found no exact-owner physical per-frame over-cap refusal or physical aggregate above 262,144 bytes; their maxima were 7,487/8,189 and 7,487/8,142 bytes. Source-matched controls and exact-parent integration remain open.",
+        "latestWorktreeEvidence": {
+          "asOfRevision": "21e0e290f1222e49167ea9fb6a8ac43c2ce28c06",
+          "sourceChangesAreUncommitted": true,
+          "receipt": "docs/research/p0-c3-iso-reader-candidate-frames-probe-2026-12-03.json",
+          "trueNullSink": {
+            "baselineAndNullSinkReadBufferSucceeded": true,
+            "firstErrorAndCallbackAggregateParity": true,
+            "requestCalled": false,
+            "observerCalled": false,
+            "baselineGlobalNewRequests": 116615,
+            "nullSinkGlobalNewRequests": 116615,
+            "baselineRequestedBytes": 10085594,
+            "nullSinkRequestedBytes": 10085594,
+            "allocationDeltaRequests": 0,
+            "allocationDeltaBytes": 0,
+            "scope": "Non-aligned C++ new/new[] within readBuffer only; not total memory or RSS."
+          },
+          "physicalCapCorpusScan": {
+            "localAc1024Sources": 9,
+            "eligibleSevenSlotProfiles": 6,
+            "sourcesWithoutEligibleSelection": 3,
+            "maximumSelectedFrameBytes": 2638,
+            "maximumSelectedAggregateBytes": 2838,
+            "productionFrameCapBytes": 65536,
+            "productionAggregateCapBytes": 262144,
+            "physicalOverCapWitnessFound": false,
+            "localAc1024Paths": 19,
+            "localAc1024UniquePayloads": 9,
+            "repositoryFixtureAliasPaths": 10,
+            "scope": "Historical narrow subset only: nine unique payloads from the original 19 paths; this subset found no cap witness in its six selected profiles.",
+            "supersededByFollowup": "docs/research/p0-c3-iso-reader-physical-cap-corpus-2026-12-03.json"
+          },
+          "stageCountBefore": 6,
+          "stageCountAfter": 6,
+          "acceptedChildBefore": "0/1",
+          "acceptedChildAfter": "0/1",
+          "acceptedGroupBefore": "0/5",
+          "acceptedGroupAfter": "0/5",
+          "earnedProgressDelta": 0,
+          "earnedPercentagePointDelta": 0.0,
+          "remaining": [
+            "physical-overcap-refusal-for-an-exact-line-owner-profile",
+            "physical-aggregate-cap-source-with-all-individual-frames-at-or-below-per-frame-cap",
+            "exhaustive-or-explicitly-bounded-provider-combination-coverage-and-gap statement",
+            "durable-exact-parent-integration-binding"
+          ],
+          "currentObjectiveProgress": {
+            "candidateGroup": "0/5 (0.0%)",
+            "framesChild": "0/1 (0.0%)",
+            "newlyAcceptedUnits": 0,
+            "newProgressPercent": 0.0,
+            "earnedPercentagePoints": 0.0,
+            "priorCoarseCodecCarryForward": "27/82 (32.9%)",
+            "detailedWorktreeLedger": "92/285 (32.3%; pending, not commit credit)"
+          },
+          "physicalCapCorpusFollowup": {
+            "receipt": "docs/research/p0-c3-iso-reader-physical-cap-corpus-2026-12-03.json",
+            "receiptSha256": "d050b931866506417bf5642d4b275dafbd68241cefdc6c563aa71d11660469b0",
+            "localAc1024Paths": 154,
+            "localAc1024UniquePayloads": 60,
+            "exactOwnerProfilesCompleted": 18,
+            "noCompleteSelection": 34,
+            "baselineParseFailures": 4,
+            "requestWithoutCompleteObserver": 4,
+            "maximumExactOwnerFrameBytes": 1457,
+            "maximumExactOwnerAggregateBytes": 1676,
+            "physicalPerFrameRefusal": {
+              "bodyBytes": 82916,
+              "capBytes": 65536,
+              "lineHandle": "0x30a",
+              "actualOwnerHandle": "0x306",
+              "requestedBlockHeaderHandle": "0x1f",
+              "actualOwnerMatch": false,
+              "sameSourceRetryRefused": true,
+              "correctedSameReaderRetrySucceeded": true
+            },
+            "physicalAggregateOverCapWitness": false,
+            "selectionLimit": "first eligible LINE and its exact parent per file; not every LINE-owner pair",
+            "acceptedProgressBefore": "0/5 group; 0/1 frames",
+            "acceptedProgressAfter": "0/5 group; 0/1 frames",
+            "workStageBefore": "6/7 (85.7%)",
+            "workStageAfter": "6/7 (85.7%)",
+            "pinnedCandidateProfile": {
+              "lineHandle": "0x2159",
+              "ownerHandle": "0x127",
+              "ownerRelationPhysicallyVerified": true,
+              "maximumFrameBytes": 2634,
+              "aggregateFrameBytes": 2833,
+              "physicalOverCapRefusalForSelectedOwnerFound": false,
+              "physicalAggregateOverCapSetFound": false
+            },
+            "allObservedLineOwnerSweep": {
+              "distinctProfiles": 164,
+              "exactOwnerMatches": 164,
+              "sevenFrameReadsWithoutCapFailure": 164,
+              "observerDelivered": 153,
+              "observerWithheldPartialCoverage": 11,
+              "maximumObservedFrameBytes": 7487,
+              "maximumRecordedAggregateBytes": 8189,
+              "physicalPerFrameCapRefusals": 0,
+              "physicalAggregateCapRefusals": 0,
+              "callbackParityMismatches": 0,
+              "ownerMismatches": 0,
+              "logSha256": "0e625bbe7a7789837c09c6caf846b45e6dd853a1db95e81cb8bf0cf118c0c5e7",
+              "probeSourceSha256": "7f09e0031c06eba8ef5daa42078e57fc1b8d4221916751386c2b2d1dd8c3ec66",
+              "probeBinarySha256": "48d35a6cb165902125655ac4074815bd47b27935d07b0f4eaef2fa9c3077e231",
+              "buildCommand": "g++ -O3 -DNDEBUG -std=c++17 -Wall -Wextra -pedantic -Werror -I src -I dwg2dxf tools/research/physical_iso_candidate_cap_probe.cpp build-gcc/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_iface.cpp.o build-gcc/dwg2dxf/CMakeFiles/dwg2dxf.dir/dx_batch_output_names.cpp.o build-gcc/libdxfrw.a -o /private/tmp/physical_iso_candidate_cap_probe_allowners",
+              "libdxfrwSha256": "bcc67de0bf5cc8cffa73000bb3085f003378acf8551f468372edf1aa1e43879f",
+              "dxIfaceObjectSha256": "ae425092ceb9bce7e2dfc98d1d25e1d48fba7b17059fdbe27b5f34b489eca7eb",
+              "dxBatchOutputNamesObjectSha256": "071aa5b2bc37c740f31ae1c58b3d3054148c998510a414e330c57572ba2a0869"
+            },
+            "providerBoundOwnerSweep": {
+              "profiles": 65,
+              "candidateReadProviderLinkRechecks": 65,
+              "completeObserverDeliveries": 65,
+              "partialCoverageWithheld": 0,
+              "callbackParityMismatches": 0,
+              "providerLinkMismatches": 0,
+              "maximumFrameBytes": 7487,
+              "maximumAggregateBytes": 8142,
+              "physicalPerFrameCapRefusals": 0,
+              "physicalAggregateCapRefusals": 0
+            }
+          },
+          "pinnedLineOwnerProof": {
+            "source": "/Users/dli/doc/dwg/title_block-iso.dwg",
+            "sourceSha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+            "physicalSourceReceipt": "docs/research/p0-c3-iso-named-line-physical-source-2026-12-02.md",
+            "physicalSourceReceiptSha256": "dea07623f0fba0663dceb320ca7f93d68ab4a6eb3c121b3d87d8d7d7dbc203d8",
+            "verifier": "tools/research/verify_iso_named_line_source.py",
+            "verifierSha256": "f8fc6020b56e89148936479d14f289f977946b915b92db0b489f3052aca738ed",
+            "lineHandle": "0x2159",
+            "ownerTokenRole": 4,
+            "ownerTokenEncodedLengthBytes": 2,
+            "physicalOwnerHandle": "0x127",
+            "sameReadTypedOwnerHandle": "0x127",
+            "selectedBlockMemberSlots": 117,
+            "selectedLineMembershipCount": 1,
+            "physicalGlobalUniquenessProven": false,
+            "acceptedProgressDelta": 0
+          },
+          "providerBoundOwnerSweep": {
+            "asOfRevision": "21e0e290f1222e49167ea9fb6a8ac43c2ce28c06",
+            "sourceChangesAreUncommitted": true,
+            "receipt": "docs/research/p0-c3-iso-reader-physical-cap-corpus-2026-12-03.json",
+            "receiptSha256": "d050b931866506417bf5642d4b275dafbd68241cefdc6c563aa71d11660469b0",
+            "sourceRows": 60,
+            "uniqueAc1024Payloads": 60,
+            "baselineReadSuccesses": 56,
+            "profileRule": "One representative LINE per distinct actual owner where its layer handle and first resolvable EED 1001 APPID resolve to same-read table records.",
+            "profiles": 65,
+            "candidateReadProviderLinkRechecks": 65,
+            "exactOwnerMatches": 65,
+            "completeObserverDeliveries": 65,
+            "partialCoverageWithheld": 0,
+            "callbackParityMismatches": 0,
+            "providerLinkMismatches": 0,
+            "perFrameCapRefusals": 0,
+            "aggregateCapRefusals": 0,
+            "maximumFrameBytes": 7487,
+            "maximumAggregateBytes": 8142,
+            "maximumAggregateSource": "/Users/dli/doc/dwg6/robot_handling_cell.dwg",
+            "maximumAggregateLineHandle": "0x171c",
+            "maximumAggregateOwnerHandle": "0xbbb",
+            "logSha256": "f3b95a0b024a17125097c62771c7904655a0abd22da779edc7a7d00c5e2702a5",
+            "probeSourceSha256": "ca53279c68c09025bff40e5067f4ab43d157dbc33d5aadeb3c0f498c294cec1d",
+            "probeBinarySha256": "1b309538746a16c2d0575aeb74cd1e9687fdd7ee3bdad4a407abb54fb8baada6",
+            "scopeLimit": "One first resolvable APPID/provider combination per qualifying owner; not exhaustive over all LINEs or provider combinations; no physical over-cap witness."
+          }
+        }
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Bind selected LINE EED, named-block membership, ordered control slots and provider identities to the same read",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and the completed selected physical-source and graph-source receipts for the same pinned input.",
+        "acceptance": "From the same finalized read as the retained frames, preserve the selected 2,634-byte BLOCK_HEADER body, all 117 ordered member slots including nulls, the 2,088-byte opaque preview, selected LINE EED bytes and APPID association, and APPID/LAYER provider identities and extension pointers. Retain control-slot order, nulls, full handles and roles for BLOCK_CONTROL, APPID_CONTROL and LAYER_CONTROL without dropping unrelated state. Verify that the selected LINE occurs once in the chosen block and parsed block census; report separately that this does not prove physical enumeration of every possible block record. Keep BLOCK EED payloads and LAYER scalar fields explicitly marked typed-only or unverified where no physical comparison exists.",
+        "scopePolicy": "Same selected read and source identities as the frames child; no inference about unenumerated records or other drawings.",
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "The committed candidate retains the seven requested object bodies but does not yet bind all 117 ordered block-member slots, the 2,088-byte opaque preview, selected LINE EED, provider identities, or extension pointers to the same read."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk",
+        "stage": "implementation",
+        "readiness": "conditional",
+        "deliverable": "Expose checked read-only source receipts and independently rewalk the retained frames against typed same-read records",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed for the same finalized reader observation.",
+        "acceptance": "Expose each retained frame, control and provider receipt through private checked accessors only. Return immutable owned body data, complete bit lengths, source offset/space and ordinal; reject every invalid control/member/frame index without changing state. Independently rewalk each returned body and verify frame type, handle, field windows, handle-token width/role/target and following boundary against that receipt. Compare the selected LINE owner, XY/Z, thickness, extrusion and modeled common state with independently walked bytes; compare EED items and APPID/LAYER names with their independently walked source frames and the same-read typed records. Use ODA §20 common framing and §28 EED carrier/item boundaries as layout authority. Keep unresolved or typed-only fields explicit.",
+        "scopePolicy": "Private test/inspection access to one selected retained candidate; not a production API or immutable session witness.",
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "The current observer receives the frame array by const reference, but checked slot/member accessors and an independent body rewalk comparing token roles, widths, targets, LINE fields, EED and provider names to typed same-read records are not implemented or source-matched."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls",
+        "stage": "test",
+        "readiness": "conditional",
+        "deliverable": "Prove the selected candidate rejects targeted source mutations and bounded-resource faults without changing normal reads",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk; use registered bounded wire controls and the pinned authentic external source.",
+        "acceptance": "Exercise wrong/missing providers and owners; handle role, width and target changes; duplicate or missing members; member-order changes; exact body/preview bounds; truncation and per-frame/aggregate over-cap inputs. Verify each mutation reaches its intended check and rewalk returned bytes independently. Compare true null-sink, attached-disabled, and enabled reads for all invoked callback event kinds and sampled/full payloads explicitly enumerated by the observer; distinguish payload coverage from event parity. Inject candidate allocation and cap failures and confirm ordinary callbacks/results, corrected retry and separate-reader behavior. Measure candidate allocation and reread overhead against a real no-sink baseline; resolve unconditional reader-size growth. Confirm strict ASCII and Binary ISO output still refuses and preserves destination sentinels. Historical candidate evidence may remain readable after a later read; this child does not establish stale/foreign adapter rejection.",
+        "scopePolicy": "Only the named source and registered bounded controls; strict output refusal is a regression guard, not output qualification.",
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "The historical probe does not match the exact committed reader source. Full callback-payload equivalence, source-matched null-sink and failure/retry controls, and intended-check mutation controls remain open; the physical corpus has no exact-owner or aggregate cap witness."
+      },
+      {
+        "parent": "C3.1.remaining-after-mechanical-header",
+        "status": "open",
+        "evidence": [
+          "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+        ],
+        "completionCommit": null,
+        "supersededBy": [],
+        "id": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration",
+        "stage": "integration",
+        "readiness": "conditional",
+        "deliverable": "Revalidate the composed non-admitting candidate on the exact integration parent and refresh affected build and consumer evidence",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls; exact merge parent and current source/test/package manifests.",
+        "acceptance": "Rebase the five-step candidate to the exact integration parent. Re-run the clean build, registered candidate controls, strict ASCII/Binary refusal and sentinel checks, and source/package inventory checks using current manifests. Re-run the 270-input FreeCAD and 791-input consumer workflows only where the current manifests include a changed reader/source/test path; record actual input counts and hashes instead of assuming historical counts. Bind each result to exact source and test blobs, toolchain, command and exit status. No public interface, production admission predicate, release claim, DXF output profile or native qualification changes.",
+        "scopePolicy": "Exact-current-source integration for the selected implementation; no broadened producer or consumer support.",
+        "progressGroup": "C3.1.iso-reader-candidate",
+        "readinessReason": "Only a clean exact-commit compile is recorded. Source-matched registered controls, strict ASCII/Binary refusal with sentinel preservation, source/package inventory, and affected consumer workflows have not been rebound to an integration parent."
       },
       {
         "parent": "C3.1.remaining-after-mechanical-header",
@@ -5089,7 +5389,7 @@
         "stage": "implementation",
         "readiness": "conditional",
         "deliverable": "Complete the immutable same-read named-block LINE/EED witness and exact adapter/import currentness",
-        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate and completed same-read ISO graph-source evidence; current adapter/data generation, source-publication and extension-graph machinery.",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration and completed same-read ISO graph-source evidence; current adapter/data generation, source-publication and extension-graph machinery.",
         "acceptance": "Bind immutable deep-copied or equivalently authenticated physical source bytes, typed values, EED/APPID resolution, layer/control and extension identity, full ordered block membership, block control, owner and source publication to one finalized reader-owned identity and exact import generation. Support the observed 2634-byte block, 117 member slots, EED and 2088-byte preview under explicit bounded resource caps without dropping unrelated state. Verify type, full source token widths, uniqueness, owner and membership roles, offsets and ordinals; reject ambiguous or narrowed handles, aliases, missing/duplicate providers, wrong owner/role/target, typed and physical mutation, stale and foreign imports. Demonstrate corrected same-adapter reimport/retry and existing single-model-space/no-EED/no-extension regression controls. Do not authorize full ISO export or substitute structural match, borrowed mutable references or coordinates for source identity. In addition, the reader-candidate sibling is mandatory but has no currentness authority: reject stale and foreign observations against the actual adapter, data object, import generation and read attempt; bind resolved typed EED and complete BLOCK EED payloads, all modeled relevant LINE/LAYER fields and extension descendants to the same unchanged source and finalized reader. Establish complete block/control enumeration or explicitly refuse unproved cases, and test physical and typed mutations, different-drawing and same-drawing foreign sessions, actual same-adapter reimport, failed-read and corrected retry. Keep any fields not independently physically decoded explicitly unqualified.",
         "scopePolicy": "Mandatory original full same-read witness exit; the reader-candidate sibling is necessary but insufficient. Preserve all model-space and no-extension profiles and do not enable any ISO output.",
         "readinessReason": "Conditional on reader candidate, physical/typed extension and complete membership correlation, and real adapter-generation/currentness tests."
@@ -5104,7 +5404,7 @@
         "stage": "implementation",
         "readiness": "conditional",
         "deliverable": "Inspect the selected ISO LINE, APPID and LAYER through staged BLOCKS and writer identity receipts",
-        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.remaining (the full original same-read witness) and same-attempt staged BLOCKS, TABLES and writer source-to-minted/owner identity receipts; ASCII and Binary independent output readback.",
+        "dependsOn": "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.remaining (the full original same-read witness) and same-attempt staged BLOCKS, TABLES and writer source-to-minted/owner identity receipts; ASCII and Binary independent output readback.",
         "acceptance": "In the active staged BLOCKS view identify the exact LINE and mapped BLOCK_RECORD from the same source ticket and actual writer source-to-minted mapping, not geometry or handle coincidence. Verify unique correct LINE owner and group 8 against the authenticated emitted LAYER table provider, geometry, represented APPID and ordered EED values including 1005 remapped to the selected self identity. Revalidate live immutable source and target identities at finalization; require unique source-to-output LINE and owner/section identity. Exercise wrong or missing owner, provider, role, target, width, APPID and EED, duplicate identities, cross-import/stale, late source and staged mutation, sentinel preservation, corrected same-adapter retry, ASCII and Binary independent readback and existing model-space/no-extension regressions. Remain conditional on the full source witness and do not enable full-drawing strict output merely because this bounded inspection passes. If the unrelated whole-drawing gate still refuses, use a non-admitting selected-source test projection to exercise the staged writer and peer readback; do not treat that projection as a full strict ISO conversion or bypass the unresolved 0x54B gate.",
         "scopePolicy": "Selected LINE and its exact staged BLOCKS identity and providers only; no geometry-multiset, entire-drawing or native fidelity claim.",
         "readinessReason": "Requires the immutable same-read witness and an EED-aware BLOCKS inspector; current plain-LINE inspector and model-space path do not qualify this case."
@@ -5119,7 +5419,7 @@
         "stage": "implementation",
         "readiness": "conditional",
         "deliverable": "Compose the selected ISO named-block LINE/EED source and staged output proofs under the original full acceptance",
-        "dependsOn": "All three siblings C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.remaining (together the mandatory original same-read witness), C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks for the same unchanged import and staged attempt; existing profiles and parent acceptance.",
+        "dependsOn": "All five reader-candidate children C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.physical-source, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls and C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration, C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.remaining (together the mandatory original same-read witness), C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.staged-blocks for the same unchanged import and staged attempt; existing profiles and parent acceptance.",
         "acceptance": "Capture a bounded selected real ISO LINE and its EED/APPID references, exact source bytes and physical layer handle; bind the same-read source publication, owner BLOCK_HEADER, BLOCK_CONTROL membership, unique block identity, and extension-bearing LAYER_CONTROL and LAYER membership without inferring identity from matching coordinates. Validate immutable full-width roles, offsets, generation, uniqueness and owner/member closure. At the staged BLOCKS section bind the selected original source and block identities to the emitted LINE and owner using actual writer remap/identity receipts, and verify the exact group 8 provider, geometry and represented EED; independently read output and compare it to the same selected source. Exercise wrong owner, target, handle width, role, membership, duplicated or missing provider, EED mutation, cross-import/stale and late staged mutation, atomic destination preservation and corrected same-adapter retry. Preserve existing model-space and no-extension behavior and test their regressions. If physical owner or EED spans, authenticated identity or staged inspection cannot be proved, keep this child and combined gate open. The source, immutable witness and staged inspection siblings are all mandatory for the same import and writer attempt; sibling completion alone does not close this integrated gate. Preserve the separate unresolved 0x54B XDATA source-target and combined strict-output prerequisites; this child does not itself authorize whole-drawing ISO admission.",
         "scopePolicy": "Mandatory integrated exit retaining the complete original named-block LINE/EED acceptance; no broader output/native or whole-drawing closure.",
         "readinessReason": "Conditional until all three sibling proofs compose against the same import and attempt with all original acceptance controls."
@@ -8061,8 +8361,8 @@
         "parent": "R6.1",
         "deliverable": "Measure build fanout and select a cohesive extraction with explicit naming boundaries",
         "stage": "source-evidence",
-        "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Measure build fanout and select a cohesive extraction with explicit naming boundaries. Use the pinned source, owner and controls in parentScopes[R6.1]; record a specific missing input or witness as a blocker.",
+        "readiness": "ready",
+        "dependsOn": "Use the LibreCAD 4544d679e6e027da37da05aabf9e1a34fed95e53 filter and the matched bundled/system Ninja configurations pinned in the R6.1.s01 provider inventory. Start from the metadata-only planar source predicate seam proposed in docs/patches/librecad-r6-ac1024-planar-source-private-2026-12-01.patch.",
         "acceptance": "On the pinned LibreCAD 4544d679e6e027da37da05aabf9e1a34fed95e53 source, compare the affected librecad_lib filter object and archive relink for bundled and system providers using matching AppleClang 21, Qt 6.12, Release flags and four Ninja jobs. Record dependency and target command counts, files/actions, clean and source-change incremental wall time, and the single Clang frontend peak-memory footprint. Select only the two metadata-only predicates and keep implementation and integration under R6.2. Do not infer a full cold application-build time or support qualification.",
         "status": "complete",
         "evidence": [
@@ -8410,59 +8710,6 @@
         "readinessReason": "ODA v5.4.1 §5.4 documents the AC1021 data-page transform sequence. The generated positive, malformed-profile, ambiguous-extent, output-preservation and same-reader retry controls pass in a focused ASan CTest."
       },
       {
-        "id": "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages",
-        "parent": "SEC.untrusted-input-resilience",
-        "stage": "test",
-        "completionCommit": null,
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [
-          "SEC.4.ac1021-page-map-physical-envelope-corpus",
-          "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope"
-        ],
-        "deliverable": "Qualify remaining AC1021 page range/arithmetic cases and R2004+ page geometry/compression profiles.",
-        "readiness": "conditional",
-        "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
-        "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
-        "status": "retired",
-        "evidence": [],
-        "readinessReason": "Retired after isolating the AC1021 page-map cumulative physical page-end bound; a separate page owner or later-version page format remains to be selected."
-      },
-      {
-        "id": "SEC.4.ac1021-page-map-physical-envelope-corpus",
-        "parent": "SEC.untrusted-input-resilience",
-        "deliverable": "Qualify the AC1021 page-map cumulative physical extent against actual file size",
-        "stage": "test",
-        "readiness": "ready",
-        "dependsOn": "The AC1021 dwgReader21::parseSectionPageMap owner and ODA v5.4.1 §5.2 Int64 SIZE/ID page-map record are identified. The page base is 0x480 and the checked cumulative end is bounded by physical file size.",
-        "acceptance": "Generate one complete decoded SIZE/ID pair ending exactly at fileSize. Change only SIZE so its end exceeds fileSize by one byte. Require PageMapFailure::PageRange before publishing parsed pages, preserve the prior output map and accept the corrected same-map retry. Keep system-page decoding and full-file validation outside this direct page-map child.",
-        "status": "complete",
-        "evidence": [
-          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
-          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json",
-          "tests/dwg_ac1021_page_map_physical_extent_security_tests.cpp",
-          "tests/CMakeLists.txt"
-        ],
-        "completionCommit": null,
-        "scopePolicy": "One AC1021 page-map physical end boundary per child; keep system-page framing, other range arithmetic and other versions separate.",
-        "supersededBy": [],
-        "readinessReason": "ODA binds SIZE/ID pairs and cumulative page offsets; the source applies checked addition and file-size validation. The generated exact one-byte mutation passes the focused AddressSanitizer CTest with prior-map preservation and corrected retry."
-      },
-      {
-        "id": "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope",
-        "parent": "SEC.untrusted-input-resilience",
-        "deliverable": "Qualify remaining AC1021 and later-version DWG physical page range and arithmetic owners after page-map extent",
-        "stage": "test",
-        "readiness": "conditional",
-        "dependsOn": "The AC1021 page-map cumulative physical page-end bound is complete. Select the next exact AC1021 page/range owner or a source-bound R2004+ system/data-page profile.",
-        "acceptance": "Bind one exact page-format/version field to ODA and its reader owner. Prove bounded refusal, diagnostic/state behavior and corrected page/full-file retry where supported. Keep direct decompressor API size windows separate from file-backed page geometry.",
-        "status": "open",
-        "evidence": [],
-        "completionCommit": null,
-        "scopePolicy": "One physical page range or versioned page field per child; keep the unselected page owners in this residual.",
-        "supersededBy": [],
-        "readinessReason": "The selected AC1021 cumulative page-end guard is qualified; the next physical page arithmetic case or a later-version page format is not yet source-bound."
-      },
-      {
         "id": "SEC.4.truncation-retry-corpus",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify selected DXF and DWG truncation boundaries with corrected retry",
@@ -8611,25 +8858,6 @@
           "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
         ],
         "readinessReason": "Split after qualifying one parser-fed SAB 21800 face-loop cycle diagnostic; retain other nested-reference and graph-cycle owners as conditional work."
-      },
-      {
-        "parent": "SEC.untrusted-input-resilience",
-        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [
-          "SEC.5.hosted-asan-ubsan-regression-workflow",
-          "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
-          "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
-        ],
-        "id": "SEC.5.security-release-gate",
-        "deliverable": "Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate",
-        "stage": "integration",
-        "readiness": "conditional",
-        "dependsOn": "SEC.2 sanitizer campaign and SEC.3/SEC.4 corpus and regression outputs; pin supported release toolchains and CI runner constraints.",
-        "acceptance": "Run the supported sanitizer and bounded fuzz jobs on exact release source/build manifests. Publish corpus/input hashes, compiler flags, time and memory ceilings, completed tests, sanitizer logs and disposition of every crash. Include destination-preservation, parse-failure diagnostics and same-instance retry controls where applicable. Explicitly state uncovered platforms and formats.",
-        "status": "retired",
-        "evidence": [],
-        "completionCommit": null,
-        "readinessReason": "Repository inspection found existing cross-platform qualification and a deterministic fuzz job, so the prior no-project-workflow rationale was inaccurate. SEC.5 is split into the dedicated sanitizer workflow registration and separate hosted-run evidence and coverage-guided corpus outcomes."
       },
       {
         "id": "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
@@ -10337,20 +10565,14 @@
         "deliverable": "Qualify remaining nested-reference and object-graph cycle guards",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "The generated SAB 21800 face-loop, AC1015 legacy entity-chain, and AC1015 INSERT/ATTRIB staging-cycle controls are complete. Select the next exact nested-reference or graph-cycle owner and bind accepted semantics, positive control, bounded traversal, and the caller/output state boundary.",
-        "acceptance": "For one exact remaining owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the completed generated SAB 21800, AC1015 legacy entity-chain, and AC1015 INSERT/ATTRIB staging-cycle controls.",
-        "status": "complete",
-        "evidence": [
-          "docs/research/parser-security-ac1015-polyline-vertex-cycle-2026-12-04.md",
-          "docs/research/parser-security-ac1015-polyline-vertex-cycle-2026-12-04.json",
-          "tests/dwg_reader_matrix_tests.cpp",
-          "CMakeLists.txt",
-          "src/intern/dwgreader.cpp"
-        ],
+        "dependsOn": "Select another exact nested-reference or graph-walk owner and profile; bind accepted cycle semantics, a valid control and the caller/output state boundary.",
+        "acceptance": "For one exact owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the generated SAB 21800 face-loop next-link cycle diagnostic.",
+        "status": "open",
+        "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
         "supersededBy": [],
-        "readinessReason": "ODA field roles and the existing repeated-handle guard are source-bound. Generated AC1015 valid and self-cycle frame controls pass the existing reader-matrix CTest under AddressSanitizer; the cyclic parent and child frames are not published, discovered child frames are quarantined, and staged state validates. This is not a full-file or independent-producer witness, and no corrected same-reader retry is claimed."
+        "readinessReason": "No next source-bound graph-cycle owner and accepted semantics have been selected after the SAB 21800 face-loop control."
       },
       {
         "id": "SEC.4.ac1021-lwpolyline-bulge-count-corpus",
@@ -10922,24 +11144,6 @@
         "readinessReason": "The generated AC1024 entity frame is extracted and independently scanned through the BL count and all 5,000 3BD vertices. A one-bit over-limit mutation refuses before point-vector reserve/traversal, parser state clears, and a corrected one-point frame succeeds on the same instance under AddressSanitizer."
       },
       {
-        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count",
-        "parent": "SEC.untrusted-input-resilience",
-        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 LEADER point count",
-        "stage": "test",
-        "readiness": "conditional",
-        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
-        "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
-        "status": "retired",
-        "evidence": [],
-        "completionCommit": null,
-        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "supersededBy": [
-          "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
-          "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
-        ],
-        "readinessReason": "No next exact source/version count or length owner has been selected after the generated AC1024 LEADER point-count control."
-      },
-      {
         "id": "SEC.4.ac1021-point-x-axis-angle-truncation-corpus",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify one exact AC1021 POINT final X-axis angle field truncation boundary",
@@ -11108,6 +11312,42 @@
         "readinessReason": "The authoritative value type, one-byte mutation, no-publication record invalidation, same-reader retry and focused ASan CTest are reproducible."
       },
       {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "SEC.4.ac1021-page-map-physical-envelope-corpus",
+          "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope"
+        ],
+        "deliverable": "Qualify remaining AC1021 page range/arithmetic cases and R2004+ page geometry/compression profiles.",
+        "readiness": "conditional",
+        "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
+        "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after isolating the AC1021 page-map cumulative physical page-end bound; a separate page owner or later-version page format remains to be selected."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 LEADER point count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
+        ],
+        "readinessReason": "No next exact source/version count or length owner has been selected after the generated AC1024 LEADER point-count control."
+      },
+      {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
@@ -11126,17 +11366,77 @@
         "readinessReason": "The ASCII and Binary DXF group 10 scalar-record truncation profiles are qualified. The next distinct DXF or DWG truncation owner and its state/output contract have not yet been source-bound."
       },
       {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "supersededBy": [
+          "SEC.5.hosted-asan-ubsan-regression-workflow",
+          "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
+          "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
+        ],
+        "id": "SEC.5.security-release-gate",
+        "deliverable": "Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate",
+        "stage": "integration",
+        "readiness": "conditional",
+        "dependsOn": "SEC.2 sanitizer campaign and SEC.3/SEC.4 corpus and regression outputs; pin supported release toolchains and CI runner constraints.",
+        "acceptance": "Run the supported sanitizer and bounded fuzz jobs on exact release source/build manifests. Publish corpus/input hashes, compiler flags, time and memory ceilings, completed tests, sanitizer logs and disposition of every crash. Include destination-preservation, parse-failure diagnostics and same-instance retry controls where applicable. Explicitly state uncovered platforms and formats.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "readinessReason": "Repository inspection found existing cross-platform qualification and a deterministic fuzz job, so the prior no-project-workflow rationale was inaccurate. SEC.5 is split into the dedicated sanitizer workflow registration and separate hosted-run evidence and coverage-guided corpus outcomes."
+      },
+      {
+        "id": "SEC.4.ac1021-page-map-physical-envelope-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 page-map cumulative physical extent against actual file size",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1021 dwgReader21::parseSectionPageMap owner and ODA v5.4.1 §5.2 Int64 SIZE/ID page-map record are identified. The page base is 0x480 and the checked cumulative end is bounded by physical file size.",
+        "acceptance": "Generate one complete decoded SIZE/ID pair ending exactly at fileSize. Change only SIZE so its end exceeds fileSize by one byte. Require PageMapFailure::PageRange before publishing parsed pages, preserve the prior output map and accept the corrected same-map retry. Keep system-page decoding and full-file validation outside this direct page-map child.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
+          "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json",
+          "tests/dwg_ac1021_page_map_physical_extent_security_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One AC1021 page-map physical end boundary per child; keep system-page framing, other range arithmetic and other versions separate.",
+        "supersededBy": [
+          "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages.remaining"
+        ],
+        "readinessReason": "ODA binds SIZE/ID pairs and cumulative page offsets; the source applies checked addition and file-size validation. The generated exact one-byte mutation passes the focused AddressSanitizer CTest with prior-map preservation and corrected retry."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining AC1021 and later-version DWG physical page range and arithmetic owners after page-map extent",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1021 page-map cumulative physical page-end bound is complete. Select the next exact AC1021 page/range owner or a source-bound R2004+ system/data-page profile.",
+        "acceptance": "Bind one exact page-format/version field to ODA and its reader owner. Prove bounded refusal, diagnostic/state behavior and corrected page/full-file retry where supported. Keep direct decompressor API size windows separate from file-backed page geometry.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One physical page range or versioned page field per child; keep the unselected page owners in this residual.",
+        "supersededBy": [
+          "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages.remaining"
+        ],
+        "readinessReason": "The selected AC1021 cumulative page-end guard is qualified; the next physical page arithmetic case or a later-version page format is not yet source-bound."
+      },
+      {
         "id": "SEC.4.ac1015-legacy-entity-chain-cycle-corpus",
         "parent": "SEC.untrusted-input-resilience",
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
+        ],
         "deliverable": "Qualify bounded refusal and exact output behavior for an AC1015 legacy entity-chain cycle.",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §§20.4.2 and 20.4.52 define the AC1015 previous/next relative soft pointers and block first/last entity references. The existing generated AC1015 chain control supplies a two-node cycle, a positive chain, a diagnostic, and a following sentinel.",
         "acceptance": "The generated cycle must terminate at the repeated first handle, return a failed walk, record exactly one BlockFinalize failure with the owner/handle, publish the exact reachable callback prefix, and leave the following sentinel untouched. This internal one-pass walk has no corrected same-reader retry seam after frames are consumed and callbacks published; do not claim retry for it.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1015-legacy-entity-chain-cycle-2026-12-04.md",
           "docs/research/parser-security-ac1015-legacy-entity-chain-cycle-2026-12-04.json",
@@ -11155,13 +11455,16 @@
         "readiness": "ready",
         "dependsOn": "The existing libdxfrw_dwg_insert_staging_index control provides a valid AC1015 first/last ATTRIB chain and a self-linking cycle; ODA v5.4.1 §§20.4.2 and 20.4.9 define the versioned link roles.",
         "acceptance": "Run the focused existing staging CTest under AddressSanitizer; verify the valid chain commits in link order, the self-cycle is rejected within the staged-attribute traversal bound before compound INSERT publication, and validateState() passes. Record exact source/profile evidence and do not claim a wire-level test, cycle diagnostic, or retry.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1015-insert-attrib-cycle-2026-12-04.md",
           "docs/research/parser-security-ac1015-insert-attrib-cycle-2026-12-04.json"
         ],
         "completionCommit": null,
-        "readinessReason": "The exact AC1015 staging owner and existing generated controls are source-bound; the focused CTest passed 1/1 under AddressSanitizer and hosted-inventory/workflow checks passed."
+        "readinessReason": "The exact AC1015 staging owner and existing generated controls are source-bound; the focused CTest passed 1/1 under AddressSanitizer and hosted-inventory/workflow checks passed.",
+        "supersededBy": [
+          "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
+        ]
       },
       {
         "id": "SEC.4.binary-dxf-group10-truncated-real-corpus",
@@ -11171,13 +11474,16 @@
         "readiness": "ready",
         "dependsOn": "The existing ASCII group 10 security CTest supplies the complete-value, one-byte-truncation and same-reader retry pattern. dxfReaderBinary::readCode reads a two-byte little-endian group code and readDouble reads exactly eight little-endian bytes; the Binary DXF signature and group-code/value layout are generated in-process.",
         "acceptance": "Extend the existing security CTest with a complete Binary DXF group 10 real record, remove exactly one payload byte, and prove the malformed record is invalidated without observer publication and the corrected record is accepted by the same reader under AddressSanitizer. Preserve the CTest name and hosted inventory; state that the test is low-level and generated.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-binary-dxf-group10-truncated-real-2026-12-04.md",
           "docs/research/parser-security-binary-dxf-group10-truncated-real-2026-12-04.json"
         ],
         "completionCommit": null,
-        "readinessReason": "The exact binary record reader and value width are source-bound; the existing CTest passed 1/1 under AddressSanitizer, and hosted inventory/workflow checks passed."
+        "readinessReason": "The exact binary record reader and value width are source-bound; the existing CTest passed 1/1 under AddressSanitizer, and hosted inventory/workflow checks passed.",
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ]
       },
       {
         "id": "SEC.4.binary-dxf-string-terminator-truncation-corpus",
@@ -11187,14 +11493,16 @@
         "readiness": "ready",
         "dependsOn": "The low-level Binary DXF record reader, observer, generated test target and exact group-1 NUL-termination owner are available locally.",
         "acceptance": "Generate a complete Binary DXF group 1 string record and prove publication. Remove only its terminating NUL and prove readRec refuses, invalidates/clears record state and does not notify the observer. Restore the complete record and prove corrected same-instance retry. Keep full-file and independent-producer claims out of scope.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.md",
           "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One format/version/group-code terminator boundary per child. Keep whole-file parsing and other truncation owners as separate residuals.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The exact group-1 string path, observer boundary and corrected retry are directly testable with a locally generated Binary DXF record; the focused ASan CTest passed."
       },
       {
@@ -11223,7 +11531,7 @@
         "readiness": "ready",
         "dependsOn": "The AC1027 whole-source Binary DXF writer vector, dxfRW::readBuffer facade and exact 22-byte sentinel check are available in the existing focused CTest.",
         "acceptance": "Parse a complete generated AC1027 Binary DXF and require source authority. Truncate the input to the first 21 signature bytes, omitting the NUL terminator and body; require refusal without authority, then corrected full-input retry on the same facade and sink. Keep full-size corrupted signatures, file-backed import and DWG truncation outside this child.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.md",
           "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.json",
@@ -11231,7 +11539,9 @@
         ],
         "completionCommit": null,
         "scopePolicy": "One Binary DXF version/signature-boundary owner per child; preserve full-size signature corruption and other record/DWG truncation work as separate residuals.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The exact AC1027 sentinel and public readBuffer owner are source-bound. The 21-byte generated prefix is refused with no authority, and the complete input succeeds on corrected same-reader retry under AddressSanitizer."
       },
       {
@@ -11260,14 +11570,16 @@
         "readiness": "ready",
         "dependsOn": "The AC1032 DRW_TableStyle parser and bounded BL field reader are available; ODA v5.4.1 §20.4.101.4 defines the exact 0..6 range.",
         "acceptance": "Generate a complete positive AC1032 TABLESTYLE cell style with six border records. Change only the count field to 7 and prove the intended refusal occurs before reserve or traversal, state is reset, and corrected same-instance retry succeeds. Bind the exact field with an independent cursor scan and preserve native/producer limitations.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.md",
           "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep larger TABLESTYLE counts and other versioned owners separate.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The source guard, ODA count domain and generated exact-field mutation were available locally; the focused AddressSanitizer CTest passed."
       },
       {
@@ -11296,14 +11608,16 @@
         "readiness": "ready",
         "dependsOn": "The Binary DXF record reader, its one-byte chunk-length field and generated retry harness are available locally.",
         "acceptance": "Generate a complete Binary DXF group 310 record with a bounded declared length and binary payload; truncate only the declared payload tail; prove record refusal, invalidated state and no malformed observer publication; then prove corrected same-reader retry. Keep producer and whole-file qualification claims out of scope.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.md",
           "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One exact source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The direct Binary DXF group 310 positive, one-byte payload truncation, invalidation/no-publication and corrected same-reader retry control passed under AddressSanitizer; the valid payload includes an embedded NUL."
       },
       {
@@ -11332,14 +11646,16 @@
         "readiness": "ready",
         "dependsOn": "The Binary DXF record reader, group 310 code framing and generated same-reader retry harness are available locally.",
         "acceptance": "Generate a complete Binary DXF group 310 record with a bounded payload; truncate at the boundary immediately before its one-byte length field; prove record refusal, invalidated state and no malformed observer publication; then prove corrected same-reader retry. Keep producer and whole-file qualification claims out of scope.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.md",
           "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One exact source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The direct Binary DXF group 310 positive, truncation immediately before the length byte, invalidation/no-publication and corrected same-reader retry control passed under AddressSanitizer."
       },
       {
@@ -11368,14 +11684,16 @@
         "readiness": "ready",
         "dependsOn": "The Binary DXF two-byte little-endian group-code reader and generated same-reader retry harness are available locally.",
         "acceptance": "Generate a complete Binary DXF group 310 record; truncate after its first group-code byte and before the second; prove record refusal, invalidated state and no malformed observer publication; then prove corrected same-reader retry. Keep R12, producer and whole-file qualification claims out of scope.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.md",
           "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One exact source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The direct Binary DXF group 310 positive, one-byte group-code-prefix truncation, invalidation/no-publication and corrected same-reader retry control passed under AddressSanitizer."
       },
       {
@@ -11404,14 +11722,16 @@
         "readiness": "ready",
         "dependsOn": "The generated AC1027 Binary DXF whole-source control, exact 22-byte signature selection in readBufferImpl, and whole-source authority sink are available locally.",
         "acceptance": "Generate a complete AC1027 Binary DXF positive; remove only the final signature NUL while retaining every original body byte; prove the shifted first 22 bytes still select the Binary DXF path, then prove bounded refusal with no whole-source authority and corrected same-reader retry.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.md",
           "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One exact source/version/mutation and publication boundary per child; retain broader file-level and producer-profile work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The generated body-present mutation retains all body bytes, confirms the first body NUL aliases the signature terminator, fails readBuffer without whole-source authority, and permits corrected retry under AddressSanitizer."
       },
       {
@@ -11422,11 +11742,13 @@
         "readiness": "conditional",
         "dependsOn": "The ASCII/Binary DXF group 10 numeric records, Binary DXF group 1 string terminator, 21-byte Binary DXF signature prefix, generated Binary DXF group 310 group-code/length/payload boundaries, and AC1027 final-signature-NUL truncation with the original body retained are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner outside completed controls. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining"
+        ],
         "readinessReason": "The generated body-present signature case closes one AC1027 public readBuffer profile only. Other DXF record, DWG entity/object/file-frame and producer-backed cases remain unqualified; select another exact owner with its caller/output contract."
       },
       {
@@ -11437,14 +11759,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 identifies the AC1021 standalone TABLECONTENT column count as BL group code 90; the local parser and encoder are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one column from the project encoder. Change only the BL column count to 1001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableColumns guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 1000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone owner and BL group 90 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11473,14 +11797,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 identifies the AC1021 standalone TABLECONTENT row count as BL group code 91; the local parser and encoder are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one row from the project encoder. Change only the BL row count to 10001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableRows guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 10000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone owner and BL group 91 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11509,14 +11835,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 identifies the per-row AC1021 standalone TABLECONTENT cell count as BL group code 90; the local parser and encoder are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one row and one cell from the project encoder. Change only the per-row BL cell count to 1001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableColumns guard refuses before cell reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 1000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-cell-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-cell-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone owner and per-row BL group 90 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11545,14 +11873,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 identifies the AC1021 standalone TABLECONTENT number-of-cell-contents field as BL group code 95; the local parser and encoder are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one empty cell from the project encoder. Change only the BL number-of-cell-contents count from 0 to 100001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableItems guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 100000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-cell-content-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-cell-content-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone owner and BL group 95 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed empty-content positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11581,14 +11911,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 identifies the per-content AC1021 standalone TABLECONTENT attribute count as BL group code 91; the local parser and encoder are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one string-value content record from the project encoder. Change only the BL attribute count from 0 to 10001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableCellAttributes guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 10000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-cell-attribute-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-cell-attribute-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone owner and BL group 91 attribute field are bound to ODA §20.4.97 and the parser guard; the encoder-backed string-content positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11617,14 +11949,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 identifies custom-data collection items as a counted BL group code 90 repeat; the cell parser and local resource guard are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with an empty cell custom-data collection from the project encoder. Change only the BL custom-item count from 0 to 100001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableItems guard refuses before custom-item traversal, clears parser state, and accepts the corrected same-instance retry. Treat 100000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-cell-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-cell-custom-item-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone cell owner and BL group 90 custom-data collection field are bound to ODA §20.4.100 and the parser guard; the encoder-backed empty-collection positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11653,14 +11987,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 identifies custom-data collection items as a counted BL group code 90 repeat; the column parser and local resource guard are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with an empty column custom-data collection from the project encoder. Change only the column BL custom-item count from 0 to 100001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableItems guard refuses before custom-item traversal, clears parser state, and accepts the corrected same-instance retry. Treat 100000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-column-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-column-custom-item-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone column owner and BL group 90 custom-data collection field are bound to ODA §20.4.100 and the parser guard; the encoder-backed empty-collection positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11689,14 +12025,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 identifies custom-data collection items as a counted BL group code 90 repeat; the row parser and local resource guard are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with an empty row custom-data collection from the project encoder. Change only the row BL custom-item count from 0 to 100001, preserve following object-body bits and update the enclosing object-data end. Prove the kMaxTableItems guard refuses before custom-item traversal, clears parser state, and accepts the corrected same-instance retry. Treat 100000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-row-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-row-custom-item-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone row owner and BL group 90 custom-data collection field are bound to ODA §20.4.100 and the parser guard; the encoder-backed empty-collection positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11725,14 +12063,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group code 90 merged-range count followed by four BL coordinates; the AC1021 TABLECONTENT parser and local guard are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one range covering its only cell. Change only the merged-range BL count from 1 to 100001, preserve following object-body bits and update the enclosing object-data end. Prove the kMaxTableItems guard refuses before vector reservation/traversal, clears parser state, and accepts corrected same-instance retry. Treat 100000 as a local resource limit, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone TABLECONTENT merged-range count is bound to ODA §20.4.97 and the parser guard; the encoder-backed positive range, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11761,14 +12101,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL count of cell contents containing FIELD references followed by hard-owner handles; the AC1021 TABLECONTENT parser and local guard are available.",
         "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with no field references. Change only the field-reference BL count from 0 to 100001, preserve following body bits and handle stream, and update the enclosing object-data end. Prove kMaxTableItems refuses before handle-run proof or vector reserve/traversal, clears parser state, and accepts corrected same-instance retry. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.md",
           "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1021 standalone TABLECONTENT field-reference count is bound to ODA §20.4.97 and the parser guard; the encoder-backed zero-reference control, count-only mutation, early refusal/reset and corrected same-instance retry pass under ASan."
       },
       {
@@ -11797,14 +12139,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.96.2 specifies the R2010 TABLE break row-range BL count and repeated 3BD/BL/BL layout; the committed TABLE parser guard and generated frame control are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one break row range. Change only the BL count to 100001 while preserving all following body bits, string stream and handle stream. Prove the 100000-item local guard marks the optional row-range tail incomplete without traversing the declared run and that the same parser instance accepts a corrected count. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The ODA-defined AC1024 TABLE row-range field and parser owner are bound; the generated valid range, count-only 100001 mutation, preserved suffix/streams, incomplete-tail result and corrected same-instance retry pass in the focused clean Debug CTest."
       },
       {
@@ -11833,14 +12177,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.96.2 specifies the R2010 TABLE manual-position BL count and repeated 3BD/BD/BL payload; the committed TABLE parser guard and generated frame control are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one manual position and the documented allow-manual-positions option. Change only the BL count to 100001 while preserving following body bits, detached string stream and handle stream. Prove the 100000-item local cap marks the break-data tail incomplete without traversing the declared run and that the same parser instance accepts a corrected count. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-manual-position-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-manual-position-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1024 TABLE manual-position field and parser owner are bound to ODA §20.4.96.2; the generated positive control, count-only 100001 mutation, preserved payload/streams, incomplete-tail state and corrected same-instance retry pass in the focused clean Debug CTest."
       },
       {
@@ -11869,14 +12215,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-90 number-of-columns field; the committed parseTableContent guard, local 1000-column cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one inline column. Change only the BL count to 1001 while preserving subsequent body bits, detached string stream and handle stream. Prove the kMaxTableColumns guard refuses before vector reservation/traversal, preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 1000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1024 inline TABLECONTENT column BL field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 1001 mutation, preserved suffix/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
       },
       {
@@ -11905,14 +12253,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-91 number-of-rows field; the committed parseTableContent guard, local 10000-row cap, aggregate cell budget and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one inline row. Change only the BL count to 10001 while preserving subsequent body bits, detached string stream and handle stream. Prove the kMaxTableRows/aggregate-cell guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 10000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1024 inline TABLECONTENT row BL field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 10001 mutation, preserved suffix/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
       },
       {
@@ -11941,14 +12291,16 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-90 number-of-cells-in-row field; the committed parseTableContent guard, local 1000-cell row cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one cell in its row. Change only the BL count to 1001 while preserving subsequent body bits, detached string stream and handle stream. Prove the local row-cell guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 1000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.json"
         ],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "readinessReason": "The AC1024 inline TABLECONTENT per-row cell BL field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 1001 mutation, preserved suffix/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
       },
       {
@@ -11974,13 +12326,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-inline-cell-content-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT cell-content-count guard against ODA §20.4.97 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL group-95 number-of-cell-contents field; the committed parseTableCell guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one cell content. Change only the BL count to 100001 while preserving the following body bits, detached string stream and handle stream. Prove the local cell-content guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.json"
@@ -12010,13 +12364,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-column-custom-item-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT column custom-item-count guard against ODA §20.4.100 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 defines BL group 90 as the custom-data item count; the committed parseTableContent guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one column and no custom items. Change only the column collection BL count to 100001 while preserving following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-column-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-column-custom-item-count-2026-12-05.json"
@@ -12046,13 +12402,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-cell-custom-item-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT cell custom-item-count guard against ODA §20.4.100 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 defines BL group 90 as the custom-data item count; the committed parseTableCell guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one cell and no custom items. Change only the cell collection BL count to 100001 while preserving following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-cell-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-cell-custom-item-count-2026-12-05.json"
@@ -12082,13 +12440,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-row-custom-item-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT row custom-item-count guard against ODA §20.4.100 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.100 defines BL group 90 as the custom-data item count; the committed parseTableContent guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one row and no custom items. Change only the row collection BL count to 100001 while preserving following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-row-custom-item-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-row-custom-item-count-2026-12-05.json"
@@ -12118,13 +12478,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-cell-attribute-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT cell-attribute-count guard against ODA §20.4.97 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies BL group 91 as the number-of-attributes field; the committed parseTableCell guard, local 10000-attribute cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with one cell content and no attributes. Change only the BL count to 10001 while preserving the following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 10000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.json"
@@ -12154,13 +12516,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-field-reference-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT field-reference-count guard against ODA §20.4.97 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies the field-reference count and hard-owner handle run; the committed parseTableContent guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with zero field-reference entries. Change only the BL count to 100001 while preserving the following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.json"
@@ -12190,13 +12554,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.ac1024-table-merged-range-count-corpus",
         "deliverable": "Qualify the AC1024 inline TABLECONTENT merged-range-count guard against ODA §20.4.97 and a generated valid TABLE",
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 §20.4.97 specifies BL group 90 as the merged-range count; the committed parseTableContent guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
         "acceptance": "Generate a valid AC1024 TABLE with zero merged ranges. Change only the BL count to 100001 while preserving following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.md",
           "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.json"
@@ -12208,13 +12574,15 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+        ],
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-merged-range-count",
         "deliverable": "Qualify other source- and version-bound DWG count and length guards after AC1024 inline TABLECONTENT merged ranges",
         "readiness": "conditional",
         "dependsOn": "The current AC1024 inline TABLECONTENT counts for columns, rows, cells, contents, attributes, custom-item collections, field references and merged ranges have scoped receipts. Select the next independent entity, object, section/page or reader aggregate count/length owner and version; bind its exact ODA field, parser guard, available positive-control provenance, destination/state contract and retry path before implementation.",
         "acceptance": "For one selected owner/version, mutate only the count or length field where possible and prove the intended guard is reached before unbounded allocation or traversal. Preserve a valid control, following bytes/streams, bounded caller/output state and corrected retry wherever supported. Keep local resource limits distinct from format maxima and leave parent security qualification gates active.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "readinessReason": "The AC1024 inline TABLECONTENT merged-range count is closed. No next independent count/length owner has yet been selected and source-bound; the conditional residual names the ODA/source/state prerequisites required to make that selection ready."
       },
@@ -12227,14 +12595,16 @@
         "readiness": "ready",
         "dependsOn": "SEC.2 deterministic sanitizer campaign, SEC.3 fuzz drivers and the SEC.4 generated regression vectors are available; the repository already pins the Ubuntu 24.04 runner and Actions revisions in its qualification workflows.",
         "acceptance": "Add a push, pull-request and manual workflow on ubuntu-24.04 using gcc-13/g++-13 with ASan and UBSan. Build the named hardening, diagnostic, decompressor, AC1024 TABLE-vector and deterministic long-fuzz targets; bound each CTest to 300 seconds and the job to 35 minutes. Upload a run manifest binding commit/tree, runner and tool versions, relevant source/test hashes, CMake configuration, selected tests, CTest output and exit code. State explicitly that runtime-generated vectors are not individually serialized/hashed and the job has no per-process RSS cap. This slice closes workflow registration only; it makes no claim that the hosted job has run.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.md",
           "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.json",
           ".github/workflows/parser-security.yml"
         ],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.5.security-release-gate.remaining"
+        ],
         "readinessReason": "The CMake targets, generated regression controls, fixed hosted runner and repository-pinned checkout/artifact actions are source-bound. The committed workflow adds the named execution and evidence contract without overstating an observed result.",
         "result": "Registration is committed. The first hosted run, its result artifact and crash disposition remain separate conditional work."
       },
@@ -12247,10 +12617,12 @@
         "readiness": "conditional",
         "dependsOn": "SEC.5.hosted-asan-ubsan-regression-workflow is registered. A hosted run for an exact release-candidate commit and its uploaded artifact are not available in this local workspace.",
         "acceptance": "Run the workflow for an exact release candidate. Retain the run manifest, configured cache and CTest/sanitizer output; record actual compiler/build/test results and resource observations. Triage every finding, crash artifact, failure and timeout, and state the platforms and formats the result covers. Do not claim an RSS cap unless the run enforces one.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.5.security-release-gate.remaining"
+        ],
         "readinessReason": "Execution requires a GitHub-hosted run of the committed workflow and an observed artifact; neither can be produced from this local repository state."
       },
       {
@@ -12280,7 +12652,7 @@
         "readiness": "ready",
         "dependsOn": "SEC.3 public-API libFuzzer targets, generator and approved seed provenance are committed. The pinned ubuntu-24.04 runner image lists Clang 18.1.3; the job verifies that exact compiler before configuring.",
         "acceptance": "Add the Clang 18.1.3 hosted job to the parser-security workflow. Build the full instrumented library and three drivers; seed ASCII and DWG from their approved tracked fixtures and generate Binary DXF locally. Record hashes for seeds and final corpus files, source tree, compiler/runtime, compile commands, fuzz options, per-driver logs and crash artifacts. Enforce a 25-minute job timeout, five seconds per driver, three seconds per input, a 2048 MiB RSS limit and target-appropriate max_len. Upload corpus and crash artifacts for 90 days. This slice closes workflow registration only; no hosted outcome is implied.",
-        "status": "complete",
+        "status": "retired",
         "evidence": [
           "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.md",
           "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.json",
@@ -12288,7 +12660,9 @@
           "tools/research/run_parser_security_libfuzzer.py"
         ],
         "completionCommit": null,
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.5.security-release-gate.remaining"
+        ],
         "readinessReason": "The hosted compiler, three source-bound public API drivers, approved ASCII/DWG fixtures, local binary-seed generator and exact smoke/resource limits are all selected. The helper emits seed and final-corpus SHA-256 manifests and retains logs/crash artifacts.",
         "result": "Workflow and evidence helper are registered. The first hosted execution and crash disposition remain separate conditional work."
       },
@@ -12301,11 +12675,69 @@
         "readiness": "conditional",
         "dependsOn": "SEC.5.coverage-guided-hosted-fuzzer-workflow is registered, but no hosted run artifact is available from this local workspace.",
         "acceptance": "Run the workflow on an exact release candidate and retain the seed/final-corpus SHA-256 manifest, source tree and compile commands, logs, final corpus and crash artifacts. Record actual per-driver input counts and resource observations. Triage every nonzero exit, sanitizer report, timeout or crash; promote minimized findings to deterministic regressions and state uncovered platforms/formats.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "supersededBy": [
+          "SEC.5.security-release-gate.remaining"
+        ],
+        "readinessReason": "The hosted runner has not executed the new job; actual input counts, RSS observations and crash dispositions require its uploaded artifact."
+      },
+      {
+        "id": "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "deliverable": "Qualify remaining AC1021 page range/arithmetic cases and R2004+ page geometry/compression profiles.",
+        "readiness": "conditional",
+        "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
+        "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "AC1021 section-map and data-page profiles are closed; the remaining AC1021 range/arithmetic or R2004+ page profile still needs an identified source-bound layout, intended refusal boundary, state/output preservation and corrected page or file retry."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 LEADER point count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
-        "supersededBy": [],
-        "readinessReason": "The hosted runner has not executed the new job; actual input counts, RSS observations and crash dispositions require its uploaded artifact."
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "readinessReason": "Generated AC1024 LEADER point-count controls are closed; the next versioned count/length owner still needs its exact ODA field, selected source profile, parser guard, positive control and corrected same-reader retry."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle and LINE extrusion controls, and the ASCII DXF group 10 numeric-record truncation are complete. Select the next exact DXF or DWG owner, version and field; bind its complete grammar, valid control, refusal and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; split independent source families and retain broader file-level residuals.",
+        "readinessReason": "The current exact truncation profiles are closed; the next DXF record or DWG entity/object/file-frame owner, malformed field boundary, caller/output preservation and corrected retry have not been selected."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
+        "id": "SEC.5.security-release-gate.remaining",
+        "deliverable": "Integrate reproducible sanitizer, fuzz corpus and malformed-output checks into the release qualification gate",
+        "stage": "integration",
+        "readiness": "conditional",
+        "dependsOn": "SEC.2 sanitizer campaign and SEC.3/SEC.4 corpus and regression outputs; pin supported release toolchains and CI runner constraints.",
+        "acceptance": "Run the supported sanitizer and bounded fuzz jobs on exact release source/build manifests. Publish corpus/input hashes, compiler flags, time and memory ceilings, completed tests, sanitizer logs and disposition of every crash. Include destination-preservation, parse-failure diagnostics and same-instance retry controls where applicable. Explicitly state uncovered platforms and formats.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "readinessReason": "Sanitizer and fuzz workflow registration is complete, but hosted runs on an exact release candidate, crash disposition, corpus hashes and platform coverage have not been recorded."
       }
     ]
   },
@@ -14288,6 +14720,28 @@
       ]
     },
     {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "Break the selected ISO reader candidate into five independently accepted, sequential implementation and validation outcomes. The original full candidate boundary and non-admitting scope are preserved across the children; the separate immutable same-read witness, staged output and combined strict-output gates remain mandatory. Scope change awards no completion credit.",
+      "addedIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.frames",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.membership-eed",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.readonly-walk",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.fault-controls",
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate.integration"
+      ],
+      "retiredIds": [
+        "C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate"
+      ],
+      "oldActiveTotal": 281,
+      "newActiveTotal": 285,
+      "oldCompletedTotal": 92,
+      "newCompletedTotal": 92,
+      "evidence": [
+        "docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md"
+      ]
+    },
+    {
       "kind": "add_plan",
       "plan": "cybersecurity",
       "reason": "Add an explicit cybersecurity workstream for hostile DXF/DWG input, bounded parser work, deterministic and coverage-guided fuzzing, sanitizers, malformed-input regressions and release checks; these outcomes were not separately represented by the prior three-plan ledger. Adding scope awards no inferred support claim.",
@@ -15814,647 +16268,146 @@
       ]
     },
     {
-      "kind": "split_active_slice",
+      "kind": "reconcile_security_active_scope_and_preserve_history",
       "plan": "cybersecurity",
-      "reason": "The generated Binary DXF group 1 string control accepts and publishes the terminated NAME value; deleting only its final NUL causes direct record refusal, clears current state without observer publication, and allows corrected same-reader retry. Retire the broad truncation residual into this exact completion and a narrower residual for other DXF/DWG owners.",
+      "reason": "Keep completed and retired slice records in the machine ledger while removing them from the human active queue. Retire the superseded completed/open profiles with explicit residual replacements, preserve prior retired replacement chains, and assign fresh IDs to residual outcomes whose old parent IDs were already retired. Reopen the reference-cycle outcome for the still-unqualified nested-reference profiles. This changes plan scope/accounting only and grants no parser support claim.",
       "addedIds": [
-        "SEC.4.binary-dxf-string-terminator-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator"
+        "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages.remaining",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining",
+        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining",
+        "SEC.5.security-release-gate.remaining"
       ],
       "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10"
-      ],
-      "oldActiveTotal": 86,
-      "newActiveTotal": 87,
-      "oldCompletedTotal": 82,
-      "newCompletedTotal": 83,
-      "evidence": [
-        "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.md",
-        "docs/research/parser-security-binary-dxf-string-terminator-truncation-2026-12-04.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.101.4 defines the AC1032 TABLESTYLE populated cell-style border count as BL 0..6. The generated six-border control parses; changing only the count field to 7 is refused at the guard before reserve/traversal, with state reset and corrected same-instance retry. Retire the broad versioned-count residual into this exact completion and a narrower residual.",
-      "addedIds": [
-        "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count"
-      ],
-      "oldActiveTotal": 87,
-      "newActiveTotal": 88,
-      "oldCompletedTotal": 83,
-      "newCompletedTotal": 84,
-      "evidence": [
-        "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.md",
-        "docs/research/parser-security-ac1032-tablestyle-border-count-2026-12-04.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The remaining page-profile child included independently owned physical page range/arithmetic cases and later-version page formats. Qualify one exact AC1021 global page-map SIZE physical-end bound; keep remaining page arithmetic and versioned profiles conditional.",
-      "addedIds": [
+        "SEC.1.surface-inventory",
+        "SEC.2.long-campaign-asan-ubsan",
+        "SEC.3.coverage-guided-drivers",
+        "SEC.4.ac1012-ac1014-table-truncation-corpus",
+        "SEC.4.ac1015-legacy-entity-chain-cycle-corpus",
+        "SEC.4.ac1015-legacy-insert-attrib-cycle-corpus",
+        "SEC.4.ac1021-arc-end-angle-truncation-corpus",
+        "SEC.4.ac1021-cell-style-map-count-corpus",
+        "SEC.4.ac1021-circle-arc-truncation-corpus",
+        "SEC.4.ac1021-ellipse-end-parameter-truncation-corpus",
+        "SEC.4.ac1021-field-handle-counts-corpus",
+        "SEC.4.ac1021-hatch-boundary-spline-control-count-corpus",
+        "SEC.4.ac1021-hatch-boundary-spline-knot-count-corpus",
+        "SEC.4.ac1021-hatch-gradient-color-book-text-budget-length-corpus",
+        "SEC.4.ac1021-hatch-gradient-color-count-corpus",
+        "SEC.4.ac1021-hatch-gradient-name-text-budget-length-corpus",
+        "SEC.4.ac1021-hatch-gradient-text-budget-length-corpus",
+        "SEC.4.ac1021-hatch-pattern-dash-count-corpus",
+        "SEC.4.ac1021-hatch-pattern-line-count-corpus",
+        "SEC.4.ac1021-hatch-seed-point-count-corpus",
+        "SEC.4.ac1021-insert-owned-attribute-count-corpus",
+        "SEC.4.ac1021-line-extrusion-truncation-corpus",
+        "SEC.4.ac1021-lwpolyline-bulge-count-corpus",
+        "SEC.4.ac1021-lwpolyline-vertex-count-corpus",
+        "SEC.4.ac1021-lwpolyline-width-count-corpus",
+        "SEC.4.ac1021-minsert-owned-attribute-count-corpus",
         "SEC.4.ac1021-page-map-physical-envelope-corpus",
-        "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope"
-      ],
-      "retiredIds": [
-        "SEC.4.dwg-page-profile-after-ac1021-r2007-data-pages"
-      ],
-      "oldActiveTotal": 88,
-      "newActiveTotal": 89,
-      "oldCompletedTotal": 84,
-      "newCompletedTotal": 85,
-      "evidence": [
-        "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.md",
-        "docs/research/parser-security-ac1021-page-map-physical-extent-2026-12-04.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The remaining DXF/DWG truncation residual still mixed independent record, entity, object and file-frame boundaries. Qualify one generated AC1027 Binary DXF signature NUL-terminator prefix and retain other truncation owners as a conditional residual.",
-      "addedIds": [
-        "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-terminator"
-      ],
-      "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-string-terminator"
-      ],
-      "oldActiveTotal": 89,
-      "newActiveTotal": 90,
-      "oldCompletedTotal": 85,
-      "newCompletedTotal": 86,
-      "evidence": [
-        "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.md",
-        "docs/research/parser-security-ac1027-binary-dxf-signature-terminator-2026-12-04.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The next generated Binary DXF truncation boundary is the group 310 declared payload length. Retire the broad post-signature truncation residual into this exact child and a conditional residual for other DXF record and DWG entity/object/file-frame owners. The embedded-NUL positive control, one-byte payload truncation, refusal/no-publication and corrected same-reader retry pass under ASan; no producer or whole-file interoperability claim is made.",
-      "addedIds": [
-        "SEC.4.binary-dxf-group310-payload-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310"
-      ],
-      "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-terminator"
-      ],
-      "oldActiveTotal": 90,
-      "newActiveTotal": 91,
-      "oldCompletedTotal": 86,
-      "newCompletedTotal": 87,
-      "evidence": [
-        "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.md",
-        "docs/research/parser-security-binary-dxf-group310-payload-truncation-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The next generated Binary DXF group 310 truncation boundary is the one-byte length field, distinct from the already qualified payload short-read. Retire the post-payload truncation residual into this exact child and a conditional residual for other DXF record and DWG entity/object/file-frame owners. The valid group 310 record, truncation at the start of its length byte, invalidation/no-publication and corrected same-reader retry pass under ASan; no producer or whole-file interoperability claim is made.",
-      "addedIds": [
-        "SEC.4.binary-dxf-group310-length-byte-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte"
-      ],
-      "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310"
-      ],
-      "oldActiveTotal": 91,
-      "newActiveTotal": 92,
-      "oldCompletedTotal": 87,
-      "newCompletedTotal": 88,
-      "evidence": [
-        "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.md",
-        "docs/research/parser-security-binary-dxf-group310-length-byte-truncation-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The next generated Binary DXF group 310 truncation boundary is the two-byte little-endian group-code field, distinct from its length-byte and payload boundaries. Retire the residual into this exact child and a conditional residual for other DXF record and DWG entity/object/file-frame owners. The full group 310 control, one-byte code-prefix truncation, invalidation/no-publication and corrected same-reader retry pass under ASan; no R12, producer or whole-file claim is made.",
-      "addedIds": [
-        "SEC.4.binary-dxf-group310-code-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code"
-      ],
-      "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte"
-      ],
-      "oldActiveTotal": 92,
-      "newActiveTotal": 93,
-      "oldCompletedTotal": 88,
-      "newCompletedTotal": 89,
-      "evidence": [
-        "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.md",
-        "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The previous signature slice covered only a 21-byte file prefix and its receipt explicitly left a complete body after the missing signature NUL untested. Split that distinct AC1027 whole-source boundary: remove only the final NUL, retain the original body, and verify the body-leading NUL still selects the Binary DXF path before bounded refusal and same-reader retry. Keep all other DXF and DWG truncation profiles conditional.",
-      "addedIds": [
-        "SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus",
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present"
-      ],
-      "retiredIds": [
-        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code"
-      ],
-      "oldActiveTotal": 93,
-      "newActiveTotal": 94,
-      "oldCompletedTotal": 89,
-      "newCompletedTotal": 90,
-      "evidence": [
-        "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.md",
-        "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the standalone AC1021 TABLECONTENT column count as BL group code 90. An encoder-backed one-column object parses; changing only that count to 1001 while preserving the remaining body bits is refused at the local 1000-column guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-column-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
-      ],
-      "oldActiveTotal": 94,
-      "newActiveTotal": 95,
-      "oldCompletedTotal": 90,
-      "newCompletedTotal": 91,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the standalone AC1021 TABLECONTENT row count as BL group code 91. An encoder-backed one-row object parses; changing only that count to 10001 while preserving the remaining body bits is refused at the local 10000-row guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-row-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count"
-      ],
-      "oldActiveTotal": 95,
-      "newActiveTotal": 96,
-      "oldCompletedTotal": 91,
-      "newCompletedTotal": 92,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the per-row AC1021 standalone TABLECONTENT cell count as BL group code 90. An encoder-backed one-cell row parses; changing only that count to 1001 while preserving the remaining body bits is refused at the local 1000-cell-per-row guard before cell reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-cell-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-count"
-      ],
-      "oldActiveTotal": 96,
-      "newActiveTotal": 97,
-      "oldCompletedTotal": 92,
-      "newCompletedTotal": 93,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-cell-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-cell-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the AC1021 standalone TABLECONTENT number-of-cell-contents count as BL group code 95. An encoder-backed empty cell parses; changing only that count to 100001 while preserving the remaining body bits is refused at the local 100000-item guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-cell-content-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-content-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-count"
-      ],
-      "oldActiveTotal": 97,
-      "newActiveTotal": 98,
-      "oldCompletedTotal": 93,
-      "newCompletedTotal": 94,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-cell-content-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-cell-content-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the AC1021 standalone TABLECONTENT per-content attribute count as BL group code 91. An encoder-backed string-value content record parses; changing only its attribute count to 10001 while preserving the remaining body bits is refused at the local 10000-attribute guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
+        "SEC.4.ac1021-point-x-axis-angle-truncation-corpus",
+        "SEC.4.ac1021-polyline-3d-owned-object-count-corpus",
+        "SEC.4.ac1021-polyline-mesh-owned-object-count-corpus",
+        "SEC.4.ac1021-polyline-owned-object-count-corpus",
+        "SEC.4.ac1021-polyline-pface-owned-object-count-corpus",
+        "SEC.4.ac1021-r2007-data-page-profile-corpus",
+        "SEC.4.ac1021-section-map-page-extent-profile",
+        "SEC.4.ac1021-solid-trace-truncation-corpus",
         "SEC.4.ac1021-tablecontent-cell-attribute-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-attribute-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-content-count"
-      ],
-      "oldActiveTotal": 98,
-      "newActiveTotal": 99,
-      "oldCompletedTotal": 94,
-      "newCompletedTotal": 95,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-cell-attribute-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-cell-attribute-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the custom-data collection count as BL group code 90. An encoder-backed cell with an empty custom-data collection parses; changing only that count to 100001 while preserving the remaining body bits is refused at the local 100000-item guard before custom-item traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
+        "SEC.4.ac1021-tablecontent-cell-content-count-corpus",
+        "SEC.4.ac1021-tablecontent-cell-count-corpus",
         "SEC.4.ac1021-tablecontent-cell-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-attribute-count"
-      ],
-      "oldActiveTotal": 99,
-      "newActiveTotal": 100,
-      "oldCompletedTotal": 95,
-      "newCompletedTotal": 96,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-cell-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-cell-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the custom-data collection count as BL group code 90. An encoder-backed column with an empty custom-data collection parses; changing only that count to 100001 while preserving the remaining body bits is refused at the local 100000-item guard before column custom-item traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
+        "SEC.4.ac1021-tablecontent-column-count-corpus",
         "SEC.4.ac1021-tablecontent-column-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-cell-custom-item-count"
-      ],
-      "oldActiveTotal": 100,
-      "newActiveTotal": 101,
-      "oldCompletedTotal": 96,
-      "newCompletedTotal": 97,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-column-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-column-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the row custom-data collection count as BL group code 90. An encoder-backed row with an empty custom-data collection parses; changing only that count to 100001 while preserving the remaining body bits is refused at the local 100000-item guard before row custom-item traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-row-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-custom-item-count"
-      ],
-      "oldActiveTotal": 101,
-      "newActiveTotal": 102,
-      "oldCompletedTotal": 97,
-      "newCompletedTotal": 98,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-row-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-row-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 defines the merged cell range count as BL group code 90. An encoder-backed one-range AC1021 TABLECONTENT parses and retains the range; changing only the count to 100001 while preserving following body bits is refused at the local 100000-item guard before vector reservation/traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
-        "SEC.4.ac1021-tablecontent-merged-range-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-merged-range-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-custom-item-count"
-      ],
-      "oldActiveTotal": 102,
-      "newActiveTotal": 103,
-      "oldCompletedTotal": 98,
-      "newCompletedTotal": 99,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 (page 240) specifies a BL count for the cell contents that contain FIELD references, followed by hard-owner handles. The encoder-backed zero-reference object parses; changing only its count to 100001 while preserving following object-body bits and the handle stream is refused at the local 100000-item guard before handle-stream proof or vector reservation, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
-      "addedIds": [
         "SEC.4.ac1021-tablecontent-field-reference-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-merged-range-count"
-      ],
-      "oldActiveTotal": 103,
-      "newActiveTotal": 104,
-      "oldCompletedTotal": 99,
-      "newCompletedTotal": 100,
-      "evidence": [
-        "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.md",
-        "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.96.2 defines the AC1024 TABLE break row-range count as BL and requires at least one range. A generated one-range control parses completely; a paired count-100001 control preserves the same body prefix and suffix, detached string stream and handle stream, reaches the local 100000-item cap, records the optional tail as incomplete without traversal, and passes corrected same-instance retry. The complete one-field qualification is split from the broader residual and unselected versioned count/length work remains open.",
-      "addedIds": [
-        "SEC.4.ac1024-table-row-range-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-range-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count"
-      ],
-      "oldActiveTotal": 104,
-      "newActiveTotal": 105,
-      "oldCompletedTotal": 100,
-      "newCompletedTotal": 101,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.96.2 defines the AC1024 TABLE manual-position count as BL, followed by repeated 3BD position, BD height and BL flags. A generated one-position control parses; changing only the count to 100001 while preserving the payload, subsequent table body, string stream and handle stream reaches the local 100000-item cap, records the optional break-data tail as incomplete without walking the declared repeat, and passes corrected same-instance retry. Retire the broader residual into this exact completed field and keep other versioned count/length work open.",
-      "addedIds": [
-        "SEC.4.ac1024-table-manual-position-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-manual-position-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-range-count"
-      ],
-      "oldActiveTotal": 105,
-      "newActiveTotal": 106,
-      "oldCompletedTotal": 101,
-      "newCompletedTotal": 102,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-manual-position-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-manual-position-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies AC1024 inline TABLECONTENT column count as BL group 90. A generated one-column TABLE parses; the paired count-1001 vector preserves subsequent body bits and the detached string/handle streams, reaches the local 1000-column guard before reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for unqualified TABLE counts and other owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-inline-column-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-column-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-manual-position-count"
-      ],
-      "oldActiveTotal": 106,
-      "newActiveTotal": 107,
-      "oldCompletedTotal": 102,
-      "newCompletedTotal": 103,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-inline-column-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies AC1024 inline TABLECONTENT row count as BL group 91. A generated one-row TABLE parses; a paired count-10001 vector preserves subsequent body bits and detached string/handle streams, reaches the local row/cell budget before vector reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for unqualified TABLE counts and other owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-inline-row-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-column-count"
-      ],
-      "oldActiveTotal": 107,
-      "newActiveTotal": 108,
-      "oldCompletedTotal": 103,
-      "newCompletedTotal": 104,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-inline-row-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT per-row cell count as BL group 90. A generated one-cell TABLE parses; the paired count-1001 vector preserves the remaining body and detached string/handle streams, reaches the local 1000-cell-per-row guard before vector reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for remaining cell-content/custom-data and other owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-inline-row-cell-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-cell-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-count"
-      ],
-      "oldActiveTotal": 108,
-      "newActiveTotal": 109,
-      "oldCompletedTotal": 104,
-      "newCompletedTotal": 105,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-inline-row-cell-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT cell-content count as BL group 95. A generated one-content TABLE parses; the paired count-100001 vector preserves the remaining body and detached string/handle streams, reaches the local 100000-item guard before vector reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for cell attribute/custom-item counts and other DWG owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-inline-cell-content-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-cell-content-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-row-cell-count"
-      ],
-      "oldActiveTotal": 109,
-      "newActiveTotal": 110,
-      "oldCompletedTotal": 105,
-      "newCompletedTotal": 106,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-inline-cell-content-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the AC1024 TABLECONTENT column custom-data collection count as BL group 90. A generated one-column zero-item TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before skipTableCustomData traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for cell/row custom-item counts, cell attributes and other DWG owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-column-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-column-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-inline-cell-content-count"
-      ],
-      "oldActiveTotal": 110,
-      "newActiveTotal": 111,
-      "oldCompletedTotal": 106,
-      "newCompletedTotal": 107,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-column-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-column-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the AC1024 TABLECONTENT cell custom-data collection count as BL group 90. A generated one-cell zero-item TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before skipTableCustomData traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for the row custom-item count, cell attributes and other DWG owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-cell-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-column-custom-item-count"
-      ],
-      "oldActiveTotal": 111,
-      "newActiveTotal": 112,
-      "oldCompletedTotal": 107,
-      "newCompletedTotal": 108,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-cell-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-cell-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.100 defines the AC1024 TABLECONTENT row custom-data collection count as BL group 90. A generated one-row zero-item TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before skipTableCustomData traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a narrower queue for the cell attribute count and other DWG owners.",
-      "addedIds": [
-        "SEC.4.ac1024-table-row-custom-item-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-custom-item-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-custom-item-count"
-      ],
-      "oldActiveTotal": 112,
-      "newActiveTotal": 113,
-      "oldCompletedTotal": 108,
-      "newCompletedTotal": 109,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-row-custom-item-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-row-custom-item-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies BL group 91 as the AC1024 inline TABLECONTENT cell-attribute count. A generated zero-attribute TABLE parses; the paired count-10001 vector preserves the following body and detached string/handle streams, reaches the local 10000-attribute guard before reserve or traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a residual for other source/version-bound DWG owners.",
-      "addedIds": [
+        "SEC.4.ac1021-tablecontent-merged-range-count-corpus",
+        "SEC.4.ac1021-tablecontent-row-count-corpus",
+        "SEC.4.ac1021-tablecontent-row-custom-item-count-corpus",
+        "SEC.4.ac1021-vertex-truncation-corpus",
+        "SEC.4.ac1024-block-record-insert-count-corpus",
+        "SEC.4.ac1024-block-record-owned-count-corpus",
+        "SEC.4.ac1024-block-record-preview-length-corpus",
+        "SEC.4.ac1024-block-record-reactor-count-corpus",
+        "SEC.4.ac1024-dictionary-item-count-corpus",
+        "SEC.4.ac1024-field-list-count-corpus",
+        "SEC.4.ac1024-geodata-face-count-corpus",
+        "SEC.4.ac1024-geodata-point-count-corpus",
+        "SEC.4.ac1024-group-handle-count-corpus",
+        "SEC.4.ac1024-hatch-boundary-handle-count-corpus",
+        "SEC.4.ac1024-hatch-boundary-path-count-corpus",
+        "SEC.4.ac1024-hatch-boundary-spline-fit-point-count-corpus",
+        "SEC.4.ac1024-hatch-polyline-vertex-count-corpus",
+        "SEC.4.ac1024-idbuffer-object-id-count-corpus",
+        "SEC.4.ac1024-image-clip-vertex-count-corpus",
+        "SEC.4.ac1024-layer-index-entry-count-corpus",
+        "SEC.4.ac1024-leader-point-count-corpus",
+        "SEC.4.ac1024-ltype-control-owned-count-corpus",
+        "SEC.4.ac1024-lwpolyline-vertex-id-count-corpus",
+        "SEC.4.ac1024-mesh-crease-count-corpus",
+        "SEC.4.ac1024-mesh-edge-count-corpus",
+        "SEC.4.ac1024-mesh-face-stream-count-corpus",
+        "SEC.4.ac1024-mesh-vertex-count-corpus",
+        "SEC.4.ac1024-mleader-column-size-count-corpus",
+        "SEC.4.ac1024-mleader-leader-line-count-corpus",
+        "SEC.4.ac1024-mleader-line-point-count-corpus",
+        "SEC.4.ac1024-mleader-root-break-count-corpus",
+        "SEC.4.ac1024-mleader-root-count-corpus",
+        "SEC.4.ac1024-sortents-table-entry-count-corpus",
+        "SEC.4.ac1024-spatial-filter-point-count-corpus",
+        "SEC.4.ac1024-spline-control-point-count-corpus",
+        "SEC.4.ac1024-spline-fit-point-count-corpus",
+        "SEC.4.ac1024-spline-fit-point-tail-truncation-corpus",
+        "SEC.4.ac1024-spline-knot-count-corpus",
         "SEC.4.ac1024-table-cell-attribute-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-attribute-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-custom-item-count"
-      ],
-      "oldActiveTotal": 113,
-      "newActiveTotal": 114,
-      "oldCompletedTotal": 109,
-      "newCompletedTotal": 110,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT count of cell contents with field references, followed by hard-owner handles. A generated zero-reference TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before handle-run validation/reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a residual for other source/version-bound DWG owners.",
-      "addedIds": [
+        "SEC.4.ac1024-table-cell-custom-item-count-corpus",
+        "SEC.4.ac1024-table-column-custom-item-count-corpus",
         "SEC.4.ac1024-table-field-reference-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-field-reference-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-attribute-count"
-      ],
-      "oldActiveTotal": 114,
-      "newActiveTotal": 115,
-      "oldCompletedTotal": 110,
-      "newCompletedTotal": 111,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT merged-range count as BL group 90. A generated zero-range TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before range reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a residual for other source/version-bound DWG owners.",
-      "addedIds": [
+        "SEC.4.ac1024-table-geometry-cell-count-corpus",
+        "SEC.4.ac1024-table-inline-cell-content-count-corpus",
+        "SEC.4.ac1024-table-inline-column-count-corpus",
+        "SEC.4.ac1024-table-inline-row-cell-count-corpus",
+        "SEC.4.ac1024-table-inline-row-count-corpus",
+        "SEC.4.ac1024-table-manual-position-count-corpus",
         "SEC.4.ac1024-table-merged-range-count-corpus",
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-merged-range-count"
-      ],
-      "retiredIds": [
-        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-field-reference-count"
-      ],
-      "oldActiveTotal": 115,
-      "newActiveTotal": 116,
-      "oldCompletedTotal": 111,
-      "newCompletedTotal": 112,
-      "evidence": [
-        "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.md",
-        "docs/research/parser-security-ac1024-table-merged-range-count-2026-12-05.json"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The prior SEC.5 rationale said no project-level qualification workflow existed, but repository inspection found cross-platform qualification workflows and a scheduled/manual deterministic fuzz job. The actual gap is a dedicated hosted ASan/UBSan security lane and observed release evidence. Split this broad outcome into the completed workflow-registration slice and independent conditional hosted-run and coverage-guided corpus gates.",
-      "addedIds": [
-        "SEC.5.hosted-asan-ubsan-regression-workflow",
-        "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow",
-        "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
-      ],
-      "retiredIds": [
-        "SEC.5.security-release-gate"
-      ],
-      "oldActiveTotal": 116,
-      "newActiveTotal": 118,
-      "oldCompletedTotal": 112,
-      "newCompletedTotal": 113,
-      "evidence": [
-        "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.md",
-        "docs/research/parser-security-hosted-sanitizer-workflow-2026-12-05.json",
-        ".github/workflows/parser-security.yml"
-      ]
-    },
-    {
-      "kind": "split_active_slice",
-      "plan": "cybersecurity",
-      "reason": "The hosted toolchain and seed-selection prerequisites are now source-bound: GitHub’s ubuntu-24.04 image manifest lists Clang 18.1.3, the workflow verifies it, existing local libFuzzer evidence records the approved seeds, and the binary seed generator is tracked. Split the former coverage-guided release-corpus item into completed workflow registration and conditional hosted-run evidence/triage.",
-      "addedIds": [
+        "SEC.4.ac1024-table-row-custom-item-count-corpus",
+        "SEC.4.ac1024-table-row-range-count-corpus",
+        "SEC.4.ac1024-viewport-frozen-layer-count-corpus",
+        "SEC.4.ac1024-viewport-handle-tail-truncation-corpus",
+        "SEC.4.ac1024-viewport-string-stream-truncation-corpus",
+        "SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus",
+        "SEC.4.ac1027-binary-dxf-signature-terminator-truncation-corpus",
+        "SEC.4.ac1032-table-style-count-corpus",
+        "SEC.4.ac1032-tablestyle-cell-border-count-corpus",
+        "SEC.4.acis-sab21800-face-loop-cycle-corpus",
+        "SEC.4.ascii-binary-dxf-whole-source-truncation-corpus",
+        "SEC.4.ascii-dxf-group10-truncated-real-corpus",
+        "SEC.4.binary-dxf-group10-truncated-real-corpus",
+        "SEC.4.binary-dxf-group310-code-truncation-corpus",
+        "SEC.4.binary-dxf-group310-length-byte-truncation-corpus",
+        "SEC.4.binary-dxf-group310-payload-truncation-corpus",
+        "SEC.4.binary-dxf-string-terminator-truncation-corpus",
+        "SEC.4.dwg-decompressor-size-bounds-corpus",
+        "SEC.4.dwg-object-map-budget-corpus",
+        "SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope",
+        "SEC.4.dxf-budget-corpus",
+        "SEC.4.reference-cycle-after-acis-sab21800-face-loop",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-merged-range-count",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present",
         "SEC.5.coverage-guided-hosted-fuzzer-workflow",
-        "SEC.5.coverage-guided-hosted-run-evidence-after-fuzzer-workflow"
+        "SEC.5.coverage-guided-hosted-run-evidence-after-fuzzer-workflow",
+        "SEC.5.hosted-asan-ubsan-regression-workflow",
+        "SEC.5.hosted-release-run-evidence-after-sanitizer-workflow"
       ],
-      "retiredIds": [
-        "SEC.5.coverage-guided-release-corpus-after-sanitizer-workflow"
+      "reopenedIds": [
+        "SEC.4.reference-cycle-after-acis-sab21800-face-loop"
       ],
-      "oldActiveTotal": 118,
-      "newActiveTotal": 119,
-      "oldCompletedTotal": 113,
-      "newCompletedTotal": 114,
+      "oldActiveTotal": 119,
+      "newActiveTotal": 83,
+      "oldCompletedTotal": 114,
+      "newCompletedTotal": 78,
       "evidence": [
-        "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.md",
-        "docs/research/parser-security-hosted-libfuzzer-workflow-2026-12-05.json",
-        ".github/workflows/parser-security.yml",
-        "tools/research/run_parser_security_libfuzzer.py"
+        "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
+        "docs/research/subplan-implementation-slices-2026-12-01.md"
       ]
     }
   ],
@@ -16642,8 +16595,21 @@
     "P5-F.1": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
       "originalScope": "1. [P5-F.1] **Input/owner:** Obtain a producer state with competing table, layer and cell values; reuse a P5-D capture only if it actually contains that state. Locate TABLE parse/storage/write and rendering/consumer precedence.",
-      "namedControls": [],
-      "namedOwners": []
+      "namedControls": [
+        "tools/research/p5f_table_layer_cell_precedence_owner_inventory.py replays 31 exact source anchors against ten pinned source files",
+        "docs/research/p5e-selected-owner-inventory-2026-12-02.json is a selected AC1021 source/callback inventory with unauthenticated creation history",
+        "docs/research/p5-ac1018-table-cell-appearance-overrides-dwg-writer-2026-11-08.json is generated codec self-consistency evidence without native rendering"
+      ],
+      "namedOwners": [
+        "src/drw_entities.h and src/drw_entities.cpp: TABLE/TABLECONTENT storage and parsing",
+        "src/drw_objects.h and src/drw_objects.cpp: LAYER model defaults, appearance/resource parsing, and DWG field parsing",
+        "src/drw_objects.h and src/drw_objects.cpp: TABLESTYLE/CELLSTYLEMAP models and parsing",
+        "src/intern/dwgreader.cpp: typed custom-object dispatch and callbacks",
+        "src/libdxfrw.cpp and src/intern/dwgwriter15.cpp: DXF and DWG serialization owners",
+        "dwg2dxf/dx_iface.cpp: resource retention, graph validation, and staged-body checks",
+        "Native precedence is owned by a CAD consumer and is not established by libdxfrw sources"
+      ],
+      "inventoryDisposition": "Complete local source-owner mapping only. No competing-value precedence matrix, producer operation, source-to-model precedence binding, emitted-value proof, or native renderer result is established."
     },
     "P5-F.2": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
@@ -16660,8 +16626,21 @@
     "P5-G.1": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",
       "originalScope": "1. [P5-G.1] **Input/owner:** Request a populated native model with known constraints, parameters and before/after dependency values; inventory class dispatch, entity/object storage and graph/export owners.",
-      "namedControls": [],
-      "namedOwners": []
+      "namedControls": [
+        "tools/research/p5g_constraint_evaluator_owner_inventory.py replays 19 exact source anchors at the pinned source revision and checks the named DWG writer files for a typed route",
+        "docs/research/p4-ac1024-constraint-group-physical-output-readback-2026-10-31.json pins an AC1024 399-node physical output/readback profile but excludes native semantics",
+        "docs/research/p4-ac1027-libredwg-constraints-source-callback-profile-2026-11-14.json identifies a LibreDWG-authored AC1027 source, not a native solver witness",
+        "docs/research/p4-ac1032-forum-constraint-registry-candidate-2026-11-10.json records a partial AC1032 candidate with no output admission"
+      ],
+      "namedOwners": [
+        "src/drw_objects.h and src/drw_objects.cpp: associative constraint shell, inline node model, and versioned parser/candidate decoder",
+        "src/intern/dwgreader.cpp and src/drw_interface.h: custom-class dispatch, partial raw preservation, and consumer callback",
+        "src/libdxfrw.cpp and src/libdxfrw.h: bounded AC1024 DXF constraint-group writer",
+        "dwg2dxf/dx_iface.cpp and src/intern/dxf_staged_output.h: graph-role checks, staged output gate, and raw replay boundary",
+        "src/libdwgr.cpp and src/intern/dwgwriter15.cpp: inspected DWG writer search; no typed constraint-group writer found",
+        "No constraint-solving/evaluation owner identified in the mapped libdxfrw paths; native or independent evaluator remains unobserved"
+      ],
+      "inventoryDisposition": "Complete local source-owner and route-boundary inventory only. No populated native before/after constraint model, independent evaluation result, or native geometry edit is established."
     },
     "P5-G.2": {
       "plan": "DWG_DXF_CODEC_GRAPH_VERSION_PLAN.md",

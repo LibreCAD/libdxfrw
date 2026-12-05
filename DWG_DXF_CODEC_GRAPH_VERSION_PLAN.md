@@ -49,7 +49,7 @@ This sub-plan covers CAD format fidelity for C0, C1, C3 and package gates P4–P
 
 **Per-commit checkpoint.** Follow the parent plan's required checkpoint fields for every codec commit and report the consumer and refactoring snapshots alongside codec, even when they do not move. For codec, distinguish whole-plan slice credit from any scoped `progressGroup` percentage (currently the ISO reader-candidate group); show the exact child IDs and do not grant partial parent credit. Mark a slice complete only when its selected version/producer profile, named implementation or evidence deliverable, focused acceptance, and durable evidence all pass. A denominator-only split changes scope, not completion. After each commit, run `python3 -B tools/research/report_subplan_progress.py --revision <commit> --markdown` against its exact SHA and append the copy-ready cross-plan report here and to the main plan before starting another slice; use `--json` when machine-readable calculations are needed. Show before/after completed and active counts, rounded percentages and six-decimal ratios; net unit delta; earned progress at exact and display precision; ratio-derived net pp and separately rounded display pp; denominator effect and delta; closed/reopened/retired-completed IDs; readiness counts and next-ready IDs; and any codec `progressGroup` movement. Add the same checkpoint to the PR #106 progress update when authorized. A plan, evidence or build-only commit reports **0 units / 0.0% new progress / +0.0 earned pp**, while its cumulative ratio remains visible.
 
-**Current committed completion, readiness and speed.** At 541b16df966a, codec is **93/281 (33.096085%)**; P5-G.1.s01 closes for **+0.355872 earned percentage points**. Current readiness review finds **1 ready / 185 conditional / 2 blocked**: the C3.1 ISO reader-candidate outcome is ready; P4-C.1.s01 lacks an eligible AC1027 producer/build and originating outputs; P6-E.1.s01 lacks primary authority or a qualified discriminator for the exact AC1024 HEADER suffix. The P6-E local audit confirms its 739-byte suffix remains unclassified; retain strict and partial-output refusal. Consumer/3D/qualification is **13/101 (12.871287%)**, 0 ready / 88 conditional / 0 blocked; refactoring/API is **8/38 (21.052632%)**, 0 / 30 / 0; cybersecurity is **114/119 (95.798319%)**, 0 / 5 / 0. The first-parent ten-commit window da27495dbb22..541b16df966a had **0/10 source-touching commits**, 0 source paths, and 5,319 seconds; it recorded six codec closures outside source-changing commits. Worktree-only ledger edits are excluded. Cadence is not an effort estimate or ETA.
+**Current scoped completion, readiness and speed.** The ISO reader-candidate plan is split into five open outcomes. The scope-only split changes codec progress from 93/281 (33.096085%) to **93/285 (32.631579%)**, adds four active items, and earns **0 units / 0.000000 percentage points**. Readiness is **0 ready / 190 conditional / 2 blocked**. The first `.frames` child has a clean exact-commit compile, but its historical behavioral probe is source-mismatched; exact-owner and aggregate physical cap witnesses, full callback-payload comparison and exact-parent integration remain open. P4-C.1 and P6-E.1 remain blocked on their documented producer and authority inputs. Consumer is **13/101 (12.871287%)**, refactoring **8/38 (21.052632%)**, and cybersecurity **78/83 (93.975904%)**. The build receipt is [here](docs/research/p0-c3-iso-reader-candidate-current-commit-build-2026-12-05.json).
 
 **Uncommitted `.frames` implementation delta — 2026-12-03:** after a selected LINE parses successfully, the reader now compares its handle and parsed parent against the requested LINE and BLOCK_HEADER slots. Delivery requires that same-read owner match; mismatch or absent owner clears the optional retained frames and records `OwnerMismatch`. The control confirms the selected LINE/EED fields, read result and callback aggregate counts match the baseline; callback order and every payload were not compared. The previously reported full and focused builds used a separate candidate checkout and did not verify this worktree. The current workspace was subsequently configured at `/private/tmp/libdxfrw-current-owner-build`; its `dwg2dxf` target built successfully, and a separately linked enabled probe passed the pinned seven-frame comparator and typed LINE/EED observation. `git diff --check` passed; the owner-mismatch negative control passed with a different valid BLOCK_RECORD and a corrected same-reader retry. The physical exact-owner over-cap case, physical aggregate-cap source and durable integration remain open. This source change has no commit yet, so it earns **0 units / 0.0% new progress / +0.0 earned pp**, keeps the group at **0/5** and `.frames` at **0/1**, and does not change the committed speed window.
 
@@ -632,11 +632,62 @@ First-parent window `0fb26e1a0d2b..41ac4c25e71a`: 1/10 commits (10.0%) touched `
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
 
-## Current committed checkpoint — FreeCAD converter boundary
+## Post-commit progress — `970866e38f95`
 
-The pinned FreeCAD open route is an indirect CLI consumer: it invokes the selected `dwg2dxf` executable and reopens the resulting DXF in `Import.so`. The exact module and audited sources show no direct libdxfrw dependency. This closes only `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`; workflow qualification remains under P8-D5, and this slice earns no C++ API/ABI credit.
+Commit `970866e38f9597d461d5e50e1ddb0499e14e7338` compared with first parent `41ac4c25e71ae93d87c903f5f9273aae90b18f83`. This commit is **non-source**; source paths: —.
 
-Codec progress: **87/281 (30.960854%) → 88/281 (31.316726%)**, **+1 slice / +0.355872 earned pp**, denominator unchanged. Codec readiness: **9 → 8 ready**, 185 conditional, 0 blocked. Consumer remains **13/101 (12.871287%)** with 0 ready / 88 conditional; refactoring remains **8/38 (21.052632%)** with 0 / 30; cybersecurity remains **114/119 (95.798319%)** with 0 / 5.
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 8/101 (7.9%; ratio 7.920792%) | 8/101 (7.9%; ratio 7.920792%) | 93 → 93 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 7/38 (18.4%; ratio 18.421053%) | 7/38 (18.4%; ratio 18.421053%) | 31 → 31 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 0/0 (n/a; ratio n/a) | 1/5 (20.0%; ratio 20.000000%) | 0 → 4 | +1 | +1 units, +20.000000 pp (shown +20.0 pp) | n/a (denominator +5) | +0.000000 pp | n/a | n/a |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 5 → 5, conditional 88 → 88, blocked 0 → 0; next ready: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, `P8-D3.input.s01`.
+- **refactoring_api:** ready 0 → 0, conditional 31 → 31, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 1, conditional 0 → 3, blocked 0 → 0; next ready: `SEC.2.long-campaign-asan-ubsan`.
+  - closed: `SEC.1.surface-inventory`.
+  - added: `SEC.1.surface-inventory`, `SEC.2.long-campaign-asan-ubsan`, `SEC.3.coverage-guided-drivers`, `SEC.4.hostile-record-corpus`, `SEC.5.security-release-gate`.
+
+### Implementation speed
+First-parent window `5f3835d3d5bc..970866e38f95`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 115315 seconds elapsed.
+- **codec:** +5 net completed units in the window; closures in source-changing commits 0, other commits 5.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +1 net completed units in the window; closures in source-changing commits 0, other commits 1.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `5ba064cab0c1`
+
+Commit `5ba064cab0c14d41fe45bc53cf40ac8ee9fde9af` compared with first parent `970866e38f9597d461d5e50e1ddb0499e14e7338`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 8/101 (7.9%; ratio 7.920792%) | 8/101 (7.9%; ratio 7.920792%) | 93 → 93 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 7/38 (18.4%; ratio 18.421053%) | 7/38 (18.4%; ratio 18.421053%) | 31 → 31 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 1/5 (20.0%; ratio 20.000000%) | 2/5 (40.0%; ratio 40.000000%) | 4 → 3 | +1 | +1 units, +20.000000 pp (shown +20.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +20.000000 pp | +20.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 5 → 5, conditional 88 → 88, blocked 0 → 0; next ready: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, `P8-D3.input.s01`.
+- **refactoring_api:** ready 0 → 0, conditional 31 → 31, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 1 → 0, conditional 3 → 3, blocked 0 → 0; next ready: —.
+  - closed: `SEC.2.long-campaign-asan-ubsan`.
+
+### Implementation speed
+First-parent window `d2bfce190f01..5ba064cab0c1`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 115010 seconds elapsed.
+- **codec:** +5 net completed units in the window; closures in source-changing commits 0, other commits 5.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +2 net completed units in the window; closures in source-changing commits 0, other commits 2.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
 
 ## Post-commit progress — `a9b4ec7abf5c`
 
@@ -779,7 +830,34 @@ First-parent window `2253dcd40db9..14bf2c8d4b11`: 0/10 commits (0.0%) touched `s
 - **cybersecurity:** +5 net completed units in the window; closures in source-changing commits 0, other commits 5.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
 
-**Current C3.1 implementation checkpoint.** The private AC1024 reader observation now retains selected source frames only when their resolved types match the requested slots and the parsed LINE owner matches the selected BLOCK_HEADER. A mismatch discards the optional observation. This source implementation earns **0 slices / 0.0% new progress / +0.000000 earned pp**; C3.1 remains open with its full-witness and output gates separate. Physical exact-owner over-cap evidence, a physical aggregate-over-cap source, complete callback-payload equivalence, and durable exact-parent integration remain outstanding. No public adapter or output-admission path changes.
+## Post-commit progress — `541b16df966a`
+
+Commit `541b16df966af572cd83cbe42973898adc5444bc` compared with first parent `14bf2c8d4b11ad1282cc700010fd8eee226b8d85`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 92/281 (32.7%; ratio 32.740214%) | 93/281 (33.1%; ratio 33.096085%) | 189 → 188 | +1 | +1 units, +0.355872 pp (shown +0.4 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.355872 pp | +0.4 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 114/119 (95.8%; ratio 95.798319%) | 114/119 (95.8%; ratio 95.798319%) | 5 → 5 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 3 → 2, conditional 185 → 185, blocked 1 → 1; next ready: `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P6-E.1.s01`.
+  - Blocked: `P4-C.1.s01`.
+  - closed: `P5-G.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 5, blocked 0 → 0; next ready: —.
+
+### Implementation speed
+First-parent window `da27495dbb22..541b16df966a`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 5319 seconds elapsed.
+- **codec:** +6 net completed units in the window; closures in source-changing commits 0, other commits 6.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +4 net completed units in the window; closures in source-changing commits 0, other commits 4.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
 
 ## Post-commit progress — `541b16df966a`
 
@@ -808,4 +886,32 @@ First-parent window `da27495dbb22..541b16df966a`: 0/10 commits (0.0%) touched `s
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **cybersecurity:** +4 net completed units in the window; closures in source-changing commits 0, other commits 4.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `dcb100c03d9a`
+
+Commit `dcb100c03d9af69263d85ae1da32aaf697000a1f` compared with first parent `541b16df966af572cd83cbe42973898adc5444bc`. This commit is **source-changing**; source paths: `src/intern/dwgreader.cpp`, `src/intern/dwgreader.h`, `src/libdwgr.cpp`.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 93/281 (33.1%; ratio 33.096085%) | 93/281 (33.1%; ratio 33.096085%) | 188 → 188 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 114/119 (95.8%; ratio 95.798319%) | 114/119 (95.8%; ratio 95.798319%) | 5 → 5 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 2 → 1, conditional 185 → 185, blocked 1 → 2; next ready: `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`.
+  - Blocked: `P4-C.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 5 → 5, blocked 0 → 0; next ready: —.
+
+### Implementation speed
+First-parent window `88e655cf160d..dcb100c03d9a`: 1/10 commits (10.0%) touched `src/` or `dwg2dxf/`; 3 distinct source paths; 5728 seconds elapsed.
+- **codec:** +6 net completed units in the window; closures in source-changing commits 0, other commits 6.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +3 net completed units in the window; closures in source-changing commits 0, other commits 3.
 Cadence records observed commit activity; it is not an effort estimate or ETA.
