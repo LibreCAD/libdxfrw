@@ -12112,15 +12112,51 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1024-table-field-reference-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-field-reference-count"
+        ],
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-attribute-count",
         "deliverable": "Qualify other source- and version-bound DWG count and length guards after AC1024 inline TABLECONTENT cell attributes",
         "readiness": "conditional",
         "dependsOn": "The TABLECONTENT inline per-version counts and custom-data/attribute subcounts in the current queue have scoped receipts. Select the next independent entity, object, section/page or reader aggregate count/length owner and version; bind its exact ODA field, parser guard, available positive-control provenance, destination/state contract and retry path before implementation.",
         "acceptance": "For one selected owner/version, mutate only the count or length field where possible and prove the intended guard is reached before unbounded allocation or traversal. Preserve a valid control, following bytes/streams, bounded caller/output state and corrected retry wherever supported. Keep local resource limits distinct from format maxima and leave parent security qualification gates active.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired into the exact AC1024 inline TABLECONTENT field-reference count qualification and a narrower residual for other source/version-bound DWG count and length owners."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "id": "SEC.4.ac1024-table-field-reference-count-corpus",
+        "deliverable": "Qualify the AC1024 inline TABLECONTENT field-reference-count guard against ODA §20.4.97 and a generated valid TABLE",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 specifies the field-reference count and hard-owner handle run; the committed parseTableContent guard, local 100000-item cap and generated AC1024 TABLE frame are available.",
+        "acceptance": "Generate a valid AC1024 TABLE with zero field-reference entries. Change only the BL count to 100001 while preserving the following body bits, detached string stream and handle stream. Prove the local count guard preserves the committed entity prefix and accepts the corrected frame on the same parser instance. Treat 100000 as a local resource cap, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.md",
+          "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.json"
+        ],
+        "readinessReason": "The AC1024 inline TABLECONTENT field-reference BL field and parser owner are bound to ODA §20.4.97; the generated positive control, count-only 100001 mutation, preserved body/streams, bounded prefix fallback and corrected same-instance retry pass in the focused clean Debug CTest."
+      },
+      {
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unqualified TABLE counts and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-field-reference-count",
+        "deliverable": "Qualify other source- and version-bound DWG count and length guards after AC1024 inline TABLE field references",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 inline TABLECONTENT structural, custom-item, cell-attribute and field-reference counts in the current queue have scoped receipts. Select the next independent entity, object, section/page or reader aggregate count/length owner and version; bind its exact ODA field, parser guard, available positive-control provenance, destination/state contract and retry path before implementation.",
+        "acceptance": "For one selected owner/version, mutate only the count or length field where possible and prove the intended guard is reached before unbounded allocation or traversal. Preserve a valid control, following bytes/streams, bounded caller/output state and corrected retry wherever supported. Keep local resource limits distinct from format maxima and leave parent security qualification gates active.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The AC1024 inline TABLECONTENT cell-attribute count is closed. No next independent count/length owner has yet been selected and source-bound; the conditional residual names the ODA/source/state prerequisites required to make that selection ready."
+        "readinessReason": "The AC1024 inline TABLECONTENT field-reference count is closed. No next independent count/length owner has yet been selected and source-bound; the conditional residual names the ODA/source/state prerequisites required to make that selection ready."
       }
     ]
   },
@@ -16186,6 +16222,26 @@
       "evidence": [
         "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.md",
         "docs/research/parser-security-ac1024-table-cell-attribute-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 specifies the AC1024 inline TABLECONTENT count of cell contents with field references, followed by hard-owner handles. A generated zero-reference TABLE parses; the paired count-100001 vector preserves the following body and detached string/handle streams, reaches the local 100000-item guard before handle-run validation/reservation/traversal, retains the validated TABLE prefix and passes corrected same-instance retry. Retire the broad count/length residual into this exact completion and a residual for other source/version-bound DWG owners.",
+      "addedIds": [
+        "SEC.4.ac1024-table-field-reference-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-field-reference-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-cell-attribute-count"
+      ],
+      "oldActiveTotal": 114,
+      "newActiveTotal": 115,
+      "oldCompletedTotal": 110,
+      "newCompletedTotal": 111,
+      "evidence": [
+        "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.md",
+        "docs/research/parser-security-ac1024-table-field-reference-count-2026-12-05.json"
       ]
     }
   ],

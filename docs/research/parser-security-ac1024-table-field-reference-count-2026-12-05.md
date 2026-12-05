@@ -1,0 +1,7 @@
+# AC1024 inline TABLE field-reference-count security receipt
+
+**Result:** the generated AC1024 inline TABLECONTENT control with no field-reference entries parses completely. A paired frame declares 100001 cell contents that contain field references while preserving the following body tail and detached string and handle streams; only the BL count changes. The parser preserves the validated TABLE entity prefix, leaves the inline-content cursor at its boundary and marks semantic content incomplete at its local 100000-item cap. The same parser instance accepts the corrected zero-reference frame.
+
+ODA v5.4.1 §20.4.97 (printed page 240) specifies a BL count of cell contents containing a field reference, followed by hard-owner FIELD handles; the DXF group-code column is blank for this count. The parser owner is the field-reference section of `parseTableContent` in `src/drw_entities.cpp`; it checks the count against `kMaxTableItems` before validating or reading the corresponding handle run. ODA defines the count field but not 100000 as a format maximum.
+
+The focused `libdxfrw_ac1024_table_content_spec_vectors` CTest passed 1/1 in a clean Debug build (AppleClang 21, CMake 4.5.1), without a sanitizer. No CTest registration or production parser source changed. The test uses a local generated AC1024 TABLE frame and calls the TABLE parser directly; it is not an independent CAD producer or full-file import witness. See the [JSON receipt](parser-security-ac1024-table-field-reference-count-2026-12-05.json) for hashes, commands and limits.

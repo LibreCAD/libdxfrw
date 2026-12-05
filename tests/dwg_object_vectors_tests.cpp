@@ -17577,6 +17577,7 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t rowCustomItemCountEndBit {0};
     std::uint64_t mergedRangeCountStartBit {0};
     std::uint64_t fieldReferenceCountStartBit {0};
+    std::uint64_t fieldReferenceCountEndBit {0};
     std::uint64_t rowRangeCountStartBit {0};
     std::uint64_t rowRangeCountEndBit {0};
     std::uint64_t manualPositionCountStartBit {0};
@@ -18034,6 +18035,7 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
     }
     frame.fieldReferenceCountStartBit = body.bitCount();
     body.putBitLong(static_cast<std::int32_t>(fieldReferenceCount));
+    frame.fieldReferenceCountEndBit = body.bitCount();
     body.putBitLong(4); // FormattedTableData override kind; no data follows
     body.putBitShort(0);
     frame.mergedRangeCountStartBit = body.bitCount();
@@ -20262,6 +20264,52 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                      && retried.m_content.m_rows[0].m_cells[0]
                             .m_contents.size() == 1u,
                  "AC1024 inline TABLE same-instance retry accepts corrected cell-attribute count");
+    }
+
+    R2010EmbeddedTableFrame overLimitFieldReferenceFrame;
+    const bool overLimitFieldReferenceBuilt = makeR2010EmbeddedTableFrame(
+        overLimitFieldReferenceFrame, 1u, 1u, 1u, 0u, 0u, 0u, 1u,
+        0u, 0u, 0, 0xA710u, false, 100001u, 0u);
+    t.expect(overLimitFieldReferenceBuilt,
+             "AC1024 inline TABLE over-limit field-reference-count control builds");
+    if (overLimitFieldReferenceBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.fieldReferenceCountStartBit,
+                     frame.fieldReferenceCountEndBit,
+                     overLimitFieldReferenceFrame,
+                     overLimitFieldReferenceFrame.fieldReferenceCountStartBit,
+                     overLimitFieldReferenceFrame.fieldReferenceCountEndBit),
+                 "AC1024 inline TABLE over-limit field-reference count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitFieldReferenceFrame.bytes.data(),
+                                 overLimitFieldReferenceFrame.bytes.size(),
+                                 &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput,
+            overLimitFieldReferenceFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitFieldReferenceFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit field-reference count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells[0]
+                            .m_contents.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected field-reference count");
     }
 
     const auto buildReferenceContentFrame = [](
