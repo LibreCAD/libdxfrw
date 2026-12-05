@@ -354,6 +354,38 @@ def ids(values):
     return ", ".join(f"`{value}`" for value in values) if values else "—"
 
 
+def render_queue(ledger, revision, selection):
+    state = inspect(ledger)
+    names = NAMES if selection == "all" else (selection,)
+    order = {"ready": 0, "conditional": 1, "blocked": 2}
+    lines = [f"# Open slices at `{revision[:12]}`"]
+
+    def cell(value):
+        return " ".join(value.split()).replace("|", r"\|")
+
+    for name in names:
+        totals = state[name]
+        active = len(totals["active"])
+        complete = len(totals["complete"])
+        percentage = 100 * complete / active if active else None
+        readiness = ", ".join(f"{totals['readiness'].get(key, 0)} {key}"
+                              for key in order)
+        lines.extend(["", f"## {name}", "",
+                      f"{complete}/{active} complete ({pct(percentage, 6)}). "
+                      f"{active - complete} open ({readiness})."])
+        rows = [row for row in ledger["plans"].get(name, ())
+                if row["status"] == "open"]
+        if not rows:
+            continue
+        lines.extend(["", "| Slice | State | Outcome | Next prerequisite |",
+                      "|---|---|---|---|"])
+        for row in sorted(rows, key=lambda item: order[item["readiness"]]):
+            prerequisite = row.get("readinessReason") or row.get("dependsOn") or "—"
+            lines.append(f"| `{row['id']}` | {row['readiness']} | "
+                         f"{cell(row['deliverable'])} | {cell(prerequisite)} |")
+    return "\n".join(lines)
+
+
 def render_markdown(report):
     revision = report["revision"]
     commit_kind = report["commitKind"]
@@ -482,10 +514,17 @@ def main():
     output.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     output.add_argument("--markdown", action="store_true",
                         help="emit a copy-ready post-commit checkpoint")
+    output.add_argument("--queue", nargs="?", const="all", choices=("all", *NAMES),
+                        help="show only open slices at the named commit, optionally by plan")
     args = parser.parse_args()
+    if args.queue and args.previous:
+        parser.error("--queue does not accept --previous")
     try:
         revision = git("rev-parse", "--verify", args.revision + "^{commit}").stdout.decode().strip()
         current = read_ledger(revision)
+        if args.queue:
+            print(render_queue(current, revision, args.queue))
+            return 0
         parents = git("show", "-s", "--format=%P", revision).stdout.decode().split()
         if not parents:
             raise ValueError("commit has no first parent; completion deltas are unavailable")
