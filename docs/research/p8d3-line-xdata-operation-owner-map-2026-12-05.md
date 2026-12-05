@@ -1,0 +1,48 @@
+# P8-D3.input.s02 LINE XDATA operation and test owners
+
+The source inventory is complete for the prepared AC1032 LINE scale witness and the pinned LibreCAD consumer. It maps the producer calls, LibreCAD edit paths, retained values, and focused controls to their source owners. This receipt records a source inspection. The tests below are mapped by their definitions and build targets.
+
+## Source identity
+
+The witness is the AutoCAD 2024 Windows x64 packet with APPID `DXFRW_SCALE_WITNESS`, one model-space LINE and ordered groups 1001, 1010–1013, 1040–1042. The packet invokes `Line.XDataTransformBy(Matrix3d)` and `Line.TransformBy(Matrix3d)` in separate transactions. It attempts both signs of 1041/1042 with diagonals `(2,2,2)`, `(2,2,1)`, `(2,3,1)`, `(-1,2,1)`, `(-2,-2,-2)` and `(0,0,0)`. The C# source SHA-256 `2cf3ba76a6df2babd3dc79bc6e9b8bf783726fc2f3090630059155a7cd05b6f6` matches the prior input inventory. [Witness source](../../tools/research/p8d_xdata_scale_witness.cs) · [Input inventory](p8d3-input-profile-inventory-2026-12-04.md)
+
+The inspected LibreCAD archive is `/private/tmp/librecad-pr106-provider.8fVF3w/lc-src`, pinned to commit `4544d679e6e027da37da05aabf9e1a34fed95e53` and tree `3855110fd0ebd30f51b9d8d3adc5f30d3d4033a4` by the prior 6,055-file source comparison. The archive is a source directory without Git metadata. The hashes below come from the reviewed files. The filter Git blob and round-trip test SHA-256 also match their previous receipts. [Archive comparison](p8d-librecad-pr106-clean-provider-recheck-2026-11-30.json) · [Filter baseline](r61-filter-build-impact-2026-12-04.md) · [Round-trip test identity](p8d2-input-profile-inventory-2026-12-04.md)
+
+| LibreCAD path relative to the archive | Git blob | SHA-256 |
+|---|---|---|
+| `CMakeLists.txt` | `467a0220ab8030839a5bfe3cb2169c10e1c2acf8` | `d84fa53415e720e2e2190f3594dbe3d7816919c389084e2cbfb5e65ca172d95d` |
+| `librecad/src/lib/engine/document/entities/rs_line.cpp` | `2df66ad771253aef97d9ffcd0c573259ef25d6f9` | `23db1122bfb7282dab672c498b8648dd7155c4d94618afdc573729ef2a501e25` |
+| `librecad/src/lib/engine/document/entities/rs_entity.cpp` | `e91e6ca30a131c75927a8c69e5f62fb6cee42b72` | `e25470412edbaa1f38ff33a94f5f42fe5d5050a2effbd906778cc50060d3fcce` |
+| `librecad/src/lib/engine/document/entities/lc_drw_sidecar.h` | `978e30d480c2b74a2bc68367929173266e78a82a` | `c50a57f91ad1501ca3449b4521c990943a9eb880b481cb843ae181f82abf39dd` |
+| `librecad/src/lib/modification/rs_modification.cpp` | `69f8d579587d6286724efa1e6e2a380d879ab56d` | `5f8c1f68775b7047f79d3e29aadccaba447cb7b5d070d623f6db84da43ae95c4` |
+| `librecad/src/lib/filters/rs_filterdxfrw.cpp` | `7a30419b66fa043bb16f46c3ad1f91c6c8467bca` | `ae598fb0c9d6ac9ed6d0bca3766bf4a2764972e5cbe4f35920509af1f8bf249b` |
+| `librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp` | `df681748b22769e6037807a4d7cd3e21571d477e` | `fb1683b9754c4a9ea55c813b98528c247c8b731cf412a0e63a1a838271142d98` |
+| `librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp` | `1fd6b94fce17d1bcab73c8e3018104cf0195d8db` | `0f61884c4e48bd8cf17052929311a91146cce8208bcc6f48dc0468a3dd409773` |
+
+Reproduce the identity check with `git hash-object "$archive/$relative_path"` and `shasum -a 256 "$archive/$relative_path"` for each row. Run `shasum -a 256 tools/research/p8d_xdata_scale_witness.cs` in libdxfrw and compare it with `packetFiles` in the [prior machine-readable inventory](p8d3-input-profile-inventory-2026-12-04.json). Locate the test definitions by their exact names below and confirm the source entries and target conditions in the pinned CMake file.
+
+## Operation and data owners
+
+| Boundary | Source owner and behavior in the pinned consumer |
+|---|---|
+| Import and APPID scope | `RS_FilterDXFRW::addLine` creates `RS_Line` with planar endpoints and calls `setEntityAttributes`, which copies the ordered `DRW_Entity::extData` into `RS_Entity`. `SidecarContext::observe` in `rs_entity.cpp` changes roles on group 1001 at brace depth zero. `lc_drw_sidecar.h` classifies recognized LibreCAD markers as plane, corners, snapshot or unqualified state. `DXFRW_SCALE_WITNESS` takes the ordinary application XDATA branch. A separate LINE extrusion marker can retain typed original geometry. |
+| Direct retained-data transform | `RS_Entity::scaleDrwExtData` selects and copies retained values. In the lifetime microtest, `XDataTransformLine` exposes the protected method for focused tests. This is the local counterpart to the XDATA-only boundary of the prepared AutoCAD call. |
+| Built-in LINE and editing action | The two `RS_Line::scale` overloads invoke the retained-data transform before scaling endpoints about the origin or supplied center. `RS_Modification::scale` invokes the entity transformation on clones with the requested copy factors, stages accepted clones in `LC_DocumentModificationBatch`, and schedules original removal when the request omits keeping originals. Move, rotation, reflection and stretch enter their own named helpers in `rs_line.cpp` and are adjacent local controls. |
+| Value selection and finite checks | Ordinary 1010 and 1040 pass through the scale path unchanged. Groups 1011 and 1012 scale in XY, preserving Z. The scale center applies to 1011 position, while 1012 displacement uses the origin. Group 1013 stays unchanged on scale and sets review for negative or nonfinite XY factors. Finite, nonnegative 1041 and 1042 scale only for a positive, finite, uniform XY factor with a finite result. Unrepresentable coordinates and unsupported scalars remain retained for review. The coordinate pass copies each changed variant and can update finite entries while another entry sets review. |
+| Saving and retry | `RS_FilterDXFRW::fileExport` calls `entitySidecarEditsAreSafe` for the drawing and live block definitions before opening the destination. A live entity with `drwExtDataNeedsReview()` makes this preflight return false. `RS_FilterDXFRW::writeLine` uses `getEntityAttributes` and the selected codec writer on admission. The retry controls replace the edited entity with a clean snapshot and reopen the result. |
+
+## Mapped controls
+
+| Test target and selector | Covered source assertions | Still needed for the selected profile |
+|---|---|---|
+| System `librecad_system_codec_tests`, `[xdata][line-transform]` | **LINE transforms update XDATA using the entity coordinate roles** checks 1011/1012/1013, origin and centered scale, movement, rotation, reflection, preserved Z, clone isolation and a 1041 example. | Use the complete ordered witness values and signed 1041/1042 together under each admitted matrix. |
+| System `librecad_system_codec_tests`, `[xdata][line-stretch]` | **Stretching a LINE updates only XDATA positions in its window** checks partial and fully contained windows, selected 1011 positions, unselected values, endpoint movement and inverse stretch. | Carry any stretch qualification under its own operation and source. |
+| System `librecad_system_codec_tests`, `[xdata][xdata-scale-guard]` | **XDATA scale guard distinguishes supported and uncertain values** checks positive uniform scale, negative scalar, overflow and negative-factor direction review. **Unqualified XDATA scaling refuses save and permits undo retry** checks a nonuniform scale refusal over an existing destination, stale state on the edited clone and successful same-writer export after restoring a clean snapshot. | Exercise the selected action through the document undo and redo path with the complete source, including the unsupported matrix and corrected retry. The existing undo test simulates restoration with a snapshot. |
+| System `librecad_system_codec_tests`, `[dxf][xdata][edit-roundtrip]` | **DXF LINE and POINT XDATA positions survive edit and fresh readback** checks edited 1011 values in emitted R2018 DXF and after fresh import. | Extend fresh-output comparison to scale, the complete application data and the selected output encoding. |
+| Bundled `librecad_filter_writer_lifetime_tests`, `[xdata][nonfinite-transform]` | **XDATA transforms retain unrepresentable results for review** covers helper-level scale and other transforms while retaining unselected 1010 and the problematic input. **XDATA nonfinite input is reviewed only when selected** covers window selection. **XDATA overflow refuses export and clean snapshot retries** checks same-writer sentinel preservation and fresh readback through a restored LINE. | Establish the same focused LINE scale matrix and observable outcomes on both providers. The bundled microtest's export refusal uses translation overflow. |
+
+The system target is defined by `LIBRECAD_BUILD_SYSTEM_CODEC_TESTS` and compiles `dxf_roundtrip_tests.cpp`. The bundled microtest is defined under `BUILD_TESTS` and compiles `lc_filter_writer_lifetime_tests.cpp`. The selectors above identify the source assertions for each owner. Runtime qualification remains in `P8-D3.fast.s01` and `P8-D3.fast.s02`.
+
+## Remaining producer and consumer evidence
+
+`P8-D3.implement.s01` and `P8-D3.implement.s02` still require a selected transform and its source-backed disposition for geometry, all XDATA roles, and safe refusal. The planar `(2,2,1)` case is the closest local path to the witness. Three-dimensional `(2,2,2)`, reflections, negative factors and singular matrices retain their own dispositions. `P8-D3.exit.s01` and `P8-D3.exit.s02` need a matching AutoCAD host, separate direct and built-in operation logs, raw and native reopen evidence, and independent comparison of the AC1032 drawing and both emitted DXF encodings. The host intake in `C5.3.s02` and the producer outputs remain open. [Host intake](c5-3-objectarx-host-intake-recheck-2026-12-04.md)

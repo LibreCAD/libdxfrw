@@ -17,11 +17,11 @@ The last full cross-repository review compared LibreCAD `master` at `7fb90e338` 
 | Workstream | Completed / active | Open | Ready / conditional / blocked |
 |---|---:|---:|---:|
 | Codec | 94/287 (32.8%) | 193 | 1 / 190 / 2 |
-| Consumer / 3D / qualification | 13/101 (12.9%) | 88 | 0 / 88 / 0 |
+| Consumer / 3D / qualification | 14/101 (13.9%) | 87 | 0 / 87 / 0 |
 | Refactoring / API | 9/38 (23.7%) | 29 | 0 / 29 / 0 |
 | Cybersecurity / parser resilience | 129/134 (96.3%) | 5 | 0 / 5 / 0 |
 
-The latest slice update records the pinned legacy code page facade review and queues the paired Template reader declarations. The slice ledger moves from 93/285 to 94/287 for this workstream. Earned progress is +0.348432 pp and the denominator effect is -0.227398 pp, for a net +0.121034 pp.
+The latest slice update records the LINE XDATA operation and test owner inventory at the pinned LibreCAD revision. The slice ledger moves from 13/101 to 14/101 for this workstream. Earned progress is +0.990099 pp and the denominator effect is +0.000000 pp, for a net +0.990099 pp.
 
 The codec queue includes five ISO reader candidate outcomes. The first frame child has a clean compile, with physical cap witnesses and source-matched behavior controls pending. [Frame acceptance](docs/research/p0-c3-iso-reader-candidate-commit-plan-2026-12-02.md#frames-work-stage) · [Build evidence](docs/research/p0-c3-iso-reader-candidate-current-commit-build-2026-12-05.json)
 

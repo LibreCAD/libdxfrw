@@ -214,7 +214,7 @@ Active queue below lists open slices only. Completed and retired history remains
 
 ## Consumers, 3D and qualification
 
-**13/101 (12.9%)** complete. 88 open (0 ready, 88 conditional, 0 blocked).
+**14/101 (13.9%)** complete. 87 open (0 ready, 87 conditional, 0 blocked).
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
@@ -266,13 +266,12 @@ Active queue below lists open slices only. Completed and retired history remains
 | `P8-D2.fast.s02` | Test collisions, quota, late mutation, sentinel and encoding-specific retry | test | open | conditional | P8-D2 implementation for the same selected profile and provider. |
 | `P8-D2.exit.s01` | Independently compare source, staged and fresh-output graph identities | test | open | conditional | P8-D2.fast controls for the same profile plus the named independent or native witness. |
 | `P8-D2.exit.s02` | Verify native resource rendering, plotting or OLE placement for the selected profile | native | open | conditional | P8-D2.fast controls for the same profile plus the named independent or native witness. |
-| `P8-D3.input.s02` | Map operation ownership, transform and sidecar roles to tests | inventory | open | conditional | For this exact outcome: Map operation ownership, transform and sidecar roles to tests. Use the pinned source, owner and controls in parentScopes[P8-D3.input]; record a specific missing input or witness as a blocker. |
-| `P8-D3.implement.s01` | Implement selected geometry and role-classified sidecar transformation | implementation | open | conditional | P8-D3.input source, owner and provider evidence for the same profile. |
-| `P8-D3.implement.s02` | Guard finite, representable and reentrant state while refusing unknown roles | implementation | open | conditional | P8-D3.input source, owner and provider evidence for the same profile. |
-| `P8-D3.fast.s01` | Test selected transform, reflection, clone and undo/redo cases | test | open | conditional | P8-D3 implementation for the same selected profile and provider. |
-| `P8-D3.fast.s02` | Test overflow, sidecar collision, destination preservation and retry | test | open | conditional | P8-D3 implementation for the same selected profile and provider. |
-| `P8-D3.exit.s01` | Independently verify native direct XDataTransformBy values | native | open | conditional | P8-D3.fast controls for the same profile plus the named independent or native witness. |
-| `P8-D3.exit.s02` | Verify native built-in operations for each admitted entity profile | native | open | conditional | P8-D3.fast controls for the same profile plus the named independent or native witness. |
+| `P8-D3.implement.s01` | Implement selected geometry and role-classified sidecar transformation | implementation | open | conditional | Select the LINE (2,2,1) planar case and pin the complete ordered witness and expected geometry and role values under the same provider. |
+| `P8-D3.implement.s02` | Guard finite, representable and reentrant state while refusing unknown roles | implementation | open | conditional | Use the mapped LINE scale guard and writer preflight. Pin the selected nonuniform and unrepresentable cases and the required rollback and retry. |
+| `P8-D3.fast.s01` | Test selected transform, reflection, clone and undo/redo cases | test | open | conditional | The LINE scale, reflection, stretch and clone selectors are mapped. Pin the full LINE value control and the document undo/redo path for the same provider. |
+| `P8-D3.fast.s02` | Test overflow, sidecar collision, destination preservation and retry | test | open | conditional | The existing scale guard and overflow controls are mapped. Bind the APPID collision and complete signed-value control to the selected provider and destination retry. |
+| `P8-D3.exit.s01` | Independently verify native direct XDataTransformBy values | native | open | conditional | Obtain a matching AutoCAD 2024 x64 host, direct XDataTransformBy operation logs and the paired native source, save and reopen checks. |
+| `P8-D3.exit.s02` | Verify native built-in operations for each admitted entity profile | native | open | conditional | Obtain a matching AutoCAD 2024 x64 host, built-in LINE TransformBy logs and paired native source, save and reopen checks. |
 | `P8-D4.input.s01.remaining` | Qualify remaining LibreCAD_3 dependency builds and same-revision provider configurations | inventory | open | conditional | Obtain pinned dependency builds and a suitable same-revision dual-provider setup; native/runtime gates remain open. |
 | `P8-D4.input.s02.remaining` | Map remaining LibreCAD_3 callbacks, legacy paths, resources and persistence tests | inventory | open | conditional | All callbacks, metadata, legacy/fallback and resources beyond selected LINE; runtime/native gates remain open. |
 | `P8-D4.implement.s01` | Bind one 3D layer, style, block, geometry and resource route through edit/save | implementation | open | conditional | P8-D4.input source, owner and provider evidence for the same profile. |

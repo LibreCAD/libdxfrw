@@ -6892,15 +6892,17 @@
         "parent": "P8-D3.input",
         "deliverable": "Map operation ownership, transform and sidecar roles to tests",
         "stage": "inventory",
-        "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Map operation ownership, transform and sidecar roles to tests. Use the pinned source, owner and controls in parentScopes[P8-D3.input]; record a specific missing input or witness as a blocker.",
+        "readiness": "ready",
+        "dependsOn": "The pinned AutoCAD 2024 witness source and the LibreCAD 4544d679 consumer source archive and test definitions.",
         "acceptance": "Required outcome: Map operation ownership, transform and sidecar roles to tests. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p8d3-line-xdata-operation-owner-map-2026-12-05.md"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Verified the selected LINE transform operations, APPID roles, edit and save owners, source hashes and exact dual-provider test selectors."
       },
       {
         "id": "P8-D3.implement.s01",
@@ -6915,7 +6917,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Select the LINE (2,2,1) planar case and pin the complete ordered witness and expected geometry and role values under the same provider."
       },
       {
         "id": "P8-D3.implement.s02",
@@ -6930,7 +6932,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "Use the mapped LINE scale guard and writer preflight. Pin the selected nonuniform and unrepresentable cases and the required rollback and retry."
       },
       {
         "id": "P8-D3.fast.s01",
@@ -6945,7 +6947,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The LINE scale, reflection, stretch and clone selectors are mapped. Pin the full LINE value control and the document undo/redo path for the same provider."
       },
       {
         "id": "P8-D3.fast.s02",
@@ -6960,7 +6962,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The existing scale guard and overflow controls are mapped. Bind the APPID collision and complete signed-value control to the selected provider and destination retry."
       },
       {
         "id": "P8-D3.exit.s01",
@@ -6975,7 +6977,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Requires the exact independent or native witness and its provenance; mark blocked if that witness is unavailable."
+        "readinessReason": "Obtain a matching AutoCAD 2024 x64 host, direct XDataTransformBy operation logs and the paired native source, save and reopen checks."
       },
       {
         "id": "P8-D3.exit.s02",
@@ -6990,7 +6992,7 @@
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Requires the exact independent or native witness and its provenance; mark blocked if that witness is unavailable."
+        "readinessReason": "Obtain a matching AutoCAD 2024 x64 host, built-in LINE TransformBy logs and paired native source, save and reopen checks."
       },
       {
         "id": "P8-D4.input.s01",
