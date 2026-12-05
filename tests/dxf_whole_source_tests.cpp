@@ -815,6 +815,63 @@ static bool binaryDxfGroup1004FileCallbackBoundary(
         &&sink.pointCallbacks==previousPoints+1u
         &&sink.lineCallbacks==previousLines+1u;
 }
+static bool writeBinaryDxfGroup1004LimitCliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n"
+        "0\nTABLE\n2\nAPPID\n5\n9\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nAPPID\n5\nA\n330\n9\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbRegAppTableRecord\n2\nSECURITY_APP\n70\n0\n"
+        "0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n1001\nSECURITY_APP\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string base;
+    if(!encodeBinary(text,base))return false;
+
+    const char endSection[]{0,'\0','E','N','D','S','E','C','\0'};
+    const std::string marker(endSection,sizeof(endSection));
+    const auto at=base.rfind(marker);
+    if(at==std::string::npos)return false;
+
+    const auto makeRecord=[](std::size_t length){
+        const unsigned char groupCode[]{0xecu,0x03u};
+        std::string record(reinterpret_cast<const char*>(groupCode),sizeof(groupCode));
+        record.push_back(static_cast<char>(length));
+        for(std::size_t index=0u;index<length;++index)
+            record.push_back(static_cast<char>((index*37u+0xa1u)&0xffu));
+        return record;
+    };
+    std::string valid=base;
+    valid.insert(at,makeRecord(127u));
+    std::string oversized=base;
+    oversized.insert(at,makeRecord(128u));
+    return writeFile(directory/"group1004-length-127-complete.dxf",valid)
+        &&writeFile(directory/"group1004-length-128-complete.dxf",oversized);
+}
+static bool binaryDxfGroup1004LengthLimitBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfGroup1004LimitCliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-group1004-length-limit-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream oversizedInput(directory/"group1004-length-128-complete.dxf",
+        std::ios::binary);
+    if(!oversizedInput)return false;
+    const std::string oversized((std::istreambuf_iterator<char>(oversizedInput)),{});
+    if(!writeFile(path,oversized)||reader.read(&sink,false)
+        ||sink.pointCallbacks!=1u||sink.lineCallbacks!=0u)return false;
+
+    std::ifstream validInput(directory/"group1004-length-127-complete.dxf",
+        std::ios::binary);
+    if(!validInput)return false;
+    const std::string valid((std::istreambuf_iterator<char>(validInput)),{});
+    return writeFile(path,valid)&&reader.read(&sink,false)
+        &&sink.pointCallbacks==2u&&sink.lineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -858,6 +915,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-group1004-cli-corpus"){
         return writeBinaryDxfGroup1004CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-group1004-limit-cli-corpus"){
+        return writeBinaryDxfGroup1004LimitCliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
@@ -871,6 +931,7 @@ int main(int argc,char* argv[]) {
     if(!binaryGroup319FileCallbackBoundary(directory))return 59;
     if(!binaryDxfChunkCodeFamilyFileCallbackBoundary(directory))return 60;
     if(!binaryDxfGroup1004FileCallbackBoundary(directory))return 61;
+    if(!binaryDxfGroup1004LengthLimitBoundary(directory))return 62;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

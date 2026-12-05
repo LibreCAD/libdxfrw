@@ -13346,14 +13346,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-group1004-size-limit-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-size-limit-cli-output-preservation.remaining"
+        ],
         "deliverable": "Select the next unqualified DXF record, other XDATA value/size, DWG entity/object/file-frame, or conversion-output failure owner after the group 1004 XDATA profile.",
         "readiness": "conditional",
         "dependsOn": "Binary DXF group 90, group 10, group 310, group 319, shared groups 311\u2013318 and group 1004 XDATA truncation CLI boundaries are complete. Other XDATA values/sizes and input/output owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after the group 1004 XDATA 127-byte acceptance and physically complete 128-byte refusal boundary, destination preservation and corrected retry were qualified; other XDATA and input/output owners remain active."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group1004-size-limit-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 1004 XDATA 127/128-byte size boundary through file-backed parsing and dwg2dxf; keep other XDATA values and unrelated DXF/DWG owners distinct.",
+        "supersededBy": [],
+        "deliverable": "Qualify complete 127-byte group 1004 XDATA acceptance, complete 128-byte refusal, callback behavior, destination preservation and corrected retry.",
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfreader.cpp::dxfReaderBinary::readBinary applies a 127-byte guard to 310\u2013319/1004. Group 1004 is source-classified as binary and the XDATA file-reader/CLI route is established; no XDATA size-boundary control was registered.",
+        "acceptance": "In an AC1027 Binary DXF with a registered APPID, accept a physically complete 127-byte group 1004 payload and refuse a physically complete 128-byte payload. Preserve the prior POINT callback, withhold the LINE callback and preserve the CLI destination for the refused case; the same reader and CLI must accept the corrected 127-byte file.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group1004-size-limit-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group1004-size-limit-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group1004_size_limit_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "A generated AC1027 XDATA file provides a registered APPID, physically complete 127- and 128-byte chunks, same-reader refusal/retry, CLI destination preservation and valid corrected conversion. Regular/ASan focused tests and clean hosted inventory checks pass."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-size-limit-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG record or conversion failure owner per child; leave other input, graph and export-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record or XDATA value/size, DWG entity/object/file-frame, or conversion-output failure owner after the group 1004 127/128-byte boundary.",
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF group 90, group 10, group 310, group 319, groups 311\u2013318 and group 1004 XDATA truncation/size-boundary CLI profiles are complete. Other XDATA values/sizes and input/output owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The group 1004 profile covers one three-byte XDATA payload and four truncations. Other XDATA codes and chunk sizes, other DXF records, DWG entity/object/file-frame profiles and export-write failures remain unscreened."
+        "readinessReason": "The group 1004 profile qualifies 127-byte acceptance and 128-byte rejection for one XDATA binary field. Other XDATA values/sizes, other DXF records, DWG entity/object/file-frame profiles and export-write failures remain unscreened."
       }
     ]
   },
@@ -17265,6 +17304,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group1004-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The source reader caps each 310\u2013319/1004 binary chunk at 127 bytes. Group 310 already had a size boundary control, but group 1004 has XDATA and registered-APPID context. The generated AC1027 fixture accepts a physically complete 127-byte chunk and rejects a physically complete 128-byte chunk, preserves the existing CLI destination and accepts the corrected file on the same reader/CLI. Retire the broad residual into this completed boundary child and a conditional residual for other XDATA and remaining owners.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group1004-size-limit-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-size-limit-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group1004-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 99,
+      "newActiveTotal": 100,
+      "oldCompletedTotal": 94,
+      "newCompletedTotal": 95,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group1004-size-limit-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-group1004-size-limit-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
