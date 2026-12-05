@@ -13810,7 +13810,8 @@ enum class Ac1021TableContentCountField {
     Row,
     Cell,
     CellContent,
-    CellAttribute
+    CellAttribute,
+    CellCustomItem
 };
 
 struct GeneratedAc1021TableContentObject {
@@ -13878,12 +13879,14 @@ bool makeGeneratedAc1021TableContentObject(
             return false;
         if (field == Ac1021TableContentCountField::Cell
             || field == Ac1021TableContentCountField::CellContent
-            || field == Ac1021TableContentCountField::CellAttribute) {
+            || field == Ac1021TableContentCountField::CellAttribute
+            || field == Ac1021TableContentCountField::CellCustomItem) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
         if (field == Ac1021TableContentCountField::CellContent
-            || field == Ac1021TableContentCountField::CellAttribute) {
+            || field == Ac1021TableContentCountField::CellAttribute
+            || field == Ac1021TableContentCountField::CellCustomItem) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
@@ -13895,6 +13898,12 @@ bool makeGeneratedAc1021TableContentObject(
             const std::int32_t hasLinkedData = bodyReader.getBitLong();
             if (!bodyReader.isGood() || cellFlags != 0 || customData != 0
                 || customItems != 0 || hasLinkedData != 0)
+                return false;
+        }
+        if (field == Ac1021TableContentCountField::CellCustomItem) {
+            const std::int32_t cellFlags = bodyReader.getBitLong();
+            const std::int32_t customData = bodyReader.getBitLong();
+            if (!bodyReader.isGood() || cellFlags != 0 || customData != 0)
                 return false;
         }
         if (field == Ac1021TableContentCountField::CellAttribute) {
@@ -13915,7 +13924,8 @@ bool makeGeneratedAc1021TableContentObject(
     }
     const std::int32_t expectedCount =
         field == Ac1021TableContentCountField::CellContent
-            || field == Ac1021TableContentCountField::CellAttribute ? 0 : 1;
+            || field == Ac1021TableContentCountField::CellAttribute
+            || field == Ac1021TableContentCountField::CellCustomItem ? 0 : 1;
     const std::uint64_t encodedCountEndBit =
         static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
         + bodyReader.getBitPos();
@@ -14127,6 +14137,12 @@ void testAc1021TableContentCellAttributeCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::CellAttribute, 10000,
         "cell-attribute", 0);
+}
+
+void testAc1021TableContentCellCustomItemCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::CellCustomItem, 100000,
+        "cell-custom-item", 0);
 }
 
 class TableStyleDispatchReader final : public dwgReader32 {
@@ -19565,6 +19581,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     testAc1021TableContentCellCountSecurity(t);
     testAc1021TableContentCellContentCountSecurity(t);
     testAc1021TableContentCellAttributeCountSecurity(t);
+    testAc1021TableContentCellCustomItemCountSecurity(t);
 
     GeneratedTableContentObject detachedValueObject;
     const bool detachedValueBuilt = makeGeneratedR24TableContentObject(
