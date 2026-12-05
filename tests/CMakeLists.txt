@@ -7038,6 +7038,13 @@ add_test(NAME libdxfrw_persistent_manager_incomplete_body_tail
 set_tests_properties(libdxfrw_persistent_manager_incomplete_body_tail PROPERTIES
     LABELS "fast;dwg;objects;associative;generated" TIMEOUT 15)
 
+add_test(NAME libdxfrw_security_r2004_system_page_physical_extent
+    COMMAND libdxfrw_dwg_reader_matrix_tests
+        --r2004-system-page-physical-extent)
+set_tests_properties(libdxfrw_security_r2004_system_page_physical_extent PROPERTIES
+    LABELS "fast;security;dwg;system-page;physical-range;AC1018;generated;retry;transaction"
+    TIMEOUT 15)
+
 add_test(NAME libdxfrw_block_record_body_handle_roles
     COMMAND libdxfrw_dwg_reader_matrix_tests
         --block-record-body-handle-roles)

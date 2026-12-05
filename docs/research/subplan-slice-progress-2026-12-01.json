@@ -12707,9 +12707,13 @@
         "readiness": "conditional",
         "dependsOn": "The generated AC1021 section-map extent and R2007 data-page transform-selection profiles are complete. Select the next exact AC1021 physical page range/arithmetic owner or a source-bound R2004+ system/data-page profile from ODA v5.4.1.",
         "acceptance": "Build a valid page/file control and an exact profile-specific geometry or compression mutation that reaches the selected guard; prove bounded refusal, diagnostic and caller/public output behavior, and corrected page/full-file retry where supported. Keep remaining AC1021 and R2004+ profiles distinct.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
-        "readinessReason": "AC1021 section-map and data-page profiles are closed; the remaining AC1021 range/arithmetic or R2004+ page profile still needs an identified source-bound layout, intended refusal boundary, state/output preservation and corrected page or file retry."
+        "readinessReason": "Retired after the AC1018/R2004 system-page compressed-payload physical bound was qualified; remaining AC1021 and R2004+ page profiles stay active.",
+        "supersededBy": [
+          "SEC.4.ac1018-system-page-physical-compressed-extent",
+          "SEC.4.dwg-page-profiles-after-ac1018-system-page-physical-extent.remaining"
+        ]
       },
       {
         "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining",
@@ -12988,6 +12992,41 @@
         "scopePolicy": "One DWG version and exact source field profile per child; do not combine independent owners.",
         "supersededBy": [],
         "readinessReason": "The prior MLINE owner-selection and AC1021/AC1024 POLYLINE MESH boundary profiles are now resolved; no next distinct count or length owner has yet been selected."
+      },
+      {
+        "id": "SEC.4.ac1018-system-page-physical-compressed-extent",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify one exact system-page compressed payload physical bound per child; keep full-file framing, page maps, other page families and versions separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify the AC1018/R2004 system-page compressed-payload physical input extent.",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 \u00a74.3 defines the 20-byte system-page header and CompDataSize payload; dwgReader18::parseSysPage and its physical range guard are identified.",
+        "acceptance": "Decode an ODA-shaped valid AC1018 system page. Expose a one-byte-short input span without changing its page bytes; require PageRange, unchanged caller output, and same-reader success with the complete span.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1018-system-page-physical-extent-2026-12-05.md",
+          "docs/research/parser-security-ac1018-system-page-physical-extent-2026-12-05.json",
+          "tests/dwg_reader_matrix_tests.cpp",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "ODA \u00a74.3 and the parser owner are source-bound. The focused regular and ASan/UBSan tests passed with output preservation and corrected same-reader retry."
+      },
+      {
+        "id": "SEC.4.dwg-page-profiles-after-ac1018-system-page-physical-extent.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One page format, physical boundary or arithmetic owner per child; preserve unqualified AC1021 and later-version page profiles in this residual.",
+        "supersededBy": [],
+        "deliverable": "Qualify remaining AC1021 range/arithmetic and R2004+ page geometry/compression profiles.",
+        "readiness": "conditional",
+        "dependsOn": "The AC1018/R2004 system-page compressed-payload physical extent is complete. Select the next exact AC1021 range/arithmetic owner or later-version page format and bind it to ODA v5.4.1.",
+        "acceptance": "For one source-bound page profile, prove a valid control, exact bounded refusal and diagnostic, output/state preservation and corrected retry where supported.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The AC1018 direct system-page input bound is qualified; remaining AC1021 physical page arithmetic and other R2004+ page profiles are still unscreened."
       }
     ]
   },

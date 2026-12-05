@@ -3755,6 +3755,34 @@ public:
     }
 };
 
+class R2004SystemPageDecodeProbe final : public dwgReader18 {
+public:
+    explicit R2004SystemPageDecodeProbe(const std::vector<std::uint8_t>& bytes)
+        : dwgReader18(std::make_unique<dwgBuffer>(bytes.data(), bytes.size()),
+                      nullptr) {
+        version = DRW::AC1018;
+        decoder.setVersion(version, false);
+    }
+
+    bool decode(const std::vector<std::uint8_t>& bytes,
+                std::uint64_t availableSize,
+                std::vector<std::uint8_t>& decoded) {
+        if (availableSize > bytes.size() || decoded.empty())
+            return false;
+        fileBuf = std::make_unique<dwgBuffer>(
+            bytes.data(), availableSize, &decoder);
+        if (!fileBuf->setPosition(8u))
+            return false;
+        return parseSysPage(decoded.data(),
+                            static_cast<std::uint32_t>(decoded.size()),
+                            DwgIntegrityPhase::PageMap, 1u, true, 0u, true);
+    }
+
+    const std::vector<DwgIntegrityDiagnostic>& diagnostics() const {
+        return m_integrityDiagnostics;
+    }
+};
+
 template<class Reader>
 class AuxHeaderSectionProbe final : public Reader {
 public:
@@ -11024,6 +11052,58 @@ void testR2004DataPageLogicalTail(TestContext& t) {
     }
     t.expect(omittedPagesMatch,
              "production R2004 decode covers declared size beyond written-page estimate and preserves omitted zero tail");
+}
+
+void testR2004SystemPagePhysicalExtent(TestContext& t) {
+    const std::vector<std::uint8_t> expected{
+        0x31u, 0x42u, 0x53u, 0x64u, 0x75u, 0x86u, 0x97u, 0xa8u, 0xb9u};
+    const std::vector<std::uint8_t> page = encodeR2004SystemPage(
+        0x41630e3bu, expected);
+    std::uint32_t pageType = 0u;
+    std::uint32_t declaredSize = 0u;
+    std::uint32_t compressedSize = 0u;
+    std::uint32_t compressionType = 0u;
+    const bool generated = !page.empty()
+        && readLe32(page, 0u, pageType)
+        && readLe32(page, 4u, declaredSize)
+        && readLe32(page, 8u, compressedSize)
+        && readLe32(page, 12u, compressionType)
+        && pageType == 0x41630e3bu
+        && declaredSize == expected.size()
+        && compressionType == 2u
+        && compressedSize != 0u
+        && page.size() == 20u + compressedSize;
+    t.expect(generated,
+             "ODA R2004 system-page layout control encodes a checksummed compressed payload");
+    if (!generated)
+        return;
+
+    R2004SystemPageDecodeProbe reader(page);
+    std::vector<std::uint8_t> decoded(expected.size(), 0x5au);
+    const bool truncatedRejected = !reader.decode(
+        page, page.size() - 1u, decoded);
+    const bool priorOutputPreserved = std::all_of(
+        decoded.begin(), decoded.end(),
+        [](std::uint8_t value) { return value == 0x5au; });
+    const bool physicalRangeReported = std::any_of(
+        reader.diagnostics().begin(), reader.diagnostics().end(),
+        [](const DwgIntegrityDiagnostic& diagnostic) {
+            return diagnostic.phase == DwgIntegrityPhase::PageMap
+                && diagnostic.kind == DwgIntegrityCheckKind::PageRange
+                && diagnostic.severity == DwgIntegritySeverity::Error
+                && diagnostic.offsetSpace
+                    == DwgIntegrityAddressSpace::PhysicalFile
+                && diagnostic.hasPageId && diagnostic.pageId == 1u
+                && diagnostic.hasFileOffset && diagnostic.fileOffset == 0u;
+        });
+    t.expect(truncatedRejected && priorOutputPreserved
+                 && physicalRangeReported,
+             "R2004 system-page parser refuses a payload clipped by one byte before publishing output");
+
+    const bool correctedRetry = reader.decode(page, page.size(), decoded)
+        && decoded == expected;
+    t.expect(correctedRetry,
+             "same R2004 reader accepts the complete system page after a truncated-page refusal");
 }
 
 void testR2007CrcLiteralVectors(TestContext& t) {
@@ -27389,6 +27469,13 @@ int main(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2
+        && std::string(argv[1]) == "--r2004-system-page-physical-extent") {
+        TestContext focused;
+        testR2004SystemPagePhysicalExtent(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--header-reference-roles") {
         TestContext focused;
         testHeaderReferenceRoles(focused);
@@ -27671,6 +27758,7 @@ int main(int argc, char** argv) {
     testFileLevelViewportHandlesSectionR21(context);
     testExactUnknownSectionNames(context);
     testR2004DataPageLogicalTail(context);
+    testR2004SystemPagePhysicalExtent(context);
     testAcDbPlaceholderClassDispatch(context);
     testR2007DataPageProfiles(context);
     testR2007SectionMapPageExtent(context);
