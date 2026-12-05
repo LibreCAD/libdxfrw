@@ -1,0 +1,41 @@
+{
+  "schema": "libdxfrw-parser-security-owner-screen-v1",
+  "date": "2026-12-05",
+  "scope": "Source/spec screen for the next candidate in SEC.4 remaining DWG versioned count and length qualification.",
+  "sourceCommit": "1121ffa51fa7ba4d9ac6057def80722d38956e80",
+  "candidate": {
+    "profile": "AC1024 MLINE entity body; exact producer/source bytes still to be pinned.",
+    "owner": "MLINE Numverts (BS; group code 72), followed by per-vertex/per-style numsegparms and numareafillparms (BS).",
+    "authority": {
+      "document": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+      "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+      "section": "ODA Open Design Specification for .dwg files v5.4.1, §20.4.50 MLINE (47)",
+      "pdfPage": 161,
+      "layout": "RC Linesinstyle; BS Numverts; repeat Numverts vertices; repeat Linesinstyle segment and area-fill parameter counts and BD values."
+    }
+  },
+  "currentGuard": {
+    "source": "src/drw_entities.cpp:18992-19112, DRW_MLine::parseDwgForReader",
+    "details": [
+      "Reads each field through bodyEndBit-bounded helpers.",
+      "Rejects Numverts above kMaxDxfVertices (5,000) and Linesinstyle above kMaxDxfLines (255).",
+      "Checks minimum remaining body bits before allocating vertex arrays.",
+      "Caps combined segment/fill parameters at 1,000,000."
+    ],
+    "policyBoundary": "These implementation ceilings are resource/refusal policy; this screen does not claim they are DWG format maxima."
+  },
+  "existingControls": {
+    "positivePath": "Optional CTest libdxfrw_dwg_tilted_mline_oda generates an MLINE with 3 vertices and 2 style lines, converts it with ODA, and reads it through the library across AC1018/AC1021/AC1024/AC1027/AC1032.",
+    "registration": "tests/CMakeLists.txt:1354-1378; tests/run_dwg_tilted_mline_control.py; tests/dwg_tilted_mline_callback_tests.cpp",
+    "securityGap": "No direct DWG MLINE Numverts over-limit mutation or same-reader corrected-retry security CTest was found. Existing MLINE style typed-capture and DXF writer-count tests exercise different owners.",
+    "runStatus": "No tests or probes were run for this screen."
+  },
+  "decision": "Keep the SEC.4 residual conditional. The owner and guard are now concrete, but exact source publication, failure-state preservation, an over-limit DWG body control, and corrected same-reader retry remain unproved. Do not modify parser policy from this screen alone.",
+  "sourceSha256": {
+    "src/drw_entities.cpp": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45",
+    "src/drw_entities.h": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc",
+    "tests/CMakeLists.txt": "68f8a5add0dcd57194c177abfc199bdf8c20213bcbb8faf417506a2791e06c8f",
+    "tests/run_dwg_tilted_mline_control.py": "4fc3b350574858d2c39d04fab9287cbaba133c8681e883037b55c10eac286d35",
+    "tests/dwg_tilted_mline_callback_tests.cpp": "d15bd63390e1d1c76888a8a76b788caf581c545cfc395ceab671731a061dd693"
+  }
+}
