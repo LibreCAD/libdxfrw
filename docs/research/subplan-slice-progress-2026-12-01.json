@@ -13786,13 +13786,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xrecord-i64-groups160-169-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-i64-groups160-169-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover XDATA string terminators 1000/1003/1005, 1001 terminator, 1002 output structure, 1004 binary value/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, unknown types 1006\u20131009, generic-double truncation boundaries 1043\u20131059, and generic-I16 truncation boundaries 1060\u20131069. Other XDATA code/value semantics and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after splitting the residual into the completed generated Binary DXF XRECORD I64 truncation profile for groups 160\u2013169 and a conditional residual for remaining DXF/DWG input/output owners."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xrecord-i64-groups160-169-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncated Binary DXF I64 refusal for XRECORD application-data groups 160\u2013169, typed value retention, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify current generic Binary DXF 64-bit framing and typed XRECORD values for the generated AC1027 profile; keep independent producer, graph-closure, and DWG evidence separate.",
+        "supersededBy": [],
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies groups 160\u2013169 as I64; dxfReaderBinary::readInt64 reads eight bytes before dispatch. DRW_XRecord::parseCode stores these values as INTEGER64. The generated AC1027 XRECORD and dwg2dxf output route are established; Autodesk documents these codes in XRECORD application data.",
+        "acceptance": "In a generated AC1027 Binary DXF XRECORD containing codes 160\u2013169, end the file after each group code and payload prefixes zero through seven. Require refusal without XRECORD callback publication, destination sentinel preservation, and corrected same-reader/CLI success. On the complete control, verify the typed callback retains each expected INTEGER64. Do not claim independent producer interoperability, DWG behavior, or CLI output retention.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-i64-groups-160-169-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-i64-groups-160-169-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xrecord_i64_160_169_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "readinessReason": "Eighty generated incomplete I64 payloads across groups 160\u2013169 pass file-reader refusal, callback withholding, destination sentinel, and corrected retry controls. The complete callback retains all ten expected INTEGER64 values. Regular and ASan/UBSan focused tests plus clean 1,530-test inventory, manifest, and workflow checks pass. No production parser code changed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-i64-groups160-169-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the groups 160\u2013169 XRECORD I64 truncation boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover XDATA strings/terminators, vectors 1010\u20131033, scalar doubles 1040\u20131042, generic-double truncation 1043\u20131059, I16 truncation 1060\u20131069, typed XRECORD I64 truncation 160\u2013169, and the other named record/output gates. Other XDATA semantics, XRECORD output retention, object-graph closure, and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The generic I16 reader boundary for codes 1060\u20131069 is covered without complete-value retention or standard/producer claims. Other XDATA code/value semantics and remaining DXF/DWG input/output owners have not been screened."
+        "readinessReason": "The selected generic I64 XRECORD boundary for groups 160\u2013169 is covered for the generated AC1027 profile. XRECORD CLI retention, independent producers, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
       }
     ]
   },
@@ -17924,6 +17964,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Autodesk documents groups 160\u2013169 as 64-bit integers for XRECORD application data; the current classifier routes them through the generic I64 reader, and DRW_XRecord retains them as typed INTEGER64 values. Generated AC1027 controls cover all 80 incomplete prefixes, callback withholding and complete typed values, CLI destination preservation, and corrected retry. The completed scope is this exact XRECORD reader boundary; CLI output retention, independent producers, graph closure, and DWG behavior remain separate.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xrecord-i64-groups160-169-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-i64-groups160-169-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 110,
+      "newActiveTotal": 111,
+      "oldCompletedTotal": 105,
+      "newCompletedTotal": 106,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xrecord-i64-groups-160-169-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xrecord-i64-groups-160-169-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

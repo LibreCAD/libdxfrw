@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-i64-groups-160-169-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-i64-groups160-169-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD application-data group codes 160\u2013169 through the generic DxfValueKind::I64 classifier and DRW_XRecord typed value path",
+    "owner": "dxfReaderBinary::readInt64, DRW_XRecord::parseCode, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies groups 160\u2013169 as DxfValueKind::I64; dxfReaderBinary::readInt64 reads exactly eight bytes before dispatch.",
+    "model": "DRW_XRecord::parseCode retains groups 160\u2013169 as DRW_Variant::INTEGER64 in m_dataEntries/m_values. This qualifies the typed DXF XRECORD path for the generated profile.",
+    "external": "Autodesk documents groups 160\u2013169 as 64-bit integers and lists them in the XRECORD group-code table. This generated case does not establish independent producer interoperability or DWG behavior. https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordI64Groups160To169CliCorpus",
+    "generatorLines": "1412-1446",
+    "fileReaderMember": "binaryDxfXrecordI64Groups160To169FileCallbackBoundary",
+    "fileReaderLines": "1465-1489",
+    "testSourceSha256": "ce5ac1bafbe5346a4ee901a3a34001ea6203aae7dadae26cf0c03f54b2cfdbf2",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_i64_groups_160_169_cli_output",
+    "cmakeLines": "2496-2504",
+    "cmakeSourceSha256": "bedb9c045b01b71ffbec635ed02749101573374a43258f0198196e25b328f64b",
+    "testHarness": "tests/run_binary_dxf_xrecord_i64_160_169_cli_output_test.cmake",
+    "testHarnessSha256": "5469affa451aa0652927e084aee8aeaa54d32d4709408a91a4bcf11d053a0506",
+    "manifestSha256": "8b89f125758bb2b576b0076bf35e87452cbce73c04bdca30fc5aebb3e579b9d1",
+    "testedRevision": "ddb86159418b1c09b85a83f0df0fd66404f97d59",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF contains one AcDbXrecord object with one I64 value for each code 160\u2013169.",
+    "malformedInputs": "For each of ten codes, end the byte stream immediately after that group code and each I64 payload prefix zero through seven. This produces 80 malformed files with no trailing bytes to satisfy a truncated value.",
+    "fileReader": "All 80 files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after each failure; the callback contains all ten expected group/value pairs as INTEGER64.",
+    "destination": "The CMake harness seeds a distinct output destination for every malformed input with sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All 80 truncated-I64 files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete XRECORD control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies the current generic 64-bit framing and typed DRW_XRecord values for generated AC1027 input. It does not establish native producer interoperability, object-graph closure, DWG encoding, or other DXF object families."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_i64_groups_160_169_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_i64_groups_160_169_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1529,
+      "candidateCount": 1530,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_i64_groups_160_169_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "b3547a8329921989c2e86161e85d701dedb8e67e8d7316a723b1a1c7d0a641a6",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
