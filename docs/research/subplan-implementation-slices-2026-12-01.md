@@ -14,11 +14,12 @@ See the [parent plan](../../DWG_DXF_OPEN_SOURCE_PARITY_PLAN.md#current-progress-
 
 Active queue below lists open slices only. Completed and retired history remains in the machine-readable ledger for progress and denominator accounting.
 
-**93/285 (32.6%)** complete. 192 open (0 ready, 190 conditional, 2 blocked).
+**94/287 (32.8%)** complete. 193 open (1 ready, 190 conditional, 2 blocked).
 
 | Slice | Planned outcome | Evidence type | Status | Readiness | Prerequisite |
 |---|---|---|---|---|---|
-| `C0.1.remaining-after-raster-wire.s02.remaining` | Reconcile the other 25 changed shared sources without adaptation entries at the pinned source pair | inventory | open | conditional | Pinned source comparison and current triage; re-pin and record scope changes when either source changes. |
+| `C0.1.remaining-after-raster-wire.s02.template-reader-headers` | Reconcile the matching DWG Template reader override declarations in dwgreader15.h and dwgreader21.h. | inventory | open | ready | The locked and standalone declarations are available, with local Template field and reader matrix controls. |
+| `C0.1.remaining-after-raster-wire.s02.remaining-after-codepage-template` | Reconcile 23 other changed shared sources without adaptation entries at this source pair. | inventory | open | conditional | Select the next related file family from the current locked-source comparison. |
 | `C0.1.remaining-after-raster-wire.s03` | Reconcile each stale shared adaptation against the current source blob and its previous evidence | inventory | open | conditional | For this exact outcome: Reconcile each stale shared adaptation against the current source blob and its previous evidence. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker. |
 | `C0.1.remaining-after-raster-wire.s04` | Map remaining dispatch, callbacks, CLI, import and output routes to an owner or scoped exclusion | inventory | open | conditional | For this exact outcome: Map remaining dispatch, callbacks, CLI, import and output routes to an owner or scoped exclusion. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker. |
 | `C0.1.remaining-after-raster-wire.s05` | Requalify the selected merged consumer candidate with both providers and record unresolved downstream gates | source-evidence | open | conditional | For this exact outcome: Requalify the selected merged consumer candidate with both providers and record unresolved downstream gates. Use the pinned source, owner and controls in parentScopes[C0.1.remaining-after-raster-wire]; record a specific missing input or witness as a blocker. |

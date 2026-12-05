@@ -274,6 +274,13 @@
       "reason": "Private dwgRW-only overload selects the scoped mesh/polyface vertex-role encoder after validated facade guards; the one-argument path retains its default selection. See docs/research/p0-c0-dwgwriter24-header-adaptation-review-2026-12-01.json.",
       "scope": "DWG selected surface-polyline writer; re-review on header, caller guard, role encoder or locked target change",
       "targetBlob": "ade35783b9b570ee008efd8698fc68543f1ac006"
+    },
+    {
+      "adaptedSha256": "5f60df5bdf244230b10b004a950099caaeeb1ac7d6f7c683cd687c2917506bc5",
+      "path": "src/drw_base.cpp",
+      "reason": "Keep the installed numeric legacy code page decoder used by the LibreCAD SHP and JWW routes. See docs/research/p0-c0-legacy-codepage-facade-source-review-2026-12-05.json.",
+      "scope": "Shared legacy code page facade. Re-review on either source or facade/converter contract change.",
+      "targetBlob": "219c1b643e47e2b8317dc7fb6dfcedb796ae567a"
     }
   ],
   "purpose": "Standalone build, packaging, CLI, and compatibility adaptations required around the pinned LibreCAD source snapshot.",

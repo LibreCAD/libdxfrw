@@ -5498,12 +5498,63 @@
         "readiness": "conditional",
         "dependsOn": "Pinned source comparison and current triage; re-pin and record scope changes when either source changes.",
         "acceptance": "For each remaining changed shared source, record the exact candidate and target blobs, compare relevant behavior and assign evidence-backed adaptation or a scoped exclusion and reopening trigger. Preserve the residual until all applicable files are dispositioned.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
+        "supersededBy": [
+          "C0.1.remaining-after-raster-wire.s02.legacy-codepage-facade",
+          "C0.1.remaining-after-raster-wire.s02.template-reader-headers",
+          "C0.1.remaining-after-raster-wire.s02.remaining-after-codepage-template"
+        ],
+        "readinessReason": "The current source census separates the closed decoder facade, the ready paired Template reader declarations and 23 other sources."
+      },
+      {
+        "id": "C0.1.remaining-after-raster-wire.s02.legacy-codepage-facade",
+        "parent": "C0.1.remaining-after-raster-wire",
+        "deliverable": "Reconcile the entire shared drw_base.cpp legacy code page facade difference.",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "Committed standalone and LibreCAD locked source blobs and the legacy code page consumer CTest.",
+        "acceptance": "Compare the complete source and owner blobs, account for every hunk, run the focused decoder consumer test and record the exact adaptation.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c0-legacy-codepage-facade-source-review-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
+        "supersededBy": [],
+        "readinessReason": "The exact source pair and local decoder consumer test are verified."
+      },
+      {
+        "id": "C0.1.remaining-after-raster-wire.s02.template-reader-headers",
+        "parent": "C0.1.remaining-after-raster-wire",
+        "deliverable": "Reconcile the matching DWG Template reader override declarations in dwgreader15.h and dwgreader21.h.",
+        "stage": "inventory",
+        "readiness": "ready",
+        "dependsOn": "The pinned source blobs and both reader specializations, with libdxfrw_dwg_reader_matrix_tests in build-gcc.",
+        "acceptance": "Compare both complete declarations against the locked provider, map the template stage and readers, run the focused Template and reader matrix controls, and record exact dispositions.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
         "supersededBy": [],
-        "readinessReason": "Split the next chosen source file or cohesive family into its own child before reviewing it."
+        "readinessReason": "The locked and standalone declarations are available, with local Template field and reader matrix controls."
+      },
+      {
+        "id": "C0.1.remaining-after-raster-wire.s02.remaining-after-codepage-template",
+        "parent": "C0.1.remaining-after-raster-wire",
+        "deliverable": "Reconcile 23 other changed shared sources without adaptation entries at this source pair.",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "Re-pin the candidate and target blobs if either source moves, then pin owners and focused behavior controls for the next family.",
+        "acceptance": "Account for the full diff for each selected source and record exact adaptation or follow-up evidence.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Split the next exact file or cohesive family plus remaining residual before work; update the denominator and never count a broad residual from one selected comparison.",
+        "supersededBy": [],
+        "readinessReason": "Select the next related file family from the current locked-source comparison."
       },
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s02.legacy-identity",
@@ -19335,6 +19386,27 @@
       "newCompletedTotal": 129,
       "evidence": [
         "docs/research/parser-security-ac1021-xrecord-owned-dictionary-cycle-2026-12-05.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "codec",
+      "reason": "The locked-source comparison identifies 26 unmatched shared source files before this change. Split one exact desktop decoder adaptation, one ready two-header Template declaration family, and the other 23 files.",
+      "addedIds": [
+        "C0.1.remaining-after-raster-wire.s02.legacy-codepage-facade",
+        "C0.1.remaining-after-raster-wire.s02.template-reader-headers",
+        "C0.1.remaining-after-raster-wire.s02.remaining-after-codepage-template"
+      ],
+      "retiredIds": [
+        "C0.1.remaining-after-raster-wire.s02.remaining"
+      ],
+      "oldActiveTotal": 285,
+      "newActiveTotal": 287,
+      "oldCompletedTotal": 93,
+      "newCompletedTotal": 94,
+      "evidence": [
+        "docs/research/p0-c0-legacy-codepage-facade-source-review-2026-12-05.json",
+        "metadata/adaptation-allowlist.json"
       ]
     }
   ],

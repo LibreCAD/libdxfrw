@@ -1,0 +1,72 @@
+{
+  "schema": "libdxfrw.research-receipt.v1",
+  "id": "p0-c0-legacy-codepage-facade-source-review-2026-12-05",
+  "candidateCommit": "bd47fedc2e19426526a8c85dc8c031903a7e1a00",
+  "targetCommit": "2043e5254fbf71729e97bd54e48a184153161ff2",
+  "targetManifestSha256": "c4a9a0cf47b180e2ccdb4411bfdcd6c26d6c3085f2fb7e8c7a3b85f2d36f3fba",
+  "scope": "Inventory the entire difference in shared src/drw_base.cpp at the committed standalone candidate and locked LibreCAD source pair.",
+  "source": {
+    "path": "src/drw_base.cpp",
+    "candidateBlob": "3c8e130252b138f46624fc9ac215931d04dc4159",
+    "candidateMode": "100644",
+    "candidateSha256": "5f60df5bdf244230b10b004a950099caaeeb1ac7d6f7c683cd687c2917506bc5",
+    "targetPath": "libraries/libdxfrw/src/drw_base.cpp",
+    "targetBlob": "219c1b643e47e2b8317dc7fb6dfcedb796ae567a",
+    "targetMode": "100644",
+    "targetSha256": "c97b1b3d3c6c4fc7b7b8b85b34b92bd780baec53c3e6e7cecd996ac25d777cb1",
+    "candidateOwners": {
+      "src/drw_base.h": "fca7f000cac9479f2645f975e3576ddb390ae3a5",
+      "src/intern/drw_textcodec.cpp": "9b6a570542f8f7fbf7509ce13b2add77d6f671c1",
+      "src/intern/drw_textcodec.h": "7b4772eec8b60cf8c1832681dfa5c9ca330ece90"
+    },
+    "targetOwners": {
+      "libraries/libdxfrw/src/drw_base.h": "7844a3ae6621056212430bb4f961bdfb242c39ce",
+      "libraries/libdxfrw/src/intern/drw_textcodec.cpp": "edb717da0452ac1ab5e4cf7b7ee8de3d121d12eb",
+      "libraries/libdxfrw/src/intern/drw_textcodec.h": "91348b7ceacbca66c2f33f30674fed0e2cfd31c0"
+    },
+    "introducingCommit": "70e8f034a"
+  },
+  "comparison": {
+    "method": "Compare the blobs by full commit and path from the standalone checkout with a sibling LibreCAD clone. The target path, mode and blob match metadata/libdxfrw-target-source-manifest.txt.",
+    "commands": [
+      "git ls-tree bd47fedc2e19426526a8c85dc8c031903a7e1a00 -- src/drw_base.cpp src/drw_base.h src/intern/drw_textcodec.cpp src/intern/drw_textcodec.h tests/legacy_codepage_consumer_tests.cpp",
+      "git -C ../LibreCAD ls-tree 2043e5254fbf71729e97bd54e48a184153161ff2 -- libraries/libdxfrw/src/drw_base.cpp libraries/libdxfrw/src/drw_base.h libraries/libdxfrw/src/intern/drw_textcodec.cpp libraries/libdxfrw/src/intern/drw_textcodec.h",
+      "shasum -a 256 metadata/libdxfrw-target-source-manifest.txt",
+      "git show bd47fedc2e19426526a8c85dc8c031903a7e1a00:src/drw_base.cpp | shasum -a 256",
+      "git -C ../LibreCAD show 2043e5254fbf71729e97bd54e48a184153161ff2:libraries/libdxfrw/src/drw_base.cpp | shasum -a 256",
+      "diff -u <(git -C ../LibreCAD show 2043e5254fbf71729e97bd54e48a184153161ff2:libraries/libdxfrw/src/drw_base.cpp) <(git show bd47fedc2e19426526a8c85dc8c031903a7e1a00:src/drw_base.cpp)"
+    ],
+    "result": "The Bash diff exits 1 for one hunk with 29 added lines and no deletions. It adds the private text codec include and the DRW_LegacyCodePageDecoder definitions. The preceding includes and existing DRW::setCustomDebugPrinter body are identical.",
+    "contract": [
+      "The installed drw_base.h exposes the move-only facade and LIBDXFRW_HAS_LEGACY_CODEPAGE_DECODER. Its private implementation owns a DRW_TextCodec and uses the same compatible conversion route as the direct consumer fixture.",
+      "Construction requests ANSI_<number> through the non-DXF setter and retains the codec only when its resolved name equals that request. This distinguishes an unsupported numeric page from the compatible ANSI_1252 fallback.",
+      "The wrapper returns nullopt for unsupported pages and inherits the legacy converter's byte-loss and DXF-escape behavior. The patched JWW and SHP importers keep their plain-text backslash segmentation. The JWW branch requests CP932 and the SHP branch checks page availability. Both retain their private-codec fallback for providers without the feature macro."
+    ]
+  },
+  "verification": {
+    "currentSourceComparison": "Passed the committed mode, blob, hash and diff comparison at the recorded pair.",
+    "focusedControl": {
+      "name": "libdxfrw_legacy_codepage_consumer",
+      "sourceBlob": "8d8c3318948b5b8a4bf5e2d4078fcf2f4322fc37",
+      "commands": [
+        "cmake --build build-gcc --target libdxfrw_legacy_codepage_consumer_tests -j2",
+        "ctest --test-dir build-gcc -R '^libdxfrw_legacy_codepage_consumer$' --output-on-failure"
+      ],
+      "coverage": "65,536 two-byte CP932 inputs, 256 single-byte values for each of 14 pages, known Unicode results, DXF escape behavior, unsupported-page reporting and move/reuse.",
+      "result": "The configured local build-gcc incrementally relinked the executable and CTest passed 1/1 in 0.08 seconds."
+    },
+    "historicalConsumerEvidence": {
+      "path": "docs/research/p8-librecad-installed-legacy-codepage-2026-11-15.json",
+      "sha256": "dfe8b6849fd39d4365ad396005db754b93e4696e7911824ef8db26c5856a2934",
+      "patch": "docs/patches/librecad-p8-installed-legacy-codepage-2026-11-15.patch",
+      "patchSha256": "3194f32159efc5d289e501b555d4c1ddffa333e41bc7825f290bd603e7b6d907",
+      "result": "The cited macOS C++17 overlay reports JWW 17 cases and 343 assertions and SHP codepage 3 cases and 20 assertions against an installed archive. The cited bundled fallback was compiled. Its pins apply to those runs."
+    }
+  },
+  "disposition": {
+    "kind": "exact-blob adaptation",
+    "justification": "Retain the installed legacy codepage facade used by the SHP and JWW consumer patch. It gives installed-package users the selected numeric conversion route without including the private codec header. The full src/drw_base.cpp difference is accounted for at this source pair.",
+    "reopenWhen": "Re-review when either compared source blob or mode changes, the facade declaration or compatible conversion semantics change, or the locked bundle adopts an equivalent facade.",
+    "limits": "This inventory covers the named shared source and the pinned pair. The other shared-file differences, installed C++14 and ABI work, final downstream qualification and format support remain under their existing gates."
+  }
+}
