@@ -1401,6 +1401,13 @@ void dwgReader::captureDwgIsoReaderCandidateControl(
   const std::uint32_t requested = candidate->requestedHandles[index];
   if (source.handle != requested)
     return;
+  const DwgIsoCandidateFrame &frame = candidate->frames[index];
+  if (source.handle != frame.handle || source.loc != frame.sourceOffset ||
+      source.sourceOrdinal != frame.sourceOrdinal ||
+      source.sourceOffsetSpace != frame.offsetSpace) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
   if (control.handle != requested ||
       control.orderedHandleSlots.size() > MaxIsoCandidateEvidenceItems ||
       control.orderedHandleSlots.size() != control.orderedHandleRoles.size()) {
@@ -1606,8 +1613,11 @@ void dwgReader::captureDwgIsoReaderCandidateLine(
       DwgIsoCandidateFrameKind::Line);
   if (source.handle != candidate->requestedHandles[index])
     return;
+  const DwgIsoCandidateFrame &frame = candidate->frames[index];
   if (candidate->lineCaptured || line.handle != source.handle ||
-      source.handle != candidate->frames[index].handle ||
+      source.handle != frame.handle || source.loc != frame.sourceOffset ||
+      source.sourceOrdinal != frame.sourceOrdinal ||
+      source.sourceOffsetSpace != frame.offsetSpace ||
       line.parentHandle != candidate->requestedHandles[static_cast<std::size_t>(
           DwgIsoCandidateFrameKind::BlockHeader)] ||
       line.extData.empty() || line.extData.size() > MaxIsoCandidateEvidenceItems ||
