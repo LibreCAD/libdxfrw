@@ -1,0 +1,54 @@
+{
+  "schema": "libdxfrw-research-receipt-v1",
+  "date": "2026-11-30",
+  "scope": "R5.3 private consolidation of existing strict entity/table DWG code-102 AppData representation guards; no feature or support promotion.",
+  "authority": "ODA Open Design Specification for .dwg files v5.4.1 sections 19.4 and 20.4.2; reactors are soft pointers and extension dictionary is hard-owned. Their role policy remains with callers.",
+  "implementation": "Entity and table paths call one private, internal-linkage group matcher. The entity path uses the shared DxfHex full-token parser; the table path retains its original externally linked handle parser as a callback, preserving that call boundary and legacy from_chars partial-result behavior. Preserve empty-group policy, 102 group framing, reactor order and zero filtering, dictionary uniqueness and matching, unknown-group refusal, public classes/layout and caller transactions. Both historical external table helper signatures remain.",
+  "baselineHashes": {
+    "src/drw_entities.cpp": "41221340501b152542d4c36eb72310fc16a462b5c75461e77b2995664b1b0fe5",
+    "src/intern/dwgwriter15.cpp": "ef84ef78e0f1fd59a3d156ffd38308dfcffd0c8adfd0410d185c24480fab82fb"
+  },
+  "validation": [
+    {
+      "command": "cmake --build /private/tmp/libdxfrw-appdata-refactor-build-20261130 --target dwg2dxf libdxfrw_dwg_eed_layer_write_tests libdxfrw_dwg_local_roundtrip libdxfrw_writer_primitives_tests -j 3",
+      "result": "PASS in a clean isolated Release source checkout; converter relinked."
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-appdata-refactor-build-20261130 -R '^(libdxfrw_dwg_eed_layer_write|libdxfrw_dwg_table_entry_appdata_guards|libdxfrw_writer_primitives)$' --output-on-failure",
+      "result": "3/3 passed. Generated controls cover entity and table valid, unknown, wrong-code, wide, malformed, missing closure, duplicate dictionary, long leading zeros, ordering, writer destination preservation and corrected same-facade retry. The two historical table helper symbols and their partial-prefix failure behavior are directly linked and checked."
+    },
+    {
+      "command": "ctest --test-dir /private/tmp/libdxfrw-tablecontent-hex-cxx14-build -R ^libdxfrw_dwg_eed_layer_write$ --output-on-failure",
+      "result": "PASS with the same new test source linked against the old pre-refactor library; both relevant old source hashes matched."
+    },
+    {
+      "command": "nm -gU <baseline libdxfrw.a> and nm -gU <candidate libdxfrw.a>, compare symbol sets",
+      "result": "PASS; no global symbol additions or removals at the macOS static-archive level. This is not a cross-platform shared ABI test."
+    },
+    {
+      "command": "<baseline and candidate libdxfrw_dwg_eed_layer_write_tests> --emit <scratch.dwg> appdata",
+      "result": "PASS; locally generated AC1015 drawings carrying represented zero-reactor groups in both entity and table paths are byte-identical; SHA-256 5dcf4061b355f94407ee515e48db2b1d7a7df444c2eb7718b88e8462799626d9."
+    },
+    {
+      "command": "python3 -B tools/generate_build_inventory.py --check",
+      "result": "PASS in isolated clean source clone with regenerated source/package manifests."
+    }
+  ],
+  "sourceSha256": {
+    "src/intern/dwg_appdata.h": "7eece2418b70445d7b63ececf0576281d6273dc7e7a5a9e88710fab0b60abce0",
+    "src/drw_entities.cpp": "3cadb9bb7f985fb068b266e2bbb1f0adca5b502c30439110bddcb448c7208ea9",
+    "src/intern/dwgwriter15.cpp": "2a3d3af885154abc13145ce3df50a0b29628e30c537bb4f572a3b2d7730e383c",
+    "tests/dwg_eed_layer_write_tests.cpp": "03c3e45270f9af232175dff66ca7434ad7a6af4d0178ce5c0b49ce4f2e07880e",
+    "libdxfrw_sources.cmake": "0d52f06ccfc3424c2966dcebacb8de782d2d45b195a27a1dce44fdb43a1fcd04",
+    "src/source-files.am": "6d7cd215406fa46f7f55f2921e3a44320a8b624ae154f2172e88552e447c00ee",
+    "source-release-files.am": "e7956639addcaa122ae265006a3fad41dcd4891293e41f759a9077a02f5638e9",
+    "source-release-files.txt": "f37f63020bc9b0327491e9fc5ab9a844375160dec6463969c58f5d4a2c4ce72f"
+  },
+  "limits": [
+    "The source-level guard only decides whether modeled 102 groups may be written; it does not independently prove DWG graph closure or native semantics.",
+    "This refactor does not establish full C++14 library or installed-API compatibility.",
+    "Shared library/vtable/platform ABI qualification remains open. No external DWG or DXF fixture committed.",
+    "macOS static symbol checks and direct calls do not by themselves establish dynamic-library interposition or cross-platform shared ABI compatibility."
+  ],
+  "supportClaimEffect": "none"
+}

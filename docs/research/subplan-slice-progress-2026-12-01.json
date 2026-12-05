@@ -8285,15 +8285,19 @@
         "parent": "R5.3",
         "deliverable": "Simplify one private capture, diagnostic or audit seam without changing public behavior",
         "stage": "implementation",
-        "readiness": "conditional",
+        "readiness": "ready",
         "dependsOn": "For this exact outcome: Simplify one private capture, diagnostic or audit seam without changing public behavior. Use the pinned source, owner and controls in parentScopes[R5.3]; record a specific missing input or witness as a blocker.",
         "acceptance": "Required outcome: Simplify one private capture, diagnostic or audit seam without changing public behavior. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
-        "evidence": [],
-        "completionCommit": null,
+        "status": "complete",
+        "evidence": [
+          "1121ffa51fa7ba4d9ac6057def80722d38956e80 — shared entity/table AppData representation guard and focused controls",
+          "docs/research/r5-dwg-common-appdata-current-build-2026-12-05.json — exact current source hashes and tests-off build result",
+          "docs/research/r5-dwg-common-appdata-guard-refactor-2026-11-30.json — prior focused behavior, byte-identity, and symbol-control receipt; see current-build receipt for hash boundary"
+        ],
+        "completionCommit": "1121ffa51fa7ba4d9ac6057def80722d38956e80",
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The source/profile and ownership are pinned by the AppData receipts; the helper extraction and focused controls are committed, and the exact current source tree compiles with tests disabled. Prior focused behavior and byte/symbol controls are linked with their source-hash boundary documented."
       },
       {
         "id": "R5.3.s02",
