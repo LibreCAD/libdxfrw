@@ -17570,6 +17570,8 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t fieldReferenceCountStartBit {0};
     std::uint64_t rowRangeCountStartBit {0};
     std::uint64_t rowRangeCountEndBit {0};
+    std::uint64_t manualPositionCountStartBit {0};
+    std::uint64_t manualPositionCountEndBit {0};
     std::uint64_t tableDataEndBit {0};
     std::uint64_t rowRangeBodyEndBit {0};
     std::uint64_t dataLinkHandleStartBit {0};
@@ -17650,7 +17652,8 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
                                 bool includeR2010Postamble = true,
                                 bool truncateR2010Postamble = false,
                                 bool includeTailSentinel = true,
-                                bool includeInvalidRowRangeSuffix = false) {
+                                bool includeInvalidRowRangeSuffix = false,
+                                bool includeInvalidManualPositionSuffix = false) {
     constexpr std::uint32_t blockRecordHandle = 0xA600u;
     constexpr std::uint32_t tableStyleHandle = 0xA700u;
     const bool generalValue = valueDataType == 512;
@@ -18041,8 +18044,11 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
             body.putBitDouble(2.0); // break spacing
             body.putBitLong(0); // unknown flags
             body.putBitLong(0); // unknown flags
+            frame.manualPositionCountStartBit = body.bitCount();
             body.putBitLong(manualPositionCount);
-            if (manualPositionCount == 1) {
+            frame.manualPositionCountEndBit = body.bitCount();
+            if (manualPositionCount == 1
+                || includeInvalidManualPositionSuffix) {
                 body.put3BitDouble(DRW_Coord{0.5, 1.0, 2.0});
                 body.putBitDouble(3.5);
                 body.putBitLong(0); // opaque manual-position flags
@@ -18126,12 +18132,16 @@ bool makeR2010EmbeddedTableBreakFlagFrame(
     std::int32_t breakOptionFlags = 0,
     std::int32_t breakFlowDirection = 1,
     std::int32_t rowRangeCount = 1,
-    std::int32_t manualPositionCount = 0) {
+    std::int32_t manualPositionCount = 0,
+    bool includeInvalidManualPositionSuffix = false) {
     return makeR2010EmbeddedTableFrame(
         frame, 1u, 1u, 1u, 0u, 0u, 0u, 1u, 0u, 0u, 0, 0xA710u,
         false, 0u, 0u, DRW::DwgHardOwnership, TablePlacement{}, 0,
         DRW::DwgHardPointer, false, {}, breakDataFlag, breakOptionFlags,
-        breakFlowDirection, rowRangeCount, manualPositionCount);
+        breakFlowDirection, rowRangeCount, manualPositionCount, 0, 1, 1, 0,
+        2, DRW::DwgSoftPointer, {}, 0u, 0u, 0, true, 0, DRW::AC1024,
+        DRW::DwgSoftPointer, false, true, false, true, false,
+        includeInvalidManualPositionSuffix);
 }
 
 bool makeR2010EmbeddedTableRowRangeFrame(
@@ -18143,13 +18153,48 @@ bool makeR2010EmbeddedTableRowRangeFrame(
         DRW::DwgHardPointer, false, {}, 0, 0, 1, rowRangeCount, 0, 0, 1,
         1, 0, 2, DRW::DwgSoftPointer, {}, 0u, 0u, 0, true, 0,
         DRW::AC1024, DRW::DwgSoftPointer, false, true, false, true,
-        includeInvalidRowRangeSuffix);
+        includeInvalidRowRangeSuffix, false);
 }
 
 bool makeR2010EmbeddedTableManualPositionFrame(
-    R2010EmbeddedTableFrame& frame, std::int32_t manualPositionCount) {
+    R2010EmbeddedTableFrame& frame, std::int32_t manualPositionCount,
+    bool includeInvalidManualPositionSuffix = false) {
     return makeR2010EmbeddedTableBreakFlagFrame(
-        frame, 1, 0x08, 1, 1, manualPositionCount);
+        frame, 1, 0x08, 1, 1, manualPositionCount,
+        includeInvalidManualPositionSuffix);
+}
+
+bool sameR2010TableExceptCount(
+    const R2010EmbeddedTableFrame& valid,
+    std::uint64_t validCountStartBit, std::uint64_t validCountEndBit,
+    const R2010EmbeddedTableFrame& mutated,
+    std::uint64_t mutatedCountStartBit, std::uint64_t mutatedCountEndBit) {
+    dwgBufferW validBits;
+    validBits.putBytes(valid.bytes.data(), valid.bytes.size());
+    dwgBufferW mutatedBits;
+    mutatedBits.putBytes(mutated.bytes.data(), mutated.bytes.size());
+    const bool samePrefix = validCountStartBit == mutatedCountStartBit
+        && equalBitRange(validBits, 0u, mutatedBits, 0u,
+                         validCountStartBit);
+    const bool sameBodyTail = valid.rowRangeBodyEndBit >= validCountEndBit
+        && mutated.rowRangeBodyEndBit >= mutatedCountEndBit
+        && valid.rowRangeBodyEndBit - validCountEndBit
+            == mutated.rowRangeBodyEndBit - mutatedCountEndBit
+        && equalBitRange(validBits, validCountEndBit,
+                         mutatedBits, mutatedCountEndBit,
+                         valid.rowRangeBodyEndBit - validCountEndBit);
+    const bool sameStrings = valid.stringStreamEndByte
+                - valid.stringStreamStartByte
+            == mutated.stringStreamEndByte - mutated.stringStreamStartByte
+        && equalBitRange(validBits, valid.stringStreamStartByte * 8u,
+                         mutatedBits, mutated.stringStreamStartByte * 8u,
+                         (valid.stringStreamEndByte
+                          - valid.stringStreamStartByte) * 8u);
+    const bool sameHandles = valid.handleBits == mutated.handleBits
+        && equalBitRange(validBits, valid.handleStreamStartByte * 8u,
+                         mutatedBits, mutated.handleStreamStartByte * 8u,
+                         valid.handleBits);
+    return samePrefix && sameBodyTail && sameStrings && sameHandles;
 }
 
 void testTablePlacementVectors(TestContext& t) {
@@ -20932,41 +20977,11 @@ void testR2010TableRowRangeCountDomain(TestContext& t) {
     if (!validBuilt || !oversizedBuilt)
         return;
 
-    dwgBufferW validBits;
-    validBits.putBytes(validFrame.bytes.data(), validFrame.bytes.size());
-    dwgBufferW oversizedBits;
-    oversizedBits.putBytes(oversizedFrame.bytes.data(),
-                           oversizedFrame.bytes.size());
-    const bool samePrefix = validFrame.rowRangeCountStartBit
-            == oversizedFrame.rowRangeCountStartBit
-        && equalBitRange(validBits, 0u, oversizedBits, 0u,
-                         validFrame.rowRangeCountStartBit);
-    const bool sameSuffix = validFrame.rowRangeBodyEndBit
-                - validFrame.rowRangeCountEndBit
-            == oversizedFrame.rowRangeBodyEndBit
-                - oversizedFrame.rowRangeCountEndBit
-        && equalBitRange(validBits, validFrame.rowRangeCountEndBit,
-                         oversizedBits, oversizedFrame.rowRangeCountEndBit,
-                         validFrame.rowRangeBodyEndBit
-                             - validFrame.rowRangeCountEndBit);
-    const bool sameStrings = validFrame.stringStreamEndByte
-                - validFrame.stringStreamStartByte
-            == oversizedFrame.stringStreamEndByte
-                - oversizedFrame.stringStreamStartByte
-        && equalBitRange(validBits,
-                         validFrame.stringStreamStartByte * 8u,
-                         oversizedBits,
-                         oversizedFrame.stringStreamStartByte * 8u,
-                         (validFrame.stringStreamEndByte
-                          - validFrame.stringStreamStartByte) * 8u);
-    const bool sameHandles = validFrame.handleBits
-            == oversizedFrame.handleBits
-        && equalBitRange(validBits,
-                         validFrame.handleStreamStartByte * 8u,
-                         oversizedBits,
-                         oversizedFrame.handleStreamStartByte * 8u,
-                         validFrame.handleBits);
-    t.expect(samePrefix && sameSuffix && sameStrings && sameHandles,
+    t.expect(sameR2010TableExceptCount(
+                 validFrame, validFrame.rowRangeCountStartBit,
+                 validFrame.rowRangeCountEndBit, oversizedFrame,
+                 oversizedFrame.rowRangeCountStartBit,
+                 oversizedFrame.rowRangeCountEndBit),
              "AC1024 TABLE oversized row-range count changes only the count field");
 
     TableDwgCodecProbe retried;
@@ -21064,6 +21079,67 @@ void testR2010TableManualPositionCountDomain(TestContext& t) {
                      label + " preserves TABLECONTENT and marks its tail incomplete");
         }
     }
+
+    R2010EmbeddedTableFrame validFrame;
+    R2010EmbeddedTableFrame oversizedFrame;
+    const bool validBuilt = makeR2010EmbeddedTableManualPositionFrame(
+        validFrame, 1, true);
+    const bool oversizedBuilt = makeR2010EmbeddedTableManualPositionFrame(
+        oversizedFrame, 100001, true);
+    t.expect(validBuilt && oversizedBuilt,
+             "AC1024 TABLE manual-position count control frames build");
+    if (!validBuilt || !oversizedBuilt)
+        return;
+
+    t.expect(sameR2010TableExceptCount(
+                 validFrame, validFrame.manualPositionCountStartBit,
+                 validFrame.manualPositionCountEndBit, oversizedFrame,
+                 oversizedFrame.manualPositionCountStartBit,
+                 oversizedFrame.manualPositionCountEndBit),
+             "AC1024 TABLE oversized manual-position count changes only the count field");
+
+    TableDwgCodecProbe retried;
+    dwgBuffer oversizedInput(oversizedFrame.bytes.data(),
+                             oversizedFrame.bytes.size(), &codec);
+    const bool oversizedParsed = retried.parseDwg(
+        DRW::AC1024, &oversizedInput, oversizedFrame.handleBits);
+    const auto incompleteBreakData = std::find_if(
+        retried.m_content.m_subrecordRanges.begin(),
+        retried.m_content.m_subrecordRanges.end(),
+        [](const DRW_DwgSubrecordRange& range) {
+            return range.m_name == "table-break-data";
+        });
+    t.expect(oversizedParsed && oversizedInput.isGood()
+                 && retried.m_hasSemanticContent
+                 && !retried.m_semanticContentComplete
+                 && retried.m_content.m_rows.size() == 1u
+                 && incompleteBreakData
+                        != retried.m_content.m_subrecordRanges.end()
+                 && incompleteBreakData->m_count == 100001u
+                 && !incompleteBreakData->m_parseComplete,
+             "AC1024 TABLE oversized manual-position count is refused with bounded partial state");
+
+    dwgBuffer correctedInput(validFrame.bytes.data(), validFrame.bytes.size(),
+                             &codec);
+    const bool correctedParsed = retried.parseDwg(
+        DRW::AC1024, &correctedInput, validFrame.handleBits);
+    const auto correctedBreakData = std::find_if(
+        retried.m_content.m_subrecordRanges.begin(),
+        retried.m_content.m_subrecordRanges.end(),
+        [](const DRW_DwgSubrecordRange& range) {
+            return range.m_name == "table-break-data";
+        });
+    t.expect(correctedParsed && correctedInput.isGood()
+                 && retried.m_hasSemanticContent
+                 && retried.m_semanticContentComplete
+                 && retried.m_content.m_name == "TableName2010"
+                 && retried.m_content.m_rows.size() == 1u
+                 && retried.m_content.m_rows[0].m_cells.size() == 1u
+                 && correctedBreakData
+                        != retried.m_content.m_subrecordRanges.end()
+                 && correctedBreakData->m_count == 1u
+                 && correctedBreakData->m_parseComplete,
+             "AC1024 TABLE same-instance retry succeeds with corrected manual-position count");
 }
 
 void testR2010MergedRangeProjectionVector(TestContext& t) {
