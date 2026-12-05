@@ -736,6 +736,23 @@ public:
     void setClassifierProfile(DxfClassifierProfile profile) {
         m_classifierProfile = profile;
     }
+    // Selected staged-output records may be decoded from a body span whose
+    // leading group-0 type has already been removed. Restore the record-local
+    // byte-width context before consuming those physical fields.
+    void setRecordContext(std::string_view name) noexcept {
+        const auto equals = [name](std::string_view expected) noexcept {
+            if (name.size() != expected.size()) return false;
+            for (std::size_t index = 0; index < name.size(); ++index) {
+                const unsigned char ch = static_cast<unsigned char>(name[index]);
+                const char upper = ch >= 'a' && ch <= 'z'
+                    ? static_cast<char>(ch - ('a' - 'A')) : static_cast<char>(ch);
+                if (upper != expected[index]) return false;
+            }
+            return true;
+        };
+        m_xrecordContext = equals("XRECORD");
+        m_dictionaryContext = equals("DICTIONARY");
+    }
     DxfClassifierProfile classifierProfile() const {
         return m_classifierProfile;
     }

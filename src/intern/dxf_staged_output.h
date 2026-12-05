@@ -177,6 +177,29 @@ inline Family family(std::string_view name) noexcept {
         : name == "XRECORD" ? Family::Xrecord : Family::Other;
 }
 
+inline bool recordNameEquals(std::string_view actual,
+                             std::string_view expected) noexcept {
+    if (actual.size() != expected.size()) return false;
+    for (std::size_t index = 0; index < actual.size(); ++index) {
+        const unsigned char ch = static_cast<unsigned char>(actual[index]);
+        const char upper = ch >= 'a' && ch <= 'z'
+            ? static_cast<char>(ch - ('a' - 'A')) : static_cast<char>(ch);
+        if (upper != expected[index]) return false;
+    }
+    return true;
+}
+
+inline std::string_view bodyRecordContext(const DRW_Dictionary*) noexcept {
+    return "DICTIONARY";
+}
+inline std::string_view bodyRecordContext(const DRW_XRecord*) noexcept {
+    return "XRECORD";
+}
+template<class Record>
+inline std::string_view bodyRecordContext(const Record*) noexcept {
+    return {};
+}
+
 // Raw framing uses the active DXF classifier only for binary field widths.
 // It deliberately does not coerce unrelated numeric values into signed model
 // fields. No decoded strings/payload owners or object models are allocated.
@@ -198,9 +221,11 @@ public:
             while (!code.empty() && (code.back() == ' ' || code.back() == '\t')) code.remove_suffix(1);
             if (!code.empty() && code.front() == '+') code.remove_prefix(1);
             const char* end = code.data() + code.size();
-            return !code.empty()
+            const bool valid = !code.empty()
                 && DxfNumeric::parseSignedDecimalPrefix(code.data(), end, token.code) == end
                 && token.code >= 0 && token.code <= 1071 && line(token.text);
+            if (valid && token.code == 0) observeRecordName(token.text);
+            return valid;
         }
         if (bytes.size() - at < 2u) return false;
         token.code = static_cast<unsigned char>(bytes[at]) | (static_cast<unsigned char>(bytes[at + 1u]) << 8u);
@@ -209,10 +234,17 @@ public:
         if (kind == DxfValueKind::Str) {
             const auto end = bytes.find('\0', at);
             if (end == std::string_view::npos || end - at > DRW::kMaxDxfBinaryPayloadBytes) return false;
-            token.text = bytes.substr(at, end - at); at = end + 1u; return true;
+            token.text = bytes.substr(at, end - at); at = end + 1u;
+            if (token.code == 0) observeRecordName(token.text);
+            return true;
         }
         std::size_t width = 0u;
-        switch (kind) {
+        const bool byteField = (xrecordContext && token.code >= 280
+                                 && token.code <= 289)
+            || (dictionaryContext
+                && (token.code == 280 || token.code == 281));
+        if (byteField) width = 1u;
+        else switch (kind) {
         case DxfValueKind::Dbl: case DxfValueKind::I64: width = 8u; break;
         case DxfValueKind::I32: width = 4u; break;
         case DxfValueKind::I16: width = 2u; break;
@@ -226,6 +258,10 @@ public:
         token.text = bytes.substr(at, width); at += width; return true;
     }
 private:
+    void observeRecordName(std::string_view name) noexcept {
+        xrecordContext = recordNameEquals(name, "XRECORD");
+        dictionaryContext = recordNameEquals(name, "DICTIONARY");
+    }
     bool line(std::string_view& result) {
         const auto end = bytes.find('\n', at);
         if (end == std::string_view::npos || end - at > DRW::kMaxDxfBinaryPayloadBytes) return false;
@@ -237,6 +273,7 @@ private:
     bool binary;
     DxfClassifierProfile profile;
     std::size_t at{0u}, tokens{0u};
+    bool xrecordContext{false}, dictionaryContext{false};
 };
 
 // Classify common entity fields without interpreting application data or
@@ -518,6 +555,9 @@ public:
         if (!reader) return false;
         buffer.reset(bytes);
         input.clear();
+        const auto context = bodyRecordContext(
+            static_cast<const Record*>(nullptr));
+        if (!context.empty()) reader->setRecordContext(context);
         Probe<Record> record;
         int code = 0;
         while (buffer.position() < bytes.size()) {
@@ -687,6 +727,7 @@ template <class Selector, class Visitor> bool inspectSelected(
         if (shape.kind == Family::Other) { shape.handle = handle; return visit(shape, body); }
         buffer.reset(body);
         input.clear();
+        reader->setRecordContext(name);
         while (buffer.position() < body.size()) {
             int code = 0;
             if (!reader->readRec(&code) || code == 0) return false;

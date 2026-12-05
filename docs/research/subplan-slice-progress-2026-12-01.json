@@ -13161,7 +13161,7 @@
         "acceptance": "For one source-bound owner/profile, construct an acyclic positive control and a cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit diagnostic, caller/output behavior and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "Other graph-cycle profiles are explicitly outside the two completed controls, but no next owner/version, bounded traversal expectation or positive/malformed control has yet been bound."
+        "readinessReason": "A concrete AC1021 extension-dictionary owner cycle now has bounded-visit, sentinel-preservation and corrected-retry assertions in the adapter harness. Its --extension-graph-limits mode is not registered as a CTest yet, so it remains conditional until a manifest-covered regression executes those assertions."
       },
       {
         "id": "SEC.4.binary-dxf-group310-cli-output-preservation",
@@ -14634,19 +14634,62 @@
         "readinessReason": "The field owner, generated AC1027 profile, malformed cases, callback boundary, CLI output check and corrected retry were available and reproducibly tested."
       },
       {
+        "id": "SEC.4.binary-dxf-strict-output-byte-context-after-dictionary-and-xrecord.byte-context",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Keep strict staged-output framing and typed decoding aligned with DICTIONARY and XRECORD record-context byte fields.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The production reader/writer already use record-specific byte widths; strict-output inspectors must preserve that context while scanning complete files and body-only record spans.",
+        "acceptance": "For generated AC1027 DICTIONARY and XRECORD records, verify strict ASCII/Binary output, physical field framing, byte-valued typed readback, and corrected parser/output behavior through existing registered tests.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-strict-output-byte-context-2026-12-05.md",
+          "src/intern/dxfreader.h",
+          "src/intern/dxf_staged_output.h",
+          "src/intern/dxf_raster_output.h",
+          "src/libdxfrw.cpp",
+          "dwg2dxf/dx_iface.cpp",
+          "tests/dwg2dxf_adapter_tests.cpp",
+          "libdxfrw_extension_dictionary_owner_graphs: regular and ASan/UBSan PASS",
+          "libdxfrw_security_binary_dxf_dictionary_byte_280_281_cli_output: regular and ASan/UBSan PASS",
+          "libdxfrw_whole_source_capture: regular and ASan/UBSan PASS"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One staged-output record-context parser family per closure. Do not generalize to unrelated non-XRECORD group-280\u2013289 contexts.",
+        "supersededBy": [],
+        "readinessReason": "Both strict-output observers and body-only typed decoding now preserve byte-width context; registered ASCII/Binary owner-graph and CLI controls pass under regular and ASan/UBSan builds."
+      },
+      {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-dictionary-byte-groups280-281-cli-output-preservation.remaining",
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after DICTIONARY byte groups 280/281.",
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-strict-output-byte-context.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA and XRECORD gates, including the XRECORD group-280\u2013289 byte boundary and DICTIONARY hard-owner/cloning byte flags 280/281 for generated AC1027 input. Generic non-XRECORD group-280\u2013289 grammars, other XDATA meaning, output retention/remapping, independent producers, DWG behavior, graph closure and remaining DXF/DWG owners remain unqualified.",
         "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "The strict-output byte-context proof for generated DICTIONARY and XRECORD records is now a separately closed child; remaining parser/output owners are retained in the replacement residual."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-strict-output-byte-context.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA, DXF/DWG record, file-frame, or conversion-output owner after strict-output byte-context closure.",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The named DXF/XRECORD parser boundaries and strict-output framing for generated AC1027 DICTIONARY 280/281 and XRECORD 280\u2013289 records are covered. Other record contexts, independent producers, DWG behavior and remaining input/output owners remain unqualified.",
+        "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected generated AC1027 DICTIONARY fields 280/281 are closed. Other non-XRECORD group-280\u2013289 grammars need exact record/version evidence; the next broader XDATA, DXF/DWG, graph, or output owner has not been selected."
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readinessReason": "The selected dictionary and XRECORD byte contexts now include strict-output framing and typed readback. The next distinct remaining parser or output owner has not been selected."
       }
     ]
   },

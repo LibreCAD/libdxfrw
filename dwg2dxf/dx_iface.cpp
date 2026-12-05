@@ -53423,6 +53423,7 @@ bool dx_iface::inspectGeneratedRootOutput(const dxfRW::DxfObjectsWriteView& view
                     seen = true;
                     matchedBody = body;
                     dx_raster_output::Cursor input(body,view.binary,profile); dx_raster_output::Token token;
+                    input.setRecordContext("DICTIONARY");
                     unsigned depth = 0u, selves = 0u, owners = 0u, classes = 0u, hard = 0u, cloning = 0u, reactors = 0u, extensions = 0u;
                     std::string_view app; std::size_t reactor = 0u, entry = 0u; bool pending = false, xdata = false;
                     const auto reference = [&](std::uint32_t source, std::uint32_t actual) {

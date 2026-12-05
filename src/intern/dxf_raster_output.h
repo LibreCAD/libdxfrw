@@ -145,6 +145,10 @@ public:
         : bytes(bytes), binary(binary), profile(profile) {}
     std::size_t position() const { return at; }
     bool done() const { return at == bytes.size(); }
+    void setRecordContext(std::string_view name) noexcept {
+        dictionaryContext = nameEquals(name, "DICTIONARY");
+        xrecordContext = nameEquals(name, "XRECORD");
+    }
     bool next(Token& t) {
         t = {};
         if (!valid(profile) || ++tokens > 4000000u) return false;
@@ -163,20 +167,28 @@ public:
         if (t.type == Kind::Invalid) return false;
         if (!binary) {
             if (!readLine(t.text)) return false;
-            if (t.type == Kind::Integer) return integer(t.text, t.number);
-            if (t.type != Kind::Double) return true;
-            return finiteReal(t.text,t.real);
+            bool valid = true;
+            if (t.type == Kind::Integer) valid = integer(t.text, t.number);
+            else if (t.type == Kind::Double) valid = finiteReal(t.text,t.real);
+            if (valid && t.code == 0) setRecordContext(t.text);
+            return valid;
         }
         if (t.type == Kind::Text) {
             const auto end = bytes.find('\0', at);
             if (end == std::string_view::npos) return false;
-            t.text = bytes.substr(at, end - at); at = end + 1u; return true;
+            t.text = bytes.substr(at, end - at); at = end + 1u;
+            if (t.code == 0) setRecordContext(t.text);
+            return true;
         }
         if (t.type == Kind::Bytes) {
             if (!word(1, raw) || raw > bytes.size() - at) return false;
             t.text = bytes.substr(at, static_cast<std::size_t>(raw)); at += raw; return true;
         }
-        const unsigned width = t.type == Kind::Double || (t.code >= 160 && t.code <= 169) ? 8u
+        const bool byteField = (dictionaryContext
+                                && (t.code == 280 || t.code == 281))
+            || (xrecordContext && t.code >= 280 && t.code <= 289);
+        const unsigned width = byteField ? 1u
+            : t.type == Kind::Double || (t.code >= 160 && t.code <= 169) ? 8u
             : ((t.code >= 290 && t.code <= 299)
                 || (profile == Profile::LibreCadMasterLegacy && t.code >= 260 && t.code <= 269)) ? 1u
             : (t.code >= 90 && t.code <= 99) || (t.code >= 420 && t.code <= 459) || t.code == 1071 ? 4u : 2u;
@@ -189,6 +201,17 @@ public:
         return true;
     }
 private:
+    static bool nameEquals(std::string_view actual,
+                           std::string_view expected) noexcept {
+        if (actual.size() != expected.size()) return false;
+        for (std::size_t index = 0; index < actual.size(); ++index) {
+            const unsigned char ch = static_cast<unsigned char>(actual[index]);
+            const char upper = ch >= 'a' && ch <= 'z'
+                ? static_cast<char>(ch - ('a' - 'A')) : static_cast<char>(ch);
+            if (upper != expected[index]) return false;
+        }
+        return true;
+    }
     bool readLine(std::string_view& line) {
         const auto end = bytes.find('\n', at);
         if (end == std::string_view::npos) return false;
@@ -206,6 +229,7 @@ private:
     bool binary;
     Profile profile;
     std::size_t at{0}, tokens{0};
+    bool dictionaryContext{false}, xrecordContext{false};
 };
 
 class Match {

@@ -88550,6 +88550,10 @@ bool extensionDictionaryOwnerGraphs() {
             record.m_dataEntries = {
                 DRW_Variant(90, std::int32_t{1}),
                 DRW_Variant(340, std::string("0"))};
+            if (recordHandle == 0x28Du) {
+                record.m_dataEntries.emplace_back(280, std::int32_t{0xA5});
+                record.m_dataEntries.emplace_back(281, std::int32_t{0x5A});
+            }
             data.xRecords.push_back(std::move(record));
         };
         addCircle(0x28Bu, 0x28Cu, 0x28Du, 1u);
@@ -88689,6 +88693,8 @@ bool extensionDictionaryOwnerGraphs() {
         if (layer == readback.layers.end() || layer->xDictHandle == 0u
             || layerDictionary == nullptr
             || layerDictionary->parentHandle != layer->handle
+            || layerDictionary->hardOwner != 1
+            || layerDictionary->cloning != 1
             || !layerDictionary->m_entries.empty())
             return fail("LAYER extension dictionary identity or owner changed on readback");
         const DRW_Entity* firstCircle = ownerCircle(1.0);
@@ -88702,6 +88708,10 @@ bool extensionDictionaryOwnerGraphs() {
             || secondEntityDictionary == nullptr
             || firstEntityDictionary->parentHandle != firstCircle->handle
             || secondEntityDictionary->parentHandle != secondCircle->handle
+            || firstEntityDictionary->hardOwner != 1
+            || firstEntityDictionary->cloning != 1
+            || secondEntityDictionary->hardOwner != 1
+            || secondEntityDictionary->cloning != 1
             || firstEntityDictionary->m_entries.size() != 1u
             || firstEntityDictionary->m_entries.front().m_name
                 != "ASDK_XREC_ANNOTATION_SCALE_INFO"
