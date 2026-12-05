@@ -13807,6 +13807,7 @@ public:
 
 enum class Ac1021TableContentCountField {
     Column,
+    ColumnCustomItem,
     Row,
     Cell,
     CellContent,
@@ -13866,7 +13867,15 @@ bool makeGeneratedAc1021TableContentObject(
         return false;
     std::uint64_t encodedCountStartBit = 0u;
     std::int32_t encodedCount = encodedColumnCount;
-    if (field != Ac1021TableContentCountField::Column) {
+    if (field == Ac1021TableContentCountField::ColumnCustomItem) {
+        const std::int32_t customData = bodyReader.getBitLong();
+        if (!bodyReader.isGood() || customData != 0)
+            return false;
+        encodedCountStartBit =
+            static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
+            + bodyReader.getBitPos();
+        encodedCount = bodyReader.getBitLong();
+    } else if (field != Ac1021TableContentCountField::Column) {
         const std::int32_t customData = bodyReader.getBitLong();
         const std::int32_t customItems = bodyReader.getBitLong();
         const std::int32_t overrideStyleType = bodyReader.getBitLong();
@@ -13925,7 +13934,8 @@ bool makeGeneratedAc1021TableContentObject(
     const std::int32_t expectedCount =
         field == Ac1021TableContentCountField::CellContent
             || field == Ac1021TableContentCountField::CellAttribute
-            || field == Ac1021TableContentCountField::CellCustomItem ? 0 : 1;
+            || field == Ac1021TableContentCountField::CellCustomItem
+            || field == Ac1021TableContentCountField::ColumnCustomItem ? 0 : 1;
     const std::uint64_t encodedCountEndBit =
         static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
         + bodyReader.getBitPos();
@@ -14115,6 +14125,12 @@ void testAc1021TableContentCountSecurity(
 void testAc1021TableContentColumnCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::Column, 1000, "column");
+}
+
+void testAc1021TableContentColumnCustomItemCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::ColumnCustomItem, 100000,
+        "column-custom-item", 0);
 }
 
 void testAc1021TableContentRowCountSecurity(TestContext& t) {
@@ -19577,6 +19593,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     }
 
     testAc1021TableContentColumnCountSecurity(t);
+    testAc1021TableContentColumnCustomItemCountSecurity(t);
     testAc1021TableContentRowCountSecurity(t);
     testAc1021TableContentCellCountSecurity(t);
     testAc1021TableContentCellContentCountSecurity(t);
