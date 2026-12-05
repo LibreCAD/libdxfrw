@@ -1,0 +1,74 @@
+{
+  "schema": "libdxfrw-parser-security-ac1024-table-merged-range-count-v1",
+  "slice": "SEC.4.ac1024-table-merged-range-count-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "da27495dbb22609679041ab1cf5bdec6d8c693cd",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010 / AutoCAD 2010",
+    "object": "TABLE entity, inline AcDbTableContent",
+    "field": "Number of merged cell ranges, BL group code 90",
+    "implementationLimit": 100000,
+    "formatMaximumSpecifiedByOda": null,
+    "operation": "DRW_Table::parseDwg -> parseTableContent merged cell ranges"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "section": "20.4.97 TABLECONTENT",
+    "page": 240,
+    "fieldDefinition": "BL group 90 number of merged cell ranges, followed by four BL indexes: top row, left column, bottom row and right column.",
+    "limitQualification": "ODA specifies the count and four-index range record; 100000 is the local kMaxTableItems resource limit, not a DWG format maximum."
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "parserBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "parserMember": "parseTableContent mergedRanges readTableBodyCount guard before reserve and range traversal",
+    "guardLinesAtBaseline": "5637-5640",
+    "limitDefinitionLinesAtBaseline": "667",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_object_vectors_tests.cpp",
+    "testBlobBeforeSlice": "95956d3e8d07b31f17787da9f40921945e6649f2",
+    "testBlobAfterSlice": "4564dc335e5713d10cc1054e0332ea6729df4885",
+    "testControlLines": "19882-20909",
+    "exactMutationLines": "20323-20329",
+    "testInvocationLines": "35221,35621",
+    "cmakeSource": "CMakeLists.txt",
+    "cmakeBlob": "76db360ba69cc885b003ad91ce19613e183f0a7d",
+    "ctestName": "libdxfrw_ac1024_table_content_spec_vectors",
+    "ctestNameAdded": false
+  },
+  "control": {
+    "generator": "The test-local makeR2010EmbeddedTableFrame emits an AC1024 TABLE with zero merged ranges in the positive control.",
+    "positive": "The zero-range control parses with semantically complete inline TABLECONTENT and retains its column, row, cell and content.",
+    "mutation": "A paired generated frame declares 100001 merged ranges without range records. Bit-range comparison proves only the BL count changes and verifies the following body, detached string stream and handle stream are unchanged.",
+    "refusal": "The over-cap BL is rejected by the local merged-range guard before vector reservation or range traversal. The parser preserves the validated TABLE entity prefix, leaves the cursor at tableContentStartBit and marks semantic content incomplete.",
+    "retry": "The same TableDwgCodecProbe instance then accepts the original zero-range frame with complete semantic content.",
+    "provenance": "Runtime-generated test frame; no external DWG input is used."
+  },
+  "checks": {
+    "compiler": "AppleClang 21.0.0.21000334, arm64-apple-darwin27.2.0",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "sanitizer": "none",
+    "configureCommand": "cmake -S <clean-snapshot> -B <clean-snapshot>/build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_BUILD_TYPE=Debug -DLIBDXFRW_BUILD_TESTS=ON",
+    "buildCommand": "cmake --build <clean-snapshot>/build --target libdxfrw_dwg_object_vectors_tests -j2",
+    "ctestCommand": "ctest --test-dir <clean-snapshot>/build -R '^libdxfrw_ac1024_table_content_spec_vectors$' --output-on-failure",
+    "ctestResult": "passed 1/1 in 0.34 seconds",
+    "cleanSnapshot": "/private/tmp/libdxfrw-security-rowrange.gTXQJa",
+    "cleanSnapshotSourceBaseline": "cd1afb6b04fa1b935dcc05182b8ae2c54b1e0bda",
+    "baselineDifference": "The current test source was overlaid into the clean snapshot. Commits between the snapshot baseline and slice parent changed test and documentation files only; production source and root CTest registration are identical."
+  },
+  "limitations": [
+    "The generated TABLE frame is built by the local test helper and is not an independent CAD producer witness.",
+    "The test calls the TABLE parser directly; it does not qualify whole-file import, object dispatch or output.",
+    "100000 is a local resource cap, not an ODA format maximum.",
+    "Only the AC1024 inline TABLE merged-range count is covered; other DWG count/length owners remain open.",
+    "No production parser source changed and this focused run did not use a sanitizer."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

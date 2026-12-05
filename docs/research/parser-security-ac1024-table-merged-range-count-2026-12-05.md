@@ -1,0 +1,7 @@
+# AC1024 inline TABLE merged-range-count security receipt
+
+**Result:** the generated AC1024 inline TABLECONTENT control with no merged ranges parses completely. A paired frame declares 100001 merged ranges while preserving all following body bits and the detached string and handle streams; only the BL merged-range count changes. The parser preserves the validated TABLE entity prefix, leaves the inline-content cursor at its boundary and marks semantic content incomplete at its local 100000-item cap. The same parser instance accepts the corrected zero-range frame.
+
+ODA v5.4.1 §20.4.97 (printed page 240) specifies BL group 90 as the number of merged cell ranges, followed by top, left, bottom and right index values. The parser owner is the final merged-range section of `parseTableContent` in `src/drw_entities.cpp`; it checks the count against `kMaxTableItems` before reserving or traversing ranges. ODA defines the field layout but not 100000 as a format maximum.
+
+The focused `libdxfrw_ac1024_table_content_spec_vectors` CTest passed 1/1 in a clean Debug build (AppleClang 21, CMake 4.5.1), without a sanitizer. No CTest registration or production parser source changed. The test uses a local generated AC1024 TABLE frame and calls the TABLE parser directly; it is not an independent CAD producer or full-file import witness. See the [JSON receipt](parser-security-ac1024-table-merged-range-count-2026-12-05.json) for hashes, commands and limits.

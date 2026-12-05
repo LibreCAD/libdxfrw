@@ -17576,6 +17576,7 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t rowCustomItemCountStartBit {0};
     std::uint64_t rowCustomItemCountEndBit {0};
     std::uint64_t mergedRangeCountStartBit {0};
+    std::uint64_t mergedRangeCountEndBit {0};
     std::uint64_t fieldReferenceCountStartBit {0};
     std::uint64_t fieldReferenceCountEndBit {0};
     std::uint64_t rowRangeCountStartBit {0};
@@ -18043,6 +18044,7 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
         ? static_cast<std::uint32_t>(mergedRanges.size())
         : mergedRangeCount;
     body.putBitLong(static_cast<std::int32_t>(encodedMergedRangeCount));
+    frame.mergedRangeCountEndBit = body.bitCount();
     for (const DRW_TableMergedRange& range : mergedRanges) {
         body.putBitLong(range.m_topRow);
         body.putBitLong(range.m_leftColumn);
@@ -20310,6 +20312,51 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                      && retried.m_content.m_rows[0].m_cells[0]
                             .m_contents.size() == 1u,
                  "AC1024 inline TABLE same-instance retry accepts corrected field-reference count");
+    }
+
+    R2010EmbeddedTableFrame overLimitMergedRangeFrame;
+    const bool overLimitMergedRangeBuilt = makeR2010EmbeddedTableFrame(
+        overLimitMergedRangeFrame, 1u, 1u, 1u, 0u, 100001u);
+    t.expect(overLimitMergedRangeBuilt,
+             "AC1024 inline TABLE over-limit merged-range-count control builds");
+    if (overLimitMergedRangeBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.mergedRangeCountStartBit,
+                     frame.mergedRangeCountEndBit,
+                     overLimitMergedRangeFrame,
+                     overLimitMergedRangeFrame.mergedRangeCountStartBit,
+                     overLimitMergedRangeFrame.mergedRangeCountEndBit),
+                 "AC1024 inline TABLE over-limit merged-range count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitMergedRangeFrame.bytes.data(),
+                                 overLimitMergedRangeFrame.bytes.size(),
+                                 &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput,
+            overLimitMergedRangeFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitMergedRangeFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit merged-range count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells[0]
+                            .m_contents.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected merged-range count");
     }
 
     const auto buildReferenceContentFrame = [](
