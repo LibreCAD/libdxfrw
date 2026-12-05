@@ -11254,12 +11254,15 @@
         "readiness": "conditional",
         "dependsOn": "The AC1032 TABLESTYLE cell-style border count and prior selected AC1021/AC1024/AC1032 count controls are complete. Select the next exact source/version count or length field and bind its authoritative layout.",
         "acceptance": "Bind one source/version count or length owner to ODA v5.4.1 and the actual reader guard. Generate a complete positive control, mutate only the candidate field, and prove intended refusal before unbounded allocation or traversal, bounded state/output behavior and corrected retry where supported. Keep local resource ceilings distinct from format semantics.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
-        "supersededBy": [],
-        "readinessReason": "The TABLESTYLE border count has been selected and completed; another distinct versioned count or length owner has not yet been source-bound."
+        "supersededBy": [
+          "SEC.4.ac1021-tablecontent-column-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count"
+        ],
+        "readinessReason": "The AC1021 standalone TABLECONTENT BL group 90 column count is qualified; remaining source/version count and length owners move to the narrower residual."
       },
       {
         "id": "SEC.4.binary-dxf-group310-payload-truncation-corpus",
@@ -11401,6 +11404,39 @@
         "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
         "supersededBy": [],
         "readinessReason": "The generated body-present signature case closes one AC1027 public readBuffer profile only. Other DXF record, DWG entity/object/file-frame and producer-backed cases remain unqualified; select another exact owner with its caller/output contract."
+      },
+      {
+        "id": "SEC.4.ac1021-tablecontent-column-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 standalone TABLECONTENT column-count guard against an ODA-defined field layout and generated positive control",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 identifies the AC1021 standalone TABLECONTENT column count as BL group code 90; the local parser and encoder are available.",
+        "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one column from the project encoder. Change only the BL column count to 1001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableColumns guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 1000 as a local resource limit, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md",
+          "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1021 standalone owner and BL group 90 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DWG versioned count and length owners after the AC1021 standalone TABLECONTENT column count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The AC1021 standalone TABLECONTENT column-count guard and prior selected AC1021/AC1024/AC1032 count controls are complete. Select the next exact source/version count or length field and bind its authoritative layout.",
+        "acceptance": "Bind one remaining source/version count or length owner to ODA v5.4.1 and the actual reader guard. Generate a complete positive control, mutate only the candidate field, and prove intended refusal before unbounded allocation or traversal, bounded state/output behavior and corrected retry where supported. Keep local resource ceilings distinct from format semantics.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1021 TABLECONTENT column count is complete. Another exact source/version count or length owner has not yet been selected after that control."
       }
     ]
   },
@@ -15066,6 +15102,26 @@
       "evidence": [
         "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.md",
         "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 defines the standalone AC1021 TABLECONTENT column count as BL group code 90. An encoder-backed one-column object parses; changing only that count to 1001 while preserving the remaining body bits is refused at the local 1000-column guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
+      "addedIds": [
+        "SEC.4.ac1021-tablecontent-column-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count"
+      ],
+      "oldActiveTotal": 94,
+      "newActiveTotal": 95,
+      "oldCompletedTotal": 90,
+      "newCompletedTotal": 91,
+      "evidence": [
+        "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md",
+        "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.json"
       ]
     }
   ],

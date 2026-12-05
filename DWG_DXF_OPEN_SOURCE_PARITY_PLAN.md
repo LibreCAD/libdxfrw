@@ -88,7 +88,7 @@ The ledger percentage estimates completed outcomes at the current scope. Slice s
 | AC1024 ISO LINE/EED reader | Continue the ready `.reader-candidate.frames` work on the pinned drawing. | Complete the physical over-cap and final-parent acceptance in the frame checklist. Keep same-read graph, staged BLOCKS, and output eligibility gated on their own evidence. |
 | Consumer qualification | Run the five ready input inventories: `C4.1.s01`, `C5.3.s01`, `P7-H.s01`, `P8-D2.input.s01`, and `P8-D3.input.s01`. | Pin the drawing, build and provider for each eligible route, and record what operation can be verified. C4 output acceptance requires the same-profile C1 source proof and C2/C3 staged checks before independent save/reopen acceptance. |
 | Refactoring and API | No ready R6/R5 slice. `R6.1.s02` is complete with the matched affected-target baseline and the two-predicate private boundary. | Next, complete the R6.2 extraction gates; keep R5 implementation conditional on a proven shipped ABI baseline. [R6.1 evidence](docs/research/r61-filter-build-impact-2026-12-04.md). |
-| Parser security | `SEC.3.coverage-guided-drivers` is complete; no remaining security slice is ready. | Homebrew LLVM 23.1.6 supplied the libFuzzer runtime. Bounded ASan/UBSan smoke runs covered public in-memory ASCII DXF, binary DXF and version-dispatched DWG readers. Next, select the first source-verified hostile-record guard for SEC.4; SEC.5 awaits the release runner profile. [SEC.3 receipt](docs/research/parser-security-libfuzzer-2026-12-04.md). |
+| Parser security | No SEC.4 slice is ready; four conditional slices remain: the next exact DWG count/length owner after the generated AC1021 standalone TABLECONTENT column-count guard, remaining page profiles, residual truncation and the SEC.5 release gate. | The generated AC1021 standalone TABLECONTENT control uses an encoder-produced positive object and changes only BL group 90 from 1 to 1001; it rejects at the 1,000-column local resource guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. ODA §20.4.97 defines the field layout, not the local resource cap. The focused existing CTest passes 1/1; the clean-snapshot 1,505-test inventory and qualification workflow contract pass. Other count/length, page, truncation and release-gate work remains open. [TABLECONTENT count receipt](docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md). |
 
 Two codec inventories are blocked. The sweep slice `P4-C.1.s01` needs an identified AC1027 producer and the native default/nondefault source and paired output. The HEADER slice `P6-E.1.s01` needs version-specific primary producer authority or a source-distinct independent discriminator with the required native state. The existing partial receipts identify the missing inputs. [Sweep owner inventory](docs/research/p4-c-ac1027-sweep-owner-inventory-2026-12-03.md) · [HEADER discriminator inventory](docs/research/p6-e1-header-suffix-discriminator-availability-2026-12-03.json)
 
@@ -457,6 +457,36 @@ Earned credit uses closures minus reopenings at the after-commit denominator. Th
 
 ### Implementation speed
 First-parent window `dc888c81bc3b..8b08c4a261e1`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 30930 seconds elapsed.
+- **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +10 net completed units in the window; closures in source-changing commits 0, other commits 10.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `d8c9bdaf6da1`
+
+Commit `d8c9bdaf6da1e58b44a49041992a7bee238676d6` compared with first parent `8b08c4a261e11e22e1b6fb00e0e8cd16acbca2fd`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 89/93 (95.7%; ratio 95.698925%) | 90/94 (95.7%; ratio 95.744681%) | 4 → 4 | +1 | +1 units, +1.063830 pp (shown +1.1 pp) | -1.018074 pp (denominator +1) | +0.000000 pp | +0.045756 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 4 → 4, blocked 0 → 0; next ready: —.
+  - closed: `SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus`.
+  - added: `SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus`, `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present`.
+  - retired: `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code`.
+
+### Implementation speed
+First-parent window `2a27d97bf1ed..d8c9bdaf6da1`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 30636 seconds elapsed.
 - **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
