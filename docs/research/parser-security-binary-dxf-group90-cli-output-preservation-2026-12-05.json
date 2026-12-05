@@ -1,0 +1,77 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-group90-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-group90-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "owner": "dwg2dxf::convertFile import/export publication boundary",
+    "operation": "file-backed dxfRW import followed by conditional CLI export"
+  },
+  "owner": {
+    "consumerSource": "dwg2dxf/main.cpp",
+    "consumerMember": "convertFile calls fileImport and returns on failure before fileExport",
+    "consumerLines": "396-400, 446",
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "callbackBoundaryMember": "binaryGroup90FileCallbackBoundary",
+    "callbackBoundaryLines": "294-339",
+    "corpusWriterMember": "writeBinaryGroup90CliCorpus",
+    "corpusWriterLines": "341-370",
+    "testSourceSha256": "1077d9fb06764758dbde2a0de429c92783c687b2735cd2bd3be87545b8753537",
+    "testBlobAtTestedRevision": "22d2598404aa9ce55d2a6406af9f2061e4a42929",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_group90_cli_destination",
+    "cmakeSourceSha256": "d04a3a7440465801259613bc54177d8eaa300e29a332b2a3f4520e88d98716f6",
+    "testHarness": "tests/run_binary_dxf_group90_cli_output_test.cmake",
+    "testHarnessSha256": "d337465953276e8184c9578ca802aea74d62c6aed5801ade5f6e5e8d4efb2f73",
+    "testedRevision": "89c2f085c546a05def73f1cef14cb750abc63fc5"
+  },
+  "control": {
+    "generator": "tests/dxf_whole_source_tests.cpp emits a Binary DXF AC1027 header, valid POINT, LWPOLYLINE group 90 Int32 and a complete section trailer",
+    "malformedInputs": "Four inputs are cut after the binary group-code bytes plus 0, 1, 2 or 3 of the four group-90 value bytes. Other source bytes are unchanged.",
+    "destination": "Before each CLI conversion, the output file contains the exact sentinel 'prior output sentinel\\n'. The CLI runs with -y -v2010 so overwrite is authorized and no prompt obscures the parse-failure result.",
+    "refusal": "All four truncated inputs fail with 'Error reading file'; the existing output file remains byte-for-byte equal to its sentinel.",
+    "correctedInput": "The complete Binary DXF is then converted to an ASCII DXF over the same destination sentinel; conversion succeeds and the output contains EOF.",
+    "callbackContract": "The companion file-reader control confirms a preceding POINT callback remains visible, the malformed LWPOLYLINE callback is withheld, and the same dxfRW reader accepts the corrected complete file. No prefix-callback rollback is claimed.",
+    "ctestLabels": [
+      "security",
+      "dxf",
+      "binary",
+      "cli",
+      "destination",
+      "truncation",
+      "generated",
+      "retry",
+      "transaction"
+    ],
+    "directOutput": "PASS"
+  },
+  "checks": {
+    "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "regularBuild": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "regularCliCTest": "ctest --test-dir build-gcc -R '^libdxfrw_security_binary_dxf_group90_cli_destination$' --output-on-failure; passed 1/1",
+    "asanBuild": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j4; passed",
+    "asanCliCTest": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_security_binary_dxf_group90_cli_destination$' --output-on-failure; passed 1/1",
+    "regularCallbackCTest": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$' --output-on-failure; passed 1/1",
+    "asanCallbackCTest": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$' --output-on-failure; passed 1/1",
+    "inventoryBaseline": 1510,
+    "inventoryCandidate": 1511,
+    "inventoryDelta": {
+      "added": [
+        "libdxfrw_security_binary_dxf_group90_cli_destination"
+      ],
+      "removed": []
+    },
+    "inventoryChecks": "freeze-inventory, check-inventory, check-manifest and check_qualification_workflow passed on a clean clone of the tested revision with only the intended CMake and test overlay."
+  },
+  "limitations": [
+    "The Binary DXF corpus is locally generated and is not an independent CAD-producer witness.",
+    "The test qualifies destination preservation when import fails before export begins. It does not qualify atomic replacement or preservation if output writing itself fails after export begins.",
+    "The preceding POINT callback remains visible after later parse failure; the CLI does not roll back consumer callbacks. Only the malformed LWPOLYLINE callback is withheld.",
+    "This does not close other DXF record, DWG entity/object, file-frame, conversion-write or platform profiles.",
+    "No production source behavior changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

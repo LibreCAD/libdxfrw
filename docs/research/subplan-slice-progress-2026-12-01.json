@@ -12914,12 +12914,15 @@
         "readiness": "conditional",
         "dependsOn": "The direct-record, readBuffer and file-backed callback controls for AC1027 group 90 are closed. A previous valid POINT callback remains visible when the later LWPOLYLINE value fails. Select the consumer conversion/output path that owns destination publication.",
         "acceptance": "For the selected conversion path, preserve an existing output sentinel on truncated Binary DXF group 90, establish the supported prefix callback/rollback contract, and prove corrected retry wherever supported. Then split further DXF record and DWG entity/object/file-frame truncation profiles into exact owner-specific controls; preserve parent exit gates.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/record or file boundary per child; do not combine independent owners.",
-        "supersededBy": [],
-        "readinessReason": "The reader callback boundary is qualified, but no consumer conversion route has been selected for testing destination-file preservation; prefix callback rollback is not established."
+        "supersededBy": [
+          "SEC.4.binary-dxf-group90-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90-cli-output-preservation.remaining"
+        ],
+        "readinessReason": "Retired after the Binary DXF group 90 destination-preservation gate was exercised through dwg2dxf; other DXF and DWG truncation owners remain active."
       },
       {
         "id": "SEC.4.ac1021-polyline-mesh-dimension-count-truncation-corpus",
@@ -13027,6 +13030,42 @@
         "status": "open",
         "evidence": [],
         "readinessReason": "The AC1018 direct system-page input bound is qualified; remaining AC1021 physical page arithmetic and other R2004+ page profiles are still unscreened."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group90-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify the Binary DXF group 90 destination-publication boundary through dwg2dxf; keep other records and export-write failures separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify destination preservation when the dwg2dxf CLI rejects truncated Binary DXF group 90 during import.",
+        "readiness": "ready",
+        "dependsOn": "The group 90 Int32 record profile, all four truncated payload lengths, file-backed callback behavior, and dwg2dxf import-before-export branch are identified.",
+        "acceptance": "For all four incomplete Int32 value lengths, run dwg2dxf with an existing sentinel destination and require import failure plus byte-identical destination. Convert the complete corrected file over the sentinel and require successful output. Preserve the known prefix-callback contract without claiming rollback.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group90-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-group90-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_group90_cli_output_test.cmake",
+          "tests/CMakeLists.txt"
+        ],
+        "readinessReason": "The actual CLI and local Binary DXF corpus are available. Regular and ASan/UBSan focused CLI tests pass for all four truncations, sentinel preservation, and complete corrected conversion."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact DXF/DWG failure owner per child; leave unrelated record, entity/object, framing and output-write profiles active.",
+        "supersededBy": [],
+        "deliverable": "Select the next unqualified DXF record or DWG entity/object/file-frame failure owner after the Binary DXF group 90 CLI gate.",
+        "readiness": "conditional",
+        "dependsOn": "The Binary DXF group 90 destination-preservation gate is complete. The supported prefix callback behavior is documented: prior POINT callbacks can remain visible while the malformed LWPOLYLINE callback is withheld.",
+        "acceptance": "Select one remaining exact reader or output owner; create a valid and malformed control, prove the intended refusal and state/output behavior, and demonstrate corrected retry where supported.",
+        "status": "open",
+        "evidence": [],
+        "readinessReason": "The CLI import-failure destination boundary is qualified. Remaining DXF record, DWG entity/object/frame, and export-write profiles have not yet been selected."
       }
     ]
   },

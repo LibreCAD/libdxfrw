@@ -338,6 +338,28 @@ static bool binaryGroup90FileCallbackBoundary(
         &&fileSink.pointCallbacks==deliveredPoints+1u
         &&fileSink.polylineCallbacks==1u;
 }
+static bool writeBinaryGroup90CliCorpus(
+    const std::filesystem::path& directory){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLWPOLYLINE\n5\n2\n8\n0\n90\n1\n70\n0\n10\n4\n20\n5\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete))return false;
+    const char countRecord[]={static_cast<char>(90),'\0',1,0,0,0};
+    const std::string marker(countRecord,sizeof(countRecord));
+    const auto at=complete.find(marker);
+    if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos
+        ||!writeFile(directory/"group90-complete.dxf",complete))return false;
+    for(std::size_t valueBytes=0u;valueBytes<4u;++valueBytes){
+        const auto truncated=complete.substr(0u,at+2u+valueBytes);
+        if(!writeFile(directory/("group90-truncated-"
+                +std::to_string(valueBytes)+".dxf"),truncated))return false;
+    }
+    return true;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -356,7 +378,10 @@ static bool generateInputs(const std::filesystem::path& directory) {
     }
     return true;
 }
-int main() {
+int main(int argc,char* argv[]) {
+    if(argc==3&&std::string(argv[1])=="--write-binary-group90-cli-corpus"){
+        return writeBinaryGroup90CliCorpus(argv[2])?0:1;
+    }
     const auto directory=std::filesystem::temp_directory_path()/
         ("dxf-whole-source-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
