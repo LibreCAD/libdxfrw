@@ -219,20 +219,23 @@
       {
         "id": "C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system",
         "deliverable": "Map the same LibreCAD filter contract against one explicitly installed system libdxfrw provider",
-        "dependsOn": "Select one LibreCAD candidate tree and pin its full dirty/clean state. Capture the exact configured build cache, package metadata, resolved include directory, library path/hash, architecture and provider source/release provenance when known. A host prefix or pkg-config version alone does not identify the linked artifact.",
-        "acceptance": "Record the exact consumer target and resolved external provider, compiler/version, C++ mode, compile/link flags, ABI-affecting definitions and package identity. Map the filter’s public headers/types/member accesses, callbacks and virtual overrides, ownership/lifetime assumptions and selected DXF/DWG operations to their source declarations and provider definitions. Compare the mapped contract with the bundled profile and list every missing symbol, changed signature/layout or unverified runtime use. Hash dirty consumer changes and the provider binary. A successful selected operation does not qualify all callbacks or ABI.",
+        "dependsOn": "Select the exact LibreCAD source tree and one installed libdxfrw artifact. Verify the complete consumer archive content/mode manifest; capture CMakeCache and Ninja graph, find_package target, imported Release location, include directory, compiler and C++ standard. The linked candidate may be local and staged, but it must not be described as a released provider.",
+        "acceptance": "Record the resolved provider path, hash, architecture, installed header manifest, source revision/patch manifest and CMake target properties. Bind the actual filter compile command and app/test link commands to that install prefix. Inventory the DRW_Interface callback declarations, pure virtual obligations and adapter overrides; map all DRW_* tokens, callback payload members, typed model member use and retained by-value DRW state. Record reader/writer ownership, import/export format gates and selected operations. Compare the same checkout’s bundled headers, callback signatures/virtual defaults and filter-object provider-symbol references. Keep source/API drift separate from object layout, vtable ABI, release provenance and full workflow support; identify exactly what this one provider profile leaves unqualified.",
         "evidence": [
-          "docs/research/p0-cxx14-legacy-local-provider-inventory-2026-12-02.json",
-          "docs/research/p0-cxx14-installed-provider-abi-migration-2026-12-02.json",
+          "docs/research/p0-cxx14-librecad-system-consumer-contract-2026-12-02.json",
+          "tools/research/librecad_system_consumer_inventory.py",
+          "docs/research/p8-fresh-consumer-line-color-name-provider-2026-12-02.json",
+          "docs/research/p8-consumer-closed-bulge-line-color-name-provider-2026-12-02.json",
           "docs/research/p8-consumer-closed-bulge-dual-provider-2026-12-02.json",
-          "docs/research/p8-consumer-hatch-deassociation-dual-provider-2026-12-02.json"
+          "docs/research/p0-c01-four-provider-input-inventory-2026-12-02.json",
+          "docs/research/r61-filter-provider-inventory-2026-12-01.json"
         ],
-        "scopePolicy": "One LibreCAD source tree and one exact installed provider artifact/configuration. A different package, architecture, ABI or build configuration is separate or remains in the residual.",
-        "readinessReason": "An older local provider and current shared provider are available for inspection; provider provenance uncertainty is recorded rather than treated as a blocker to mapping observable source use.",
+        "scopePolicy": "Closed only for LibreCAD commit 4544d679e6e0 / tree 3855110fd0eb, the Release AppleClang arm64 C++17 CMake system-provider configuration, and the staged provider based on 901dff2fba4e plus its pinned patch. Do not generalize to other LibreCAD commits, providers, package versions, architectures or runtime routes. ABI/layout, supported-release provenance, native GUI/rendering and complete DWG/DXF workflows remain separate gates.",
+        "readinessReason": "The archive digest, CMake package target, installed dylib hash/architecture, all installed headers, actual Ninja compile/link commands, source API map, bundled comparison, symbol references and ownership boundaries are pinned by a reproducible read-only inventory. Selected workflow evidence is linked but is not used to claim complete compatibility.",
         "parent": "C0.2.remaining-after-dwg-value-callback",
         "stage": "inventory",
         "readiness": "ready",
-        "status": "open",
+        "status": "complete",
         "completionCommit": null,
         "supersededBy": []
       },
