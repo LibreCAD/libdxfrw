@@ -12719,13 +12719,18 @@
         "readiness": "conditional",
         "dependsOn": "The AC1024 MLINE Numverts BS owner and five source/test file hashes are pinned in the owner-screen receipt and match the live tree. Reuse the optional generated positive MLINE path; add the direct over-limit body mutation and its refusal/state/retry controls.",
         "acceptance": "For AC1024 MLINE, start from the positive generated control and mutate Numverts above the current 5,000 resource ceiling while preserving the rest of the body. Prove the parser reaches the intended guard, refuses within the bounded frame, clears staged entity state, publishes no callback/output, and accepts corrected input on the same reader wherever supported. Treat 5,000 as implementation policy, not a DWG format maximum.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
-          "docs/research/parser-security-ac1024-mline-vertex-count-owner-screen-2026-12-05.json — all five recorded source/test file hashes match the live tree; positive path only, no hostile control run"
+          "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.json",
+          "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.md"
         ],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "readinessReason": "The owner-screen receipt pins ODA §20.4.50, the AC1024 MLINE Numverts BS owner, the 5,000-vertex resource guard, and the optional positive generated path. Its hashes for drw_entities.cpp, drw_entities.h, tests/CMakeLists.txt, the positive-control Python runner and callback test match the live files. Keep conditional until a direct over-limit DWG body mutation proves bounded refusal, staged-state/output preservation and corrected same-reader retry; the ceiling is not a format maximum."
+        "readinessReason": "Retired into the completed AC1024 MLINE Numverts parser-control slice and an explicit residual for the next count/length owner.",
+        "supersededBy": [
+          "SEC.4.ac1024-mline-vertex-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mline-vertex-count.remaining"
+        ]
       },
       {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining",
@@ -12758,6 +12763,39 @@
         "evidence": [],
         "completionCommit": null,
         "readinessReason": "Sanitizer and fuzz workflow registration is complete, but hosted runs on an exact release candidate, crash disposition, corpus hashes and platform coverage have not been recorded."
+      },
+      {
+        "id": "SEC.4.ac1024-mline-vertex-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Prove bounded refusal, staged-state reset and corrected same-parser retry for generated AC1024 MLINE Numverts above 5,000.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The AC1024 MLINE Numverts owner is pinned to ODA §20.4.50 and the existing parser guard; use the local generated control.",
+        "acceptance": "Generate a valid AC1024 MLINE body, mutate Numverts to 5,001 while supplying enough complete vertex bits and the handle payload, prove refusal at the local count guard, input invalidation and staged entity-state reset, then parse corrected input on the same parser instance. Do not treat 5,000 as a DWG format maximum or claim full-file/output qualification.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.json",
+          "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One exact source/version/field control per child; retain remaining owner inventory as an explicit residual.",
+        "supersededBy": [],
+        "readinessReason": "Generated positive, complete over-limit body mutation, refusal/reset and same-parser retry passed focused regular and AddressSanitizer CTests."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mline-vertex-count.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select and qualify the next remaining versioned DWG count or length owner after AC1024 MLINE Numverts.",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "The previous AC1024 MLINE Numverts candidate is closed. Identify the next exact source/version/field owner outside completed controls and bind its authoritative layout, positive control, parser guard and retry/output contract.",
+        "acceptance": "Select one remaining DWG count or length owner, establish exact field/version ownership from ODA and a producer-bound or explicitly generated positive control, then prove the intended bounded refusal, state/output behavior and corrected retry wherever that API supports it. Preserve all original parent exit conditions and keep unsupported profiles explicit.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "No next exact source/version count or length owner has been selected; owner inventory is the prerequisite."
       }
     ]
   },
@@ -16428,6 +16466,26 @@
       "evidence": [
         "CYBERSECURITY_IMPLEMENTATION_PLAN.md",
         "docs/research/subplan-implementation-slices-2026-12-01.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1024 MLINE Numverts control now proves a valid positive body, a complete 5,001-vertex over-limit body, intended count-guard refusal, staged entity-state reset, and corrected same-parser retry under regular and AddressSanitizer focused CTests. Retire the MLINE candidate into that exact completed child and a conditional residual for the next unselected count/length owner; the generated direct-parser evidence does not establish a producer witness or full-file/output support.",
+      "addedIds": [
+        "SEC.4.ac1024-mline-vertex-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-mline-vertex-count.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-leader-point-count.remaining"
+      ],
+      "oldActiveTotal": 83,
+      "newActiveTotal": 84,
+      "oldCompletedTotal": 79,
+      "newCompletedTotal": 80,
+      "evidence": [
+        "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.json",
+        "docs/research/parser-security-ac1024-mline-vertex-count-2026-12-05.md"
       ]
     }
   ],

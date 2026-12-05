@@ -1,0 +1,76 @@
+{
+  "schema": "libdxfrw-parser-security-ac1024-mline-vertex-count-v1",
+  "slice": "SEC.4.ac1024-mline-vertex-count-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "36767c2f307a6c03f8f5bb8d83e01f88bc447b6d",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1024",
+    "release": "R2010 / AutoCAD 2010",
+    "object": "MLINE entity body",
+    "field": "Numverts, BS group code 72",
+    "implementationLimit": 5000,
+    "formatMaximumSpecifiedByOda": null,
+    "operation": "DRW_MLine::parseDwgForReader"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "section": "20.4.50 MLINE (47)",
+    "page": 161,
+    "fieldDefinition": "RC Linesinstyle; BS Numverts; repeat Numverts vertex records. Each vertex carries position, vertex direction and miter direction before its per-style segment and area-fill parameter lists.",
+    "limitQualification": "5,000 is the local kMaxDxfVertices resource/refusal ceiling, not an ODA-specified DWG format maximum."
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "parserBlob": "20e5908104d47beae9fb8b22e40d01183cc8048e",
+    "parserMember": "DRW_MLine::parseDwgForReader bounded field reads, Numverts/Linesinstyle guard, minimum-body-bit check and failure reset",
+    "guardLinesAtBaseline": "19045-19059",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_object_vectors_tests.cpp",
+    "testBlobBeforeSlice": "4564dc335e5713d10cc1054e0332ea6729df4885",
+    "testControlLines": "30763-30955",
+    "cmakeSource": "CMakeLists.txt",
+    "cmakeBlobBeforeSlice": "76db360ba69cc885b003ad91ce19613e183f0a7d",
+    "ctestName": "libdxfrw_security_ac1024_mline_vertex_count",
+    "ctestNameAdded": true,
+    "sourceSha256": {
+      "src/drw_entities.cpp": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45",
+      "src/drw_entities.h": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc",
+      "CMakeLists.txt": "a725e39b00c710d0a6f2e63a555524548abc97440782c3d035edd9015e1ea3b3",
+      "tests/dwg_object_vectors_tests.cpp": "b76cf02db8109e479f0a9db4dbbbe073d33dcd880d4ce677faa1264ef618c1dc"
+    }
+  },
+  "control": {
+    "generator": "Test-local makeMLineDwgCountFrame emits an AC1024 MLINE body with Numverts=3, zero style lines, and a minimal three-vertex control.",
+    "positive": "The generated positive body parses with 3 vertices, zero style lines, valid buffer state and rawOnly=false.",
+    "mutation": "mutateMLineDwgCountAboveLimit replaces the BS count with 5,001, preserves the existing body and actual handle payload, and appends 4,998 well-formed minimum-width vertices. Assertions verify an 18-bit encoded count and at least 5,001 \u00d7 18 vertex-body bits, so this is not a short-body refusal.",
+    "refusal": "The over-limit count is refused by the existing kMaxDxfVertices guard before vertex allocation/traversal. The parser invalidates the input and resets the previously parsed entity state (handle, counts, style handle, vertices and scale).",
+    "retry": "The same MLineCodecProbe instance accepts the original corrected three-vertex body after refusal.",
+    "provenance": "Runtime-generated body and mutation; no external DWG input is used."
+  },
+  "checks": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "architecture": "arm64",
+    "cmake": "4.5.1",
+    "buildType": "Debug for AddressSanitizer build; regular configured build also passed",
+    "sanitizer": "AddressSanitizer for focused run; regular focused run also passed",
+    "buildCommand": "cmake --build <build-dir> --target libdxfrw_dwg_object_vectors_tests -j2",
+    "regularCtestCommand": "ctest --test-dir /tmp/libdxfrw-security-mline-build -R '^libdxfrw_security_ac1024_mline_vertex_count$' --output-on-failure",
+    "regularCtestResult": "passed 1/1 in 0.02 seconds",
+    "asanCtestCommand": "ctest --test-dir /tmp/libdxfrw-security-mline-asan -R '^libdxfrw_security_ac1024_mline_vertex_count$' --output-on-failure",
+    "asanCtestResult": "passed 1/1 in 0.62 seconds",
+    "asanBuildFlags": "-fsanitize=address -fno-omit-frame-pointer"
+  },
+  "limitations": [
+    "The generated MLINE body is a local parser control, not an independent CAD producer witness.",
+    "The test calls the entity parser directly; it does not qualify whole-file import, object dispatch, callback publication or output-file behavior.",
+    "The 5,000 ceiling is local resource policy, not a DWG format maximum.",
+    "Only AC1024 MLINE Numverts is covered; other versioned count and length owners remain open.",
+    "No production parser source changed; AddressSanitizer covered this focused vector, not the full test suite or UBSan."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

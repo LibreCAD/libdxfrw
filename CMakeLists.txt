@@ -2811,6 +2811,13 @@ if(LIBDXFRW_BUILD_TESTS)
         PROPERTIES
             LABELS "fast;dwg;object-vectors;mline;generated;transaction"
             TIMEOUT 20)
+    add_test(NAME libdxfrw_security_ac1024_mline_vertex_count
+        COMMAND libdxfrw_dwg_object_vectors_tests
+            --mline-dwg-vertex-count-security)
+    set_tests_properties(libdxfrw_security_ac1024_mline_vertex_count
+        PROPERTIES
+            LABELS "security;fast;dwg;AC1024;mline;generated;count;retry;transaction"
+            TIMEOUT 30)
     add_test(NAME libdxfrw_shape_dwg_encode_allocation_rollback
         COMMAND libdxfrw_dwg_object_vectors_tests
             --shape-dwg-encode-allocation-rollback)

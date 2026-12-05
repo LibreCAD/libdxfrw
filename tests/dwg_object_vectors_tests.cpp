@@ -30760,6 +30760,201 @@ void testMLineDwgStyleReferenceDisposition(TestContext &t) {
   }
 }
 
+struct MLineDwgCountFrame {
+  std::vector<std::uint8_t> bytes;
+  std::uint32_t handleBits{0};
+  std::uint32_t handlePayloadBits{0};
+  std::uint64_t vertexCountBit{0};
+  std::uint64_t vertexCountBits{0};
+  std::uint64_t bodyEndBit{0};
+  std::uint16_t vertexCount{0};
+};
+
+bool appendBitRangeChecked(dwgBufferW &destination,
+                           const std::vector<std::uint8_t> &source,
+                           std::uint64_t startBit, std::uint64_t bitCount) {
+  const std::uint64_t sourceBits =
+      static_cast<std::uint64_t>(source.size()) * 8u;
+  if (startBit > sourceBits || bitCount > sourceBits - startBit)
+    return false;
+  for (std::uint64_t bit = startBit; bit < startBit + bitCount; ++bit) {
+    const std::uint8_t value = static_cast<std::uint8_t>(
+        (source[static_cast<std::size_t>(bit / 8u)]
+         >> (7u - static_cast<unsigned>(bit & 7u))) & 1u);
+    destination.putBit(value);
+  }
+  return destination.isGood();
+}
+
+bool makeMLineDwgCountFrame(std::uint16_t vertexCount,
+                            MLineDwgCountFrame &frame) {
+  constexpr DRW::Version version = DRW::AC1024;
+  DRW_TextCodec codec;
+  codec.setVersion(version, false);
+  dwgBufferW body(&codec), handles(&codec);
+  MLineCodecProbe source;
+  source.setDwgType(47);
+  source.handle = 0x32u;
+  source.setDwgLayerHandle(0x12u);
+  if (!source.encodeDwgCommon(version, &body))
+    return false;
+
+  dwgBuffer prefix(body.data().data(), body.size(), &codec);
+  if (prefix.getObjType(version) != 47u)
+    return false;
+
+  body.putBitDouble(1.0);
+  body.putRawChar8(0u); // justification
+  body.put3BitDouble({0.0, 0.0, 0.0}); // base point
+  body.putExtrusion({0.0, 0.0, 1.0}, false);
+  body.putBitShort(1u); // open/closed
+  body.putRawChar8(0u); // zero style lines keeps each vertex minimal
+  frame.vertexCountBit = body.bitCount();
+  body.putBitShort(vertexCount);
+  frame.vertexCountBits = body.bitCount() - frame.vertexCountBit;
+  frame.vertexCount = vertexCount;
+  for (std::uint16_t i = 0; i < vertexCount; ++i) {
+    body.put3BitDouble({0.0, 0.0, 0.0}); // position
+    body.put3BitDouble({1.0, 0.0, 0.0}); // vertex direction
+    body.put3BitDouble({0.0, 1.0, 0.0}); // miter direction
+  }
+  frame.bodyEndBit = body.bitCount();
+  if (!body.isGood())
+    return false;
+
+  if (!source.encodeDwgEntHandle(version, &body, &handles))
+    return false;
+  handles.putFixedHandle(0u, 0u, 0u); // canonical null MLINESTYLE handle
+  handles.alignToByte();
+  if (!handles.isGood()
+      || handles.bitCount() > std::numeric_limits<std::uint32_t>::max())
+    return false;
+  frame.handlePayloadBits = static_cast<std::uint32_t>(handles.bitCount());
+  appendBits(body, handles);
+  body.alignToByte();
+  if (!body.isGood()
+      || body.bitCount() - frame.bodyEndBit
+          > std::numeric_limits<std::uint32_t>::max())
+    return false;
+  frame.handleBits = static_cast<std::uint32_t>(
+      body.bitCount() - frame.bodyEndBit);
+  frame.bytes = body.data();
+  return body.isGood();
+}
+
+bool mutateMLineDwgCountAboveLimit(const MLineDwgCountFrame &valid,
+                                   MLineDwgCountFrame &mutated) {
+  constexpr std::uint16_t kMaxVertices = 5000u;
+  constexpr std::uint16_t kOverLimitVertices = kMaxVertices + 1u;
+  constexpr std::uint64_t kEncodedCountBits = 18u;
+  dwgBufferW replacementCount;
+  replacementCount.putBitShort(kOverLimitVertices);
+  if (replacementCount.bitCount() != kEncodedCountBits
+      || valid.vertexCount >= kOverLimitVertices
+      || valid.vertexCountBit > valid.bodyEndBit
+      || valid.vertexCountBits > valid.bodyEndBit - valid.vertexCountBit)
+    return false;
+
+  dwgBufferW body;
+  if (!appendBitRangeChecked(body, valid.bytes, 0u, valid.vertexCountBit))
+    return false;
+  appendBits(body, replacementCount);
+  const std::uint64_t suffixStart =
+      valid.vertexCountBit + valid.vertexCountBits;
+  if (!appendBitRangeChecked(body, valid.bytes, suffixStart,
+                             valid.bodyEndBit - suffixStart))
+    return false;
+  // Append enough well-formed vertices to make the mutated body complete.
+  for (std::uint16_t i = valid.vertexCount; i < kOverLimitVertices; ++i) {
+    body.put3BitDouble({0.0, 0.0, 0.0});
+    body.put3BitDouble({1.0, 0.0, 0.0});
+    body.put3BitDouble({0.0, 1.0, 0.0});
+  }
+  mutated.bodyEndBit = body.bitCount();
+  if (!body.isGood()
+      || valid.handlePayloadBits > valid.handleBits
+      || !appendBitRangeChecked(body, valid.bytes, valid.bodyEndBit,
+                                valid.handlePayloadBits))
+    return false;
+  body.alignToByte();
+  if (!body.isGood()
+      || body.bitCount() - mutated.bodyEndBit
+          > std::numeric_limits<std::uint32_t>::max())
+    return false;
+  mutated.bytes = body.data();
+  mutated.handlePayloadBits = valid.handlePayloadBits;
+  mutated.handleBits = static_cast<std::uint32_t>(
+      body.bitCount() - mutated.bodyEndBit);
+  mutated.vertexCountBit = valid.vertexCountBit;
+  mutated.vertexCountBits = replacementCount.bitCount();
+  mutated.vertexCount = kOverLimitVertices;
+  return body.isGood();
+}
+
+void testMLineDwgVertexCountGuard(TestContext &t) {
+  constexpr std::uint16_t kPositiveVertices = 3u;
+  constexpr std::uint16_t kMaxVertices = 5000u;
+  MLineDwgCountFrame validFrame;
+  const bool validBuilt =
+      makeMLineDwgCountFrame(kPositiveVertices, validFrame);
+  t.expect(validBuilt, "AC1024 MLINE positive DWG body builds");
+  if (!validBuilt)
+    return;
+
+  MLineDwgCountFrame overflowFrame;
+  const bool overflowBuilt =
+      mutateMLineDwgCountAboveLimit(validFrame, overflowFrame);
+  t.expect(overflowBuilt,
+           "AC1024 MLINE count mutation builds a full 5,001-vertex body");
+  if (!overflowBuilt)
+    return;
+  const std::uint64_t overflowVertexStart =
+      overflowFrame.vertexCountBit + overflowFrame.vertexCountBits;
+  const std::uint64_t minimumOverflowVertexBits = 5001u * 18u;
+  t.expect(overflowFrame.vertexCount == kMaxVertices + 1u
+               && overflowFrame.bodyEndBit >= overflowVertexStart
+               && overflowFrame.bodyEndBit - overflowVertexStart
+                      >= minimumOverflowVertexBits,
+           "AC1024 MLINE over-limit body contains the minimum bits for all claimed vertices");
+
+  DRW_TextCodec codec;
+  codec.setVersion(DRW::AC1024, false);
+  MLineCodecProbe parser;
+  bool rawOnly = false;
+  dwgBuffer positive(validFrame.bytes.data(), validFrame.bytes.size(), &codec);
+  const bool validRead = parser.parseDwgForReader(
+      DRW::AC1024, &positive, validFrame.handleBits, rawOnly);
+  t.expect(validRead && positive.isGood() && !rawOnly
+               && parser.numVerts == kPositiveVertices
+               && parser.vertlist.size() == kPositiveVertices
+               && parser.numLines == 0u,
+           "AC1024 MLINE accepts the positive vertex-count control");
+  if (!validRead || !positive.isGood() || rawOnly
+      || parser.vertlist.size() != kPositiveVertices)
+    return;
+
+  dwgBuffer overLimit(overflowFrame.bytes.data(), overflowFrame.bytes.size(),
+                      &codec);
+  rawOnly = false;
+  const bool rejected = !parser.parseDwgForReader(
+      DRW::AC1024, &overLimit, overflowFrame.handleBits, rawOnly);
+  t.expect(rejected && !rawOnly && !overLimit.isGood()
+               && parser.handle == DRW::NoHandle
+               && parser.numVerts == 0u && parser.numLines == 0u
+               && parser.styleHandle == 0u && parser.vertlist.empty()
+               && parser.scale == 1.0,
+           "AC1024 MLINE rejects 5,001 vertices at the count guard and clears staged state");
+
+  dwgBuffer retry(validFrame.bytes.data(), validFrame.bytes.size(), &codec);
+  rawOnly = false;
+  const bool retried = parser.parseDwgForReader(
+      DRW::AC1024, &retry, validFrame.handleBits, rawOnly);
+  t.expect(retried && retry.isGood() && !rawOnly
+               && parser.numVerts == kPositiveVertices
+               && parser.vertlist.size() == kPositiveVertices,
+           "AC1024 MLINE accepts corrected input on the same parser instance");
+}
+
 void testShapeDwgHandleRoles(TestContext &t) {
   // Independently authored SHAPE bodies (ODA 20.4.1, 20.4.37).
   const auto frame = [](DRW::Version version, std::uint8_t role,
@@ -35033,6 +35228,14 @@ int main(int argc, char** argv) {
       testMLineDwgEncodeAllocationRollback(context);
       testMLineDwgStyleReferenceDisposition(context);
       std::cout << "MLINE DWG encoder allocation rollback/retry: "
+                << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+      return context.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) ==
+                         "--mline-dwg-vertex-count-security") {
+      TestContext context;
+      testMLineDwgVertexCountGuard(context);
+      std::cout << "AC1024 MLINE DWG vertex-count guard/refusal/retry: "
                 << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
       return context.failures == 0 ? 0 : 1;
     }
