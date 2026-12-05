@@ -1279,30 +1279,36 @@
         "parent": "C0.5",
         "deliverable": "Integrate the tested exact code-page selection in the clean downstream consumer",
         "stage": "implementation",
-        "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Integrate the tested exact code-page selection in the clean downstream consumer. Use the pinned source, owner and controls in parentScopes[C0.5]; record a specific missing input or witness as a blocker.",
+        "readiness": "ready",
+        "dependsOn": "Replay the eight-file patch on the verified LibreCAD planar extraction and build clean CMake app and FileIO targets for both providers.",
         "acceptance": "Required outcome: Integrate the tested exact code-page selection in the clean downstream consumer. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Land the scoped behavior or extraction, with applicable positive and negative focused controls, unchanged destination or state on failure, corrected retry, and a durable evidence link. Inventory or a passing test alone does not close this slice.",
-        "status": "open",
-        "evidence": [],
+        "status": "complete",
+        "evidence": [
+          "docs/research/p0-c05-librecad-exact-dxf-codepage-integration-2026-12-03.md",
+          "docs/research/p0-c05-librecad-exact-dxf-codepage-integration-2026-12-03.json",
+          "docs/research/librecad-exact-dxf-codepage-integration.bundle"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The LibreCAD cccfe2805 landing, exact parent and tree, clean installed and bundled builds, FileIO and application menu tests are verified."
       },
       {
         "id": "C0.5.s02",
         "parent": "C0.5",
         "deliverable": "Verify user-visible text loss reporting and ordinary and legacy choices",
         "stage": "test",
-        "readiness": "conditional",
-        "dependsOn": "For this exact outcome: Verify user-visible text loss reporting and ordinary and legacy choices. Use the pinned source, owner and controls in parentScopes[C0.5]; record a specific missing input or witness as a blocker.",
+        "readiness": "ready",
+        "dependsOn": "Use LibreCAD cccfe2805 and its pinned clean provider builds to observe actual command history alongside ordinary, legacy and exact open choices.",
         "acceptance": "Required outcome: Verify user-visible text loss reporting and ordinary and legacy choices. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Run and record the named focused controls for the selected profile, including applicable failure, rollback and retry. This does not substitute for a required independent or native gate.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p0-c05-librecad-exact-dxf-codepage-integration-2026-12-03.md"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Confirm the named source/profile, owners and acceptance controls; record a specific blocker if any input is unavailable."
+        "readinessReason": "The clean provider builds, menu probe and ASCII and Binary controls are available. Review the actual advisory and refusal/retry on those exact builds."
       },
       {
         "id": "C0.5.s03",
