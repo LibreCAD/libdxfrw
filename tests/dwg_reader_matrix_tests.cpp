@@ -13814,7 +13814,8 @@ enum class Ac1021TableContentCountField {
     CellContent,
     CellAttribute,
     CellCustomItem,
-    MergedRange
+    MergedRange,
+    FieldReference
 };
 
 struct GeneratedAc1021TableContentObject {
@@ -13901,7 +13902,8 @@ bool makeGeneratedAc1021TableContentObject(
             || field == Ac1021TableContentCountField::CellContent
             || field == Ac1021TableContentCountField::CellAttribute
             || field == Ac1021TableContentCountField::CellCustomItem
-            || field == Ac1021TableContentCountField::MergedRange) {
+            || field == Ac1021TableContentCountField::MergedRange
+            || field == Ac1021TableContentCountField::FieldReference) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
@@ -13909,7 +13911,8 @@ bool makeGeneratedAc1021TableContentObject(
             || field == Ac1021TableContentCountField::CellAttribute
             || field == Ac1021TableContentCountField::CellCustomItem
             || field == Ac1021TableContentCountField::RowCustomItem
-            || field == Ac1021TableContentCountField::MergedRange) {
+            || field == Ac1021TableContentCountField::MergedRange
+            || field == Ac1021TableContentCountField::FieldReference) {
             if (bodyReader.getBitLong() != 1)
                 return false;
         }
@@ -13932,7 +13935,8 @@ bool makeGeneratedAc1021TableContentObject(
                 || rowCustomData != 0)
                 return false;
         }
-        if (field == Ac1021TableContentCountField::MergedRange) {
+        if (field == Ac1021TableContentCountField::MergedRange
+            || field == Ac1021TableContentCountField::FieldReference) {
             const std::int32_t cellFlags = bodyReader.getBitLong();
             const std::int32_t cellCustomData = bodyReader.getBitLong();
             const std::int32_t cellCustomItems = bodyReader.getBitLong();
@@ -13948,9 +13952,6 @@ bool makeGeneratedAc1021TableContentObject(
             const std::int16_t rowStyleFlags = bodyReader.getBitShort();
             const std::int32_t rowStyleId = bodyReader.getBitLong();
             const double rowHeight = bodyReader.getBitDouble();
-            const std::int32_t fieldReferences = bodyReader.getBitLong();
-            const std::int32_t tableStyleType = bodyReader.getBitLong();
-            const std::int16_t tableStyleFlags = bodyReader.getBitShort();
             if (!bodyReader.isGood() || cellFlags != 0
                 || cellCustomData != 0 || cellCustomItems != 0
                 || hasLinkedData != 0 || cellContents != 0
@@ -13958,10 +13959,16 @@ bool makeGeneratedAc1021TableContentObject(
                 || cellStyleId != 0 || cellGeometry != 0
                 || rowCustomData != 0 || rowCustomItems != 0
                 || rowStyleType != 2 || rowStyleFlags != 0
-                || rowStyleId != 0 || rowHeight != 1.0
-                || fieldReferences != 0 || tableStyleType != 4
-                || tableStyleFlags != 0)
+                || rowStyleId != 0 || rowHeight != 1.0)
                 return false;
+            if (field == Ac1021TableContentCountField::MergedRange) {
+                const std::int32_t fieldReferences = bodyReader.getBitLong();
+                const std::int32_t tableStyleType = bodyReader.getBitLong();
+                const std::int16_t tableStyleFlags = bodyReader.getBitShort();
+                if (!bodyReader.isGood() || fieldReferences != 0
+                    || tableStyleType != 4 || tableStyleFlags != 0)
+                    return false;
+            }
         }
         if (field == Ac1021TableContentCountField::CellContent
             || field == Ac1021TableContentCountField::CellAttribute) {
@@ -14000,7 +14007,8 @@ bool makeGeneratedAc1021TableContentObject(
             || field == Ac1021TableContentCountField::CellAttribute
             || field == Ac1021TableContentCountField::CellCustomItem
             || field == Ac1021TableContentCountField::RowCustomItem
-            || field == Ac1021TableContentCountField::ColumnCustomItem ? 0 : 1;
+            || field == Ac1021TableContentCountField::ColumnCustomItem
+            || field == Ac1021TableContentCountField::FieldReference ? 0 : 1;
     const std::uint64_t encodedCountEndBit =
         static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
         + bodyReader.getBitPos();
@@ -14157,6 +14165,8 @@ void testAc1021TableContentCountSecurity(
                 && parser.m_content.m_mergedRanges[0].m_leftColumn == 0
                 && parser.m_content.m_mergedRanges[0].m_bottomRow == 0
                 && parser.m_content.m_mergedRanges[0].m_rightColumn == 0))
+        && (field != Ac1021TableContentCountField::FieldReference
+            || parser.m_content.m_fieldHandles.empty())
         && (field != Ac1021TableContentCountField::CellAttribute
             || (parser.m_content.m_rows[0].m_cells[0].m_contents.size() == 1u
                 && parser.m_content.m_rows[0].m_cells[0].m_contents[0]
@@ -14174,7 +14184,8 @@ void testAc1021TableContentCountSecurity(
             version, &oversizedInput, oversizedObject.handleBits)
         && !parser.m_parseComplete && !parser.m_semanticContentComplete
         && parser.m_content.m_columns.empty()
-        && parser.m_content.m_rows.empty();
+        && parser.m_content.m_rows.empty()
+        && parser.m_content.m_fieldHandles.empty();
     t.expect(positiveControl && refusedOversizedCount,
              std::string("AC1021 TABLECONTENT rejects ") + countName
                 + " count " + std::to_string(maximumCount + 1)
@@ -14189,7 +14200,9 @@ void testAc1021TableContentCountSecurity(
         && parser.m_content.m_rows.size() == 1u
         && parser.m_content.m_rows[0].m_cells.size() == 1u
         && (field != Ac1021TableContentCountField::MergedRange
-            || parser.m_content.m_mergedRanges.size() == 1u);
+            || parser.m_content.m_mergedRanges.size() == 1u)
+        && (field != Ac1021TableContentCountField::FieldReference
+            || parser.m_content.m_fieldHandles.empty());
     t.expect(retried,
              std::string("corrected AC1021 TABLECONTENT ") + countName
                 + " count succeeds on the same parser instance");
@@ -14221,6 +14234,12 @@ void testAc1021TableContentMergedRangeCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::MergedRange, 100000,
         "merged-range");
+}
+
+void testAc1021TableContentFieldReferenceCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::FieldReference, 100000,
+        "field-reference", 0);
 }
 
 void testAc1021TableContentCellCountSecurity(TestContext& t) {
@@ -19682,6 +19701,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     testAc1021TableContentRowCountSecurity(t);
     testAc1021TableContentRowCustomItemCountSecurity(t);
     testAc1021TableContentMergedRangeCountSecurity(t);
+    testAc1021TableContentFieldReferenceCountSecurity(t);
     testAc1021TableContentCellCountSecurity(t);
     testAc1021TableContentCellContentCountSecurity(t);
     testAc1021TableContentCellAttributeCountSecurity(t);

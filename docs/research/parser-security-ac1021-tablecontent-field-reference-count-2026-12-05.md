@@ -1,0 +1,9 @@
+# AC1021 standalone TABLECONTENT field-reference-count security receipt
+
+**Result:** an encoder-produced AC1021 standalone `TABLECONTENT` with no field references parses completely. The test changes only the BL count of cell contents containing FIELD references from 0 to 100001, preserves all body bits and the handle stream after that count, and updates the enclosing object-data boundary for the longer BL value. The parser refuses at its 100,000-item local guard before checking the corresponding handle run or reserving/traversing the field-handle vector, clears parser state and accepts the corrected object on the same parser instance.
+
+ODA v5.4.1 §20.4.97 (page 240) specifies a BL count for the cell contents that contain field references; the DXF group-code column is blank for this field. Each following FIELD reference is a hard-owner handle. The object body and common handle envelope are produced by `DRW_TableContentObject::encodeDwg`. The local 100,000-item ceiling is a reader resource cap, not an ODA format maximum. :codex-file-citation{path="/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf" purpose="source"}
+
+The control runs inside the existing `libdxfrw_persistent_manager_prefix_dispatch` CTest. AppleClang 21 / CMake 4.5.1 Debug with AddressSanitizer passed the focused test 1/1 in 0.99 seconds without a sanitizer report. The qualification inventory remains at 1,505 tests and the workflow contract passes. No CTest was added and no production parser source changed.
+
+This vector is generated from the library encoder, not an independent CAD producer. It calls `DRW_TableContentObject::parseDwg` directly and does not qualify full-file import or object dispatch. Only the AC1021 standalone TABLECONTENT field-reference count is covered. See the [JSON receipt](parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json) for source blobs, commands and limits.

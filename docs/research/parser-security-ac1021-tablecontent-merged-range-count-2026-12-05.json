@@ -19,7 +19,7 @@
     "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
     "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
     "section": "20.4.97 Table content",
-    "page": 239,
+    "page": 240,
     "fieldDefinition": "The merged cell range collection begins with BL group code 90, Number of merged cell ranges; each range contains BL group codes 91–94 for top, left, bottom and right indices.",
     "limitQualification": "ODA specifies the field encoding but not the local 100000-item safety cap; 100000 is a local parser resource limit, not a DWG format maximum."
   },

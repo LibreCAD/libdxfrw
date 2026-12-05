@@ -11719,12 +11719,48 @@
         "readiness": "conditional",
         "dependsOn": "Select one exact source/version count or length owner outside the completed AC1021 standalone TABLECONTENT column, row and cell custom-data item counts, merged-range count, row count, per-row cell count, cell-content count and per-content attribute count, and bind its field layout to ODA plus an available source-bound positive control.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
+        "supersededBy": [
+          "SEC.4.ac1021-tablecontent-field-reference-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count"
+        ],
+        "readinessReason": "This residual is retired into the exact AC1021 TABLECONTENT field-reference count and a new residual for other versioned count and length owners."
+      },
+      {
+        "id": "SEC.4.ac1021-tablecontent-field-reference-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 standalone TABLECONTENT field-reference count guard against the ODA-defined BL field and an encoder-backed zero-reference control",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 specifies a BL count of cell contents containing FIELD references followed by hard-owner handles; the AC1021 TABLECONTENT parser and local guard are available.",
+        "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with no field references. Change only the field-reference BL count from 0 to 100001, preserve following body bits and handle stream, and update the enclosing object-data end. Prove kMaxTableItems refuses before handle-run proof or vector reserve/traversal, clears parser state, and accepts corrected same-instance retry. Treat 100000 as a local resource cap, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.md",
+          "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1021 standalone TABLECONTENT field-reference count is bound to ODA §20.4.97 and the parser guard; the encoder-backed zero-reference control, count-only mutation, early refusal/reset and corrected same-instance retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DWG versioned count and length owners after the AC1021 standalone TABLECONTENT field-reference count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one exact source/version count or length owner outside the completed AC1021 standalone TABLECONTENT column, row, cell custom-data, merged-range and field-reference counts, row count, per-row cell count, cell-content count and per-content attribute count; bind its field layout to ODA and an available source-bound positive control.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
         "supersededBy": [],
-        "readinessReason": "The AC1021 standalone TABLECONTENT merged-range count child is closed. Select and bind the next exact versioned DWG count/length owner, ODA field layout, parser guard, positive control and retry contract before implementation."
+        "readinessReason": "The AC1021 standalone TABLECONTENT field-reference count child is closed. Select and bind the next exact versioned DWG count/length owner, ODA field layout, parser guard, positive control and retry contract before implementation."
       }
     ]
   },
@@ -15570,6 +15606,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.md",
         "docs/research/parser-security-ac1021-tablecontent-merged-range-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 (page 240) specifies a BL count for the cell contents that contain FIELD references, followed by hard-owner handles. The encoder-backed zero-reference object parses; changing only its count to 100001 while preserving following object-body bits and the handle stream is refused at the local 100000-item guard before handle-stream proof or vector reservation, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
+      "addedIds": [
+        "SEC.4.ac1021-tablecontent-field-reference-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-merged-range-count"
+      ],
+      "oldActiveTotal": 103,
+      "newActiveTotal": 104,
+      "oldCompletedTotal": 99,
+      "newCompletedTotal": 100,
+      "evidence": [
+        "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.md",
+        "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json"
       ]
     }
   ],
