@@ -1284,6 +1284,32 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
       return selected != 0u && selected != DRW::NoHandle &&
           std::count(values.cbegin(), values.cend(), selected) == 1;
     };
+    const auto hasExactlyOnceWithRole = [](
+        const DwgIsoReaderCandidateRequest::ControlMembership &control,
+        std::uint32_t selected, std::uint8_t expectedRole) {
+      if (selected == 0u || selected == DRW::NoHandle ||
+          control.orderedMemberSlots.size() !=
+              control.orderedMemberRoles.size())
+        return false;
+      std::size_t matches = 0u;
+      for (std::size_t i = 0; i < control.orderedMemberSlots.size(); ++i) {
+        if (control.orderedMemberSlots[i] == selected) {
+          if (control.orderedMemberRoles[i] != expectedRole)
+            return false;
+          ++matches;
+        }
+      }
+      return matches == 1u;
+    };
+    const auto hasLineAppId = [&evidence](const std::string &name) {
+      return !name.empty() &&
+          std::any_of(evidence.line.extendedData.cbegin(),
+                      evidence.line.extendedData.cend(),
+                      [&name](const DwgIsoReaderCandidateRequest::EedItem &item) {
+        return item.code == 1001 && item.type == DRW_Variant::STRING &&
+            item.stringValue == name;
+      });
+    };
     const std::size_t lineIndex = static_cast<std::size_t>(
         DwgIsoCandidateFrameKind::Line);
     const std::size_t blockIndex = static_cast<std::size_t>(
@@ -1300,8 +1326,15 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
         evidence.line.ownerHandle == evidence.blockRecord.identity.handle &&
         evidence.blockRecord.identity.handle ==
             candidate->frames[blockIndex].handle &&
+        evidence.blockRecord.blockEntityHandle != 0u &&
+        evidence.blockRecord.blockEntityHandle != DRW::NoHandle &&
+        evidence.blockRecord.endBlockEntityHandle != 0u &&
+        evidence.blockRecord.endBlockEntityHandle != DRW::NoHandle &&
+        evidence.blockRecord.blockEntityHandle !=
+            evidence.blockRecord.endBlockEntityHandle &&
         evidence.appIdProvider.handle == candidate->frames[appIdIndex].handle &&
         evidence.layerProvider.handle == candidate->frames[layerIndex].handle &&
+        evidence.line.layerHandle == evidence.layerProvider.handle &&
         evidence.appIdControl.handle == candidate->frames[
             static_cast<std::size_t>(DwgIsoCandidateFrameKind::AppIdControl)].handle &&
         evidence.layerControl.handle == candidate->frames[
@@ -1312,10 +1345,13 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
             evidence.layerControl.orderedMemberRoles.size() &&
         hasExactlyOnce(evidence.blockRecord.orderedMemberHandles,
                        evidence.line.handle) &&
-        hasExactlyOnce(evidence.appIdControl.orderedMemberSlots,
-                       evidence.appIdProvider.handle) &&
-        hasExactlyOnce(evidence.layerControl.orderedMemberSlots,
-                       evidence.layerProvider.handle);
+        hasExactlyOnceWithRole(evidence.appIdControl,
+                               evidence.appIdProvider.handle,
+                               DRW::DwgSoftOwnership) &&
+        hasExactlyOnceWithRole(evidence.layerControl,
+                               evidence.layerProvider.handle,
+                               DRW::DwgSoftOwnership) &&
+        hasLineAppId(evidence.appIdProvider.name);
     observer->observeDwgIsoReaderCandidate(candidate->frames, evidence);
   } catch (...) {
     // Candidate inspection is optional. Do not let an observer allocation
