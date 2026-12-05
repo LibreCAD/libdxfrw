@@ -1191,6 +1191,51 @@ bool dwgReader::classificationsMatch(
          expected.route == observed.route;
 }
 
+namespace {
+
+bool projectDwgIsoCandidateEed(const DRW_Variant &source,
+                               DwgIsoReaderCandidateRequest::EedItem &target) {
+  target.type = source.type();
+  target.code = source.code();
+  switch (source.type()) {
+  case DRW_Variant::STRING:
+    if (source.content.s == nullptr)
+      return false;
+    target.stringValue = *source.content.s;
+    target.layerReference = source.isLayerRef();
+    target.rawLayerHandle = source.rawDwgLayerReference();
+    if (const auto layerRef = source.activeDwgLayerReference()) {
+      target.rawLayerHandle = layerRef->reference;
+      target.rawLayerVersion = layerRef->sourceVersion;
+    }
+    return true;
+  case DRW_Variant::INTEGER:
+    target.integerValue = source.i_val();
+    return true;
+  case DRW_Variant::INTEGER64:
+    target.integer64Value = source.i64_val();
+    return true;
+  case DRW_Variant::DOUBLE:
+    target.realValue = source.d_val();
+    return true;
+  case DRW_Variant::COORD:
+    if (source.content.v == nullptr)
+      return false;
+    target.coordinate = *source.content.v;
+    return true;
+  case DRW_Variant::BINARY:
+    if (source.content.b == nullptr)
+      return false;
+    target.binaryValue = *source.content.b;
+    return true;
+  case DRW_Variant::INVALID:
+    return false;
+  }
+  return false;
+}
+
+} // namespace
+
 void dwgReader::clearDwgIsoReaderCandidateFrames() noexcept {
   m_dwgIsoReaderCandidate.reset();
 }
@@ -1233,13 +1278,348 @@ void dwgReader::deliverDwgIsoReaderCandidateFrames(
       !candidate->selectedLineOwnerValidated || observer == nullptr)
     return;
   try {
-    observer->observeDwgIsoReaderCandidateFrames(candidate->frames);
+    auto &evidence = candidate->evidence;
+    const auto hasExactlyOnce = [](const std::vector<std::uint32_t> &values,
+                                   std::uint32_t selected) {
+      return selected != 0u && selected != DRW::NoHandle &&
+          std::count(values.cbegin(), values.cend(), selected) == 1;
+    };
+    const std::size_t lineIndex = static_cast<std::size_t>(
+        DwgIsoCandidateFrameKind::Line);
+    const std::size_t blockIndex = static_cast<std::size_t>(
+        DwgIsoCandidateFrameKind::BlockHeader);
+    const std::size_t appIdIndex = static_cast<std::size_t>(
+        DwgIsoCandidateFrameKind::AppId);
+    const std::size_t layerIndex = static_cast<std::size_t>(
+        DwgIsoCandidateFrameKind::Layer);
+    evidence.complete = !candidate->evidenceCaptureFailed &&
+        candidate->lineCaptured && candidate->tableEvidenceCaptured &&
+        candidate->appIdControlCaptured && candidate->layerControlCaptured &&
+        !evidence.line.extendedData.empty() &&
+        evidence.line.handle == candidate->frames[lineIndex].handle &&
+        evidence.line.ownerHandle == evidence.blockRecord.identity.handle &&
+        evidence.blockRecord.identity.handle ==
+            candidate->frames[blockIndex].handle &&
+        evidence.appIdProvider.handle == candidate->frames[appIdIndex].handle &&
+        evidence.layerProvider.handle == candidate->frames[layerIndex].handle &&
+        evidence.appIdControl.handle == candidate->frames[
+            static_cast<std::size_t>(DwgIsoCandidateFrameKind::AppIdControl)].handle &&
+        evidence.layerControl.handle == candidate->frames[
+            static_cast<std::size_t>(DwgIsoCandidateFrameKind::LayerControl)].handle &&
+        evidence.appIdControl.orderedMemberSlots.size() ==
+            evidence.appIdControl.orderedMemberRoles.size() &&
+        evidence.layerControl.orderedMemberSlots.size() ==
+            evidence.layerControl.orderedMemberRoles.size() &&
+        hasExactlyOnce(evidence.blockRecord.orderedMemberHandles,
+                       evidence.line.handle) &&
+        hasExactlyOnce(evidence.appIdControl.orderedMemberSlots,
+                       evidence.appIdProvider.handle) &&
+        hasExactlyOnce(evidence.layerControl.orderedMemberSlots,
+                       evidence.layerProvider.handle);
+    observer->observeDwgIsoReaderCandidate(candidate->frames, evidence);
   } catch (...) {
     // Candidate inspection is optional. Do not let an observer allocation
     // or callback failure change the result of the completed DWG read.
   }
   // The local owner releases the bounded frame set when this callback scope
   // ends, including when the observer throws.
+}
+
+void dwgReader::failDwgIsoReaderCandidateEvidence() noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr)
+    return;
+  candidate->evidenceCaptureFailed = true;
+  candidate->evidence = {};
+  candidate->retainedEvidenceBytes = 0u;
+  candidate->appIdControlCaptured = false;
+  candidate->layerControlCaptured = false;
+  candidate->lineCaptured = false;
+  candidate->tableEvidenceCaptured = false;
+}
+
+void dwgReader::captureDwgIsoReaderCandidateControl(
+    DwgIsoCandidateFrameKind slot, const objHandle &source,
+    const DRW_ObjControl &control) noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->evidenceCaptureFailed)
+    return;
+  const std::size_t index = static_cast<std::size_t>(slot);
+  if (index >= candidate->requestedHandles.size()) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
+  const std::uint32_t requested = candidate->requestedHandles[index];
+  if (source.handle != requested)
+    return;
+  if (control.handle != requested ||
+      control.orderedHandleSlots.size() > MaxIsoCandidateEvidenceItems ||
+      control.orderedHandleSlots.size() != control.orderedHandleRoles.size()) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
+  const std::size_t slotsBytes =
+      control.orderedHandleSlots.size() * sizeof(std::uint32_t);
+  if (slotsBytes > MaxIsoCandidateEvidenceBytes ||
+      control.orderedHandleRoles.size() > MaxIsoCandidateEvidenceBytes - slotsBytes ||
+      candidate->retainedEvidenceBytes > MaxIsoCandidateEvidenceBytes -
+          slotsBytes - control.orderedHandleRoles.size()) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
+  try {
+    DwgIsoReaderCandidateRequest::ControlMembership *target = nullptr;
+    bool *captured = nullptr;
+    if (slot == DwgIsoCandidateFrameKind::AppIdControl) {
+      target = &candidate->evidence.appIdControl;
+      captured = &candidate->appIdControlCaptured;
+    } else if (slot == DwgIsoCandidateFrameKind::LayerControl) {
+      target = &candidate->evidence.layerControl;
+      captured = &candidate->layerControlCaptured;
+    } else {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    if (*captured) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    target->handle = control.handle;
+    target->orderedMemberSlots = control.orderedHandleSlots;
+    target->orderedMemberRoles = control.orderedHandleRoles;
+    candidate->retainedEvidenceBytes += slotsBytes +
+        control.orderedHandleRoles.size();
+    *captured = true;
+  } catch (...) {
+    failDwgIsoReaderCandidateEvidence();
+  }
+}
+
+void dwgReader::captureDwgIsoReaderCandidateTableEvidence() noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->evidenceCaptureFailed)
+    return;
+  const auto frameFor = [candidate](DwgIsoCandidateFrameKind slot)
+      -> const DwgIsoCandidateFrame * {
+    const std::size_t index = static_cast<std::size_t>(slot);
+    return index < candidate->frames.size() ? &candidate->frames[index]
+                                            : nullptr;
+  };
+  const auto sourceMatches = [this](const DwgIsoCandidateFrame &frame) {
+    const auto sourceIndex = m_dwgSourceFrameIndexes.find(frame.handle);
+    if (sourceIndex == m_dwgSourceFrameIndexes.end() ||
+        sourceIndex->second >= m_dwgSourceFrameLedger.size())
+      return false;
+    const DRW_DwgFrameCoverageEntry &source =
+        m_dwgSourceFrameLedger[sourceIndex->second];
+    return source.m_handle == frame.handle &&
+        source.m_sourceOffset == frame.sourceOffset &&
+        source.m_sourceMapOrdinal == frame.sourceOrdinal &&
+        source.m_sourceOffsetSpace == frame.offsetSpace;
+  };
+  auto addEvidenceBytes = [candidate](std::size_t bytes) {
+    if (bytes > MaxIsoCandidateEvidenceBytes -
+                    candidate->retainedEvidenceBytes)
+      return false;
+    candidate->retainedEvidenceBytes += bytes;
+    return true;
+  };
+  const auto copyEed = [&addEvidenceBytes, candidate](
+                           const auto &source,
+                           std::vector<DwgIsoReaderCandidateRequest::EedItem>
+                               &target) {
+    if (source.size() > MaxIsoCandidateEvidenceItems ||
+        source.size() > MaxIsoCandidateEvidenceBytes /
+                            sizeof(DwgIsoReaderCandidateRequest::EedItem))
+      return false;
+    const std::size_t itemBytes = source.size() *
+        sizeof(DwgIsoReaderCandidateRequest::EedItem);
+    if (!addEvidenceBytes(itemBytes))
+      return false;
+    target.reserve(source.size());
+    for (const auto *value : source) {
+      if (value == nullptr)
+        return false;
+      std::size_t payloadBytes = 0u;
+      if (!value->estimateRetainedPayloadBytes(
+              MaxIsoCandidateEvidenceBytes -
+                  candidate->retainedEvidenceBytes,
+              payloadBytes) || !addEvidenceBytes(payloadBytes))
+        return false;
+      DwgIsoReaderCandidateRequest::EedItem item;
+      if (!projectDwgIsoCandidateEed(*value, item))
+        return false;
+      target.push_back(std::move(item));
+    }
+    return true;
+  };
+  const auto fillIdentity = [&](DwgIsoReaderCandidateRequest::TableIdentity &out,
+                                const DRW_TableEntry &record,
+                                const DwgIsoCandidateFrame &frame) {
+    const std::int32_t reactorCount = record.reactorCount();
+    if (record.handle != frame.handle || !sourceMatches(frame) ||
+        record.name.size() > MaxIsoCandidateEvidenceBytes ||
+        reactorCount < 0 ||
+        static_cast<std::size_t>(reactorCount) !=
+            record.reactorHandles.size() ||
+        record.reactorHandles.size() > MaxIsoCandidateEvidenceItems ||
+        record.reactorHandles.size() >
+            MaxIsoCandidateEvidenceBytes / sizeof(std::uint32_t))
+      return false;
+    const std::size_t nameBytes = record.name.size();
+    const std::size_t reactorBytes =
+        record.reactorHandles.size() * sizeof(std::uint32_t);
+    if (nameBytes > MaxIsoCandidateEvidenceBytes - reactorBytes ||
+        !addEvidenceBytes(nameBytes + reactorBytes))
+      return false;
+    out.handle = record.handle;
+    out.parentHandle = record.parentHandle;
+    out.sourceOffset = frame.sourceOffset;
+    out.sourceOrdinal = frame.sourceOrdinal;
+    out.offsetSpace = frame.offsetSpace;
+    out.extensionDictionaryHandle = record.xDictHandle;
+    out.reactorCount = reactorCount;
+    out.extensionDictionaryFlag = record.extensionDictionaryFlag();
+    out.commonLinkTailValidated = record.hasDwgCommonLinkTail();
+    out.flags = record.flags;
+    out.name = record.name;
+    out.reactorHandles = record.reactorHandles;
+    return copyEed(record.extData, out.extendedData);
+  };
+
+  try {
+    const auto blockFrame = frameFor(DwgIsoCandidateFrameKind::BlockHeader);
+    const auto appIdFrame = frameFor(DwgIsoCandidateFrameKind::AppId);
+    const auto layerFrame = frameFor(DwgIsoCandidateFrameKind::Layer);
+    if (blockFrame == nullptr || appIdFrame == nullptr || layerFrame == nullptr) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    const auto blockIt = blockRecordmap.find(blockFrame->handle);
+    const auto appIdIt = appIdmap.find(appIdFrame->handle);
+    const auto layerIt = layermap.find(layerFrame->handle);
+    if (blockIt == blockRecordmap.end() || blockIt->second == nullptr ||
+        appIdIt == appIdmap.end() || appIdIt->second == nullptr ||
+        layerIt == layermap.end() || layerIt->second == nullptr) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    DRW_Block_Record &record = *blockIt->second;
+    auto &blockEvidence = candidate->evidence.blockRecord;
+    if (!fillIdentity(blockEvidence.identity, record, *blockFrame) ||
+        record.entMap.size() > MaxIsoCandidateEvidenceItems ||
+        record.previewData.size() > MaxIsoCandidateEvidenceBytes ||
+        record.entMap.size() > MaxIsoCandidateEvidenceBytes /
+                                   sizeof(std::uint32_t)) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    const std::size_t memberBytes =
+        record.entMap.size() * sizeof(std::uint32_t);
+    if (memberBytes > MaxIsoCandidateEvidenceBytes - record.previewData.size() ||
+        !addEvidenceBytes(memberBytes + record.previewData.size())) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    for (const std::uint32_t handle : record.entMap) {
+      if (handle == 0u || handle == DRW::NoHandle) {
+        failDwgIsoReaderCandidateEvidence();
+        return;
+      }
+    }
+    blockEvidence.blockEntityHandle = record.block;
+    blockEvidence.endBlockEntityHandle = record.endBlock;
+    blockEvidence.layoutHandle = record.layoutHandle;
+    blockEvidence.orderedMemberHandles = record.entMap;
+    blockEvidence.previewData = record.previewData;
+    if (!fillIdentity(candidate->evidence.appIdProvider, *appIdIt->second,
+                      *appIdFrame) ||
+        !fillIdentity(candidate->evidence.layerProvider, *layerIt->second,
+                      *layerFrame)) {
+      failDwgIsoReaderCandidateEvidence();
+      return;
+    }
+    candidate->tableEvidenceCaptured = true;
+  } catch (...) {
+    failDwgIsoReaderCandidateEvidence();
+  }
+}
+
+void dwgReader::captureDwgIsoReaderCandidateLine(
+    const objHandle &source, const DRW_Line &line) noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->evidenceCaptureFailed)
+    return;
+  const std::size_t index = static_cast<std::size_t>(
+      DwgIsoCandidateFrameKind::Line);
+  if (source.handle != candidate->requestedHandles[index])
+    return;
+  if (candidate->lineCaptured || line.handle != source.handle ||
+      source.handle != candidate->frames[index].handle ||
+      line.parentHandle != candidate->requestedHandles[static_cast<std::size_t>(
+          DwgIsoCandidateFrameKind::BlockHeader)] ||
+      line.extData.empty() || line.extData.size() > MaxIsoCandidateEvidenceItems ||
+      line.extData.size() > MaxIsoCandidateEvidenceBytes /
+                                sizeof(DwgIsoReaderCandidateRequest::EedItem) ||
+      line.dwgReactorCount() < 0 ||
+      static_cast<std::size_t>(line.dwgReactorCount()) !=
+          line.reactorHandles.size() ||
+      line.reactorHandles.size() > MaxIsoCandidateEvidenceItems ||
+      line.reactorHandles.size() > MaxIsoCandidateEvidenceBytes /
+                                       sizeof(std::uint32_t)) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
+  const std::size_t itemBytes = line.extData.size() *
+      sizeof(DwgIsoReaderCandidateRequest::EedItem);
+  const std::size_t reactorBytes =
+      line.reactorHandles.size() * sizeof(std::uint32_t);
+  if (itemBytes > MaxIsoCandidateEvidenceBytes - reactorBytes ||
+      itemBytes + reactorBytes > MaxIsoCandidateEvidenceBytes -
+                                     candidate->retainedEvidenceBytes) {
+    failDwgIsoReaderCandidateEvidence();
+    return;
+  }
+  try {
+    auto &snapshot = candidate->evidence.line;
+    snapshot.handle = line.handle;
+    snapshot.ownerHandle = line.parentHandle;
+    snapshot.layerHandle = line.dwgLayerHandle();
+    snapshot.linetypeHandle = line.dwgLinetypeHandle();
+    snapshot.extensionDictionaryHandle = line.xDictHandle;
+    snapshot.reactorCount = line.dwgReactorCount();
+    snapshot.extensionDictionaryFlag = line.dwgXDictionaryFlag();
+    snapshot.commonLinkTailValidated = line.hasDwgCommonLinkTail();
+    snapshot.reactorHandles = line.reactorHandles;
+    snapshot.extendedData.reserve(line.extData.size());
+    candidate->retainedEvidenceBytes += itemBytes + reactorBytes;
+    for (const auto &value : line.extData) {
+      if (!value) {
+        failDwgIsoReaderCandidateEvidence();
+        return;
+      }
+      std::size_t payloadBytes = 0u;
+      if (!value->estimateRetainedPayloadBytes(
+              MaxIsoCandidateEvidenceBytes -
+                  candidate->retainedEvidenceBytes,
+              payloadBytes) ||
+          payloadBytes > MaxIsoCandidateEvidenceBytes -
+                             candidate->retainedEvidenceBytes) {
+        failDwgIsoReaderCandidateEvidence();
+        return;
+      }
+      candidate->retainedEvidenceBytes += payloadBytes;
+      DwgIsoReaderCandidateRequest::EedItem item;
+      if (!projectDwgIsoCandidateEed(*value, item)) {
+        failDwgIsoReaderCandidateEvidence();
+        return;
+      }
+      snapshot.extendedData.push_back(std::move(item));
+    }
+    candidate->lineCaptured = true;
+  } catch (...) {
+    failDwgIsoReaderCandidateEvidence();
+  }
 }
 
 bool dwgReader::requestDwgIsoReaderCandidateFrames(
@@ -9958,6 +10338,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       recordSoftOwnedControlMemberRoles(oc, kLayerTable, layControl);
     ret2 = ret2 && claimControlHandles(layControl);
     ret2 = ret2 && stageControlReceipt(oc, kLayerTable, layControl);
+    captureDwgIsoReaderCandidateControl(
+        DwgIsoCandidateFrameKind::LayerControl, oc, layControl);
     if (!ret2) {
       layControl.handlesList.clear();
       layControl.orderedHandleSlots.clear();
@@ -10367,6 +10749,8 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     ret2 = ret2 && claimControlHandles(appIdControl);
     ret2 = ret2 && stageControlReceipt(oc, kAppIdTable, appIdControl);
+    captureDwgIsoReaderCandidateControl(
+        DwgIsoCandidateFrameKind::AppIdControl, oc, appIdControl);
     if (!ret2) {
       appIdControl.handlesList.clear();
       DRW_DBG("\nWARNING: AppId control parse failed\n");
@@ -10593,6 +10977,7 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     parseAttribs(item.second);
   for (auto &item : ucsmap)
     parseAttribs(item.second);
+  captureDwgIsoReaderCandidateTableEvidence();
 
   // HEADER is published before OBJECTS. Probe the one referenced MLINESTYLE
   // using the same bounded, CRC-checked frame and parser as object dispatch,
@@ -14078,6 +14463,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
           validateDwgIsoReaderCandidateLineOwner(obj.handle, e.parentHandle);
+          captureDwgIsoReaderCandidateLine(obj, e);
           // Revisit only the CRC-checked frame already parsed into this LINE;
           // a fresh cursor preserves parser/callback and tolerant EED behavior.
           if (version == DRW::AC1024 && !e.extData.empty())

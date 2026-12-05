@@ -86,6 +86,67 @@ public:
   };
   using Frames = std::array<Frame, FrameCount>;
 
+  struct EedItem {
+    DRW_Variant::TYPE type{DRW_Variant::INVALID};
+    int code{0};
+    std::string stringValue;
+    std::vector<std::uint8_t> binaryValue;
+    DRW_Coord coordinate{};
+    std::int32_t integerValue{0};
+    std::int64_t integer64Value{0};
+    double realValue{0.0};
+    bool layerReference{false};
+    std::uint64_t rawLayerHandle{0u};
+    DRW::Version rawLayerVersion{DRW::UNKNOWNV};
+  };
+  struct TableIdentity {
+    std::uint32_t handle{DRW::NoHandle};
+    std::uint32_t parentHandle{DRW::NoHandle};
+    std::uint32_t sourceOffset{0u};
+    std::uint64_t sourceOrdinal{0u};
+    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+    std::uint32_t extensionDictionaryHandle{0u};
+    std::int32_t reactorCount{0};
+    std::uint8_t extensionDictionaryFlag{0u};
+    bool commonLinkTailValidated{false};
+    int flags{0};
+    std::string name;
+    std::vector<std::uint32_t> reactorHandles;
+    std::vector<EedItem> extendedData;
+  };
+  struct ControlMembership {
+    std::uint32_t handle{DRW::NoHandle};
+    std::vector<std::uint32_t> orderedMemberSlots;
+    std::vector<std::uint8_t> orderedMemberRoles;
+  };
+  struct SameReadEvidence {
+    bool complete{false};
+    struct Line {
+      std::uint32_t handle{DRW::NoHandle};
+      std::uint32_t ownerHandle{DRW::NoHandle};
+      std::uint32_t layerHandle{0u};
+      std::uint32_t linetypeHandle{0u};
+      std::uint32_t extensionDictionaryHandle{0u};
+      std::int32_t reactorCount{0};
+      std::uint8_t extensionDictionaryFlag{0u};
+      bool commonLinkTailValidated{false};
+      std::vector<std::uint32_t> reactorHandles;
+      std::vector<EedItem> extendedData;
+    } line;
+    struct BlockRecord {
+      TableIdentity identity;
+      std::uint32_t blockEntityHandle{DRW::NoHandle};
+      std::uint32_t endBlockEntityHandle{DRW::NoHandle};
+      std::uint32_t layoutHandle{0u};
+      std::vector<std::uint32_t> orderedMemberHandles;
+      std::vector<std::uint8_t> previewData;
+    } blockRecord;
+    TableIdentity appIdProvider;
+    TableIdentity layerProvider;
+    ControlMembership appIdControl;
+    ControlMembership layerControl;
+  };
+
   // Bounds-check an observer-supplied slot before indexing the fixed frame
   // array. Returning a pointer to const keeps the retained frame read-only.
   [[nodiscard]] static const Frame *frameAt(const Frames &frames,
@@ -105,6 +166,13 @@ public:
   // callback; copy them if the observer needs to retain them. Observer failure
   // is contained and never changes the ordinary read result.
   virtual void observeDwgIsoReaderCandidateFrames(const Frames &) {}
+  // The extended callback preserves compatibility with frame-only observers.
+  // Same-read evidence is set complete only when the selected typed LINE,
+  // BLOCK_RECORD, controls, and provider records were all captured.
+  virtual void observeDwgIsoReaderCandidate(
+      const Frames &frames, const SameReadEvidence &) {
+    observeDwgIsoReaderCandidateFrames(frames);
+  }
 };
 
 namespace dwgReaderDetail {
@@ -1398,6 +1466,8 @@ private:
                static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
         requestedHandles{};
     DwgIsoReaderCandidateRequest::Frames frames{};
+    DwgIsoReaderCandidateRequest::SameReadEvidence evidence{};
+    std::size_t retainedEvidenceBytes{0u};
     std::size_t retainedBodyBytes{0u};
     DwgIsoCandidateCaptureFailure captureFailure{
         DwgIsoCandidateCaptureFailure::None};
@@ -1406,10 +1476,17 @@ private:
     std::size_t captureFailureBodyBytes{0u};
     bool captureFailed{false};
     bool selectedLineOwnerValidated{false};
+    bool evidenceCaptureFailed{false};
+    bool appIdControlCaptured{false};
+    bool layerControlCaptured{false};
+    bool lineCaptured{false};
+    bool tableEvidenceCaptured{false};
     bool complete{false};
   };
   static constexpr std::size_t MaxIsoCandidateFrameBytes = 64u * 1024u;
   static constexpr std::size_t MaxIsoCandidateAggregateBytes = 256u * 1024u;
+  static constexpr std::size_t MaxIsoCandidateEvidenceBytes = 128u * 1024u;
+  static constexpr std::size_t MaxIsoCandidateEvidenceItems = 4096u;
   // The friend research probe may lower these per-thread limits to exercise
   // the real refusal branches. Zero selects the production hard limit; values
   // above the hard limit are clamped and can never relax the bound.
@@ -1427,6 +1504,13 @@ private:
   [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
       const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept;
   void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
+  void captureDwgIsoReaderCandidateControl(
+      DwgIsoCandidateFrameKind slot, const objHandle &source,
+      const DRW_ObjControl &control) noexcept;
+  void captureDwgIsoReaderCandidateTableEvidence() noexcept;
+  void captureDwgIsoReaderCandidateLine(
+      const objHandle &source, const DRW_Line &line) noexcept;
+  void failDwgIsoReaderCandidateEvidence() noexcept;
   std::unique_ptr<DwgIsoReaderCandidate> m_dwgIsoReaderCandidate;
   struct VerifiedTableCacheSourcePending {
     DwgVerifiedTableCacheSourceKind kind{DwgVerifiedTableCacheSourceKind::BlockRecord};
