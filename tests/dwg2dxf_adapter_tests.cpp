@@ -88502,9 +88502,11 @@ bool extensionGraphLimits() {
             void addDictionary(const DRW_Dictionary& d) override {
                 if (d.handle >= 0x201u && d.handle <= 0x204u)
                     dictionaries.push_back(d.handle);
+                dx_iface::addDictionary(d);
             }
             void addXRecord(const DRW_XRecord& r) override {
                 records.push_back(r.handle);
+                dx_iface::addXRecord(r);
             }
         } reader;
         dx_data readback;
@@ -88512,11 +88514,78 @@ bool extensionGraphLimits() {
                    && reader.dictionaries == std::vector<std::uint32_t>{0x201u, 0x203u}
                    && reader.records == std::vector<std::uint32_t>{0x204u, 0x202u},
                "extension descendants retain precedence over ordinary dictionary entries");
+        const std::uint32_t acyclicOwnerDictionary =
+            mixed.xRecords.front().xDictHandle;
         mixed.xRecords.front().xDictHandle = 0x201u;
         interface_.setExtensionGraphLimits({100u, 100u, 100u});
-        expect(!interface_.fileExport(path.string(), DRW::AC1021, binary, &mixed, false)
-                   && interface_.extensionGraphFailure() == Failure::InvalidGraph,
-               "owned extension-dictionary cycle through an XRECORD remains rejected");
+        const std::string mixedCycleSentinel =
+            "mixed XRECORD cycle destination sentinel\n";
+        {
+            std::ofstream original(path, std::ios::binary | std::ios::trunc);
+            if (!original || !(original << mixedCycleSentinel))
+                return fail("could not seed mixed XRECORD cycle destination");
+        }
+        const bool mixedCycleRejected = !interface_.fileExport(
+            path.string(), DRW::AC1021, binary, &mixed, false);
+        expect(mixedCycleRejected
+                   && interface_.extensionGraphFailure() == Failure::InvalidGraph
+                   && interface_.extensionGraphStats().visitedNodes <= 100u
+                   && interface_.extensionGraphStats().examinedEdges <= 100u,
+               "XRECORD-owned dictionary cycle is rejected within configured graph bounds");
+        expect(contents(path) == mixedCycleSentinel,
+               "XRECORD-owned dictionary cycle refusal preserves destination bytes");
+
+        mixed.xRecords.front().xDictHandle = acyclicOwnerDictionary;
+        const bool mixedRetryExport = interface_.fileExport(
+            path.string(), DRW::AC1021, binary, &mixed, false);
+        expect(mixedRetryExport
+                   && interface_.extensionGraphFailure() == Failure::None
+                   && interface_.extensionGraphStats().examinedEdges == 8u
+                   && contents(path) != mixedCycleSentinel,
+               "corrected mixed graph retries through the same adapter and replaces the sentinel");
+        OrderedMixedInterface retryReader;
+        dx_data retryReadback;
+        const bool mixedRetryReadback = retryReader.fileImport(
+            path.string(), &retryReadback, false);
+        const auto findDictionary = [&retryReadback](std::uint32_t handle) {
+            const auto found = std::find_if(retryReadback.dictionaries.begin(),
+                retryReadback.dictionaries.end(), [handle](const auto& value) {
+                    return value.handle == handle;
+                });
+            return found == retryReadback.dictionaries.end()
+                ? static_cast<const DRW_Dictionary*>(nullptr) : &*found;
+        };
+        const auto findXRecord = [&retryReadback](std::uint32_t handle) {
+            const auto found = std::find_if(retryReadback.xRecords.begin(),
+                retryReadback.xRecords.end(), [handle](const auto& value) {
+                    return value.handle == handle;
+                });
+            return found == retryReadback.xRecords.end()
+                ? static_cast<const DRW_XRecord*>(nullptr) : &*found;
+        };
+        const auto* rootDictionary = findDictionary(0x201u);
+        const auto* extensionDictionary = findDictionary(0x203u);
+        const auto* ordinaryRecord = findXRecord(0x202u);
+        const auto* extensionRecord = findXRecord(0x204u);
+        expect(mixedRetryReadback,
+               "corrected mixed graph retry remains readable");
+        expect(retryReader.dictionaries
+                   == std::vector<std::uint32_t>{0x201u, 0x203u}
+                   && retryReader.records
+                   == std::vector<std::uint32_t>{0x204u, 0x202u},
+               "corrected mixed graph retains descendant callback precedence");
+        expect(rootDictionary != nullptr
+                   && rootDictionary->xDictHandle == 0x203u
+                   && extensionDictionary != nullptr
+                   && extensionDictionary->parentHandle == 0x201u,
+               "corrected mixed graph retains exact dictionary ownership");
+        expect(ordinaryRecord != nullptr
+                   && ordinaryRecord->parentHandle == 0x201u
+                   && ordinaryRecord->xDictHandle == 0u
+                   && extensionRecord != nullptr
+                   && extensionRecord->parentHandle == 0x203u
+                   && extensionRecord->xDictHandle == 0u,
+               "corrected mixed graph retains exact XRECORD ownership");
     }
     return passed;
 }

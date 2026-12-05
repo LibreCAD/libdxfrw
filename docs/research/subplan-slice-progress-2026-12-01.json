@@ -13194,14 +13194,49 @@
         "stage": "inventory",
         "completionCommit": null,
         "scopePolicy": "Qualify one remaining nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-xrecord-owned-dictionary-cycle.output-retry",
+          "SEC.4.remaining-reference-cycle-after-ac1021-xrecord-owned-dictionary-cycle.remaining"
+        ],
         "deliverable": "Select and qualify a nested-reference or object-graph cycle profile outside the completed SAB 21800, AC1015 POLYLINE_3D/VERTEX and AC1021 extension-dictionary owner-cycle controls.",
         "readiness": "conditional",
         "dependsOn": "The generated SAB 21800 face-loop, AC1015 POLYLINE_3D/VERTEX repeated-next-link, and AC1021 extension-dictionary owner-cycle profiles are closed. A next distinct owner/version and its positive/malformed contract have not been selected.",
         "acceptance": "For one source-bound owner/profile, construct an acyclic positive control and a cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit diagnostic, caller/output behavior and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after closing the generated AC1021 XRECORD-owned DICTIONARY cycle; another distinct graph owner remains as a conditional child."
+      },
+      {
+        "id": "SEC.4.ac1021-xrecord-owned-dictionary-cycle.output-retry",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "output-retry",
+        "completionCommit": null,
+        "scopePolicy": "Qualify one source-bound nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
+        "supersededBy": [],
+        "deliverable": "Qualify the generated AC1021 XRECORD-owned DICTIONARY cycle through rejection, destination preservation and corrected same-adapter output/readback.",
+        "readiness": "ready",
+        "dependsOn": "The mixed AC1021 DICTIONARY/XRECORD graph and its registered adapter CTest are identified in tests/dwg2dxf_adapter_tests.cpp and tests/run_extension_graph_limits_test.cmake.",
+        "acceptance": "Create the cycle by linking XRECORD 0x202 back to owning DICTIONARY 0x201. Under explicit traversal caps, verify InvalidGraph, bounded node/edge counts and byte-identical destination sentinel. Restore the original XRECORD extension-dictionary handle, retry on the same adapter, then read back the exact dictionary-entry, parent and extension-dictionary graph in ASCII and Binary DXF.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-xrecord-owned-dictionary-cycle-2026-12-05.md"
+        ],
+        "readinessReason": "Closed by the existing registered graph CTest for both output encodings; CLI qualification is intentionally limited to its separate dictionary-entry cycle profile."
+      },
+      {
+        "id": "SEC.4.remaining-reference-cycle-after-ac1021-xrecord-owned-dictionary-cycle.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "inventory",
+        "completionCommit": null,
+        "scopePolicy": "Qualify one source-bound nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
+        "supersededBy": [],
+        "deliverable": "Select and qualify another nested-reference or object-graph cycle profile beyond the SAB 21800, AC1015 POLYLINE_3D/VERTEX, AC1021 extension-dictionary owner and AC1021 XRECORD-owned DICTIONARY cycles.",
+        "readiness": "conditional",
+        "dependsOn": "The four completed generated cycle profiles are documented. A further distinct owner/version, traversal contract and acyclic/cyclic control pair still needs selection.",
+        "acceptance": "For one additional source-bound owner/profile, establish a positive acyclic control and a cyclic or misnested input; verify bounded traversal, explicit refusal/diagnostic, caller or destination behavior and corrected retry where supported. Record independent producer provenance separately from generated controls.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The three completed cycle profiles remain narrowly scoped; no next owner/version or bounded control pair has been selected."
+        "readinessReason": "The exact next cycle owner/version and its existing or generated bounded control pair have not been selected; keep conditional until those inputs and acceptance procedure are pinned."
       },
       {
         "id": "SEC.4.binary-dxf-group310-cli-output-preservation",
@@ -19281,6 +19316,25 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-dictionary-byte-280-281-framing-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The existing generated AC1021 mixed DICTIONARY/XRECORD harness contains an exact second cycle owner: XRECORD 0x202 points through xDictHandle back to DICTIONARY 0x201. Its registered adapter test now proves bounded refusal, sentinel preservation, corrected retry on the same adapter and typed graph readback in ASCII and Binary DXF. Close only this exact profile and leave the next distinct owner conditional.",
+      "addedIds": [
+        "SEC.4.ac1021-xrecord-owned-dictionary-cycle.output-retry",
+        "SEC.4.remaining-reference-cycle-after-ac1021-xrecord-owned-dictionary-cycle.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-reference-cycle-after-ac1021-extension-dictionary-owner-cycle.remaining"
+      ],
+      "oldActiveTotal": 133,
+      "newActiveTotal": 134,
+      "oldCompletedTotal": 128,
+      "newCompletedTotal": 129,
+      "evidence": [
+        "docs/research/parser-security-ac1021-xrecord-owned-dictionary-cycle-2026-12-05.md"
       ]
     }
   ],
