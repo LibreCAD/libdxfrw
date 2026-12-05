@@ -11359,12 +11359,48 @@
         "readiness": "conditional",
         "dependsOn": "The ASCII/Binary DXF group 10 numeric records, Binary DXF group 1 string terminator, 21-byte Binary DXF signature prefix, and generated Binary DXF group 310 group-code, missing-length-byte and declared-payload truncation controls are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
         "acceptance": "Choose one exact remaining truncation owner outside completed controls. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
+        "supersededBy": [
+          "SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present"
+        ],
+        "readinessReason": "The generated direct-reader controls qualify three distinct Binary DXF group 310 boundaries only. R12 group codes, other binary chunks, whole-source framing and DWG truncation owners remain unqualified; select another exact owner with its caller/output contract."
+      },
+      {
+        "id": "SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify AC1027 Binary DXF signature-terminator truncation with the original file body retained.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The generated AC1027 Binary DXF whole-source control, exact 22-byte signature selection in readBufferImpl, and whole-source authority sink are available locally.",
+        "acceptance": "Generate a complete AC1027 Binary DXF positive; remove only the final signature NUL while retaining every original body byte; prove the shifted first 22 bytes still select the Binary DXF path, then prove bounded refusal with no whole-source authority and corrected same-reader retry.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.md",
+          "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One exact source/version/mutation and publication boundary per child; retain broader file-level and producer-profile work.",
+        "supersededBy": [],
+        "readinessReason": "The generated body-present mutation retains all body bytes, confirms the first body NUL aliases the signature terminator, fails readBuffer without whole-source authority, and permits corrected retry under AddressSanitizer."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DXF record and DWG entity/object/file-frame truncation boundaries after the AC1027 Binary DXF signature body-present case.",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The ASCII/Binary DXF group 10 numeric records, Binary DXF group 1 string terminator, 21-byte Binary DXF signature prefix, generated Binary DXF group 310 group-code/length/payload boundaries, and AC1027 final-signature-NUL truncation with the original body retained are complete. Select the next exact record, entity, object or file-frame parser owner and caller/output contract.",
+        "acceptance": "Choose one exact remaining truncation owner outside completed controls. Provide a complete positive control, exact field-bound mutation or truncation, intended refusal, caller/output preservation and corrected same-instance retry wherever supported. Keep DXF record and DWG entity/object/file-frame profiles separate.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/field truncation owner per child; retain broader file-level residuals and split independent source families.",
         "supersededBy": [],
-        "readinessReason": "The generated direct-reader controls qualify three distinct Binary DXF group 310 boundaries only. R12 group codes, other binary chunks, whole-source framing and DWG truncation owners remain unqualified; select another exact owner with its caller/output contract."
+        "readinessReason": "The generated body-present signature case closes one AC1027 public readBuffer profile only. Other DXF record, DWG entity/object/file-frame and producer-backed cases remain unqualified; select another exact owner with its caller/output contract."
       }
     ]
   },
@@ -15010,6 +15046,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-group310-code-truncation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The previous signature slice covered only a 21-byte file prefix and its receipt explicitly left a complete body after the missing signature NUL untested. Split that distinct AC1027 whole-source boundary: remove only the final NUL, retain the original body, and verify the body-leading NUL still selects the Binary DXF path before bounded refusal and same-reader retry. Keep all other DXF and DWG truncation profiles conditional.",
+      "addedIds": [
+        "SEC.4.ac1027-binary-dxf-signature-body-present-truncation-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code"
+      ],
+      "oldActiveTotal": 93,
+      "newActiveTotal": 94,
+      "oldCompletedTotal": 89,
+      "newCompletedTotal": 90,
+      "evidence": [
+        "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.md",
+        "docs/research/parser-security-ac1027-binary-dxf-signature-body-truncation-2026-12-05.json"
       ]
     }
   ],

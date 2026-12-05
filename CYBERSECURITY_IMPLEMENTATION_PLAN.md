@@ -20,7 +20,7 @@ Closed slices have been removed from the active queue. Their scoped receipts rem
 |---|---|---|
 | `SEC.4.remaining-dwg-versioned-count-length-after-ac1032-tablestyle-border-count` | Conditional | Select the next exact source/version DWG count or length owner outside completed AC1021 2D/3D/PFACE/MESH POLYLINE and LWPOLYLINE vertex/bulge/width counts, the AC1024+ LWPOLYLINE vertex-ID count, generated AC1024 `AcDbSubDMesh` vertex, face-stream, edge and crease-count guards, the ODA-defined AC1024 IMAGE clip-vertex and MLEADER root-break/line-point/leader-line/root/column-size counts, SPLINE knot/fit/control-point counts, LEADER point count, AC1032 TABLESTYLE cell-style border count (BL, ODA range 0–6), INSERT and MINSERT owned-object count controls and prior completed controls. Bind a source-supported positive control, mutate only the candidate field, and prove intended-guard refusal, bounded state/output behavior and corrected retry where supported. |
 | `SEC.4.dwg-page-profile-after-ac1021-page-map-physical-envelope` | Conditional | Select the next exact AC1021 physical page range/arithmetic owner beyond the completed `parseSectionPageMap` cumulative physical page end bound, or a source-bound R2004+ system/data-page profile; bind its layout to ODA and the reader owner, then prove bounded refusal, diagnostic/state behavior and corrected page/full-file retry. The AC1021 section-map extent, page-map physical envelope and data-page transform-selection profiles are complete; direct decompressor API size-window checks are separate. |
-| `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code` | Conditional | Select the next exact DXF record or DWG entity/object/file-frame truncation owner and field outside completed ASCII/Binary DXF group 10 numeric fields, Binary DXF group 1 string terminator, Binary DXF 21-byte signature prefix, and Binary DXF group 310 two-byte group-code, length-byte, and declared-payload boundaries; plus AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle, and LINE extrusion controls. Prove bounded refusal, caller/output preservation and corrected retry where supported. |
+| `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-signature-body-present` | Conditional | Select the next exact DXF record or DWG entity/object/file-frame truncation owner and field outside completed ASCII/Binary DXF group 10 numeric fields, Binary DXF group 1 string terminator, Binary DXF 21-byte signature prefix, Binary DXF group 310 two-byte group-code/length-byte/declared-payload boundaries, and AC1027 Binary DXF final-signature-NUL truncation with the original body retained; plus AC1024 VIEWPORT detached string-stream/final-handle-byte, AC1021 POINT X-axis angle, ELLIPSE end-parameter, ARC end-angle, and LINE extrusion controls. Prove bounded refusal, caller/output preservation and corrected retry where supported. |
 | `SEC.5.security-release-gate` | Conditional | Register reproducible sanitizer and fuzz jobs for supported toolchains; bind corpus, build, source and test manifests to the release candidate. Review time and memory budgets and confirm all failures remain diagnostic and fail closed. |
 
 ## Acceptance rules
@@ -34,7 +34,7 @@ Closed slices have been removed from the active queue. Their scoped receipts rem
 
 ## Progress
 
-The workstream is **89/93 (95.7%)** complete. This commit closes one generated Binary DXF group-310 code-field truncation slice. Earned credit is +1.075269 percentage points; the denominator effect is -1.028518 pp, for net +0.046751 pp (+0.0 pp displayed). Four conditional slices remain and none is ready. The percentage is derived from the cybersecurity slice ledger and describes only this queue. Closed-slice evidence is retained in individual receipts; unresolved count/length, page, truncation and release-gate work remains active.
+The workstream is **90/94 (95.7%)** complete. This commit closes one AC1027 Binary DXF signature-NUL truncation slice with the original body retained. Earned credit is +1.063830 percentage points; the denominator effect is -1.018074 pp, for net +0.045756 pp (+0.0 pp displayed). Four conditional slices remain and none is ready. The percentage is derived from the cybersecurity slice ledger and describes only this queue. Closed-slice evidence is retained in individual receipts; unresolved count/length, page, truncation and release-gate work remains active.
 ## Post-commit progress — `970866e38f95`
 
 Commit `970866e38f9597d461d5e50e1ddb0499e14e7338` compared with first parent `41ac4c25e71ae93d87c903f5f9273aae90b18f83`. This commit is **non-source**; source paths: —.
@@ -294,6 +294,36 @@ Earned credit uses closures minus reopenings at the after-commit denominator. Th
 
 ### Implementation speed
 First-parent window `fd2ca64b8622..9b0b909f33aa`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 31709 seconds elapsed.
+- **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
+- **cybersecurity:** +10 net completed units in the window; closures in source-changing commits 0, other commits 10.
+Cadence records observed commit activity; it is not an effort estimate or ETA.
+
+## Post-commit progress — `8b08c4a261e1`
+
+Commit `8b08c4a261e11e22e1b6fb00e0e8cd16acbca2fd` compared with first parent `9b0b909f33aa34e6b9bd9076cf53d8f854b05b0b`. This commit is **non-source**; source paths: —.
+
+| Plan | Before | After | Open slices | Completed count Δ | Earned credit | Denominator effect | Completed retirements | Net ratio change | Rounded display change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `codec` | 87/281 (31.0%; ratio 30.960854%) | 87/281 (31.0%; ratio 30.960854%) | 194 → 194 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `consumer_3d_qualification` | 13/101 (12.9%; ratio 12.871287%) | 13/101 (12.9%; ratio 12.871287%) | 88 → 88 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `refactoring_api` | 8/38 (21.1%; ratio 21.052632%) | 8/38 (21.1%; ratio 21.052632%) | 30 → 30 | +0 | +0 units, +0.000000 pp (shown +0.0 pp) | +0.000000 pp (denominator +0) | +0.000000 pp | +0.000000 pp | +0.0 pp |
+| `cybersecurity` | 88/92 (95.7%; ratio 95.652174%) | 89/93 (95.7%; ratio 95.698925%) | 4 → 4 | +1 | +1 units, +1.075269 pp (shown +1.1 pp) | -1.028518 pp (denominator +1) | +0.000000 pp | +0.046751 pp | +0.0 pp |
+
+Earned credit uses closures minus reopenings at the after-commit denominator. The denominator effect holds the previous completed count constant. Completed retirements and transfers between groups affect the numerator as scope changes. These effects sum to the ratio-derived net change when both ratios are defined. Rounded display change uses the displayed one-decimal percentages.
+
+### Slice and readiness detail
+- **codec:** ready 9 → 9, conditional 185 → 185, blocked 0 → 0; next ready: `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.freecad-converter-boundary`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad-system`, `C0.2.remaining-after-dwg-value-callback.s01.consumer-contract.librecad3-system`, `C3.1.remaining-after-mechanical-header.s03.staged.oda-remaining.remaining.remaining.ac1024-iso-plot-material-extension.named-block-line-eed.same-read-witness.reader-candidate`, `P4-B.1.s01`, `P4-C.1.s01`, `P5-F.1.s01`, `P5-G.1.s01`, `P6-E.1.s01`.
+- **consumer_3d_qualification:** ready 0 → 0, conditional 88 → 88, blocked 0 → 0; next ready: —.
+- **refactoring_api:** ready 0 → 0, conditional 30 → 30, blocked 0 → 0; next ready: —.
+- **cybersecurity:** ready 0 → 0, conditional 4 → 4, blocked 0 → 0; next ready: —.
+  - closed: `SEC.4.binary-dxf-group310-code-truncation-corpus`.
+  - added: `SEC.4.binary-dxf-group310-code-truncation-corpus`, `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-code`.
+  - retired: `SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group310-length-byte`.
+
+### Implementation speed
+First-parent window `dc888c81bc3b..8b08c4a261e1`: 0/10 commits (0.0%) touched `src/` or `dwg2dxf/`; 0 distinct source paths; 30930 seconds elapsed.
 - **codec:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **consumer_3d_qualification:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.
 - **refactoring_api:** +0 net completed units in the window; closures in source-changing commits 0, other commits 0.

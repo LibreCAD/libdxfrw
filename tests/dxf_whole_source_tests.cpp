@@ -420,6 +420,15 @@ int main() {
                 const std::string truncatedHeader=content.substr(0,sentinelPrefix.size());
                 if(direct.readBuffer(&bare,false,truncatedHeader)||bare.hasAuthority())return 49;
                 if(!direct.readBuffer(&bare,false,content)||!bare.hasAuthority())return 50;
+                auto bodyPresentTruncation=content;
+                bodyPresentTruncation.erase(21u,1u);
+                const std::string binarySentinel("AutoCAD Binary DXF\r\n\x1a\0",22u);
+                if(content.size()<=22u||bodyPresentTruncation.size()+1u!=content.size()
+                    ||static_cast<unsigned char>(bodyPresentTruncation[21])!=0u
+                    ||bodyPresentTruncation.compare(0u,22u,binarySentinel)!=0
+                    ||bodyPresentTruncation.substr(21u)!=content.substr(22u))return 51;
+                if(direct.readBuffer(&bare,false,bodyPresentTruncation)||bare.hasAuthority())return 52;
+                if(!direct.readBuffer(&bare,false,content)||!bare.hasAuthority())return 53;
             }
         }
         if(std::string(kind)=="ascii") {
