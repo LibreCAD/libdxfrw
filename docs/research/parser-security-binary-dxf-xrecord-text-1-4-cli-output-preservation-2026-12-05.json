@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-text-1-4-terminator-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-text-groups1-4-terminator-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD application-data string group codes 1–4 through xRecordCodeIsString and the DRW_XRecord typed STRING value path",
+    "owner": "dxfReaderBinary::readString, DRW_XRecord::parseCode, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "xRecordCodeIsString classifies codes 0–9 as strings. dxfReaderBinary::readString consumes a NUL-delimited token and fails if the token is incomplete.",
+    "model": "DRW_XRecord::parseCode routes xRecordCodeIsString values through appendStringValue; the generated callback verifies code order, STRING type, and exact contents.",
+    "external": "Autodesk lists XRECORD group codes 1–4 as Text. This generated case does not establish independent producer interoperability or DWG behavior. https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordTextGroups1To4CliCorpus",
+    "generatorLines": "1908-1935",
+    "fileReaderMember": "binaryDxfXrecordTextGroups1To4FileCallbackBoundary",
+    "fileReaderLines": "1955-1984",
+    "testSourceSha256": "aedb1ccbf6d70812c5716c6f863f569b8257a0a1e1f9d85b7d1b0c5f512b2697",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_text_1_4_cli_output",
+    "cmakeLines": "2550-2558",
+    "cmakeSourceSha256": "f989e5d52d8b48bdf00e39093b7d49a64dc60e0d5bda3124cc58125617247f29",
+    "testHarness": "tests/run_binary_dxf_xrecord_text_1_4_cli_output_test.cmake",
+    "testHarnessSha256": "af272f290acb15d5a291e185a225beab90d5e948e88d6713079a5d506692d17b",
+    "manifestSha256": "feea76256379b67af18da67e7de86b704695572250124ab9b546e23db68e3dfa",
+    "testedRevision": "7e21e61fbe467aeca7d5a70244d7c9bd687d63e2",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF contains one AcDbXrecord with text value xrecord-test-val for each code 1–4.",
+    "malformedInputs": "For each of four codes, end the stream after text prefixes zero through sixteen, omitting the NUL terminator. This produces 68 malformed files.",
+    "fileReader": "All 68 files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after every failure; the callback retains all four expected code/value pairs as STRING.",
+    "destination": "The CMake harness seeds each CLI output with a sentinel and invokes dwg2dxf using -y -v2010.",
+    "refusal": "All 68 truncated-string files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete XRECORD text control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies NUL-terminated Binary DXF string refusal and typed XRECORD values for generated AC1027 input. It does not establish independent producer interoperability, XRECORD output retention, or DWG encoding."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_text_1_4_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_text_1_4_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1535,
+      "candidateCount": 1536,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_text_1_4_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "e3a4743a724ed13ce364286c963ba29f08406171ee1ea23ee1e11759c6141b61",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
