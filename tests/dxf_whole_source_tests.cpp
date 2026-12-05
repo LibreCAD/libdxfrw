@@ -1491,6 +1491,88 @@ static bool binaryDxfXrecordI64Groups160To169FileCallbackBoundary(
     }
     return true;
 }
+static std::int32_t binaryDxfXrecordI16Value(int code){
+    return code-200;
+}
+static bool writeBinaryDxfXrecordI16Groups170To179CliCorpus(
+    const std::filesystem::path& directory){
+    std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nOBJECTS\n"
+        "0\nXRECORD\n5\n21\n330\n0\n100\nAcDbXrecord\n";
+    for(int code=170;code<=179;++code)
+        text+=std::to_string(code)+"\n"
+            +std::to_string(binaryDxfXrecordI16Value(code))+"\n";
+    text+="0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete)
+        ||!writeFile(directory/"xrecord-i16-groups-170-179-complete.dxf",complete))
+        return false;
+    std::size_t searchFrom=0u;
+    for(int code=170;code<=179;++code){
+        const unsigned char codeBytes[]{
+            static_cast<unsigned char>(code&0xff),
+            static_cast<unsigned char>((code>>8)&0xff)};
+        const std::string marker(reinterpret_cast<const char*>(codeBytes),
+                                 sizeof(codeBytes));
+        const auto at=complete.find(marker,searchFrom);
+        if(at==std::string::npos)return false;
+        searchFrom=at+sizeof(codeBytes)+sizeof(std::int16_t);
+        for(std::size_t prefix=0u;prefix<sizeof(std::int16_t);++prefix){
+            const auto malformed=complete.substr(0u,at+sizeof(codeBytes)+prefix);
+            const auto name="group"+std::to_string(code)+"-payload-prefix-"
+                +std::to_string(prefix)+".dxf";
+            if(!writeFile(directory/name,malformed))return false;
+        }
+    }
+    return true;
+}
+class BinaryDxfXrecordI16Sink:public Bare{
+public:
+    unsigned xrecordCallbacks=0u;
+    bool xrecordValuesValid=true;
+    void addXRecord(const DRW_XRecord& record) override{
+        ++xrecordCallbacks;
+        const auto& values=record.m_dataEntries.empty()
+            ?record.m_values:record.m_dataEntries;
+        if(values.size()!=10u){xrecordValuesValid=false;return;}
+        for(std::size_t i=0u;i<values.size();++i){
+            const int code=170+static_cast<int>(i);
+            if(values[i].code()!=code||values[i].type()!=DRW_Variant::INTEGER
+                ||values[i].i_val()!=binaryDxfXrecordI16Value(code))
+                xrecordValuesValid=false;
+        }
+    }
+};
+static bool binaryDxfXrecordI16Groups170To179FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXrecordI16Groups170To179CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xrecord-i16-170-179-callback-boundary.dxf";
+    BinaryDxfXrecordI16Sink sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream completeInput(
+        directory/"xrecord-i16-groups-170-179-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    for(int code=170;code<=179;++code){
+        for(unsigned prefix=0u;prefix<sizeof(std::int16_t);++prefix){
+            const auto malformedPath=directory/(
+                "group"+std::to_string(code)+"-payload-prefix-"
+                +std::to_string(prefix)+".dxf");
+            std::ifstream malformedInput(malformedPath,std::ios::binary);
+            if(!malformedInput)return false;
+            const std::string malformed(
+                (std::istreambuf_iterator<char>(malformedInput)),{});
+            const unsigned previous=sink.xrecordCallbacks;
+            if(!writeFile(path,malformed)||reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous)return false;
+            if(!writeFile(path,complete)||!reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous+1u
+                ||!sink.xrecordValuesValid)return false;
+        }
+    }
+    return true;
+}
 static bool writeBinaryDxfXdataIntegerCliCorpus(
     const std::filesystem::path& directory){
     const std::string text=
@@ -1704,6 +1786,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-i64-160-169-cli-corpus"){
         return writeBinaryDxfXrecordI64Groups160To169CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-i16-170-179-cli-corpus"){
+        return writeBinaryDxfXrecordI16Groups170To179CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-integer-cli-corpus"){
         return writeBinaryDxfXdataIntegerCliCorpus(argv[2])?0:1;
     }
@@ -1733,6 +1818,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXdataDoubles1044To1059FileCallbackBoundary(directory))return 71;
     if(!binaryDxfXdataIntegers1060To1069FileCallbackBoundary(directory))return 72;
     if(!binaryDxfXrecordI64Groups160To169FileCallbackBoundary(directory))return 73;
+    if(!binaryDxfXrecordI16Groups170To179FileCallbackBoundary(directory))return 74;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;
     if(!binaryDxfXdataUnknownTypeFileCallbackBoundary(directory))return 69;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
