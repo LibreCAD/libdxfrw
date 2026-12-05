@@ -13149,19 +13149,59 @@
         "readinessReason": "Retired after the Binary DXF group 310 file-backed length and payload truncation and dwg2dxf destination boundary was qualified; other DXF/DWG truncation owners remain active in the replacement residual."
       },
       {
+        "id": "SEC.4.ac1021-extension-dictionary-owner-cycle.output-retry",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Reject an AC1021 extension-dictionary owner cycle within work caps, preserve the existing destination, and allow corrected same-adapter retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The generated AC1021 extension-dictionary graph fixture and registered libdxfrw_extension_graph_limits adapter/CLI CTest are available; graph caps and expected owner handles are explicit.",
+        "acceptance": "Verify a valid two-dictionary chain, reject a back-edge cycle within node/edge limits, preserve adapter and CLI destination sentinels, correct and retry through the same adapter, and reimport the two expected dictionary identities in ASCII and Binary DXF.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-extension-dictionary-owner-cycle-2026-12-05.md",
+          "tests/dwg2dxf_adapter_tests.cpp: extensionGraphLimits",
+          "tests/run_extension_graph_limits_test.cmake",
+          "tests/CMakeLists.txt: libdxfrw_extension_graph_limits",
+          "libdxfrw_extension_graph_limits: regular PASS",
+          "libdxfrw_extension_graph_limits: ASan/UBSan PASS"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version cycle owner per child; do not generalize across nested-reference roles.",
+        "supersededBy": [],
+        "readinessReason": "The generated AC1021 owner cycle is bounded and refused, both adapter and CLI sentinels are preserved, a corrected same-adapter chain exports successfully, and exact dictionary handles reread under regular and ASan/UBSan tests."
+      },
+      {
         "id": "SEC.4.remaining-reference-cycle-after-sab21800-and-ac1015-cycle-controls.remaining",
         "parent": "SEC.untrusted-input-resilience",
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "Qualify one remaining nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.ac1021-extension-dictionary-owner-cycle.output-retry",
+          "SEC.4.remaining-reference-cycle-after-ac1021-extension-dictionary-owner-cycle.remaining"
+        ],
         "deliverable": "Select and qualify a nested-reference or object-graph cycle profile outside the completed SAB 21800 face-loop and AC1015 POLYLINE_3D/VERTEX repeated-next-link controls.",
         "readiness": "conditional",
         "dependsOn": "The generated SAB 21800 face-loop and AC1015 POLYLINE_3D/VERTEX repeated-next-link cycle profiles are closed. The next distinct reference or graph-walk owner has not been selected.",
         "acceptance": "For one source-bound owner/profile, construct an acyclic positive control and a cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit diagnostic, caller/output behavior and corrected retry wherever supported.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "The selected AC1021 extension-dictionary owner-cycle with bounded traversal, sentinel preservation, corrected same-adapter retry and exact-handle readback is closed as a child. Remaining cycle owners are carried by the replacement residual."
+      },
+      {
+        "id": "SEC.4.remaining-reference-cycle-after-ac1021-extension-dictionary-owner-cycle.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "stage": "inventory",
+        "completionCommit": null,
+        "scopePolicy": "Qualify one remaining nested-reference or object-graph cycle owner per child; keep each producer/version and traversal contract separate.",
+        "supersededBy": [],
+        "deliverable": "Select and qualify a nested-reference or object-graph cycle profile outside the completed SAB 21800, AC1015 POLYLINE_3D/VERTEX and AC1021 extension-dictionary owner-cycle controls.",
+        "readiness": "conditional",
+        "dependsOn": "The generated SAB 21800 face-loop, AC1015 POLYLINE_3D/VERTEX repeated-next-link, and AC1021 extension-dictionary owner-cycle profiles are closed. A next distinct owner/version and its positive/malformed contract have not been selected.",
+        "acceptance": "For one source-bound owner/profile, construct an acyclic positive control and a cyclic or misnested control. Prove bounded traversal, the intended refusal or explicit diagnostic, caller/output behavior and corrected retry wherever supported.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "A concrete AC1021 extension-dictionary owner cycle now has bounded-visit, sentinel-preservation and corrected-retry assertions in the adapter harness. Its --extension-graph-limits mode is not registered as a CTest yet, so it remains conditional until a manifest-covered regression executes those assertions."
+        "readinessReason": "The three completed cycle profiles remain narrowly scoped; no next owner/version or bounded control pair has been selected."
       },
       {
         "id": "SEC.4.binary-dxf-group310-cli-output-preservation",

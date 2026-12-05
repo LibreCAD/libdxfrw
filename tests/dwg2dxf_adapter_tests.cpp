@@ -88429,9 +88429,45 @@ bool extensionGraphLimits() {
         populateExtensionChain(cycle, 2u);
         cycle.dictionaries.back().m_entries.push_back({"CYCLE", 0x201u});
         interface_.setExtensionGraphLimits({100u, 100u, 100u});
-        expect(!interface_.fileExport(path.string(), DRW::AC1021, binary, &cycle, false)
-                   && interface_.extensionGraphFailure() == Failure::InvalidGraph,
-               "owning dictionary cycle remains rejected");
+        const auto cyclePath = directory
+            / (binary ? "owning-dictionary-cycle-binary.dxf"
+                      : "owning-dictionary-cycle-ascii.dxf");
+        const std::string cycleSentinel =
+            "owning dictionary cycle destination sentinel\n";
+        {
+            std::ofstream original(cyclePath, std::ios::binary | std::ios::trunc);
+            if (!original || !(original << cycleSentinel))
+                return fail("could not seed owning-dictionary cycle destination");
+        }
+        const bool cycleRejected = !interface_.fileExport(
+            cyclePath.string(), DRW::AC1021, binary, &cycle, false);
+        expect(cycleRejected
+                   && interface_.extensionGraphFailure() == Failure::InvalidGraph
+                   && interface_.extensionGraphStats().visitedNodes <= 100u
+                   && interface_.extensionGraphStats().examinedEdges <= 100u,
+               "owning dictionary cycle is rejected within configured node and edge bounds");
+        expect(contents(cyclePath) == cycleSentinel,
+               "owning dictionary cycle refusal preserves destination bytes");
+        dx_data correctedCycle;
+        populateExtensionChain(correctedCycle, 2u);
+        const bool correctedExport = interface_.fileExport(
+            cyclePath.string(), DRW::AC1021, binary, &correctedCycle, false);
+        expect(correctedExport
+                   && interface_.extensionGraphFailure() == Failure::None
+                   && interface_.extensionGraphStats().visitedNodes == 2u
+                   && contents(cyclePath) != cycleSentinel,
+               "corrected acyclic owner graph retries through the same adapter and replaces the sentinel");
+        dx_iface cycleReader;
+        dx_data cycleReadback;
+        const bool correctedReadback = cycleReader.fileImport(
+            cyclePath.string(), &cycleReadback, false);
+        std::vector<std::uint32_t> retryHandles;
+        for (const auto& dictionary : cycleReadback.dictionaries)
+            if (dictionary.handle == 0x201u || dictionary.handle == 0x202u)
+                retryHandles.push_back(dictionary.handle);
+        expect(correctedReadback
+                   && retryHandles == std::vector<std::uint32_t>{0x201u, 0x202u},
+               "corrected owner-graph retry remains readable in its selected DXF encoding");
         dx_data duplicate;
         populateExtensionChain(duplicate, 1u);
         duplicate.dictionaries.push_back(duplicate.dictionaries.front());
