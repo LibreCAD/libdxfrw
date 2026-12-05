@@ -8514,6 +8514,18 @@ set_tests_properties(libdxfrw_security_ac1021_polyline_mesh_dimension_truncation
     PROPERTIES LABELS "security;dwg;fast;AC1021;generated;polyline;mesh;count;truncation;retry"
     TIMEOUT 60)
 
+add_executable(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_polyline_mesh_dimension_truncation_security_tests.cpp)
+target_compile_features(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests PRIVATE cxx_std_14)
+target_compile_options(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests PRIVATE dxfrw)
+add_test(NAME libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_corpus
+    COMMAND libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_tests)
+set_tests_properties(libdxfrw_security_ac1024_polyline_mesh_dimension_truncation_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1024;generated;polyline;mesh;count;truncation;retry"
+    TIMEOUT 60)
+
 add_test(NAME libdxfrw_security_ac1021_polyline_pface_owned_object_count_corpus
     COMMAND libdxfrw_security_ac1021_polyline_owned_object_count_tests
         --security-owned-count-pface)

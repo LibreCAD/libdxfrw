@@ -12943,15 +12943,51 @@
         "readiness": "ready",
         "dependsOn": "ODA v5.4.1 \u00a720.4.34 fixes the same M/N field order for R2004+; DRW_Polyline::parseDwg has a distinct AC1024 body/handle framing path. Existing AC1024 writer/frame-parser controls provide the generator pattern.",
         "acceptance": "Generate an AC1024 2x3 classic POLYLINE MESH with six VERTEX references. Confirm parsed M/N values and densities. Mutate the object-data boundary to end one bit into M and N separately; prove refusal, state reset and corrected retry on the same parser under regular and AddressSanitizer tests. Keep the claim to the generated entity-parser boundary; do not infer dimension maxima or full-file support.",
-        "status": "open",
+        "status": "retired",
         "evidence": [
-          "docs/research/parser-security-ac1021-polyline-mesh-dimension-truncation-2026-12-05.md",
-          "docs/research/parser-security-ac1021-polyline-mesh-owned-object-count-2026-12-04.md"
+          "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.json",
+          "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.md"
         ],
         "completionCommit": null,
         "scopePolicy": "One DWG version and exact source field profile per child; keep independent producers and whole-file/output qualification separate.",
+        "supersededBy": [
+          "SEC.4.ac1024-polyline-mesh-dimension-count-truncation-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-polyline-mesh-dimension-count-truncation.remaining"
+        ],
+        "readinessReason": "Retired after the generated AC1024 POLYLINE MESH M/N parser-boundary profile passed under regular and AddressSanitizer runs; the next versioned DWG owner remains to be selected."
+      },
+      {
+        "id": "SEC.4.ac1024-polyline-mesh-dimension-count-truncation-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify AC1024 POLYLINE MESH M and N BS field-boundary refusal, parser-state reset, and same-instance corrected retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 \u00a720.4.34 defines the same M/N BS field layout for R2004+; DRW_Polyline::parseDwg derives the AC1024 object-data window from total body bits and handle-stream bits.",
+        "acceptance": "Generate an AC1024 2x3 classic POLYLINE MESH with dwgWriter24, extract its validated frame body and handle-stream bits, and confirm field values. For M and N separately, shorten only the entity-parser object-data window to one bit into the BS selector; prove bounded refusal and state reset, then parse the corrected frame body on the same parser. Do not claim a numeric format maximum or full-frame mutation.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.json",
+          "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One DWG version and exact source field profile per child; keep independent producers, raw-frame CRC mutation and whole-file/output qualification separate.",
         "supersededBy": [],
-        "readinessReason": "Exact ODA section and BS field order are read; the distinct AC1024 parser branch, generated writer/frame extraction pattern, bounded field helper, and state/retry acceptance are identified."
+        "readinessReason": "The generated 44-byte AC1024 body with 192 handle bits parsed; the M/N one-bit truncations refused, reset parser state and accepted corrected same-instance retries under regular and AddressSanitizer CTests."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-polyline-mesh-dimension-count-truncation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select and qualify the next remaining versioned DWG count or length owner after AC1024 POLYLINE MESH M/N fields.",
+        "stage": "inventory",
+        "readiness": "conditional",
+        "dependsOn": "The AC1024 POLYLINE MESH M/N field-boundary profile is complete for generated entity-parser controls. Identify the next exact DWG source/version/field outside completed receipts and bind its ODA layout, guard, positive control and retry/output contract.",
+        "acceptance": "Select one exact remaining DWG count or length owner. Verify its field/version in ODA v5.4.1, produce a valid bounded control, and prove the intended refusal, parser/output state behavior and corrected retry wherever supported. Preserve independent producer and whole-file qualification gaps explicitly.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One DWG version and exact source field profile per child; do not combine independent owners.",
+        "supersededBy": [],
+        "readinessReason": "The prior MLINE owner-selection and AC1021/AC1024 POLYLINE MESH boundary profiles are now resolved; no next distinct count or length owner has yet been selected."
       }
     ]
   },
@@ -16722,6 +16758,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-polyline-mesh-dimension-truncation-2026-12-05.json",
         "docs/research/parser-security-ac1021-polyline-mesh-dimension-truncation-2026-12-05.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The AC1024 POLYLINE MESH counterpart is now covered using a generated dwgWriter24 frame body and the real 192-bit handle-stream partition. M and N boundaries each refuse when the derived object-data end enters the BS selector, clear parser state, and accept corrected same-instance retries under regular and AddressSanitizer runs. Retire the ready AC1024 slice into a completed child and return the next DWG count/length owner to the conditional inventory queue.",
+      "addedIds": [
+        "SEC.4.ac1024-polyline-mesh-dimension-count-truncation-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-polyline-mesh-dimension-count-truncation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.ac1024-polyline-mesh-dimension-count-truncation.remaining"
+      ],
+      "oldActiveTotal": 88,
+      "newActiveTotal": 89,
+      "oldCompletedTotal": 84,
+      "newCompletedTotal": 85,
+      "evidence": [
+        "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.json",
+        "docs/research/parser-security-ac1024-polyline-mesh-dimension-truncation-2026-12-05.md"
       ]
     }
   ],
