@@ -8507,6 +8507,13 @@ set_tests_properties(libdxfrw_security_ac1021_polyline_mesh_owned_object_count_c
     PROPERTIES LABELS "security;dwg;fast;AC1021;generated;polyline;mesh;count;retry"
     TIMEOUT 180)
 
+add_test(NAME libdxfrw_security_ac1021_polyline_mesh_dimension_truncation_corpus
+    COMMAND libdxfrw_security_ac1021_polyline_owned_object_count_tests
+        --security-mesh-dimension-truncation)
+set_tests_properties(libdxfrw_security_ac1021_polyline_mesh_dimension_truncation_corpus
+    PROPERTIES LABELS "security;dwg;fast;AC1021;generated;polyline;mesh;count;truncation;retry"
+    TIMEOUT 60)
+
 add_test(NAME libdxfrw_security_ac1021_polyline_pface_owned_object_count_corpus
     COMMAND libdxfrw_security_ac1021_polyline_owned_object_count_tests
         --security-owned-count-pface)

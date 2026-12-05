@@ -1,0 +1,102 @@
+{
+  "schema": "libdxfrw-parser-security-ac1021-polyline-mesh-dimension-truncation-v1",
+  "slice": "SEC.4.ac1021-polyline-mesh-dimension-count-truncation-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "e175a6a9e5f75a834d7b3d437923a3fef0e9a7ef",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007 / AutoCAD 2007",
+    "object": "POLYLINE (MESH) entity body",
+    "fields": [
+      {
+        "name": "M vertex count",
+        "wire": "BS",
+        "dxfGroup": 71
+      },
+      {
+        "name": "N vertex count",
+        "wire": "BS",
+        "dxfGroup": 72
+      }
+    ],
+    "operation": "DRW_Polyline::parseDwg",
+    "policy": "The test qualifies the two bounded BS field reads; it does not impose a numeric maximum on M/N dimensions."
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "section": "20.4.34 POLYLINE (MESH) (30)",
+    "pages": [
+      134,
+      135
+    ],
+    "fieldDefinition": "Common entity data order: Flags BS (70), Curve type BS (75), M vert count BS (71), N vert count BS (72), M density BS (73), N density BS (74). R2004+ then carries Owned Object Count BL and one VERTEX soft-pointer handle per owned object, followed by SEQEND.",
+    "limitQualification": "ODA defines these field types/order; this control tests body-boundary enforcement and makes no claim about a format maximum for M/N."
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "parserBlob": "20e5908104d47beae9fb8b22e40d01183cc8048e",
+    "parserMember": "DRW_Polyline::parseDwg, POLYLINE_MESH oType 0x1E prefix, bounded Flags/Curve/M/N/density reads, and failure reset",
+    "parserLines": "23337-23440",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_ac1021_polyline_owned_object_count_security_tests.cpp",
+    "testBlobBeforeSlice": "c18c639d608a01e9a5c121b8eac761335c4f3103",
+    "testBlobAfterSlice": "7f25bc9e61151cbfc4c7e0e89fe26582b8f42e36",
+    "testControlLines": "86-126; 190-318; 480-481",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "cmakeBlobBeforeSlice": "ae04a2df21ede01eadcd892b8c7c4afb828d25b7",
+    "cmakeBlobAfterSlice": "2e75c23964beb33a4629c098651878bca53b6ed8",
+    "ctestName": "libdxfrw_security_ac1021_polyline_mesh_dimension_truncation_corpus",
+    "ctestNameAdded": true,
+    "manifestSource": "metadata/qualification-required-tests-v1.json",
+    "manifestBlobBeforeSlice": "0a06436b1b69d32716f8d2168f260d2c19448aff",
+    "manifestBlobAfterSlice": "dc85b6257d59945b9f496221d5d22bc5e5fb3995",
+    "sourceSha256": {
+      "src/drw_entities.cpp": "38fc46efc6134334886cd56c48b4921c3f6eff717ee87d1147fdb17324396e45",
+      "src/drw_entities.h": "29ec772727f6296a88887af18c613b48332f05dfb2c38aa820b0c4ff4ac11fdc",
+      "tests/dwg_ac1021_polyline_owned_object_count_security_tests.cpp": "b701a2a571c61fae13b7da45eb184dfe4441592c4414d1a19d88fae048ba6a36",
+      "tests/CMakeLists.txt": "d4c9ee0e8b650dd96a81cb949962a798999f2ff1353f2e406af8552eb6d39abe",
+      "metadata/qualification-required-tests-v1.json": "d36e8bfcedb3428beb64bf4dbb024d0cc98330794df7a9b47c8191a494398362"
+    }
+  },
+  "control": {
+    "generator": "The test-local makeMeshDimensionsObject uses dwgWriter21 to encode an AC1021 2x3 POLYLINE MESH with M/N densities 4/5, curve type 1, six Mesh VERTEX references, and SEQEND.",
+    "positive": "The generated 45-byte object parses with M=2, N=3, densities 4/5, curve type 1, six vertex references and SEQEND handle 0xA50.",
+    "mutation": "For M and N separately, the test changes only the raw object-size RL field to declare the data end one bit after that BS field starts. The AC1021 object-type prefix leaves the RL unaligned, so it is encoded and patched bitwise. Each declared boundary admits only one of the two required BS selector bits.",
+    "refusal": "DRW_Polyline::parseDwg rejects each bounded read, invalidates the malformed input cursor, and clears the previously parsed handle, flags, M/N counts, density fields, handle list and SEQEND state.",
+    "retry": "After each refusal, the same PolylineProbe accepts the original complete AC1021 object and republishes all positive fields and handles.",
+    "provenance": "All objects and mutations are generated at runtime by in-tree writer code; no external DWG is used."
+  },
+  "checks": {
+    "platform": "macOS arm64",
+    "cmake": "4.5.1",
+    "regularCompiler": "Apple clang version 21.0.0 (clang-2100.3.34.2), invoked as /usr/bin/g++",
+    "asanCompiler": "Apple clang version 21.0.0 (clang-2100.3.34.2), invoked as /usr/bin/c++",
+    "regularBuildType": "Release",
+    "regularWarnings": "project -Werror flags",
+    "asanBuildType": "Debug",
+    "asanFlags": "-fsanitize=address -fno-omit-frame-pointer",
+    "buildCommand": "cmake --build <build-dir> --target libdxfrw_security_ac1021_polyline_owned_object_count_tests -j2",
+    "regularCtestCommand": "ctest --test-dir build-gcc -R '^libdxfrw_security_ac1021_polyline_(mesh_owned_object_count|mesh_dimension_truncation)_corpus$' --output-on-failure",
+    "regularCtestResult": "passed 2/2 in 0.41 seconds",
+    "asanCtestCommand": "ctest --test-dir build-asan-custom -R '^libdxfrw_security_ac1021_polyline_(mesh_owned_object_count|mesh_dimension_truncation)_corpus$' --output-on-failure",
+    "asanCtestResult": "passed 2/2 in 2.30 seconds",
+    "directControlOutput": "AC1021 POLYLINE MESH M/N count-field truncation and retry: PASS M=2 N=3 objectBytes=45 truncatedAtBits=115,125",
+    "inventoryResult": "The clean hosted-profile CTest inventory is 1,508 names: 1,507 existing names plus libdxfrw_security_ac1021_polyline_mesh_dimension_truncation_corpus; no removals.",
+    "checkInventoryResult": "passed; 1,508 registered test names",
+    "checkManifestResult": "passed",
+    "workflowResult": "passed for .github/workflows/build.yml"
+  },
+  "limitations": [
+    "The control uses an in-tree generated writer/parser path; it is not an independent CAD producer witness.",
+    "It calls the entity parser directly and does not qualify a complete DWG, graph closure, reader dispatch, consumer callback, or destination-output transaction.",
+    "Only the AC1021 POLYLINE MESH M/N BS field-boundary profile is covered; other MESH fields and versions remain separate.",
+    "The existing AC1021 MESH owned-object-count receipt covers a distinct field and does not establish M/N numeric maxima.",
+    "The focused AC1021 parser tests passed under AddressSanitizer; the full repository suite and UBSan were not run for this slice."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

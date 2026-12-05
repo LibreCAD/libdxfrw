@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -29,6 +30,15 @@ std::uint32_t positiveOwnedCount(PolylineKind kind) {
 class PolylineProbe final : public DRW_Polyline {
 public:
     using DRW_Polyline::parseDwg;
+
+    struct MeshDimensionFields {
+        std::uint64_t objectSizeStartBit{0u};
+        std::uint32_t objectSizeBits{0u};
+        std::uint64_t mStartBit{0u};
+        std::uint64_t nStartBit{0u};
+        std::uint16_t mCount{0u};
+        std::uint16_t nCount{0u};
+    };
 
     bool findOwnedObjectCount(std::vector<std::uint8_t>& data,
                               PolylineKind kind,
@@ -71,6 +81,53 @@ public:
         count = body.getBitLong();
         countEndBit = body.getPosition() * 8u + body.getBitPos();
         return body.isGood() && countStartBit < countEndBit;
+    }
+
+    bool findMeshDimensions(const std::vector<std::uint8_t>& data,
+                            MeshDimensionFields& fields) {
+        dwgBuffer header(data.data(), data.size());
+        const std::uint16_t headerType = header.getObjType(kVersion);
+        if (headerType != 0x1eu || !header.isGood()) {
+            std::cerr << "mesh scanner header type=" << headerType
+                      << " good=" << header.isGood() << '\n';
+            return false;
+        }
+        fields.objectSizeStartBit = header.getPosition() * 8u
+            + header.getBitPos();
+        fields.objectSizeBits = header.getRawLong32();
+        if (!header.isGood() || fields.objectSizeBits > data.size() * 8u) {
+            std::cerr << "mesh scanner object size=" << fields.objectSizeBits
+                      << " bytes=" << data.size()
+                      << " sizeStartBit=" << fields.objectSizeStartBit
+                      << " good=" << header.isGood() << '\n';
+            return false;
+        }
+
+        dwgBuffer body(data.data(), data.size());
+        if (!DRW_Entity::parseDwgCommon(kVersion, &body, 0u)
+            || !body.isGood() || oType != 0x1eu) {
+            std::cerr << "mesh scanner common parse good=" << body.isGood()
+                      << " type=" << oType << '\n';
+            return false;
+        }
+        (void)body.getBitShort(); // Flags.
+        (void)body.getBitShort(); // Curve type.
+        fields.mStartBit = body.getPosition() * 8u + body.getBitPos();
+        fields.mCount = body.getBitShort();
+        fields.nStartBit = body.getPosition() * 8u + body.getBitPos();
+        fields.nCount = body.getBitShort();
+        if (!body.isGood() || fields.mStartBit >= fields.nStartBit
+            || fields.nStartBit >= fields.objectSizeBits) {
+            std::cerr << "mesh scanner fields good=" << body.isGood()
+                      << " m=" << fields.mCount << " n=" << fields.nCount
+                      << " mStart=" << fields.mStartBit
+                      << " nStart=" << fields.nStartBit
+                      << " objectSize=" << fields.objectSizeBits
+                      << " cursor=" << body.getPosition() * 8u
+                          + body.getBitPos() << '\n';
+            return false;
+        }
+        return true;
     }
 };
 
@@ -128,6 +185,136 @@ std::vector<std::uint8_t> makePolylineObject(std::uint32_t vertexCount,
     return {framed.begin() + static_cast<std::ptrdiff_t>(objectStart),
             framed.begin() + static_cast<std::ptrdiff_t>(objectStart
                 + static_cast<std::size_t>(objectBytes))};
+}
+
+std::vector<std::uint8_t> makeMeshDimensionsObject() {
+    DRW_Header header;
+    dwgWriter21 writer(nullptr, &header);
+    DRW_Polyline polyline;
+    polyline.handle = 0x120u;
+    polyline.flags = 16;
+    polyline.vertexcount = 2;
+    polyline.facecount = 3;
+    polyline.smoothM = 4;
+    polyline.smoothN = 5;
+    polyline.curvetype = 1;
+    polyline.setDwgSeqEndHandle(0xa50u);
+    for (std::uint32_t i = 0u; i < 6u; ++i) {
+        auto vertex = std::make_shared<DRW_Vertex>();
+        vertex->handle = 0x130u + i;
+        vertex->setDwgSubtype(DRW_Vertex::DwgSubtype::Mesh);
+        polyline.appendVertex(vertex);
+    }
+    if (!writer.encodeEntity(&polyline))
+        return {};
+    const std::vector<std::uint8_t>& framed = writer.buffer();
+    dwgBuffer reader(framed.data(), framed.size());
+    const int objectBytes = reader.getModularShort();
+    const std::size_t objectStart = reader.getPosition();
+    if (!reader.isGood() || objectBytes <= 0
+        || objectStart > framed.size()
+        || static_cast<std::size_t>(objectBytes) > framed.size() - objectStart)
+        return {};
+    return {framed.begin() + static_cast<std::ptrdiff_t>(objectStart),
+            framed.begin() + static_cast<std::ptrdiff_t>(objectStart
+                + static_cast<std::size_t>(objectBytes))};
+}
+
+bool truncateObjectAtBit(std::vector<std::uint8_t>& data,
+                         std::uint64_t objectSizeStartBit,
+                         std::uint64_t endBit) {
+    if (objectSizeStartBit > data.size() * 8u
+        || 32u > data.size() * 8u - objectSizeStartBit
+        || endBit > std::numeric_limits<std::uint32_t>::max())
+        return false;
+    dwgBufferW encoded;
+    encoded.putRawLong32(static_cast<std::uint32_t>(endBit));
+    if (!encoded.isGood() || encoded.bitCount() != 32u)
+        return false;
+    dwgBuffer source(encoded.data().data(), encoded.data().size());
+    for (std::uint64_t i = 0u; i < 32u; ++i) {
+        const std::uint64_t targetBit = objectSizeStartBit + i;
+        const std::size_t byteIndex = static_cast<std::size_t>(targetBit / 8u);
+        const std::uint8_t mask = static_cast<std::uint8_t>(
+            1u << (7u - static_cast<unsigned>(targetBit & 7u)));
+        if (source.getBit() != 0u)
+            data[byteIndex] = static_cast<std::uint8_t>(data[byteIndex] | mask);
+        else
+            data[byteIndex] = static_cast<std::uint8_t>(data[byteIndex] & ~mask);
+    }
+    return source.isGood();
+}
+
+int runMeshDimensionTruncationCase() {
+    const std::vector<std::uint8_t> complete = makeMeshDimensionsObject();
+    if (complete.empty()) {
+        std::cerr << "could not encode generated AC1021 POLYLINE MESH control\n";
+        return 1;
+    }
+    PolylineProbe scanner;
+    PolylineProbe::MeshDimensionFields fields;
+    if (!scanner.findMeshDimensions(complete, fields)
+        || fields.mCount != 2u || fields.nCount != 3u) {
+        std::cerr << "ODA POLYLINE MESH M/N dimension fields were not located\n";
+        return 2;
+    }
+
+    PolylineProbe parser;
+    dwgBuffer positiveInput(complete.data(), complete.size());
+    if (!parser.parseDwg(kVersion, &positiveInput, 0u)
+        || !positiveInput.isGood() || parser.handle != 0x120u
+        || parser.vertexcount != 2 || parser.facecount != 3
+        || parser.smoothM != 4 || parser.smoothN != 5
+        || parser.curvetype != 1 || parser.dwgHandleListSize() != 6u
+        || parser.dwgSeqEndHandle() != 0xa50u) {
+        std::cerr << "generated AC1021 POLYLINE MESH positive control failed\n";
+        return 3;
+    }
+
+    const auto truncateAndRetry = [&](std::uint64_t fieldStartBit,
+                                      const char* fieldName) {
+        std::vector<std::uint8_t> truncated = complete;
+        const std::uint64_t endBit = fieldStartBit + 1u;
+        if (!truncateObjectAtBit(truncated, fields.objectSizeStartBit, endBit)) {
+            std::cerr << "could not set AC1021 object boundary inside MESH "
+                      << fieldName << " count\n";
+            return false;
+        }
+        dwgBuffer malformedInput(truncated.data(), truncated.size());
+        if (parser.parseDwg(kVersion, &malformedInput, 0u)
+            || malformedInput.isGood() || parser.handle != 0u
+            || parser.flags != 0 || parser.vertexcount != 0
+            || parser.facecount != 0 || parser.smoothM != 0
+            || parser.smoothN != 0 || parser.dwgHandleListSize() != 0u
+            || parser.dwgSeqEndHandle() != 0u) {
+            std::cerr << "truncated POLYLINE MESH " << fieldName
+                      << " count did not refuse and clear parser state\n";
+            return false;
+        }
+        dwgBuffer retryInput(complete.data(), complete.size());
+        if (!parser.parseDwg(kVersion, &retryInput, 0u)
+            || !retryInput.isGood() || parser.handle != 0x120u
+            || parser.vertexcount != 2 || parser.facecount != 3
+            || parser.smoothM != 4 || parser.smoothN != 5
+            || parser.dwgHandleListSize() != 6u
+            || parser.dwgSeqEndHandle() != 0xa50u) {
+            std::cerr << "corrected same-instance POLYLINE MESH " << fieldName
+                      << " count retry failed\n";
+            return false;
+        }
+        return true;
+    };
+
+    if (!truncateAndRetry(fields.mStartBit, "M")
+        || !truncateAndRetry(fields.nStartBit, "N"))
+        return 4;
+
+    std::cout << "AC1021 POLYLINE MESH M/N count-field truncation and retry: PASS "
+              << "M=" << fields.mCount << " N=" << fields.nCount
+              << " objectBytes=" << complete.size()
+              << " truncatedAtBits=" << fields.mStartBit + 1u << ","
+              << fields.nStartBit + 1u << '\n';
+    return 0;
 }
 
 bool patchBitLong(std::vector<std::uint8_t>& data,
@@ -290,6 +477,8 @@ int main(int argc, char** argv) {
         return runOwnedCountCase(PolylineKind::Mesh);
     if (selector == "--security-owned-count-pface")
         return runOwnedCountCase(PolylineKind::Polyface);
+    if (selector == "--security-mesh-dimension-truncation")
+        return runMeshDimensionTruncationCase();
     std::cerr << "unknown security test selector\n";
     return 64;
 }
