@@ -12826,12 +12826,51 @@
         "readiness": "conditional",
         "dependsOn": "The direct Binary DXF group 90 reader control is closed. Select the file-backed dxfRW operation and callback/output boundary that consumes the malformed record, then identify later independent DXF and DWG truncation owners.",
         "acceptance": "For the selected file-level group 90 profile, prove valid parsing, exact value truncation refusal, no consumer callback or destination replacement on failure, and corrected retry where supported. Then split subsequent DXF record and DWG entity/object/file-frame profiles into exact owner-specific controls; preserve the original parent exit conditions.",
+        "status": "retired",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.json",
+          "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "Select one exact source/version/record or file boundary per child; do not combine independent owners.",
+        "supersededBy": [
+          "SEC.4.binary-dxf-group90-readbuffer-callback-corpus",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90-readbuffer-callback.remaining"
+        ],
+        "readinessReason": "Retired into a complete AC1027 readBuffer callback-boundary control plus a residual for file-backed callback/output atomicity and subsequent DXF/DWG truncation profiles."
+      },
+      {
+        "id": "SEC.4.binary-dxf-group90-readbuffer-callback-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify AC1027 Binary DXF group 90 prefix callback behavior in whole-file readBuffer with corrected same-reader retry.",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "The group 90 Int32 direct-record control is closed. Reuse the generated valid POINT/LWPOLYLINE file and public dxfRW::readBuffer entry point.",
+        "acceptance": "Build a complete generated AC1027 Binary DXF with a POINT before an LWPOLYLINE group-90 count. Truncate the Int32 payload at lengths zero through three. Prove readBuffer refusal, that the earlier valid POINT callback may be published while the malformed LWPOLYLINE callback is withheld, and that corrected full-file retry succeeds on the same reader and sink. Do not claim rollback of callbacks already issued for preceding entities.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.json",
+          "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.md"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One exact Binary DXF version/record/callback boundary per child; keep conversion output and cross-profile coverage residual.",
+        "supersededBy": [],
+        "readinessReason": "The generated positive and four value truncations passed the existing whole-source CTest in regular and AddressSanitizer builds; prefix callback behavior and corrected same-reader retry are asserted."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90-readbuffer-callback.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify file-backed callback transaction, destination preservation and subsequent DXF/DWG truncation profiles after Binary DXF group 90 readBuffer callback control.",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "The direct reader and whole-file readBuffer callback controls are closed. The latter shows a preceding valid POINT callback is visible before a later group-90 refusal. Select the file-backed dxfRW/conversion output owner and its transaction boundary.",
+        "acceptance": "For the selected file-backed Binary DXF group 90 profile, verify the agreed callback prefix/rollback semantics, preserve an existing destination file on parse failure, and prove corrected retry wherever supported. Then split further DXF record and DWG entity/object/file-frame truncation profiles into exact owner-specific controls; preserve parent exit gates.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/record or file boundary per child; do not combine independent owners.",
         "supersededBy": [],
-        "readinessReason": "The direct reader is qualified, but the file-backed consumer/output owner and subsequent exact truncation profiles have not been selected."
+        "readinessReason": "The public readBuffer test is not file-backed, and it confirms prefix callbacks are already visible when a later record fails. The converter/output owner and destination-sentinel boundary are unselected."
       }
     ]
   },
@@ -16542,6 +16581,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.json",
         "docs/research/parser-security-binary-dxf-group90-int32-truncation-2026-12-05.md"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The generated AC1027 Binary DXF readBuffer control accepts a valid POINT/LWPOLYLINE file, rejects group-90 payload prefixes of zero through three bytes, withholds the malformed LWPOLYLINE callback while documenting an already-published prefix POINT callback, and accepts corrected full-file input on the same reader/sink under regular and AddressSanitizer runs. Retire this exact public in-memory callback boundary into a completed child and preserve file-backed callback/output transactionality and later profiles in a conditional residual.",
+      "addedIds": [
+        "SEC.4.binary-dxf-group90-readbuffer-callback-corpus",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90-readbuffer-callback.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-group90.remaining"
+      ],
+      "oldActiveTotal": 85,
+      "newActiveTotal": 86,
+      "oldCompletedTotal": 81,
+      "newCompletedTotal": 82,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.json",
+        "docs/research/parser-security-binary-dxf-group90-readbuffer-callback-2026-12-05.md"
       ]
     }
   ],

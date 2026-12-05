@@ -87,6 +87,7 @@ class Bare:public DRW_Interface,public Handler {
     const void* active=nullptr;std::shared_ptr<const Source> pending,finished;bool invalid=false;unsigned calls=0;
 public:
     bool enabled=true;
+    unsigned pointCallbacks=0u,polylineCallbacks=0u;
     bool wantsWholeSource()const noexcept override{return enabled;}
     void wholeSourceBegin(const void* id)noexcept override {active=id;pending.reset();finished.reset();invalid=false;calls=0;}
     bool wholeSourceSelected(const void* id)const noexcept override{return active==id&&id;}
@@ -109,14 +110,14 @@ public:
     void addBlock(const DRW_Block &) override {}
     void setBlock(int) override {}
     void endBlock() override {}
-    void addPoint(const DRW_Point &) override {}
+    void addPoint(const DRW_Point &) override {++pointCallbacks;}
     void addLine(const DRW_Line &) override {}
     void addRay(const DRW_Ray &) override {}
     void addXline(const DRW_Xline &) override {}
     void addArc(const DRW_Arc &) override {}
     void addCircle(const DRW_Circle &) override {}
     void addEllipse(const DRW_Ellipse &) override {}
-    void addLWPolyline(const DRW_LWPolyline &) override {}
+    void addLWPolyline(const DRW_LWPolyline &) override {++polylineCallbacks;}
     void addPolyline(const DRW_Polyline &) override {}
     void addSpline(const DRW_Spline *) override {}
     void addKnot(const DRW_Entity &) override {}
@@ -290,6 +291,33 @@ static bool encodeBinary(const std::string& text,std::string& result){
     }
     result=bytes.str();return static_cast<bool>(bytes);
 }
+static bool binaryGroup90FileCallbackBoundary(){
+    const std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLWPOLYLINE\n5\n2\n8\n0\n90\n1\n70\n0\n10\n4\n20\n5\n"
+        "0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete))return false;
+    const char countRecord[]={static_cast<char>(90),'\0',1,0,0,0};
+    const std::string marker(countRecord,sizeof(countRecord));
+    const auto at=complete.find(marker);
+    if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos)return false;
+
+    Bare sink;sink.enabled=false;dxfRW reader("");unsigned deliveredPoints=0u;
+    for(std::size_t valueBytes=0u;valueBytes<4u;++valueBytes){
+        const std::string truncated=complete.substr(0u,at+2u+valueBytes);
+        const unsigned previousPoints=sink.pointCallbacks;
+        if(reader.readBuffer(&sink,false,truncated)
+            ||sink.pointCallbacks!=previousPoints+1u
+            ||sink.polylineCallbacks!=0u)return false;
+        ++deliveredPoints;
+    }
+    return reader.readBuffer(&sink,false,complete)
+        &&sink.pointCallbacks==deliveredPoints+1u
+        &&sink.polylineCallbacks==1u;
+}
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
     const std::string marker="5\n1E1\n";const auto at=hidden.find(marker);
@@ -314,6 +342,7 @@ int main() {
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
     const std::string root=directory.string()+"/";
     if(!generateInputs(directory))return 27;
+    if(!binaryGroup90FileCallbackBoundary())return 54;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;
