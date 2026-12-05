@@ -13746,13 +13746,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover XDATA string terminators 1000/1003/1005, 1001 terminator, 1002 output structure, 1004 binary value/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, unknown types 1006\u20131009, and generic-double truncation boundaries 1043\u20131059. Other XDATA code/value semantics and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "Retired after splitting the residual into the completed generic Binary DXF I16 truncation boundary for XDATA-position groups 1060\u20131069 and a conditional residual for remaining XDATA semantics and DXF/DWG owners."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncated Binary DXF I16 payload refusal for unmodeled XDATA-position group codes 1060\u20131069, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify current generic Binary DXF 16-bit framing only; keep unmodeled XDATA semantics and complete-value retention separate.",
+        "supersededBy": [],
+        "readiness": "ready",
+        "dependsOn": "src/intern/dxfcode.h classifies groups 1060\u20131070 as I16, and dxfReaderBinary::readInt16 reads two bytes before record dispatch. The registered-APPID/layer AC1027 file-backed callback and dwg2dxf output route is established. The entity model has no typed XDATA cases for groups 1060\u20131069.",
+        "acceptance": "In a generated AC1027 Binary DXF with registered SECURITY_APP and layer 0, include one I16 value for each code 1060\u20131069 as final LINE XDATA-position values. For each code, end the file after the group code and payload prefixes zero and one; require refusal after the prior POINT callback, no LINE callback, CLI destination preservation, and corrected same-reader/CLI success. Do not claim standardized XDATA semantics or complete-value retention.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xdata_integers_1060_1069_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "readinessReason": "Twenty generated incomplete I16 payloads across groups 1060\u20131069 pass file-reader refusal, prior-callback/LINE-withholding, destination sentinel, and corrected retry controls. Regular and ASan/UBSan focused tests plus clean 1,529-test inventory, manifest, and workflow checks pass. No production parser code changed. Standardized XDATA semantics and complete-value retention are not qualified."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after the groups 1060\u20131069 generic-I16 truncation boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover XDATA string terminators 1000/1003/1005, 1001 terminator, 1002 output structure, 1004 binary value/size, vector components 1010\u20131033, scalar doubles 1040\u20131042, integers 1070/1071, unknown types 1006\u20131009, generic-double truncation boundaries 1043\u20131059, and generic-I16 truncation boundaries 1060\u20131069. Other XDATA code/value semantics and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The generic double reader boundary for codes 1043\u20131059 is covered without complete-value retention or standard/producer claims. Other XDATA code families/semantics and remaining DXF/DWG input/output owners have not been screened."
+        "readinessReason": "The generic I16 reader boundary for codes 1060\u20131069 is covered without complete-value retention or standard/producer claims. Other XDATA code/value semantics and remaining DXF/DWG input/output owners have not been screened."
       }
     ]
   },
@@ -17864,6 +17904,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xdata-doubles-1044-1059-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xdata-doubles-1044-1059-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "The current Binary DXF classifier routes groups 1060\u20131069 through the generic I16 reader, which requires two bytes before record dispatch. Generated AC1027 controls cover both incomplete payload prefixes for all ten codes, prior-callback/LINE-withholding behavior, destination preservation, and corrected retries. The entity model has no typed XDATA cases for these codes and the external group-code reference does not define them as XDATA; the completed scope is the generic truncated-I16 read boundary only.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xdata-groups1044-1059-truncation-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 109,
+      "newActiveTotal": 110,
+      "oldCompletedTotal": 104,
+      "newCompletedTotal": 105,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],

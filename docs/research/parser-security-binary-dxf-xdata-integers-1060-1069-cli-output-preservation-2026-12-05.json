@@ -1,0 +1,62 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xdata-integer-groups1060-1069-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "group codes 1060\u20131069 through the current generic DxfValueKind::I16 classifier",
+    "owner": "dxfReaderBinary::readInt16, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies groups 1060\u20131070 as DxfValueKind::I16, so the selected codes reach the Binary DXF fixed-width 16-bit reader.",
+    "reader": "src/intern/dxfreader.cpp reads exactly two bytes for a Binary DXF 16-bit integer before record dispatch.",
+    "model": "DRW_Entity::parseCode and encodeEedItem have a typed XDATA case for group 1070, but not groups 1060\u20131069. The controls qualify only the generic binary integer read boundary.",
+    "external": "Autodesk\u2019s DXF group-code reference defines XDATA integer code 1070 as a 16-bit signed integer and code 1071 as a 32-bit integer; it does not define 1060\u20131069 as XDATA values. This generated profile does not establish standard or producer semantics. https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXdataIntegers1060To1069CliCorpus",
+    "generatorLines": "1340-1379",
+    "fileReaderMember": "binaryDxfXdataIntegers1060To1069FileCallbackBoundary",
+    "fileReaderLines": "1381-1418",
+    "testSourceSha256": "57a315a5751863ad5aa8d79a17e6767b3e564fa0fb14447bbb4bbc150ec710d5",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xdata_integers_1060_1069_cli_output",
+    "cmakeLines": "2487-2495",
+    "cmakeSourceSha256": "14951dd089164be873f992cb88293c5a1187b66616c146e7e70c361bffdcea5b",
+    "testHarness": "tests/run_binary_dxf_xdata_integers_1060_1069_cli_output_test.cmake",
+    "testHarnessSha256": "bac48cc09a798198c0a808c5fb65780160f9a59d6511b39d53d083625a3cbce9",
+    "manifestSha256": "2f3c1cb55dd80085274b37e791e577a58bedd7f666e769feb06eba56efcb9411",
+    "testedRevision": "aca4e43434fa12e69de989ca960fd966af528453",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF registers SECURITY_APP and layer 0, contains a valid POINT followed by a LINE, and includes one 16-bit value for each group code 1060\u20131069 as the LINE XDATA tail.",
+    "malformedInputs": "For each of ten group codes, generate files by ending the byte stream immediately after that code and payload prefixes zero and one. This produces 20 malformed files; no later section bytes can be mistaken for missing integer payload bytes.",
+    "fileReader": "All 20 files fail while reading the LINE after the prior POINT callback; the malformed LINE callback is withheld. The same dxfRW reader accepts the full corrected control after each failure.",
+    "destination": "The CMake harness seeds a distinct output destination for each prefix with sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All 20 truncated-integer files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete generated control converts successfully through the CLI and emits the LINE. Retention or output of any group 1060\u20131069 value is not asserted.",
+    "limits": "This profile tests current generic 16-bit integer framing for unmodeled XDATA-position codes only. It does not establish standardized XDATA meaning, producer validity, or complete-value retention/output. Prior POINT callbacks remain visible."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_integers_1060_1069_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xdata_integers_1060_1069_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1528,
+      "candidateCount": 1529,
+      "added": [
+        "libdxfrw_security_binary_dxf_xdata_integers_1060_1069_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "0d2053b240645c73cb98a3652c95d3919a24cc7cd17203334fa8a282c74c4e5b",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}

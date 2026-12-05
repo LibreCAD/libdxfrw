@@ -1,0 +1,7 @@
+# Binary DXF XDATA-position integers 1060–1069 truncation CLI preservation
+
+**Disposition: closed for the current generic Binary DXF 16-bit reader boundary only.** The repository classifier maps 1060–1070 to 16-bit integers, but the entity parser and EED writer have a typed XDATA case only for 1070. Autodesk’s [DXF group-code reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-3F0380A5-1C15-464D-BC66-2C5F094BCFB9.htm) defines XDATA integer codes 1070 and 1071; it does not define 1060–1069 as XDATA. No standard or producer semantics or complete-value retention are claimed here.
+
+The generated AC1027 Binary DXF contains a registered `SECURITY_APP`, layer 0, a valid POINT, and a LINE with a 16-bit value for each code 1060–1069. For every code, the test truncates after the group code and payload prefixes of zero and one byte (20 malformed inputs). Each fails before the LINE callback, leaves the earlier POINT callback visible, preserves its CLI destination sentinel, and succeeds after corrected same-reader retry. The complete control converts and emits the LINE; the XDATA values themselves are not checked for retention.
+
+Regular and ASan/UBSan focused CTests pass 2/2. The clean clone inventory adds exactly one CTest: 1,528 → 1,529, no removals; inventory, manifest and workflow checks pass. No production parser code changed. Exact source and harness hashes, test commands, and limits are recorded in the [JSON receipt](parser-security-binary-dxf-xdata-integers-1060-1069-cli-output-preservation-2026-12-05.json).

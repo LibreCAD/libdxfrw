@@ -1337,6 +1337,78 @@ static bool binaryDxfXdataDoubles1044To1059FileCallbackBoundary(
     }
     return true;
 }
+static bool writeBinaryDxfXdataIntegers1060To1069CliCorpus(
+    const std::filesystem::path& directory){
+    std::string text=
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n"
+        "0\nTABLE\n2\nAPPID\n5\n9\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nAPPID\n5\nA\n330\n9\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbRegAppTableRecord\n2\nSECURITY_APP\n70\n0\n0\nENDTAB\n"
+        "0\nTABLE\n2\nLAYER\n5\nB\n330\n0\n100\nAcDbSymbolTable\n70\n1\n"
+        "0\nLAYER\n5\nC\n330\nB\n100\nAcDbSymbolTableRecord\n"
+        "100\nAcDbLayerTableRecord\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n"
+        "0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nPOINT\n5\n1\n8\n0\n10\n1\n20\n2\n30\n3\n"
+        "0\nLINE\n5\n2\n8\n0\n10\n4e+2\n20\n5\n30\n6\n"
+        "11\n7\n21\n8\n31\n9\n1001\nSECURITY_APP\n";
+    for(int code=1060;code<=1069;++code)
+        text+=std::to_string(code)+"\n"+std::to_string(code-1050)+"\n";
+    text+="0\nENDSEC\n0\nEOF\n";
+    std::string complete;
+    if(!encodeBinary(text,complete)
+        ||!writeFile(directory/"xdata-integers-1060-1069-complete.dxf",complete))
+        return false;
+    for(int code=1060;code<=1069;++code){
+        const unsigned char codeBytes[]{
+            static_cast<unsigned char>(code&0xff),
+            static_cast<unsigned char>((code>>8)&0xff)};
+        const std::string marker(reinterpret_cast<const char*>(codeBytes),
+                                 sizeof(codeBytes));
+        const auto at=complete.find(marker);
+        if(at==std::string::npos||complete.find(marker,at+1u)!=std::string::npos)
+            return false;
+        for(std::size_t prefix=0u;prefix<2u;++prefix){
+            const auto malformed=complete.substr(0u,at+sizeof(codeBytes)+prefix);
+            const auto name="group"+std::to_string(code)+"-payload-prefix-"
+                +std::to_string(prefix)+".dxf";
+            if(!writeFile(directory/name,malformed))return false;
+        }
+    }
+    return true;
+}
+static bool binaryDxfXdataIntegers1060To1069FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXdataIntegers1060To1069CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xdata-integers-1060-1069-callback-boundary.dxf";
+    Bare sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream completeInput(directory/"xdata-integers-1060-1069-complete.dxf",
+        std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    for(int code=1060;code<=1069;++code){
+        for(unsigned prefix=0u;prefix<2u;++prefix){
+            const auto malformedPath=directory/(
+                "group"+std::to_string(code)+"-payload-prefix-"
+                +std::to_string(prefix)+".dxf");
+            std::ifstream malformedInput(malformedPath,std::ios::binary);
+            if(!malformedInput)return false;
+            const std::string malformed(
+                (std::istreambuf_iterator<char>(malformedInput)),{});
+            const unsigned previousPoints=sink.pointCallbacks;
+            const unsigned previousLines=sink.lineCallbacks;
+            if(!writeFile(path,malformed)||reader.read(&sink,false)
+                ||sink.pointCallbacks!=previousPoints+1u
+                ||sink.lineCallbacks!=previousLines)return false;
+            if(!writeFile(path,complete)||!reader.read(&sink,false)
+                ||sink.pointCallbacks!=previousPoints+2u
+                ||sink.lineCallbacks!=previousLines+1u)return false;
+        }
+    }
+    return true;
+}
 static bool writeBinaryDxfXdataIntegerCliCorpus(
     const std::filesystem::path& directory){
     const std::string text=
@@ -1544,6 +1616,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-doubles-1044-1059-cli-corpus"){
         return writeBinaryDxfXdataDoubles1044To1059CliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-integers-1060-1069-cli-corpus"){
+        return writeBinaryDxfXdataIntegers1060To1069CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xdata-integer-cli-corpus"){
         return writeBinaryDxfXdataIntegerCliCorpus(argv[2])?0:1;
     }
@@ -1571,6 +1646,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXdataScalarDoubleFileCallbackBoundary(directory))return 67;
     if(!binaryDxfXdataDouble1043FileCallbackBoundary(directory))return 70;
     if(!binaryDxfXdataDoubles1044To1059FileCallbackBoundary(directory))return 71;
+    if(!binaryDxfXdataIntegers1060To1069FileCallbackBoundary(directory))return 72;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;
     if(!binaryDxfXdataUnknownTypeFileCallbackBoundary(directory))return 69;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
