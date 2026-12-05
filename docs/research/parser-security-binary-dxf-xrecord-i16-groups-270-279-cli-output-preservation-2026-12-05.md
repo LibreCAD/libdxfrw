@@ -1,0 +1,7 @@
+# Binary DXF XRECORD groups 270–279 I16 truncation CLI preservation
+
+**Disposition: closed for the generated AC1027 XRECORD I16 reader profile.** Autodesk documents groups 270–279 as 16-bit integers in XRECORD application data ([DXF Groups for Xrecords](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm)). The repository classifier routes these codes through the generic I16 reader; `DRW_XRecord::parseCode` retains signed values as INTEGER variants. No independent producer or DWG behavior is claimed.
+
+The generated Binary DXF contains one XRECORD with all ten codes 270–279. For every code, the corpus ends after payload prefixes zero and one (20 malformed inputs). Each file refuses without an XRECORD callback, leaves its CLI destination sentinel unchanged, and succeeds after corrected same-reader retry. The complete callback contains the ten expected negative values; the complete CLI control converts successfully. CLI output retention is not asserted.
+
+Regular and ASan/UBSan focused CTests pass 2/2. The clean clone inventory adds exactly one CTest: 1,532 → 1,533, no removals; inventory, manifest and workflow checks pass. No production parser code changed. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](parser-security-binary-dxf-xrecord-i16-groups-270-279-cli-output-preservation-2026-12-05.json).

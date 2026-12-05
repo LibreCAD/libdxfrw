@@ -1,0 +1,61 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-i16-groups-270-279-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-i16-groups270-279-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD application-data group codes 270\u2013279 through the generic DxfValueKind::I16 classifier and DRW_XRecord typed value path",
+    "owner": "dxfReaderBinary::readInt16, DRW_XRecord::parseCode, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h classifies groups 270\u2013279 as I16; dxfReaderBinary::readInt16 reads exactly two bytes before record dispatch.",
+    "model": "DRW_XRecord::parseCode includes groups 270\u2013279 in its typed INTEGER path. Generated negative values verify signed 16-bit decoding and callback retention.",
+    "external": "Autodesk documents groups 270\u2013279 as 16-bit integers in the XRECORD group-code table. This generated case does not establish independent producer interoperability or DWG behavior. https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordI16Groups270To279CliCorpus",
+    "generatorLines": "1661-1693",
+    "fileReaderMember": "binaryDxfXrecordI16Groups270To279FileCallbackBoundary",
+    "fileReaderLines": "1711-1739",
+    "testSourceSha256": "ee5566bc3b637deaf662c3e6fe079ca8909eef2c013433534c98ce7f7f09f2a7",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_i16_groups_270_279_cli_output",
+    "cmakeLines": "2523-2531",
+    "cmakeSourceSha256": "c0ba160497bc5facd6533e63c7052650cf9e5e86fe66a94b94fda4909443e36e",
+    "testHarness": "tests/run_binary_dxf_xrecord_i16_270_279_cli_output_test.cmake",
+    "testHarnessSha256": "d47edb05314ea60ee5c8e9601f9b3e29afdb474904d7d5da396566251e43b50a",
+    "manifestSha256": "67250a04ca0225f95c3736cdae54ccc670a1839e74b77cea7ba4861e5402a6ee",
+    "testedRevision": "a8760c4d0767f0cea53244a01eb7ce7ebd181ab2",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF contains one AcDbXrecord object with one negative I16 value for each code 270\u2013279.",
+    "malformedInputs": "For each of ten codes, end the byte stream immediately after that group code and payload prefixes zero and one. This produces 20 malformed files with no trailing bytes to satisfy an incomplete I16.",
+    "fileReader": "All 20 files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after each failure; the callback contains all ten expected signed values as INTEGER.",
+    "destination": "The CMake harness seeds a distinct output destination for every malformed input with sentinel bytes and invokes the actual dwg2dxf executable using -y -v2010.",
+    "refusal": "All 20 truncated-I16 files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete XRECORD control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies current generic 16-bit framing and typed XRECORD values for generated AC1027 input. It does not establish independent producer interoperability, XRECORD output retention, or DWG encoding."
+  },
+  "verification": {
+    "regular": "ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_i16_groups_270_279_cli_output$' --output-on-failure: 2/2 passed.",
+    "asanUbsan": "ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_i16_groups_270_279_cli_output$' --output-on-failure: 2/2 passed.",
+    "cleanInventory": {
+      "baseCount": 1532,
+      "candidateCount": 1533,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_i16_groups_270_279_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "569b741fea6beba1cff21b58307c8b6b1a793198c3b2c9f159e7d9fc0b31fd8e",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
