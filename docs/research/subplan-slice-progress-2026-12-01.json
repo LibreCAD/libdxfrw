@@ -12717,15 +12717,15 @@
         "deliverable": "Qualify remaining versioned DWG count and length owners after the generated AC1024 LEADER point count",
         "stage": "test",
         "readiness": "conditional",
-        "dependsOn": "Select another exact source/version count or length owner outside completed AC1021 POLYLINE/LWPOLYLINE and HATCH controls, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
-        "acceptance": "Select one remaining DWG owner/version, bind its authoritative field and positive control, then prove intended-guard refusal, bounded state/output behavior and corrected retry wherever supported. Exclude completed AC1021 POLYLINE/LWPOLYLINE and HATCH counts, AC1024+ LWPOLYLINE vertex IDs, SPLINE knot/fit/control-point counts, LEADER point count, generated AC1024 MESH vertex/face-stream/edge/crease counts, IMAGE clip vertices, MLEADER root-break/line-point/leader-line/root/column-size counts, INSERT/MINSERT controls and prior completed outcomes.",
+        "dependsOn": "The AC1024 MLINE Numverts BS owner and five source/test file hashes are pinned in the owner-screen receipt and match the live tree. Reuse the optional generated positive MLINE path; add the direct over-limit body mutation and its refusal/state/retry controls.",
+        "acceptance": "For AC1024 MLINE, start from the positive generated control and mutate Numverts above the current 5,000 resource ceiling while preserving the rest of the body. Prove the parser reaches the intended guard, refuses within the bounded frame, clears staged entity state, publishes no callback/output, and accepts corrected input on the same reader wherever supported. Treat 5,000 as implementation policy, not a DWG format maximum.",
         "status": "open",
         "evidence": [
-          "docs/research/parser-security-ac1024-mline-vertex-count-owner-screen-2026-12-05.json — ODA/source owner screen; candidate only, no parser security controls run"
+          "docs/research/parser-security-ac1024-mline-vertex-count-owner-screen-2026-12-05.json — all five recorded source/test file hashes match the live tree; positive path only, no hostile control run"
         ],
         "completionCommit": null,
         "scopePolicy": "Select one exact source/version/field per child; do not combine independent owners.",
-        "readinessReason": "Candidate selected from the ODA/source screen: the AC1024 MLINE Numverts BS field, guarded by the current 5,000-vertex ceiling in DRW_MLine::parseDwgForReader. ODA §20.4.50 and the optional generated positive MLINE path are recorded in the owner-screen receipt. Keep conditional: exact source publication, a direct over-limit DWG body mutation, failure-state preservation, and corrected same-reader retry are not yet recorded; the implementation ceiling is not asserted as a DWG format maximum."
+        "readinessReason": "The owner-screen receipt pins ODA §20.4.50, the AC1024 MLINE Numverts BS owner, the 5,000-vertex resource guard, and the optional positive generated path. Its hashes for drw_entities.cpp, drw_entities.h, tests/CMakeLists.txt, the positive-control Python runner and callback test match the live files. Keep conditional until a direct over-limit DWG body mutation proves bounded refusal, staged-state/output preservation and corrected same-reader retry; the ceiling is not a format maximum."
       },
       {
         "id": "SEC.4.residual-dxf-dwg-truncation-after-ascii-dxf-group10.remaining",
