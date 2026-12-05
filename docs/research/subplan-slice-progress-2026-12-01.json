@@ -11431,12 +11431,48 @@
         "readiness": "conditional",
         "dependsOn": "The AC1021 standalone TABLECONTENT column-count guard and prior selected AC1021/AC1024/AC1032 count controls are complete. Select the next exact source/version count or length field and bind its authoritative layout.",
         "acceptance": "Bind one remaining source/version count or length owner to ODA v5.4.1 and the actual reader guard. Generate a complete positive control, mutate only the candidate field, and prove intended refusal before unbounded allocation or traversal, bounded state/output behavior and corrected retry where supported. Keep local resource ceilings distinct from format semantics.",
+        "status": "retired",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
+        "supersededBy": [
+          "SEC.4.ac1021-tablecontent-row-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-count"
+        ],
+        "readinessReason": "Split the broader versioned count/length residual into the completed AC1021 standalone TABLECONTENT row-count child and a conditional residual for other owners; the parent count/length gate remains open."
+      },
+      {
+        "id": "SEC.4.ac1021-tablecontent-row-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1021 standalone TABLECONTENT row-count guard against an ODA-defined field layout and generated positive control",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.97 identifies the AC1021 standalone TABLECONTENT row count as BL group code 91; the local parser and encoder are available.",
+        "acceptance": "Generate a valid AC1021 standalone TABLECONTENT with one row from the project encoder. Change only the BL row count to 10001, preserve following object-body bits and recompute the enclosing object-data end. Prove the kMaxTableRows guard refuses before reserve/repeat traversal, clears parser state, and accepts the corrected same-instance retry. Treat 10000 as a local resource limit, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.md",
+          "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1021 standalone owner and BL group 91 field are bound to ODA §20.4.97 and the parser guard; the encoder-backed positive control, count-only mutation, refusal/reset and corrected same-instance retry pass under ASan."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DWG versioned count and length owners after the AC1021 standalone TABLECONTENT row count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one exact source/version count or length owner outside the completed AC1021 standalone TABLECONTENT column and row counts, and bind its field layout to ODA plus an available source-bound positive control.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
         "status": "open",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
         "supersededBy": [],
-        "readinessReason": "The AC1021 TABLECONTENT column count is complete. Another exact source/version count or length owner has not yet been selected after that control."
+        "readinessReason": "The next AC1021 standalone TABLECONTENT row-count child is closed. Select and bind the next exact versioned DWG count/length owner, ODA field layout, parser guard, positive control and retry contract before implementation."
       }
     ]
   },
@@ -15122,6 +15158,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.md",
         "docs/research/parser-security-ac1021-tablecontent-column-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.97 defines the standalone AC1021 TABLECONTENT row count as BL group code 91. An encoder-backed one-row object parses; changing only that count to 10001 while preserving the remaining body bits is refused at the local 10000-row guard before reserve/repeat traversal, clears parser state and passes corrected same-instance retry under ASan. Retire the broader versioned-count item into this exact completion and a conditional residual for other versioned counts and lengths.",
+      "addedIds": [
+        "SEC.4.ac1021-tablecontent-row-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-row-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-column-count"
+      ],
+      "oldActiveTotal": 95,
+      "newActiveTotal": 96,
+      "oldCompletedTotal": 91,
+      "newCompletedTotal": 92,
+      "evidence": [
+        "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.md",
+        "docs/research/parser-security-ac1021-tablecontent-row-count-2026-12-05.json"
       ]
     }
   ],

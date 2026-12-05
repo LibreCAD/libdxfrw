@@ -1,0 +1,78 @@
+{
+  "schema": "libdxfrw-parser-security-ac1021-tablecontent-row-count-v1",
+  "slice": "SEC.4.ac1021-tablecontent-row-count-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "d4a7d2f66c8adb5e92e7f09dc2f9b795ed77c81d",
+  "profile": {
+    "format": "DWG",
+    "version": "AC1021",
+    "release": "R2007 / AutoCAD 2007",
+    "object": "Standalone TABLECONTENT / AcDbTableContent",
+    "field": "AcDbLinkedTableData number of rows, BL / DXF group code 91",
+    "implementationLimit": 10000,
+    "formatMaximumSpecifiedByOda": null,
+    "operation": "DRW_TableContentObject::parseDwg"
+  },
+  "authority": {
+    "document": "Open Design Specification for .dwg files v5.4.1",
+    "file": "/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf",
+    "sha256": "1ed2e02722862188120da606e4b6a816fa4014c96de68da2f84a2ecda09461e7",
+    "section": "20.4.97 TABLECONTENT",
+    "page": 238,
+    "fieldDefinition": "Standalone TABLECONTENT exists in R21; AcDbLinkedTableData number of rows is BL group code 91.",
+    "limitQualification": "ODA specifies the field encoding but not the local 10000-row safety cap; this test treats 10000 as an implementation resource limit, not a file-format maximum."
+  },
+  "owner": {
+    "source": "src/drw_entities.cpp",
+    "parserBlob": "f52a3e6c2b2bb74dd48b7b39107e9a4e4bc82264",
+    "parserMember": "parseTableContent: readTableBodyCount with kMaxTableRows and checked cell product before reserve and row repeat loop",
+    "guardLinesAtBaseline": "5520-5525",
+    "limitDefinitionLinesAtBaseline": "664-667",
+    "sourceChanged": false,
+    "testSource": "tests/dwg_reader_matrix_tests.cpp",
+    "testBlobBeforeSlice": "5af87ad43178c917320b5aef4683e291b535444e",
+    "testBlobAfterSlice": "46ef94ffdd52719ce0e106bbea43c5ee32718f86",
+    "testControlLines": "13808-14060",
+    "testInvocationLines": "19494",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "cmakeBlob": "d14a9ee2ae4f473ece7130d195e4c0cba2c2286a",
+    "ctestName": "libdxfrw_persistent_manager_prefix_dispatch",
+    "ctestNameAdded": false,
+    "encoderSource": "src/drw_objects.cpp",
+    "encoderBlob": "65bb0d9dbde12c5064d3c6fa4e716ee9fe537778",
+    "encoderMember": "DRW_TableContentObject::encodeDwg validates and emits the AC1021 body, string stream and common handles",
+    "encoderLinesAtBaseline": "25808-25826"
+  },
+  "control": {
+    "generator": "The test builds a valid model with one column and one row using DRW_TableContentObject::encodeDwg for AC1021, then assembles the AC1021 object-data boundary, common header, string stream and handle stream.",
+    "positive": "The encoder-produced object with one row parses completely and retains one column, one row and one cell.",
+    "mutation": "Rewrite only the BL row-count field from 1 to 10001. The test decodes the field back from the wire and compares every following object-body bit with the positive control; it recomputes the enclosing RL object-data end because the encoded BL length changes.",
+    "refusal": "The AC1021 parser rejects the count at the kMaxTableRows guard before row reserve/repeat traversal, resets parse and semantic-complete state, and retains no columns or rows.",
+    "retry": "The same parser instance accepts the original encoder-produced AC1021 object after refusal.",
+    "provenance": "The DWG object is generated locally from the project encoder; no external file is used."
+  },
+  "checks": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2), arm64-apple-darwin27.2.0",
+    "cmake": "4.5.1",
+    "buildType": "Debug",
+    "sanitizer": "AddressSanitizer (-fsanitize=address -fno-omit-frame-pointer)",
+    "buildCommand": "cmake --build build-asan --target libdxfrw_dwg_reader_matrix_tests -j2",
+    "ctestCommand": "ctest --test-dir build-asan -R '^libdxfrw_persistent_manager_prefix_dispatch$' --output-on-failure",
+    "ctestResult": "passed 1/1 in 1.00 second; no sanitizer report",
+    "inventoryCommand": "python3 -B tools/run_native_qualification.py check-inventory --build-dir build-asan --manifest metadata/qualification-required-tests-v1.json",
+    "inventoryResult": "passed; 1505 tests; CTest registration unchanged",
+    "workflowCommand": "python3 -B tools/check_qualification_workflow.py --workflow .github/workflows/build.yml --manifest metadata/qualification-required-tests-v1.json",
+    "workflowResult": "passed",
+    "cleanSnapshot": "/private/tmp/libdxfrw-security-group310.Y6wq6n"
+  },
+  "limitations": [
+    "The object is generated from the library encoder and is not an independent CAD producer witness.",
+    "The test calls DRW_TableContentObject::parseDwg directly; it does not qualify full-file parsing, object dispatch or file-backed import.",
+    "ODA defines the AC1021 field layout but does not state 10000 as a format maximum; 10000 is only the local resource ceiling tested here.",
+    "Only the AC1021 standalone TABLECONTENT row count is covered; other counts, versions and truncation owners remain open.",
+    "No production parser source changed."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}

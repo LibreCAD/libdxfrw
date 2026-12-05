@@ -13805,17 +13805,25 @@ public:
     using DRW_TableContentObject::encodeDwg;
 };
 
+enum class Ac1021TableContentCountField {
+    Column,
+    Row
+};
+
 struct GeneratedAc1021TableContentObject {
     std::vector<std::uint8_t> payload;
     std::uint32_t handleBits{0u};
-    std::int32_t declaredColumnCount{0};
-    std::uint64_t columnCountStartBit{0u};
-    std::uint64_t columnCountEndBit{0u};
+    Ac1021TableContentCountField field{
+        Ac1021TableContentCountField::Column};
+    std::int32_t declaredCount{0};
+    std::uint64_t countStartBit{0u};
+    std::uint64_t countEndBit{0u};
     std::uint64_t bodyEndBit{0u};
 };
 
 bool makeGeneratedAc1021TableContentObject(
-    std::uint32_t handle, std::int32_t declaredColumnCount,
+    std::uint32_t handle, Ac1021TableContentCountField field,
+    std::int32_t declaredCount,
     GeneratedAc1021TableContentObject& result) {
     constexpr DRW::Version version = DRW::AC1021;
     DRW_TextCodec codec;
@@ -13825,7 +13833,7 @@ bool makeGeneratedAc1021TableContentObject(
     source.handle = handle;
     source.m_semanticContentComplete = true;
     source.m_content.m_name = "Generated AC1021 table";
-    source.m_content.m_description = "column count boundary control";
+    source.m_content.m_description = "count boundary control";
     DRW_TableColumn column;
     column.m_name = "Column";
     column.m_width = 1.0;
@@ -13843,15 +13851,42 @@ bool makeGeneratedAc1021TableContentObject(
 
     dwgBuffer bodyReader(body.data().data(), body.size(), &codec);
     const std::int32_t encodedColumnCount = bodyReader.getBitLong();
+    if (!bodyReader.isGood() || encodedColumnCount != 1)
+        return false;
+    std::uint64_t encodedCountStartBit = 0u;
+    std::int32_t encodedCount = encodedColumnCount;
+    if (field == Ac1021TableContentCountField::Row) {
+        const std::int32_t customData = bodyReader.getBitLong();
+        const std::int32_t customItems = bodyReader.getBitLong();
+        const std::int32_t overrideStyleType = bodyReader.getBitLong();
+        const std::int16_t overrideStyleFlags = bodyReader.getBitShort();
+        const std::int32_t styleId = bodyReader.getBitLong();
+        const double width = bodyReader.getBitDouble();
+        if (!bodyReader.isGood() || customData != 0 || customItems != 0
+            || overrideStyleType != 3 || overrideStyleFlags != 0
+            || styleId != 0 || width != 1.0)
+            return false;
+        encodedCountStartBit =
+            static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
+            + bodyReader.getBitPos();
+        encodedCount = bodyReader.getBitLong();
+    }
     const std::uint64_t encodedCountEndBit =
         static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
         + bodyReader.getBitPos();
-    if (!bodyReader.isGood() || encodedColumnCount != 1
+    if (!bodyReader.isGood() || encodedCount != 1
+        || encodedCountStartBit > encodedCountEndBit
         || encodedCountEndBit > body.bitCount())
         return false;
 
     dwgBufferW emittedBody(&codec);
-    emittedBody.putBitLong(declaredColumnCount);
+    dwgBuffer prefixReader(body.data().data(), body.size(), &codec);
+    for (std::uint64_t bit = 0; bit < encodedCountStartBit; ++bit) {
+        emittedBody.putBit(prefixReader.getBit());
+        if (!prefixReader.isGood())
+            return false;
+    }
+    emittedBody.putBitLong(declaredCount);
     const std::uint64_t declaredCountEndBit = emittedBody.bitCount();
     for (std::uint64_t bit = encodedCountEndBit;
          bit < body.bitCount(); ++bit) {
@@ -13872,7 +13907,8 @@ bool makeGeneratedAc1021TableContentObject(
     object.putBitShort(0u); // no EED.
     object.putBitLong(0); // no reactors.
     object.putBit(1u); // no extension dictionary.
-    const std::uint64_t columnCountStartBit = object.bitCount();
+    const std::uint64_t bodyStartBit = object.bitCount();
+    const std::uint64_t countStartBit = bodyStartBit + encodedCountStartBit;
     if (!appendGeneratedBits(object, emittedBody))
         return false;
     result.bodyEndBit = object.bitCount();
@@ -13901,46 +13937,49 @@ bool makeGeneratedAc1021TableContentObject(
         object.putBytes(handles.data().data(), handles.size());
     if (!object.isGood())
         return false;
-    result.declaredColumnCount = declaredColumnCount;
-    result.columnCountStartBit = columnCountStartBit;
-    result.columnCountEndBit = columnCountStartBit + declaredCountEndBit;
+    result.field = field;
+    result.declaredCount = declaredCount;
+    result.countStartBit = countStartBit;
+    result.countEndBit = bodyStartBit + declaredCountEndBit;
     result.payload = object.data();
     return true;
 }
 
-void testAc1021TableContentColumnCountSecurity(TestContext& t) {
+void testAc1021TableContentCountSecurity(
+    TestContext& t, Ac1021TableContentCountField field,
+    std::int32_t maximumCount, const char *countName) {
     constexpr DRW::Version version = DRW::AC1021;
-    constexpr std::int32_t maximumColumns = 1000;
     GeneratedAc1021TableContentObject validObject;
     GeneratedAc1021TableContentObject oversizedObject;
     const bool controlsBuilt = makeGeneratedAc1021TableContentObject(
-            0xE710u, 1, validObject)
+            0xE710u, field, 1, validObject)
         && makeGeneratedAc1021TableContentObject(
-            0xE710u, maximumColumns + 1, oversizedObject);
+            0xE710u, field, maximumCount + 1, oversizedObject);
     t.expect(controlsBuilt,
-             "ODA-profile AC1021 TABLECONTENT column-count vectors build in memory");
+             std::string("ODA-profile AC1021 TABLECONTENT ") + countName
+                + "-count vectors build in memory");
     if (!controlsBuilt)
         return;
 
-    const auto sameSuffixAfterColumnCount = [](
+    const auto sameSuffixAfterCount = [](
         const GeneratedAc1021TableContentObject& left,
         const GeneratedAc1021TableContentObject& right) {
-        if (left.columnCountStartBit != right.columnCountStartBit
-            || left.columnCountEndBit > left.bodyEndBit
-            || right.columnCountEndBit > right.bodyEndBit
-            || left.bodyEndBit - left.columnCountEndBit
-                != right.bodyEndBit - right.columnCountEndBit)
+        if (left.countStartBit != right.countStartBit
+            || left.countEndBit > left.bodyEndBit
+            || right.countEndBit > right.bodyEndBit
+            || left.bodyEndBit - left.countEndBit
+                != right.bodyEndBit - right.countEndBit)
             return false;
         dwgBuffer a(left.payload.data(), left.payload.size());
         dwgBuffer b(right.payload.data(), right.payload.size());
-        const std::uint64_t aStart = left.columnCountEndBit;
-        const std::uint64_t bStart = right.columnCountEndBit;
+        const std::uint64_t aStart = left.countEndBit;
+        const std::uint64_t bStart = right.countEndBit;
         if (!a.setPosition(aStart / 8u) || !b.setPosition(bStart / 8u))
             return false;
         a.setBitPos(static_cast<std::uint8_t>(aStart % 8u));
         b.setBitPos(static_cast<std::uint8_t>(bStart % 8u));
         const std::uint64_t suffixBits =
-            left.bodyEndBit - left.columnCountEndBit;
+            left.bodyEndBit - left.countEndBit;
         for (std::uint64_t bit = 0u; bit < suffixBits; ++bit) {
             if (a.getBit() != b.getBit() || !a.isGood() || !b.isGood())
                 return false;
@@ -13950,20 +13989,23 @@ void testAc1021TableContentColumnCountSecurity(TestContext& t) {
     const auto encodedCountMatches = [](
         const GeneratedAc1021TableContentObject& object) {
         dwgBuffer probe(object.payload.data(), object.payload.size());
-        if (!probe.setPosition(object.columnCountStartBit / 8u))
+        if (!probe.setPosition(object.countStartBit / 8u))
             return false;
         probe.setBitPos(static_cast<std::uint8_t>(
-            object.columnCountStartBit % 8u));
-        return probe.getBitLong() == object.declaredColumnCount
+            object.countStartBit % 8u));
+        return probe.getBitLong() == object.declaredCount
             && probe.isGood();
     };
-    const bool countOnlyMutation = validObject.declaredColumnCount == 1
-        && oversizedObject.declaredColumnCount == maximumColumns + 1
+    const bool countOnlyMutation = validObject.field == field
+        && oversizedObject.field == field
+        && validObject.declaredCount == 1
+        && oversizedObject.declaredCount == maximumCount + 1
         && encodedCountMatches(validObject)
         && encodedCountMatches(oversizedObject)
-        && sameSuffixAfterColumnCount(validObject, oversizedObject);
+        && sameSuffixAfterCount(validObject, oversizedObject);
     t.expect(countOnlyMutation,
-             "AC1021 count mutation preserves every TABLECONTENT body bit after the column count");
+             std::string("AC1021 count mutation preserves every TABLECONTENT body bit after the ")
+                + countName + " count");
     if (!countOnlyMutation)
         return;
 
@@ -13979,7 +14021,8 @@ void testAc1021TableContentColumnCountSecurity(TestContext& t) {
         && parser.m_content.m_rows.size() == 1u
         && parser.m_content.m_rows[0].m_cells.size() == 1u;
     t.expect(positiveControl,
-             "valid AC1021 TABLECONTENT column-count control parses completely");
+             std::string("valid AC1021 TABLECONTENT ") + countName
+                + "-count control parses completely");
 
     dwgBuffer oversizedInput(oversizedObject.payload.data(),
                              oversizedObject.payload.size(), &codec);
@@ -13989,7 +14032,9 @@ void testAc1021TableContentColumnCountSecurity(TestContext& t) {
         && parser.m_content.m_columns.empty()
         && parser.m_content.m_rows.empty();
     t.expect(positiveControl && refusedOversizedCount,
-             "AC1021 TABLECONTENT rejects column count 1001 before retaining repeat data and clears parser state");
+             std::string("AC1021 TABLECONTENT rejects ") + countName
+                + " count " + std::to_string(maximumCount + 1)
+                + " before retaining repeat data and clears parser state");
 
     dwgBuffer correctedRetry(validObject.payload.data(),
                               validObject.payload.size(), &codec);
@@ -14000,7 +14045,18 @@ void testAc1021TableContentColumnCountSecurity(TestContext& t) {
         && parser.m_content.m_rows.size() == 1u
         && parser.m_content.m_rows[0].m_cells.size() == 1u;
     t.expect(retried,
-             "corrected AC1021 TABLECONTENT column count succeeds on the same parser instance");
+             std::string("corrected AC1021 TABLECONTENT ") + countName
+                + " count succeeds on the same parser instance");
+}
+
+void testAc1021TableContentColumnCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::Column, 1000, "column");
+}
+
+void testAc1021TableContentRowCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::Row, 10000, "row");
 }
 
 class TableStyleDispatchReader final : public dwgReader32 {
@@ -19435,6 +19491,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
     }
 
     testAc1021TableContentColumnCountSecurity(t);
+    testAc1021TableContentRowCountSecurity(t);
 
     GeneratedTableContentObject detachedValueObject;
     const bool detachedValueBuilt = makeGeneratedR24TableContentObject(
