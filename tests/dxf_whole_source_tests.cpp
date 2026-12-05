@@ -291,7 +291,8 @@ static bool encodeBinary(const std::string& text,std::string& result){
     }
     result=bytes.str();return static_cast<bool>(bytes);
 }
-static bool binaryGroup90FileCallbackBoundary(){
+static bool binaryGroup90FileCallbackBoundary(
+    const std::filesystem::path& directory){
     const std::string text=
         "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n"
         "0\nSECTION\n2\nENTITIES\n"
@@ -314,9 +315,28 @@ static bool binaryGroup90FileCallbackBoundary(){
             ||sink.polylineCallbacks!=0u)return false;
         ++deliveredPoints;
     }
-    return reader.readBuffer(&sink,false,complete)
-        &&sink.pointCallbacks==deliveredPoints+1u
-        &&sink.polylineCallbacks==1u;
+    if(!reader.readBuffer(&sink,false,complete)
+        ||sink.pointCallbacks!=deliveredPoints+1u
+        ||sink.polylineCallbacks!=1u)return false;
+
+    const auto filePath=directory/"binary-group90-callback-boundary.dxf";
+    if(!writeFile(filePath,complete))return false;
+    Bare fileSink;fileSink.enabled=false;
+    dxfRW fileReader(filePath.string().c_str());
+    deliveredPoints=0u;
+    for(std::size_t valueBytes=0u;valueBytes<4u;++valueBytes){
+        const std::string truncated=complete.substr(0u,at+2u+valueBytes);
+        const unsigned previousPoints=fileSink.pointCallbacks;
+        if(!writeFile(filePath,truncated)
+            ||fileReader.read(&fileSink,false)
+            ||fileSink.pointCallbacks!=previousPoints+1u
+            ||fileSink.polylineCallbacks!=0u)return false;
+        ++deliveredPoints;
+    }
+    return writeFile(filePath,complete)
+        &&fileReader.read(&fileSink,false)
+        &&fileSink.pointCallbacks==deliveredPoints+1u
+        &&fileSink.polylineCallbacks==1u;
 }
 static bool generateInputs(const std::filesystem::path& directory) {
     const std::string ascii=sourceText();auto hidden=ascii;
@@ -342,7 +362,7 @@ int main() {
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
     const std::string root=directory.string()+"/";
     if(!generateInputs(directory))return 27;
-    if(!binaryGroup90FileCallbackBoundary())return 54;
+    if(!binaryGroup90FileCallbackBoundary(directory))return 54;
     std::size_t arithmetic=0;if(sum((std::numeric_limits<std::size_t>::max)(),1u,arithmetic)
        ||product((std::numeric_limits<std::size_t>::max)(),2u,arithmetic))return 1;
     unsigned versions=0u;

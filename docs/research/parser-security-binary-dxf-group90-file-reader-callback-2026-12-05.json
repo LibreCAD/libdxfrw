@@ -1,0 +1,64 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-group90-file-reader-callback-v1",
+  "slice": "SEC.4.binary-dxf-group90-file-reader-callback-corpus",
+  "status": "complete",
+  "date": "2026-12-05",
+  "sourceBaseline": "775dcc266fa1c66a8c0f659b2c9f5b7671115572",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 header; generated file-backed and readBuffer profiles, no producer claim",
+    "object": "ENTITIES: complete POINT followed by LWPOLYLINE with group 90 vertex count",
+    "field": "Four-byte little-endian Int32 group 90 value 1, truncated at each payload length zero through three",
+    "operation": "dxfRW::read file-backed path and public dxfRW::readBuffer; same object instance per path"
+  },
+  "authority": {
+    "classifier": "src/intern/dxfcode.h maps group codes 90-99 to DxfValueKind::I32",
+    "reader": "src/libdxfrw.cpp file-backed read and readBuffer paths dispatch Binary DXF entity callbacks as records are consumed",
+    "qualification": "The generated LWPOLYLINE count tests file-backed and in-memory callback behavior. It qualifies the observed prefix-publication boundary; it does not promise rollback of callbacks for earlier entities."
+  },
+  "owner": {
+    "source": "src/libdxfrw.cpp",
+    "parserBlob": "b8cf74d6147e36a10c47e396f8d675f055d11eee",
+    "parserMember": "dxfRW::read and dxfRW::readBuffer entity iteration/callback dispatch",
+    "sourceChanged": false,
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "testBlobBeforeSlice": "7f7f896240e3305626a4bad28eb095fcaf94b4ca",
+    "testSourceSha256": "b9963eb2ceda19f90abc0d7f34fed76def51efc46a3db553fcbd3b0891a43fb9",
+    "testControlLines": "294-340",
+    "testInvocationLine": "365",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "cmakeBlob": "ae04a2df21ede01eadcd892b8c7c4afb828d25b7",
+    "ctestName": "libdxfrw_whole_source_capture",
+    "ctestNameAdded": false
+  },
+  "control": {
+    "generator": "The existing whole-source CTest builds an AC1027 ASCII sequence (POINT then LWPOLYLINE with one vertex), encodes it into Binary DXF, and verifies the group-90/value marker is unique.",
+    "positive": "Both public readBuffer and file-backed dxfRW::read accept the complete generated document and dispatch one POINT and one LWPOLYLINE callback.",
+    "mutation": "For each k in 0..3, retain bytes only through the complete two-byte group code and k bytes of the four-byte group-90 value. The preceding POINT remains complete; the LWPOLYLINE count is incomplete.",
+    "refusal": "Both APIs reject all four truncations. Each publishes the preceding POINT callback and withholds the malformed LWPOLYLINE callback.",
+    "retry": "Each path retries the corrected complete document after all four failures on the same dxfRW instance and callback sink; the corrected POINT and LWPOLYLINE callbacks are delivered.",
+    "provenance": "Source text, Binary DXF bytes and file-backed mutations are generated locally during the test."
+  },
+  "checks": {
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "architecture": "arm64",
+    "cmake": "4.5.1",
+    "buildType": "Debug for AddressSanitizer build; regular configured build also passed",
+    "sanitizer": "AddressSanitizer for focused run; regular run also passed",
+    "buildCommand": "cmake --build <build-dir> --target libdxfrw_whole_source_tests -j2",
+    "regularCtestCommand": "ctest --test-dir /tmp/libdxfrw-security-mline-build -R '^libdxfrw_whole_source_capture$' --output-on-failure",
+    "regularCtestResult": "passed 1/1 in 0.65 seconds",
+    "asanCtestCommand": "ctest --test-dir /tmp/libdxfrw-security-mline-asan -R '^libdxfrw_whole_source_capture$' --output-on-failure",
+    "asanCtestResult": "passed 1/1 in 1.19 seconds",
+    "asanBuildFlags": "-fsanitize=address -fno-omit-frame-pointer",
+    "inventory": "The existing CTest name remains in the frozen 1,507-test inventory; this test-only extension adds no name."
+  },
+  "limitations": [
+    "A completed earlier POINT callback remains visible after a later LWPOLYLINE parse error. The malformed entity callback is withheld, but prefix callbacks are not rolled back.",
+    "The test does not exercise a converter or destination output file; output preservation is an active residual requirement.",
+    "The generated file is not an independent CAD producer witness and covers only AC1027 Binary DXF group 90 in an LWPOLYLINE.",
+    "No production parser source changed; AddressSanitizer covered the existing whole-source CTest, not the full suite or UBSan."
+  ],
+  "sourceChange": false,
+  "completionCommit": null
+}
