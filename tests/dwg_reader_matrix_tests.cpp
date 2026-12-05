@@ -13807,7 +13807,8 @@ public:
 
 enum class Ac1021TableContentCountField {
     Column,
-    Row
+    Row,
+    Cell
 };
 
 struct GeneratedAc1021TableContentObject {
@@ -13855,7 +13856,7 @@ bool makeGeneratedAc1021TableContentObject(
         return false;
     std::uint64_t encodedCountStartBit = 0u;
     std::int32_t encodedCount = encodedColumnCount;
-    if (field == Ac1021TableContentCountField::Row) {
+    if (field != Ac1021TableContentCountField::Column) {
         const std::int32_t customData = bodyReader.getBitLong();
         const std::int32_t customItems = bodyReader.getBitLong();
         const std::int32_t overrideStyleType = bodyReader.getBitLong();
@@ -13865,6 +13866,9 @@ bool makeGeneratedAc1021TableContentObject(
         if (!bodyReader.isGood() || customData != 0 || customItems != 0
             || overrideStyleType != 3 || overrideStyleFlags != 0
             || styleId != 0 || width != 1.0)
+            return false;
+        if (field == Ac1021TableContentCountField::Cell
+            && bodyReader.getBitLong() != 1)
             return false;
         encodedCountStartBit =
             static_cast<std::uint64_t>(bodyReader.getPosition()) * 8u
@@ -14057,6 +14061,11 @@ void testAc1021TableContentColumnCountSecurity(TestContext& t) {
 void testAc1021TableContentRowCountSecurity(TestContext& t) {
     testAc1021TableContentCountSecurity(
         t, Ac1021TableContentCountField::Row, 10000, "row");
+}
+
+void testAc1021TableContentCellCountSecurity(TestContext& t) {
+    testAc1021TableContentCountSecurity(
+        t, Ac1021TableContentCountField::Cell, 1000, "cell");
 }
 
 class TableStyleDispatchReader final : public dwgReader32 {
@@ -19492,6 +19501,7 @@ void testPersistentManagerPrefixDispatch(TestContext& t) {
 
     testAc1021TableContentColumnCountSecurity(t);
     testAc1021TableContentRowCountSecurity(t);
+    testAc1021TableContentCellCountSecurity(t);
 
     GeneratedTableContentObject detachedValueObject;
     const bool detachedValueBuilt = makeGeneratedR24TableContentObject(
