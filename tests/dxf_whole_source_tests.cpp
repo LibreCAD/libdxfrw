@@ -2299,6 +2299,125 @@ static bool binaryDxfXrecordGroup102ControlStringFileCallbackBoundary(
     }
     return true;
 }
+static std::array<std::uint8_t,3> binaryDxfXrecordChunkValue310To319(int code){
+    return {{0xA1u,static_cast<std::uint8_t>(code-310),0x7Fu}};
+}
+static bool writeBinaryDxfXrecordChunks310To319CliCorpus(
+    const std::filesystem::path& directory){
+    std::ostringstream bytes(std::ios::out|std::ios::binary);
+    bytes.write("AutoCAD Binary DXF\r\n\x1a\0",22);
+    dxfWriterBinary writer(&bytes);
+    writer.setVersion("AC1027",true);
+    bool ok=writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"HEADER")
+        &&writer.writeString(9,"$ACADVER")
+        &&writer.writeString(1,"AC1027")
+        &&writer.writeString(0,"ENDSEC")
+        &&writer.writeString(0,"SECTION")
+        &&writer.writeString(2,"OBJECTS")
+        &&writer.writeString(0,"XRECORD")
+        &&writer.writeString(5,"2D")
+        &&writer.writeString(330,"0")
+        &&writer.writeString(100,"AcDbXrecord");
+    static const char hex[]="0123456789ABCDEF";
+    for(int code=310;code<=319&&ok;++code){
+        const auto value=binaryDxfXrecordChunkValue310To319(code);
+        std::string encoded;
+        for(const auto byte:value){
+            encoded.push_back(hex[(byte>>4)&0x0Fu]);
+            encoded.push_back(hex[byte&0x0Fu]);
+        }
+        ok=writer.writeString(code,encoded);
+    }
+    ok=ok&&writer.writeString(0,"ENDSEC")&&writer.writeString(0,"EOF")
+        &&!writer.hasWriteError();
+    if(!ok)return false;
+    const std::string complete=bytes.str();
+    if(!writeFile(directory/"xrecord-binary-groups-310-319-complete.dxf",complete))
+        return false;
+    std::size_t searchFrom=0u;
+    for(int code=310;code<=319;++code){
+        const unsigned char codeBytes[]{
+            static_cast<unsigned char>(code&0xff),
+            static_cast<unsigned char>((code>>8)&0xff)};
+        const std::string marker(reinterpret_cast<const char*>(codeBytes),
+                                 sizeof(codeBytes));
+        const auto at=complete.find(marker,searchFrom);
+        if(at==std::string::npos||at+2u>=complete.size()
+            ||static_cast<unsigned char>(complete[at+2u])!=3u)return false;
+        const auto value=binaryDxfXrecordChunkValue310To319(code);
+        if(complete.compare(at+3u,value.size(),
+                reinterpret_cast<const char*>(value.data()),value.size())!=0)
+            return false;
+        const std::string record=complete.substr(at,6u);
+        searchFrom=at+record.size();
+        const std::string group="group"+std::to_string(code);
+        if(!writeFile(directory/(group+"-length-truncated.dxf"),
+                      complete.substr(0u,at+2u)))return false;
+        for(std::size_t payloadBytes=0u;payloadBytes<value.size();++payloadBytes){
+            if(!writeFile(directory/(group+"-payload-truncated-"
+                    +std::to_string(payloadBytes)+".dxf"),
+                    complete.substr(0u,at+3u+payloadBytes)))return false;
+        }
+    }
+    return true;
+}
+class BinaryDxfXrecordChunkSink310To319:public Bare{
+public:
+    unsigned xrecordCallbacks=0u;
+    bool xrecordValuesValid=true;
+    void addXRecord(const DRW_XRecord& record) override{
+        ++xrecordCallbacks;
+        const auto& values=record.m_dataEntries.empty()
+            ?record.m_values:record.m_dataEntries;
+        if(values.size()!=10u){xrecordValuesValid=false;return;}
+        for(std::size_t i=0u;i<values.size();++i){
+            const int code=310+static_cast<int>(i);
+            const auto* binary=values[i].binary();
+            const auto expected=binaryDxfXrecordChunkValue310To319(code);
+            if(values[i].code()!=code||values[i].type()!=DRW_Variant::BINARY
+                ||binary==nullptr||binary->size()!=expected.size()){
+                xrecordValuesValid=false;
+                continue;
+            }
+            for(std::size_t byte=0u;byte<expected.size();++byte)
+                if((*binary)[byte]!=expected[byte])xrecordValuesValid=false;
+        }
+    }
+};
+static bool binaryDxfXrecordChunks310To319FileCallbackBoundary(
+    const std::filesystem::path& directory){
+    if(!writeBinaryDxfXrecordChunks310To319CliCorpus(directory))return false;
+    const auto path=directory/"binary-dxf-xrecord-chunks-310-319-callback-boundary.dxf";
+    BinaryDxfXrecordChunkSink310To319 sink;sink.enabled=false;
+    dxfRW reader(path.string().c_str());
+    std::ifstream completeInput(
+        directory/"xrecord-binary-groups-310-319-complete.dxf",std::ios::binary);
+    if(!completeInput)return false;
+    const std::string complete((std::istreambuf_iterator<char>(completeInput)),{});
+    for(int code=310;code<=319;++code){
+        const std::string group="group"+std::to_string(code);
+        const std::vector<std::string> cases{
+            group+"-length-truncated",
+            group+"-payload-truncated-0",
+            group+"-payload-truncated-1",
+            group+"-payload-truncated-2"};
+        for(const auto& caseName:cases){
+            std::ifstream malformedInput(directory/(caseName+".dxf"),
+                                         std::ios::binary);
+            if(!malformedInput)return false;
+            const std::string malformed(
+                (std::istreambuf_iterator<char>(malformedInput)),{});
+            const unsigned previous=sink.xrecordCallbacks;
+            if(!writeFile(path,malformed)||reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous)return false;
+            if(!writeFile(path,complete)||!reader.read(&sink,false)
+                ||sink.xrecordCallbacks!=previous+1u
+                ||!sink.xrecordValuesValid)return false;
+        }
+    }
+    return true;
+}
 static double binaryDxfXrecordPointValue10To17(int pointCode,int component){
     return static_cast<double>(pointCode*10+component)+0.125;
 }
@@ -2754,6 +2873,9 @@ int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-group102-control-cli-corpus"){
         return writeBinaryDxfXrecordGroup102ControlStringCliCorpus(argv[2])?0:1;
     }
+    if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-binary-310-319-cli-corpus"){
+        return writeBinaryDxfXrecordChunks310To319CliCorpus(argv[2])?0:1;
+    }
     if(argc==3&&std::string(argv[1])=="--write-binary-dxf-xrecord-points-10-17-cli-corpus"){
         return writeBinaryDxfXrecordPoints10To17CliCorpus(argv[2])?0:1;
     }
@@ -2799,6 +2921,7 @@ int main(int argc,char* argv[]) {
     if(!binaryDxfXrecordTextGroups6To9FileCallbackBoundary(directory))return 80;
     if(!binaryDxfXrecordTextGroups300To309FileCallbackBoundary(directory))return 81;
     if(!binaryDxfXrecordGroup102ControlStringFileCallbackBoundary(directory))return 85;
+    if(!binaryDxfXrecordChunks310To319FileCallbackBoundary(directory))return 86;
     if(!binaryDxfXrecordPoints10To17FileCallbackBoundary(directory))return 82;
     if(!binaryDxfXrecordPoints210To219FileCallbackBoundary(directory))return 83;
     if(!binaryDxfXdataIntegerFileCallbackBoundary(directory))return 68;

@@ -1,0 +1,7 @@
+# Binary DXF XRECORD groups 310–319 binary-chunk truncation and CLI preservation
+
+Autodesk classifies XRECORD groups 310–319 as binary chunks. The local XRECORD classifier routes those codes through the binary reader, which consumes a length byte and a bounded payload; the XRECORD parser retains the bytes as typed `BINARY`. [Autodesk XRECORD group-code table](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm).
+
+The generated AC1027 control carries a unique three-byte chunk at every code 310–319. Forty malformed files truncate before each length byte or after the declared length with zero, one, or two payload bytes. All refuse before XRECORD callback publication, preserve preexisting CLI destination sentinels, and pass corrected input on the same `dxfRW` reader. The complete callback retains all ten byte vectors and converts through `dwg2dxf`.
+
+Regular and ASan/UBSan focused CTests pass 2/2. The clean-clone inventory adds exactly one CTest: 1,542 → 1,543, with no removals; inventory, manifest and workflow checks pass. No production parser code changed. This generated-input result does not establish independent producer interoperability or XRECORD output retention. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](docs/research/parser-security-binary-dxf-xrecord-binary-chunks-310-319-cli-output-preservation-2026-12-05.json).

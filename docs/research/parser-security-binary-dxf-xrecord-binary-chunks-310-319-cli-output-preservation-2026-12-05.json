@@ -1,0 +1,63 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-binary-chunks-310-319-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-binary-chunks310-319-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD binary chunk groups 310\u2013319, each with a three-byte payload",
+    "owner": "dxfReaderBinary::readBinary, DRW_XRecord::parseCode binary-to-typed-vector decode, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "Autodesk classifies XRECORD groups 310\u2013319 as Binary chunk. Locally, xRecordCodeIsBinary includes these groups; dxfReaderBinary::readBinary consumes the one-byte length and bounded payload, and decodeXRecordBinary retains the bytes as a typed BINARY value.",
+    "model": "Generated AC1027 callback controls verify all ten code-ordered BINARY vectors. Existing generic group-310/311\u2013318/319 record controls do not exercise this XRECORD typed-value callback path. No independent producer interpretation is claimed.",
+    "external": "Autodesk DXF Group Codes for Xrecords: https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordChunks310To319CliCorpus",
+    "generatorLines": "2305-2385",
+    "fileReaderMember": "binaryDxfXrecordChunks310To319FileCallbackBoundary",
+    "fileReaderLines": "2388-2422",
+    "cliDispatchLines": "2876-2878",
+    "callbackSuiteLines": "2924-2924",
+    "testSourceSha256": "78c973d63318bf969dde74a02346adc6f01e081c77d7cdd5c3222d6219759116",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_binary_310_319_cli_output",
+    "cmakeLines": "2595-2603",
+    "cmakeSourceSha256": "bcc8855a921f3c08cb710598b7abdd54342ecad11f92c4bfb309f3bc1e454278",
+    "testHarness": "tests/run_binary_dxf_xrecord_binary_310_319_cli_output_test.cmake",
+    "testHarnessSha256": "1bf2b99a3d467cd7fdf61e78efa52f1763785a97959a3b410570d943b1743631",
+    "manifestSha256": "95f05f313cbda5ed261d06bff21c35082875b575bef5f8e5fcdb65da2927de33",
+    "testedRevision": "aaa3235704aa218c7e63de0a248cf088d58a342a",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF XRECORD contains every code 310\u2013319 with a unique three-byte payload. Each complete record is checked for its two-byte little-endian group code, one-byte length 3, and exact payload.",
+    "malformedInputs": "For each of ten codes, generate one file truncated before the length byte and three files carrying the declared length but only zero, one, or two payload bytes, producing forty malformed files.",
+    "fileReader": "All forty files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after each failure; the callback retains ten exact three-byte BINARY vectors.",
+    "destination": "The CMake harness seeds each CLI output with a sentinel and invokes dwg2dxf using -y -v2010.",
+    "refusal": "All forty incomplete length/payload files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete ten-group XRECORD binary control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies generated AC1027 XRECORD binary-chunk framing and current-reader typed-byte retention. It does not establish independent producer interoperability, XRECORD output retention, or DWG encoding."
+  },
+  "verification": {
+    "regular": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j2; ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_binary_310_319_cli_output$' --output-on-failure: 2/2 passed; CLI corpus 0.15 seconds.",
+    "asanUbsan": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j2; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_binary_310_319_cli_output$' --output-on-failure: 2/2 passed; CLI corpus completed in 2.75 seconds within its 30-second timeout.",
+    "cleanInventory": {
+      "baseCount": 1542,
+      "candidateCount": 1543,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_binary_310_319_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "3c8c73bd7dd4cf677f9ed371ecb6e2cddffcd19cb38b65eca1883f0bb7117141",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}
