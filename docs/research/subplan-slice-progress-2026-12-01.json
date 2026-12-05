@@ -11755,12 +11755,48 @@
         "readiness": "conditional",
         "dependsOn": "Select one exact source/version count or length owner outside the completed AC1021 standalone TABLECONTENT column, row, cell custom-data, merged-range and field-reference counts, row count, per-row cell count, cell-content count and per-content attribute count; bind its field layout to ODA and an available source-bound positive control.",
         "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
-        "status": "open",
+        "status": "retired",
         "evidence": [],
         "completionCommit": null,
         "scopePolicy": "One source/version/count field per child; keep the unselected versioned count and length owners in the residual.",
+        "supersededBy": [
+          "SEC.4.ac1024-table-row-range-count-corpus",
+          "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-range-count"
+        ],
+        "readinessReason": "This conditional residual is retired into the exact AC1024 TABLE break row-range count qualification and a new residual for the remaining source/version count and length owners."
+      },
+      {
+        "id": "SEC.4.ac1024-table-row-range-count-corpus",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify the AC1024 TABLE break row-range count guard against the ODA-defined R2010 postamble and a generated valid range",
+        "stage": "test",
+        "readiness": "ready",
+        "dependsOn": "ODA v5.4.1 §20.4.96.2 specifies the R2010 TABLE break row-range BL count and repeated 3BD/BL/BL layout; the committed TABLE parser guard and generated frame control are available.",
+        "acceptance": "Generate a valid AC1024 TABLE with one break row range. Change only the BL count to 100001 while preserving all following body bits, string stream and handle stream. Prove the 100000-item local guard marks the optional row-range tail incomplete without traversing the declared run and that the same parser instance accepts a corrected count. Treat 100000 as a local resource cap, not a format maximum.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.md",
+          "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.json"
+        ],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
         "supersededBy": [],
-        "readinessReason": "The AC1021 standalone TABLECONTENT field-reference count child is closed. Select and bind the next exact versioned DWG count/length owner, ODA field layout, parser guard, positive control and retry contract before implementation."
+        "readinessReason": "The ODA-defined AC1024 TABLE row-range field and parser owner are bound; the generated valid range, count-only 100001 mutation, preserved suffix/streams, incomplete-tail result and corrected same-instance retry pass in the focused clean Debug CTest."
+      },
+      {
+        "id": "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-range-count",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify remaining DWG versioned count and length owners after the AC1024 TABLE break row-range count",
+        "stage": "test",
+        "readiness": "conditional",
+        "dependsOn": "Select one exact source/version count or length owner outside the completed AC1021 TABLECONTENT column, row, per-row cell, cell-content, per-content attribute, column/row/cell custom-data, merged-range and field-reference counts and the completed AC1024 TABLE break row-range count; bind its field layout to ODA and an available source-bound positive control.",
+        "acceptance": "Mutate only the selected count or length field; prove the intended guard and diagnostic are reached before allocation or traversal grows unbounded. Keep the valid control, output/caller-state preservation and corrected retry wherever supported. Do not infer a format maximum from a resource ceiling.",
+        "status": "open",
+        "evidence": [],
+        "completionCommit": null,
+        "scopePolicy": "One source/version/count field per child; keep unselected table-content and other DWG count/length owners in the residual.",
+        "supersededBy": [],
+        "readinessReason": "The AC1024 TABLE break row-range count child is closed. Other versioned DWG count/length candidates still need exact field, ODA layout, parser guard, positive-control provenance and retry contract bound before implementation."
       }
     ]
   },
@@ -15626,6 +15662,26 @@
       "evidence": [
         "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.md",
         "docs/research/parser-security-ac1021-tablecontent-field-reference-count-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "ODA v5.4.1 §20.4.96.2 defines the AC1024 TABLE break row-range count as BL and requires at least one range. A generated one-range control parses completely; a paired count-100001 control preserves the same body prefix and suffix, detached string stream and handle stream, reaches the local 100000-item cap, records the optional tail as incomplete without traversal, and passes corrected same-instance retry. The complete one-field qualification is split from the broader residual and unselected versioned count/length work remains open.",
+      "addedIds": [
+        "SEC.4.ac1024-table-row-range-count-corpus",
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1024-table-row-range-count"
+      ],
+      "retiredIds": [
+        "SEC.4.remaining-dwg-versioned-count-length-after-ac1021-tablecontent-field-reference-count"
+      ],
+      "oldActiveTotal": 104,
+      "newActiveTotal": 105,
+      "oldCompletedTotal": 100,
+      "newCompletedTotal": 101,
+      "evidence": [
+        "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.md",
+        "docs/research/parser-security-ac1024-table-row-range-count-2026-12-05.json"
       ]
     }
   ],
