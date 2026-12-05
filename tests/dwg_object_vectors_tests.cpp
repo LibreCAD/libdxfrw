@@ -17564,6 +17564,7 @@ struct R2010EmbeddedTableFrame {
     std::uint64_t rowCountStartBit {0};
     std::uint64_t rowCountEndBit {0};
     std::uint64_t rowCellCountStartBit {0};
+    std::uint64_t rowCellCountEndBit {0};
     std::uint64_t columnCustomItemCountStartBit {0};
     std::uint64_t cellCustomItemCountStartBit {0};
     std::uint64_t cellContentCountStartBit {0};
@@ -17793,6 +17794,8 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
             if (row == 0u)
                 frame.rowCellCountStartBit = body.bitCount();
             body.putBitLong(static_cast<std::int32_t>(rowCellCount));
+            if (row == 0u)
+                frame.rowCellCountEndBit = body.bitCount();
             for (std::uint32_t column = 0; column < columnCount; ++column) {
                 body.putBitLong(cellStateFlags); // cell state flags
                 body.putBitLong(0); // cell custom data
@@ -17874,6 +17877,7 @@ bool makeR2010EmbeddedTableFrame(R2010EmbeddedTableFrame& frame,
     } else {
         frame.rowCellCountStartBit = body.bitCount();
         body.putBitLong(static_cast<std::int32_t>(rowCellCount)); // cells in row
+        frame.rowCellCountEndBit = body.bitCount();
         body.putBitLong(cellStateFlags); // cell state flags
         body.putBitLong(0); // cell custom data
         frame.cellCustomItemCountStartBit = body.bitCount();
@@ -19974,6 +19978,46 @@ void testR2010EmbeddedTableContentVector(TestContext& t) {
                      && retried.m_content.m_rows.size() == 1u
                      && retried.m_content.m_rows[0].m_cells.size() == 1u,
                  "AC1024 inline TABLE same-instance retry accepts corrected row count");
+    }
+
+    R2010EmbeddedTableFrame overLimitCellFrame;
+    const bool overLimitCellBuilt = makeR2010EmbeddedTableFrame(
+        overLimitCellFrame, 1u, 1u, 1001u);
+    t.expect(overLimitCellBuilt,
+             "AC1024 inline TABLE over-limit row-cell-count control builds");
+    if (overLimitCellBuilt) {
+        t.expect(sameR2010TableExceptCount(
+                     frame, frame.rowCellCountStartBit,
+                     frame.rowCellCountEndBit, overLimitCellFrame,
+                     overLimitCellFrame.rowCellCountStartBit,
+                     overLimitCellFrame.rowCellCountEndBit),
+                 "AC1024 inline TABLE over-limit row-cell count changes only the count field");
+
+        TableDwgCodecProbe retried;
+        dwgBuffer overLimitInput(overLimitCellFrame.bytes.data(),
+                                 overLimitCellFrame.bytes.size(), &codec);
+        const bool overLimitParsed = retried.parseDwg(
+            DRW::AC1024, &overLimitInput, overLimitCellFrame.handleBits);
+        t.expect(overLimitParsed && overLimitInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && !retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.empty()
+                     && retried.m_content.m_rows.empty()
+                     && cursorBit(overLimitInput)
+                         == overLimitCellFrame.tableContentStartBit,
+                 "AC1024 inline TABLE over-limit row-cell count preserves the committed entity prefix");
+
+        dwgBuffer correctedInput(frame.bytes.data(), frame.bytes.size(),
+                                 &codec);
+        const bool correctedParsed = retried.parseDwg(
+            DRW::AC1024, &correctedInput, frame.handleBits);
+        t.expect(correctedParsed && correctedInput.isGood()
+                     && retried.m_hasSemanticContent
+                     && retried.m_semanticContentComplete
+                     && retried.m_content.m_columns.size() == 1u
+                     && retried.m_content.m_rows.size() == 1u
+                     && retried.m_content.m_rows[0].m_cells.size() == 1u,
+                 "AC1024 inline TABLE same-instance retry accepts corrected row-cell count");
     }
 
     const auto buildReferenceContentFrame = [](
