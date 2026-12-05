@@ -1,0 +1,63 @@
+{
+  "schema": "libdxfrw-parser-security-binary-dxf-xrecord-real-groups-38-59-cli-output-preservation-v1",
+  "slice": "SEC.4.binary-dxf-xrecord-real-groups38-59-truncation-cli-output-preservation",
+  "status": "complete",
+  "date": "2026-12-05",
+  "profile": {
+    "format": "Binary DXF",
+    "version": "AC1027 source converted to DXF 2010 output",
+    "field": "XRECORD real-valued group codes 38\u201359, 22 doubles",
+    "owner": "dxfReaderBinary::readDouble, DRW_XRecord::parseCode typed value assembly, file-backed dxfRW reader, and dwg2dxf output publication"
+  },
+  "authority": {
+    "classifier": "Autodesk lists XRECORD groups 38\u201359 as Real. Locally, xRecordCodeIsDouble includes this exact range; dxfReaderBinary::readDouble consumes each eight-byte value and rejects non-finite doubles.",
+    "model": "Generated AC1027 callback controls verify all 22 code-ordered DOUBLE values. This is generated parser coverage and does not claim an independent producer interpretation.",
+    "external": "Autodesk DXF Group Codes for Xrecords: https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm"
+  },
+  "owner": {
+    "testSource": "tests/dxf_whole_source_tests.cpp",
+    "generatorMember": "writeBinaryDxfXrecordDoubles38To59CliCorpus",
+    "generatorLines": "1908-1944",
+    "fileReaderMember": "binaryDxfXrecordDoubles38To59FileCallbackBoundary",
+    "fileReaderLines": "1962-1990",
+    "cliDispatchLines": "2666-2668",
+    "callbackSuiteLines": "2718-2718",
+    "testSourceSha256": "fa4e523dcc7e16124cf78680ef3083ad7b6bc269de97f7c87e4117f7f0c47d15",
+    "cmakeSource": "tests/CMakeLists.txt",
+    "ctest": "libdxfrw_security_binary_dxf_xrecord_doubles_38_59_cli_output",
+    "cmakeLines": "2550-2558",
+    "cmakeSourceSha256": "63e5aff4689402a66077d04eb559758eae7619055112b8d7bcc6be4d616e0967",
+    "testHarness": "tests/run_binary_dxf_xrecord_doubles_38_59_cli_output_test.cmake",
+    "testHarnessSha256": "405cf848d012430f6e890e1823236ecdddfdf521d565c77621905439c720bfc1",
+    "manifestSha256": "ab75ec1767a38d5d5fb631423af86655adfc171a11133df51c5dffcebe9fb1d4",
+    "testedRevision": "caaff7b9f7c03ce27217ef3c739122879a0ff427",
+    "testedWorkingTree": "The test source, CMake registration, harness, and required-test manifest are pinned by the SHA-256 digests above; no src/ or dwg2dxf/ source changed."
+  },
+  "control": {
+    "generator": "The generated AC1027 Binary DXF XRECORD contains all real codes 38\u201359 in order, each with a distinct finite double. The fixture verifies each two-byte little-endian group-code prefix and all eight payload bytes before making truncations.",
+    "malformedInputs": "For each of 22 code values, end the stream after the group code and payload prefixes zero through seven, producing 176 malformed files.",
+    "fileReader": "All 176 files refuse without publishing the XRECORD callback. The same dxfRW reader accepts the complete corrected control after each failure; the callback retains all 22 exact typed DOUBLE values.",
+    "destination": "The CMake harness seeds each CLI output with a sentinel and invokes dwg2dxf using -y -v2010.",
+    "refusal": "All 176 truncated-double files fail during import and leave their destinations byte-for-byte equal to their sentinels.",
+    "correctedInput": "The complete XRECORD real-value control converts successfully through the CLI. CLI output retention of the XRECORD is not asserted.",
+    "limits": "This profile qualifies generated AC1027 component framing and current-reader double retention. It does not establish independent producer interoperability, XRECORD output retention, native-created input behavior, or DWG encoding."
+  },
+  "verification": {
+    "regular": "cmake --build build-gcc --target libdxfrw_whole_source_tests dwg2dxf -j2; ctest --test-dir build-gcc -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_doubles_38_59_cli_output$' --output-on-failure: 2/2 passed; CLI corpus 0.52 seconds.",
+    "asanUbsan": "cmake --build build-asan-custom --target libdxfrw_whole_source_tests dwg2dxf -j2; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-asan-custom -R '^libdxfrw_whole_source_capture$|^libdxfrw_security_binary_dxf_xrecord_doubles_38_59_cli_output$' --output-on-failure: 2/2 passed; CLI corpus completed in 11.67 seconds within its 60-second timeout.",
+    "cleanInventory": {
+      "baseCount": 1540,
+      "candidateCount": 1541,
+      "added": [
+        "libdxfrw_security_binary_dxf_xrecord_doubles_38_59_cli_output"
+      ],
+      "removed": [],
+      "nameDigest": "0716e77d2df099e79152fe00850cd7e47c5a7d6ef70fb1e096ab666e4c47c373",
+      "checks": [
+        "check-inventory PASS",
+        "check-manifest PASS",
+        "check_qualification_workflow.py PASS"
+      ]
+    }
+  }
+}

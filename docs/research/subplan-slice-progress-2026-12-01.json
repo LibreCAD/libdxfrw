@@ -14226,13 +14226,53 @@
         "stage": "test",
         "completionCommit": null,
         "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
-        "supersededBy": [],
+        "supersededBy": [
+          "SEC.4.binary-dxf-xrecord-real-groups38-59-truncation-cli-output-preservation",
+          "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-real-groups38-59-cli-output-preservation.remaining"
+        ],
         "readiness": "conditional",
         "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, doubles 140\u2013149, text 1\u20134/6\u20139/300\u2013309, points 10\u201317, and component groups 210\u2013219. Other XDATA semantics, XRECORD output retention, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
         "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
+        "status": "retired",
+        "evidence": [],
+        "readinessReason": "The XRECORD real-value groups 38\u201359 truncation boundary is closed as a separate child. Other XDATA semantics, XRECORD output retention, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain open."
+      },
+      {
+        "id": "SEC.4.binary-dxf-xrecord-real-groups38-59-truncation-cli-output-preservation",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Qualify truncated Binary DXF double refusal for XRECORD real groups 38\u201359, typed DOUBLE retention, callback state, destination preservation, and corrected retry.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "Qualify all 22 real-valued XRECORD codes in groups 38\u201359 for generated AC1027 input; keep independent producer interpretation, XRECORD output retention, and DWG evidence separate.",
+        "supersededBy": [],
+        "readiness": "ready",
+        "dependsOn": "Autodesk lists XRECORD groups 38\u201359 as Real. Local xRecordCodeIsDouble includes this range; dxfReaderBinary::readDouble consumes each eight-byte value and rejects non-finite doubles. The generated AC1027 XRECORD and dwg2dxf output route are established.",
+        "acceptance": "For each real-valued XRECORD group 38\u201359 in generated AC1027 Binary DXF, end the file after the two-byte group code and at each of eight payload prefixes. Require refusal without XRECORD callback publication, destination sentinel preservation, and corrected same-reader/CLI success. On the complete control, verify all 22 code-ordered typed DOUBLE values. Do not claim independent producer interoperability, XRECORD output retention, or DWG behavior.",
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-binary-dxf-xrecord-real-groups-38-59-cli-output-preservation-2026-12-05.md",
+          "docs/research/parser-security-binary-dxf-xrecord-real-groups-38-59-cli-output-preservation-2026-12-05.json",
+          "tests/dxf_whole_source_tests.cpp",
+          "tests/run_binary_dxf_xrecord_doubles_38_59_cli_output_test.cmake",
+          "tests/CMakeLists.txt",
+          "metadata/qualification-required-tests-v1.json"
+        ],
+        "readinessReason": "All 176 generated incomplete double payloads across groups 38\u201359 pass file-reader refusal, callback withholding, destination sentinel, and corrected retry controls. The complete callback retains all 22 expected typed values. Regular and ASan/UBSan focused tests plus clean 1,541-test inventory, manifest and workflow checks pass. No production parser code changed."
+      },
+      {
+        "id": "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-real-groups38-59-cli-output-preservation.remaining",
+        "parent": "SEC.untrusted-input-resilience",
+        "deliverable": "Select the next unqualified XDATA value/size, DXF record, DWG entity/object/file-frame, or conversion-output failure owner after Binary DXF XRECORD real groups 38\u201359 truncation boundary.",
+        "stage": "test",
+        "completionCommit": null,
+        "scopePolicy": "One exact XDATA code family or DXF/DWG input/output owner per child; preserve unqualified owners as conditional work.",
+        "supersededBy": [],
+        "readiness": "conditional",
+        "dependsOn": "Binary DXF selected profiles cover the named XDATA reader/output gates and typed XRECORD truncation profiles for I64 160\u2013169, I16 170\u2013179/60\u201379/270\u2013279, I32 90\u201399, real groups 38\u201359 and 140\u2013149, text 1\u20134/6\u20139/300\u2013309, points 10\u201317, and component groups 210\u2013219. Other XDATA semantics, XRECORD output retention, independent producers, DWG behavior, object-graph closure and remaining DXF/DWG owners remain distinct.",
+        "acceptance": "Select one exact remaining reader or output owner; provide source-backed valid and malformed controls, intended refusal, destination/state behavior, and corrected retry wherever supported. Keep code/value semantics and producer/version scope explicit.",
         "status": "open",
         "evidence": [],
-        "readinessReason": "The selected X/Y/Z component-double truncation boundary for XRECORD groups 210\u2013219 is covered for generated AC1027 input. XRECORD CLI retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
+        "readinessReason": "The selected real-double truncation boundary for XRECORD groups 38\u201359 is covered for generated AC1027 input. XRECORD CLI retention, independent producer interpretation, DWG behavior, other XDATA semantics and remaining DXF/DWG input/output owners have not been qualified."
       }
     ]
   },
@@ -18584,6 +18624,26 @@
       "evidence": [
         "docs/research/parser-security-binary-dxf-xrecord-points-210-219-cli-output-preservation-2026-12-05.md",
         "docs/research/parser-security-binary-dxf-xrecord-points-210-219-cli-output-preservation-2026-12-05.json"
+      ]
+    },
+    {
+      "kind": "split_active_slice",
+      "plan": "cybersecurity",
+      "reason": "Autodesk lists XRECORD groups 38\u201359 as Real. The local xRecordCodeIsDouble classifier includes exactly this range, and dxfReaderBinary::readDouble consumes eight bytes and rejects non-finite values. Generated AC1027 controls cover all eight incomplete prefixes for all 22 codes, complete typed values, callback withholding, CLI destination preservation, and corrected retries. The completed scope is this exact XRECORD real-value reader boundary; output retention, independent producer interpretation, and DWG behavior remain separate.",
+      "addedIds": [
+        "SEC.4.binary-dxf-xrecord-real-groups38-59-truncation-cli-output-preservation",
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-real-groups38-59-cli-output-preservation.remaining"
+      ],
+      "retiredIds": [
+        "SEC.4.residual-dxf-dwg-truncation-after-binary-dxf-xrecord-component-groups210-219-cli-output-preservation.remaining"
+      ],
+      "oldActiveTotal": 121,
+      "newActiveTotal": 122,
+      "oldCompletedTotal": 116,
+      "newCompletedTotal": 117,
+      "evidence": [
+        "docs/research/parser-security-binary-dxf-xrecord-real-groups-38-59-cli-output-preservation-2026-12-05.md",
+        "docs/research/parser-security-binary-dxf-xrecord-real-groups-38-59-cli-output-preservation-2026-12-05.json"
       ]
     }
   ],
