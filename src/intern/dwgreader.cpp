@@ -39,6 +39,20 @@
 #include <string>
 #include <utility>
 
+thread_local std::size_t dwgReader::m_isoCandidateTestFrameByteLimit = 0u;
+thread_local std::size_t dwgReader::m_isoCandidateTestAggregateByteLimit = 0u;
+
+bool dwgReader::isoCandidateFrameWithinLimit(std::size_t bodyBytes,
+                                             std::size_t limit) noexcept {
+  return bodyBytes <= limit;
+}
+
+bool dwgReader::isoCandidateAggregateWithinLimit(
+    std::size_t bodyBytes, std::size_t retainedBytes,
+    std::size_t limit) noexcept {
+  return retainedBytes <= limit && bodyBytes <= limit - retainedBytes;
+}
+
 bool dwgReader::missingDwgTemplate() {
     if (version >= DRW::AC1018) {
         // ODA requires this section, but known producers omit it. Retain the
@@ -1175,6 +1189,236 @@ bool dwgReader::classificationsMatch(
          expected.bodyByteSize == observed.bodyByteSize &&
          expected.fixedObjectShell == observed.fixedObjectShell &&
          expected.route == observed.route;
+}
+
+void dwgReader::clearDwgIsoReaderCandidateFrames() noexcept {
+  m_dwgIsoReaderCandidate.reset();
+}
+
+void dwgReader::validateDwgIsoReaderCandidateLineOwner(
+    std::uint32_t lineHandle, std::uint32_t parentHandle) noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->captureFailed ||
+      lineHandle != candidate->requestedHandles[static_cast<std::size_t>(
+                        DwgIsoCandidateFrameKind::Line)])
+    return;
+
+  const std::uint32_t expectedOwner =
+      candidate->requestedHandles[static_cast<std::size_t>(
+          DwgIsoCandidateFrameKind::BlockHeader)];
+  if (parentHandle == expectedOwner) {
+    candidate->selectedLineOwnerValidated = true;
+    return;
+  }
+
+  // This is an optional observation path. A wrong or absent selected owner
+  // invalidates only the candidate; the parsed LINE keeps its ordinary route.
+  for (DwgIsoCandidateFrame &frame : candidate->frames)
+    frame = {};
+  candidate->retainedBodyBytes = 0u;
+  candidate->captureFailure = DwgIsoCandidateCaptureFailure::OwnerMismatch;
+  candidate->captureFailed = true;
+  candidate->complete = false;
+}
+
+void dwgReader::deliverDwgIsoReaderCandidateFrames(
+    DRW_Interface &intfa) noexcept {
+  // Detach the candidate from reader state before calling out. A callback may
+  // re-enter the reader; that must not invalidate the borrowed frame set while
+  // the observer is still using it.
+  std::unique_ptr<DwgIsoReaderCandidate> candidate =
+      std::move(m_dwgIsoReaderCandidate);
+  auto *const observer = dynamic_cast<DwgIsoReaderCandidateRequest *>(&intfa);
+  if (candidate == nullptr || !candidate->complete ||
+      !candidate->selectedLineOwnerValidated || observer == nullptr)
+    return;
+  try {
+    observer->observeDwgIsoReaderCandidateFrames(candidate->frames);
+  } catch (...) {
+    // Candidate inspection is optional. Do not let an observer allocation
+    // or callback failure change the result of the completed DWG read.
+  }
+  // The local owner releases the bounded frame set when this callback scope
+  // ends, including when the observer throws.
+}
+
+bool dwgReader::requestDwgIsoReaderCandidateFrames(
+    const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept {
+  if (version != DRW::AC1024 || m_dwgIsoReaderCandidate != nullptr)
+    return false;
+  for (std::size_t i = 0; i < handles.size(); ++i) {
+    if (handles[i] == 0u || handles[i] == DRW::NoHandle)
+      return false;
+    for (std::size_t j = 0; j < i; ++j) {
+      if (handles[i] == handles[j])
+        return false;
+    }
+  }
+  try {
+    auto candidate = std::make_unique<DwgIsoReaderCandidate>();
+    candidate->requestedHandles = handles;
+    m_dwgIsoReaderCandidate = std::move(candidate);
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+void dwgReader::captureDwgIsoReaderCandidateFrames(
+    dwgBuffer *dbuf) noexcept {
+  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
+  if (candidate == nullptr || candidate->complete || candidate->captureFailed)
+    return;
+  const std::size_t frameByteLimit =
+      m_isoCandidateTestFrameByteLimit == 0u
+          ? MaxIsoCandidateFrameBytes
+          : std::min(m_isoCandidateTestFrameByteLimit,
+                     MaxIsoCandidateFrameBytes);
+  const std::size_t aggregateByteLimit =
+      m_isoCandidateTestAggregateByteLimit == 0u
+          ? MaxIsoCandidateAggregateBytes
+          : std::min(m_isoCandidateTestAggregateByteLimit,
+                     MaxIsoCandidateAggregateBytes);
+  const auto discardCandidate =
+      [candidate](DwgIsoCandidateCaptureFailure failure =
+                      DwgIsoCandidateCaptureFailure::Other) noexcept {
+    for (DwgIsoCandidateFrame &frame : candidate->frames)
+      frame = {};
+    candidate->retainedBodyBytes = 0u;
+    candidate->captureFailure = failure;
+    candidate->complete = false;
+    candidate->captureFailed = true;
+  };
+  if (version != DRW::AC1024 || dbuf == nullptr ||
+      m_dwgSourceFrameLedger.empty() ||
+      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::InProgress) {
+    discardCandidate();
+    return;
+  }
+
+  try {
+    std::array<DwgIsoCandidateFrame,
+               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        captured{};
+    // Match each handle to the resolved type expected by its selected slot.
+    static constexpr std::array<
+        std::int16_t,
+        static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        expectedResolvedTypes{{
+            dwgType::LINE,
+            DRW::DwgBlockRecordObjectType,
+            DRW::DwgBlockControlObjectType,
+            DRW::DwgAppIdObjectType,
+            DRW::DwgAppIdControlObjectType,
+            DRW::DwgLayerObjectType,
+            DRW::DwgLayerControlObjectType,
+        }};
+    std::size_t retainedBytes = 0u;
+    for (std::size_t i = 0; i < candidate->requestedHandles.size(); ++i) {
+      const std::uint32_t handle = candidate->requestedHandles[i];
+      const auto objectIt = ObjectMap.find(handle);
+      const auto sourceIt = m_dwgSourceFrameIndexes.find(handle);
+      if (objectIt == ObjectMap.end() ||
+          sourceIt == m_dwgSourceFrameIndexes.end() ||
+          sourceIt->second >= m_dwgSourceFrameLedger.size()) {
+        discardCandidate();
+        return;
+      }
+      const objHandle &object = objectIt->second;
+      const DRW_DwgFrameCoverageEntry &source =
+          m_dwgSourceFrameLedger[sourceIt->second];
+      if (object.handle != handle || source.m_handle != handle ||
+          object.loc != source.m_sourceOffset ||
+          object.sourceOrdinal != source.m_sourceMapOrdinal ||
+          object.sourceOffsetSpace != source.m_sourceOffsetSpace ||
+          source.m_sourceOffsetSpace !=
+              DRW_DwgFrameOffsetSpace::DecodedBuffer) {
+        discardCandidate();
+        return;
+      }
+
+      dwgBuffer sizeProbe = dbuf->forkIndependent();
+      if (!sizeProbe.setPosition(source.m_sourceOffset)) {
+        discardCandidate();
+        return;
+      }
+      const std::int32_t encodedBodyBytes = sizeProbe.getModularShort();
+      const std::uint64_t encodedHandleBits = sizeProbe.getUModularChar();
+      const std::uint64_t bodyStart = sizeProbe.getPosition();
+      if (!sizeProbe.isGood() || encodedBodyBytes < 0 ||
+          encodedHandleBits > std::numeric_limits<std::uint32_t>::max() ||
+          bodyStart > dbuf->size() ||
+          static_cast<std::uint64_t>(encodedBodyBytes) >
+              dbuf->size() - bodyStart ||
+          dbuf->size() - bodyStart -
+                  static_cast<std::uint64_t>(encodedBodyBytes) <
+              sizeof(std::uint16_t)) {
+        discardCandidate();
+        return;
+      }
+      const std::size_t bodyBytes =
+          static_cast<std::size_t>(encodedBodyBytes);
+      if (!isoCandidateFrameWithinLimit(bodyBytes, frameByteLimit)) {
+        candidate->captureFailureBodyBytes = bodyBytes;
+        discardCandidate(DwgIsoCandidateCaptureFailure::FrameLimit);
+        return;
+      }
+      if (!isoCandidateAggregateWithinLimit(bodyBytes, retainedBytes,
+                                            aggregateByteLimit)) {
+        candidate->captureFailureBodyBytes = bodyBytes;
+        discardCandidate(DwgIsoCandidateCaptureFailure::AggregateLimit);
+        return;
+      }
+
+      ++candidate->frameReadCount;
+      candidate->frameReadBodyBytes += bodyBytes;
+      DwgObjectFrame frame;
+      dwgBuffer frameProbe = dbuf->forkIndependent();
+      if (!frame.readAt(frameProbe, version, source.m_sourceOffset) ||
+          frame.body().size() != bodyBytes ||
+          frame.handleStreamBitSize() != encodedHandleBits ||
+          frame.objectDataBitSize() + frame.handleStreamBitSize() !=
+              bodyBytes * 8u) {
+        discardCandidate();
+        return;
+      }
+      dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
+      const std::uint16_t encodedType = body.getObjType(version);
+      if (!body.isGood()) {
+        discardCandidate();
+        return;
+      }
+      std::uint16_t resolvedType = encodedType;
+      const auto classIt = classesmap.find(encodedType);
+      if (classIt != classesmap.end() && classIt->second != nullptr &&
+          classIt->second->dwgType > 0 &&
+          classIt->second->dwgType <=
+              std::numeric_limits<std::uint16_t>::max()) {
+        resolvedType = static_cast<std::uint16_t>(classIt->second->dwgType);
+      }
+      if (resolvedType != static_cast<std::uint16_t>(expectedResolvedTypes[i])) {
+        discardCandidate();
+        return;
+      }
+
+      DwgIsoCandidateFrame &receipt = captured[i];
+      receipt.handle = handle;
+      receipt.sourceOffset = source.m_sourceOffset;
+      receipt.sourceOrdinal = source.m_sourceMapOrdinal;
+      receipt.offsetSpace = source.m_sourceOffsetSpace;
+      receipt.encodedType = encodedType;
+      receipt.resolvedType = resolvedType;
+      receipt.objectDataBitSize = frame.objectDataBitSize();
+      receipt.handleStreamBitSize = frame.handleStreamBitSize();
+      receipt.body = std::move(frame.body());
+      retainedBytes += bodyBytes;
+    }
+    candidate->frames = std::move(captured);
+    candidate->retainedBodyBytes = retainedBytes;
+    candidate->complete = true;
+  } catch (...) {
+    discardCandidate();
+  }
 }
 
 void dwgReader::recordDwgFramePhaseSnapshot(
@@ -2952,6 +3196,9 @@ void dwgReader::finalizeDwgFrameCoverage(DRW_Interface &intfa,
 
 void dwgReader::finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
                                                 bool readCompleted) noexcept {
+  if (!readCompleted) {
+    clearDwgIsoReaderCandidateFrames();
+  }
   try {
     finalizeDwgFrameCoverage(intfa, readCompleted);
   } catch (...) {
@@ -2961,6 +3208,12 @@ void dwgReader::finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
       m_dwgFrameCoveragePublished = true;
     }
   }
+  if (readCompleted &&
+      m_dwgFrameCoverageStatus == DRW_DwgFrameCoverageStatus::FinalizedComplete &&
+      !m_dwgFrameCoverageIntegrityViolation)
+    deliverDwgIsoReaderCandidateFrames(intfa);
+  else
+    clearDwgIsoReaderCandidateFrames();
 }
 
 namespace {
@@ -8656,6 +8909,10 @@ bool dwgReader::readDwgHandles(dwgBuffer *dbuf, std::uint64_t offset,
 bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                               DwgIntegrityAddressSpace offsetSpace) {
   DRW_DBG("\ndwgReader::readDwgTables start\n");
+  // Capture the explicitly selected ISO candidate while all seven requested
+  // frames are still in ObjectMap. This table phase extracts and removes its
+  // controls and records before readDwgBlocks begins.
+  captureDwgIsoReaderCandidateFrames(dbuf);
   m_mlinePreviewTablesBacking = nullptr;
   m_mlinePreviewTablesSize = 0u;
   m_mlinePreviewLtypeChecks = 0u;
@@ -13820,6 +14077,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::LINE: {
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
+          validateDwgIsoReaderCandidateLineOwner(obj.handle, e.parentHandle);
           // Revisit only the CRC-checked frame already parsed into this LINE;
           // a fresh cursor preserves parser/callback and tolerant EED behavior.
           if (version == DRW::AC1024 && !e.extData.empty())

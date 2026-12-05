@@ -28,6 +28,7 @@
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <list>
 #include <map>
@@ -53,6 +54,49 @@ public:
   std::uint32_t loc{0};
   std::uint64_t sourceOrdinal{0};
   DRW_DwgFrameOffsetSpace sourceOffsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+};
+
+/// Private test/inspection opt-in for retaining a bounded selected AC1024
+/// reader candidate. This is not part of DRW_Interface or an installed API.
+class DwgIsoReaderCandidateRequest {
+public:
+  enum class FrameSlot : std::uint8_t {
+    Line,
+    BlockHeader,
+    BlockControl,
+    AppId,
+    AppIdControl,
+    Layer,
+    LayerControl,
+    Count
+  };
+  static constexpr std::size_t FrameCount =
+      static_cast<std::size_t>(FrameSlot::Count);
+  using FrameHandles = std::array<std::uint32_t, FrameCount>;
+  struct Frame {
+    std::uint32_t handle{DRW::NoHandle};
+    std::uint32_t sourceOffset{0u};
+    std::uint64_t sourceOrdinal{0u};
+    DRW_DwgFrameOffsetSpace offsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
+    std::uint16_t encodedType{0u};
+    std::uint16_t resolvedType{0u};
+    std::uint32_t objectDataBitSize{0u};
+    std::uint32_t handleStreamBitSize{0u};
+    std::vector<std::uint8_t> body;
+  };
+  using Frames = std::array<Frame, FrameCount>;
+
+  virtual ~DwgIsoReaderCandidateRequest() = default;
+  // Fill slots in FrameSlot order. Invalid, null or duplicate handles decline
+  // the optional capture without changing the ordinary read.
+  [[nodiscard]] virtual bool dwgIsoReaderCandidateFrameHandles(
+      FrameHandles &handles) const noexcept = 0;
+  // Called only after the complete ordinary read and frame-coverage report
+  // succeed and the selected LINE's parsed owner matches the selected
+  // BLOCK_HEADER slot. The frame bodies are reader-owned and valid for this
+  // callback; copy them if the observer needs to retain them. Observer failure
+  // is contained and never changes the ordinary read result.
+  virtual void observeDwgIsoReaderCandidateFrames(const Frames &) {}
 };
 
 namespace dwgReaderDetail {
@@ -1332,6 +1376,50 @@ private:
   std::vector<VerifiedTableCandidatePending> m_verifiedTableCandidates;
   std::size_t m_verifiedTableCandidateBytes{0u};
   bool m_verifiedTableCandidateFailed{false};
+  using DwgIsoCandidateFrameKind = DwgIsoReaderCandidateRequest::FrameSlot;
+  using DwgIsoCandidateFrame = DwgIsoReaderCandidateRequest::Frame;
+  enum class DwgIsoCandidateCaptureFailure : std::uint8_t {
+    None,
+    Other,
+    FrameLimit,
+    AggregateLimit,
+    OwnerMismatch
+  };
+  struct DwgIsoReaderCandidate {
+    std::array<std::uint32_t,
+               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
+        requestedHandles{};
+    DwgIsoReaderCandidateRequest::Frames frames{};
+    std::size_t retainedBodyBytes{0u};
+    DwgIsoCandidateCaptureFailure captureFailure{
+        DwgIsoCandidateCaptureFailure::None};
+    std::size_t frameReadCount{0u};
+    std::size_t frameReadBodyBytes{0u};
+    std::size_t captureFailureBodyBytes{0u};
+    bool captureFailed{false};
+    bool selectedLineOwnerValidated{false};
+    bool complete{false};
+  };
+  static constexpr std::size_t MaxIsoCandidateFrameBytes = 64u * 1024u;
+  static constexpr std::size_t MaxIsoCandidateAggregateBytes = 256u * 1024u;
+  // The friend research probe may lower these per-thread limits to exercise
+  // the real refusal branches. Zero selects the production hard limit; values
+  // above the hard limit are clamped and can never relax the bound.
+  static thread_local std::size_t m_isoCandidateTestFrameByteLimit;
+  static thread_local std::size_t m_isoCandidateTestAggregateByteLimit;
+  [[nodiscard]] static bool isoCandidateFrameWithinLimit(
+      std::size_t bodyBytes, std::size_t limit) noexcept;
+  [[nodiscard]] static bool isoCandidateAggregateWithinLimit(
+      std::size_t bodyBytes, std::size_t retainedBytes,
+      std::size_t limit) noexcept;
+  void clearDwgIsoReaderCandidateFrames() noexcept;
+  void validateDwgIsoReaderCandidateLineOwner(
+      std::uint32_t lineHandle, std::uint32_t parentHandle) noexcept;
+  void deliverDwgIsoReaderCandidateFrames(DRW_Interface &intfa) noexcept;
+  [[nodiscard]] bool requestDwgIsoReaderCandidateFrames(
+      const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept;
+  void captureDwgIsoReaderCandidateFrames(dwgBuffer *dbuf) noexcept;
+  std::unique_ptr<DwgIsoReaderCandidate> m_dwgIsoReaderCandidate;
   struct VerifiedTableCacheSourcePending {
     DwgVerifiedTableCacheSourceKind kind{DwgVerifiedTableCacheSourceKind::BlockRecord};
     DRW::Version version{DRW::UNKNOWNV};

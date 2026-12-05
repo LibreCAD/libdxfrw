@@ -4513,15 +4513,17 @@
         "parent": "P6-E.1",
         "deliverable": "Inventory the specifically unclassified AC1024 HEADER suffix discriminator and semantic fields beyond the existing framing receipt",
         "stage": "inventory",
-        "readiness": "ready",
-        "dependsOn": "Use parentScopes[P6-E.1] and the maintenance-55 HEADER framing receipt; the 739-byte suffix still needs the specified independent discriminator and semantic accounting.",
-        "acceptance": "Required outcome: Inventory the specifically unclassified AC1024 HEADER suffix discriminator and semantic fields beyond the existing framing receipt. Complete this named outcome for an explicitly pinned version, producer, operation and consumer where applicable; preserve the full parent exit conditions. Record exact owners, source revisions or blobs, a reproducible comparison and the resulting disposition with durable evidence. A proposed follow-up alone does not complete the named inventory.",
+        "readiness": "blocked",
+        "dependsOn": "The maintenance-55 framing and local owners are recorded. Obtain versioned primary producer authority or a source-distinct independent native discriminator for exact suffix [887,1626), with byte roles and relevant native semantic state beyond normalized DXF.",
+        "acceptance": "Record the exact discriminator, producer and source provenance, byte and field accounting across the 739-byte suffix, and mapping to candidate HEADER framing and admission owners. Give a reproducible comparison and record any unresolved ranges or native fields explicitly. P6-E.1.s02 independently qualifies the discriminator and P6-E.1.s03 binds the native state.",
         "status": "open",
-        "evidence": [],
+        "evidence": [
+          "docs/research/p6-e1-header-suffix-discriminator-availability-2026-12-03.json"
+        ],
         "completionCommit": null,
         "scopePolicy": "If this active slice itself spans more profiles, operations or source families than the next change completes, retire it and add scoped child slice(s) plus residual work before closure. Do not split an already atomic child merely because its parent is broad.",
         "supersededBy": [],
-        "readinessReason": "Local HEADER framing and owner inventory can begin. Existing source and mutation controls preserve bytes [887,1626); ODA v5.4.1 section 9 bounds the envelope but does not assign suffix semantics. The independent bytewise discriminator and native state remain unclassified. See docs/research/p6-ac1024-oda-macos-linux-header-2026-11-27.json and docs/research/p6-ac1024-suffix-cross-section-control-2026-11-28.json."
+        "readinessReason": "The local audit pinned the suffix copies and HEADER owners. ODA v5.4.1 section 9 bounds the envelope and LibreDWG's inspected path does not account for the suffix separately. An eligible discriminator and native state evidence are unavailable in the recorded local tool and artifact set."
       },
       {
         "id": "P6-E.1.s02",
