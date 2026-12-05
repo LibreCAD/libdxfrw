@@ -10570,15 +10570,20 @@
         "parent": "SEC.untrusted-input-resilience",
         "deliverable": "Qualify remaining nested-reference and object-graph cycle guards",
         "stage": "test",
-        "readiness": "conditional",
+        "readiness": "ready",
         "dependsOn": "Select another exact nested-reference or graph-walk owner and profile; bind accepted cycle semantics, a valid control and the caller/output state boundary.",
         "acceptance": "For one exact owner/profile, construct valid and cyclic or misnested controls. Prove bounded traversal and the intended refusal or explicit cycle diagnostic, caller/output preservation, and corrected retry wherever supported. Exclude the generated SAB 21800 face-loop next-link cycle diagnostic.",
-        "status": "open",
-        "evidence": [],
-        "completionCommit": null,
+        "status": "complete",
+        "evidence": [
+          "docs/research/parser-security-ac1015-polyline-vertex-cycle-2026-12-04.md",
+          "docs/research/parser-security-ac1015-polyline-vertex-cycle-2026-12-04.json",
+          "799f0836607117bcb688575e10174ff22268af55 — committed generated positive and cycle controls; receipt records the ASan CTest pass",
+          "Current-source identity revalidation at 164d338b5382093f84a0b4d23652e6e186eb5053 is recorded in the JSON receipt; no test was rerun."
+        ],
+        "completionCommit": "799f0836607117bcb688575e10174ff22268af55",
         "scopePolicy": "Select one exact graph owner/profile per child; do not generalize one cycle role to other reference graphs.",
         "supersededBy": [],
-        "readinessReason": "No next source-bound graph-cycle owner and accepted semantics have been selected after the SAB 21800 face-loop control."
+        "readinessReason": "Closed for the exact AC1015 POLYLINE_3D/VERTEX repeated-next-link profile. The current production walker, regression function and CTest registration are identical to the tested commit. Same-reader retry is explicitly unsupported at this detached/rejected-frame boundary; other graph-cycle profiles remain open."
       },
       {
         "id": "SEC.4.ac1021-lwpolyline-bulge-count-corpus",

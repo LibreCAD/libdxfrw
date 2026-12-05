@@ -109,5 +109,19 @@
     }
   ],
   "source_change": false,
-  "completion_commit": null
+  "completion_commit": "799f0836607117bcb688575e10174ff22268af55",
+  "current_revalidation": {
+    "checked_against_commit": "164d338b5382093f84a0b4d23652e6e186eb5053",
+    "implementation_and_regression_commit": "799f0836607117bcb688575e10174ff22268af55",
+    "source_identity": {
+      "production_walker": "dwgReader::stageLegacyPolylineChain function is byte-identical between the regression commit and checked current source.",
+      "production_walker_sha256": "bada3d64ef663984c7adef195cfcc47cb9b6f888ac28e5b2fa4f61d9c7573fa7",
+      "test_function": "testAc1015LegacyPolylineVertexCycle is byte-identical between the regression commit and checked current source.",
+      "test_function_sha256": "e7aeafab2af1216e36f2e75f26e8072622b6a4d6680e1a13a5d0ac9cc0ebb58f",
+      "ctest_registration": "libdxfrw_dwg_polyline_staging_growth registration and labels are byte-identical between the regression commit and checked current source.",
+      "ctest_registration_sha256": "4253f5503b752c8260ad803ce2a9b5b59d5c1bf54ef67bce10cb6291c370ca6e"
+    },
+    "tests_rerun": false,
+    "scope": "Identity revalidation only. The earlier AddressSanitizer CTest result remains the execution evidence; this does not add a same-reader retry or full-file/native-producer claim."
+  }
 }
