@@ -26,7 +26,10 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_dxf_output_transaction.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriterlayoutvalidation.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/rscodec.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/drw_acis.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_sab.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_graph.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_curves.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_surfaces.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_base.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_classes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_datastorage.cpp"
@@ -39,6 +42,7 @@ set(LIBDXFRW_SOURCES
 )
 
 set(LIBDXFRW_PRIVATE_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/handle_allocator.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_cptable932.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_cptable936.h"

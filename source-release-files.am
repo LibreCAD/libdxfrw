@@ -157,7 +157,11 @@ EXTRA_DIST = \
     source-release-files.am \
     source-release-files.txt \
     src/Makefile.am \
-    src/drw_acis.cpp \
+    src/acis/drw_acis_curves.cpp \
+    src/acis/drw_acis_detail.h \
+    src/acis/drw_acis_graph.cpp \
+    src/acis/drw_acis_sab.cpp \
+    src/acis/drw_acis_surfaces.cpp \
     src/drw_acis.h \
     src/drw_base.cpp \
     src/drw_base.h \

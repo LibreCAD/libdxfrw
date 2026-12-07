@@ -27,6 +27,14 @@ def symbols(lib: str) -> list[str]:
     return sorted(set(out.stdout.splitlines()))
 
 
+def symbol_owner(name: str) -> str:
+    # The demangler prints these before the fully qualified owning type.
+    for label in ("typeinfo for ", "typeinfo name for ", "vtable for "):
+        if name.startswith(label):
+            return name.removeprefix(label)
+    return name
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--lib", required=True)
@@ -49,8 +57,9 @@ def main() -> int:
     with gzip.open(a.baseline, "rt") as handle:
         old = handle.read().splitlines()
     added, removed = sorted(set(now) - set(old)), sorted(set(old) - set(now))
-    allowed = [name for name in added if name.startswith(tuple(a.allow_prefix))]
-    unexpected = [name for name in added if not name.startswith(tuple(a.allow_prefix))]
+    prefixes = tuple(a.allow_prefix)
+    allowed = [name for name in added if symbol_owner(name).startswith(prefixes)]
+    unexpected = sorted(set(added) - set(allowed))
     print(f"{len(now)} symbols; added {len(added)}, removed {len(removed)}"
           + (f"; allowed additions {len(allowed)}" if a.allow_prefix else ""))
     for sign, items in (("+", unexpected), ("-", removed), ("allowed +", allowed)):

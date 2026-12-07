@@ -27,7 +27,10 @@ libdxfrw_la_SOURCES = \
     intern/dwg_dxf_output_transaction.cpp \
     intern/dwgwriterlayoutvalidation.cpp \
     intern/rscodec.cpp \
-    drw_acis.cpp \
+    acis/drw_acis_sab.cpp \
+    acis/drw_acis_graph.cpp \
+    acis/drw_acis_curves.cpp \
+    acis/drw_acis_surfaces.cpp \
     drw_base.cpp \
     drw_classes.cpp \
     drw_datastorage.cpp \
@@ -58,6 +61,7 @@ nobase_library_include_HEADERS = \
     intern/dwgbufferw.h \
     intern/dwgsafety.h
 dist_noinst_HEADERS = \
+    acis/drw_acis_detail.h \
     handle_allocator.h \
     intern/drw_cptable932.h \
     intern/drw_cptable936.h \

@@ -1,10 +1,20 @@
-# Pin the original function bodies before the pilot.
+# Original function bodies and source spans for the ACIS split.
 source: src/drw_acis.cpp
 baseline: pr106/p1-done
 prelude: 34
-src/acis/drw_acis_sab.cpp: 35-2716 ^(?:(?:\(anonymous namespace\)::)|drw_parseSab|drw_convertSabToSatV1$|convertSabToSatV1Impl$|DRW_AcisModel::)
-src/acis/drw_acis_graph.cpp: 2717-3917 ^(?:(?:\(anonymous namespace\)::)|drw_buildAcisModel|drw_extractAcisWireframe|extractAcisWireframeImpl$)
-src/acis/drw_acis_curves.cpp: 3918-4804 ^(?:\(anonymous namespace\)::|drw_)
-src/acis/drw_acis_surfaces.cpp: 4805-7698 ^(?:\(anonymous namespace\)::|drw_)
-src/acis/drw_acis_graph.cpp: 7699-8751 ^(?:\(anonymous namespace\)::|drw_extractAcis)
-src/acis/drw_acis_sab.cpp: 8752-8906 ^(?:\(anonymous namespace\)::|drw_decodeAcis|decodeAcisWireframeWithLimitsImpl$)
+include: src/acis/drw_acis_detail.h
+src/acis/drw_acis_sab.cpp: 35-65
+src/acis/drw_acis_detail.h: 66-216
+src/acis/drw_acis_graph.cpp: 217-227
+src/acis/drw_acis_detail.h: 228-233
+src/acis/drw_acis_sab.cpp: 234-618
+src/acis/drw_acis_graph.cpp: 619-2055
+src/acis/drw_acis_curves.cpp: 2056-2100
+src/acis/drw_acis_surfaces.cpp: 2101-2161
+src/acis/drw_acis_graph.cpp: 2162-2235
+src/acis/drw_acis_sab.cpp: 2236-2705
+src/acis/drw_acis_graph.cpp: 2706-3917
+src/acis/drw_acis_curves.cpp: 3918-4804
+src/acis/drw_acis_surfaces.cpp: 4805-7698
+src/acis/drw_acis_curves.cpp: 7699-8751
+src/acis/drw_acis_sab.cpp: 8752-8906
