@@ -1,3 +1,4 @@
+#include "support/dwg_source_verifiers.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -24482,37 +24483,37 @@ void testPlotSettingsAc1015CommonLinks(TestContext& t) {
     raw.m_recordName = "PLOTSETTINGS";
     raw.m_className = "AcDbPlotSettings";
     raw.m_rawBytes = frame;
-    t.expect(retry.matchesAc1015RawNoEed(raw),
+    t.expect(dwgEvidenceTests::matchesAc1015RawNoEed(retry,raw),
              "AC1015 exact source frame matches its typed PlotSettings");
     auto altered = raw;
     altered.m_rawBytes[46] ^= 1u;
-    t.expect(!retry.matchesAc1015RawNoEed(altered),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(retry,altered),
              "AC1015 raw match rejects changed owner wire role");
     altered = raw;
     altered.m_rawBytes[12] ^= 1u;
-    t.expect(!retry.matchesAc1015RawNoEed(altered),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(retry,altered),
              "AC1015 raw match rejects changed source body");
     altered = raw;
     altered.m_parentHandle += 1u;
-    t.expect(!retry.matchesAc1015RawNoEed(altered),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(retry,altered),
              "AC1015 raw match rejects a changed owner receipt");
     altered = raw;
     altered.m_rawBytes.push_back(0u);
     ++altered.m_objectSize;
-    t.expect(!retry.matchesAc1015RawNoEed(altered),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(retry,altered),
              "AC1015 raw match rejects an unclaimed trailing byte");
     PlotSettingsEncodeProbe changedTyped = retry;
     changedTyped.marginLeft += 1.0;
-    t.expect(!changedTyped.matchesAc1015RawNoEed(raw),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(changedTyped,raw),
              "AC1015 raw match rejects a changed modeled value");
     changedTyped = retry;
     changedTyped.shadePlotMode = 1;
-    t.expect(!changedTyped.matchesAc1015RawNoEed(raw),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(changedTyped,raw),
              "AC1015 raw match rejects an unrepresentable modern field");
     changedTyped = retry;
     changedTyped.plotViewHandle.ref = 0x24u;
-    t.expect(!changedTyped.matchesAc1015RawNoEed(raw)
-                 && retry.matchesAc1015RawNoEed(raw),
+    t.expect(!dwgEvidenceTests::matchesAc1015RawNoEed(changedTyped,raw)
+                 && dwgEvidenceTests::matchesAc1015RawNoEed(retry,raw),
              "AC1015 source mismatch refuses without mutating the source or preventing retry");
 }
 

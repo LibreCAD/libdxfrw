@@ -2,7 +2,7 @@
 #include "libdwgr.h"
 #include <optional>
 #include <iostream>
-#include "intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
+#include "dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
 #include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <algorithm>

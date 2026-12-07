@@ -767,7 +767,6 @@ public:
     SEMANTIC_OPAQUE_VALUE(addDwgGroupMembership, DRW_DwgGroupMembership, "DWG_GROUP_MEMBERSHIP")
     SEMANTIC_OPAQUE_VALUE(addDwgSortEntsMembership, DRW_DwgSortEntsMembership, "DWG_SORTENTS_MEMBERSHIP")
     SEMANTIC_OPAQUE_VALUE(addDwgFieldListMembership, DRW_DwgFieldListMembership, "DWG_FIELDLIST_MEMBERSHIP")
-    SEMANTIC_OPAQUE_VALUE(addDwgFieldPayloadReceipt, DRW_DwgFieldPayloadReceipt, "DWG_FIELD_PAYLOAD_RECEIPT")
     SEMANTIC_OPAQUE_VALUE(addDwgTypedReference, DRW_DwgTypedReference, "DWG_TYPED_REFERENCE")
     SEMANTIC_OPAQUE_VALUE(addDwgBlockReachability, DRW_DwgBlockReachability, "DWG_BLOCK_REACHABILITY")
     SEMANTIC_OPAQUE_VALUE(addDwgFrameCoverageReport, DRW_DwgFrameCoverageReport, "DWG_FRAME_COVERAGE")

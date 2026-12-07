@@ -46,14 +46,6 @@ struct TileProfile {
     std::uint32_t recordHandle;
 };
 
-inline const MaterialProfile* materialForExtension(
-        std::uint32_t extensionHandle) noexcept {
-    for (const auto& profile : materials)
-        if (profile.extensionHandle == extensionHandle)
-            return &profile;
-    return nullptr;
-}
-
 inline bool profileForRecord(std::uint32_t recordHandle,
                              TileProfile& result) noexcept {
     for (std::size_t materialIndex = 0u;

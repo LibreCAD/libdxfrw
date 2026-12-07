@@ -21,7 +21,7 @@
 #include "dwg_ac1024_ltype_control_wire.h"
 #include "dwg_xrecord_verified_source.h"
 #include "dwg_verified_line_layer_source.h"
-#include "dwg_table_model_ac1018_candidate.h"
+#include "intern/dwg_table_model.h"
 #include "dwgsafety.h"
 #include "proxygraphicdecoder.h"
 #include "dwgheadersection.h"
@@ -38,20 +38,6 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
-
-thread_local std::size_t dwgReader::m_isoCandidateTestFrameByteLimit = 0u;
-thread_local std::size_t dwgReader::m_isoCandidateTestAggregateByteLimit = 0u;
-
-bool dwgReader::isoCandidateFrameWithinLimit(std::size_t bodyBytes,
-                                             std::size_t limit) noexcept {
-  return bodyBytes <= limit;
-}
-
-bool dwgReader::isoCandidateAggregateWithinLimit(
-    std::size_t bodyBytes, std::size_t retainedBytes,
-    std::size_t limit) noexcept {
-  return retainedBytes <= limit && bodyBytes <= limit - retainedBytes;
-}
 
 bool dwgReader::missingDwgTemplate() {
     if (version >= DRW::AC1018) {
@@ -1189,678 +1175,6 @@ bool dwgReader::classificationsMatch(
          expected.bodyByteSize == observed.bodyByteSize &&
          expected.fixedObjectShell == observed.fixedObjectShell &&
          expected.route == observed.route;
-}
-
-namespace {
-
-bool projectDwgIsoCandidateEed(const DRW_Variant &source,
-                               DwgIsoReaderCandidateRequest::EedItem &target) {
-  target.type = source.type();
-  target.code = source.code();
-  switch (source.type()) {
-  case DRW_Variant::STRING:
-    if (source.content.s == nullptr)
-      return false;
-    target.stringValue = *source.content.s;
-    target.layerReference = source.isLayerRef();
-    target.rawLayerHandle = source.rawDwgLayerReference();
-    if (const auto layerRef = source.activeDwgLayerReference()) {
-      target.rawLayerHandle = layerRef->reference;
-      target.rawLayerVersion = layerRef->sourceVersion;
-    }
-    return true;
-  case DRW_Variant::INTEGER:
-    target.integerValue = source.i_val();
-    return true;
-  case DRW_Variant::INTEGER64:
-    target.integer64Value = source.i64_val();
-    return true;
-  case DRW_Variant::DOUBLE:
-    target.realValue = source.d_val();
-    return true;
-  case DRW_Variant::COORD:
-    if (source.content.v == nullptr)
-      return false;
-    target.coordinate = *source.content.v;
-    return true;
-  case DRW_Variant::BINARY:
-    if (source.content.b == nullptr)
-      return false;
-    target.binaryValue = *source.content.b;
-    return true;
-  case DRW_Variant::INVALID:
-    return false;
-  }
-  return false;
-}
-
-} // namespace
-
-void dwgReader::clearDwgIsoReaderCandidateFrames() noexcept {
-  m_dwgIsoReaderCandidate.reset();
-}
-
-void dwgReader::validateDwgIsoReaderCandidateLineOwner(
-    std::uint32_t lineHandle, std::uint32_t parentHandle) noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr || candidate->captureFailed ||
-      lineHandle != candidate->requestedHandles[static_cast<std::size_t>(
-                        DwgIsoCandidateFrameKind::Line)])
-    return;
-
-  const std::uint32_t expectedOwner =
-      candidate->requestedHandles[static_cast<std::size_t>(
-          DwgIsoCandidateFrameKind::BlockHeader)];
-  if (parentHandle == expectedOwner) {
-    candidate->selectedLineOwnerValidated = true;
-    return;
-  }
-
-  // This is an optional observation path. A wrong or absent selected owner
-  // invalidates only the candidate; the parsed LINE keeps its ordinary route.
-  for (DwgIsoCandidateFrame &frame : candidate->frames)
-    frame = {};
-  candidate->retainedBodyBytes = 0u;
-  candidate->captureFailure = DwgIsoCandidateCaptureFailure::OwnerMismatch;
-  candidate->captureFailed = true;
-  candidate->complete = false;
-}
-
-void dwgReader::deliverDwgIsoReaderCandidateFrames(
-    DRW_Interface &intfa) noexcept {
-  // Detach the candidate from reader state before calling out. A callback may
-  // re-enter the reader; that must not invalidate the borrowed frame set while
-  // the observer is still using it.
-  std::unique_ptr<DwgIsoReaderCandidate> candidate =
-      std::move(m_dwgIsoReaderCandidate);
-  auto *const observer = dynamic_cast<DwgIsoReaderCandidateRequest *>(&intfa);
-  if (candidate == nullptr || !candidate->complete ||
-      !candidate->selectedLineOwnerValidated || observer == nullptr)
-    return;
-  try {
-    auto &evidence = candidate->evidence;
-    const auto hasExactlyOnce = [](const std::vector<std::uint32_t> &values,
-                                   std::uint32_t selected) {
-      return selected != 0u && selected != DRW::NoHandle &&
-          std::count(values.cbegin(), values.cend(), selected) == 1;
-    };
-    const auto hasExactlyOnceWithRole = [](
-        const DwgIsoReaderCandidateRequest::ControlMembership &control,
-        std::uint32_t selected, std::uint8_t expectedRole) {
-      if (selected == 0u || selected == DRW::NoHandle ||
-          control.orderedMemberSlots.size() !=
-              control.orderedMemberRoles.size())
-        return false;
-      std::size_t matches = 0u;
-      for (std::size_t i = 0; i < control.orderedMemberSlots.size(); ++i) {
-        if (control.orderedMemberSlots[i] == selected) {
-          if (control.orderedMemberRoles[i] != expectedRole)
-            return false;
-          ++matches;
-        }
-      }
-      return matches == 1u;
-    };
-    const auto hasLineAppId = [&evidence](const std::string &name) {
-      return !name.empty() &&
-          std::any_of(evidence.line.extendedData.cbegin(),
-                      evidence.line.extendedData.cend(),
-                      [&name](const DwgIsoReaderCandidateRequest::EedItem &item) {
-        return item.code == 1001 && item.type == DRW_Variant::STRING &&
-            item.stringValue == name;
-      });
-    };
-    const std::size_t lineIndex = static_cast<std::size_t>(
-        DwgIsoCandidateFrameKind::Line);
-    const std::size_t blockIndex = static_cast<std::size_t>(
-        DwgIsoCandidateFrameKind::BlockHeader);
-    const std::size_t appIdIndex = static_cast<std::size_t>(
-        DwgIsoCandidateFrameKind::AppId);
-    const std::size_t layerIndex = static_cast<std::size_t>(
-        DwgIsoCandidateFrameKind::Layer);
-    evidence.complete = !candidate->evidenceCaptureFailed &&
-        candidate->lineCaptured && candidate->tableEvidenceCaptured &&
-        candidate->blockControlCaptured && candidate->appIdControlCaptured &&
-        candidate->layerControlCaptured &&
-        !evidence.line.extendedData.empty() &&
-        evidence.line.handle == candidate->frames[lineIndex].handle &&
-        evidence.line.ownerHandle == evidence.blockRecord.identity.handle &&
-        evidence.blockRecord.identity.handle ==
-            candidate->frames[blockIndex].handle &&
-        !evidence.blockRecord.identity.name.empty() &&
-        evidence.blockRecord.identity.parentHandle ==
-            evidence.blockControl.handle &&
-        evidence.blockRecord.blockEntityHandle != 0u &&
-        evidence.blockRecord.blockEntityHandle != DRW::NoHandle &&
-        evidence.blockRecord.endBlockEntityHandle != 0u &&
-        evidence.blockRecord.endBlockEntityHandle != DRW::NoHandle &&
-        evidence.blockRecord.blockEntityHandle !=
-            evidence.blockRecord.endBlockEntityHandle &&
-        evidence.appIdProvider.handle == candidate->frames[appIdIndex].handle &&
-        evidence.layerProvider.handle == candidate->frames[layerIndex].handle &&
-        !evidence.layerProvider.name.empty() &&
-        evidence.line.layerHandle == evidence.layerProvider.handle &&
-        evidence.blockControl.handle == candidate->frames[
-            static_cast<std::size_t>(DwgIsoCandidateFrameKind::BlockControl)].handle &&
-        evidence.appIdControl.handle == candidate->frames[
-            static_cast<std::size_t>(DwgIsoCandidateFrameKind::AppIdControl)].handle &&
-        evidence.layerControl.handle == candidate->frames[
-            static_cast<std::size_t>(DwgIsoCandidateFrameKind::LayerControl)].handle &&
-        evidence.blockControl.orderedMemberSlots.size() ==
-            evidence.blockControl.orderedMemberRoles.size() &&
-        evidence.appIdControl.orderedMemberSlots.size() ==
-            evidence.appIdControl.orderedMemberRoles.size() &&
-        evidence.layerControl.orderedMemberSlots.size() ==
-            evidence.layerControl.orderedMemberRoles.size() &&
-        hasExactlyOnce(evidence.blockRecord.orderedMemberHandles,
-                       evidence.line.handle) &&
-        hasExactlyOnceWithRole(evidence.blockControl,
-                               evidence.blockRecord.identity.handle,
-                               DRW::DwgSoftOwnership) &&
-        hasExactlyOnceWithRole(evidence.appIdControl,
-                               evidence.appIdProvider.handle,
-                               DRW::DwgSoftOwnership) &&
-        hasExactlyOnceWithRole(evidence.layerControl,
-                               evidence.layerProvider.handle,
-                               DRW::DwgSoftOwnership) &&
-        hasLineAppId(evidence.appIdProvider.name);
-    observer->observeDwgIsoReaderCandidate(candidate->frames, evidence);
-  } catch (...) {
-    // Candidate inspection is optional. Do not let an observer allocation
-    // or callback failure change the result of the completed DWG read.
-  }
-  // The local owner releases the bounded frame set when this callback scope
-  // ends, including when the observer throws.
-}
-
-void dwgReader::failDwgIsoReaderCandidateEvidence() noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr)
-    return;
-  candidate->evidenceCaptureFailed = true;
-  candidate->evidence = {};
-  candidate->retainedEvidenceBytes = 0u;
-  candidate->blockControlCaptured = false;
-  candidate->appIdControlCaptured = false;
-  candidate->layerControlCaptured = false;
-  candidate->lineCaptured = false;
-  candidate->tableEvidenceCaptured = false;
-}
-
-void dwgReader::captureDwgIsoReaderCandidateControl(
-    DwgIsoCandidateFrameKind slot, const objHandle &source,
-    const DRW_ObjControl &control) noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr || candidate->evidenceCaptureFailed)
-    return;
-  const std::size_t index = static_cast<std::size_t>(slot);
-  if (index >= candidate->requestedHandles.size()) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  const std::uint32_t requested = candidate->requestedHandles[index];
-  if (source.handle != requested)
-    return;
-  const DwgIsoCandidateFrame &frame = candidate->frames[index];
-  if (source.handle != frame.handle || source.loc != frame.sourceOffset ||
-      source.sourceOrdinal != frame.sourceOrdinal ||
-      source.sourceOffsetSpace != frame.offsetSpace) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  if (control.handle != requested ||
-      control.orderedHandleSlots.size() > MaxIsoCandidateEvidenceItems ||
-      control.orderedHandleSlots.size() != control.orderedHandleRoles.size()) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  const std::size_t slotsBytes =
-      control.orderedHandleSlots.size() * sizeof(std::uint32_t);
-  if (slotsBytes > MaxIsoCandidateEvidenceBytes ||
-      control.orderedHandleRoles.size() > MaxIsoCandidateEvidenceBytes - slotsBytes ||
-      candidate->retainedEvidenceBytes > MaxIsoCandidateEvidenceBytes -
-          slotsBytes - control.orderedHandleRoles.size()) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  try {
-    DwgIsoReaderCandidateRequest::ControlMembership *target = nullptr;
-    bool *captured = nullptr;
-    if (slot == DwgIsoCandidateFrameKind::BlockControl) {
-      target = &candidate->evidence.blockControl;
-      captured = &candidate->blockControlCaptured;
-    } else if (slot == DwgIsoCandidateFrameKind::AppIdControl) {
-      target = &candidate->evidence.appIdControl;
-      captured = &candidate->appIdControlCaptured;
-    } else if (slot == DwgIsoCandidateFrameKind::LayerControl) {
-      target = &candidate->evidence.layerControl;
-      captured = &candidate->layerControlCaptured;
-    } else {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    if (*captured) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    target->handle = control.handle;
-    target->orderedMemberSlots = control.orderedHandleSlots;
-    target->orderedMemberRoles = control.orderedHandleRoles;
-    candidate->retainedEvidenceBytes += slotsBytes +
-        control.orderedHandleRoles.size();
-    *captured = true;
-  } catch (...) {
-    failDwgIsoReaderCandidateEvidence();
-  }
-}
-
-void dwgReader::captureDwgIsoReaderCandidateTableEvidence() noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr || candidate->evidenceCaptureFailed)
-    return;
-  const auto frameFor = [candidate](DwgIsoCandidateFrameKind slot)
-      -> const DwgIsoCandidateFrame * {
-    const std::size_t index = static_cast<std::size_t>(slot);
-    return index < candidate->frames.size() ? &candidate->frames[index]
-                                            : nullptr;
-  };
-  const auto sourceMatches = [this](const DwgIsoCandidateFrame &frame) {
-    const auto sourceIndex = m_dwgSourceFrameIndexes.find(frame.handle);
-    if (sourceIndex == m_dwgSourceFrameIndexes.end() ||
-        sourceIndex->second >= m_dwgSourceFrameLedger.size())
-      return false;
-    const DRW_DwgFrameCoverageEntry &source =
-        m_dwgSourceFrameLedger[sourceIndex->second];
-    return source.m_handle == frame.handle &&
-        source.m_sourceOffset == frame.sourceOffset &&
-        source.m_sourceMapOrdinal == frame.sourceOrdinal &&
-        source.m_sourceOffsetSpace == frame.offsetSpace;
-  };
-  auto addEvidenceBytes = [candidate](std::size_t bytes) {
-    if (bytes > MaxIsoCandidateEvidenceBytes -
-                    candidate->retainedEvidenceBytes)
-      return false;
-    candidate->retainedEvidenceBytes += bytes;
-    return true;
-  };
-  const auto copyEed = [&addEvidenceBytes, candidate](
-                           const auto &source,
-                           std::vector<DwgIsoReaderCandidateRequest::EedItem>
-                               &target) {
-    if (source.size() > MaxIsoCandidateEvidenceItems ||
-        source.size() > MaxIsoCandidateEvidenceBytes /
-                            sizeof(DwgIsoReaderCandidateRequest::EedItem))
-      return false;
-    const std::size_t itemBytes = source.size() *
-        sizeof(DwgIsoReaderCandidateRequest::EedItem);
-    if (!addEvidenceBytes(itemBytes))
-      return false;
-    target.reserve(source.size());
-    for (const auto *value : source) {
-      if (value == nullptr)
-        return false;
-      std::size_t payloadBytes = 0u;
-      if (!value->estimateRetainedPayloadBytes(
-              MaxIsoCandidateEvidenceBytes -
-                  candidate->retainedEvidenceBytes,
-              payloadBytes) || !addEvidenceBytes(payloadBytes))
-        return false;
-      DwgIsoReaderCandidateRequest::EedItem item;
-      if (!projectDwgIsoCandidateEed(*value, item))
-        return false;
-      target.push_back(std::move(item));
-    }
-    return true;
-  };
-  const auto fillIdentity = [&](DwgIsoReaderCandidateRequest::TableIdentity &out,
-                                const DRW_TableEntry &record,
-                                const DwgIsoCandidateFrame &frame) {
-    const std::int32_t reactorCount = record.reactorCount();
-    if (record.handle != frame.handle || !sourceMatches(frame) ||
-        record.name.size() > MaxIsoCandidateEvidenceBytes ||
-        reactorCount < 0 ||
-        static_cast<std::size_t>(reactorCount) !=
-            record.reactorHandles.size() ||
-        record.reactorHandles.size() > MaxIsoCandidateEvidenceItems ||
-        record.reactorHandles.size() >
-            MaxIsoCandidateEvidenceBytes / sizeof(std::uint32_t))
-      return false;
-    const std::size_t nameBytes = record.name.size();
-    const std::size_t reactorBytes =
-        record.reactorHandles.size() * sizeof(std::uint32_t);
-    if (nameBytes > MaxIsoCandidateEvidenceBytes - reactorBytes ||
-        !addEvidenceBytes(nameBytes + reactorBytes))
-      return false;
-    out.handle = record.handle;
-    out.parentHandle = record.parentHandle;
-    out.sourceOffset = frame.sourceOffset;
-    out.sourceOrdinal = frame.sourceOrdinal;
-    out.offsetSpace = frame.offsetSpace;
-    out.extensionDictionaryHandle = record.xDictHandle;
-    out.reactorCount = reactorCount;
-    out.extensionDictionaryFlag = record.extensionDictionaryFlag();
-    out.commonLinkTailValidated = record.hasDwgCommonLinkTail();
-    out.flags = record.flags;
-    out.name = record.name;
-    out.reactorHandles = record.reactorHandles;
-    return copyEed(record.extData, out.extendedData);
-  };
-
-  try {
-    const auto blockFrame = frameFor(DwgIsoCandidateFrameKind::BlockHeader);
-    const auto appIdFrame = frameFor(DwgIsoCandidateFrameKind::AppId);
-    const auto layerFrame = frameFor(DwgIsoCandidateFrameKind::Layer);
-    if (blockFrame == nullptr || appIdFrame == nullptr || layerFrame == nullptr) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    const auto blockIt = blockRecordmap.find(blockFrame->handle);
-    const auto appIdIt = appIdmap.find(appIdFrame->handle);
-    const auto layerIt = layermap.find(layerFrame->handle);
-    if (blockIt == blockRecordmap.end() || blockIt->second == nullptr ||
-        appIdIt == appIdmap.end() || appIdIt->second == nullptr ||
-        layerIt == layermap.end() || layerIt->second == nullptr) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    DRW_Block_Record &record = *blockIt->second;
-    auto &blockEvidence = candidate->evidence.blockRecord;
-    if (!fillIdentity(blockEvidence.identity, record, *blockFrame) ||
-        record.entMap.size() > MaxIsoCandidateEvidenceItems ||
-        record.previewData.size() > MaxIsoCandidateEvidenceBytes ||
-        record.entMap.size() > MaxIsoCandidateEvidenceBytes /
-                                   sizeof(std::uint32_t)) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    const std::size_t memberBytes =
-        record.entMap.size() * sizeof(std::uint32_t);
-    if (memberBytes > MaxIsoCandidateEvidenceBytes - record.previewData.size() ||
-        !addEvidenceBytes(memberBytes + record.previewData.size())) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    for (const std::uint32_t handle : record.entMap) {
-      if (handle == 0u || handle == DRW::NoHandle) {
-        failDwgIsoReaderCandidateEvidence();
-        return;
-      }
-    }
-    blockEvidence.blockEntityHandle = record.block;
-    blockEvidence.endBlockEntityHandle = record.endBlock;
-    blockEvidence.layoutHandle = record.layoutHandle;
-    blockEvidence.orderedMemberHandles = record.entMap;
-    blockEvidence.previewData = record.previewData;
-    if (!fillIdentity(candidate->evidence.appIdProvider, *appIdIt->second,
-                      *appIdFrame) ||
-        !fillIdentity(candidate->evidence.layerProvider, *layerIt->second,
-                      *layerFrame)) {
-      failDwgIsoReaderCandidateEvidence();
-      return;
-    }
-    candidate->tableEvidenceCaptured = true;
-  } catch (...) {
-    failDwgIsoReaderCandidateEvidence();
-  }
-}
-
-void dwgReader::captureDwgIsoReaderCandidateLine(
-    const objHandle &source, const DRW_Line &line) noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr || candidate->evidenceCaptureFailed)
-    return;
-  const std::size_t index = static_cast<std::size_t>(
-      DwgIsoCandidateFrameKind::Line);
-  if (source.handle != candidate->requestedHandles[index])
-    return;
-  const DwgIsoCandidateFrame &frame = candidate->frames[index];
-  if (candidate->lineCaptured || line.handle != source.handle ||
-      source.handle != frame.handle || source.loc != frame.sourceOffset ||
-      source.sourceOrdinal != frame.sourceOrdinal ||
-      source.sourceOffsetSpace != frame.offsetSpace ||
-      line.parentHandle != candidate->requestedHandles[static_cast<std::size_t>(
-          DwgIsoCandidateFrameKind::BlockHeader)] ||
-      line.extData.empty() || line.extData.size() > MaxIsoCandidateEvidenceItems ||
-      line.extData.size() > MaxIsoCandidateEvidenceBytes /
-                                sizeof(DwgIsoReaderCandidateRequest::EedItem) ||
-      line.dwgReactorCount() < 0 ||
-      static_cast<std::size_t>(line.dwgReactorCount()) !=
-          line.reactorHandles.size() ||
-      line.reactorHandles.size() > MaxIsoCandidateEvidenceItems ||
-      line.reactorHandles.size() > MaxIsoCandidateEvidenceBytes /
-                                       sizeof(std::uint32_t)) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  const std::size_t itemBytes = line.extData.size() *
-      sizeof(DwgIsoReaderCandidateRequest::EedItem);
-  const std::size_t reactorBytes =
-      line.reactorHandles.size() * sizeof(std::uint32_t);
-  if (itemBytes > MaxIsoCandidateEvidenceBytes - reactorBytes ||
-      itemBytes + reactorBytes > MaxIsoCandidateEvidenceBytes -
-                                     candidate->retainedEvidenceBytes) {
-    failDwgIsoReaderCandidateEvidence();
-    return;
-  }
-  try {
-    auto &snapshot = candidate->evidence.line;
-    snapshot.handle = line.handle;
-    snapshot.ownerHandle = line.parentHandle;
-    snapshot.layerHandle = line.dwgLayerHandle();
-    snapshot.linetypeHandle = line.dwgLinetypeHandle();
-    snapshot.extensionDictionaryHandle = line.xDictHandle;
-    snapshot.reactorCount = line.dwgReactorCount();
-    snapshot.extensionDictionaryFlag = line.dwgXDictionaryFlag();
-    snapshot.commonLinkTailValidated = line.hasDwgCommonLinkTail();
-    snapshot.reactorHandles = line.reactorHandles;
-    snapshot.extendedData.reserve(line.extData.size());
-    candidate->retainedEvidenceBytes += itemBytes + reactorBytes;
-    for (const auto &value : line.extData) {
-      if (!value) {
-        failDwgIsoReaderCandidateEvidence();
-        return;
-      }
-      std::size_t payloadBytes = 0u;
-      if (!value->estimateRetainedPayloadBytes(
-              MaxIsoCandidateEvidenceBytes -
-                  candidate->retainedEvidenceBytes,
-              payloadBytes) ||
-          payloadBytes > MaxIsoCandidateEvidenceBytes -
-                             candidate->retainedEvidenceBytes) {
-        failDwgIsoReaderCandidateEvidence();
-        return;
-      }
-      candidate->retainedEvidenceBytes += payloadBytes;
-      DwgIsoReaderCandidateRequest::EedItem item;
-      if (!projectDwgIsoCandidateEed(*value, item)) {
-        failDwgIsoReaderCandidateEvidence();
-        return;
-      }
-      snapshot.extendedData.push_back(std::move(item));
-    }
-    candidate->lineCaptured = true;
-  } catch (...) {
-    failDwgIsoReaderCandidateEvidence();
-  }
-}
-
-bool dwgReader::requestDwgIsoReaderCandidateFrames(
-    const DwgIsoReaderCandidateRequest::FrameHandles &handles) noexcept {
-  if (version != DRW::AC1024 || m_dwgIsoReaderCandidate != nullptr)
-    return false;
-  for (std::size_t i = 0; i < handles.size(); ++i) {
-    if (handles[i] == 0u || handles[i] == DRW::NoHandle)
-      return false;
-    for (std::size_t j = 0; j < i; ++j) {
-      if (handles[i] == handles[j])
-        return false;
-    }
-  }
-  try {
-    auto candidate = std::make_unique<DwgIsoReaderCandidate>();
-    candidate->requestedHandles = handles;
-    m_dwgIsoReaderCandidate = std::move(candidate);
-    return true;
-  } catch (...) {
-    return false;
-  }
-}
-
-void dwgReader::captureDwgIsoReaderCandidateFrames(
-    dwgBuffer *dbuf) noexcept {
-  DwgIsoReaderCandidate *const candidate = m_dwgIsoReaderCandidate.get();
-  if (candidate == nullptr || candidate->complete || candidate->captureFailed)
-    return;
-  const std::size_t frameByteLimit =
-      m_isoCandidateTestFrameByteLimit == 0u
-          ? MaxIsoCandidateFrameBytes
-          : std::min(m_isoCandidateTestFrameByteLimit,
-                     MaxIsoCandidateFrameBytes);
-  const std::size_t aggregateByteLimit =
-      m_isoCandidateTestAggregateByteLimit == 0u
-          ? MaxIsoCandidateAggregateBytes
-          : std::min(m_isoCandidateTestAggregateByteLimit,
-                     MaxIsoCandidateAggregateBytes);
-  const auto discardCandidate =
-      [candidate](DwgIsoCandidateCaptureFailure failure =
-                      DwgIsoCandidateCaptureFailure::Other) noexcept {
-    for (DwgIsoCandidateFrame &frame : candidate->frames)
-      frame = {};
-    candidate->retainedBodyBytes = 0u;
-    candidate->captureFailure = failure;
-    candidate->complete = false;
-    candidate->captureFailed = true;
-  };
-  if (version != DRW::AC1024 || dbuf == nullptr ||
-      m_dwgSourceFrameLedger.empty() ||
-      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::InProgress) {
-    discardCandidate();
-    return;
-  }
-
-  try {
-    std::array<DwgIsoCandidateFrame,
-               static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
-        captured{};
-    // Match each handle to the resolved type expected by its selected slot.
-    static constexpr std::array<
-        std::int16_t,
-        static_cast<std::size_t>(DwgIsoCandidateFrameKind::Count)>
-        expectedResolvedTypes{{
-            dwgType::LINE,
-            DRW::DwgBlockRecordObjectType,
-            DRW::DwgBlockControlObjectType,
-            DRW::DwgAppIdObjectType,
-            DRW::DwgAppIdControlObjectType,
-            DRW::DwgLayerObjectType,
-            DRW::DwgLayerControlObjectType,
-        }};
-    std::size_t retainedBytes = 0u;
-    for (std::size_t i = 0; i < candidate->requestedHandles.size(); ++i) {
-      const std::uint32_t handle = candidate->requestedHandles[i];
-      const auto objectIt = ObjectMap.find(handle);
-      const auto sourceIt = m_dwgSourceFrameIndexes.find(handle);
-      if (objectIt == ObjectMap.end() ||
-          sourceIt == m_dwgSourceFrameIndexes.end() ||
-          sourceIt->second >= m_dwgSourceFrameLedger.size()) {
-        discardCandidate();
-        return;
-      }
-      const objHandle &object = objectIt->second;
-      const DRW_DwgFrameCoverageEntry &source =
-          m_dwgSourceFrameLedger[sourceIt->second];
-      if (object.handle != handle || source.m_handle != handle ||
-          object.loc != source.m_sourceOffset ||
-          object.sourceOrdinal != source.m_sourceMapOrdinal ||
-          object.sourceOffsetSpace != source.m_sourceOffsetSpace ||
-          source.m_sourceOffsetSpace !=
-              DRW_DwgFrameOffsetSpace::DecodedBuffer) {
-        discardCandidate();
-        return;
-      }
-
-      dwgBuffer sizeProbe = dbuf->forkIndependent();
-      if (!sizeProbe.setPosition(source.m_sourceOffset)) {
-        discardCandidate();
-        return;
-      }
-      const std::int32_t encodedBodyBytes = sizeProbe.getModularShort();
-      const std::uint64_t encodedHandleBits = sizeProbe.getUModularChar();
-      const std::uint64_t bodyStart = sizeProbe.getPosition();
-      if (!sizeProbe.isGood() || encodedBodyBytes < 0 ||
-          encodedHandleBits > std::numeric_limits<std::uint32_t>::max() ||
-          bodyStart > dbuf->size() ||
-          static_cast<std::uint64_t>(encodedBodyBytes) >
-              dbuf->size() - bodyStart ||
-          dbuf->size() - bodyStart -
-                  static_cast<std::uint64_t>(encodedBodyBytes) <
-              sizeof(std::uint16_t)) {
-        discardCandidate();
-        return;
-      }
-      const std::size_t bodyBytes =
-          static_cast<std::size_t>(encodedBodyBytes);
-      if (!isoCandidateFrameWithinLimit(bodyBytes, frameByteLimit)) {
-        candidate->captureFailureBodyBytes = bodyBytes;
-        discardCandidate(DwgIsoCandidateCaptureFailure::FrameLimit);
-        return;
-      }
-      if (!isoCandidateAggregateWithinLimit(bodyBytes, retainedBytes,
-                                            aggregateByteLimit)) {
-        candidate->captureFailureBodyBytes = bodyBytes;
-        discardCandidate(DwgIsoCandidateCaptureFailure::AggregateLimit);
-        return;
-      }
-
-      ++candidate->frameReadCount;
-      candidate->frameReadBodyBytes += bodyBytes;
-      DwgObjectFrame frame;
-      dwgBuffer frameProbe = dbuf->forkIndependent();
-      if (!frame.readAt(frameProbe, version, source.m_sourceOffset) ||
-          frame.body().size() != bodyBytes ||
-          frame.handleStreamBitSize() != encodedHandleBits ||
-          frame.objectDataBitSize() + frame.handleStreamBitSize() !=
-              bodyBytes * 8u) {
-        discardCandidate();
-        return;
-      }
-      dwgBuffer body(frame.body().data(), frame.body().size(), &decoder);
-      const std::uint16_t encodedType = body.getObjType(version);
-      if (!body.isGood()) {
-        discardCandidate();
-        return;
-      }
-      std::uint16_t resolvedType = encodedType;
-      const auto classIt = classesmap.find(encodedType);
-      if (classIt != classesmap.end() && classIt->second != nullptr &&
-          classIt->second->dwgType > 0 &&
-          classIt->second->dwgType <=
-              std::numeric_limits<std::uint16_t>::max()) {
-        resolvedType = static_cast<std::uint16_t>(classIt->second->dwgType);
-      }
-      if (resolvedType != static_cast<std::uint16_t>(expectedResolvedTypes[i])) {
-        discardCandidate();
-        return;
-      }
-
-      DwgIsoCandidateFrame &receipt = captured[i];
-      receipt.handle = handle;
-      receipt.sourceOffset = source.m_sourceOffset;
-      receipt.sourceOrdinal = source.m_sourceMapOrdinal;
-      receipt.offsetSpace = source.m_sourceOffsetSpace;
-      receipt.encodedType = encodedType;
-      receipt.resolvedType = resolvedType;
-      receipt.objectDataBitSize = frame.objectDataBitSize();
-      receipt.handleStreamBitSize = frame.handleStreamBitSize();
-      receipt.body = std::move(frame.body());
-      retainedBytes += bodyBytes;
-    }
-    candidate->frames = std::move(captured);
-    candidate->retainedBodyBytes = retainedBytes;
-    candidate->complete = true;
-  } catch (...) {
-    discardCandidate();
-  }
 }
 
 void dwgReader::recordDwgFramePhaseSnapshot(
@@ -3638,9 +2952,6 @@ void dwgReader::finalizeDwgFrameCoverage(DRW_Interface &intfa,
 
 void dwgReader::finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
                                                 bool readCompleted) noexcept {
-  if (!readCompleted) {
-    clearDwgIsoReaderCandidateFrames();
-  }
   try {
     finalizeDwgFrameCoverage(intfa, readCompleted);
   } catch (...) {
@@ -3650,12 +2961,6 @@ void dwgReader::finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
       m_dwgFrameCoveragePublished = true;
     }
   }
-  if (readCompleted &&
-      m_dwgFrameCoverageStatus == DRW_DwgFrameCoverageStatus::FinalizedComplete &&
-      !m_dwgFrameCoverageIntegrityViolation)
-    deliverDwgIsoReaderCandidateFrames(intfa);
-  else
-    clearDwgIsoReaderCandidateFrames();
 }
 
 namespace {
@@ -9351,10 +8656,6 @@ bool dwgReader::readDwgHandles(dwgBuffer *dbuf, std::uint64_t offset,
 bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                               DwgIntegrityAddressSpace offsetSpace) {
   DRW_DBG("\ndwgReader::readDwgTables start\n");
-  // Capture the explicitly selected ISO candidate while all seven requested
-  // frames are still in ObjectMap. This table phase extracts and removes its
-  // controls and records before readDwgBlocks begins.
-  captureDwgIsoReaderCandidateFrames(dbuf);
   m_mlinePreviewTablesBacking = nullptr;
   m_mlinePreviewTablesSize = 0u;
   m_mlinePreviewLtypeChecks = 0u;
@@ -10400,8 +9701,6 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       recordSoftOwnedControlMemberRoles(oc, kLayerTable, layControl);
     ret2 = ret2 && claimControlHandles(layControl);
     ret2 = ret2 && stageControlReceipt(oc, kLayerTable, layControl);
-    captureDwgIsoReaderCandidateControl(
-        DwgIsoCandidateFrameKind::LayerControl, oc, layControl);
     if (!ret2) {
       layControl.handlesList.clear();
       layControl.orderedHandleSlots.clear();
@@ -10719,8 +10018,6 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       recordBlockControlMemberRoleError(oc, blockControl, offsetSpace);
     ret2 = ret2 && claimControlHandles(blockControl, /*skipAbsent=*/true);
     ret2 = ret2 && stageControlReceipt(oc, kBlockTable, blockControl);
-    captureDwgIsoReaderCandidateControl(
-        DwgIsoCandidateFrameKind::BlockControl, oc, blockControl);
     if (!ret2) {
       blockControl.handlesList.clear();
       DRW_DBG("\nWARNING: Block Record control parse failed\n");
@@ -10813,8 +10110,6 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     ret2 = ret2 && claimControlHandles(appIdControl);
     ret2 = ret2 && stageControlReceipt(oc, kAppIdTable, appIdControl);
-    captureDwgIsoReaderCandidateControl(
-        DwgIsoCandidateFrameKind::AppIdControl, oc, appIdControl);
     if (!ret2) {
       appIdControl.handlesList.clear();
       DRW_DBG("\nWARNING: AppId control parse failed\n");
@@ -11041,7 +10336,6 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     parseAttribs(item.second);
   for (auto &item : ucsmap)
     parseAttribs(item.second);
-  captureDwgIsoReaderCandidateTableEvidence();
 
   // HEADER is published before OBJECTS. Probe the one referenced MLINESTYLE
   // using the same bounded, CRC-checked frame and parser as object dispatch,
@@ -14526,14 +13820,14 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::LINE: {
         DRW_Line e;
         if (entryParse(e, buff, bs, ret)) {
-          validateDwgIsoReaderCandidateLineOwner(obj.handle, e.parentHandle);
-          captureDwgIsoReaderCandidateLine(obj, e);
           // Revisit only the CRC-checked frame already parsed into this LINE;
           // a fresh cursor preserves parser/callback and tolerant EED behavior.
           if (version == DRW::AC1024 && !e.extData.empty())
             diagnoseSingleLineEedAppId(frame, obj, offsetSpace);
           stagePlanarSource(obj, frame, e);
-          // Optional source evidence must never alter entity admission.
+          // Capture the already materialized typed publication for the
+          // converter's independent source check. This evidence does not
+          // change ordinary entity admission.
           if (!m_planarSourceFailed && !m_planarSources.empty()
               && m_planarSources.back().kind == DRW_DwgAc1024PlanarSource::Kind::Line
               && m_planarSources.back().source.handle == obj.handle) {
@@ -16159,11 +15453,7 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
               && lineRow->m_sourceOffsetSpace == item.source.offsetSpace) {
             std::shared_ptr<DwgVerifiedLineLayerRead> read(new DwgVerifiedLineLayerRead);
             read->line_ = std::make_unique<const DRW_Line>(*item.line);
-            // Reader-owned exact wire + typed publication match; size alone
-            // never grants the generated-source output capability.
-            read->generatedLineProfile_ = item.linePublication
-                && item.line->matchesAc1024PlanarDwgSourceExact(source, *item.linePublication);
-            if (read->generatedLineProfile_) {
+            if (item.linePublication) {
               read->lineBody_ = item.body;
               read->lineBodyBitSize_ = item.bodyBitSize;
               read->linePublication_ = *item.linePublication;
@@ -16220,8 +15510,6 @@ void dwgReader::deliverPlanarSources(bool readSucceeded) noexcept {
                 witness.present = true;
               }
             }
-            read->generatedBlockCandidate_ = read->generatedLineProfile_
-                && read->block_.present && read->block_.generated;
             const DwgVerifiedLineLayerTicket ticket(*lineRow, *layerRow, *controlRow,
                                                     std::move(read));
             verified->verifiedDwgLineLayer(ticket);
@@ -18364,117 +17652,6 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
     }
     return failStructural();
   }
-}
-
-static bool matchesAc1024LayerControlFrameImpl(
-    const DRW_DwgAc1024LayerControlSource &source,
-    const DRW_DwgFramePublication &publication, bool missingDictionary) noexcept {
-  constexpr std::size_t maxBodyBytes = 4096u;
-  const auto &raw = source.m_raw;
-  if (raw.m_version != DRW::AC1024
-      || raw.m_objectType != DRW::DwgLayerControlObjectType
-      || raw.m_handle == 0u || raw.m_handle == DRW::NoHandle
-      || raw.m_isEntity || raw.m_isCustomClass || raw.m_hasClassDefinition
-      || raw.m_hasDataStorage || raw.m_typedPayloadValidated
-      || !raw.m_recordName.empty() || !raw.m_className.empty() || !raw.m_classAppName.empty()
-      || raw.m_parentHandle != DRW::NoHandle || raw.m_blockOwnerHandle != DRW::NoHandle
-      || raw.m_numReactors != 0 || !raw.m_reactorHandles.empty()
-      || raw.m_commonHandleDataValidated
-      || raw.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::Unknown
-      || (missingDictionary ? (raw.m_xDictFlag > 1u || raw.m_xDictHandle != 0u)
-                            : (raw.m_xDictFlag != 0u || raw.m_xDictHandle == 0u
-                               || raw.m_xDictHandle == DRW::NoHandle))
-      || raw.m_rawBytes.empty()
-      || raw.m_rawBytes.size() > maxBodyBytes || raw.m_rawBytes.size() != raw.m_objectSize
-      || raw.m_objectOffset != source.m_sourceOffset
-      || raw.m_bodyBitSize >= static_cast<std::uint64_t>(raw.m_objectSize) * 8u
-      || (source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
-          && source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer))
-    return false;
-  if (publication.m_version != raw.m_version || publication.m_handle != raw.m_handle
-      || !publication.m_hasSourceLocation || publication.m_sourceOffset != source.m_sourceOffset
-      || publication.m_sourceMapOrdinal != source.m_sourceMapOrdinal
-      || publication.m_sourceOffsetSpace != source.m_sourceOffsetSpace
-      || publication.m_encodedType != raw.m_objectType
-      || publication.m_resolvedType != raw.m_objectType
-      || publication.m_isEntity || publication.m_isCustomClass
-      || publication.m_recordName != "LAYER_CONTROL" || !publication.m_className.empty()
-      || publication.m_classStreamOrdinal.has_value()
-      || publication.m_carrier != DRW_DwgFramePublication::Carrier::Control
-      || publication.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::NotApplicable
-      || publication.m_commonHandleDataValidated
-      || publication.m_parentHandle != DRW::NoHandle
-      || publication.m_numReactors != 0 || !publication.m_reactorHandles.empty()
-      || publication.m_xDictFlag != raw.m_xDictFlag
-      || publication.m_xDictHandle != raw.m_xDictHandle
-      || publication.m_controlHandles.size()
-          > static_cast<std::size_t>(dwgSafety::MaxOwnedObjectCount))
-    return false;
-  try {
-    DRW_TextCodec codec;
-    codec.setVersion(DRW::AC1024, false);
-    codec.resetAccumulatedDecodeIssues();
-    dwgBuffer body(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
-    dwgBuffer type = body.forkIndependent();
-    if (type.getObjType(DRW::AC1024) != DRW::DwgLayerControlObjectType || !type.isGood())
-      return false;
-    DRW_ObjControl parsed;
-    if (!parsed.parseDwg(DRW::AC1024, &body, raw.m_bodyBitSize) || !body.isGood()
-        || codec.accumulatedDecodeIssues() != 0u || parsed.handle != raw.m_handle
-        || parsed.reactorCount() != 0 || !parsed.reactorHandles.empty()
-        || parsed.extensionDictionaryFlag() != raw.m_xDictFlag || parsed.xDictHandle != raw.m_xDictHandle
-        || parsed.hasDataStorageBinaryData() || !parsed.appData.empty() || !parsed.extData.empty()
-        || !parsed.pendingAppIdResolutions.empty() || !parsed.pendingLayerRefResolutions.empty()
-        || parsed.orderedHandleSlots != publication.m_controlHandles
-        || parsed.orderedHandleRoles.size() != publication.m_controlHandles.size())
-      return false;
-    // Independently inspect the raw role nibbles: the ordinary control
-    // parser retains the xdictionary value but does not validate its role.
-    dwgBuffer handles(raw.m_rawBytes.data(), raw.m_rawBytes.size(), &codec);
-    const std::uint64_t total = static_cast<std::uint64_t>(raw.m_rawBytes.size()) * 8u;
-    const std::uint64_t start = total - raw.m_bodyBitSize;
-    if (!handles.setPosition(start >> 3u)) return false;
-    handles.setBitPos(static_cast<std::uint8_t>(start & 7u));
-    const dwgHandle owner = handles.getHandle();
-    if (!handles.isGood() || owner.code != DRW::DwgSoftPointer
-        || owner.size != 0u || owner.ref != 0u
-        || owner.ref64 != 0u || owner.rawCode != DRW::DwgSoftPointer)
-      return false;
-    if (raw.m_xDictFlag == 0u) {
-      const dwgHandle dictionary = handles.getHandle();
-      if (!handles.isGood() || dictionary.code != DRW::DwgHardOwnership
-          || dictionary.rawCode != DRW::DwgHardOwnership
-          || dictionary.ref != raw.m_xDictHandle || dictionary.ref64 != raw.m_xDictHandle)
-        return false;
-    }
-    for (std::size_t i = 0u;
-         i < publication.m_controlHandles.size(); ++i) {
-      const std::uint32_t expected = publication.m_controlHandles[i];
-      if (expected == 0u || expected == DRW::NoHandle
-          || parsed.orderedHandleRoles[i] != DRW::DwgSoftOwnership)
-        return false;
-      const dwgHandle layer = handles.getHandle();
-      if (!handles.isGood() || layer.code != DRW::DwgSoftOwnership
-          || layer.rawCode != DRW::DwgSoftOwnership
-          || layer.ref != expected || layer.ref64 != expected)
-        return false;
-    }
-    const std::uint64_t end = static_cast<std::uint64_t>(handles.getPosition()) * 8u
-        + handles.getBitPos();
-    return handles.isGood() && end <= total && total - end <= 7u;
-  } catch (...) {
-    return false;
-  }
-}
-
-bool DRW_DwgAc1024LayerControlSource::matchesAc1024LayerControlFrame(
-    const DRW_DwgFramePublication &publication) const noexcept {
-  return matchesAc1024LayerControlFrameImpl(*this, publication, false);
-}
-
-bool DRW_DwgAc1024LayerControlSource::matchesAc1024LayerControlWithoutDictionaryFrame(
-    const DRW_DwgFramePublication &publication) const noexcept {
-  return matchesAc1024LayerControlFrameImpl(*this, publication, true);
 }
 
 bool DRW_ObjControl::parseDwg(DRW::Version version, dwgBuffer *buf,

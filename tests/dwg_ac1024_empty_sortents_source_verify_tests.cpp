@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Correlation only: these controls do not admit output or prove graph closure.
+#include "support/dwg_source_verifiers.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwgbuffer.h"
@@ -83,7 +84,7 @@ bool run(const std::string &path) {
         const auto &r = c.raw.at(handle);
         const auto &p = c.publications.at(handle);
         const auto &m = c.memberships.at(handle);
-        const auto valid = [&] { return t.matchesAc1024EmptyDwgFrame(r, p, m); };
+        const auto valid = [&] { return dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, m); };
         if (!check(valid(), "matching frame refused", handle)) return false;
         arm(1000000); const bool calibration = valid(); const auto count = attempts; disarm();
         if (!check(calibration && count > 0u, "allocation calibration failed", handle)) return false;
@@ -94,36 +95,36 @@ bool run(const std::string &path) {
                 || !check(valid(), "retry failed", handle)) return false;
         }
         auto altered = t; altered.m_blockOwnerHandle ^= 1u;
-        if (!check(!altered.matchesAc1024EmptyDwgFrame(r, p, m), "altered block owner accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,r, p, m), "altered block owner accepted", handle)) return false;
         altered = t; altered.reactorHandles[0] ^= 1u;
-        if (!check(!altered.matchesAc1024EmptyDwgFrame(r, p, m), "altered reactor accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,r, p, m), "altered reactor accepted", handle)) return false;
         altered = t; altered.m_entityHandles.push_back(0x10u);
-        if (!check(!altered.matchesAc1024EmptyDwgFrame(r, p, m), "nonempty typed entries accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,r, p, m), "nonempty typed entries accepted", handle)) return false;
         auto raw = r;
         const std::size_t ownerBit = ownerEndBits[targetIndex++] - 1u;
         if (!check(ownerBit / 8u < raw.m_rawBytes.size(), "owner span outside frame", handle)) return false;
         raw.m_rawBytes[ownerBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (ownerBit % 8u));
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "altered wire owner accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "altered wire owner accepted", handle)) return false;
         raw = r; raw.m_rawBytes.front() ^= 0x80u;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "altered encoded type accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "altered encoded type accepted", handle)) return false;
         raw = r; raw.m_rawBytes.pop_back(); --raw.m_objectSize;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "truncated frame accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "truncated frame accepted", handle)) return false;
         raw = r; raw.m_reactorHandles[0] ^= 1u;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "wrong reactor accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "wrong reactor accepted", handle)) return false;
         raw = r; raw.m_version = DRW::AC1027;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "wrong version accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "wrong version accepted", handle)) return false;
         raw = r; raw.m_className += "Wrong";
-        if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "wrong class accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "wrong class accepted", handle)) return false;
         auto publication = p; ++publication.m_sourceMapOrdinal;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(r, publication, m), "wrong source ordinal accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, publication, m), "wrong source ordinal accepted", handle)) return false;
         publication = p; publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(r, publication, m), "missing raw carrier accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, publication, m), "missing raw carrier accepted", handle)) return false;
         auto membership = m; ++membership.m_blockOwnerHandle;
-        if (!check(!t.matchesAc1024EmptyDwgFrame(r, p, membership), "wrong membership owner accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, membership), "wrong membership owner accepted", handle)) return false;
         membership = m; membership.m_entries.push_back({1u, 2u, 0u, false});
-        if (!check(!t.matchesAc1024EmptyDwgFrame(r, p, membership), "nonempty membership accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, membership), "nonempty membership accepted", handle)) return false;
         membership = m; membership.m_classStreamOrdinal.reset();
-        if (!check(!t.matchesAc1024EmptyDwgFrame(r, p, membership), "missing class ordinal accepted", handle)) return false;
+        if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, membership), "missing class ordinal accepted", handle)) return false;
         if (!check(valid(), "failed controls changed the source", handle)) return false;
     }
     std::cout << "AC1024 empty SORTENTSTABLE source verification: PASS (4 physical records, "
@@ -164,17 +165,17 @@ bool runGeneratedZeroReactorBody() {
     Probe typed;
     if (!check(typed.parseDwg(DRW::AC1024, &buffer, r.m_bodyBitSize)
                && typed.hasCompleteDwgEntries(), "generated zero-reactor parse failed", r.m_handle)) return false;
-    const auto valid = [&] { return typed.matchesAc1024EmptyDwgFrame(r, p, m); };
+    const auto valid = [&] { return dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,r, p, m); };
     if (!check(valid(), "generated zero-reactor source refused", r.m_handle)) return false;
     auto altered = r; altered.m_reactorHandles.push_back(r.m_parentHandle);
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(altered, p, m),
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,altered, p, m),
                "generated unadvertised reactor accepted", r.m_handle)) return false;
     altered = r; altered.m_numReactors = 1;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(altered, p, m),
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,altered, p, m),
                "generated missing declared reactor accepted", r.m_handle)) return false;
     altered = r; constexpr std::size_t ownerBit = 81u;
     altered.m_rawBytes[ownerBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (ownerBit % 8u));
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(altered, p, m),
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,altered, p, m),
                "generated changed wire owner accepted", r.m_handle)) return false;
     return check(valid(), "generated retry failed", r.m_handle);
 }
@@ -190,7 +191,7 @@ bool runZeroReactorOda(const std::string &path) {
         return check(false, "ODA zero-reactor source callbacks incomplete", target);
     const auto &t = c.typed.at(target); const auto &r = c.raw.at(target);
     const auto &p = c.publications.at(target); const auto &m = c.memberships.at(target);
-    const auto valid = [&] { return t.matchesAc1024EmptyDwgFrame(r, p, m); };
+    const auto valid = [&] { return dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, m); };
     if (!check(r.m_numReactors == 0 && r.m_reactorHandles.empty() && valid(),
                "ODA zero-reactor source refused", target)) return false;
     arm(1000000); const bool calibration = valid(); const auto count = attempts; disarm();
@@ -200,15 +201,15 @@ bool runZeroReactorOda(const std::string &path) {
         if (!check(hit && !accepted && valid(), "ODA allocation failure/retry failed", target)) return false;
     }
     auto raw = r; raw.m_reactorHandles.push_back(raw.m_parentHandle);
-    if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "unadvertised reactor accepted", target)) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "unadvertised reactor accepted", target)) return false;
     raw = r; raw.m_numReactors = 1;
-    if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "missing declared reactor accepted", target)) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "missing declared reactor accepted", target)) return false;
     raw = r; constexpr std::size_t ownerBit = 81u;
     if (!check(ownerBit / 8u < raw.m_rawBytes.size(), "ODA owner span outside frame", target)) return false;
     raw.m_rawBytes[ownerBit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (ownerBit % 8u));
-    if (!check(!t.matchesAc1024EmptyDwgFrame(raw, p, m), "altered ODA wire owner accepted", target)) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,raw, p, m), "altered ODA wire owner accepted", target)) return false;
     auto membership = m; ++membership.m_blockOwnerHandle;
-    if (!check(!t.matchesAc1024EmptyDwgFrame(r, p, membership), "altered ODA owner receipt accepted", target)) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(t,r, p, membership), "altered ODA owner receipt accepted", target)) return false;
     std::cout << "ODA zero-reactor source verification: PASS (" << count
               << " allocation failure/retry controls)\n";
     return valid();

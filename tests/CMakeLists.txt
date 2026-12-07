@@ -20,6 +20,22 @@
 #   cd build && ctest -L AC1024 --output-on-failure
 #   cd build && ctest -R '^dwg_read_' --output-on-failure
 
+# The AC1018 candidate codecs and source verifiers are private to the
+# converter and regression tests; keep their objects out of the library.
+add_library(libdxfrw_test_support STATIC support/dwg_source_verifiers.cpp)
+target_compile_features(libdxfrw_test_support PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_test_support PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_test_support PUBLIC
+    ${PROJECT_SOURCE_DIR}/dwg2dxf
+    )
+target_include_directories(libdxfrw_test_support PRIVATE
+    ${PROJECT_SOURCE_DIR}/src
+    ${PROJECT_SOURCE_DIR}/src/intern
+    ${PROJECT_SOURCE_DIR}/tests)
+target_link_libraries(libdxfrw_test_support PRIVATE
+    libdxfrw_dwg2dxf_candidate_support)
+link_libraries(libdxfrw_test_support)
+
 add_executable(libdxfrw_layout_associations_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/layout_associations_tests.cpp)
 target_compile_features(libdxfrw_layout_associations_tests PRIVATE cxx_std_17)

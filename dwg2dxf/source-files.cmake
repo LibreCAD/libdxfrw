@@ -1,11 +1,24 @@
 # Canonical standalone converter inventory. Update this and regenerate the Automake lists.
 set(LIBDXFRW_CLI_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/dx_dwg_source_verifiers.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/dx_iface.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/main.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/dx_batch_output_names.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_datatable_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablegeometry_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_roundtrip_xrecord_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_child_xrecord_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_extension_dictionary_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_entity_xdictionary_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_cellstylemap_ac1018_candidate.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_ltype_control_byblock_ac1018_candidate.cpp"
 )
 
 set(LIBDXFRW_CLI_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/dx_dwg_source_verifiers.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_ac1014_dictionaryvar_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_legacy_mlinestyle_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_legacy_dwg_wire.h"
@@ -78,4 +91,17 @@ set(LIBDXFRW_CLI_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/dx_viewucs_source_profile.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_visualstyle_source_profile.h"
     "${CMAKE_CURRENT_LIST_DIR}/dx_wide_dictionary_source.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_cellstylemap_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_datatable_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_ltype_control_byblock_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_cache_membership_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_child_xrecord_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_entity_xdictionary_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_extension_dictionary_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_projection_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_table_roundtrip_xrecord_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablegeometry_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
+    "${CMAKE_CURRENT_LIST_DIR}/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h"
 )

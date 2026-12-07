@@ -3,7 +3,7 @@
 #include "dx_iface.h"
 #include "drw_classes.h"
 #include "intern/dwgreader15.h"
-#include "intern/dwg_tablestyle_ac1018_candidate.h"
+#include "dwg_tablestyle_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include <fstream>
 #include <iterator>

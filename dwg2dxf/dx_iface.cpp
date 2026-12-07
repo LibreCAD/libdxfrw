@@ -36,8 +36,8 @@
 #include "dx_iface.h"
 #include "dx_partial_dwg_integrity.h"
 #include "intern/dwgreader.h"
-#include "intern/dwg_table_model_ac1018_candidate.h"
-#include "intern/dwg_table_projection_ac1018_candidate.h"
+#include "intern/dwg_table_model.h"
+#include "dwg_table_projection_ac1018_candidate.h"
 #include "dx_ac1024_byblock_material_wire.h"
 #include "dx_ac1024_material_eed_wire.h"
 #include "dx_ac1024_aerial_appid_wire.h"
@@ -29277,7 +29277,8 @@ void dx_iface::addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource& source)
     }
     proof.layer = source.line->dwgLayerHandle();
     proof.matched = dwg_ac1024_oda_line_source::matches(source, proof.publication, proof.layer)
-        || (source.line && source.line->matchesAc1024PlanarDwgSourceExact(source, proof.publication));
+        || dxDwgSourceVerifiers::matchesAc1024PlanarDwgSourceExact(
+            *source.line, source, proof.publication);
 }
 
 std::uint32_t dx_iface::dwgLineLayerControl(std::uint32_t line,
@@ -29338,6 +29339,11 @@ void dx_iface::verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) no
     cData->m_ac1024BlockWitnessOwner = cData;
     cData->m_ac1024BlockWitnessGeneration = cData->importGeneration;
     cData->m_ac1024BlockWitnessRequired = proof.readToken->blockWitness().present;
+    // Preserve the import decision so a failed witness check during export
+    // still requires the source-bound output path.
+    cData->m_ac1024GeneratedBlockCandidate = cData->m_ac1024BlockWitnessRequired
+        && proof.readToken->blockWitness().generated
+        && hasGeneratedLineProfile(*proof.readToken);
 }
 
 void dx_iface::endDwgAc1024PlanarSource(bool complete) {
@@ -29351,6 +29357,7 @@ void dx_iface::endDwgAc1024PlanarSource(bool complete) {
             cData->m_ac1024BlockWitnessOwner = nullptr;
             cData->m_ac1024BlockWitnessGeneration = 0u;
             cData->m_ac1024BlockWitnessRequired = false;
+            cData->m_ac1024GeneratedBlockCandidate = false;
         }
     }
 }
@@ -29376,8 +29383,8 @@ void dx_iface::addDwgAc1024LayerControlSource(
             || cData->m_ac1024NoExtensionLayerControlSource.has_value()
             || cData->m_dwgLayerControlPublication.m_controlHandles.size()
                 > kMaxAc1024LayerSourceRecords
-            || !source.matchesAc1024LayerControlWithoutDictionaryFrame(
-                cData->m_dwgLayerControlPublication)) {
+            || !dxDwgSourceVerifiers::matchesAc1024LayerControlWithoutDictionaryFrame(
+                source, cData->m_dwgLayerControlPublication)) {
             rejectNoExtension();
             return;
         }
@@ -29413,8 +29420,8 @@ void dx_iface::addDwgAc1024LayerControlSource(
                 != DRW_DwgFrameOffsetSpace::PhysicalFile
             && source.m_sourceOffsetSpace
                 != DRW_DwgFrameOffsetSpace::DecodedBuffer)
-        || !source.matchesAc1024LayerControlFrame(
-            cData->m_dwgLayerControlPublication)) {
+        || !dxDwgSourceVerifiers::matchesAc1024LayerControlFrame(
+            source, cData->m_dwgLayerControlPublication)) {
         reject();
         return;
     }
@@ -29688,8 +29695,8 @@ bool dx_iface::hasCurrentDwgLayerControlSourceProof(
         return false;
     const DRW_DwgAc1024LayerControlSource& source =
         *m_dwgLayerControlSourceProof;
-    return source.matchesAc1024LayerControlFrame(
-        data.m_dwgLayerControlPublication);
+    return dxDwgSourceVerifiers::matchesAc1024LayerControlFrame(
+        source, data.m_dwgLayerControlPublication);
 }
 
 void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
@@ -64995,8 +65002,8 @@ bool dx_iface::hasCompleteAc1024LayerSourceEvidence(const dx_data& data) const n
             || !data.m_dwgLayerControlPublicationSeen
             || data.m_dwgLayerControlGeneration != data.importGeneration
             || control.m_controlHandles.size() != data.layers.size()
-            || !data.m_ac1024NoExtensionLayerControlSource
-                ->matchesAc1024LayerControlWithoutDictionaryFrame(control)))
+            || !dxDwgSourceVerifiers::matchesAc1024LayerControlWithoutDictionaryFrame(
+                *data.m_ac1024NoExtensionLayerControlSource, control)))
             return false;
         class LayerDecoder final : public DRW_Layer {
         public:
@@ -65155,8 +65162,8 @@ bool dx_iface::hasAc1024LineLayerObservation(const dx_data& data) const noexcept
         || !data.m_ac1024NoExtensionLayerControlSource)
         return false;
     const auto& control = data.m_dwgLayerControlPublication;
-    if (!data.m_ac1024NoExtensionLayerControlSource
-            ->matchesAc1024LayerControlWithoutDictionaryFrame(control)
+    if (!dxDwgSourceVerifiers::matchesAc1024LayerControlWithoutDictionaryFrame(
+            *data.m_ac1024NoExtensionLayerControlSource, control)
         || control.m_controlHandles.size() != data.layers.size()
         || std::count(control.m_controlHandles.begin(), control.m_controlHandles.end(),
                       observation.layer) != 1)
@@ -65171,6 +65178,22 @@ bool dx_iface::hasAc1024LineLayerObservation(const dx_data& data) const noexcept
     return matches == 1u;
 }
 
+bool dx_iface::hasGeneratedLineProfile(const DwgVerifiedLineLayerRead& token) noexcept {
+    const auto* line = token.lineSnapshot();
+    const auto& sourceRow = token.lineSource();
+    const auto& body = token.lineBody();
+    const auto& publication = token.linePublication();
+    if (!line || body.empty() || !publication.m_hasSourceLocation)
+        return false;
+    const DRW_DwgAc1024PlanarSource source{
+        DRW_DwgAc1024PlanarSource::Kind::Line, sourceRow.m_handle,
+        sourceRow.m_sourceOffset, sourceRow.m_sourceMapOrdinal,
+        sourceRow.m_sourceOffsetSpace, token.lineBodyBitSize(), &body, line,
+        nullptr};
+    return dxDwgSourceVerifiers::matchesAc1024PlanarDwgSourceExact(
+        *line, source, publication);
+}
+
 bool dx_iface::hasAc1024BoundLineSource() const noexcept {
     if (!cData || !cData->m_ac1024LineLayerReadToken
         || !cData->m_ac1024BlockWitnessRequired
@@ -65182,7 +65205,8 @@ bool dx_iface::hasAc1024BoundLineSource() const noexcept {
         || !hasCompleteAc1024LayerSourceEvidence(*cData)
         || !cData->m_ac1024NoExtensionLayerControlSource
         || !cData->m_dwgLayerControlPublicationSeen
-        || !cData->m_ac1024NoExtensionLayerControlSource->matchesAc1024LayerControlWithoutDictionaryFrame(
+        || !dxDwgSourceVerifiers::matchesAc1024LayerControlWithoutDictionaryFrame(
+             *cData->m_ac1024NoExtensionLayerControlSource,
              cData->m_dwgLayerControlPublication)) return false;
     try {
         const auto& token=*cData->m_ac1024LineLayerReadToken;
@@ -65200,7 +65224,7 @@ bool dx_iface::hasAc1024BoundLineSource() const noexcept {
             return row.m_handle && row.m_disposition==DRW_DwgFrameDisposition::Published
                 && row.m_publicationCount==1u && row.m_sourceOffsetSpace!=DRW_DwgFrameOffsetSpace::Unknown;
         };
-        if (!snapshot || !token.generatedLineProfile() || !valid(line) || !valid(layer) || !valid(control)
+        if (!snapshot || !hasGeneratedLineProfile(token) || !valid(line) || !valid(layer) || !valid(control)
             || snapshot->handle!=line.m_handle || snapshot->dwgLayerHandle()!=layer.m_handle
             || snapshot->layer!="0" || control.m_handle!=cData->m_dwgLayerControlPublication.m_handle
             || control.m_sourceOffset!=cData->m_dwgLayerControlPublication.m_sourceOffset
@@ -65230,7 +65254,8 @@ bool dx_iface::hasAc1024BoundLineSource() const noexcept {
             DRW_DwgAc1024PlanarSource::Kind::Line, line.m_handle,
             line.m_sourceOffset, line.m_sourceMapOrdinal, line.m_sourceOffsetSpace,
             token.lineBodyBitSize(), &token.lineBody(), found, nullptr};
-        return found->matchesAc1024PlanarDwgSourceExact(original,token.linePublication());
+        return dxDwgSourceVerifiers::matchesAc1024PlanarDwgSourceExact(
+            *found, original, token.linePublication());
     } catch (...) { return false; }
 }
 
@@ -83085,6 +83110,7 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
         fData->m_ac1024BlockWitnessOwner = nullptr;
         fData->m_ac1024BlockWitnessGeneration = 0u;
         fData->m_ac1024BlockWitnessRequired = false;
+        fData->m_ac1024GeneratedBlockCandidate = false;
         fData->dwgReadOutcome.firstLineLayerSourceSelected = false;
         fData->dwgReadOutcome.firstLineLayerSourceVerified = false;
     }
@@ -91688,7 +91714,8 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                      m_preserveGraphSourceIdentities};
     cData = fData;
     m_ac1024BoundLineRequired = fData && v==DRW::AC1024 && ac1027GuardStrict
-        && fData->m_ac1024LineLayerReadToken && fData->m_ac1024LineLayerReadToken->generatedBlockCandidate()
+        && fData->m_ac1024LineLayerReadToken
+        && fData->m_ac1024GeneratedBlockCandidate
         && fData->m_ac1024LineLayerReadToken->lineSnapshot();
     m_ac1024BoundLineLayerInspected = false;
     m_ac1024BoundLineEntitiesInspected = false;

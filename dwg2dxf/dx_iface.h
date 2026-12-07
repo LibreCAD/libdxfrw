@@ -14,6 +14,7 @@
 #define DX_IFACE_H
 
 #include "drw_interface.h"
+#include "dx_dwg_source_verifiers.h"
 #include "libdxfrw.h"
 #include "dx_data.h"
 #include "dx_ac1024_aerial_advmaterial_wire.h"
@@ -25,18 +26,18 @@
 #include "intern/drw_dbg.h"
 #include "intern/dxfwholesource.h"
 #include "intern/dwg_xrecord_verified_source.h"
-#include "intern/dwg_datatable_ac1018_candidate.h"
-#include "intern/dwg_tablecontent_ac1018_candidate.h"
-#include "intern/dwg_tablegeometry_ac1018_candidate.h"
-#include "intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h"
-#include "intern/dwg_table_child_xrecord_ac1018_candidate.h"
-#include "intern/dwg_table_extension_dictionary_ac1018_candidate.h"
-#include "intern/dwg_table_entity_xdictionary_ac1018_candidate.h"
-#include "intern/dwg_tablestyle_ac1018_candidate.h"
-#include "intern/dwg_cellstylemap_ac1018_candidate.h"
-#include "intern/dwg_table_cache_membership_ac1018_candidate.h"
-#include "intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
-#include "intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h"
+#include "dwg_datatable_ac1018_candidate.h"
+#include "intern/dwg_tablecontent.h"
+#include "dwg_tablegeometry_ac1018_candidate.h"
+#include "dwg_table_roundtrip_xrecord_ac1018_candidate.h"
+#include "dwg_table_child_xrecord_ac1018_candidate.h"
+#include "dwg_table_extension_dictionary_ac1018_candidate.h"
+#include "dwg_table_entity_xdictionary_ac1018_candidate.h"
+#include "dwg_tablestyle_ac1018_candidate.h"
+#include "dwg_cellstylemap_ac1018_candidate.h"
+#include "dwg_table_cache_membership_ac1018_candidate.h"
+#include "dwg_tablestyle_extension_dictionary_ac1018_candidate.h"
+#include "dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h"
 namespace blockref_source_relation { struct Result; }
 
 #include <cstdint>
@@ -3783,6 +3784,7 @@ private:
     void endDwgAc1024PlanarSource(bool) override;
     std::uint32_t dwgLineLayerControl(std::uint32_t line, std::uint32_t layer) const noexcept override;
     void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket&) noexcept override;
+    static bool hasGeneratedLineProfile(const DwgVerifiedLineLayerRead&) noexcept;
     bool hasAc1024LineLayerObservation(const dx_data&) const noexcept;
     bool m_ac1024BoundLineRequired{false}, m_ac1024BoundLineLayerInspected{false};
     bool m_ac1024BoundLineEntitiesInspected{false};

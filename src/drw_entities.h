@@ -740,11 +740,6 @@ protected:
     LIBDXFRW_NODISCARD virtual bool encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs=0, dwgBufferW *strBuf=nullptr, dwgBufferW *handleBuf=nullptr) override;
 
 public:
-    //! Exact AC1024 selected planar frame evidence, not graph or export proof.
-    //! The source and publication must belong to the same completed import.
-    LIBDXFRW_NODISCARD bool matchesAc1024PlanarDwgSourceExact(
-        const DRW_DwgAc1024PlanarSource &source,
-        const DRW_DwgFramePublication &publication) const noexcept;
     DRW_Coord secPoint;        /*!< second point, code 11, 21 & 31 */
 };
 

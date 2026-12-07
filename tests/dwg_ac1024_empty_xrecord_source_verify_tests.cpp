@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Selected source correlation only; no output or whole-graph admission.
+#include "support/dwg_source_verifiers.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwgbuffer.h"
@@ -37,7 +38,7 @@ bool check(bool value, const char *reason) {
 }
 bool verify(const DRW_XRecord &typed, const DRW_UnsupportedObject &raw,
             const DRW_DwgFramePublication &pub) {
-    const auto valid = [&] { return typed.matchesAc1024EmptyDwgFrame(raw, pub); };
+    const auto valid = [&] { return dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,raw, pub); };
     if (!check(valid(), "matching source refused")) return false;
     arm(1000000); const bool calibrated = valid(); const auto count = allocations; disarm();
     if (!check(calibrated && count > 0u && count < 1000u, "allocation calibration")) return false;
@@ -46,23 +47,23 @@ bool verify(const DRW_XRecord &typed, const DRW_UnsupportedObject &raw,
         if (!check(hit && !ok && valid(), "allocation failure or retry")) return false;
     }
     auto altered = typed; altered.m_cloning = 1;
-    if (!check(!altered.matchesAc1024EmptyDwgFrame(raw, pub), "changed cloning")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,raw, pub), "changed cloning")) return false;
     altered = typed; altered.m_values.emplace_back(1, UTF8STRING("changed"));
-    if (!check(!altered.matchesAc1024EmptyDwgFrame(raw, pub), "changed values")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,raw, pub), "changed values")) return false;
     altered = typed; altered.m_handleValues.emplace_back(0, 0x10u);
-    if (!check(!altered.matchesAc1024EmptyDwgFrame(raw, pub), "changed references")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,raw, pub), "changed references")) return false;
     altered = typed; altered.parentHandle ^= 1u;
-    if (!check(!altered.matchesAc1024EmptyDwgFrame(raw, pub), "changed owner")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(altered,raw, pub), "changed owner")) return false;
     auto frame = raw; frame.m_rawBytes.front() ^= 0x80u;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(frame, pub), "changed encoded type")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,frame, pub), "changed encoded type")) return false;
     frame = raw; frame.m_rawBytes.pop_back(); --frame.m_objectSize;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(frame, pub), "truncated frame")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,frame, pub), "truncated frame")) return false;
     frame = raw; frame.m_rawBytes.back() ^= 0x10u;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(frame, pub), "changed owner bytes")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,frame, pub), "changed owner bytes")) return false;
     auto publication = pub; ++publication.m_sourceOffset;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(raw, publication), "changed location")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,raw, publication), "changed location")) return false;
     publication = pub; publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
-    if (!check(!typed.matchesAc1024EmptyDwgFrame(raw, publication), "missing raw publication")) return false;
+    if (!check(!dwgEvidenceTests::matchesAc1024EmptyDwgFrame(typed,raw, publication), "missing raw publication")) return false;
     std::cout << "empty AC1024 XRECORD source: PASS (" << count << " allocation failures/retries)\n";
     return valid();
 }

@@ -486,7 +486,6 @@ public:
         m_inputByteBudgetExceeded = initiallyConsumed > budget;
     }
     std::size_t inputByteCount() const noexcept { return m_inputByteCount; }
-    std::size_t inputByteBudget() const noexcept { return m_inputByteBudget; }
     std::size_t inputByteBudgetRemaining() const noexcept {
         return m_inputByteBudgetExceeded || m_inputByteCount >= m_inputByteBudget
             ? 0 : m_inputByteBudget - m_inputByteCount;
@@ -535,9 +534,6 @@ public:
         }
         ++m_typedVariantNodeCount;
         return true;
-    }
-    std::size_t typedVariantNodeCount() const noexcept {
-        return m_typedVariantNodeCount;
     }
     bool typedVariantNodeBudgetExceeded() const noexcept {
         return m_typedVariantNodeBudgetExceeded;

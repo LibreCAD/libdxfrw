@@ -1,5 +1,5 @@
 #include "dx_iface.h"
-#include "intern/dwg_table_model_ac1018_candidate.h"
+#include "intern/dwg_table_model.h"
 #include <limits>
 class DxIfaceStandardDwgCaptureTestAccess {
 public:static bool same(const DRW_Table& a,const DRW_Table& b) noexcept{return dx_iface::sameDwgTableModel(a,b);}

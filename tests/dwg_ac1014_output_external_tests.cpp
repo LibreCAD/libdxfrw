@@ -4,7 +4,7 @@
 #include "dx_legacy_mlinestyle_wire.h"
 #include "dx_legacy_layout_wire.h"
 #include "dx_legacy_block_record_wire.h"
-#include "intern/dwg_cellstylemap_ac1018_candidate.h"
+#include "dwg_cellstylemap_ac1018_candidate.h"
 #include "test_scratch.h"
 #include <algorithm>
 #include <charconv>

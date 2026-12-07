@@ -790,13 +790,6 @@ struct DRW_DwgAc1024LayerControlSource {
   std::uint32_t m_sourceOffset{0u};
   std::uint64_t m_sourceMapOrdinal{0u};
   DRW_DwgFrameOffsetSpace m_sourceOffsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
-  //! Match a bounded no-EED profile and its exact source receipt/publication.
-  //! This does not authenticate the source or authorize graph/output changes.
-  LIBDXFRW_NODISCARD bool matchesAc1024LayerControlFrame(
-      const DRW_DwgFramePublication &publication) const noexcept;
-  //! Same bounded proof for a missing dictionary or an explicit null handle.
-  LIBDXFRW_NODISCARD bool matchesAc1024LayerControlWithoutDictionaryFrame(
-      const DRW_DwgFramePublication &publication) const noexcept;
 };
 
 //! Optional source-frame snapshot for one AC1024 APPID table record.
@@ -2730,33 +2723,13 @@ private:
  *  Class to handle block record table entries
  *  @author Rallaz
  */
-//! Observed AC1024 BLOCK_HEADER entry-name stream forms. These values do not
-//! establish any other BLOCK_RECORD field, graph, or output semantics.
-enum class DRW_DwgAc1024BlockNameProfile : std::uint8_t {
-  Unmatched,
-  TerminatedSixZeroTail,
-  UnterminatedNoTail
-};
-
 class DRW_Block_Record : public DRW_TableEntry {
   SETOBJFRIENDS
   friend class DRW::internal::DxfBlockRecordDecoder;
   friend class DRW_DwgBlockRecordWireAccess;
+  friend class DRW_DwgBlockRecordTestAccess;
 public:
   DRW_Block_Record() { reset(); }
-  //! Classify only the original model/paper-space name in a captured AC1024
-  //! source and matching publication. The source view is borrowed; callers
-  //! must independently establish import completion and graph relationships.
-  LIBDXFRW_NODISCARD DRW_DwgAc1024BlockNameProfile inspectAc1024DwgSourceName(
-      const DRW_DwgAc1024PlanarSource &source,
-      const DRW_DwgFramePublication &publication) const noexcept;
-  //! Correlate all modeled fields and physical handle spans for the narrow
-  //! observed model/paper profiles. The terminated form's six zero tail bits
-  //! remain semantically unclassified. CRC, graph and output qualification
-  //! require separate evidence; this result does not assert support.
-  LIBDXFRW_NODISCARD bool matchesAc1024DwgObservedRecord(
-      const DRW_DwgAc1024PlanarSource &source,
-      const DRW_DwgFramePublication &publication) const noexcept;
   void reset() {
     tType = DRW::BLOCK_RECORD;
     flags = 0;
@@ -3422,12 +3395,6 @@ protected:
                                dwgBufferW *handleBuf = nullptr) const;
 
 public:
-  //! Reparse and compare the bounded AC1015 no-EED, no-reactor ASCII source
-  //! profile, including common links and every modeled body field. This does
-  //! not establish dictionary membership, remap safety or output qualification.
-  LIBDXFRW_NODISCARD bool matchesAc1015RawNoEed(
-      const DRW_UnsupportedObject &raw) const noexcept;
-
   // Full PlotSettings field set per ODA §20.4.84 (mirrors DRW_Layout's
   // embedded plot prefix; member names kept identical so P4-02's lifted
   // parse/encode is a verbatim copy of the Layout path).
@@ -3840,22 +3807,6 @@ public:
         && m_dxfRetainedEntryNameBytes == other.m_dxfRetainedEntryNameBytes;
   }
   LIBDXFRW_NODISCARD bool isDwgPayloadValid(DRW::Version version) const noexcept;
-  //! Reparse and compare the bounded, no-EED/no-reactor AC1024 fixed
-  //! DICTIONARY profile against its raw frame and parser receipts. This is
-  //! correlation evidence only: it does not establish source authenticity,
-  //! whole-frame CRC, graph closure, output eligibility or native semantics.
-  LIBDXFRW_NODISCARD bool matchesAc1024DwgFrame(
-      const DRW_UnsupportedObject &raw,
-      const DRW_DwgFramePublication &publication,
-      const DRW_DwgDictionaryMembership &membership) const noexcept;
-  //! Additionally verify every bit of the selected AC1024 empty dictionary
-  //! body using the witnessed 9-byte/20-handle-bit form, one-byte absolute
-  //! owner and terminal handle padding. This does not
-  //! establish frame CRC, owner graph closure, output or native semantics.
-  LIBDXFRW_NODISCARD bool matchesAc1024EmptyDwgFrameExact(
-      const DRW_UnsupportedObject &raw,
-      const DRW_DwgFramePublication &publication,
-      const DRW_DwgDictionaryMembership &membership) const noexcept;
   //! DWG DICTIONARY itemhandles are always encoded as soft-owner references;
   //! hardOwner controls the DXF entry ownership policy, not the DWG wire code.
   LIBDXFRW_NODISCARD std::uint8_t dwgItemHandleCode() const noexcept;
@@ -4022,11 +3973,6 @@ protected:
                                dwgBufferW *handleBuf = nullptr) const;
 
 public:
-  //! Correlate a selected empty AC1024 XRECORD with its source frame and
-  //! publication. This does not verify a CRC, ownership graph or output.
-  LIBDXFRW_NODISCARD bool matchesAc1024EmptyDwgFrame(
-      const DRW_UnsupportedObject &raw,
-      const DRW_DwgFramePublication &publication) const noexcept;
   int m_cloning = 0; /*!< duplicate-record handling, code 280 */
   std::vector<DRW_Variant> m_values;
   std::vector<std::pair<int, std::uint32_t>>
@@ -4444,14 +4390,6 @@ public:
            m_sortHandles.size() == m_entityHandles.size();
   }
   bool finalizeDxf();
-  //! Correlate selected empty AC1024 custom-class profiles (zero reactors or
-  //! one parent reactor) with their raw frame and reader receipts. This is not class authentication, CRC,
-  //! graph closure, export admission or native semantic qualification.
-  LIBDXFRW_NODISCARD bool matchesAc1024EmptyDwgFrame(
-      const DRW_UnsupportedObject &raw,
-      const DRW_DwgFramePublication &publication,
-      const DRW_DwgSortEntsMembership &membership) const noexcept;
-
 protected:
   bool parseCode(int code, const std::unique_ptr<dxfReader> &reader) override;
   bool parseDwg(DRW::Version version, dwgBuffer *buf,

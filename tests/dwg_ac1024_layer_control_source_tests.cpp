@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Provisional source-body observation; this is not graph/output authorization.
+#include "support/dwg_source_verifiers.h"
 #include "drw_objects.h"
 #ifndef LIBDXFRW_HAS_AC1024_LAYER_CONTROL_SOURCE
 #error The source data header must advertise its optional capture interface
@@ -82,7 +83,7 @@ bool run(const std::string &sourcePath, const std::string &otherPath) {
                     "source/publication mismatch")
         || !require(c.coverage.m_complete && c.coverage.m_status == DRW_DwgFrameCoverageStatus::FinalizedComplete,
                     "source frame coverage incomplete")) return false;
-    const auto valid = [&] { return s.matchesAc1024LayerControlFrame(p); };
+    const auto valid = [&] { return dwgEvidenceTests::matchesAc1024LayerControlFrame(s,p); };
     if (!require(valid(), "matching control source was refused")) return false;
     arm(1000000); const bool calibrated = valid(); const auto count = allocationAttempts; disarm();
     if (!require(calibrated && count > 0u, "allocation calibration failed")) return false;
@@ -95,22 +96,22 @@ bool run(const std::string &sourcePath, const std::string &otherPath) {
     for (const std::uint64_t bit : {handleStart, handleStart + 8u, handleStart + 32u}) {
         changed = s;
         changed.m_raw.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
-        if (!require(!changed.matchesAc1024LayerControlFrame(p), "changed wire role accepted")) return false;
+        if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "changed wire role accepted")) return false;
     }
     changed = s; changed.m_raw.m_rawBytes.pop_back(); --changed.m_raw.m_objectSize;
-    if (!require(!changed.matchesAc1024LayerControlFrame(p), "truncated control frame accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "truncated control frame accepted")) return false;
     changed = s; changed.m_raw.m_version = DRW::AC1027;
-    if (!require(!changed.matchesAc1024LayerControlFrame(p), "wrong source version accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "wrong source version accepted")) return false;
     changed = s; changed.m_raw.m_xDictHandle ^= 1u;
-    if (!require(!changed.matchesAc1024LayerControlFrame(p), "wrong dictionary accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "wrong dictionary accepted")) return false;
     changed = s; changed.m_raw.m_parentHandle = 1u;
-    if (!require(!changed.matchesAc1024LayerControlFrame(p), "invented raw owner accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "invented raw owner accepted")) return false;
     changed = s; changed.m_raw.m_commonHandleDataValidated = true;
-    if (!require(!changed.matchesAc1024LayerControlFrame(p), "invented raw evidence accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(changed,p), "invented raw evidence accepted")) return false;
     auto changedPublication = p; ++changedPublication.m_sourceMapOrdinal;
-    if (!require(!s.matchesAc1024LayerControlFrame(changedPublication), "wrong publication accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(s,changedPublication), "wrong publication accepted")) return false;
     changedPublication = p; changedPublication.m_controlHandles.front() ^= 1u;
-    if (!require(!s.matchesAc1024LayerControlFrame(changedPublication), "wrong member accepted")) return false;
+    if (!require(!dwgEvidenceTests::matchesAc1024LayerControlFrame(s,changedPublication), "wrong member accepted")) return false;
     if (!require(valid(), "failed controls changed source")) return false;
     std::cout << count << " verifier allocation failure/retry controls passed\n";
     dwgBuffer body(r.m_rawBytes.data(), r.m_rawBytes.size());

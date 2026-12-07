@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include "support/dwg_source_verifiers.h"
 #include "dx_iface.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
@@ -57,29 +58,6 @@ class DwgBlockOwnershipTestAccess {
 public:
     static std::uint32_t blockHandle(const DRW_Block_Record& record) {
         return record.block;
-    }
-};
-
-class DRW_DwgBlockRecordWireAccess {
-public:
-    static bool parse(DRW_Block_Record& record,
-                      const std::vector<std::uint8_t>& bytes, std::uint32_t handleBits) {
-        DRW_TextCodec codec;
-        codec.setVersion(DRW::AC1024, false);
-        dwgBuffer buffer(bytes.data(), bytes.size(), &codec);
-        if (!record.parseDwg(DRW::AC1024, &buffer, handleBits) || !buffer.isGood()) return false;
-        record.setDwgCommonLinkTailValidated(true);
-        return true;
-    }
-    static void changeBlockHandle(DRW_Block_Record& record) { ++record.block; }
-    static void changeEndHandle(DRW_Block_Record& record) { ++record.endBlock; }
-    static void changeEntityHandle(DRW_Block_Record& record) {
-        if (!record.entMap.empty()) ++record.entMap.front();
-    }
-    static std::uint32_t block(const DRW_Block_Record& record) { return record.block; }
-    static std::uint32_t end(const DRW_Block_Record& record) { return record.endBlock; }
-    static std::uint32_t entity(const DRW_Block_Record& record) {
-        return record.entMap.empty() ? 0u : record.entMap.front();
     }
 };
 
@@ -533,8 +511,8 @@ public:
             if (!data.m_ac1024NoExtensionLayerControlSource) return false;
             auto& control = *data.m_ac1024NoExtensionLayerControlSource;
             auto& publication = data.m_dwgLayerControlPublication;
-            if (!control.matchesAc1024LayerControlWithoutDictionaryFrame(publication)
-                || control.matchesAc1024LayerControlFrame(publication)
+            if (!dwgEvidenceTests::matchesAc1024LayerControlWithoutDictionaryFrame(control,publication)
+                || dwgEvidenceTests::matchesAc1024LayerControlFrame(control,publication)
                 || control.m_raw.m_rawBytes.empty() || publication.m_controlHandles.empty()) return false;
             const auto byte = control.m_raw.m_rawBytes.front();
             control.m_raw.m_rawBytes.front() ^= 0x80u;
@@ -1222,8 +1200,8 @@ static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
         || group->second.parentHandle != root->first || group->second.cloning != 1
         || group->second.hardOwner != 0 || raw->second.m_rawBytes != expected
         || raw->second.m_bodyBitSize != 20u
-        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second)
-        || !group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, membership->second))
+        || !dwgEvidenceTests::matchesAc1024DwgFrame(group->second,raw->second, publication->second, membership->second)
+        || !dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,raw->second, publication->second, membership->second))
         return false;
     // A historical locally generated frame has 28 extra pre-flag bits. Keep
     // the original correlation API compatible while the exact proof refuses it.
@@ -1231,8 +1209,8 @@ static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
     historical.m_rawBytes = {0x0a, 0x80, 0x43, 0x6b, 0x20, 0x20, 0, 0, 0, 0, 0x41, 0x0c};
     historical.m_objectSize = static_cast<std::uint32_t>(historical.m_rawBytes.size());
     historical.m_bodyBitSize = 16u;
-    if (!group->second.matchesAc1024DwgFrame(historical, publication->second, membership->second)
-        || group->second.matchesAc1024EmptyDwgFrameExact(historical, publication->second, membership->second))
+    if (!dwgEvidenceTests::matchesAc1024DwgFrame(group->second,historical, publication->second, membership->second)
+        || dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,historical, publication->second, membership->second))
         return false;
     // BS cloning value 1 is legal in a two-byte payload too, but that longer
     // wire profile has no independent witness and must not qualify as exact.
@@ -1249,21 +1227,21 @@ static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
     alternateFrame.m_rawBytes = alternative.data();
     alternateFrame.m_objectSize = static_cast<std::uint32_t>(alternateFrame.m_rawBytes.size());
     if (!alternative.isGood() || alternateFrame.m_objectSize != 10u
-        || !group->second.matchesAc1024DwgFrame(alternateFrame, publication->second, membership->second)
-        || group->second.matchesAc1024EmptyDwgFrameExact(alternateFrame, publication->second, membership->second))
+        || !dwgEvidenceTests::matchesAc1024DwgFrame(group->second,alternateFrame, publication->second, membership->second)
+        || dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,alternateFrame, publication->second, membership->second))
         return false;
     // Every bit in this exact selected frame is covered, including the flag,
     // soft-pointer role and terminal padding. A corrected original retries.
     for (std::size_t bit = 0; bit < raw->second.m_rawBytes.size() * 8u; ++bit) {
         auto mutation = raw->second;
         mutation.m_rawBytes[bit / 8u] ^= static_cast<std::uint8_t>(1u << (7u - bit % 8u));
-        if (group->second.matchesAc1024EmptyDwgFrameExact(mutation, publication->second, membership->second))
+        if (dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,mutation, publication->second, membership->second))
             return false;
     }
     auto changedMembership = membership->second;
     ++changedMembership.m_sourceMapOrdinal;
-    if (group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, changedMembership)
-        || !group->second.matchesAc1024EmptyDwgFrameExact(raw->second, publication->second, membership->second))
+    if (dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,raw->second, publication->second, changedMembership)
+        || !dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(group->second,raw->second, publication->second, membership->second))
         return false;
 
     // The ODA-produced empty group uses a different self/owner pair. Rebind
@@ -1278,13 +1256,13 @@ static bool checkEmptyGroupFrame(const std::filesystem::path& path) {
     odaPublication.m_handle = 0x0cu; odaPublication.m_parentHandle = 0x0au;
     auto odaMembership = membership->second;
     odaMembership.m_dictionaryHandle = 0x0cu;
-    if (!odaTyped.matchesAc1024EmptyDwgFrameExact(odaRaw, odaPublication, odaMembership))
+    if (!dwgEvidenceTests::matchesAc1024EmptyDwgFrameExact(odaTyped,odaRaw, odaPublication, odaMembership))
         return false;
     // Refuse a corrupted owner role, and prove the original is still usable.
     auto bad = raw->second;
     bad.m_rawBytes[6] ^= 0x08u;
-    if (group->second.matchesAc1024DwgFrame(bad, publication->second, membership->second)
-        || !group->second.matchesAc1024DwgFrame(raw->second, publication->second, membership->second))
+    if (dwgEvidenceTests::matchesAc1024DwgFrame(group->second,bad, publication->second, membership->second)
+        || !dwgEvidenceTests::matchesAc1024DwgFrame(group->second,raw->second, publication->second, membership->second))
         return false;
     // The source ordinal directly after the group frame must still publish.
     return std::any_of(capture.publications.begin(), capture.publications.end(),
@@ -1621,6 +1599,7 @@ public:
     DwgVerifiedLineLayerRead::BlockWitness witness;
     std::shared_ptr<const DwgVerifiedLineLayerRead> readToken;
     std::optional<DRW_Block_Record> model;
+    std::optional<DRW_DwgFramePublication> linePublication;
     DRW_DwgFramePublication blockControl;
     mutable bool injectAllocation{false};
     unsigned tickets{0u}; bool generated{false}; std::uint32_t control{0u};
@@ -1633,12 +1612,20 @@ public:
     void addDwgFramePublication(const DRW_DwgFramePublication& p) override {
         if (p.m_encodedType==DRW::DwgLayerControlObjectType) control=p.m_handle;
         if (p.m_encodedType==DRW::DwgBlockControlObjectType) blockControl=p;
+        if (p.m_isEntity && p.m_encodedType==19) linePublication=p;
     }
     bool wantsDwgAc1024PlanarSource() const override { return true; }
     bool selectDwgAc1024PlanarSource(DRW_DwgAc1024PlanarSource::Kind kind,std::uint32_t) const override {
         return kind==DRW_DwgAc1024PlanarSource::Kind::Line;
     }
-    void addDwgAc1024PlanarSource(const DRW_DwgAc1024PlanarSource&) override {}
+    void addDwgAc1024PlanarSource(
+            const DRW_DwgAc1024PlanarSource& source) override {
+        if (source.kind == DRW_DwgAc1024PlanarSource::Kind::Line
+            && source.line && linePublication) {
+            generated = dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(
+                *source.line, source, *linePublication);
+        }
+    }
     void endDwgAc1024PlanarSource(bool value) override { complete=value; }
     std::uint32_t dwgLineLayerControl(std::uint32_t,std::uint32_t) const noexcept override {
         if (injectAllocation) { injectAllocation=false; captureAllocationCountdown=0; }
@@ -1646,7 +1633,6 @@ public:
     }
     void verifiedDwgLineLayer(const DwgVerifiedLineLayerTicket& ticket) noexcept override {
         ++tickets; readToken=ticket.read();
-        generated=readToken && readToken->generatedLineProfile();
         try {
             if (ticket.read()) witness=ticket.read()->blockWitness();
             qualifiedBlock=ticket.read() && model && ticket.read()->blockWitness().generated
@@ -1817,7 +1803,7 @@ public:
                 && source.line->handle == source.handle && lineCallbacks > 0;
             const auto publication = publications.find(source.handle);
             if (publication == publications.end() || !source.line ||
-                !source.line->matchesAc1024PlanarDwgSourceExact(source, publication->second)) {
+                !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,source, publication->second)) {
                 valid = false;
             } else if (!checkedExactMutations) {
                 checkedExactMutations = true;
@@ -1843,55 +1829,55 @@ public:
                 for (const std::size_t bit : std::array<std::size_t, 10>{
                          26u, 33u, 38u, 39u, 66u, 328u, 329u, 337u, 353u, source.body->size() * 8u - 1u}) {
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
-                    valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                    valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,changed, publication->second);
                     body[bit / 8u] ^= static_cast<std::uint8_t>(0x80u >> (bit % 8u));
                 }
                 body = *source.body;
                 body.insert(body.begin() + 41, 3u, 0u); // historical extra 24-bit gap
                 changed.bodyBitSize = 40u;
-                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,changed, publication->second);
                 changed = source;
                 ++changed.ordinal;
-                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,changed, publication->second);
                 auto alteredPublication = publication->second;
                 alteredPublication.m_encodedType = 18;
-                valid = valid && !source.line->matchesAc1024PlanarDwgSourceExact(source, alteredPublication);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,source, alteredPublication);
                 DRW_Line alteredLine = *source.line;
                 alteredLine.basePoint.x += 1.0;
                 changed = source;
                 changed.line = &alteredLine;
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.layer = "other";
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.lineType = source.line->lineType == "CONTINUOUS" ? "BYLAYER" : "CONTINUOUS";
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 DrwEntityEncodeTestAccess::setLinetypeFlags(alteredLine,
                     source.line->lineType == "CONTINUOUS" ? 0u : 2u);
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.xAxisAngle = 1.0;
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.setDwgLayerHandleWireState(
                     alteredLine.dwgLayerHandle(), alteredLine.dwgLayerHandle64() + (std::uint64_t{1} << 32u),
                     alteredLine.dwgLayerHandleRole());
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 DrwEntityEncodeTestAccess::changeWideLinetype(alteredLine);
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 DrwEntityEncodeTestAccess::changeLayerHandleSize(alteredLine);
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 DrwEntityEncodeTestAccess::changeLinetypeHandleCode(alteredLine);
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
                 alteredLine = *source.line;
                 alteredLine.thickness = -0.0;
-                valid = valid && !alteredLine.matchesAc1024PlanarDwgSourceExact(changed, publication->second);
-                valid = valid && source.line->matchesAc1024PlanarDwgSourceExact(source, publication->second);
+                valid = valid && !dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(alteredLine,changed, publication->second);
+                valid = valid && dwgEvidenceTests::matchesAc1024PlanarDwgSourceExact(*source.line,source, publication->second);
             }
         } else {
             ++blockSources;
@@ -1901,12 +1887,12 @@ public:
                 && !source.blockRecord->name.empty();
             const auto publication = publications.find(source.handle);
             if (publication == publications.end() || !source.blockRecord ||
-                source.blockRecord->inspectAc1024DwgSourceName(source, publication->second) !=
-                    DRW_DwgAc1024BlockNameProfile::UnterminatedNoTail)
+                dwgEvidenceTests::inspectAc1024DwgSourceName(*source.blockRecord,source, publication->second) !=
+                    dwgEvidenceTests::Ac1024BlockNameProfile::UnterminatedNoTail)
                 valid = false;
             if (publication != publications.end() && source.blockRecord) {
                 checkedBlockRecord = true;
-                valid = valid && source.blockRecord->matchesAc1024DwgObservedRecord(source, publication->second);
+                valid = valid && dwgEvidenceTests::matchesAc1024DwgObservedRecord(*source.blockRecord,source, publication->second);
             }
             if (mutateModelName && source.blockRecord->name == "*Model_Space") {
                 sawOriginalName = publishedBlockNames[source.handle] == "*model_Space";
@@ -2106,7 +2092,7 @@ static bool checkPlanarQuota(const std::filesystem::path& path) {
 }
 
 static bool checkBlockNameWitnesses() {
-    using Profile = DRW_DwgAc1024BlockNameProfile;
+    using Profile = dwgEvidenceTests::Ac1024BlockNameProfile;
     struct Witness {
         const char* hex;
         const char* name;
@@ -2146,7 +2132,7 @@ static bool checkBlockNameWitnesses() {
             body.push_back(static_cast<std::uint8_t>((nibble(hex[i]) << 4u) | nibble(hex[i + 1u])));
         DRW_Block_Record record;
         trace.stage = 1;
-        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits) ||
+        if (!DRW_DwgBlockRecordTestAccess::parse(record, body, witness.handleBits) ||
             record.handle != witness.handle || record.name != witness.name) return false;
         const bool model = witness.handle == 0x17u;
         const bool terminated = witness.profile == Profile::TerminatedSixZeroTail;
@@ -2156,10 +2142,10 @@ static bool checkBlockNameWitnesses() {
             record.xrefBlockHandle.rawCode != DRW::DwgHardPointer || record.xrefBlockHandle.ref != 0u ||
             record.xrefBlockHandle.size != 0u || record.basePoint.x != 0.0 || record.basePoint.y != 0.0 ||
             record.basePoint.z != 0.0 || record.insUnits != 0 || record.canExplode || record.blockScaling != 0u ||
-            DRW_DwgBlockRecordWireAccess::block(record) != (model ? 0x1bu : 0x1du) ||
-            DRW_DwgBlockRecordWireAccess::end(record) != (model ? 0x1cu : 0x1eu) ||
+            DRW_DwgBlockRecordTestAccess::block(record) != (model ? 0x1bu : 0x1du) ||
+            DRW_DwgBlockRecordTestAccess::end(record) != (model ? 0x1cu : 0x1eu) ||
             record.entityMapCount() != (model ? 1u : 0u) ||
-            DRW_DwgBlockRecordWireAccess::entity(record) != (model ? (explicitXdict ? 0x36u : 0xb207u) : 0u) ||
+            DRW_DwgBlockRecordTestAccess::entity(record) != (model ? (explicitXdict ? 0x36u : 0xb207u) : 0u) ||
             record.layoutHandle != (explicitXdict ? 0u : (model ? 0xb238u : 0xb239u))) return false;
         DRW_DwgFramePublication publication;
         publication.m_version = DRW::AC1024;
@@ -2181,8 +2167,8 @@ static bool checkBlockNameWitnesses() {
         DRW_DwgAc1024PlanarSource source{DRW_DwgAc1024PlanarSource::Kind::BlockRecord,
             witness.handle, 123u, 9u, DRW_DwgFrameOffsetSpace::DecodedBuffer,
             witness.handleBits, &body, nullptr, &record};
-        const auto inspect = [&] { return record.inspectAc1024DwgSourceName(source, publication); };
-        const auto observed = [&] { return record.matchesAc1024DwgObservedRecord(source, publication); };
+        const auto inspect = [&] { return dwgEvidenceTests::inspectAc1024DwgSourceName(record,source, publication); };
+        const auto observed = [&] { return dwgEvidenceTests::matchesAc1024DwgObservedRecord(record,source, publication); };
         trace.stage = 2;
         if (inspect() != witness.profile || !observed()) return false;
         for (std::uint32_t bit = 0u; bit < witness.stringStart; ++bit) {
@@ -2250,17 +2236,17 @@ static bool checkBlockNameWitnesses() {
         record.previewData.push_back(0u);
         if (observed()) return false;
         record.previewData.clear();
-        DRW_DwgBlockRecordWireAccess::changeBlockHandle(record);
+        DRW_DwgBlockRecordTestAccess::changeBlockHandle(record);
         if (observed()) return false;
-        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
-        DRW_DwgBlockRecordWireAccess::changeEndHandle(record);
+        if (!DRW_DwgBlockRecordTestAccess::parse(record, body, witness.handleBits)) return false;
+        DRW_DwgBlockRecordTestAccess::changeEndHandle(record);
         if (observed()) return false;
         // Reset by reparsing after destructive test-only mutations.
-        if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
+        if (!DRW_DwgBlockRecordTestAccess::parse(record, body, witness.handleBits)) return false;
         if (record.entityMapCount() != 0u) {
-            DRW_DwgBlockRecordWireAccess::changeEntityHandle(record);
+            DRW_DwgBlockRecordTestAccess::changeEntityHandle(record);
             if (observed()) return false;
-            if (!DRW_DwgBlockRecordWireAccess::parse(record, body, witness.handleBits)) return false;
+            if (!DRW_DwgBlockRecordTestAccess::parse(record, body, witness.handleBits)) return false;
         }
         const auto last = body.back();
         body.pop_back();

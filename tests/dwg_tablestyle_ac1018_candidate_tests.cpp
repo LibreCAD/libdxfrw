@@ -1,7 +1,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include <optional>
-#include "intern/dwg_tablestyle_ac1018_candidate.h"
+#include "dwg_tablestyle_ac1018_candidate.h"
 #include "intern/dwg_xrecord_verified_source.h"
 #include "intern/dwgbufferw.h"
 #include <cstdlib>

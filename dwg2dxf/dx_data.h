@@ -2726,6 +2726,7 @@ private:
     const dx_data* m_ac1024BlockWitnessOwner{nullptr};
     std::uint64_t m_ac1024BlockWitnessGeneration{0u};
     bool m_ac1024BlockWitnessRequired{false};
+    bool m_ac1024GeneratedBlockCandidate{false};
     const void* m_classEvidenceOwner{nullptr};
     std::size_t m_classEvidenceBytes{0}, m_classEvidenceByteLimit{DRW::kMaxDwgClassSourceBytes};
     std::size_t m_classEvidenceCountLimit{1024u};

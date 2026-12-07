@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Source-frame correlation only; no graph or output admission is inferred.
+#include "support/dwg_source_verifiers.h"
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 
@@ -105,7 +106,7 @@ bool run(const std::string &path) {
         const auto &publication = source.publications.at(handle);
         const auto &membership = source.memberships.at(handle);
         const auto valid = [&]() {
-            return typed.matchesAc1024DwgFrame(raw, publication, membership);
+            return dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, publication, membership);
         };
         if (!check(valid(), "matching source was refused", handle)) return false;
 
@@ -128,75 +129,75 @@ bool run(const std::string &path) {
 
         auto changedTyped = typed;
         changedTyped.cloning ^= 1;
-        if (!check(!changedTyped.matchesAc1024DwgFrame(raw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(changedTyped,raw, publication, membership),
                    "changed cloning accepted", handle)) return false;
         changedTyped = typed;
         if (changedTyped.m_entries.empty()) return false;
         changedTyped.m_entries.front().m_name += "_changed";
-        if (!check(!changedTyped.matchesAc1024DwgFrame(raw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(changedTyped,raw, publication, membership),
                    "changed entry accepted", handle)) return false;
         changedTyped = typed;
         changedTyped.parentHandle ^= 1;
-        if (!check(!changedTyped.matchesAc1024DwgFrame(raw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(changedTyped,raw, publication, membership),
                    "changed owner accepted", handle)) return false;
 
         auto changedRaw = raw;
         changedRaw.m_rawBytes.front() ^= 0x80u;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "changed object type accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_objectSize -= 1u;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "truncated object declaration accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_rawBytes.pop_back();
         --changedRaw.m_objectSize;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "truncated frame accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_version = DRW::AC1027;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "wrong source version accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_hasDataStorage = true;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "unmodeled data storage accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_xDictFlag = 0u;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "extension dictionary profile accepted", handle)) return false;
         changedRaw = raw;
         changedRaw.m_commonLinkEvidence = DRW_DwgCommonLinkEvidence::Unknown;
-        if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                    "unvalidated common links accepted", handle)) return false;
         if (handle == targets.front()) {
             changedRaw = raw;
             changedRaw.m_rawBytes.resize(4u * 1024u * 1024u + 1u);
             changedRaw.m_objectSize = static_cast<std::uint32_t>(changedRaw.m_rawBytes.size());
-            if (!check(!typed.matchesAc1024DwgFrame(changedRaw, publication, membership),
+            if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,changedRaw, publication, membership),
                        "oversized frame accepted", handle)) return false;
         }
 
         auto changedPublication = publication;
         ++changedPublication.m_sourceOffset;
-        if (!check(!typed.matchesAc1024DwgFrame(raw, changedPublication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, changedPublication, membership),
                    "changed publication location accepted", handle)) return false;
         changedPublication = publication;
         changedPublication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
-        if (!check(!typed.matchesAc1024DwgFrame(raw, changedPublication, membership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, changedPublication, membership),
                    "missing raw publication accepted", handle)) return false;
 
         auto changedMembership = membership;
         changedMembership.m_complete = false;
-        if (!check(!typed.matchesAc1024DwgFrame(raw, publication, changedMembership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, publication, changedMembership),
                    "incomplete membership accepted", handle)) return false;
         changedMembership = membership;
         changedMembership.m_entries.front().m_handle ^= 1u;
-        if (!check(!typed.matchesAc1024DwgFrame(raw, publication, changedMembership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, publication, changedMembership),
                    "changed membership accepted", handle)) return false;
         changedMembership = membership;
         ++changedMembership.m_sourceMapOrdinal;
-        if (!check(!typed.matchesAc1024DwgFrame(raw, publication, changedMembership),
+        if (!check(!dwgEvidenceTests::matchesAc1024DwgFrame(typed,raw, publication, changedMembership),
                    "different source ordinal accepted", handle)) return false;
         if (!check(valid(), "source was changed by failed checks", handle)) return false;
     }

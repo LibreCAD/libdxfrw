@@ -42,7 +42,7 @@
 #include "intern/drw_dbg.h"
 #include "intern/drw_reserve.h"
 #include "intern/dwg_fixed_handles.h"
-#include "intern/dwg_tablecontent_ac1018_candidate.h"
+#include "intern/dwg_tablecontent.h"
 #include "intern/dwghatchboundary.h"
 #include "intern/dwgreader.h"
 #include "intern/dwgsafety.h"

@@ -146,20 +146,6 @@ public:
     std::vector<std::uint64_t> emittedRecordHandles() const;
     std::uint64_t largestEmittedRecordHandle() const noexcept;
     bool hasWideRecordOwner() const noexcept;
-    void clearRecordInventory() noexcept {
-        m_emittedRecords.clear();
-        m_recordNames.clear();
-        m_recordNameIds.clear();
-        m_recordHandlePending = false;
-        m_recordOwnerPending = false;
-        m_recordApplicationDepth = 0;
-        m_currentRecordIndex = 0;
-        m_sectionNamePending = false;
-        m_currentRecordName = 0;
-        m_currentSectionName = 0;
-        m_recordInventoryFailure = false;
-        m_recordInventoryFinalized = false;
-    }
     RecordInventoryCheckpoint recordInventoryCheckpoint() const noexcept {
         const bool currentRecordExists =
             m_currentRecordIndex < m_emittedRecords.size();

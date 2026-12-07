@@ -1,4 +1,4 @@
-#include "intern/dwg_tablegeometry_ac1018_candidate.h"
+#include "dwg_tablegeometry_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 
 #include <cstdlib>

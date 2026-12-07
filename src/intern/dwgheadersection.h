@@ -197,8 +197,4 @@ inline DwgHeaderEnvelope inspectDwgHeaderEnvelope(
         ? compatible : canonical;
 }
 
-inline DwgHeaderEnvelope inspectLegacyDwgHeader(const dwgBuffer& input) {
-    return inspectDwgHeaderEnvelope(input, DRW::AC1015, 0u);
-}
-
 #endif

@@ -7,7 +7,7 @@
 #include "intern/dwgreader.h"
 #include "intern/dwgutil.h"
 #include "intern/dwg_fixed_handles.h"
-#include "intern/dwg_ltype_control_byblock_ac1018_candidate.h"
+#include "dwg_ltype_control_byblock_ac1018_candidate.h"
 #include <fstream>
 #include <filesystem>
 #include <iostream>

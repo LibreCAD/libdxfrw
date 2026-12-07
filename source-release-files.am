@@ -34,6 +34,30 @@ EXTRA_DIST = \
     dwg2dxf/CMakeLists.txt \
     dwg2dxf/Makefile.am \
     dwg2dxf/dwg2dxf.1 \
+    dwg2dxf/dwg_cellstylemap_ac1018_candidate.cpp \
+    dwg2dxf/dwg_cellstylemap_ac1018_candidate.h \
+    dwg2dxf/dwg_datatable_ac1018_candidate.cpp \
+    dwg2dxf/dwg_datatable_ac1018_candidate.h \
+    dwg2dxf/dwg_ltype_control_byblock_ac1018_candidate.cpp \
+    dwg2dxf/dwg_ltype_control_byblock_ac1018_candidate.h \
+    dwg2dxf/dwg_table_cache_membership_ac1018_candidate.h \
+    dwg2dxf/dwg_table_child_xrecord_ac1018_candidate.cpp \
+    dwg2dxf/dwg_table_child_xrecord_ac1018_candidate.h \
+    dwg2dxf/dwg_table_entity_xdictionary_ac1018_candidate.cpp \
+    dwg2dxf/dwg_table_entity_xdictionary_ac1018_candidate.h \
+    dwg2dxf/dwg_table_extension_dictionary_ac1018_candidate.cpp \
+    dwg2dxf/dwg_table_extension_dictionary_ac1018_candidate.h \
+    dwg2dxf/dwg_table_projection_ac1018_candidate.h \
+    dwg2dxf/dwg_table_roundtrip_xrecord_ac1018_candidate.cpp \
+    dwg2dxf/dwg_table_roundtrip_xrecord_ac1018_candidate.h \
+    dwg2dxf/dwg_tablegeometry_ac1018_candidate.cpp \
+    dwg2dxf/dwg_tablegeometry_ac1018_candidate.h \
+    dwg2dxf/dwg_tablestyle_ac1018_candidate.cpp \
+    dwg2dxf/dwg_tablestyle_ac1018_candidate.h \
+    dwg2dxf/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp \
+    dwg2dxf/dwg_tablestyle_extension_dictionary_ac1018_candidate.h \
+    dwg2dxf/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp \
+    dwg2dxf/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h \
     dwg2dxf/dx_ac1014_dictionaryvar_wire.h \
     dwg2dxf/dx_ac1021_dictionaryvar_wire.h \
     dwg2dxf/dx_ac1024_aerial_advmaterial_wire.h \
@@ -68,6 +92,8 @@ EXTRA_DIST = \
     dwg2dxf/dx_dwg_class_evidence.h \
     dwg2dxf/dx_dwg_class_section_wire.h \
     dwg2dxf/dx_dwg_class_wire.h \
+    dwg2dxf/dx_dwg_source_verifiers.cpp \
+    dwg2dxf/dx_dwg_source_verifiers.h \
     dwg2dxf/dx_dxf_text_safety.h \
     dwg2dxf/dx_iface.cpp \
     dwg2dxf/dx_iface.h \
@@ -149,7 +175,6 @@ EXTRA_DIST = \
     src/drw_interface.h \
     src/drw_objects.cpp \
     src/drw_objects.h \
-    src/dwg_ac1024_planar_source.cpp \
     src/dxf_line_output.cpp \
     src/handle_allocator.h \
     src/intern/drw_cptable932.h \
@@ -172,37 +197,13 @@ EXTRA_DIST = \
     src/intern/dwg_ac1024_planar_line_wire.h \
     src/intern/dwg_ac1024_space_block_wire.h \
     src/intern/dwg_appdata.h \
-    src/intern/dwg_cellstylemap_ac1018_candidate.cpp \
-    src/intern/dwg_cellstylemap_ac1018_candidate.h \
-    src/intern/dwg_datatable_ac1018_candidate.cpp \
-    src/intern/dwg_datatable_ac1018_candidate.h \
     src/intern/dwg_default_material.h \
     src/intern/dwg_dxf_output_transaction.cpp \
     src/intern/dwg_dxf_output_transaction.h \
     src/intern/dwg_fixed_handles.h \
     src/intern/dwg_header_time.h \
-    src/intern/dwg_ltype_control_byblock_ac1018_candidate.cpp \
-    src/intern/dwg_ltype_control_byblock_ac1018_candidate.h \
-    src/intern/dwg_table_cache_membership_ac1018_candidate.h \
-    src/intern/dwg_table_child_xrecord_ac1018_candidate.cpp \
-    src/intern/dwg_table_child_xrecord_ac1018_candidate.h \
-    src/intern/dwg_table_entity_xdictionary_ac1018_candidate.cpp \
-    src/intern/dwg_table_entity_xdictionary_ac1018_candidate.h \
-    src/intern/dwg_table_extension_dictionary_ac1018_candidate.cpp \
-    src/intern/dwg_table_extension_dictionary_ac1018_candidate.h \
-    src/intern/dwg_table_model_ac1018_candidate.h \
-    src/intern/dwg_table_projection_ac1018_candidate.h \
-    src/intern/dwg_table_roundtrip_xrecord_ac1018_candidate.cpp \
-    src/intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h \
-    src/intern/dwg_tablecontent_ac1018_candidate.h \
-    src/intern/dwg_tablegeometry_ac1018_candidate.cpp \
-    src/intern/dwg_tablegeometry_ac1018_candidate.h \
-    src/intern/dwg_tablestyle_ac1018_candidate.cpp \
-    src/intern/dwg_tablestyle_ac1018_candidate.h \
-    src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp \
-    src/intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h \
-    src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp \
-    src/intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h \
+    src/intern/dwg_table_model.h \
+    src/intern/dwg_tablecontent.h \
     src/intern/dwg_verified_line_layer_source.h \
     src/intern/dwg_wire_bits.h \
     src/intern/dwg_xrecord_verified_source.h \
@@ -848,6 +849,8 @@ EXTRA_DIST = \
     tests/style_font_controls.h \
     tests/sun_owner_override_allocation_tests.cpp \
     tests/sunstudy_objects_allocation_tests.cpp \
+    tests/support/dwg_source_verifiers.cpp \
+    tests/support/dwg_source_verifiers.h \
     tests/symbol_origin_controls.h \
     tests/table_block_binding_controls.h \
     tests/table_block_name_controls.h \

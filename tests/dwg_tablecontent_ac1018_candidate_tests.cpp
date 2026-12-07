@@ -1,4 +1,4 @@
-#include "intern/dwg_tablecontent_ac1018_candidate.h"
+#include "intern/dwg_tablecontent.h"
 #include "intern/dwgbufferw.h"
 
 #include <algorithm>

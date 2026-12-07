@@ -1,4 +1,4 @@
-#include "intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h"
+#include "dwg_table_roundtrip_xrecord_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include "lc3_compat_check.cpp"
 #include <array>

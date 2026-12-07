@@ -3,7 +3,7 @@
 #define main p5_prior_candidate_main
 #include "dwg_table_candidate_binding_tests.cpp"
 #undef main
-#include "intern/dwg_table_entity_xdictionary_ac1018_candidate.h"
+#include "dwg_table_entity_xdictionary_ac1018_candidate.h"
 #include "intern/dwg_fixed_handles.h"
 class DrwEntityEncodeTestAccess {public:static void markParsedProxyGraphics(DRW_Entity& e,DRW::Version v){e.m_proxyGraphicsProvenance={DRW_ProxyGraphicsOrigin::ParsedDwg,DRW_ProxyGraphicsEncoding::DwgBitStream,v,"",0,static_cast<std::uint64_t>(e.proxyGraphics.size()),false,false};}};
 class TableStyleNodWholeFileAdapter:public dx_iface {

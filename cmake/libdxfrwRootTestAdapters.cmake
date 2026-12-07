@@ -37,15 +37,27 @@ endif()
 
 # Call only after all root-directory target customizations.
 function(libdxfrw_check_root_test_adapter_context)
-    if(NOT _libdxfrw_root_test_adapters_shared)
-        return()
-    endif()
-    libdxfrw_check_adapter_context(libdxfrw_root_test_adapter
+    set(_root_members
         libdxfrw_dwg_local_roundtrip libdxfrw_dxf_fixture_tests
-        libdxfrw_dwg_fixture_tests)
-    set(_reader_members libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests)
-    if(NOT MSVC)
-        list(APPEND _reader_members libdxfrw_wave1_tests)
+        libdxfrw_dwg_fixture_tests libdxfrw_table_extension_facade_allocation_tests
+        libdxfrw_modeler_dxf_allocation_tests libdxfrw_gbk_codepage_tests
+        libdxfrw_debug_state_tests libdxfrw_ac1021_field_source_raw_probe
+        libdxfrw_ac1027_acds_source_probe)
+    set(_reader_members
+        libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests
+        libdxfrw_dimassoc_physical_transport_tests libdxfrw_wave1_tests)
+    if(_libdxfrw_root_test_adapters_shared)
+        libdxfrw_check_adapter_context(libdxfrw_root_test_adapter
+            libdxfrw_dwg_local_roundtrip libdxfrw_dxf_fixture_tests
+            libdxfrw_dwg_fixture_tests)
+        libdxfrw_check_adapter_context(libdxfrw_reader_test_adapter
+            libdxfrw_symbol_output_tests libdxfrw_dwg_reader_matrix_tests
+            libdxfrw_wave1_tests)
     endif()
-    libdxfrw_check_adapter_context(libdxfrw_reader_test_adapter ${_reader_members})
+    foreach(_adapter_consumer IN LISTS _root_members _reader_members)
+        if(TARGET ${_adapter_consumer})
+            target_link_libraries(${_adapter_consumer} PRIVATE
+                libdxfrw_dwg2dxf_candidate_support)
+        endif()
+    endforeach()
 endfunction()

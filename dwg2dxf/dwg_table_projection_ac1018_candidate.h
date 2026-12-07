@@ -2,8 +2,8 @@
  * reader-origin TABLE model. No block-membership or output claim is made. */
 #ifndef DWG_TABLE_PROJECTION_AC1018_CANDIDATE_H
 #define DWG_TABLE_PROJECTION_AC1018_CANDIDATE_H
-#include "dwg_table_model_ac1018_candidate.h"
-#include "dxfcompound.h"
+#include "intern/dwg_table_model.h"
+#include "intern/dxfcompound.h"
 #include <typeinfo>
 namespace DwgTableProjectionAc1018Candidate {
 // This exact profile models dx_iface's complete-TABLE projection policy: the

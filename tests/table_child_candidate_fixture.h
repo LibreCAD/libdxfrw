@@ -1,6 +1,6 @@
 #ifndef TABLE_CHILD_CANDIDATE_FIXTURE_H
 #define TABLE_CHILD_CANDIDATE_FIXTURE_H
-#include "intern/dwg_table_child_xrecord_ac1018_candidate.h"
+#include "dwg_table_child_xrecord_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include <string>
 namespace ChildFixture {

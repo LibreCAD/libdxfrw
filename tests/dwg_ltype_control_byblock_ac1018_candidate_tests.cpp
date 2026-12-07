@@ -1,4 +1,4 @@
-#include "intern/dwg_ltype_control_byblock_ac1018_candidate.h"
+#include "dwg_ltype_control_byblock_ac1018_candidate.h"
 #include "intern/dwgbufferw.h"
 #include <cstdlib>
 #include <fstream>

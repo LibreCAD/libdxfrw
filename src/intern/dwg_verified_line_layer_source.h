@@ -37,8 +37,6 @@ public:
     const BlockWitness& blockWitness() const noexcept { return block_; }
     const HeaderLayerWitness& headerLayerWitness() const noexcept { return headerLayer_; }
     const DRW_Line* lineSnapshot() const noexcept { return line_.get(); }
-    bool generatedLineProfile() const noexcept { return generatedLineProfile_; }
-    bool generatedBlockCandidate() const noexcept { return generatedBlockCandidate_; }
     const std::vector<std::uint8_t>& lineBody() const noexcept { return lineBody_; }
     std::uint32_t lineBodyBitSize() const noexcept { return lineBodyBitSize_; }
     const DRW_DwgFramePublication& linePublication() const noexcept { return linePublication_; }
@@ -49,7 +47,6 @@ private:
     BlockWitness block_{};
     HeaderLayerWitness headerLayer_{};
     std::unique_ptr<const DRW_Line> line_;
-    bool generatedLineProfile_{false}, generatedBlockCandidate_{false};
     std::vector<std::uint8_t> lineBody_;
     std::uint32_t lineBodyBitSize_{0};
     DRW_DwgFramePublication linePublication_{};

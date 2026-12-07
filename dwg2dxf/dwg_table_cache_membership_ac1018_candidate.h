@@ -4,9 +4,9 @@
 #ifndef DWG_TABLE_CACHE_MEMBERSHIP_AC1018_CANDIDATE_H
 #define DWG_TABLE_CACHE_MEMBERSHIP_AC1018_CANDIDATE_H
 
-#include "../drw_entities.h"
-#include "../drw_objects.h"
-#include "../../dwg2dxf/dx_data.h"
+#include "../src/drw_entities.h"
+#include "../src/drw_objects.h"
+#include "dx_data.h"
 
 namespace DwgTableCacheMembershipAc1018Candidate {
 inline bool matches(const DRW_Table& table,

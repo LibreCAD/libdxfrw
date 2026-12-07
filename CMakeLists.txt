@@ -71,6 +71,28 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # The pinned source list is the completeness oracle once the target snapshot
 # is present.  It is activated atomically with the imported source tree.
 include(${CMAKE_CURRENT_SOURCE_DIR}/libdxfrw_sources.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf/source-files.cmake)
+set(LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES)
+set(LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES)
+foreach(_libdxfrw_cli_source IN LISTS LIBDXFRW_CLI_SOURCES)
+    if(_libdxfrw_cli_source MATCHES "_ac1018_candidate\\.cpp$")
+        list(APPEND LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES
+            "${_libdxfrw_cli_source}")
+    elseif(_libdxfrw_cli_source MATCHES "dx_dwg_source_verifiers\\.cpp$")
+        list(APPEND LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES
+            "${_libdxfrw_cli_source}")
+    endif()
+endforeach()
+list(LENGTH LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES
+    _libdxfrw_dwg2dxf_candidate_source_count)
+if(NOT _libdxfrw_dwg2dxf_candidate_source_count EQUAL 11)
+    message(FATAL_ERROR "Expected 11 DWG adapter candidate sources")
+endif()
+list(LENGTH LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES
+    _libdxfrw_dwg2dxf_adapter_support_source_count)
+if(NOT _libdxfrw_dwg2dxf_adapter_support_source_count EQUAL 1)
+    message(FATAL_ERROR "Expected one DWG adapter source verifier")
+endif()
 set(libdxfrw_srcs ${LIBDXFRW_SOURCES})
 set(libdxfrw_hdrs ${LIBDXFRW_PRIVATE_HEADERS} ${LIBDXFRW_PUBLIC_HEADERS})
 set(installdxfrw_hdrs ${LIBDXFRW_PUBLIC_HEADERS})
@@ -164,6 +186,22 @@ if(LIBDXFRW_BUILD_LIBRARY)
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
     )
+endif()
+
+if(LIBDXFRW_BUILD_DWG2DXF OR LIBDXFRW_BUILD_TESTS)
+    add_library(libdxfrw_dwg2dxf_candidate_support STATIC
+        ${LIBDXFRW_DWG2DXF_CANDIDATE_SOURCES}
+        ${LIBDXFRW_DWG2DXF_ADAPTER_SUPPORT_SOURCES})
+    target_compile_features(libdxfrw_dwg2dxf_candidate_support
+        PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg2dxf_candidate_support
+        PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(libdxfrw_dwg2dxf_candidate_support PRIVATE dxfrw)
+    target_include_directories(libdxfrw_dwg2dxf_candidate_support
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/intern)
 endif()
 
 if(LIBDXFRW_BUILD_LIBFUZZER)
@@ -1764,7 +1802,8 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
-    target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE dxfrw)
+    target_link_libraries(libdxfrw_dwg_object_vectors_tests PRIVATE
+        dxfrw libdxfrw_test_support)
     add_test(NAME libdxfrw_dwg_object_vectors
         COMMAND libdxfrw_dwg_object_vectors_tests)
     add_test(NAME libdxfrw_dwg_proxy_object_bitlong_selectors

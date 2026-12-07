@@ -1,5 +1,5 @@
 #include "dx_iface.h"
-#include "intern/dwg_table_projection_ac1018_candidate.h"
+#include "dwg_table_projection_ac1018_candidate.h"
 #include <cstdlib>
 #include <new>
 namespace fault {long remaining=-1;std::size_t count=0;bool active=false;}

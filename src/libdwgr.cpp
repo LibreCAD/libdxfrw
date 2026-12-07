@@ -1298,7 +1298,6 @@ bool dwgRW::readInstalledReader() {
         reader->deliverPhysicalSourceEvidence();
         reader->deliverContinuousLtypeEvidence(*iface);
         reader->deliverVerifiedTableCacheSources(*iface);
-        reader->deliverDwgIsoReaderCandidateFrames(*iface);
     }
     reader->deliverPlanarSources(isOk && error == DRW::BAD_NONE);
     reader.reset();
@@ -5782,16 +5781,6 @@ bool dwgRW::processDwg() {
         };
 
     try {
-    reader->clearDwgIsoReaderCandidateFrames();
-    if (iface != nullptr) {
-        auto* candidateRequest =
-            dynamic_cast<DwgIsoReaderCandidateRequest*>(iface);
-        if (candidateRequest != nullptr) {
-            DwgIsoReaderCandidateRequest::FrameHandles handles{};
-            if (candidateRequest->dwgIsoReaderCandidateFrameHandles(handles))
-                (void)reader->requestDwgIsoReaderCandidateFrames(handles);
-        }
-    }
     reader->prepareDwgClassSource(dynamic_cast<DRW_DwgClassSourceHandler*>(iface));
     reader->prepareDwgStyleEedSource(
         dynamic_cast<DRW_DwgStyleEedSourceHandler*>(iface));

@@ -25,17 +25,6 @@ libdxfrw_la_SOURCES = \
     intern/dxfreader.cpp \
     intern/dxfwriter.cpp \
     intern/dwg_dxf_output_transaction.cpp \
-    intern/dwg_datatable_ac1018_candidate.cpp \
-    intern/dwg_tablegeometry_ac1018_candidate.cpp \
-    intern/dwg_table_roundtrip_xrecord_ac1018_candidate.cpp \
-    intern/dwg_table_child_xrecord_ac1018_candidate.cpp \
-    intern/dwg_table_extension_dictionary_ac1018_candidate.cpp \
-    intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.cpp \
-    intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.cpp \
-    intern/dwg_table_entity_xdictionary_ac1018_candidate.cpp \
-    intern/dwg_tablestyle_ac1018_candidate.cpp \
-    intern/dwg_cellstylemap_ac1018_candidate.cpp \
-    intern/dwg_ltype_control_byblock_ac1018_candidate.cpp \
     intern/dwgwriterlayoutvalidation.cpp \
     intern/rscodec.cpp \
     drw_acis.cpp \
@@ -46,7 +35,6 @@ libdxfrw_la_SOURCES = \
     drw_objects.cpp \
     libdwgr.cpp \
     libdxfrw.cpp \
-    dwg_ac1024_planar_source.cpp \
     dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
     drw_entities.cpp
@@ -84,21 +72,8 @@ dist_noinst_HEADERS = \
     intern/drw_textcodec.h \
     intern/drw_utf8_scalar.h \
     intern/dwg_dxf_output_transaction.h \
-    intern/dwg_datatable_ac1018_candidate.h \
-    intern/dwg_tablecontent_ac1018_candidate.h \
-    intern/dwg_table_cache_membership_ac1018_candidate.h \
-    intern/dwg_tablegeometry_ac1018_candidate.h \
-    intern/dwg_table_roundtrip_xrecord_ac1018_candidate.h \
-    intern/dwg_table_child_xrecord_ac1018_candidate.h \
-    intern/dwg_table_extension_dictionary_ac1018_candidate.h \
-    intern/dwg_tablestyle_extension_dictionary_ac1018_candidate.h \
-    intern/dwg_tablestyle_roundtrip_xrecord_ac1018_candidate.h \
-    intern/dwg_table_entity_xdictionary_ac1018_candidate.h \
-    intern/dwg_table_model_ac1018_candidate.h \
-    intern/dwg_table_projection_ac1018_candidate.h \
-    intern/dwg_tablestyle_ac1018_candidate.h \
-    intern/dwg_cellstylemap_ac1018_candidate.h \
-    intern/dwg_ltype_control_byblock_ac1018_candidate.h \
+    intern/dwg_tablecontent.h \
+    intern/dwg_table_model.h \
     intern/dwg_appdata.h \
     intern/dwg_default_material.h \
     intern/dwg_header_time.h \

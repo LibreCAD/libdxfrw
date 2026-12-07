@@ -26,6 +26,8 @@ dwg2dxf
 !/dwg2dxf/dx_block_source_profile.h
 !/dwg2dxf/dx_batch_output_names.h
 !/dwg2dxf/dx_batch_output_names.cpp
+!/dwg2dxf/dx_dwg_source_verifiers.cpp
+!/dwg2dxf/dx_dwg_source_verifiers.h
 libdxfrw.pro*
 Makefile*
 *.o
