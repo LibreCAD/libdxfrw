@@ -226,7 +226,6 @@ EXTRA_DIST = \
     src/intern/dwgheadersection.h \
     src/intern/dwgobjectframe.cpp \
     src/intern/dwgobjectframe.h \
-    src/intern/dwgreader.cpp \
     src/intern/dwgreader.h \
     src/intern/dwgreader15.cpp \
     src/intern/dwgreader15.h \
@@ -244,6 +243,15 @@ EXTRA_DIST = \
     src/intern/dwgreaderR11.h \
     src/intern/dwgreaderR1_40.cpp \
     src/intern/dwgreaderR1_40.h \
+    src/intern/dwgreader_blocks.cpp \
+    src/intern/dwgreader_compound.cpp \
+    src/intern/dwgreader_detail.h \
+    src/intern/dwgreader_entities.cpp \
+    src/intern/dwgreader_objects.cpp \
+    src/intern/dwgreader_output.cpp \
+    src/intern/dwgreader_record.cpp \
+    src/intern/dwgreader_stage.cpp \
+    src/intern/dwgreader_tables.cpp \
     src/intern/dwgsafety.h \
     src/intern/dwgsortentsdiagnostic.h \
     src/intern/dwgtemplate.h \
@@ -932,6 +940,7 @@ EXTRA_DIST = \
     tools/run_parser_security_libfuzzer.py \
     tools/split/drw_acis.manifest \
     tools/split/drw_header.manifest \
+    tools/split/dwgreader.manifest \
     tools/split/dwgwriter15.manifest \
     tools/split/libdwgr.manifest \
     tools/split_cpp.py \

@@ -15,7 +15,14 @@ libdxfrw_la_SOURCES = \
     intern/dwgwriter24.cpp \
     intern/dwgwriter27.cpp \
     intern/dwgwriter32.cpp \
-    intern/dwgreader.cpp \
+    intern/dwgreader_output.cpp \
+    intern/dwgreader_record.cpp \
+    intern/dwgreader_stage.cpp \
+    intern/dwgreader_compound.cpp \
+    intern/dwgreader_tables.cpp \
+    intern/dwgreader_blocks.cpp \
+    intern/dwgreader_entities.cpp \
+    intern/dwgreader_objects.cpp \
     intern/dwgreaderR1_40.cpp \
     intern/dwgreaderR11.cpp \
     intern/dwgreader15.cpp \
@@ -99,6 +106,7 @@ dist_noinst_HEADERS = \
     intern/dwg_xrecord_verified_source.h \
     intern/dwgappinfo.h \
     intern/dwgreader.h \
+    intern/dwgreader_detail.h \
     intern/dwgreader15.h \
     intern/dwgreader18.h \
     intern/dwgreader21.h \
