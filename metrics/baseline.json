@@ -1,0 +1,328 @@
+{
+ "areas": {
+  "dwg2dxf": {
+   "data_lines": 0,
+   "files": 75,
+   "files_over_limit": 3,
+   "lines": 122567,
+   "logic_lines": 122567,
+   "max_file": {
+    "lines": 100319,
+    "path": "dwg2dxf/dx_iface.cpp"
+   }
+  },
+  "src": {
+   "data_lines": 67340,
+   "files": 177,
+   "files_over_limit": 12,
+   "lines": 312596,
+   "logic_lines": 245256,
+   "max_file": {
+    "lines": 44505,
+    "path": "src/libdxfrw.cpp"
+   }
+  },
+  "tests": {
+   "data_lines": 0,
+   "files": 392,
+   "files_over_limit": 17,
+   "lines": 529002,
+   "logic_lines": 529002,
+   "max_file": {
+    "lines": 96695,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   }
+  },
+  "tools_py": {
+   "data_lines": 0,
+   "files": 192,
+   "files_over_limit": 4,
+   "lines": 64886,
+   "logic_lines": 64886,
+   "max_file": {
+    "lines": 10979,
+    "path": "tools/extract_parity_source_routes.py"
+   }
+  }
+ },
+ "build": {
+  "ctest_registered": 1550,
+  "library_bytes": {
+   "libdxfrw.a": 13487048
+  }
+ },
+ "duplication_src_dwg2dxf": {
+  "duplicated": 12845,
+  "lines": 319013,
+  "percent": 4.03
+ },
+ "duplication_tests": {
+  "duplicated": 19263,
+  "lines": 468739,
+  "percent": 4.11
+ },
+ "files_total": 8666,
+ "functions": {
+  "ge_1000": 20,
+  "ge_150": 424,
+  "lines_in_ge_1000": 43434,
+  "top": [
+   {
+    "head": "bool dx_iface::prepareExtensionObjectGraph(dx_data* data, bool includeNamedObjectRoot)",
+    "line": 9969,
+    "lines": 7882,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary, dx_data *fData, bool debug, bool require",
+    "line": 91402,
+    "lines": 6020,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool DRW_AssociativeObject::parseDwgConstraintCandidate( DRW::Version version, dwgBuffer *buf, std::uint32_t bs, DRW_Con",
+    "line": 32832,
+    "lines": 3118,
+    "path": "src/drw_objects.cpp"
+   },
+   {
+    "head": "bool dxfRW::processDynamicBlockObject()",
+    "line": 27482,
+    "lines": 3047,
+    "path": "src/libdxfrw.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa, bool *frameFailure, DwgIntegrityAdd",
+    "line": 16387,
+    "lines": 1981,
+    "path": "src/intern/dwgreader.cpp"
+   },
+   {
+    "head": "void completeAssociativeDwgImportReceipt(dx_data& data, bool success) noexcept",
+    "line": 25314,
+    "lines": 1893,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa, DwgEntityOutput &output, ",
+    "line": 13766,
+    "lines": 1776,
+    "path": "src/intern/dwgreader.cpp"
+   },
+   {
+    "head": "bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf, DwgIntegrityAddressSpace offsetSpace)",
+    "line": 9352,
+    "lines": 1762,
+    "path": "src/intern/dwgreader.cpp"
+   },
+   {
+    "head": "void DRW_Header::write(const std::unique_ptr<dxfWriter>& writer, DRW::Version ver)",
+    "line": 983,
+    "lines": 1734,
+    "path": "src/drw_header.cpp"
+   },
+   {
+    "head": "virtual void writeObjects() override",
+    "line": 2172,
+    "lines": 1567,
+    "path": "dwg2dxf/dx_iface.h"
+   },
+   {
+    "head": "bool DRW_DynamicBlockObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)",
+    "line": 37199,
+    "lines": 1521,
+    "path": "src/drw_objects.cpp"
+   },
+   {
+    "head": "bool DRW_AssociativeObject::parseCode( int code, const std::unique_ptr<dxfReader>& reader)",
+    "line": 31329,
+    "lines": 1496,
+    "path": "src/drw_objects.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeTableContent(DRW_TableContentObject *ent)",
+    "line": 37261,
+    "lines": 1430,
+    "path": "src/libdxfrw.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeDynamicBlockObject(DRW_DynamicBlockObject *ent)",
+    "line": 42683,
+    "lines": 1368,
+    "path": "src/libdxfrw.cpp"
+   },
+   {
+    "head": "bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style)",
+    "line": 3666,
+    "lines": 1215,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "inline DRW_AcisProjectionCoverage drw_acisProjectionCoverage( const DRW_AcisBodyProjection& projection) noexcept",
+    "line": 594,
+    "lines": 1187,
+    "path": "src/drw_acis.h"
+   },
+   {
+    "head": "bool DRW_Table::parseCode(int code, const std::unique_ptr<dxfReader>& reader)",
+    "line": 14883,
+    "lines": 1165,
+    "path": "src/drw_entities.cpp"
+   },
+   {
+    "head": "bool dx_iface::validateSortEntsGraph(const dx_data& data, bool debug)",
+    "line": 80424,
+    "lines": 1151,
+    "path": "dwg2dxf/dx_iface.cpp"
+   },
+   {
+    "head": "bool dxfRW::writeTableWithLegacySourcePresence(DRW_Table *ent, const std::vector<std::uint8_t>& legacyPresence)",
+    "line": 14440,
+    "lines": 1069,
+    "path": "src/libdxfrw.cpp"
+   },
+   {
+    "head": "static bool extractAcisWireframeImpl(const DRW_AcisModel& model, DRW_AcisBrep& out, SabParseBudget& budget, const std::v",
+    "line": 2847,
+    "lines": 1052,
+    "path": "src/drw_acis.cpp"
+   }
+  ]
+ },
+ "functions_tests": {
+  "ge_1000": 34,
+  "ge_150": 715,
+  "lines_in_ge_1000": 70982,
+  "top": [
+   {
+    "head": "void testAcisRootedBodyProjection(TestContext& t)",
+    "line": 2010,
+    "lines": 9351,
+    "path": "tests/graph_preservation_tests.cpp"
+   },
+   {
+    "head": "bool retainModelDocViewStyleCallbacks()",
+    "line": 34060,
+    "lines": 5447,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testR2007TableCellTypeReaderVectors(TestContext& t)",
+    "line": 11622,
+    "lines": 4917,
+    "path": "tests/dwg_object_vectors_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 45152,
+    "lines": 4037,
+    "path": "tests/dwg_local_roundtrip_tests.cpp"
+   },
+   {
+    "head": "bool runTemporary()",
+    "line": 43267,
+    "lines": 3711,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool rootMLeaderStyleWriterClosure(const std::filesystem::path& directory, bool binary)",
+    "line": 83696,
+    "lines": 3257,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testMaterialRawCapture(TestContext& t)",
+    "line": 55034,
+    "lines": 2570,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "void testAssociativeConstraintGroupGenerated(TestContext& t)",
+    "line": 16266,
+    "lines": 2144,
+    "path": "tests/dwg_reader_matrix_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 68456,
+    "lines": 1726,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool matchesReadback(const std::filesystem::path& path)",
+    "line": 4135,
+    "lines": 1694,
+    "path": "tests/dxf_write_allocation_transaction_tests.cpp"
+   },
+   {
+    "head": "int main(int argc, char** argv)",
+    "line": 26372,
+    "lines": 1671,
+    "path": "tests/hardening_tests.cpp"
+   },
+   {
+    "head": "void testDataLinkAdapterExport(TestContext& t)",
+    "line": 60723,
+    "lines": 1668,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "void testPersistentManagerPrefixDispatch(TestContext& t)",
+    "line": 18505,
+    "lines": 1662,
+    "path": "tests/dwg_reader_matrix_tests.cpp"
+   },
+   {
+    "head": "void writeObjects() override",
+    "line": 4662,
+    "lines": 1621,
+    "path": "tests/dwg_local_roundtrip_tests.cpp"
+   },
+   {
+    "head": "void testLayoutGraphReadContract(TestContext& t)",
+    "line": 1845,
+    "lines": 1583,
+    "path": "tests/dxf_fixture_tests.cpp"
+   },
+   {
+    "head": "bool physicalViewportOutputReadback( const std::filesystem::path& sourcePath)",
+    "line": 58938,
+    "lines": 1581,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "bool pointCloudAndNavisworksAdapterTransport()",
+    "line": 30994,
+    "lines": 1575,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testPublicOwnershipContracts(TestContext& t)",
+    "line": 2954,
+    "lines": 1558,
+    "path": "tests/hardening_tests.cpp"
+   },
+   {
+    "head": "bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce)",
+    "line": 43679,
+    "lines": 1509,
+    "path": "tests/dwg2dxf_adapter_tests.cpp"
+   },
+   {
+    "head": "void testDataStorageBlobPages(TestContext& t)",
+    "line": 11793,
+    "lines": 1482,
+    "path": "tests/graph_preservation_tests.cpp"
+   }
+  ]
+ },
+ "pr": {
+  "base": "d68fb1ed9",
+  "changed_files": 8409,
+  "shortstat": "8409 files changed, 1747062 insertions(+), 44363 deletions(-)"
+ },
+ "research": {
+  "bytes": 71675926,
+  "files": 7328
+ }
+}
