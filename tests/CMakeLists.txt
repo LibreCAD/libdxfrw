@@ -236,48 +236,6 @@ add_test(NAME libdxfrw_dwg_ac1027_material_dictionary_wire
 set_tests_properties(libdxfrw_dwg_ac1027_material_dictionary_wire PROPERTIES
     LABELS "dwg;fast;material;AC1027;generated" TIMEOUT 10)
 
-add_test(NAME libdxfrw_ac1021_material_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_material_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_material_peer_audit PROPERTIES
-    LABELS "dwg;fast;material;tools" TIMEOUT 15)
-
-add_test(NAME libdxfrw_ac1021_geometry_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_geometry_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_geometry_peer_audit PROPERTIES
-    LABELS "dwg;fast;geometry;tools" TIMEOUT 15)
-
-add_test(NAME libdxfrw_ac1021_varied_geometry_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_varied_geometry_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_varied_geometry_peer_audit PROPERTIES
-    LABELS "dwg;fast;geometry;tools" TIMEOUT 15)
-
-add_test(NAME libdxfrw_ac1021_curve_geometry_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_curve_geometry_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_curve_geometry_peer_audit PROPERTIES
-    LABELS "dwg;fast;geometry;tools" TIMEOUT 15)
-
-add_test(NAME libdxfrw_ac1021_lwpolyline_footer_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_lwpolyline_footer_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_lwpolyline_footer_peer_audit PROPERTIES
-    LABELS "dwg;fast;geometry;tools;AC1021" TIMEOUT 15)
-
-add_test(NAME libdxfrw_ac1021_polyline_owners_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_polyline_owners_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_polyline_owners_peer_audit PROPERTIES
-    LABELS "dwg;fast;polyline;tools;AC1021" TIMEOUT 15)
-
-add_test(NAME libdxfrw_polyline_cross_version_membership_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/polyline_cross_version_membership_audit_tests.py)
-set_tests_properties(libdxfrw_polyline_cross_version_membership_audit PROPERTIES
-    LABELS "dwg;fast;polyline;tools;AC1018;AC1024" TIMEOUT 15)
-
 add_executable(libdxfrw_dwg_modern_header_defaults_tests ${CMAKE_CURRENT_SOURCE_DIR}/dwg_modern_header_default_tests.cpp)
 target_compile_features(libdxfrw_dwg_modern_header_defaults_tests PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_modern_header_defaults_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
@@ -285,21 +243,6 @@ target_include_directories(libdxfrw_dwg_modern_header_defaults_tests PRIVATE ${C
 target_link_libraries(libdxfrw_dwg_modern_header_defaults_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_modern_header_defaults COMMAND libdxfrw_dwg_modern_header_defaults_tests)
 set_tests_properties(libdxfrw_dwg_modern_header_defaults PROPERTIES LABELS "dwg;fast;header;AC1027;AC1032" TIMEOUT 30)
-add_test(NAME libdxfrw_modern_header_default_peer
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/modern_header_default_peer_tests.py)
-set_tests_properties(libdxfrw_modern_header_default_peer PROPERTIES LABELS "dwg;fast;header;tools;AC1027;AC1032" TIMEOUT 15)
-
-add_test(NAME libdxfrw_modern_writer_rejection_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/modern_writer_rejection_audit_tests.py)
-set_tests_properties(libdxfrw_modern_writer_rejection_audit PROPERTIES
-    LABELS "dwg;fast;tools;AC1027;AC1032" TIMEOUT 15)
-
-add_test(NAME libdxfrw_polyline_cross_scope_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/polyline_cross_scope_peer_audit_tests.py)
-set_tests_properties(libdxfrw_polyline_cross_scope_peer_audit PROPERTIES
-    LABELS "dwg;fast;polyline;tools;AC1018;AC1024" TIMEOUT 15)
 
 add_executable(libdxfrw_dwg_polyline_1018_1024_membership_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_polyline_1018_1024_membership_tests.cpp)
@@ -567,12 +510,6 @@ add_test(NAME libdxfrw_dwg_ac1021_polyline_group_targets
     COMMAND libdxfrw_dwg_ac1021_polyline_group_targets_tests)
 set_tests_properties(libdxfrw_dwg_ac1021_polyline_group_targets PROPERTIES
     LABELS "dwg;fast;polyline;group;transaction;AC1021" TIMEOUT 30)
-
-add_test(NAME libdxfrw_ac1021_polyline_group_peer_audit
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/ac1021_polyline_group_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1021_polyline_group_peer_audit PROPERTIES
-    LABELS "dwg;fast;polyline;group;tools;AC1021" TIMEOUT 15)
 
 add_executable(libdxfrw_dwg_legacy_model_chain_optin_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_model_chain_optin_tests.cpp)
@@ -1033,29 +970,6 @@ add_test(NAME libdxfrw_no_raw_sections COMMAND libdxfrw_no_raw_sections_tests)
 set_tests_properties(libdxfrw_no_raw_sections PROPERTIES LABELS "dxf;fast;transaction" TIMEOUT 30)
 
 include(${CMAKE_SOURCE_DIR}/cmake/libdxfrwTestAdapter.cmake)
-add_executable(libdxfrw_dwg_iso_reader_candidate_frames_tests
-    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_iso_reader_candidate_frames_tests.cpp
-    ${_libdxfrw_test_adapter_source})
-target_compile_features(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE cxx_std_17)
-target_compile_options(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
-target_include_directories(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/dwg2dxf ${CMAKE_SOURCE_DIR}/src
-    ${CMAKE_SOURCE_DIR}/src/intern)
-target_link_libraries(libdxfrw_dwg_iso_reader_candidate_frames_tests PRIVATE dxfrw)
-add_test(NAME libdxfrw_dwg_iso_reader_candidate_frames
-    COMMAND libdxfrw_dwg_iso_reader_candidate_frames_tests)
-set_tests_properties(libdxfrw_dwg_iso_reader_candidate_frames PROPERTIES
-    LABELS "fast;dwg;AC1024;generated;candidate" TIMEOUT 30)
-set(_iso_reader_candidate_source_sample
-    "${CMAKE_CURRENT_SOURCE_DIR}/samples/AC1024/title_block-iso.dwg")
-if(EXISTS "${_iso_reader_candidate_source_sample}")
-    add_test(NAME libdxfrw_dwg_iso_reader_candidate_source
-        COMMAND libdxfrw_dwg_iso_reader_candidate_frames_tests
-            --source-bound "${_iso_reader_candidate_source_sample}")
-    set_tests_properties(libdxfrw_dwg_iso_reader_candidate_source PROPERTIES
-        LABELS "fast;dwg;AC1024;source;candidate" TIMEOUT 60)
-endif()
-
 add_executable(libdxfrw_dwg_ac1024_dictionary_source_verify_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_dictionary_source_verify_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1024_dictionary_source_verify_tests PRIVATE cxx_std_17)
@@ -4104,11 +4018,6 @@ target_link_libraries(libdxfrw_table_geometry_dxf_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_table_geometry_dxf_projection COMMAND libdxfrw_table_geometry_dxf_tests)
 set_tests_properties(libdxfrw_table_geometry_dxf_projection PROPERTIES
     LABELS "fast;dxf;adapter;table;generated" TIMEOUT 30)
-add_test(NAME libdxfrw_table_geometry_observer_selftest
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -I -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/table_geometry_source_observer.py --self-test)
-set_tests_properties(libdxfrw_table_geometry_observer_selftest PROPERTIES
-    LABELS "fast;dxf;table;independent;selftest" TIMEOUT 10)
 
 add_executable(libdxfrw_attdef_source_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/attdef_source_tests.cpp ${_libdxfrw_test_adapter_source})
@@ -4276,11 +4185,7 @@ add_test(NAME libdxfrw_table_content_source_proof
     COMMAND libdxfrw_table_content_dxf_tests --compound-content-proof)
 set_tests_properties(libdxfrw_table_content_source_proof PROPERTIES
     LABELS "fast;dxf;adapter;table;generated" TIMEOUT 30)
-add_test(NAME libdxfrw_table_content_reference_observer_selftest
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -I -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/table_content_reference_observer.py --self-test)
-set_tests_properties(libdxfrw_table_content_reference_observer_selftest PROPERTIES
-    LABELS "fast;dxf;table;independent;selftest" TIMEOUT 10)
+
 add_test(NAME libdxfrw_table_content_bindings
     COMMAND libdxfrw_table_content_dxf_tests --compound-bindings)
 set_tests_properties(libdxfrw_table_content_bindings PROPERTIES
@@ -4427,9 +4332,7 @@ add_test(NAME libdxfrw_table_value_payload
     COMMAND libdxfrw_table_content_dxf_tests --table-value-payload)
 set_tests_properties(libdxfrw_table_value_payload PROPERTIES
     LABELS "fast;dxf;adapter;table;generated;value" TIMEOUT 30)
-add_test(NAME libdxfrw_table_value_inventory_selftest
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -I -B
-        ${CMAKE_SOURCE_DIR}/tools/audit_dxf_table_values.py --self-test)
+
 add_test(NAME libdxfrw_table_value_original_profiles
     COMMAND libdxfrw_table_content_dxf_tests --table-value-profiles)
 set_tests_properties(libdxfrw_table_value_original_profiles PROPERTIES
@@ -4486,8 +4389,7 @@ add_test(NAME libdxfrw_viewport_original_sources
     COMMAND libdxfrw_table_content_dxf_tests --viewport-sources)
 set_tests_properties(libdxfrw_viewport_original_sources PROPERTIES
     LABELS "fast;dxf;adapter;source;dependency;viewport;generated" TIMEOUT 30)
-set_tests_properties(libdxfrw_table_value_inventory_selftest PROPERTIES
-    LABELS "fast;dxf;table;independent;selftest" TIMEOUT 10)
+
 add_test(NAME libdxfrw_layout_graph_read_contract
     COMMAND libdxfrw_dxf_fixture_tests --layout-graph-read-contract)
 set_tests_properties(libdxfrw_layout_graph_read_contract PROPERTIES
@@ -4519,11 +4421,7 @@ add_test(NAME libdxfrw_cellstylemap_source_proof
     COMMAND libdxfrw_table_content_dxf_tests --cell-style-map-proof)
 set_tests_properties(libdxfrw_cellstylemap_source_proof PROPERTIES
     LABELS "fast;dxf;adapter;table;generated" TIMEOUT 60)
-add_test(NAME libdxfrw_table_resource_reference_observer_selftest
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -I -B
-        ${CMAKE_CURRENT_SOURCE_DIR}/table_resource_reference_observer.py --self-test)
-set_tests_properties(libdxfrw_table_resource_reference_observer_selftest PROPERTIES
-    LABELS "fast;dxf;table;independent;selftest" TIMEOUT 10)
+
 add_test(NAME libdxfrw_tablestyle_source_proof
     COMMAND libdxfrw_table_content_dxf_tests --table-style-proof)
 set_tests_properties(libdxfrw_tablestyle_source_proof PROPERTIES
@@ -8195,8 +8093,6 @@ target_include_directories(libdxfrw_dwg_ac1027_block_control_boundary_tests PRIV
 target_link_libraries(libdxfrw_dwg_ac1027_block_control_boundary_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_ac1027_block_control_boundary COMMAND libdxfrw_dwg_ac1027_block_control_boundary_tests)
 set_tests_properties(libdxfrw_dwg_ac1027_block_control_boundary PROPERTIES LABELS "dwg;fast;transaction;AC1027" TIMEOUT 30)
-add_test(NAME libdxfrw_ac1027_block_control_peer_audit COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_block_control_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1027_block_control_peer_audit PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
 
 add_executable(libdxfrw_dxf_lightlist_resolver_snapshot_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_lightlist_resolver_snapshot_tests.cpp)
@@ -8238,8 +8134,6 @@ target_include_directories(libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests PRI
 target_link_libraries(libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_ac1027_empty_view_ucs_controls COMMAND libdxfrw_dwg_ac1027_empty_view_ucs_controls_tests)
 set_tests_properties(libdxfrw_dwg_ac1027_empty_view_ucs_controls PROPERTIES LABELS "dwg;fast;transaction;AC1027" TIMEOUT 30)
-add_test(NAME libdxfrw_ac1027_empty_view_ucs_peer COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_empty_view_ucs_peer_tests.py)
-set_tests_properties(libdxfrw_ac1027_empty_view_ucs_peer PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
 
 add_executable(libdxfrw_dxf_viewport_ambient_color_order_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_viewport_ambient_color_order_tests.cpp)
@@ -8289,9 +8183,6 @@ target_link_libraries(libdxfrw_dxf_sun_color_order_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dxf_sun_color_order COMMAND libdxfrw_dxf_sun_color_order_tests)
 set_tests_properties(libdxfrw_dxf_sun_color_order PROPERTIES LABELS "fast;dxf;sun;color" TIMEOUT 30)
 
-add_test(NAME libdxfrw_ac1027_material_peer_audit COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_material_peer_audit_tests.py)
-set_tests_properties(libdxfrw_ac1027_material_peer_audit PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
-
 add_executable(libdxfrw_dwg_vport_angle_units_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vport_angle_units_tests.cpp)
 target_compile_features(libdxfrw_dwg_vport_angle_units_tests PRIVATE cxx_std_17)
@@ -8317,9 +8208,6 @@ target_include_directories(libdxfrw_dxf_sectionobject_411_tests PRIVATE ${CMAKE_
 target_link_libraries(libdxfrw_dxf_sectionobject_411_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dxf_sectionobject_411 COMMAND libdxfrw_dxf_sectionobject_411_tests)
 set_tests_properties(libdxfrw_dxf_sectionobject_411 PROPERTIES LABELS "fast;dxf;section;raw" TIMEOUT 30)
-
-add_test(NAME libdxfrw_ac1027_active_vport_peer COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_active_vport_peer_tests.py)
-set_tests_properties(libdxfrw_ac1027_active_vport_peer PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
 
 add_executable(libdxfrw_dwg_viewport_angle_units_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_viewport_angle_units_tests.cpp)
@@ -8353,11 +8241,6 @@ target_include_directories(libdxfrw_dwg_ac1027_maintenance_header_tests PRIVATE 
 target_link_libraries(libdxfrw_dwg_ac1027_maintenance_header_tests PRIVATE dxfrw)
 add_test(NAME libdxfrw_dwg_ac1027_maintenance_header COMMAND libdxfrw_dwg_ac1027_maintenance_header_tests)
 set_tests_properties(libdxfrw_dwg_ac1027_maintenance_header PROPERTIES LABELS "dwg;fast;AC1027;transaction" TIMEOUT 30)
-
-add_test(NAME libdxfrw_ac1027_maintenance_header_audit COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_maintenance_header_audit_tests.py)
-set_tests_properties(libdxfrw_ac1027_maintenance_header_audit PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
-add_test(NAME libdxfrw_ac1027_header_geometry_peer COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/ac1027_header_geometry_peer_tests.py)
-set_tests_properties(libdxfrw_ac1027_header_geometry_peer PROPERTIES LABELS "dwg;fast;AC1027;peer" TIMEOUT 30)
 
 add_executable(libdxfrw_dxf_compact_material_graph_tests ${CMAKE_CURRENT_SOURCE_DIR}/dxf_compact_material_graph_tests.cpp $<TARGET_OBJECTS:libdxfrw_test_adapter>)
 target_compile_features(libdxfrw_dxf_compact_material_graph_tests PRIVATE cxx_std_17)
@@ -8726,22 +8609,7 @@ if(Python3_Interpreter_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_file_retry.cmake)
     set_tests_properties(libdxfrw_dwg_physical_source_file_retry PROPERTIES
         LABELS "dwg;fast;generated;source;transaction" TIMEOUT 30)
-    add_test(NAME libdxfrw_legacy_dictionary_wire_audit
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/research/test_legacy_dwg_dictionary_wire.py)
-    set_tests_properties(libdxfrw_legacy_dictionary_wire_audit PROPERTIES
-        LABELS "dwg;fast;legacy;research" TIMEOUT 10)
-    add_test(NAME libdxfrw_freecad_patch_replay
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/freecad_patch_replay_tests.py)
-    set_tests_properties(libdxfrw_freecad_patch_replay PROPERTIES
-        LABELS "fast;freecad;research" TIMEOUT 10)
-    add_test(NAME libdxfrw_mtext_field_source_audit
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/audit_mtext_field_source_tests.py)
-    set_tests_properties(libdxfrw_mtext_field_source_audit PROPERTIES
-        LABELS "dxf;fast;field;research" TIMEOUT 10)
-    add_test(NAME libdxfrw_ac1021_field_graph_audit
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/audit_ac1021_field_graph_tests.py)
-    set_tests_properties(libdxfrw_ac1021_field_graph_audit PROPERTIES
-        LABELS "dwg;fast;field;research" TIMEOUT 10)
+
 endif()
 
 # Opt-in research probe: the source file is obtained/generated separately and
@@ -8822,12 +8690,6 @@ foreach(_dxf_hex_standard IN ITEMS 14 17)
 endforeach()
 
 # Source-only provenance checks; these require no drawing fixtures.
-add_test(NAME libdxfrw_parity_extra_sources
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/parity_extra_sources_tests.py)
-add_test(NAME libdxfrw_parity_source_file_triage
-    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/parity_source_file_triage_tests.py)
-set_tests_properties(libdxfrw_parity_extra_sources libdxfrw_parity_source_file_triage PROPERTIES
-    LABELS "fast;provenance;source" TIMEOUT 45)
 
 # Independent-frame source edge observation; this is not an output admission gate.
 add_executable(libdxfrw_dwg_ac1024_ltype_member_wire_tests

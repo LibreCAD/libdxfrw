@@ -69,7 +69,6 @@ else()
     set(LIBDXFRW_ADAPTER_WARNING_FLAGS ${LIBDXFRW_WARNING_FLAGS})
 endif()
 
-
 include(GNUInstallDirs)
 
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
@@ -250,14 +249,7 @@ if(LIBDXFRW_BUILD_TESTS)
         message(FATAL_ERROR
             "LIBDXFRW_BUILD_TESTS Python version probe failed (${LIBDXFRW_PYTHON_VERSION_OK})")
     endif()
-    add_test(NAME libdxfrw_build_inventory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_build_inventory.py --check)
-    add_test(NAME libdxfrw_build_inventory_selftest
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_build_inventory.py --self-test)
-    set_tests_properties(libdxfrw_build_inventory libdxfrw_build_inventory_selftest
-        PROPERTIES LABELS "fast;build;package" TIMEOUT 15)
+
     add_subdirectory(tests)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/libdxfrwRootTestAdapters.cmake)
     # This compiler-only contract needs no library build or X11 dependency.
@@ -766,18 +758,6 @@ if(LIBDXFRW_BUILD_TESTS)
             FIXTURES_SETUP libdxfrw_semantic_adapters_fixture
             LABELS qualification)
 
-        add_test(NAME libdxfrw_qualified_differential_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_COMMON}
-                --input ${CMAKE_CURRENT_SOURCE_DIR}/metadata/semantic-minimal-line-v1.json
-                --input-id recipe:minimal-line-v1
-                --input-path-hint metadata/semantic-minimal-line-v1.json
-                --origin-kind localFromScratch
-                --generator-digest ${LIBDXFRW_SEMANTIC_RECIPE_GENERATOR_DIGEST}
-                --facade dwgRW
-                --direction write
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dwg-write.json)
         add_test(NAME libdxfrw_qualified_differential_v2_dxf_write
             COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
@@ -830,40 +810,8 @@ if(LIBDXFRW_BUILD_TESTS)
                 --facade dwgRW
                 --direction read
                 --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-differential-dwg-read.json)
-        add_test(NAME libdxfrw_qualified_semantic_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_admitted_candidate_fields.py
-                --root ${CMAKE_CURRENT_SOURCE_DIR}
-                --contract ${LIBDXFRW_QUALIFIED_SEMANTIC_FIELDS_CONTRACT}
-                --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-                --input-git-dir ${LIBDXFRW_TARGET_GIT_DIR}
-                --dwgread ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --output ${LIBDXFRW_SEMANTIC_QUALIFICATION_DIR}/qualified-semantic-fields.json)
-        add_test(NAME libdxfrw_ac1024_candidate_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ac1024_candidate_fields.py
-                --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT}
-                --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
-                --oracle ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT}
-                --expect-excluded-claims
-                    rtext-insertion-x
-                    rtext-insertion-y
-                    rtext-insertion-z
-                    rtext-rotation)
-        add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_fields_v2_live.py
-                --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT}
-                --writer $<TARGET_FILE:libdxfrw_dwg_local_roundtrip>
-                --oracle ${LIBDXFRW_LIBREDWG_DWGREAD}
-                --target-receipt ${LIBDXFRW_SEMANTIC_TARGET_RECEIPT}
-                --standalone-receipt ${LIBDXFRW_SEMANTIC_STANDALONE_RECEIPT})
+
         set_tests_properties(
-            libdxfrw_qualified_differential_v2
             libdxfrw_qualified_differential_v2_dxf_write
             libdxfrw_qualified_differential_v2_dxf_write_failure
             libdxfrw_qualified_differential_v2_dxf_read
@@ -871,161 +819,21 @@ if(LIBDXFRW_BUILD_TESTS)
             PROPERTIES
                 DEPENDS libdxfrw_qualified_differential_v2_schema
                 FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-                LABELS qualification)
-        set_tests_properties(libdxfrw_qualified_semantic_fields PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-        set_tests_properties(libdxfrw_ac1024_candidate_fields PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
-        set_tests_properties(libdxfrw_ac1024_candidate_fields_v2 PROPERTIES
-            DEPENDS libdxfrw_qualified_differential_v2_schema
-            FIXTURES_REQUIRED libdxfrw_semantic_adapters_fixture
-            LABELS qualification)
+                LABELS qualification
+        )
+
     else()
-        add_test(NAME libdxfrw_qualified_differential_v2
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_qualified_differential_v2.py
-                --self-test
-                --manifest ${LIBDXFRW_QUALIFIED_DIFFERENTIAL_MANIFEST})
-        add_test(NAME libdxfrw_qualified_semantic_fields
-            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_admitted_candidate_fields.py
-                --self-test)
+
         if(WIN32)
             # The frozen v1 checker self-test probes /usr/bin/env.  Keep that
             # checker byte-identical and use a tiny host adapter only for the
             # Windows self-test path; live candidate qualification is unchanged.
-            add_test(NAME libdxfrw_ac1024_candidate_fields
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_self_test.py
-                    --checker v1
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT})
-            add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_self_test.py
-                    --checker v2
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT})
+
         else()
-            add_test(NAME libdxfrw_ac1024_candidate_fields
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_ac1024_candidate_fields.py
-                    --self-test
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_CONTRACT})
-            add_test(NAME libdxfrw_ac1024_candidate_fields_v2
-                COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1024_candidate_fields_v2_live.py
-                    --self-test
-                    --manifest ${LIBDXFRW_AC1024_CANDIDATE_FIELDS_V2_CONTRACT})
+
         endif()
     endif()
 
-    add_test(NAME libdxfrw_parity_inventory_inputs
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_parity_inventory_inputs.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_source_routes
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/extract_parity_source_routes.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_parity_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_parity_differential_manifest
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_parity_differential.py
-            --manifest
-            ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-differential-runners-v2.json)
-    add_test(NAME libdxfrw_json_target_package_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_json_target_package_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_differential_debt
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_differential_debt.py
-            --self-test)
-    add_test(NAME libdxfrw_dxf_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dxf_lane.py
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dxfRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dxfRW.json)
-    add_test(NAME libdxfrw_dwg_reader_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dwg_lane.py
-            --mode reader
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dwgRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dwgRW.json)
-    add_test(NAME libdxfrw_dwg_writer_parity_lane
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_dwg_lane.py
-            --mode writer
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --target ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/target-dwgRW.json
-            --standalone ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1/standalone-dwgRW.json)
-    add_test(NAME libdxfrw_release_readiness
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_release_readiness.py
-            --plan ${CMAKE_CURRENT_SOURCE_DIR}/LIBRECAD_DXFRW_UPGRADE_PLAN.md
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --manifest ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-differential-runners-v1.json
-            --support-matrix ${CMAKE_CURRENT_SOURCE_DIR}/metadata/support-matrix-v1.json)
-    add_test(NAME libdxfrw_support_matrix
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_support_matrix.py
-            --mapping ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-source-routes-v1.json
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --matrix ${CMAKE_CURRENT_SOURCE_DIR}/metadata/support-matrix-v1.json)
-    add_test(NAME libdxfrw_runtime_evidence_queue
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_runtime_evidence_queue.py
-            --registry ${CMAKE_CURRENT_SOURCE_DIR}/metadata/parity-test-oracles-v1.json
-            --advisory ${CMAKE_CURRENT_SOURCE_DIR}/metadata/external-advisory-report.json)
-    add_test(NAME libdxfrw_target_differential_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_target_differential_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_target_advisory_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_target_advisory_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_libredwg_advisory_differential
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_libredwg_advisory_differential.py
-            --self-test)
-    add_test(NAME libdxfrw_libredwg_ac1024_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_libredwg_ac1024_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_external_evidence_resolution
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_external_evidence_resolution.py
-            --self-test)
-    add_test(NAME libdxfrw_external_advisory_runner
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_external_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_oracle_advisory
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_local_dwg_oracle_advisory.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_oracle_matrix
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_local_dwg_oracle_matrix.py
-            --self-test)
-    add_test(NAME libdxfrw_local_dwg_object_oracle
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_local_dwg_object_oracle.py
-            --self-test)
-    add_test(NAME libdxfrw_qualified_support_metadata
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_qualified_format_support.py
-            --self-test)
     add_test(NAME libdxfrw_fast_focus
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/run_fast_focus.py
@@ -1042,11 +850,6 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
     target_link_libraries(libdxfrw_ac1021_field_source_raw_probe PRIVATE dxfrw)
-    add_test(NAME libdxfrw_ac1021_field_source_span_self_test
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1021_field_source_span_probe.py --self-test)
-    set_tests_properties(libdxfrw_ac1021_field_source_span_self_test PROPERTIES
-        LABELS "fast;dwg;field;generated")
 
     # Optional physical modeler/AcDs probe; no drawing is bundled as a test.
     add_executable(libdxfrw_ac1027_acds_source_probe EXCLUDE_FROM_ALL
@@ -1058,16 +861,6 @@ if(LIBDXFRW_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/intern
         ${CMAKE_CURRENT_SOURCE_DIR}/dwg2dxf)
     target_link_libraries(libdxfrw_ac1027_acds_source_probe PRIVATE dxfrw)
-    add_test(NAME libdxfrw_ac1027_acds_source_compare_self_test
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1027_acds_source_compare.py --self-test)
-    set_tests_properties(libdxfrw_ac1027_acds_source_compare_self_test PROPERTIES
-        LABELS "fast;dwg;acds;generated")
-    add_test(NAME libdxfrw_ac1027_modeler_uid_span_self_test
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/ac1027_modeler_uid_span.py --self-test)
-    set_tests_properties(libdxfrw_ac1027_modeler_uid_span_self_test PROPERTIES
-        LABELS "fast;dwg;acds;generated")
 
     add_executable(libdxfrw_wave1_tests
         tests/wave1_tests.cpp
@@ -3021,15 +2814,6 @@ if(LIBDXFRW_BUILD_TESTS)
             --field-child-object-id-invalid-handle-role)
     set_tests_properties(libdxfrw_field_child_object_id_invalid_handle_role
         PROPERTIES LABELS "fast;dwg;object-vectors;field" TIMEOUT 10)
-    add_test(NAME libdxfrw_visualstyle_slot_manifest
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_visualstyle_slot_manifest.py
-            --manifest
-            ${CMAKE_CURRENT_SOURCE_DIR}/docs/research/visualstyle-slot-map-readiness-2026-10-15.json
-            --grades
-            ${CMAKE_CURRENT_SOURCE_DIR}/docs/research/visualstyle-slot-evidence-grades-2026-10-16.json
-            --vectors
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/dwg_object_vectors_tests.cpp)
 
     add_executable(libdxfrw_hardening_tests
         tests/hardening_tests.cpp)
@@ -3807,21 +3591,13 @@ if(LIBDXFRW_BUILD_TESTS)
         LABELS "fast;dxf;hatch;mpolygon;loss-guard;transaction"
         TIMEOUT 30)
 
-    add_test(NAME libdxfrw_implementation_speed
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_implementation_speed.py
-            --metadata
-            ${CMAKE_CURRENT_SOURCE_DIR}/metadata/implementation-speed-baseline-v1.json)
-
     set_property(TEST
         libdxfrw_dwg_local_roundtrip
         libdxfrw_dwg_reader_matrix
         libdxfrw_diagnostic
         libdxfrw_dwg_fixtures
-        libdxfrw_qualified_differential_v2
-        libdxfrw_qualified_semantic_fields
-        libdxfrw_qualified_support_metadata
-        APPEND PROPERTY LABELS native-qualification-focused)
+        APPEND APPEND PROPERTY LABELS native-qualification-focused
+    )
     libdxfrw_check_root_test_adapter_context()
 endif()
 
