@@ -1453,6 +1453,7 @@ EXTRA_DIST = \
     tools/research/freecad_architectural_line_workflow.FCMacro \
     tools/research/freecad_candidate_headless_probe.py \
     tools/research/freecad_dimension_translation_peer.py \
+    tools/research/freecad_direct_link_disposition.py \
     tools/research/freecad_dwg_handoff_bootstrap.FCMacro \
     tools/research/freecad_framebuffer_capture.py \
     tools/research/freecad_gui_mesh_probe.FCMacro \
@@ -1511,7 +1512,9 @@ EXTRA_DIST = \
     tools/research/legacy_text_appearance_subtype_probe.cpp \
     tools/research/legacy_text_appearance_value_probe.cpp \
     tools/research/librecad3-point-layer-merge-2026-11-27.patch \
+    tools/research/librecad3_system_consumer_inventory.py \
     tools/research/librecad_bundled_consumer_inventory.py \
+    tools/research/librecad_system_consumer_inventory.py \
     tools/research/make_legacy_layout_projection_diagnostic.py \
     tools/research/mutate_ac1024_header_suffix_traced.py \
     tools/research/mutate_ac1024_ltype_control_slots.py \
@@ -1523,6 +1526,7 @@ EXTRA_DIST = \
     tools/research/observe_pre2004_line_color_name_baseline.cpp \
     tools/research/observe_pre2004_point_circle_arc_color_name_baseline.cpp \
     tools/research/observe_r12_text_ltype_scale_baseline.cpp \
+    tools/research/p4_ac1032_assoc_owner_inventory.py \
     tools/research/p4_forum_ltype_oda_compare.py \
     tools/research/p4c_sweep_witness.cs \
     tools/research/p4c_sweep_witness.csproj \
@@ -1574,6 +1578,8 @@ EXTRA_DIST = \
     tools/research/p5d_ac1024_table_witness.csproj \
     tools/research/p5e_selected_owner_inventory.py \
     tools/research/p5e_selected_pool_callback.cpp \
+    tools/research/p5f_table_layer_cell_precedence_owner_inventory.py \
+    tools/research/p5g_constraint_evaluator_owner_inventory.py \
     tools/research/p6_ac1024_autodesk_ltype_slot_audit.py \
     tools/research/p6_ac1032_table_dwg_owner_peer.py \
     tools/research/p6_ac1032_table_handle_bits.py \

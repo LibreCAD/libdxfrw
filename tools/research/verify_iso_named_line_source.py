@@ -57,7 +57,40 @@ def crc_peer(text, offset, crc):
     assert len(re.findall(pattern, text, re.S)) == 1
 
 
-def verify(source, trace, peer_json, peer_trace):
+def candidate_frames(path):
+    text = path.read_text(errors='strict')
+    pattern = (r'^ISO-CANDIDATE-FRAME slot=(\d+) handle=([0-9a-fA-F]+) '
+               r'ordinal=(\d+) offset=(\d+) space=(\d+) encoded=(\d+) '
+               r'resolved=(\d+) dataBits=(\d+) handleBits=(\d+) size=(\d+) '
+               r'data=([0-9a-f]*)$')
+    rows = re.findall(pattern, text, re.M)
+    assert len(rows) == len(FRAMES) == 7
+    expected_order = [0x2159, 0x127, 0x01, 0x1fb, 0x1b, 0x04, 0x10]
+    expected_ordinals = {0x2159: 253, 0x127: 110, 0x01: 0, 0x1fb: 116,
+                         0x1b: 24, 0x04: 3, 0x10: 15}
+    expected_types = {0x2159: (19, 19), 0x127: (49, 49), 0x01: (48, 48),
+                      0x1fb: (67, 67), 0x1b: (66, 66), 0x04: (51, 51),
+                      0x10: (50, 50)}
+    result = {}
+    for slot, row in enumerate(rows):
+        (slot_text, handle_text, ordinal, offset, space, encoded, resolved,
+         data_bits, handle_bits, size, encoded_body) = row
+        handle = int(handle_text, 16)
+        assert int(slot_text) == slot and handle == expected_order[slot]
+        assert handle not in result
+        data = bytes.fromhex(encoded_body)
+        source_offset, body_bytes, expected_handle_bits, digest, _ = FRAMES[handle]
+        assert (int(ordinal), int(offset), int(space), int(size), len(data)) == (
+            expected_ordinals[handle], source_offset, 2, body_bytes, body_bytes)
+        assert (int(encoded), int(resolved)) == expected_types[handle]
+        assert int(handle_bits) == expected_handle_bits
+        assert int(data_bits) == body_bytes * 8 - expected_handle_bits
+        assert hashlib.sha256(data).hexdigest() == digest
+        result[handle] = data
+    return result
+
+
+def verify(source, trace, peer_json, peer_trace, capture_dump=None):
     assert hashlib.sha256(source.read_bytes()).hexdigest() == graph.SOURCE_SHA
     text = trace.read_text(errors='replace')
     typed = ('ISO-LINE-TYPED handle=2159 owner=127 layer=4 role=5 eed=4 pending=0\n'
@@ -68,15 +101,25 @@ def verify(source, trace, peer_json, peer_trace):
     assert text.count(typed) == 1
     matches = re.findall(r'ISO-LINE-FRAME handle=([0-9a-f]+) offset=(\d+) size=(\d+) handles=(\d+) data=([0-9a-f]+)', text)
     assert len(matches) == len(FRAMES)
-    frames = {}
+    source_frames = {}
     for handle_text, offset, size, bits, encoded in matches:
         handle = int(handle_text, 16)
-        assert handle in FRAMES and handle not in frames
+        assert handle in FRAMES and handle not in source_frames
         data = bytes.fromhex(encoded)
         location, length, hbits, digest, _ = FRAMES[handle]
         assert (int(offset), int(size), int(bits), len(data)) == (location, length, hbits, length)
         assert hashlib.sha256(data).hexdigest() == digest
-        frames[handle] = data
+        source_frames[handle] = data
+    frames = source_frames
+    if capture_dump is not None:
+        captured = candidate_frames(capture_dump)
+        assert captured.keys() == source_frames.keys()
+        # The candidate bytes are copied by the result callback after the
+        # ordinary import. Requiring exact source-walk identity before the
+        # field-level walk below binds every checked token to those copies.
+        assert all(captured[handle] == source_frames[handle]
+                   for handle in source_frames)
+        frames = captured
     peer = json.loads(peer_json.read_text())
     handled = [x for x in peer['OBJECTS'] if 'handle' in x]
     objects = {x['handle'][2]: x for x in handled}
@@ -188,8 +231,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('source','trace','peer-json','peer-trace'):
         parser.add_argument('--'+name, required=True,type=Path)
+    parser.add_argument('--candidate-dump', type=Path,
+                        help='machine-readable frame bytes emitted by the integrated read-only candidate test')
     args=parser.parse_args()
-    verify(args.source,args.trace,args.peer_json,args.peer_trace)
+    verify(args.source,args.trace,args.peer_json,args.peer_trace,
+           args.candidate_dump)
 
 if __name__=='__main__':
     main()

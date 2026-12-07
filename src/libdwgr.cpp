@@ -1298,6 +1298,7 @@ bool dwgRW::readInstalledReader() {
         reader->deliverPhysicalSourceEvidence();
         reader->deliverContinuousLtypeEvidence(*iface);
         reader->deliverVerifiedTableCacheSources(*iface);
+        reader->deliverDwgIsoReaderCandidateFrames(*iface);
     }
     reader->deliverPlanarSources(isOk && error == DRW::BAD_NONE);
     reader.reset();
