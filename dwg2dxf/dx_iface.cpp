@@ -34231,6 +34231,7 @@ bool dx_iface::inspectRasterImageEdges(const dxfRW::DxfObjectsWriteView& view, s
             if (name != "IMAGE" || !seen.insert(handle).second) return false;
             dx_raster_output::Cursor input(body,view.binary,profile);
             dx_raster_output::Token t;
+            input.setRecordContext(name);
             unsigned depth = 0, definitions = 0, reactors = 0, subclasses = 0;
             bool raster = false;
             while (!input.done()) {
@@ -34492,6 +34493,7 @@ bool legacyEedOutputTextSafe(const dxfRW::DxfObjectsWriteView& view,
     if (!legacyEedHasNonAscii(source)) return true;
     dx_raster_output::Cursor cursor(body, view.binary, rasterOutputProfile(view.compatibilityProfile));
     dx_raster_output::Token token;
+    cursor.setRecordContext("DICTIONARY");
     while (!cursor.done())
         if (!cursor.next(token) || !legacyEedOutputTokenSafe(token, true)) return false;
     return true;
@@ -48226,6 +48228,7 @@ bool dx_iface::inspectDxfCommonReferences(const dxfRW::DxfObjectsWriteView& view
                   },
                   [&](const auto &shape, std::string_view body) {
                     dx_standard_output::RecordCursor cursor(body, view);
+                    cursor.setRecordContext(shape.name);
                     dx_standard_output::RecordCursor::Token token;
                     dx_standard_output::CommonEntityScope scope(view.binary);
                     unsigned owners = 0u, styles = 0u;
@@ -48548,6 +48551,7 @@ bool dx_iface::inspectDxfShadeConsumers(const dxfRW::DxfObjectsWriteView& view, 
                         : dxfW->getBlockRecordHandleToWrite(source.ownerName);
                     if (owner == DRW::NoHandle) return false;
                     dx_standard_output::RecordCursor cursor(body, view);
+                    cursor.setRecordContext(shape.name);
                     dx_standard_output::RecordCursor::Token token;
                     enum Scope { Common, Other, Plot, Layout, Viewport } scope = Common;
                     unsigned depth = 0u, selves = 0u, owners = 0u, modes = 0u, targets = 0u, styles = 0u;
@@ -53711,6 +53715,7 @@ bool dx_iface::inspectRasterDictionaryOutput(const dxfRW::DxfObjectsWriteView& v
                 physical = true;
                 matchedBody = body;
                 dx_raster_output::Cursor input(body,view.binary,profile); dx_raster_output::Token token;
+                input.setRecordContext(name);
                 unsigned depth = 0u, selves = 0u, owners = 0u, classes = 0u, hard = 0u, cloning = 0u, reactors = 0u, extensions = 0u;
                 std::string_view app; std::size_t reactor = 0u;
                 std::size_t entries = 0u; bool pending = false, xdata = false;
@@ -61335,6 +61340,7 @@ bool dx_iface::inspectDwgDictionaryDefaultOutput(
                     || shape.kind != dx_standard_output::Family::Other)
                     return false;
                 dx_standard_output::RecordCursor cursor(body, view);
+                cursor.setRecordContext(shape.name);
                 if (proof.placeholder.reactorHandles.empty()) {
                     dx_standard_output::RecordCursor::Token self, owner;
                     std::uint32_t selfHandle = 0u, ownerHandle = 0u;
@@ -65241,6 +65247,7 @@ bool dx_iface::inspectAc1024BoundLineLayer(const dxfRW::DxfTablesWriteView& view
             [](std::string_view name,std::uint32_t){return name=="LAYER";},
             [&](const auto& shape,std::string_view body) {
                 dx_standard_output::RecordCursor cursor(body,view);
+                cursor.setRecordContext(shape.name);
                 dx_standard_output::RecordCursor::Token value;
                 unsigned names=0u, depth=0u;
                 bool selected=false;
@@ -88398,6 +88405,7 @@ bool dx_iface::inspectDwgGeoDataTables(
             }, [&](const auto& shape, std::string_view body) {
                 if (++seen != 1u) return false;
                 dx_standard_output::RecordCursor cursor(body, view);
+                cursor.setRecordContext(shape.name);
                 dx_standard_output::RecordCursor::Token token;
                 bool inExtension = false, sawSubclass = false;
                 unsigned groups = 0u, targets = 0u;
@@ -98988,6 +98996,7 @@ bool dx_iface::inspectAc1024DefaultLayersOutput(const dxfRW::DxfTablesWriteView&
                 auto row = expected.find(shape.handle);
                 if (row == expected.end() || row->second.seen) return false;
                 dx_standard_output::RecordCursor cursor(body, view);
+                cursor.setRecordContext(shape.name);
                 dx_standard_output::RecordCursor::Token token;
                 unsigned depth = 0u, materialCount = 0u, plotCount = 0u;
                 bool layerSubclass = false, xdata = false;
@@ -99122,6 +99131,7 @@ bool dx_iface::inspectAc1027DefaultLayerOutput(const dxfRW::DxfTablesWriteView& 
             [&](const auto& shape, std::string_view body) {
                 if (++rows != 1u || shape.handle != expectedLayer) return false;
                 dx_standard_output::RecordCursor cursor(body, view);
+                cursor.setRecordContext(shape.name);
                 dx_standard_output::RecordCursor::Token token;
                 unsigned depth = 0u, materialCount = 0u, plotCount = 0u;
                 bool layerSubclass = false, xdata = false;
@@ -99332,6 +99342,7 @@ bool dx_iface::inspectLegacyNullPlotLayers(const dxfRW::DxfTablesWriteView& view
                 const auto match=expected.find(shape.handle);
                 if(match==expected.end()||!seen.insert(shape.handle).second)return false;
                 dx_standard_output::RecordCursor c(body,view);dx_standard_output::RecordCursor::Token t;unsigned n=0u;
+                c.setRecordContext(shape.name);
                 while(!c.done()) {
                     if(!c.next(t))return false;
                     switch(n++) {
@@ -99374,6 +99385,7 @@ bool dx_iface::inspectLegacyPlotTables(const dxfRW::DxfTablesWriteView& view) no
             [&](const auto& shape,std::string_view body) {
                 if(++layers!=1u||shape.handle!=0x10u)return false;
                 dx_standard_output::RecordCursor c(body,view);dx_standard_output::RecordCursor::Token t;unsigned n=0u;
+                c.setRecordContext(shape.name);
                 while(!c.done()) {
                     if(!c.next(t))return false;
                     switch(n++) {
@@ -99413,6 +99425,7 @@ bool dx_iface::inspectLegacyPlotObjects(const dxfRW::DxfObjectsWriteView& view) 
             return h==root||h==dict||h==place;
         },[&](const auto& shape,std::string_view body) {
             dx_standard_output::RecordCursor c(body,view);dx_standard_output::RecordCursor::Token t;unsigned n=0u;
+            c.setRecordContext(shape.name);
             if(shape.handle==root) {
                 if(++roots!=1u)return false;
                 std::string_view key;unsigned owner=0u,edge=0u;
@@ -100222,6 +100235,7 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
                     return found!=leaves.end() && found->second==name;
                 },[&](const auto& shape,std::string_view body) {
                     dx_standard_output::RecordCursor cursor(body,view);
+                    cursor.setRecordContext(shape.name);
                     dx_standard_output::RecordCursor::Token token;
                     const auto model=leafModels.find(shape.handle);
                     if (model==leafModels.end()) return false;
@@ -100269,6 +100283,7 @@ bool dx_iface::inspectDxfLayerPlotObjects(const dxfRW::DxfObjectsWriteView& view
             if((shape.handle==root&&++rootRows!=1u)||(shape.handle==dictionary&&++dictRows!=1u)
                 ||(shape.handle==target&&++placeRows!=1u))return false;
             dx_standard_output::RecordCursor cursor(body,view);dx_standard_output::RecordCursor::Token token;
+            cursor.setRecordContext(shape.name);
             unsigned ownerCount=0u,entryCount=0u,defaultCount=0u;std::string_view name;
             std::array<bool,3> rootEntries{{false,false,false}};
             while(!cursor.done()) {

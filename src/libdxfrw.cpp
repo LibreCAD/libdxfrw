@@ -4801,9 +4801,10 @@ bool dxfRW::inspectDxfEntityMaterialReferences(
                 || !references.emplace(item.entity, item.material).second) return false;
         std::set<std::uint32_t> seen;
         const bool valid = dx_raster_output::inspect(view.bytes, view.binary,
-            [&](std::string_view, std::uint32_t handle, std::string_view body) {
+            [&](std::string_view recordName, std::uint32_t handle, std::string_view body) {
                 const auto found = references.find(handle);
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(recordName);
                 dx_raster_output::Token token;
                 dx_standard_output::CommonEntityScope scope(view.binary);
                 unsigned materialCount = 0u;
@@ -4873,6 +4874,7 @@ bool dxfRW::inspectDxfHatchOutputLinks(
                 if (name != (isHatch ? "HATCH" : "LWPOLYLINE") || !seen.insert(handle).second)
                     return false;
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(name);
                 dx_raster_output::Token token;
                 unsigned self = 0u, owner = 0u, common = 0u, subclass = 0u;
                 unsigned solid = 0u, associative = 0u, loopCount = 0u, path = 0u;
@@ -5067,6 +5069,7 @@ bool dxfRW::inspectDxfHatchOutputIsolation(
                 if (targets.count(handle)) return selectedPresent;
                 if (name != "BLOCK" && name != "ENDBLK" && name != "LINE") return false;
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(name);
                 dx_raster_output::Token token;
                 bool reactors = false;
                 unsigned reactorGroups = 0u;
@@ -5207,6 +5210,7 @@ bool dxfRW::inspectDxfOutputHandleIsolation(
                 const auto fields = allowed.find(name);
                 if (fields == allowed.end()) return false;
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(name);
                 dx_raster_output::Token token;
                 while (!cursor.done()) {
                     if (!cursor.next(token)) return false;
@@ -5266,6 +5270,7 @@ bool dxfRW::inspectDxfImageOutputReferences(
                 const auto found = records.find(handle);
                 if (found == records.end() || !seen.insert(handle).second) return false;
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(name);
                 dx_raster_output::Token token;
                 unsigned depth = 0, owners = 0, subclasses = 0, definitions = 0, reactors = 0;
                 unsigned scalarMask = 0, clipValues = 0, commonMask = 0, commonSubclass = 0, self = 0;
@@ -5417,6 +5422,7 @@ bool dxfRW::inspectDxfImageOutputObjects(
                 if (definition ? (def == defs.end() || !seenDefs.insert(handle).second)
                                : (rec == recs.end() || !seenRecs.insert(handle).second)) return false;
                 dx_raster_output::Cursor cursor(body, view.binary, profile);
+                cursor.setRecordContext(name);
                 dx_raster_output::Token token;
                 unsigned depth = 0, groups = 0, owners = 0, subclasses = 0, versions = 0;
                 unsigned scalarMask = 0;
@@ -5521,6 +5527,7 @@ bool inspectUnderlayLinks(const dxfRW::DxfObjectsWriteView& view,
             if (item == selected.end() || item->second->kind != kind ||
                 !seen.insert(handle).second) return false;
             dx_raster_output::Cursor cursor(body, view.binary, profile);
+            cursor.setRecordContext(name);
             dx_raster_output::Token token;
             unsigned depth = 0, self = 0, owner = 0, link = 0, subclass = 0, path = 0, sheet = 0;
             bool typed = false, xdata = false;

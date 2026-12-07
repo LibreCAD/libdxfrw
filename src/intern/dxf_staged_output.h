@@ -209,6 +209,8 @@ public:
     explicit RecordCursor(std::string_view bytes, const dxfRW::DxfObjectsWriteView& view)
         : bytes(bytes), binary(view.binary), profile(view.compatibilityProfile == dxfRW::DxfCompatibilityProfile::LibreCadMasterLegacy
             ? DxfClassifierProfile::LibreCadMasterLegacy : DxfClassifierProfile::StandaloneSafe) {}
+    // Bodies exclude their group-0 type; restore its byte-width scope.
+    void setRecordContext(std::string_view name) noexcept { observeRecordName(name); }
     std::size_t position() const noexcept { return at; }
     bool done() const noexcept { return at == bytes.size(); }
     bool next(Token& token) {
@@ -350,6 +352,7 @@ inline bool inspectHeaderMaterial(const dxfRW::DxfHeaderWriteView& view,
 
 struct Shape {
     Family kind{Family::Other};
+    std::string_view name;  // record type; borrows the staged view bytes
     std::uint32_t handle{0};
     unsigned self{0}, owner{0}, subclass{0}, hardOwner{0}, cloning{0};
     unsigned description{0}, unnamed{0}, selectable{0}, depth{0};
@@ -557,7 +560,7 @@ public:
         input.clear();
         const auto context = bodyRecordContext(
             static_cast<const Record*>(nullptr));
-        if (!context.empty()) reader->setRecordContext(context);
+        reader->setRecordContext(context);  // empty context clears a stale byte-width scope
         Probe<Record> record;
         int code = 0;
         while (buffer.position() < bytes.size()) {
@@ -723,6 +726,7 @@ template <class Selector, class Visitor> bool inspectSelected(
         if (!select(name, handle)) return true;
         Shape shape;
         shape.kind = family(name);
+        shape.name = name;
         shape.version = view.version;
         if (shape.kind == Family::Other) { shape.handle = handle; return visit(shape, body); }
         buffer.reset(body);

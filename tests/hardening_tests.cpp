@@ -6631,6 +6631,7 @@ bool scanDxfOutputBinary(std::string_view bytes,
         offset += count;
         return true;
     };
+    std::string currentObject;
     while (offset < bytes.size()) {
         if (bytes.size() - offset < 2u)
             return false;
@@ -6647,6 +6648,8 @@ bool scanDxfOutputBinary(std::string_view bytes,
                 || code == 330)
                 value.assign(bytes.data() + offset, end - offset);
             offset = end + 1u;
+            if (code == 0)
+                currentObject = value;
         } else if (kind == DxfOutputValueKind::Binary) {
             if (offset >= bytes.size())
                 return false;
@@ -6662,7 +6665,12 @@ bool scanDxfOutputBinary(std::string_view bytes,
             if (!skip(4u))
                 return false;
         } else if (kind == DxfOutputValueKind::Int16) {
-            if (!skip(2u))
+            // The writer frames XRECORD 280-289 and DICTIONARY 280/281 as bytes.
+            const bool byteValue = (currentObject == "XRECORD"
+                                    && code >= 280 && code <= 289)
+                || (currentObject == "DICTIONARY"
+                    && (code == 280 || code == 281));
+            if (!skip(byteValue ? 1u : 2u))
                 return false;
         } else if (kind == DxfOutputValueKind::Boolean) {
             if (!skip(1u))
