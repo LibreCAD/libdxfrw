@@ -250,6 +250,7 @@ class Manifest:
     prelude: int
     limit: int
     includes: list[str]
+    verify_paths: list[str]
     parts: list[Part]
 
 
@@ -263,7 +264,7 @@ def project_path(text):
 
 
 def read_manifest(path):
-    setting, parts, includes = {}, [], []
+    setting, parts, includes, verify_paths = {}, [], [], []
     for row in path.read_text().splitlines():
         row = row.strip()
         if not row or row.startswith("#"):
@@ -271,6 +272,8 @@ def read_manifest(path):
         key, value = (p.strip() for p in row.split(":", 1))
         if key == "include":
             includes.append(project_path(value))
+        elif key == "verify":
+            verify_paths.append(project_path(value))
         elif key in {"source", "baseline", "prelude", "limit"}:
             if key in setting:
                 raise ValueError(f"duplicate manifest setting: {key}")
@@ -282,10 +285,12 @@ def read_manifest(path):
     source = project_path(setting["source"])
     if not parts or any(part.path == source for part in parts):
         raise ValueError("manifest needs new output paths")
-    if any(name not in {p.path for p in parts if p.path.endswith(".h")} for name in includes):
-        raise ValueError("shared include must be an output .h path")
+    output_headers = {p.path for p in parts if p.path.endswith(".h")}
+    output_headers.update(path for path in verify_paths if path.endswith(".h"))
+    if any(name not in output_headers for name in includes):
+        raise ValueError("shared include must be an output .h path or verify path")
     return Manifest(source, setting["baseline"], int(setting["prelude"]),
-                    int(setting.get("limit", 3000)), includes, parts)
+                    int(setting.get("limit", 3000)), includes, verify_paths, parts)
 
 
 def original(manifest):
@@ -387,7 +392,8 @@ def main():
                 baseline.write_bytes(source)
                 before = clang.scan(baseline)
             after = []
-            for path in dict.fromkeys(p.path for p in manifest.parts):
+            outputs = [p.path for p in manifest.parts] + manifest.verify_paths
+            for path in dict.fromkeys(outputs):
                 output = ROOT / path
                 if len(output.read_text().splitlines()) > manifest.limit:
                     raise ValueError(f"{path} exceeds {manifest.limit} lines")

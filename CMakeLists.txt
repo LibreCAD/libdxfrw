@@ -148,8 +148,7 @@ if(LIBDXFRW_BUILD_LIBRARY)
         if(LIBDXFRW_BUILD_TESTS)
             target_compile_definitions(dxfrw PRIVATE LIBDXFRW_FORCE_TEST_SEAMS=1)
         endif()
-        # libdxfrw.cpp exceeds MSVC's default section limit on its own, so
-        # /bigobj is needed whatever else is being built.
+        # Keep /bigobj for MSVC builds of large DWG/DXF implementation units.
         target_compile_options(dxfrw PRIVATE /bigobj)
 
         # The two flags below exist for the Wave 1 test link, and are gated with
@@ -158,7 +157,7 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # Visual Studio Release enables whole-program optimization for static
         # libraries, which discards the explicitly exported seam declarations
         # before the broad Wave 1 executable can reference them; /Zc:inline may
-        # discard otherwise unreferenced COMDAT methods from libdxfrw.cpp for
+        # discard otherwise unreferenced COMDAT methods from the DXF writer units for
         # the same reason.  With LIBDXFRW_FORCE_TEST_SEAMS undefined there are
         # no such references, and leaving whole-program optimization off would
         # be a pessimisation charged to every consumer who never builds the

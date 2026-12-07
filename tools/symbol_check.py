@@ -29,7 +29,8 @@ def symbols(lib: str) -> list[str]:
 
 def symbol_owner(name: str) -> str:
     # The demangler prints these before the fully qualified owning type.
-    for label in ("typeinfo for ", "typeinfo name for ", "vtable for "):
+    for label in ("typeinfo for ", "typeinfo name for ", "vtable for ",
+                  "thread-local wrapper routine for "):
         if name.startswith(label):
             return name.removeprefix(label)
     return name

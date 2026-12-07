@@ -69,7 +69,28 @@ libdxfrw_la_SOURCES = \
     dwg/libdwgr_read.cpp \
     dwg/libdwgr_write.cpp \
     dwg/libdwgr_objects.cpp \
-    libdxfrw.cpp \
+    dxf/libdxfrw_helpers.cpp \
+    dxf/libdxfrw_setup.cpp \
+    dxf/libdxfrw_inspection.cpp \
+    dxf/libdxfrw_read.cpp \
+    dxf/libdxfrw_preflight.cpp \
+    dxf/libdxfrw_table_write.cpp \
+    dxf/libdxfrw_block_write.cpp \
+    dxf/libdxfrw_dimension.cpp \
+    dxf/libdxfrw_text.cpp \
+    dxf/libdxfrw_surface.cpp \
+    dxf/libdxfrw_handle_write.cpp \
+    dxf/libdxfrw_entity_write.cpp \
+    dxf/libdxfrw_dimension_write.cpp \
+    dxf/libdxfrw_dynamic_block.cpp \
+    dxf/libdxfrw_raw_objects.cpp \
+    dxf/libdxfrw_raw_delivery.cpp \
+    dxf/libdxfrw_sections.cpp \
+    dxf/libdxfrw_table_content.cpp \
+    dxf/libdxfrw_object_write.cpp \
+    dxf/libdxfrw_associative_write.cpp \
+    dxf/libdxfrw_tail.cpp \
+    dxf/libdxfrw_detail.cpp \
     dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
     entities/drw_entities_annotation.cpp \
@@ -124,6 +145,7 @@ dist_noinst_HEADERS = \
     entities/drw_entities_table_detail_a.h \
     entities/drw_entities_table_detail_b.h \
     entities/drw_entities_table_detail_decl.h \
+    dxf/libdxfrw_detail.h \
     handle_allocator.h \
     intern/drw_cptable932.h \
     intern/drw_cptable936.h \

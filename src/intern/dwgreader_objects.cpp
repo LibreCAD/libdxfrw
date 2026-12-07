@@ -2673,7 +2673,7 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
             }
             // PLOTSETTINGS — plot configuration object (paper size,
             // margins, plotter name, etc.). DXF dispatches via
-            // libdxfrw.cpp; the DWG path used to drop these into
+            // DXF writer; the DWG path used to drop these into
             // remainingMap. libreDWG dwg.spec:5627 confirms
             // `DWG_OBJECT (PLOTSETTINGS)`; objects.in:321 marks the
             // dxfname as "PLOTSETTINGS".  RS_FilterDXFRW already

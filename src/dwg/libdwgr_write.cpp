@@ -989,7 +989,7 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     std::ofstream& filestr = output.stream();
 
     // Let the caller populate the header vars first.  Mirror of
-    // dxfRW::write at libdxfrw.cpp:152-153.  The iface is allowed to
+    // dxfRW::write handles publication after the shared write path.  The iface is allowed to
     // ignore the callback — in that case `header` keeps its default
     // (empty) state and the encoder emits per-var defaults.
     iface->writeHeader(header);
