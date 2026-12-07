@@ -174,7 +174,6 @@ EXTRA_DIST = \
     src/drw_dxf_extrusion.h \
     src/drw_entities.cpp \
     src/drw_entities.h \
-    src/drw_header.cpp \
     src/drw_header.h \
     src/drw_interface.h \
     src/drw_objects.cpp \
@@ -185,6 +184,9 @@ EXTRA_DIST = \
     src/dwg/libdwgr_write.cpp \
     src/dxf_line_output.cpp \
     src/handle_allocator.h \
+    src/header/drw_header_codec.cpp \
+    src/header/drw_header_detail.h \
+    src/header/drw_header_write.cpp \
     src/intern/drw_cptable932.h \
     src/intern/drw_cptable936.h \
     src/intern/drw_cptable949.h \
@@ -924,6 +926,7 @@ EXTRA_DIST = \
     tools/run_independent_dxf.py \
     tools/run_parser_security_libfuzzer.py \
     tools/split/drw_acis.manifest \
+    tools/split/drw_header.manifest \
     tools/split/libdwgr.manifest \
     tools/split_cpp.py \
     tools/symbol_check.py \

@@ -34,7 +34,8 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_classes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_datastorage.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_entities.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/drw_header.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_codec.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_write.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_read.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_write.cpp"
@@ -44,6 +45,7 @@ set(LIBDXFRW_SOURCES
 )
 
 set(LIBDXFRW_PRIVATE_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/src/header/drw_header_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/handle_allocator.h"
