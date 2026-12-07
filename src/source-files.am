@@ -5,7 +5,11 @@ libdxfrw_la_SOURCES = \
     intern/dwgbuffer.cpp \
     intern/dwgobjectframe.cpp \
     intern/dwgbufferw.cpp \
-    intern/dwgwriter15.cpp \
+    intern/dwgwriter15_header.cpp \
+    intern/dwgwriter15_tables.cpp \
+    intern/dwgwriter15_objects.cpp \
+    intern/dwgwriter15_entities.cpp \
+    intern/dwgwriter15_frames.cpp \
     intern/dwgwriter18.cpp \
     intern/dwgwriter21.cpp \
     intern/dwgwriter24.cpp \
@@ -108,6 +112,7 @@ dist_noinst_HEADERS = \
     intern/dwgvaluekind.h \
     intern/dwgwriter.h \
     intern/dwgwriter15.h \
+    intern/dwgwriter15_detail.h \
     intern/dwgwriter18.h \
     intern/dwgwriter21.h \
     intern/dwgwriter24.h \

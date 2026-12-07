@@ -249,8 +249,13 @@ src/intern/dwgutil.cpp
 src/intern/dwgutil.h
 src/intern/dwgvaluekind.h
 src/intern/dwgwriter.h
-src/intern/dwgwriter15.cpp
 src/intern/dwgwriter15.h
+src/intern/dwgwriter15_detail.h
+src/intern/dwgwriter15_entities.cpp
+src/intern/dwgwriter15_frames.cpp
+src/intern/dwgwriter15_header.cpp
+src/intern/dwgwriter15_objects.cpp
+src/intern/dwgwriter15_tables.cpp
 src/intern/dwgwriter18.cpp
 src/intern/dwgwriter18.h
 src/intern/dwgwriter21.cpp
@@ -925,6 +930,7 @@ tools/run_independent_dxf.py
 tools/run_parser_security_libfuzzer.py
 tools/split/drw_acis.manifest
 tools/split/drw_header.manifest
+tools/split/dwgwriter15.manifest
 tools/split/libdwgr.manifest
 tools/split_cpp.py
 tools/symbol_check.py
