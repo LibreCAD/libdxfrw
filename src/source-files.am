@@ -47,7 +47,25 @@ libdxfrw_la_SOURCES = \
     drw_datastorage.cpp \
     header/drw_header_codec.cpp \
     header/drw_header_write.cpp \
-    drw_objects.cpp \
+    objects/drw_objects_associative.cpp \
+    objects/drw_objects_block.cpp \
+    objects/drw_objects_constraint.cpp \
+    objects/drw_objects_context.cpp \
+    objects/drw_objects_dictionary.cpp \
+    objects/drw_objects_dynamic.cpp \
+    objects/drw_objects_history.cpp \
+    objects/drw_objects_layer.cpp \
+    objects/drw_objects_layout.cpp \
+    objects/drw_objects_material.cpp \
+    objects/drw_objects_object_output.cpp \
+    objects/drw_objects_pointcloud.cpp \
+    objects/drw_objects_records.cpp \
+    objects/drw_objects_render.cpp \
+    objects/drw_objects_sortents.cpp \
+    objects/drw_objects_style.cpp \
+    objects/drw_objects_support.cpp \
+    objects/drw_objects_table_style.cpp \
+    objects/drw_objects_view.cpp \
     dwg/libdwgr_read.cpp \
     dwg/libdwgr_write.cpp \
     dwg/libdwgr_objects.cpp \
@@ -75,6 +93,7 @@ nobase_library_include_HEADERS = \
     intern/dwgbufferw.h \
     intern/dwgsafety.h
 dist_noinst_HEADERS = \
+    objects/drw_objects_detail.h \
     header/drw_header_detail.h \
     dwg/libdwgr_detail.h \
     acis/drw_acis_detail.h \

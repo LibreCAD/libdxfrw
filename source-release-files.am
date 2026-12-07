@@ -176,7 +176,6 @@ EXTRA_DIST = \
     src/drw_entities.h \
     src/drw_header.h \
     src/drw_interface.h \
-    src/drw_objects.cpp \
     src/drw_objects.h \
     src/dwg/libdwgr_detail.h \
     src/dwg/libdwgr_objects.cpp \
@@ -331,6 +330,26 @@ EXTRA_DIST = \
     src/libdxfrw.cpp \
     src/libdxfrw.h \
     src/main_doc.h \
+    src/objects/drw_objects_associative.cpp \
+    src/objects/drw_objects_block.cpp \
+    src/objects/drw_objects_constraint.cpp \
+    src/objects/drw_objects_context.cpp \
+    src/objects/drw_objects_detail.h \
+    src/objects/drw_objects_dictionary.cpp \
+    src/objects/drw_objects_dynamic.cpp \
+    src/objects/drw_objects_history.cpp \
+    src/objects/drw_objects_layer.cpp \
+    src/objects/drw_objects_layout.cpp \
+    src/objects/drw_objects_material.cpp \
+    src/objects/drw_objects_object_output.cpp \
+    src/objects/drw_objects_pointcloud.cpp \
+    src/objects/drw_objects_records.cpp \
+    src/objects/drw_objects_render.cpp \
+    src/objects/drw_objects_sortents.cpp \
+    src/objects/drw_objects_style.cpp \
+    src/objects/drw_objects_support.cpp \
+    src/objects/drw_objects_table_style.cpp \
+    src/objects/drw_objects_view.cpp \
     src/source-files.am \
     test_package/CMakeLists.txt \
     test_package/conanfile.py \
@@ -940,6 +959,7 @@ EXTRA_DIST = \
     tools/run_parser_security_libfuzzer.py \
     tools/split/drw_acis.manifest \
     tools/split/drw_header.manifest \
+    tools/split/drw_objects.manifest \
     tools/split/dwgreader.manifest \
     tools/split/dwgwriter15.manifest \
     tools/split/libdwgr.manifest \
