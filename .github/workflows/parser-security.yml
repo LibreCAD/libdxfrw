@@ -282,7 +282,7 @@ jobs:
 
       - name: Run bounded fuzz campaigns and seal corpus hashes
         run: >-
-          python3 -B tools/research/run_parser_security_libfuzzer.py
+          python3 -B tools/run_parser_security_libfuzzer.py
           --root .
           --build-dir build-libfuzzer
           --output-dir security-fuzz

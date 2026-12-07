@@ -1,7 +1,0 @@
-# Binary DXF XRECORD groups 210–219 component truncation and CLI preservation
-
-**Disposition: closed for the generated AC1027 XRECORD current-reader profile.** Autodesk lists XRECORD groups 210–219 as real values ([DXF Groups for Xrecords](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm)). The local parser maps groups 210–219, 220–229, and 230–239 into coordinate tuples and stores complete values as COORD variants. No independent producer interpretation is claimed.
-
-The generated Binary DXF contains ten tuples based at groups 210–219. For each X/Y/Z component double, the corpus ends after payload prefixes zero through seven (240 malformed inputs). Each refuses without an XRECORD callback, preserves its CLI destination sentinel, and succeeds after corrected same-reader retry. The complete callback retains all ten exact COORD values. The complete CLI control converts successfully; output retention is not asserted.
-
-Regular and ASan/UBSan focused CTests pass 2/2; the sanitizer CLI corpus completes in 15.88 seconds under its 60-second timeout. The clean clone inventory adds exactly one CTest: 1,539 → 1,540, no removals; inventory, manifest and workflow checks pass. No production parser code changed. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](parser-security-binary-dxf-xrecord-points-210-219-cli-output-preservation-2026-12-05.json).

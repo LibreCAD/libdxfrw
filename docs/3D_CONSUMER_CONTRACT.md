@@ -1698,11 +1698,7 @@ The DXF modeler writer places legacy group 70 and SAT groups 1/3 under
 REGION and BODY use the modeler subclass alone. A nonzero history handle on
 REGION/BODY or an older solid target rejects the output transaction; callers
 must select a representable target or retain that unsupported relationship
-separately. R2013+ SAB remains in its separate ACDSDATA carrier. The local
-ASCII/binary tag matrix and generated ODA observations are recorded in the
-[3D plan](../DWG_DXF_3D_SUPPORT_PLAN.md); legacy binary-SAT interoperability
-remains unqualified because both subject and calibration files fail that
-independent reader screen.
+separately. R2013+ SAB remains in its separate ACDSDATA carrier.
 
 The generated AC1024 legacy-SAT block profile separately checks modeler-only,
 mixed, nested shared and unreachable definitions, direct bodies and distinct

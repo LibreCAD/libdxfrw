@@ -11,7 +11,7 @@ def main():
         raise SystemExit('usage: script <dwgadd> <dwgread> <dwgwrite> <profile-test>')
     dwgadd, dwgread, dwgwrite, profile = sys.argv[1:]
     repo = Path(__file__).resolve().parents[1]
-    generator = repo / 'tools/research/generate_legacy_dictionary_eed_control.py'
+    generator = repo / 'tools/generate_legacy_dictionary_eed_control.py'
     with tempfile.TemporaryDirectory(prefix='libdxfrw-r13-owner-') as scratch:
         root = Path(scratch)
         subprocess.run([sys.executable, '-B', str(generator), '--output-dir', str(root),

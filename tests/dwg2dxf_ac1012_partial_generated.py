@@ -129,7 +129,7 @@ def main():
         dwgread, dwgwrite = shutil.which("dwgread"), shutil.which("dwgwrite")
         if dwgread and dwgwrite and b"0.14" in invoke([dwgread, "--version"]).stdout \
                 and b"0.14" in invoke([dwgwrite, "--version"]).stdout:
-            generator = Path(__file__).resolve().parents[1] / "tools/research/generate_legacy_dictionary_eed_control.py"
+            generator = Path(__file__).resolve().parents[1] / "tools/generate_legacy_dictionary_eed_control.py"
             for source_version in ("r13", "r14"):
                 eed_root = root / (source_version + "-eed")
                 generated = invoke([sys.executable, str(generator), "--version", source_version,

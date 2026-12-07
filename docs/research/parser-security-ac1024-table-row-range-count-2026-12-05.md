@@ -1,7 +1,0 @@
-# AC1024 TABLE row-range count security receipt
-
-**Result:** the generated AC1024 TABLE control with one break row range parses completely. A paired control declares 100001 ranges while preserving the prefix, all row-range suffix bits, detached string stream, and handle stream; only the BL count field changes. The table parser retains the validated TABLECONTENT prefix, marks the optional `table-row-ranges` subrecord incomplete at its 100000-item local cap, and accepts a corrected count on the same parser instance.
-
-ODA v5.4.1 §20.4.96.2 (printed page 237) defines a BL count of break row ranges and says there is always at least one. Each range contains a 3BD position and BL start/end row indices. The ODA layout does not define the local 100000-item safety ceiling as a format maximum. The committed parser owner is `DRW_Table::parseDwg` in `src/drw_entities.cpp`; on a nonpositive or over-cap count it records an incomplete row-range subrecord and commits the already validated table prefix without traversing the declared range run.
-
-The focused `libdxfrw_table_row_range_count_domain` CTest passed 1/1 in a clean Debug build (AppleClang 21, CMake 4.5.1), with no sanitizer enabled. No CTest registration or production parser source changed. The vector uses the test-local AC1024 TABLE frame generator and calls the table parser directly; it is not an independent CAD producer or full-file import witness. See the [JSON receipt](parser-security-ac1024-table-row-range-count-2026-12-05.json) for hashes, commands and limits.

@@ -28,10 +28,9 @@ AREAS = {
     "src": lambda p: p.startswith("src/") and p.endswith(CXX),
     "dwg2dxf": lambda p: p.startswith("dwg2dxf/") and p.endswith(CXX),
     "tests": lambda p: p.startswith("tests/") and p.endswith(CXX),
-    "tools_py": lambda p: p.startswith("tools/") and p.endswith(".py")
-    and not p.startswith("tools/research/"),
+    "tools_py": lambda p: p.startswith("tools/") and p.endswith(".py"),
 }
-RESEARCH = ("tools/research/", "docs/research/", "metadata/")
+RESEARCH = ("metadata/",)
 FUNC_LIMITS = (150, 1000)
 FILE_LIMIT = 2500
 HEAD_STOP = re.compile(r"^(template\s*<.*?>\s*)?(typedef\s+)?(class|struct|union|namespace|extern)\b")

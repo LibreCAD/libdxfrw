@@ -1,7 +1,0 @@
-# AC1024 inline TABLE cell-attribute-count security receipt
-
-**Result:** the generated AC1024 inline TABLECONTENT control with one cell content and no attributes parses completely. A paired frame declares 10001 attributes while preserving all following body bits and the detached string and handle streams; only the BL attribute count changes. The parser preserves the validated TABLE entity prefix, leaves the inline-content cursor at its boundary and marks semantic content incomplete at its local 10000-attribute cap. The same parser instance accepts the corrected zero-attribute frame.
-
-ODA v5.4.1 §20.4.97 (printed page 239) specifies BL group 91 as “Number of attributes,” followed by repeated attribute records. The parser owner is the cell-content loop in `parseTableCell` in `src/drw_entities.cpp`; it checks this count against `kMaxTableCellAttributes` before reserving or reading attributes. ODA defines the field layout but not 10000 as a format maximum.
-
-The focused `libdxfrw_ac1024_table_content_spec_vectors` CTest passed 1/1 in a clean Debug build (AppleClang 21, CMake 4.5.1), without a sanitizer. No CTest registration or production parser source changed. The test uses a local generated AC1024 TABLE frame and calls the TABLE parser directly; it is not an independent CAD producer or full-file import witness. See the [JSON receipt](parser-security-ac1024-table-cell-attribute-count-2026-12-05.json) for hashes, commands and limits.

@@ -1,4 +1,0 @@
-exit=1
-DXF export preflight failed: strict-complete conversion requires successful, complete DWG read disposition
-DXF export stopped during: output preparation
-Destination sentinel preserved exactly: P5E_DESTINATION_SENTINEL\n

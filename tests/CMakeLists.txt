@@ -904,7 +904,7 @@ if(LIBDXFRW_ENABLE_ODA_LARGE_LTYPE_CONTROL)
     target_include_directories(libdxfrw_dwg_large_ltype_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(libdxfrw_dwg_large_ltype_callback_tests PRIVATE dxfrw)
     add_executable(libdxfrw_ac1024_object_section_probe
-        ${CMAKE_SOURCE_DIR}/tools/research/dwg_ac1024_object_section_probe.cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_object_section_probe.cpp)
     target_compile_features(libdxfrw_ac1024_object_section_probe PRIVATE cxx_std_17)
     target_compile_options(libdxfrw_ac1024_object_section_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
     target_include_directories(libdxfrw_ac1024_object_section_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -1302,7 +1302,7 @@ if(LIBDXFRW_ENABLE_ODA_TILTED_MLINE_CONTROL)
     target_include_directories(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(libdxfrw_dwg_tilted_mline_callback_tests PRIVATE dxfrw)
     add_executable(libdxfrw_dwg_tilted_mline_objects_probe
-        ${CMAKE_SOURCE_DIR}/tools/research/dwg_ac1024_object_section_probe.cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1024_object_section_probe.cpp)
     target_compile_features(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE cxx_std_17)
     target_compile_options(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
     target_include_directories(libdxfrw_dwg_tilted_mline_objects_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -8550,7 +8550,7 @@ add_test(NAME libdxfrw_dwg_ltype_table_ticket COMMAND libdxfrw_dwg_ltype_table_t
 set_tests_properties(libdxfrw_dwg_ltype_table_ticket PROPERTIES LABELS "dwg;fast;table" TIMEOUT 30)
 
 add_executable(p5_ac1018_ltype_pair_candidate_live_probe
-    ${CMAKE_SOURCE_DIR}/tools/research/p5_ac1018_ltype_pair_candidate_live_probe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/p5_ac1018_ltype_pair_candidate_live_probe.cpp
     ${_libdxfrw_test_adapter_source})
 target_compile_features(p5_ac1018_ltype_pair_candidate_live_probe PRIVATE cxx_std_17)
 target_compile_options(p5_ac1018_ltype_pair_candidate_live_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
@@ -8562,7 +8562,7 @@ add_test(NAME p5_ltype_generated_reader_ticket
 set_tests_properties(p5_ltype_generated_reader_ticket PROPERTIES LABELS "dwg;fast;table" TIMEOUT 30)
 
 add_executable(p5_ac1018_style_resource_source_probe
-    ${CMAKE_SOURCE_DIR}/tools/research/p5_ac1018_style_resource_source_probe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/p5_ac1018_style_resource_source_probe.cpp
     ${_libdxfrw_test_adapter_source})
 target_compile_features(p5_ac1018_style_resource_source_probe PRIVATE cxx_std_17)
 target_compile_options(p5_ac1018_style_resource_source_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
@@ -8603,7 +8603,7 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${CMAKE_COMMAND}
             "-DGENERATOR=$<TARGET_FILE:libdxfrw_dwg_ac1024_layer_binding_tests>"
             "-DRETRY=$<TARGET_FILE:libdxfrw_dwg_physical_source_file_retry>"
-            "-DMUTATOR=${CMAKE_SOURCE_DIR}/tools/research/mutate_ac1024_ltype_control_slots.py"
+            "-DMUTATOR=${CMAKE_CURRENT_SOURCE_DIR}/mutate_ac1024_ltype_control_slots.py"
             "-DPYTHON=${Python3_EXECUTABLE}"
             "-DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/physical-source-file-retry-scratch"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/dwg_physical_source_file_retry.cmake)
@@ -8611,18 +8611,6 @@ if(Python3_Interpreter_FOUND)
         LABELS "dwg;fast;generated;source;transaction" TIMEOUT 30)
 
 endif()
-
-# Opt-in research probe: the source file is obtained/generated separately and
-# is deliberately not part of the repository or the default build/test set.
-add_executable(libdxfrw_ac1021_mtext_field_census EXCLUDE_FROM_ALL
-    ${CMAKE_SOURCE_DIR}/tools/research/ac1021_mtext_field_census.cpp
-    ${_libdxfrw_test_adapter_source})
-target_compile_features(libdxfrw_ac1021_mtext_field_census PRIVATE cxx_std_17)
-target_compile_options(libdxfrw_ac1021_mtext_field_census PRIVATE ${LIBDXFRW_WARNING_FLAGS})
-target_include_directories(libdxfrw_ac1021_mtext_field_census PRIVATE
-    ${CMAKE_SOURCE_DIR}/dwg2dxf ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(libdxfrw_ac1021_mtext_field_census PRIVATE dxfrw)
-libdxfrw_check_test_adapter_context(libdxfrw_ac1021_mtext_field_census)
 
 add_executable(libdxfrw_dxf_mtext_caret_tests dxf_mtext_caret_tests.cpp)
 target_compile_features(libdxfrw_dxf_mtext_caret_tests PRIVATE cxx_std_17)

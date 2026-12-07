@@ -1,9 +1,0 @@
-# AC1021 standalone TABLECONTENT column custom-item-count security receipt
-
-**Result:** the generated AC1021 standalone `TABLECONTENT` parses completely with an empty custom-data collection on its column. The test changes only the BL custom-item count from 0 to 100001, preserves every body bit after that field, and recomputes the enclosing object-data end boundary to account for the longer encoded count. The parser refuses at its 100,000-item local guard before entering the custom-item loop, clears its state, and accepts the corrected object on the same parser instance.
-
-The valid object body and handles come from `DRW_TableContentObject::encodeDwg`; the test assembles the AC1021 object envelope and string-stream footer. ODA v5.4.1 §20.4.100 defines the custom-data collection count as BL group code 90 and states that columns, rows and cells may own such collections. ODA does not define the implementation's 100,000-item resource cap; the cap is a local safety limit. :codex-file-citation{path="/Users/dli/doc/dwg/OpenDesign_Specification_for_.dwg_files (1).pdf" purpose="source"}
-
-The assertion runs inside the existing `libdxfrw_persistent_manager_prefix_dispatch` CTest. AppleClang 21.0.0.21000334, CMake 4.5.1, Debug and AddressSanitizer: the focused CTest passed 1/1 in 0.99 seconds with no sanitizer report. The clean-snapshot qualification inventory passed with 1,505 tests, and the qualification workflow contract passed. No CTest was added and no production parser source changed.
-
-The object is locally generated from the library encoder, not an independent CAD producer. The test calls `DRW_TableContentObject::parseDwg` directly; it does not qualify whole-file import or another producer's AC1021 profile. Only the column custom-data item-count guard is covered. Exact source blobs, commands and scope limits are in the [JSON receipt](parser-security-ac1021-tablecontent-column-custom-item-count-2026-12-05.json).

@@ -1,7 +1,0 @@
-# Binary DXF XRECORD point groups 10–17 truncation and CLI preservation
-
-**Disposition: closed for the generated AC1027 XRECORD point reader profile.** Autodesk lists XRECORD groups 10–17 as points or vectors of three reals ([DXF Groups for Xrecords](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm)). The local parser maps each X/Y/Z component group to its point code and assembles complete values as COORD variants. No independent producer or DWG behavior is claimed.
-
-The generated Binary DXF contains points 10–17. For all 24 component doubles, the corpus ends after payload prefixes zero through seven (192 malformed inputs). Each refuses without an XRECORD callback, preserves its CLI destination sentinel, and succeeds after corrected same-reader retry. The complete callback retains all eight exact X/Y/Z points. The complete CLI control converts successfully; output retention is not asserted.
-
-Regular and ASan/UBSan focused CTests pass 2/2; the sanitizer CLI corpus completes in 12.82 seconds. The clean clone inventory adds exactly one CTest: 1,538 → 1,539, no removals; inventory, manifest and workflow checks pass. No production parser code changed. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](parser-security-binary-dxf-xrecord-points-10-17-cli-output-preservation-2026-12-05.json).

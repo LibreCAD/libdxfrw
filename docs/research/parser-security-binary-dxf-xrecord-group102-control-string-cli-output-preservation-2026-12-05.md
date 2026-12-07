@@ -1,7 +1,0 @@
-# Binary DXF XRECORD group 102 control-string truncation and CLI preservation
-
-Autodesk identifies XRECORD group 102 as a control string containing an opening or closing brace. The local classifier routes code 102 through the string reader, which requires a NUL terminator, and `DRW_XRecord::parseCode` retains it as a typed `STRING`. [Autodesk XRECORD group-code table](https://help.autodesk.com/cloudhelp/2022/ENU/OARX-DevGuide/files/GUID-F8B4190D-CCC6-4CAB-BDAE-71A7094FB442.htm).
-
-The generated AC1027 control contains group 102 `{` followed by group 102 `}`. Four malformed files truncate each value before its first byte or before its NUL terminator. All refuse before XRECORD callback publication, preserve preexisting CLI destination sentinels, and pass corrected input on the same `dxfRW` reader. The complete callback retains both strings in order and converts through `dwg2dxf`.
-
-Regular and ASan/UBSan focused CTests pass 2/2. The clean-clone inventory adds exactly one CTest: 1,541 → 1,542, with no removals; inventory, manifest and workflow checks pass. No production parser code changed. This generated-input result does not establish independent producer interoperability, brace-stack behavior beyond these two values, or XRECORD output retention. Exact source and harness hashes, commands, and limits are recorded in the [JSON receipt](docs/research/parser-security-binary-dxf-xrecord-group102-control-string-cli-output-preservation-2026-12-05.json).
