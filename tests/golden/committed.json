@@ -1,4 +1,30 @@
 {
+ "__writer_controls__": {
+  "rewrite-2000": {
+   "rc": 0,
+   "sha": "7c944b447c9ca6d3e5757e2b"
+  },
+  "rewrite-2004": {
+   "rc": 0,
+   "sha": "234577186f1c9154ba735417"
+  },
+  "rewrite-2007": {
+   "rc": 0,
+   "sha": "40fe16271773b4af91683399"
+  },
+  "rewrite-2010": {
+   "rc": 0,
+   "sha": "08ac009e7830de33b6c98162"
+  },
+  "rewrite-2013": {
+   "rc": 0,
+   "sha": "58fb8842c61e481b5d3b86f6"
+  },
+  "rewrite-2018": {
+   "rc": 0,
+   "sha": "8dc83aac60966423f7737bf5"
+  }
+ },
  "dwg/generated-dictionary-zero-ac1015.dwg": {
   "-R12": {
    "diag": "ff99639605aca2a8109d78b5",

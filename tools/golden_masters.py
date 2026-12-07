@@ -14,7 +14,9 @@ the diagnostic for a refusal), so a refusal is as stable a golden as an output.
 
 Two sets: `committed` (tests/fixtures, hashes in tests/golden/committed.json)
 and `local` (--samples DIR, default ~/doc/dwg; hashes stay outside the repo in
---local-file, default ~/.cache/libdxfrw-golden/local.json).
+--local-file, default ~/.cache/libdxfrw-golden/local.json). A separate set of
+generated DWG writer controls covers each output revision; arbitrary source
+DWG import-to-DWG export is not a supported libdxfrw operation.
 """
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ("", "-R12", "-v2000", "-v2004", "-v2007", "-v2010", "-v2013", "-v2018")
 SUFFIXES = {".dwg", ".dxf"}
 TIMEOUT_S = 600
+REWRITE_VERSIONS = ("2000", "2004", "2007", "2010", "2013", "2018")
 
 
 def sha(data: bytes) -> str:
@@ -50,7 +53,19 @@ def convert(tool: str, src: Path, out: Path, version: str, binary: bool) -> dict
     return {"rc": r.returncode, "diag": sha(text)}
 
 
-def cells(tool: str, src: Path) -> dict:
+def writer_control(writer: str, out: Path, version: str) -> dict:
+    args = [writer, "--write-dwg-golden-control", str(out), version]
+    try:
+        r = subprocess.run(args, capture_output=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return {"rc": "timeout"}
+    if r.returncode == 0 and out.is_file():
+        return {"rc": 0, "sha": sha(out.read_bytes())}
+    text = (r.stdout + r.stderr).replace(str(out).encode(), b"<out>")
+    return {"rc": r.returncode, "diag": sha(text)}
+
+
+def cells(tool: str, writer: str, src: Path) -> dict:
     result = {}
     with tempfile.TemporaryDirectory(prefix="golden-") as tmp:
         for version in VERSIONS:
@@ -66,9 +81,10 @@ def cells(tool: str, src: Path) -> dict:
     return result
 
 
-def collect(tool: str, files: list[Path], base: Path, jobs: int) -> dict:
+def collect(tool: str, writer: str, files: list[Path], base: Path,
+            jobs: int) -> dict:
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        rows = list(pool.map(lambda p: cells(tool, p), files))
+        rows = list(pool.map(lambda p: cells(tool, writer, p), files))
     return {str(p.relative_to(base)): row for p, row in zip(files, rows)}
 
 
@@ -78,17 +94,31 @@ def inputs(root: Path) -> list[Path]:
 
 def diff(old: dict, new: dict) -> list[str]:
     out = []
-    for name in sorted(set(old) | set(new)):
-        for key in sorted(set(old.get(name, {})) | set(new.get(name, {}))):
-            a, b = old.get(name, {}).get(key), new.get(name, {}).get(key)
-            if a != b:
-                out.append(f"{name} [{key}]: {a} -> {b}")
+    def visit(path: str, before: object, after: object) -> None:
+        if isinstance(before, dict) and isinstance(after, dict):
+            for key in sorted(set(before) | set(after)):
+                visit(f"{path}/{key}" if path else str(key),
+                      before.get(key), after.get(key))
+        elif before != after:
+            out.append(f"{path}: {before} -> {after}")
+    visit("", old, new)
     return out
+
+
+def writer_controls(writer: str) -> dict:
+    result = {}
+    with tempfile.TemporaryDirectory(prefix="golden-dwg-writer-") as tmp:
+        for version in REWRITE_VERSIONS:
+            out = Path(tmp) / f"rewrite-{version}.dwg"
+            result[f"rewrite-{version}"] = writer_control(writer, out, version)
+    return result
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dwg2dxf", required=True, help="built dwg2dxf executable")
+    ap.add_argument("--writer", type=Path,
+                    help="libdxfrw_dwg_local_roundtrip executable (defaults beside the build tree)")
     ap.add_argument("--fixtures", type=Path, default=ROOT / "tests" / "fixtures")
     ap.add_argument("--golden", type=Path, default=ROOT / "tests" / "golden" / "committed.json")
     ap.add_argument("--samples", type=Path, default=Path.home() / "doc" / "dwg",
@@ -102,6 +132,16 @@ def main() -> int:
     mode.add_argument("--twice", action="store_true", help="run twice, report unstable cells")
     a = ap.parse_args()
 
+    writer = a.writer
+    if writer is None:
+        executable = ("libdxfrw_dwg_local_roundtrip.exe" if sys.platform == "win32"
+                      else "libdxfrw_dwg_local_roundtrip")
+        writer = Path(a.dwg2dxf).resolve().parent.parent / executable
+    if not writer.is_file():
+        ap.error(f"DWG rewrite executable not found: {writer}; pass --writer")
+    writer = str(writer)
+    controls = writer_controls(writer)
+
     sets = [("committed", a.fixtures, a.golden)]
     if str(a.samples) not in ("", "."):
         sets.append(("local", a.samples, a.local_file))
@@ -111,9 +151,12 @@ def main() -> int:
             print(f"{label}: no input directory {root}; skipped")
             continue
         files = inputs(root)
-        now = collect(a.dwg2dxf, files, root, a.jobs)
+        now = collect(a.dwg2dxf, writer, files, root, a.jobs)
+        now["__writer_controls__"] = controls
         if a.twice:
-            bad = diff(now, collect(a.dwg2dxf, files, root, a.jobs))
+            repeated = collect(a.dwg2dxf, writer, files, root, a.jobs)
+            repeated["__writer_controls__"] = writer_controls(writer)
+            bad = diff(now, repeated)
             print(f"{label}: {len(files)} inputs, {len(bad)} unstable cells")
             print("\n".join("  " + b for b in bad[:30]))
             status |= bool(bad)

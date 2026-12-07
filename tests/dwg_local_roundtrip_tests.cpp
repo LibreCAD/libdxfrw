@@ -45150,6 +45150,48 @@ bool previewTest() {
 } // namespace mline_style_wire
 
 int main(int argc, char** argv) {
+    if (argc == 4 && std::string(argv[1]) == "--write-dwg-golden-control") {
+        const std::string versionToken(argv[3]);
+        DRW::Version version = DRW::UNKNOWNV;
+        if (versionToken == "2000") version = DRW::AC1015;
+        else if (versionToken == "2004") version = DRW::AC1018;
+        else if (versionToken == "2007") version = DRW::AC1021;
+        else if (versionToken == "2010") version = DRW::AC1024;
+        else if (versionToken == "2013") version = DRW::AC1027;
+        else if (versionToken == "2018") version = DRW::AC1032;
+        else {
+            std::cerr << "Unsupported DWG golden control version\n";
+            return 2;
+        }
+
+        const std::filesystem::path outputPath(argv[2]);
+        if (std::filesystem::exists(outputPath)) {
+            std::cerr << "Refusing to replace an existing DWG golden control\n";
+            return 2;
+        }
+        dwgRW writer(outputPath.string().c_str());
+        bool reservedRetryHandles = true;
+        for (std::uint32_t handle = 0xFB00u; handle <= 0xFB08u; ++handle)
+            reservedRetryHandles = writer.reserveHandle(handle)
+                && reservedRetryHandles;
+        LocalDwgInterface source(&writer, version);
+        if (!reservedRetryHandles || !writer.write(&source, version, true)) {
+            const DRW::OperationDiagnostic diagnostic = writer.getLastDiagnostic();
+            std::cerr << "DWG golden control write failed";
+            if (!diagnostic.code.empty())
+                std::cerr << " [" << diagnostic.code << "]";
+            if (!diagnostic.message.empty())
+                std::cerr << ": " << diagnostic.message;
+            std::cerr << '\n';
+            return 1;
+        }
+        if (!std::filesystem::is_regular_file(outputPath)
+            || std::filesystem::file_size(outputPath) == 0u) {
+            std::cerr << "DWG golden control is missing or empty\n";
+            return 1;
+        }
+        return 0;
+    }
     if (argc == 3 && std::string(argv[1]) == "--mline-preview-create-fixtures")
         return mline_style_wire::writePreviewCliFixtures(argv[2]) ? 0 : 1;
     if (argc == 2 && std::string(argv[1]) == "--mline-style-preview")
@@ -47603,6 +47645,7 @@ int main(int argc, char** argv) {
     } else if (argc != 1) {
         std::cerr << "usage: " << argv[0]
                   << " [--keep-dir DIRECTORY]"
+                     " [--write-dwg-golden-control OUTPUT VERSION]"
                      " [--local-dwg-roundtrip-only]"
                      " [--dwg-ltype-text-area-contract]"
                      " [--header-date-time-publication]"
