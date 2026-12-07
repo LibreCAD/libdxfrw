@@ -9,7 +9,7 @@ Evidence is found by static name scans of the tracked sources, so a cell means
 
   dwg_decode  class DRW_<cls>::parseDwg exists
   dwg_encode  class DRW_<cls>::encodeDwg exists
-  dxf_read    the DXF keyword is quoted in a reader dispatch (libdxfrw.cpp, drw_*.cpp)
+  dxf_read    the DXF keyword is quoted in a library source file
   dxf_write   dxfRW::write<wr>( is defined
 
 Rows are ODA 5.4.1 section 20.4 records. `cls`/`wr` default to the title-cased
@@ -21,8 +21,9 @@ import argparse
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
+
+from generate_build_inventory import cmake_list
 
 ROOT = Path(__file__).resolve().parents[1]
 OPS = ("dwg_decode", "dwg_encode", "dxf_read", "dxf_write")
@@ -90,14 +91,10 @@ ROWS = [
 ]
 
 
-def tracked_text(pattern: str) -> str:
-    names = subprocess.run(["git", "ls-files", pattern], cwd=ROOT, check=True,
-                           capture_output=True, text=True).stdout.split()
-    return "\n".join((ROOT / n).read_text(errors="replace") for n in names)
-
-
 def scan() -> dict:
-    src = tracked_text("src/*.cpp") + "\n" + tracked_text("src/intern/*.cpp")
+    inventory = (ROOT / "libdxfrw_sources.cmake").read_text()
+    names = cmake_list(inventory, "LIBDXFRW_SOURCES")
+    src = "\n".join((ROOT / name).read_text(errors="replace") for name in names)
     return {
         "parse": set(re.findall(r"bool DRW_(\w+)::parseDwg\(", src)),
         "encode": set(re.findall(r"bool DRW_(\w+)::encodeDwg\(", src)),

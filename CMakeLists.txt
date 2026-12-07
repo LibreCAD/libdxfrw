@@ -165,8 +165,10 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # tests.
         if(LIBDXFRW_BUILD_TESTS)
             target_compile_options(dxfrw PRIVATE /GL-)
-            set_source_files_properties(
-                ${CMAKE_CURRENT_SOURCE_DIR}/src/libdxfrw.cpp
+            set(_libdxfrw_dxf_sources ${LIBDXFRW_SOURCES})
+            list(FILTER _libdxfrw_dxf_sources INCLUDE REGEX
+                "/src/(libdxfrw[.]cpp$|dxf/)")
+            set_source_files_properties(${_libdxfrw_dxf_sources}
                 PROPERTIES COMPILE_OPTIONS /Zc:inline-)
         endif()
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -175,8 +177,10 @@ if(LIBDXFRW_BUILD_LIBRARY)
         # conditional expressions in that frozen TU under -Wextra; contain
         # only that warning family for this source while retaining -Werror
         # for every other library translation unit.
-        set_source_files_properties(
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/drw_entities.cpp
+        set(_libdxfrw_entity_sources ${LIBDXFRW_SOURCES})
+        list(FILTER _libdxfrw_entity_sources INCLUDE REGEX
+            "/src/(drw_entities[.]cpp$|entities/)")
+        set_source_files_properties(${_libdxfrw_entity_sources}
             PROPERTIES COMPILE_OPTIONS -Wno-extra)
     endif()
     target_include_directories(dxfrw
