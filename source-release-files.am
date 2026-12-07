@@ -172,16 +172,43 @@ EXTRA_DIST = \
     src/drw_dwg_physical_source.h \
     src/drw_dxf_capabilities.h \
     src/drw_dxf_extrusion.h \
-    src/drw_entities.cpp \
     src/drw_entities.h \
+    src/drw_entities_part_1.h \
+    src/drw_entities_part_2.h \
+    src/drw_entities_part_3.h \
     src/drw_header.h \
     src/drw_interface.h \
     src/drw_objects.h \
+    src/drw_objects_part_1.h \
+    src/drw_objects_part_2.h \
+    src/drw_objects_part_3.h \
+    src/drw_objects_part_4.h \
     src/dwg/libdwgr_detail.h \
     src/dwg/libdwgr_objects.cpp \
     src/dwg/libdwgr_read.cpp \
     src/dwg/libdwgr_write.cpp \
     src/dxf_line_output.cpp \
+    src/entities/drw_entities_annotation.cpp \
+    src/entities/drw_entities_basic.cpp \
+    src/entities/drw_entities_common_writer.cpp \
+    src/entities/drw_entities_detail.cpp \
+    src/entities/drw_entities_detail.h \
+    src/entities/drw_entities_dimensions.cpp \
+    src/entities/drw_entities_embedded_text.cpp \
+    src/entities/drw_entities_geometry.cpp \
+    src/entities/drw_entities_images_surfaces.cpp \
+    src/entities/drw_entities_leaders.cpp \
+    src/entities/drw_entities_mline.cpp \
+    src/entities/drw_entities_modeler.cpp \
+    src/entities/drw_entities_mpolygon.cpp \
+    src/entities/drw_entities_mtext_hatch.cpp \
+    src/entities/drw_entities_surfaces.cpp \
+    src/entities/drw_entities_surfaces_detail.h \
+    src/entities/drw_entities_table.cpp \
+    src/entities/drw_entities_table_detail.h \
+    src/entities/drw_entities_table_detail_a.h \
+    src/entities/drw_entities_table_detail_b.h \
+    src/entities/drw_entities_table_detail_decl.h \
     src/handle_allocator.h \
     src/header/drw_header_codec.cpp \
     src/header/drw_header_detail.h \
@@ -958,6 +985,7 @@ EXTRA_DIST = \
     tools/run_independent_dxf.py \
     tools/run_parser_security_libfuzzer.py \
     tools/split/drw_acis.manifest \
+    tools/split/drw_entities.manifest \
     tools/split/drw_header.manifest \
     tools/split/drw_objects.manifest \
     tools/split/dwgreader.manifest \

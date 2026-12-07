@@ -72,7 +72,21 @@ libdxfrw_la_SOURCES = \
     libdxfrw.cpp \
     dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
-    drw_entities.cpp
+    entities/drw_entities_annotation.cpp \
+    entities/drw_entities_basic.cpp \
+    entities/drw_entities_common_writer.cpp \
+    entities/drw_entities_detail.cpp \
+    entities/drw_entities_dimensions.cpp \
+    entities/drw_entities_embedded_text.cpp \
+    entities/drw_entities_geometry.cpp \
+    entities/drw_entities_images_surfaces.cpp \
+    entities/drw_entities_leaders.cpp \
+    entities/drw_entities_mline.cpp \
+    entities/drw_entities_modeler.cpp \
+    entities/drw_entities_mpolygon.cpp \
+    entities/drw_entities_mtext_hatch.cpp \
+    entities/drw_entities_surfaces.cpp \
+    entities/drw_entities_table.cpp
 library_include_HEADERS = \
     drw_acis.h \
     drw_base.h \
@@ -80,11 +94,18 @@ library_include_HEADERS = \
     drw_datastorage.h \
     drw_dwg_physical_source.h \
     drw_entities.h \
+    drw_entities_part_1.h \
+    drw_entities_part_2.h \
+    drw_entities_part_3.h \
     drw_dxf_extrusion.h \
     drw_header.h \
     drw_interface.h \
     drw_dxf_capabilities.h \
     drw_objects.h \
+    drw_objects_part_1.h \
+    drw_objects_part_2.h \
+    drw_objects_part_3.h \
+    drw_objects_part_4.h \
     libdwgr.h \
     libdxfrw.h
 nobase_library_include_HEADERS = \
@@ -97,6 +118,12 @@ dist_noinst_HEADERS = \
     header/drw_header_detail.h \
     dwg/libdwgr_detail.h \
     acis/drw_acis_detail.h \
+    entities/drw_entities_detail.h \
+    entities/drw_entities_surfaces_detail.h \
+    entities/drw_entities_table_detail.h \
+    entities/drw_entities_table_detail_a.h \
+    entities/drw_entities_table_detail_b.h \
+    entities/drw_entities_table_detail_decl.h \
     handle_allocator.h \
     intern/drw_cptable932.h \
     intern/drw_cptable936.h \
