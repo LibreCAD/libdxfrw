@@ -177,6 +177,10 @@ src/drw_header.h
 src/drw_interface.h
 src/drw_objects.cpp
 src/drw_objects.h
+src/dwg/libdwgr_detail.h
+src/dwg/libdwgr_objects.cpp
+src/dwg/libdwgr_read.cpp
+src/dwg/libdwgr_write.cpp
 src/dxf_line_output.cpp
 src/handle_allocator.h
 src/intern/drw_cptable932.h
@@ -306,7 +310,6 @@ src/intern/proxygraphicdecoder.h
 src/intern/rscodec.cpp
 src/intern/rscodec.h
 src/intern/sabheader.h
-src/libdwgr.cpp
 src/libdwgr.h
 src/libdxfrw.cpp
 src/libdxfrw.h
@@ -919,6 +922,7 @@ tools/run_fast_focus.py
 tools/run_independent_dxf.py
 tools/run_parser_security_libfuzzer.py
 tools/split/drw_acis.manifest
+tools/split/libdwgr.manifest
 tools/split_cpp.py
 tools/symbol_check.py
 tools/verify_acis218_sab_freecad.FCMacro

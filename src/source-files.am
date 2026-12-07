@@ -36,7 +36,9 @@ libdxfrw_la_SOURCES = \
     drw_datastorage.cpp \
     drw_header.cpp \
     drw_objects.cpp \
-    libdwgr.cpp \
+    dwg/libdwgr_read.cpp \
+    dwg/libdwgr_write.cpp \
+    dwg/libdwgr_objects.cpp \
     libdxfrw.cpp \
     dxf_line_output.cpp
 libdxfrw_entities_la_SOURCES = \
@@ -61,6 +63,7 @@ nobase_library_include_HEADERS = \
     intern/dwgbufferw.h \
     intern/dwgsafety.h
 dist_noinst_HEADERS = \
+    dwg/libdwgr_detail.h \
     acis/drw_acis_detail.h \
     handle_allocator.h \
     intern/drw_cptable932.h \

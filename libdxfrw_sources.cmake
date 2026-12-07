@@ -36,12 +36,15 @@ set(LIBDXFRW_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_entities.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_header.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/drw_objects.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/libdwgr.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_read.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_write.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_objects.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/libdxfrw.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/dxf_line_output.cpp"
 )
 
 set(LIBDXFRW_PRIVATE_HEADERS
+    "${CMAKE_CURRENT_LIST_DIR}/src/dwg/libdwgr_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/acis/drw_acis_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/handle_allocator.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/drw_cptable932.h"
