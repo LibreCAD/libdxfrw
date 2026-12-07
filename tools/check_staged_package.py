@@ -1328,7 +1328,6 @@ def build_option_command(source: Path, build: Path, cxx: str, python: str,
             "-DLIBDXFRW_BUILD_DWG2DXF=" + option(cli),
             "-DLIBDXFRW_BUILD_TESTS=" + option(tests),
             "-DLIBDXFRW_BUILD_DOC=OFF", "-DLIBDXFRW_BUILD_LONG_FUZZ=OFF",
-            "-DLIBDXFRW_BUILD_QUALIFICATION=OFF",
             "-DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF"]
 
 
@@ -1353,7 +1352,6 @@ def self_test_build_option_contract() -> None:
         for control in ("-DCMAKE_CXX_COMPILER=nonexistent cxx",
                         "-DLIBDXFRW_PYTHON_EXECUTABLE=explicit python",
                         "-DLIBDXFRW_BUILD_DOC=OFF", "-DLIBDXFRW_BUILD_LONG_FUZZ=OFF",
-                        "-DLIBDXFRW_BUILD_QUALIFICATION=OFF",
                         "-DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF"):
             if control not in command:
                 raise RuntimeError("build-option configure command lost: " + control)

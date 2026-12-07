@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
@@ -124,13 +125,48 @@ def ctest_selector(inventory: dict) -> str:
 
 
 def require_ctest_passes(junit_path: Path) -> None:
-    # Reuse the exact-set/duplicate/status validation without producing or
-    # weakening native qualification receipts. This lane is regression-only.
-    from run_native_qualification import QualificationError, parse_junit
     try:
-        rows, summary = parse_junit(junit_path, list(CTEST_REGRESSIONS))
-    except QualificationError as exc:
-        raise ValueError(str(exc)) from exc
+        root = ET.parse(junit_path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise ValueError(f"cannot parse CTest JUnit XML: {exc}") from exc
+    cases = [element for element in root.iter()
+             if element.tag.rsplit("}", 1)[-1] == "testcase"]
+    by_name = {}
+    for case in cases:
+        name = case.attrib.get("name")
+        if not name:
+            raise ValueError("JUnit testcase has no name")
+        by_name.setdefault(name, []).append(case)
+    expected = set(CTEST_REGRESSIONS)
+    actual = set(by_name)
+    if actual != expected:
+        raise ValueError("JUnit test set differs (missing=%s, extra=%s)" % (
+            sorted(expected - actual), sorted(actual - expected)))
+    if any(len(items) != 1 for items in by_name.values()):
+        raise ValueError("JUnit contains duplicate testcases")
+
+    rows = []
+    summary = {"total": 0, "passed": 0, "failed": 0, "skipped": 0,
+               "notRun": 0}
+    for name in sorted(expected):
+        case = by_name[name][0]
+        children = {child.tag.rsplit("}", 1)[-1] for child in case}
+        status_attribute = case.attrib.get("status", "").lower()
+        if "failure" in children or "error" in children:
+            status = "failed"
+        elif "skipped" in children:
+            status = "skipped"
+        elif status_attribute in {"notrun", "disabled", "skipped"}:
+            status = "notRun"
+        elif status_attribute == "run":
+            status = "passed"
+        else:
+            raise ValueError(
+                f"JUnit testcase {name} has unknown success status "
+                f"{status_attribute!r}")
+        summary["total"] += 1
+        summary[status] += 1
+        rows.append({"testId": name, "status": status})
     allowed_skips = {
         row["testId"] for row in rows
         if row["status"] == "skipped"

@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# Disposable PR regressions are separate from immutable qualification runs.
+# Bounded dependency-free PR regressions.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -43,7 +43,7 @@ jobs:
   fast-regressions:
     runs-on: ubuntu-24.04
     # The bounded lane still builds several large translation units. Leave
-    # enough headroom for its tests; native qualification keeps Release flags.
+    # enough headroom for its tests.
     timeout-minutes: 40
     steps:
       - name: Configure byte-stable checkout
@@ -76,12 +76,9 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG'
           -DBUILD_SHARED_LIBS=OFF
           -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
-          -DLIBDXFRW_BUILD_TESTS=ON -DLIBDXFRW_BUILD_QUALIFICATION=OFF
+          -DLIBDXFRW_BUILD_TESTS=ON
           -DLIBDXFRW_BUILD_LONG_FUZZ=OFF
           -DLIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE=OFF
-
-      - name: Check frozen CTest inventory before building
-        run: python3 -B tools/run_native_qualification.py check-inventory --build-dir build
 
       - name: Build bounded fast targets and source compatibility check
         run: >-

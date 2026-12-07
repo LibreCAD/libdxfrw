@@ -140,7 +140,6 @@ jobs:
             -DLIBDXFRW_BUILD_DOC=OFF \
             -DLIBDXFRW_BUILD_DWG2DXF=OFF \
             -DLIBDXFRW_BUILD_TESTS=ON \
-            -DLIBDXFRW_BUILD_QUALIFICATION=OFF \
             -DLIBDXFRW_BUILD_LONG_FUZZ=ON \
             -DLIBDXFRW_INSTALL_DEV=OFF \
             > security-evidence/configure.log 2>&1
