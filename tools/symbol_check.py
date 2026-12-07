@@ -31,10 +31,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--lib", required=True)
     ap.add_argument("--baseline", type=Path, default=BASELINE)
+    ap.add_argument("--allow-prefix", action="append", default=[],
+                    help="allow newly defined symbols starting with this prefix")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--update", action="store_true")
     mode.add_argument("--check", action="store_true")
     a = ap.parse_args()
+    if a.allow_prefix and (a.update or "" in a.allow_prefix):
+        ap.error("--allow-prefix requires --check and a nonempty prefix")
     now = symbols(a.lib)
     if a.update:
         a.baseline.parent.mkdir(parents=True, exist_ok=True)
@@ -45,11 +49,14 @@ def main() -> int:
     with gzip.open(a.baseline, "rt") as handle:
         old = handle.read().splitlines()
     added, removed = sorted(set(now) - set(old)), sorted(set(old) - set(now))
-    print(f"{len(now)} symbols; added {len(added)}, removed {len(removed)}")
-    for sign, items in (("+", added), ("-", removed)):
+    allowed = [name for name in added if name.startswith(tuple(a.allow_prefix))]
+    unexpected = [name for name in added if not name.startswith(tuple(a.allow_prefix))]
+    print(f"{len(now)} symbols; added {len(added)}, removed {len(removed)}"
+          + (f"; allowed additions {len(allowed)}" if a.allow_prefix else ""))
+    for sign, items in (("+", unexpected), ("-", removed), ("allowed +", allowed)):
         for item in items[:40]:
             print(f"  {sign} {item}")
-    return 1 if added or removed else 0
+    return 1 if unexpected or removed else 0
 
 
 if __name__ == "__main__":

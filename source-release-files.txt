@@ -914,6 +914,8 @@ tools/probe_shared_abi_package.py
 tools/run_fast_focus.py
 tools/run_independent_dxf.py
 tools/run_parser_security_libfuzzer.py
+tools/split/drw_acis.manifest
+tools/split_cpp.py
 tools/symbol_check.py
 tools/verify_acis218_sab_freecad.FCMacro
 vs2013/libdxfrw.sln
