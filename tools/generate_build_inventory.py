@@ -22,6 +22,7 @@ MANAGED = {
     "tools/generate_build_inventory.py", "source-release-files.am",
     "source-release-files.txt", "src/source-files.am",
     "dwg2dxf/source-files.am", "dwg2dxf/source-files.cmake",
+    "cmake/libdxfrwTestRegistration.cmake",
     "libdxfrw-autotools.pc.in", "docs/SOURCE_RELEASE.md",
 }
 GENERATED_RELEASE = {

@@ -25,6 +25,7 @@ EXTRA_DIST = \
     cmake/libdxfrwConfig.cmake \
     cmake/libdxfrwRootTestAdapters.cmake \
     cmake/libdxfrwTestAdapter.cmake \
+    cmake/libdxfrwTestRegistration.cmake \
     conanfile.py \
     configure.ac \
     docs/3D_CONSUMER_CONTRACT.md \
@@ -1053,6 +1054,7 @@ EXTRA_DIST = \
     tools/split/drw_objects.manifest \
     tools/split/dwgreader.manifest \
     tools/split/dwgwriter15.manifest \
+    tools/split/dx_iface.manifest \
     tools/split/libdwgr.manifest \
     tools/split/libdxfrw.manifest \
     tools/split_cpp.py \
