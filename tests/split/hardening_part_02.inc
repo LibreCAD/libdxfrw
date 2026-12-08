@@ -1,123 +1,6 @@
 #line 2962 "tests/hardening_tests.cpp"
 namespace {
-void testPublicOwnershipContracts(TestContext& t) {
-    static_assert(!std::is_copy_constructible<dxfRW>::value,
-                  "dxfRW must remain non-copyable");
-    static_assert(!std::is_move_constructible<dxfRW>::value,
-                  "dxfRW must remain non-movable");
-    static_assert(std::is_copy_constructible<DRW_Variant>::value,
-                  "DRW_Variant copy contract");
-    static_assert(std::is_copy_constructible<DRW_Header>::value,
-                  "DRW_Header copy contract");
-    static_assert(std::is_copy_constructible<DRW_Layer>::value,
-                  "DRW_TableEntry-derived copy contract");
-    static_assert(std::is_copy_constructible<DRW_LWPolyline>::value,
-                  "DRW_LWPolyline copy contract");
-    static_assert(std::is_copy_constructible<DRW_Polyline>::value,
-                  "DRW_Polyline copy contract");
-    static_assert(std::is_copy_constructible<DRW_Spline>::value,
-                  "DRW_Spline copy contract");
-    static_assert(std::is_copy_constructible<DRW_Insert>::value,
-                  "DRW_Insert copy contract");
-    static_assert(std::is_copy_constructible<DRW_Leader>::value,
-                  "DRW_Leader copy contract");
-    static_assert(std::is_copy_constructible<DRW_MLine>::value,
-                  "DRW_MLine copy contract");
-    static_assert(std::is_copy_constructible<DRW_Table>::value,
-                  "DRW_Table copy contract");
-    static_assert(std::is_copy_constructible<DRW_Mesh>::value,
-                  "DRW_Mesh copy contract");
-    static_assert(std::is_copy_constructible<DRW_Underlay>::value,
-                  "DRW_Underlay copy contract");
-    static_assert(std::is_copy_constructible<DRW_NavisworksModel>::value,
-                  "DRW_NavisworksModel copy contract");
-    static_assert(std::is_copy_constructible<DRW_PointCloud>::value,
-                  "DRW_PointCloud copy contract");
-    static_assert(std::is_copy_constructible<DRW_PointCloudEx>::value,
-                  "DRW_PointCloudEx copy contract");
-    static_assert(std::is_copy_constructible<DRW_NurbsSurface>::value,
-                  "DRW_NurbsSurface copy contract");
-    static_assert(std::is_copy_constructible<DRW_RevolvedSurface>::value,
-                  "DRW_RevolvedSurface copy contract");
-    static_assert(std::is_copy_constructible<DRW_ExtrudedSurface>::value,
-                  "DRW_ExtrudedSurface copy contract");
-    static_assert(std::is_copy_constructible<DRW_SweptSurface>::value,
-                  "DRW_SweptSurface copy contract");
-    static_assert(std::is_copy_constructible<DRW_LoftedSurface>::value,
-                  "DRW_LoftedSurface copy contract");
-    static_assert(std::is_copy_constructible<DRW_Image>::value,
-                  "DRW_Image copy contract");
-    static_assert(std::is_copy_constructible<DRW_Wipeout>::value,
-                  "DRW_Wipeout copy contract");
-    static_assert(std::is_copy_constructible<DRW_SectionObject>::value,
-                  "DRW_SectionObject copy contract");
-    static_assert(std::is_copy_constructible<DRW_Ole2Frame>::value,
-                  "DRW_Ole2Frame copy contract");
-    static_assert(std::is_copy_constructible<DRW_OleFrame>::value,
-                  "DRW_OleFrame copy contract");
-    static_assert(std::is_copy_constructible<DRW_BreakData>::value,
-                  "DRW_BreakData copy contract");
-    static_assert(std::is_copy_constructible<DRW_Dictionary>::value,
-                  "DRW_Dictionary copy contract");
-    static_assert(std::is_copy_constructible<DRW_DictionaryWithDefault>::value,
-                  "DRW_DictionaryWithDefault copy contract");
-    static_assert(std::is_copy_constructible<DRW_XRecord>::value,
-                  "DRW_XRecord copy contract");
-    static_assert(std::is_copy_constructible<DRW_SortEntsTable>::value,
-                  "DRW_SortEntsTable copy contract");
-    static_assert(std::is_copy_constructible<DRW_Index>::value,
-                  "DRW_Index copy contract");
-    static_assert(std::is_copy_constructible<DRW_IDBuffer>::value,
-                  "DRW_IDBuffer copy contract");
-    static_assert(std::is_copy_constructible<DRW_LayerIndex>::value,
-                  "DRW_LayerIndex copy contract");
-    static_assert(std::is_copy_constructible<DRW_SpatialIndex>::value,
-                  "DRW_SpatialIndex copy contract");
-    static_assert(std::is_copy_constructible<DRW_LightList>::value,
-                  "DRW_LightList copy contract");
-    static_assert(std::is_copy_constructible<DRW_GeoMapImage>::value,
-                  "DRW_GeoMapImage copy contract");
-    static_assert(std::is_copy_constructible<DRW_DataLink>::value,
-                  "DRW_DataLink copy contract");
-    static_assert(std::is_copy_constructible<DRW_GeoData>::value,
-                  "DRW_GeoData copy contract");
-    static_assert(std::is_copy_constructible<DRW_SpatialFilter>::value,
-                  "DRW_SpatialFilter copy contract");
-    static_assert(std::is_copy_constructible<DRW_EvaluationGraph>::value,
-                  "DRW_EvaluationGraph copy contract");
-    static_assert(std::is_copy_constructible<DRW_DimensionAssociation>::value,
-                  "DRW_DimensionAssociation copy contract");
-    static_assert(std::is_copy_constructible<DRW_PointCloudColorMap>::value,
-                  "DRW_PointCloudColorMap copy contract");
-    static_assert(std::is_copy_constructible<DRW_SunStudy>::value,
-                  "DRW_SunStudy copy contract");
-    static_assert(std::is_copy_constructible<DRW_MotionPath>::value,
-                  "DRW_MotionPath copy contract");
-    static_assert(std::is_copy_constructible<DRW_CurvePath>::value,
-                  "DRW_CurvePath copy contract");
-    static_assert(std::is_copy_constructible<DRW_PointPath>::value,
-                  "DRW_PointPath copy contract");
-    static_assert(std::is_copy_constructible<DRW_PartialViewingIndex>::value,
-                  "DRW_PartialViewingIndex copy contract");
-    static_assert(std::is_copy_constructible<DRW_Section>::value,
-                  "DRW_Section copy contract");
-    static_assert(std::is_copy_constructible<DRW_Background>::value,
-                  "DRW_Background copy contract");
-    static_assert(std::is_copy_constructible<DRW_NavisworksModelDef>::value,
-                  "DRW_NavisworksModelDef copy contract");
-    static_assert(std::is_copy_constructible<DRW_Layout>::value,
-                  "DRW_Layout copy contract");
-    static_assert(std::is_copy_constructible<DRW_DetailViewStyle>::value,
-                  "DRW_DetailViewStyle copy contract");
-    static_assert(std::is_copy_constructible<DRW_SectionViewStyle>::value,
-                  "DRW_SectionViewStyle copy contract");
-    static_assert(std::is_copy_constructible<DRW_AssociativeObject>::value,
-                  "DRW_AssociativeObject copy contract");
-    static_assert(std::is_copy_constructible<DRW_Attrib>::value,
-                  "DRW_Attrib copy contract");
-    static_assert(std::is_copy_constructible<DRW_GeoPositionMarker>::value,
-                  "DRW_GeoPositionMarker copy contract");
-
+void testPublicOwnershipValueCopyContracts(TestContext& t) {
     DRW_Variant sourceVariant(1, UTF8STRING("source"));
     DRW_Variant copiedVariant(sourceVariant);
     copiedVariant.addString(1, "copy");
@@ -406,6 +289,9 @@ void testPublicOwnershipContracts(TestContext& t) {
                  && assignedMarker.extData.front() != sourceMarker.extData.front(),
              "DRW_GeoPositionMarker assignment deep-copies owned state");
 
+}
+
+void testPublicOwnershipParserStateContracts(TestContext& t) {
     // Copying a model must start a fresh DXF parser walk.  In particular,
     // repeated group-code counters and subclass routing are transient and
     // must not leak through assignment from or into a partially parsed model.
@@ -1096,6 +982,9 @@ void testPublicOwnershipContracts(TestContext& t) {
                  && assignedDataLink.m_customData.back().m_text == "third-row",
              "DATALINK assignment clears body/custom-data parser state");
 
+}
+
+void testPublicOwnershipExtendedParserStateContracts(TestContext& t) {
     // This parser-state control uses the modern mesh grammar (93 count,
     // 13/23 source, 14/24 target), so declare v2 rather than archival v1.
     // Version-1 wire meanings are exercised separately in the fixture tests.
@@ -1557,6 +1446,129 @@ void testPublicOwnershipContracts(TestContext& t) {
                  && copiedDimension.extData.front()
                         != sourceDimension.extData.front(),
              "DRW_Dimension copy isolates extended data");
+}
+
+void testPublicOwnershipContracts(TestContext& t) {
+    static_assert(!std::is_copy_constructible<dxfRW>::value,
+                  "dxfRW must remain non-copyable");
+    static_assert(!std::is_move_constructible<dxfRW>::value,
+                  "dxfRW must remain non-movable");
+    static_assert(std::is_copy_constructible<DRW_Variant>::value,
+                  "DRW_Variant copy contract");
+    static_assert(std::is_copy_constructible<DRW_Header>::value,
+                  "DRW_Header copy contract");
+    static_assert(std::is_copy_constructible<DRW_Layer>::value,
+                  "DRW_TableEntry-derived copy contract");
+    static_assert(std::is_copy_constructible<DRW_LWPolyline>::value,
+                  "DRW_LWPolyline copy contract");
+    static_assert(std::is_copy_constructible<DRW_Polyline>::value,
+                  "DRW_Polyline copy contract");
+    static_assert(std::is_copy_constructible<DRW_Spline>::value,
+                  "DRW_Spline copy contract");
+    static_assert(std::is_copy_constructible<DRW_Insert>::value,
+                  "DRW_Insert copy contract");
+    static_assert(std::is_copy_constructible<DRW_Leader>::value,
+                  "DRW_Leader copy contract");
+    static_assert(std::is_copy_constructible<DRW_MLine>::value,
+                  "DRW_MLine copy contract");
+    static_assert(std::is_copy_constructible<DRW_Table>::value,
+                  "DRW_Table copy contract");
+    static_assert(std::is_copy_constructible<DRW_Mesh>::value,
+                  "DRW_Mesh copy contract");
+    static_assert(std::is_copy_constructible<DRW_Underlay>::value,
+                  "DRW_Underlay copy contract");
+    static_assert(std::is_copy_constructible<DRW_NavisworksModel>::value,
+                  "DRW_NavisworksModel copy contract");
+    static_assert(std::is_copy_constructible<DRW_PointCloud>::value,
+                  "DRW_PointCloud copy contract");
+    static_assert(std::is_copy_constructible<DRW_PointCloudEx>::value,
+                  "DRW_PointCloudEx copy contract");
+    static_assert(std::is_copy_constructible<DRW_NurbsSurface>::value,
+                  "DRW_NurbsSurface copy contract");
+    static_assert(std::is_copy_constructible<DRW_RevolvedSurface>::value,
+                  "DRW_RevolvedSurface copy contract");
+    static_assert(std::is_copy_constructible<DRW_ExtrudedSurface>::value,
+                  "DRW_ExtrudedSurface copy contract");
+    static_assert(std::is_copy_constructible<DRW_SweptSurface>::value,
+                  "DRW_SweptSurface copy contract");
+    static_assert(std::is_copy_constructible<DRW_LoftedSurface>::value,
+                  "DRW_LoftedSurface copy contract");
+    static_assert(std::is_copy_constructible<DRW_Image>::value,
+                  "DRW_Image copy contract");
+    static_assert(std::is_copy_constructible<DRW_Wipeout>::value,
+                  "DRW_Wipeout copy contract");
+    static_assert(std::is_copy_constructible<DRW_SectionObject>::value,
+                  "DRW_SectionObject copy contract");
+    static_assert(std::is_copy_constructible<DRW_Ole2Frame>::value,
+                  "DRW_Ole2Frame copy contract");
+    static_assert(std::is_copy_constructible<DRW_OleFrame>::value,
+                  "DRW_OleFrame copy contract");
+    static_assert(std::is_copy_constructible<DRW_BreakData>::value,
+                  "DRW_BreakData copy contract");
+    static_assert(std::is_copy_constructible<DRW_Dictionary>::value,
+                  "DRW_Dictionary copy contract");
+    static_assert(std::is_copy_constructible<DRW_DictionaryWithDefault>::value,
+                  "DRW_DictionaryWithDefault copy contract");
+    static_assert(std::is_copy_constructible<DRW_XRecord>::value,
+                  "DRW_XRecord copy contract");
+    static_assert(std::is_copy_constructible<DRW_SortEntsTable>::value,
+                  "DRW_SortEntsTable copy contract");
+    static_assert(std::is_copy_constructible<DRW_Index>::value,
+                  "DRW_Index copy contract");
+    static_assert(std::is_copy_constructible<DRW_IDBuffer>::value,
+                  "DRW_IDBuffer copy contract");
+    static_assert(std::is_copy_constructible<DRW_LayerIndex>::value,
+                  "DRW_LayerIndex copy contract");
+    static_assert(std::is_copy_constructible<DRW_SpatialIndex>::value,
+                  "DRW_SpatialIndex copy contract");
+    static_assert(std::is_copy_constructible<DRW_LightList>::value,
+                  "DRW_LightList copy contract");
+    static_assert(std::is_copy_constructible<DRW_GeoMapImage>::value,
+                  "DRW_GeoMapImage copy contract");
+    static_assert(std::is_copy_constructible<DRW_DataLink>::value,
+                  "DRW_DataLink copy contract");
+    static_assert(std::is_copy_constructible<DRW_GeoData>::value,
+                  "DRW_GeoData copy contract");
+    static_assert(std::is_copy_constructible<DRW_SpatialFilter>::value,
+                  "DRW_SpatialFilter copy contract");
+    static_assert(std::is_copy_constructible<DRW_EvaluationGraph>::value,
+                  "DRW_EvaluationGraph copy contract");
+    static_assert(std::is_copy_constructible<DRW_DimensionAssociation>::value,
+                  "DRW_DimensionAssociation copy contract");
+    static_assert(std::is_copy_constructible<DRW_PointCloudColorMap>::value,
+                  "DRW_PointCloudColorMap copy contract");
+    static_assert(std::is_copy_constructible<DRW_SunStudy>::value,
+                  "DRW_SunStudy copy contract");
+    static_assert(std::is_copy_constructible<DRW_MotionPath>::value,
+                  "DRW_MotionPath copy contract");
+    static_assert(std::is_copy_constructible<DRW_CurvePath>::value,
+                  "DRW_CurvePath copy contract");
+    static_assert(std::is_copy_constructible<DRW_PointPath>::value,
+                  "DRW_PointPath copy contract");
+    static_assert(std::is_copy_constructible<DRW_PartialViewingIndex>::value,
+                  "DRW_PartialViewingIndex copy contract");
+    static_assert(std::is_copy_constructible<DRW_Section>::value,
+                  "DRW_Section copy contract");
+    static_assert(std::is_copy_constructible<DRW_Background>::value,
+                  "DRW_Background copy contract");
+    static_assert(std::is_copy_constructible<DRW_NavisworksModelDef>::value,
+                  "DRW_NavisworksModelDef copy contract");
+    static_assert(std::is_copy_constructible<DRW_Layout>::value,
+                  "DRW_Layout copy contract");
+    static_assert(std::is_copy_constructible<DRW_DetailViewStyle>::value,
+                  "DRW_DetailViewStyle copy contract");
+    static_assert(std::is_copy_constructible<DRW_SectionViewStyle>::value,
+                  "DRW_SectionViewStyle copy contract");
+    static_assert(std::is_copy_constructible<DRW_AssociativeObject>::value,
+                  "DRW_AssociativeObject copy contract");
+    static_assert(std::is_copy_constructible<DRW_Attrib>::value,
+                  "DRW_Attrib copy contract");
+    static_assert(std::is_copy_constructible<DRW_GeoPositionMarker>::value,
+                  "DRW_GeoPositionMarker copy contract");
+
+    testPublicOwnershipValueCopyContracts(t);
+    testPublicOwnershipParserStateContracts(t);
+    testPublicOwnershipExtendedParserStateContracts(t);
 }
 
 // A do-nothing DRW_Interface: originally a callback sink for parser-fuzz
