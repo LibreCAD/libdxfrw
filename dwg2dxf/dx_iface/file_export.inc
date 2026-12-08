@@ -336,6 +336,149 @@ bool dxfDataLinkOutputGraphClosed(
 }
 }  // namespace
 
+bool dx_iface::validateDxfOutputCaptureProfiles(
+        dx_data* cData, DRW::Version v, bool debug,
+        bool requireResolvedOwners) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    if (cData->rawDxfEntityCaptureFailed) {
+        reportPreflightFailure(
+            "opaque DXF entity capture incomplete (owner, record, group, byte, or allocation limit)");
+        return false;
+    }
+    if (cData->rawDxfSectionCaptureFailed) {
+        reportPreflightFailure(
+            "opaque DXF section capture incomplete (record, group, byte, or allocation limit)");
+        return false;
+    }
+    if (!cData->hasUnchangedAcdsRawDxfSections()) {
+        reportPreflightFailure("opaque ACDSDATA source carrier changed; explicit reconstruction requires fresh data");
+        return false;
+    }
+    if (cData->dataStorageCaptureFailed) {
+        reportPreflightFailure(
+            "DataStorage section callback capture incomplete or over byte/section limit");
+        return false;
+    }
+    if (cData->plotSettingsCaptureFailed) {
+        reportPreflightFailure(
+            "PLOTSETTINGS callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->sectionRecordsCaptureFailed
+        || cData->rawSectionRecordsCaptureFailed) {
+        reportPreflightFailure(
+            "SECTIONMANAGER/SECTIONSETTINGS callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->typedEntityCaptureFailed) {
+        reportPreflightFailure(
+            "typed entity/block/table callback capture incomplete or over record/byte limit");
+        return false;
+    }
+    if (cData->actionPathObjectCaptureFailed) {
+        reportPreflightFailure(
+            "MotionPath/CurvePath/PointPath/ObjectPtr callback capture incomplete or over record/byte limit");
+        return false;
+    }
+    if (!cData->motionPaths.empty() || !cData->curvePaths.empty()
+        || !cData->pointPaths.empty() || !cData->objectPtrs.empty()) {
+        reportPreflightFailure(
+            "MotionPath/CurvePath/PointPath/ObjectPtr records are retained, but no source- and graph-qualified adapter output path is available");
+        return false;
+    }
+    if (cData->sunStudyCaptureFailed
+        || cData->sunStudyRetainedRecords != cData->sunStudies.size()
+        || (cData->sourceFormat == dx_source_format::DXF
+            && cData->rawSunStudies.size() != cData->sunStudies.size())) {
+        reportPreflightFailure(
+            "SUNSTUDY callback capture incomplete, malformed, or over record/byte limit");
+        return false;
+    }
+    if (!cData->sunStudies.empty() && (v != cData->sourceVersion
+        || !cData->hasBoundDxfSunStudyGraph())) {
+        reportPreflightFailure(
+            "SUNSTUDY records are retained, but no source- and graph-qualified adapter output path is available");
+        return false;
+    }
+    if (cData->lightListCaptureFailed) {
+        reportPreflightFailure(
+            "LIGHTLIST callback capture incomplete, malformed, or over record/item/byte limit");
+        return false;
+    }
+    if (!cData->lightLists.empty()) {
+        reportPreflightFailure(
+            "LIGHTLIST records are retained, but no source- and graph-qualified adapter output path is available");
+        return false;
+    }
+    if (cData->geoMapImageCaptureFailed) {
+        reportPreflightFailure(
+            "GEOMAPIMAGE callback capture incomplete or over record/byte limit");
+        return false;
+    }
+    if (!cData->geoMapImages.empty()) {
+        reportPreflightFailure(
+            "GEOMAPIMAGE records are retained, but no source- and graph-qualified adapter output path is available");
+        return false;
+    }
+    if (cData->sourceFormat == dx_source_format::DWG
+        && !cData->hasCompleteDwgDbColorAppearanceBindings()) {
+        reportPreflightFailure(
+            "DWG entity AcDbColor reference has no unique retained DBCOLOR appearance");
+        return false;
+    }
+    if (cData->imageDefinitionReactorCaptureFailed) {
+        reportPreflightFailure("IMAGEDEF_REACTOR capture incomplete, duplicated, or over budget");
+        return false;
+    }
+    if (cData->rawRenderCompanionCaptureFailed
+        || cData->renderSettingsCaptureFailed) {
+        reportPreflightFailure(
+            "RenderSettings/Background/SUN capture incomplete or over budget");
+        return false;
+    }
+    if (cData->rawFieldCarrierCaptureFailed
+        || cData->fieldCarrierTypedCaptureFailed
+        || cData->fieldCarrierImport.captureFailed
+        || cData->fieldCarrierImport.resourceLimitExceeded
+        || cData->fieldCarrierImport.typedCaptureFailed
+        || cData->fieldCarrierImport.typedResourceLimitExceeded) {
+        reportPreflightFailure(
+            "FIELD/FIELDLIST typed/raw carrier capture incomplete or over budget");
+        return false;
+    }
+    if (cData->rawSortTableStyleCaptureFailed) {
+        reportPreflightFailure(
+            "SORTENTSTABLE/TABLESTYLE/CELLSTYLEMAP raw carrier capture incomplete or over budget");
+        return false;
+    }
+    if (cData->sortEntsCaptureFailed) {
+        reportPreflightFailure(
+            "typed SORTENTSTABLE capture incomplete or over budget");
+        return false;
+    }
+    if (cData->tableStylesCaptureFailed) {
+        reportPreflightFailure(
+            "typed TABLESTYLE capture incomplete or over budget");
+        return false;
+    }
+    if (cData->cellStyleMapsCaptureFailed) {
+        reportPreflightFailure(
+            "typed CELLSTYLEMAP capture incomplete or over budget");
+        return false;
+    }
+    if (cData->m_cellStyleMapDxfBaselineCaptureFailed) {
+        reportPreflightFailure(
+            "CELLSTYLEMAP DXF replay baseline capture incomplete or over budget");
+        return false;
+    }
+    return true;
+}
+
 bool dx_iface::prepareDxfExportPreflight(
         dx_data* cData, DRW::Version v, bool binary, bool debug,
         bool requireResolvedOwners,
@@ -1064,6 +1207,133 @@ bool dx_iface::prepareDxfExportPreflight(
     return true;
 }
 
+bool dx_iface::validateDxfExportCoreGraphPreflight(
+        dx_data* cData, DRW::Version v, bool debug,
+        bool requireResolvedOwners,
+        dx_iface::DxfExportPreflightState& state) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    state.hasFieldCarriers = !cData->fields.empty()
+        || !cData->fieldLists.empty() || !cData->rawFields.empty()
+        || !cData->rawFieldLists.empty();
+    const bool hasTableFieldReferences = std::any_of(
+        cData->tables.begin(), cData->tables.end(),
+        [](const DRW_Table& table) {
+            return !table.m_content.m_fieldHandles.empty();
+        });
+    const bool hasTableContentFieldReferences = std::any_of(
+        cData->tableContents.begin(), cData->tableContents.end(),
+        [](const DRW_TableContentObject& table) {
+            for (const DRW_TableRow& row : table.m_content.m_rows)
+                for (const DRW_TableCell& cell : row.m_cells)
+                    for (const DRW_TableCellContent& content : cell.m_contents)
+                        if (content.m_type == 2)
+                            return true;
+            return false;
+        });
+    if (state.hasFieldCarriers || hasTableFieldReferences
+        || hasTableContentFieldReferences) {
+        if (!hasTableContentFieldOutputProfile(*cData, v)) {
+            if (cData->sourceFormat == dx_source_format::DXF) {
+                if (!cData->hasSingleSuccessfulFieldCarrierImport()) {
+                    reportPreflightFailure(
+                        "FIELD/FIELDLIST typed/raw identity-owner pairing");
+                    return false;
+                }
+                if (state.hasFieldCarriers
+                    && !cData->hasCompleteAutoCadFieldGraph()) {
+                    reportPreflightFailure(
+                        "AutoCAD FIELDLIST/entity/TABLE/child graph closure");
+                    return false;
+                }
+            }
+            if (cData->sourceFormat == dx_source_format::DXF
+                && !state.hasFieldCarriers) {
+                reportPreflightFailure(
+                    "TABLE group-344 references have no FIELD/FIELDLIST carriers");
+                return false;
+            }
+            reportPreflightFailure(
+                "FIELD/FIELDLIST carriers have no qualified DXF serializer");
+            return false;
+        }
+    }
+    if (!prepareTableFallbackGraph(*cData, v)) {
+        reportPreflightFailure(
+            "ACAD_TABLE typed snapshot/fallback ownership graph");
+        return false;
+    }
+    if (!validateHatchBoundaryGraph(*cData)) {
+        reportPreflightFailure("HATCH boundary identity/owner graph validation");
+        return false;
+    }
+    if (cData->sourceFormat == dx_source_format::DWG
+        && dx_legacy_dwg_wire::supported(cData->sourceVersion)
+        && !cData->layouts.empty() && !hasBoundLegacyLayoutSources()) {
+        reportPreflightFailure("R13/R14 DWG LAYOUT source graph is unbound or changed");
+        return false;
+    }
+    std::string layoutGraphFailure;
+    if (!validateOutputLayoutGraph(v, layoutGraphFailure)) {
+        reportPreflightFailure(layoutGraphFailure);
+        return false;
+    }
+    std::string viewportProjectionFailure;
+    if (!prepareDwgViewportProjection(viewportProjectionFailure)) {
+        reportPreflightFailure(viewportProjectionFailure);
+        return false;
+    }
+    if (!validateSortEntsGraph(*cData, debug || requireResolvedOwners)) {
+        reportPreflightFailure("SORTENTSTABLE ownership/target graph validation");
+        return false;
+    }
+    if (!cData->sortEntsTables.empty() && v < DRW::AC1014) {
+        reportPreflightFailure("SORTENTSTABLE requires an R14+ DXF target");
+        return false;
+    }
+    if (v < DRW::AC1015
+        && (!cData->layouts.empty()
+            || std::any_of(cData->blockRecords.begin(),
+                           cData->blockRecords.end(),
+                           [](const DRW_Block_Record& record) {
+                               return record.layoutHandle != 0;
+                           }))) {
+        reportPreflightFailure(
+            "LAYOUT graph cannot be represented by a pre-R2000 DXF target");
+        return false;
+    }
+    if (cData->proxyObjectCaptureFailed
+        || cData->acshHistoryCaptureFailed
+        || cData->acdsHistoryDwgFrameCaptureFailed
+        || cData->evaluationGraphCaptureFailed
+        || cData->dynamicBlockCaptureFailed
+        || cData->blockRepresentationDataCaptureFailed) {
+        reportPreflightFailure(
+            "typed named-object callback capture exceeded its bounded retention budget");
+        return false;
+    }
+    if (cData->sourceFormat == dx_source_format::DXF
+        && (!prepareDxfDynamicBlockReplaySources(
+                v, debug || requireResolvedOwners)
+            || !prepareDxfAssociativeReplaySources(
+                v, debug || requireResolvedOwners))) {
+        reportPreflightFailure(
+            "same-version DXF dynamic/associative raw replay profile");
+        return false;
+    }
+    if (!hasClosedDynamicBlockOutputProfile(
+            *cData, debug || requireResolvedOwners)) {
+        reportPreflightFailure(
+            "dynamic-block objects are outside the closed output profiles");
+        return false;
+    }
+    return true;
+}
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -1533,137 +1803,9 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
     if (!dxfDataLinkOutputGraphClosed(
             cData, debug, requireResolvedOwners))
         return false;
-    if (cData->rawDxfEntityCaptureFailed) {
-        reportPreflightFailure(
-            "opaque DXF entity capture incomplete (owner, record, group, byte, or allocation limit)");
+    if (!validateDxfOutputCaptureProfiles(
+            cData, v, debug, requireResolvedOwners))
         return false;
-    }
-    if (cData->rawDxfSectionCaptureFailed) {
-        reportPreflightFailure(
-            "opaque DXF section capture incomplete (record, group, byte, or allocation limit)");
-        return false;
-    }
-    if (!cData->hasUnchangedAcdsRawDxfSections()) {
-        reportPreflightFailure("opaque ACDSDATA source carrier changed; explicit reconstruction requires fresh data");
-        return false;
-    }
-    if (cData->dataStorageCaptureFailed) {
-        reportPreflightFailure(
-            "DataStorage section callback capture incomplete or over byte/section limit");
-        return false;
-    }
-    if (cData->plotSettingsCaptureFailed) {
-        reportPreflightFailure(
-            "PLOTSETTINGS callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->sectionRecordsCaptureFailed
-        || cData->rawSectionRecordsCaptureFailed) {
-        reportPreflightFailure(
-            "SECTIONMANAGER/SECTIONSETTINGS callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->typedEntityCaptureFailed) {
-        reportPreflightFailure(
-            "typed entity/block/table callback capture incomplete or over record/byte limit");
-        return false;
-    }
-    if (cData->actionPathObjectCaptureFailed) {
-        reportPreflightFailure(
-            "MotionPath/CurvePath/PointPath/ObjectPtr callback capture incomplete or over record/byte limit");
-        return false;
-    }
-    if (!cData->motionPaths.empty() || !cData->curvePaths.empty()
-        || !cData->pointPaths.empty() || !cData->objectPtrs.empty()) {
-        reportPreflightFailure(
-            "MotionPath/CurvePath/PointPath/ObjectPtr records are retained, but no source- and graph-qualified adapter output path is available");
-        return false;
-    }
-    if (cData->sunStudyCaptureFailed
-        || cData->sunStudyRetainedRecords != cData->sunStudies.size()
-        || (cData->sourceFormat == dx_source_format::DXF
-            && cData->rawSunStudies.size() != cData->sunStudies.size())) {
-        reportPreflightFailure(
-            "SUNSTUDY callback capture incomplete, malformed, or over record/byte limit");
-        return false;
-    }
-    if (!cData->sunStudies.empty() && (v != cData->sourceVersion
-        || !cData->hasBoundDxfSunStudyGraph())) {
-        reportPreflightFailure(
-            "SUNSTUDY records are retained, but no source- and graph-qualified adapter output path is available");
-        return false;
-    }
-    if (cData->lightListCaptureFailed) {
-        reportPreflightFailure(
-            "LIGHTLIST callback capture incomplete, malformed, or over record/item/byte limit");
-        return false;
-    }
-    if (!cData->lightLists.empty()) {
-        reportPreflightFailure(
-            "LIGHTLIST records are retained, but no source- and graph-qualified adapter output path is available");
-        return false;
-    }
-    if (cData->geoMapImageCaptureFailed) {
-        reportPreflightFailure(
-            "GEOMAPIMAGE callback capture incomplete or over record/byte limit");
-        return false;
-    }
-    if (!cData->geoMapImages.empty()) {
-        reportPreflightFailure(
-            "GEOMAPIMAGE records are retained, but no source- and graph-qualified adapter output path is available");
-        return false;
-    }
-    if (cData->sourceFormat == dx_source_format::DWG
-        && !cData->hasCompleteDwgDbColorAppearanceBindings()) {
-        reportPreflightFailure(
-            "DWG entity AcDbColor reference has no unique retained DBCOLOR appearance");
-        return false;
-    }
-    if (cData->imageDefinitionReactorCaptureFailed) {
-        reportPreflightFailure("IMAGEDEF_REACTOR capture incomplete, duplicated, or over budget");
-        return false;
-    }
-    if (cData->rawRenderCompanionCaptureFailed
-        || cData->renderSettingsCaptureFailed) {
-        reportPreflightFailure(
-            "RenderSettings/Background/SUN capture incomplete or over budget");
-        return false;
-    }
-    if (cData->rawFieldCarrierCaptureFailed
-        || cData->fieldCarrierTypedCaptureFailed
-        || cData->fieldCarrierImport.captureFailed
-        || cData->fieldCarrierImport.resourceLimitExceeded
-        || cData->fieldCarrierImport.typedCaptureFailed
-        || cData->fieldCarrierImport.typedResourceLimitExceeded) {
-        reportPreflightFailure(
-            "FIELD/FIELDLIST typed/raw carrier capture incomplete or over budget");
-        return false;
-    }
-    if (cData->rawSortTableStyleCaptureFailed) {
-        reportPreflightFailure(
-            "SORTENTSTABLE/TABLESTYLE/CELLSTYLEMAP raw carrier capture incomplete or over budget");
-        return false;
-    }
-    if (cData->sortEntsCaptureFailed) {
-        reportPreflightFailure(
-            "typed SORTENTSTABLE capture incomplete or over budget");
-        return false;
-    }
-    if (cData->tableStylesCaptureFailed) {
-        reportPreflightFailure(
-            "typed TABLESTYLE capture incomplete or over budget");
-        return false;
-    }
-    if (cData->cellStyleMapsCaptureFailed) {
-        reportPreflightFailure(
-            "typed CELLSTYLEMAP capture incomplete or over budget");
-        return false;
-    }
-    if (cData->m_cellStyleMapDxfBaselineCaptureFailed) {
-        reportPreflightFailure(
-            "CELLSTYLEMAP DXF replay baseline capture incomplete or over budget");
-        return false;
-    }
     const bool hasCellStyleMapCarriers =
         !cData->cellStyleMaps.empty() || !cData->rawCellStyleMaps.empty();
     if (hasCellStyleMapCarriers
@@ -1692,120 +1834,9 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             "DICTIONARYWDFLT/PLACEHOLDER raw carrier capture incomplete or over budget");
         return false;
     }
-    const bool hasFieldCarriers = !cData->fields.empty()
-        || !cData->fieldLists.empty() || !cData->rawFields.empty()
-        || !cData->rawFieldLists.empty();
-    const bool hasTableFieldReferences = std::any_of(
-        cData->tables.begin(), cData->tables.end(),
-        [](const DRW_Table& table) {
-            return !table.m_content.m_fieldHandles.empty();
-        });
-    const bool hasTableContentFieldReferences = std::any_of(
-        cData->tableContents.begin(), cData->tableContents.end(),
-        [](const DRW_TableContentObject& table) {
-            for (const DRW_TableRow& row : table.m_content.m_rows)
-                for (const DRW_TableCell& cell : row.m_cells)
-                    for (const DRW_TableCellContent& content : cell.m_contents)
-                        if (content.m_type == 2)
-                            return true;
-            return false;
-        });
-    if (hasFieldCarriers || hasTableFieldReferences
-        || hasTableContentFieldReferences) {
-        if (!hasTableContentFieldOutputProfile(*cData, v)) {
-            if (cData->sourceFormat == dx_source_format::DXF) {
-                if (!cData->hasSingleSuccessfulFieldCarrierImport()) {
-                    reportPreflightFailure(
-                        "FIELD/FIELDLIST typed/raw identity-owner pairing");
-                    return false;
-                }
-                if (hasFieldCarriers
-                    && !cData->hasCompleteAutoCadFieldGraph()) {
-                    reportPreflightFailure(
-                        "AutoCAD FIELDLIST/entity/TABLE/child graph closure");
-                    return false;
-                }
-            }
-            if (cData->sourceFormat == dx_source_format::DXF
-                && !hasFieldCarriers) {
-                reportPreflightFailure(
-                    "TABLE group-344 references have no FIELD/FIELDLIST carriers");
-                return false;
-            }
-            reportPreflightFailure(
-                "FIELD/FIELDLIST carriers have no qualified DXF serializer");
-            return false;
-        }
-    }
-    if (!prepareTableFallbackGraph(*cData, v)) {
-        reportPreflightFailure(
-            "ACAD_TABLE typed snapshot/fallback ownership graph");
+    if (!validateDxfExportCoreGraphPreflight(
+            cData, v, debug, requireResolvedOwners, preflightState))
         return false;
-    }
-    if (!validateHatchBoundaryGraph(*cData)) {
-        reportPreflightFailure("HATCH boundary identity/owner graph validation");
-        return false;
-    }
-    if (cData->sourceFormat == dx_source_format::DWG
-        && dx_legacy_dwg_wire::supported(cData->sourceVersion)
-        && !cData->layouts.empty() && !hasBoundLegacyLayoutSources()) {
-        reportPreflightFailure("R13/R14 DWG LAYOUT source graph is unbound or changed");
-        return false;
-    }
-    std::string layoutGraphFailure;
-    if (!validateOutputLayoutGraph(v, layoutGraphFailure)) {
-        reportPreflightFailure(layoutGraphFailure);
-        return false;
-    }
-    std::string viewportProjectionFailure;
-    if (!prepareDwgViewportProjection(viewportProjectionFailure)) {
-        reportPreflightFailure(viewportProjectionFailure);
-        return false;
-    }
-    if (!validateSortEntsGraph(*cData, debug || requireResolvedOwners)) {
-        reportPreflightFailure("SORTENTSTABLE ownership/target graph validation");
-        return false;
-    }
-    if (!cData->sortEntsTables.empty() && v < DRW::AC1014) {
-        reportPreflightFailure("SORTENTSTABLE requires an R14+ DXF target");
-        return false;
-    }
-    if (v < DRW::AC1015
-        && (!cData->layouts.empty()
-            || std::any_of(cData->blockRecords.begin(),
-                           cData->blockRecords.end(),
-                           [](const DRW_Block_Record& record) {
-                               return record.layoutHandle != 0;
-                           }))) {
-        reportPreflightFailure(
-            "LAYOUT graph cannot be represented by a pre-R2000 DXF target");
-        return false;
-    }
-    if (cData->proxyObjectCaptureFailed
-        || cData->acshHistoryCaptureFailed
-        || cData->acdsHistoryDwgFrameCaptureFailed
-        || cData->evaluationGraphCaptureFailed
-        || cData->dynamicBlockCaptureFailed
-        || cData->blockRepresentationDataCaptureFailed) {
-        reportPreflightFailure(
-            "typed named-object callback capture exceeded its bounded retention budget");
-        return false;
-    }
-    if (cData->sourceFormat == dx_source_format::DXF
-        && (!prepareDxfDynamicBlockReplaySources(
-                v, debug || requireResolvedOwners)
-            || !prepareDxfAssociativeReplaySources(
-                v, debug || requireResolvedOwners))) {
-        reportPreflightFailure(
-            "same-version DXF dynamic/associative raw replay profile");
-        return false;
-    }
-    if (!hasClosedDynamicBlockOutputProfile(
-            *cData, debug || requireResolvedOwners)) {
-        reportPreflightFailure(
-            "dynamic-block objects are outside the closed output profiles");
-        return false;
-    }
     const auto hasVisualStyleEdges = [this]() {
         bool full=false;if(!visitDxfFullStyles(*cData,[&](DxfCommonReferenceSource&&){full=true;return true;})||full)return true;
         if (hasDxfHeaderVisualStyleReference(cData->headerC))
@@ -5739,7 +5770,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         backgroundRootEntries);
     const bool fieldListEmissionReady = !cData->fieldLists.empty()
         && hasTableContentFieldOutputProfile(*cData, v);
-    if (hasFieldCarriers && !fieldListEmissionReady
+    if (preflightState.hasFieldCarriers && !fieldListEmissionReady
         && (debug || requireResolvedOwners))
         std::cerr << "DXF export FIELDLIST profile is not closed for output\n";
     if (cData->hasNamedObjectDictionary) {
