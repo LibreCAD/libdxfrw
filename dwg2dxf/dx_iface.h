@@ -2154,6 +2154,19 @@ public:
     dx_ifaceBlock* currentBlock {nullptr};
 
 private:
+    struct DxfExportPreflightState {
+        std::vector<std::uint32_t> spatialFilterDictionaryHandles;
+        std::vector<std::uint32_t> spatialFilterXRecordHandles;
+        std::vector<std::uint32_t> spatialFilterHandles;
+        bool hasAdmittedSpatialFilters{false};
+        bool hasModelDocViewStyleRecords{false};
+    };
+    bool prepareDxfExportPreflight(
+        dx_data* data, DRW::Version version, bool binary, bool debug,
+        bool requireResolvedOwners,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy,
+        bool requireCompleteDwgRead, bool ac1027GuardStrict,
+        DxfExportPreflightState& state);
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);

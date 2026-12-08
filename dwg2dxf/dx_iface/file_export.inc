@@ -101,6 +101,734 @@
 #include "intern/dxfrenderingsource.h"
 #include "intern/dxfrendersettings.h"
 #include "intern/dxfmleadercolor.h"
+bool dx_iface::prepareDxfExportPreflight(
+        dx_data* cData, DRW::Version v, bool binary, bool debug,
+        bool requireResolvedOwners,
+        dx_dwgReadCompletenessPolicy readCompletenessPolicy,
+        bool requireCompleteDwgRead, bool ac1027GuardStrict,
+        dx_iface::DxfExportPreflightState& state) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    if (cData == nullptr) {
+        m_hatchGraphStats = {};
+        m_hatchGraphFailure = ExtensionGraphFailure::InvalidGraph;
+        reportPreflightFailure("HATCH graph source drawing is null");
+        return false;
+    }
+    if (cData->m_dxfWideProjectionRequired
+        && (!cData->m_dxfWideProjection || !requireResolvedOwners || v!=DRW::AC1027
+            || (binary!=cData->m_dxfWideProjection->normalized.source.binary
+                && !cData->m_dxfWideProjection->normalized.source.crossEncodingSafe))) {
+        reportPreflightFailure("wide DXF graph requires strict, same-version output and safe text for encoding changes");
+        return false;
+    }
+    if (cData->sourceFormat == dx_source_format::DWG
+        && cData->sourceVersion == DRW::AC1021
+        && (cData->m_dwgBlockControlCaptureFailed
+            || (cData->m_dwgBlockControlPublicationSeen
+                && cData->m_dwgBlockControlGeneration == cData->importGeneration
+                && cData->m_dwgBlockControlPublication.m_numReactors != 0))) {
+        reportPreflightFailure(
+            "AC1021 BLOCK_CONTROL reactor references lack a closed DXF output route");
+        return false;
+    }
+    if (readCompletenessPolicy != dx_dwgReadCompletenessPolicy::Legacy
+        && readCompletenessPolicy
+               != dx_dwgReadCompletenessPolicy::RequireComplete
+        && readCompletenessPolicy
+               != dx_dwgReadCompletenessPolicy::AllowPartial) {
+        reportPreflightFailure("unknown DWG read completeness policy");
+        return false;
+    }
+    // Source owner/member roles and entity references are not yet all bound.
+    if (ac1027GuardStrict && cData->m_unqualifiedAc1027DwgImport) {
+        reportPreflightFailure("AC1027 DWG source references are not fully qualified");
+        return false;
+    }
+    if (requireResolvedOwners
+        || readCompletenessPolicy
+               == dx_dwgReadCompletenessPolicy::RequireComplete) {
+        std::string ucsBaseFailure;
+        if (!validateUcsBaseHeaderTargets(*cData, ucsBaseFailure)) {
+            reportPreflightFailure(ucsBaseFailure);
+            return false;
+        }
+    }
+    if (requireResolvedOwners && cData->unmodeledDxfObjectSeen) {
+        reportPreflightFailure(
+            "unmodeled OBJECTS record has no qualified owner/remap/output route");
+        return false;
+    }
+    if (cData->tableGeometryCaptureFailed
+        || (cData->standaloneTableGeometryPresent
+            && cData->tableGeometries.empty())) {
+        std::cerr << "DXF export refused: standalone TABLEGEOMETRY "
+                     "capture is incomplete; output would be incomplete\n";
+        return false;
+    }
+    if (cData->tableContentCaptureFailed
+        || (cData->standaloneTableContentPresent
+            && cData->tableContents.empty())) {
+        reportPreflightFailure(
+            "TABLECONTENT callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->standaloneObjectContextDataPresent) {
+        try {
+            std::cerr << "DXF export refused: standalone DWG "
+                         "OBJECTCONTEXTDATA has no qualified replay path; "
+                         "output would be incomplete\n";
+        } catch (...) {
+            // Diagnostics cannot authorize publication of incomplete output.
+        }
+        return false;
+    }
+    if (cData->dataLinkCaptureFailed) {
+        reportPreflightFailure(
+            "DATALINK callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->pointCloudObjectCaptureFailed) {
+        reportPreflightFailure(
+            "point-cloud definition/object capture incomplete or over budget");
+        return false;
+    }
+    if (cData->groupCaptureFailed || cData->groupNameResolutionFailed) {
+        reportPreflightFailure(
+            "GROUP callback capture or ACAD_GROUP name resolution incomplete");
+        return false;
+    }
+    if (!validateNamedObjectRootForExport(*cData, "ACAD_GROUP")) {
+        reportPreflightFailure(
+            "ACAD_GROUP root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
+        return false;
+    }
+    if (!validateNamedObjectRootForExport(*cData, "ACAD_MLEADERSTYLE")) {
+        reportPreflightFailure(
+            "ACAD_MLEADERSTYLE root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
+        return false;
+    }
+    if (!validateNamedObjectRootForExport(*cData, "ACAD_SCALELIST")) {
+        reportPreflightFailure(
+            "ACAD_SCALELIST root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
+        return false;
+    }
+    if (!validateNamedObjectRootForExport(*cData, "ACAD_MLINESTYLE")) {
+        reportPreflightFailure(
+            "ACAD_MLINESTYLE root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
+        return false;
+    }
+    // AC1012 has no serialized dictionary cloning field. Keep this selected
+    // semantic profile guarded even if opaque callback output is later
+    // qualified; that cannot establish AutoCAD's duplicate-merge default.
+    if (requireCompleteDwgRead
+        && cData->sourceFormat == dx_source_format::DWG
+        && cData->sourceVersion == DRW::AC1012
+        && cData->hasNamedObjectDictionary) {
+        const DRW_Dictionary::Entry* mlineStyleRoot = nullptr;
+        for (const auto& entry : cData->namedObjectDictionary.m_entries) {
+            if (entry.m_name != "ACAD_MLINESTYLE")
+                continue;
+            if (mlineStyleRoot != nullptr) {
+                mlineStyleRoot = nullptr;
+                break;
+            }
+            mlineStyleRoot = &entry;
+        }
+        if (mlineStyleRoot != nullptr && mlineStyleRoot->m_handle != 0u) {
+            const auto dictionary = std::find_if(
+                cData->dictionaries.begin(), cData->dictionaries.end(),
+                [mlineStyleRoot](const DRW_Dictionary& candidate) {
+                    return candidate.handle == mlineStyleRoot->m_handle;
+                });
+            const bool uniqueDictionary = dictionary != cData->dictionaries.end()
+                && std::count_if(cData->dictionaries.begin(),
+                    cData->dictionaries.end(), [mlineStyleRoot](
+                        const DRW_Dictionary& candidate) {
+                            return candidate.handle == mlineStyleRoot->m_handle;
+                        }) == 1;
+            const bool containsMlineStyle = uniqueDictionary
+                && std::any_of(cData->mLineStyles.begin(),
+                    cData->mLineStyles.end(), [&dictionary, &mlineStyleRoot](
+                        const DRW_MLineStyle& style) {
+                            return style.handle != 0u
+                                && style.parentHandle == mlineStyleRoot->m_handle
+                                && std::any_of(dictionary->m_entries.begin(),
+                                    dictionary->m_entries.end(), [&style](
+                                        const DRW_Dictionary::Entry& entry) {
+                                            // A producer may spell the dictionary key and
+                                            // style name differently. Their handle/owner
+                                            // relationship is enough to retain this guard;
+                                            // it does not establish name equivalence.
+                                            return entry.m_handle == style.handle;
+                                        });
+                        });
+            if (containsMlineStyle) {
+                reportPreflightFailure(
+                    "AC1012 ACAD_MLINESTYLE dictionary duplicate-merge semantics lack native qualification");
+                return false;
+            }
+        }
+    }
+    if (!hasUnchangedRasterDwgSources()) {
+        const bool ownerBackReference = std::any_of(
+            cData->m_rasterDwgSources.begin(), cData->m_rasterDwgSources.end(),
+            [](const auto& item) {
+                return item.second.wireObserved
+                    && item.second.wire.status
+                        == dx_raster_wire::Status::KnownSoftPointerOwnerBackReference;
+            });
+        reportPreflightFailure(ownerBackReference
+            ? "DWG IMAGEDEF owner back-reference output behavior is not qualified"
+            : "DWG IMAGEDEF/reactor source capture or immutable payload correlation failed");
+        return false;
+    }
+    if (cData->hasStandardDwgObjectCaptureFailure()) {
+        reportPreflightFailure(
+            "standard DWG object source capture incomplete, ambiguous, or over budget");
+        return false;
+    }
+    if (cData->hasStandardDwgObjectPayloadFailure()) {
+        reportPreflightFailure(
+            "standard DWG object raw/typed payload correlation failed");
+        return false;
+    }
+    if (!r13DictionaryOwnershipMarkersSafe(*cData)) {
+        reportPreflightFailure(
+            "AC1012 dictionary ownership marker output behavior is not qualified");
+        return false;
+    }
+    if (!hasUnchangedStandardDwgObjectSources()) {
+        reportPreflightFailure(
+            "standard DWG object source model changed, disappeared, or became ambiguous");
+        return false;
+    }
+    if (cData->xRecordCaptureFailed) {
+        reportPreflightFailure(
+            "XRECORD callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->materialCaptureFailed) {
+        reportPreflightFailure(
+            "MATERIAL typed callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->backgroundSunTypedCaptureFailed) {
+        reportPreflightFailure(
+            "BACKGROUND/SUN typed callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->dictionaryCaptureFailed) {
+        reportPreflightFailure(
+            "DICTIONARY typed callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->dxfClassCaptureFailed) {
+        reportPreflightFailure(
+            "CLASSES typed callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->basicTableCaptureFailed) {
+        reportPreflightFailure(
+            "APPID/BLOCK_RECORD/DIMSTYLE/LAYER/LTYPE/LAYOUT/VIEW/UCS/VPORT/STYLE typed callback capture incomplete or over budget");
+        return false;
+    }
+    if (cData->dictionaryDefaultTypedCaptureFailed) {
+        reportPreflightFailure(
+            "DICTIONARYWDFLT/PLACEHOLDER typed capture incomplete or over budget");
+        return false;
+    }
+    if (cData->mLineStyleCaptureFailed
+        || cData->namedResourceTypedCaptureFailed
+        || cData->namedResourceTypedResourceLimitExceeded
+        || cData->rawNamedResourceCaptureFailed) {
+        reportPreflightFailure(
+            "named-resource typed/raw capture incomplete or over budget");
+        return false;
+    }
+    if (cData->modelDocViewStyleTypedCaptureFailed
+        || cData->modelDocViewStyleTypedResourceLimitExceeded) {
+        reportPreflightFailure(
+            "ModelDocViewStyle typed capture incomplete or over budget");
+        return false;
+    }
+    dx_spatialFilterImportReceipt& spatialFilterReceipt =
+        cData->spatialFilterImport;
+    state.hasAdmittedSpatialFilters = false;
+    if (!cData->spatialFilters.empty()
+        || !cData->rawSpatialFilterObjects.empty()
+        || spatialFilterReceipt.typedCallbacks != 0u
+        || spatialFilterReceipt.rawCallbacks != 0u
+        || spatialFilterReceipt.resourceLimitExceeded
+        || spatialFilterReceipt.captureFailed) {
+        std::string graphFailure;
+        spatialFilterReceipt.ownerGraphComplete =
+            validateSpatialFilterOwnerGraph(
+                *cData, v, graphFailure, state.spatialFilterDictionaryHandles,
+                state.spatialFilterXRecordHandles, state.spatialFilterHandles);
+        if (!spatialFilterReceipt.ownerGraphComplete) {
+            spatialFilterReceipt.ownerGraphFailure = graphFailure;
+            try {
+                std::cerr << "DXF export refused: "
+                          << spatialFilterReceipt.ownerGraphFailure
+                          << " generation=" << spatialFilterReceipt.generation
+                          << " typed=" << spatialFilterReceipt.typedCallbacks
+                          << " raw=" << spatialFilterReceipt.rawCallbacks << '\n';
+            } catch (...) {
+                // Diagnostic allocation cannot change the fail-closed result.
+            }
+            return false;
+        }
+        spatialFilterReceipt.ownerGraphFailure.clear();
+        state.hasAdmittedSpatialFilters = true;
+    }
+    m_requireCompleteDwgOutputQualification = requireCompleteDwgRead
+        && cData->sourceFormat == dx_source_format::DWG;
+    if (requireResolvedOwners
+        && cData->sourceFormat == dx_source_format::DXF) {
+        if (!prepareDxfDynamicBlockReplaySources(
+                v, debug || requireResolvedOwners)
+            || !prepareDxfAssociativeReplaySources(
+                v, debug || requireResolvedOwners)) {
+            reportPreflightFailure(
+                "same-version DXF dynamic/associative raw replay profile");
+            return false;
+        }
+        const dx_associativeDxfImportReceipt& receipt =
+            cData->associativeDxfImport;
+        const std::size_t observed = std::max(
+            receipt.typedCallbacks, receipt.rawCallbacks);
+        const std::size_t storedTyped = cData->associativeObjects.size();
+        const std::size_t storedRaw = cData->rawAssociativeObjects.size();
+        if (observed != 0u || receipt.resourceLimitExceeded
+            || receipt.captureFailed || storedTyped != 0u || storedRaw != 0u) {
+            const bool receiptMatchesImport =
+                receipt.generation == cData->importGeneration
+                && receipt.sourceFormat == dx_source_format::DXF
+                && receipt.sourceVersion == cData->sourceVersion
+                && receipt.successful && receipt.captureComplete
+                && receipt.typedRange.begin == 0u
+                && receipt.typedRange.end == storedTyped
+                && receipt.rawRange.begin == 0u
+                && receipt.rawRange.end == storedRaw
+                && storedTyped == observed && storedRaw == observed;
+            if (!receiptMatchesImport
+                || receipt.retainedRecords < observed
+                || m_dxfAssociativeReplayPreparedRecords < observed
+                || receipt.resourceLimitExceeded || receipt.captureFailed) {
+                try {
+                    std::cerr
+                        << "DXF export preflight failed: "
+                           "associative-dxf-records-not-admitted"
+                        << " generation=" << receipt.generation
+                        << " typed=" << receipt.typedCallbacks
+                        << " raw=" << receipt.rawCallbacks
+                        << " typedStored=" << storedTyped
+                        << " rawStored=" << storedRaw
+                        << " groups=" << receipt.rawGroupCount
+                        << " handleCodeGroups="
+                        << receipt.unclassifiedHandleCodeGroups
+                        << " handleCodeScanComplete="
+                        << (receipt.handleCodeScanComplete ? 1 : 0)
+                        << " rootedOwnerChains=" << receipt.rootedOwnerChains
+                        << " ownerChainScanComplete="
+                        << (receipt.ownerChainScanComplete ? 1 : 0)
+                        << " bytes=" << receipt.retainedBytes
+                        << " retained=" << receipt.retainedRecords
+                        << " qualified=" << receipt.qualifiedRecords
+                        << " captureComplete="
+                        << (receipt.captureComplete ? 1 : 0)
+                        << " limitExceeded="
+                        << (receipt.resourceLimitExceeded ? 1 : 0)
+                        << '\n';
+                } catch (...) {
+                    // Reporting cannot authorize lossy publication.
+                }
+                return false;
+            }
+        }
+    }
+    if (requireCompleteDwgRead
+        && cData->sourceFormat == dx_source_format::DWG) {
+        const dx_associativeDwgImportReceipt& receipt =
+            cData->associativeDwgImport;
+        const std::size_t stored = cData->dwgAssociativeObjects.size();
+        if (receipt.typedCallbacks != 0u || stored != 0u
+            || receipt.resourceLimitExceeded || receipt.captureFailed
+            || cData->dwgAssociativeCaptureFailed) {
+            const bool receiptMatchesImport =
+                receipt.generation == cData->importGeneration
+                && receipt.sourceVersion == cData->sourceVersion
+                && receipt.successful && receipt.captureComplete
+                && receipt.typedRange.begin == 0u
+                && receipt.typedRange.begin <= receipt.typedRange.end
+                && receipt.typedRange.end == stored
+                && stored - receipt.typedRange.begin
+                    == receipt.typedCallbacks;
+            if (!receiptMatchesImport || receipt.resourceLimitExceeded
+                || receipt.captureFailed
+                || cData->dwgAssociativeCaptureFailed) {
+            try {
+                std::cerr
+                    << "DXF export preflight failed: "
+                       "dwg-associative-capture-not-admitted"
+                    << " generation=" << receipt.generation
+                    << " callbacks=" << receipt.typedCallbacks
+                    << " stored=" << stored
+                    << " receiptMatches=" << (receiptMatchesImport ? 1 : 0)
+                    << " captureComplete="
+                    << (receipt.captureComplete ? 1 : 0)
+                    << " graphAuditAttempted="
+                    << (receipt.graphAuditAttempted ? 1 : 0)
+                    << " bodies=" << receipt.dimensionDependencyBodies
+                    << " bodyDependencyEdges="
+                    << receipt.bodyDependencyEdges
+                    << " dependencyGroupEdges="
+                    << receipt.dependencyGroupEdges
+                    << " groupNetworkEdges="
+                    << receipt.groupNetworkEdges
+                    << " constraintGroupRecords="
+                    << receipt.constraintGroupRecords
+                    << " constraintGroupActionListsParsed="
+                    << receipt.constraintGroupActionListsParsed
+                    << " constraintGroupActionReferences="
+                    << receipt.constraintGroupActionReferences
+                    << " constraintGroupActionTargetsVerified="
+                    << receipt.constraintGroupActionTargetsVerified
+                    << " constraintGroupActionLimitExceeded="
+                    << (receipt.constraintGroupActionLimitExceeded ? 1 : 0)
+                    << " constraintGroupActionClosureComplete="
+                    << (receipt.constraintGroupActionClosureComplete ? 1 : 0)
+                    << " constraintGroupNodeRecords="
+                    << receipt.constraintGroupNodeRecords
+                    << " constraintGroupNodeConnectionReferences="
+                    << receipt.constraintGroupNodeConnectionReferences
+                    << " constraintGroupNodeConnectionTargetsVerified="
+                    << receipt
+                           .constraintGroupNodeConnectionTargetsVerified
+                    << " constraintGroupNodeUndirectedEdgesVerified="
+                    << receipt
+                           .constraintGroupNodeUndirectedEdgesVerified
+                    << " constraintGroupRigidSetMemberReferences="
+                    << receipt.constraintGroupRigidSetMemberReferences
+                    << " constraintGroupRigidSetMembersVerified="
+                    << receipt.constraintGroupRigidSetMembersVerified
+                    << " constraintGroupRigidSetOwnershipEdgesVerified="
+                    << receipt
+                           .constraintGroupRigidSetOwnershipEdgesVerified
+                    << " constraintGroupNodeLimitExceeded="
+                    << (receipt.constraintGroupNodeLimitExceeded ? 1 : 0)
+                    << " constraintGroupNodeGraphClosureComplete="
+                    << (receipt.constraintGroupNodeGraphClosureComplete ? 1 : 0)
+                    << " constraintGroupGeometryDependencyReferences="
+                    << receipt.constraintGroupGeometryDependencyReferences
+                    << " constraintGroupGeometryDependencyTargetsVerified="
+                    << receipt.constraintGroupGeometryDependencyTargetsVerified
+                    << " constraintGroupGeometryDependencyActionEdgesVerified="
+                    << receipt
+                           .constraintGroupGeometryDependencyActionEdgesVerified
+                    << " constraintGroupDependentOnObjectReferences="
+                    << receipt.constraintGroupDependentOnObjectReferences
+                    << " constraintGroupDependentOnObjectTargetsVerified="
+                    << receipt.constraintGroupDependentOnObjectTargetsVerified
+                    << " constraintGroupDependentOnObjectOwnerRoutesVerified="
+                    << receipt
+                           .constraintGroupDependentOnObjectOwnerRoutesVerified
+                    << " constraintGroupDependentOnObjectReactorBacklinksVerified="
+                    << receipt
+                           .constraintGroupDependentOnObjectReactorBacklinksVerified
+                    << " constraintGroupReadDependencyReferences="
+                    << receipt.constraintGroupReadDependencyReferences
+                    << " constraintGroupNodeHandleReferences="
+                    << receipt.constraintGroupNodeHandleReferences
+                    << " constraintGroupDependencyLinkReferences="
+                    << receipt.constraintGroupDependencyLinkReferences
+                    << " constraintGroupDependencyLinkTargetsVerified="
+                    << receipt.constraintGroupDependencyLinkTargetsVerified
+                    << " constraintGroupDependencyLinkActionEdgesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkActionEdgesVerified
+                    << " constraintGroupDependencyLinkReciprocalEdgesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkReciprocalEdgesVerified
+                    << " constraintGroupDependencyLinkEntityTargetsVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityTargetsVerified
+                    << " constraintGroupDependencyLinkEntityOwnerRoutesVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityOwnerRoutesVerified
+                    << " constraintGroupDependencyLinkEntityReactorBacklinksVerified="
+                    << receipt
+                           .constraintGroupDependencyLinkEntityReactorBacklinksVerified
+                    << " constraintGroupNestedReadOwnerEdgesVerified="
+                    << receipt.constraintGroupNestedReadOwnerEdgesVerified
+                    << " constraintGroupGeometryDependencyLimitExceeded="
+                    << (receipt.constraintGroupGeometryDependencyLimitExceeded
+                            ? 1 : 0)
+                    << " constraintGroupGeometryDependencyClosureComplete="
+                    << (receipt.constraintGroupGeometryDependencyClosureComplete
+                            ? 1 : 0)
+                    << " associativeNetworkRecords="
+                    << receipt.associativeNetworkRecords
+                    << " associativeNetworkActionListsParsed="
+                    << receipt.associativeNetworkActionListsParsed
+                    << " associativeNetworkActionReferences="
+                    << receipt.associativeNetworkActionReferences
+                    << " associativeNetworkActionTargetsVerified="
+                    << receipt.associativeNetworkActionTargetsVerified
+                    << " associativeNetworkParentEdgesVerified="
+                    << receipt.associativeNetworkParentEdgesVerified
+                    << " associativeNetworkRootRecords="
+                    << receipt.associativeNetworkRootRecords
+                    << " associativeNetworkDictionaryEntryReferences="
+                    << receipt.associativeNetworkDictionaryEntryReferences
+                    << " associativeNetworkDictionaryEntriesVerified="
+                    << receipt.associativeNetworkDictionaryEntriesVerified
+                    << " associativeNetworkDictionaryOwnerChainReferences="
+                    << receipt
+                           .associativeNetworkDictionaryOwnerChainReferences
+                    << " associativeNetworkDictionaryOwnerEdgesVerified="
+                    << receipt
+                           .associativeNetworkDictionaryOwnerEdgesVerified
+                    << " associativeNetworkDictionaryNodAnchorsVerified="
+                    << receipt
+                           .associativeNetworkDictionaryNodAnchorsVerified
+                    << " associativeNetworkDictionaryBlockRecordAnchorsVerified="
+                    << receipt
+                           .associativeNetworkDictionaryBlockRecordAnchorsVerified
+                    << " associativeNetworkActionLimitExceeded="
+                    << (receipt.associativeNetworkActionLimitExceeded ? 1 : 0)
+                    << " associativeNetworkDictionaryOwnerChainLimitExceeded="
+                    << (receipt
+                            .associativeNetworkDictionaryOwnerChainLimitExceeded
+                            ? 1 : 0)
+                    << " associativeNetworkActionClosureComplete="
+                    << (receipt.associativeNetworkActionClosureComplete ? 1 : 0)
+                    << " associativeNetworkDictionaryEntryClosureComplete="
+                    << (receipt.associativeNetworkDictionaryEntryClosureComplete
+                            ? 1 : 0)
+                    << " associativeNetworkDictionaryOwnerChainsComplete="
+                    << (receipt
+                            .associativeNetworkDictionaryOwnerChainsComplete
+                            ? 1 : 0)
+                    << " associativeNetworkParentChainsComplete="
+                    << (receipt.associativeNetworkParentChainsComplete ? 1 : 0)
+                    << " associativeActionRecords="
+                    << receipt.associativeActionRecords
+                    << " associativeActionBodyReferences="
+                    << receipt.associativeActionBodyReferences
+                    << " associativeActionDependencyReferences="
+                    << receipt.associativeActionDependencyReferences
+                    << " associativeActionOwnedParamReferences="
+                    << receipt.associativeActionOwnedParamReferences
+                    << " associativeActionReferenceLimitExceeded="
+                    << (receipt.associativeActionReferenceLimitExceeded
+                            ? 1 : 0)
+                    << " associativeActionEmptyReferenceProfileComplete="
+                    << (receipt.associativeActionEmptyReferenceProfileComplete
+                            ? 1 : 0)
+                    << " associativeValueDependencyRecords="
+                    << receipt.associativeValueDependencyRecords
+                    << " associativeValueDependencyReferences="
+                    << receipt.associativeValueDependencyReferences
+                    << " associativeValueDependencyTargetsVerified="
+                    << receipt.associativeValueDependencyTargetsVerified
+                    << " associativeValueDependencyOwnerRoutesVerified="
+                    << receipt.associativeValueDependencyOwnerRoutesVerified
+                    << " associativeValueDependencyGroupActionEdgesVerified="
+                    << receipt.associativeValueDependencyGroupActionEdgesVerified
+                    << " associativeValueDependencyVariableOwnerEdgesVerified="
+                    << receipt.associativeValueDependencyVariableOwnerEdgesVerified
+                    << " associativeValueDependencyNetworkEdgesVerified="
+                    << receipt.associativeValueDependencyNetworkEdgesVerified
+                    << " associativeValueDependencyReactorBacklinksVerified="
+                    << receipt.associativeValueDependencyReactorBacklinksVerified
+                    << " associativeValueDependencyLinkReferences="
+                    << receipt.associativeValueDependencyLinkReferences
+                    << " associativeValueDependencyLinkTargetsVerified="
+                    << receipt.associativeValueDependencyLinkTargetsVerified
+                    << " associativeValueDependencyLinkReciprocalEdgesVerified="
+                    << receipt.associativeValueDependencyLinkReciprocalEdgesVerified
+                    << " associativeValueDependencyLinkSourceEdgesVerified="
+                    << receipt.associativeValueDependencyLinkSourceEdgesVerified
+                    << " associativeValueDependencyLinkNetworkEdgesVerified="
+                    << receipt.associativeValueDependencyLinkNetworkEdgesVerified
+                    << " associativeValueDependencyLimitExceeded="
+                    << (receipt.associativeValueDependencyLimitExceeded
+                            ? 1 : 0)
+                    << " associativeValueDependencyClosureComplete="
+                    << (receipt.associativeValueDependencyClosureComplete
+                            ? 1 : 0)
+                    << " associativeDependencyRecords="
+                    << receipt.associativeDependencyRecords
+                    << " associativeDependencyTargetReferences="
+                    << receipt.associativeDependencyTargetReferences
+                    << " associativeDependencyDimensionTargetsVerified="
+                    << receipt.associativeDependencyDimensionTargetsVerified
+                    << " associativeDependencyBlockParameterTargetsVerified="
+                    << receipt.associativeDependencyBlockParameterTargetsVerified
+                    << " associativeDependencyTargetOwnerRoutesVerified="
+                    << receipt.associativeDependencyTargetOwnerRoutesVerified
+                    << " associativeDependencyOwnerGroupRoutesVerified="
+                    << receipt.associativeDependencyOwnerGroupRoutesVerified
+                    << " associativeDependencyNetworkEdgesVerified="
+                    << receipt.associativeDependencyNetworkEdgesVerified
+                    << " associativeDependencyBodyReferences="
+                    << receipt.associativeDependencyBodyReferences
+                    << " associativeDependencyDimensionBodiesVerified="
+                    << receipt.associativeDependencyDimensionBodiesVerified
+                    << " associativeDependencyBlockParameterBodiesVerified="
+                    << receipt.associativeDependencyBlockParameterBodiesVerified
+                    << " associativeDependencyBodyOwnerEdgesVerified="
+                    << receipt.associativeDependencyBodyOwnerEdgesVerified
+                    << " associativeDependencyReactorBacklinksVerified="
+                    << receipt.associativeDependencyReactorBacklinksVerified
+                    << " associativeDependencyLinkReferences="
+                    << receipt.associativeDependencyLinkReferences
+                    << " associativeDependencyLinkTargetsVerified="
+                    << receipt.associativeDependencyLinkTargetsVerified
+                    << " associativeDependencyLinkReciprocalEdgesVerified="
+                    << receipt.associativeDependencyLinkReciprocalEdgesVerified
+                    << " associativeDependencyLinkTargetEdgesVerified="
+                    << receipt.associativeDependencyLinkTargetEdgesVerified
+                    << " associativeDependencyLinkOwnerRoutesVerified="
+                    << receipt.associativeDependencyLinkOwnerRoutesVerified
+                    << " associativeDependencyLimitExceeded="
+                    << (receipt.associativeDependencyLimitExceeded ? 1 : 0)
+                    << " associativeDependencyClosureComplete="
+                    << (receipt.associativeDependencyClosureComplete ? 1 : 0)
+                    << " selectedGraphEdgesComplete="
+                    << (receipt.selectedGraphEdgesComplete ? 1 : 0)
+                    << " limitExceeded="
+                    << (receipt.resourceLimitExceeded ? 1 : 0) << '\n';
+            } catch (...) {
+                // Reporting cannot authorize lossy publication.
+            }
+            return false;
+            }
+        }
+    }
+    const bool hasNamedResourceRecords =
+        !cData->scales.empty() || !cData->dictionaryVars.empty()
+        || !cData->mLineStyles.empty() || !cData->mLeaderStyles.empty()
+        || !cData->rawNamedResourceObjects.empty();
+    if (hasNamedResourceRecords
+        && !cData->hasSingleSuccessfulNamedResourceImport()) {
+        m_extensionGraphStats = {};
+        m_extensionGraphFailure = ExtensionGraphFailure::InvalidGraph;
+        m_extensionGraphFailureDetail =
+            "named-resource output requires one successful, source-matched import generation";
+        reportPreflightFailure("named-resource source generation");
+        return false;
+    }
+    state.hasModelDocViewStyleRecords =
+        !cData->detailViewStyles.empty()
+        || !cData->sectionViewStyles.empty()
+        || !cData->rawDetailViewStyles.empty()
+        || !cData->rawSectionViewStyles.empty();
+    if (state.hasModelDocViewStyleRecords) {
+        if (!cData->hasSingleSuccessfulModelDocViewStyleImport()) {
+            reportPreflightFailure("ModelDocViewStyle source generation");
+            return false;
+        }
+        if (!cData->hasClosedModelDocViewStyleResourceReferences()) {
+            reportPreflightFailure(
+                "ModelDocViewStyle resource-reference closure");
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DXF
+            && cData->sourceVersion != v) {
+            reportPreflightFailure(
+                "ModelDocViewStyle raw replay requires the exact DXF source version");
+            return false;
+        }
+        if (cData->sourceFormat == dx_source_format::DWG
+            && cData->sourceVersion != v) {
+            reportPreflightFailure(
+                "typed DWG ModelDocViewStyle serialization requires the exact DWG source version");
+            return false;
+        }
+        if (cData->sourceFormat != dx_source_format::DXF
+            && cData->sourceFormat != dx_source_format::DWG) {
+            reportPreflightFailure(
+                "ModelDocViewStyle output requires a qualified DXF or DWG source");
+            return false;
+        }
+        if (!cData->hasNamedObjectDictionary
+            || cData->namedObjectDictionary.handle == 0
+            || cData->namedObjectDictionary.handle == DRW::NoHandle) {
+            reportPreflightFailure(
+                "ModelDocViewStyle replay requires the position-identified NOD");
+            return false;
+        }
+
+        const auto hasClosedArrowBlock = [cData](std::uint32_t handle) {
+            if (handle == 0)
+                return true;
+            const DRW_Block_Record* target = nullptr;
+            std::size_t targetCount = 0;
+            for (const DRW_Block_Record& record : cData->blockRecords) {
+                if (record.handle != handle)
+                    continue;
+                target = &record;
+                ++targetCount;
+            }
+            if (targetCount != 1u || target == nullptr
+                || target->name.empty())
+                return false;
+            const dx_ifaceBlock* body = nullptr;
+            std::size_t bodyCount = 0;
+            for (const dx_ifaceBlock* candidate : cData->blocks) {
+                if (candidate == nullptr
+                    || candidate->parentHandle != handle
+                    || layoutSymbolKey(candidate->name)
+                        != layoutSymbolKey(target->name))
+                    continue;
+                body = candidate;
+                ++bodyCount;
+            }
+            return bodyCount == 1u && body != nullptr
+                && body->hasEndBlockData
+                && body->endBlockData.parentHandle == handle;
+        };
+        for (const DRW_DetailViewStyle& style : cData->detailViewStyles) {
+            if (!hasClosedArrowBlock(style.m_arrowSymbolHandle)) {
+                reportPreflightFailure(
+                    "DETAILVIEWSTYLE arrow BLOCK_RECORD/body closure");
+                return false;
+            }
+        }
+        for (const DRW_SectionViewStyle& style : cData->sectionViewStyles) {
+            if (!hasClosedArrowBlock(style.m_arrowStartSymbolHandle)
+                || !hasClosedArrowBlock(style.m_arrowEndSymbolHandle)) {
+                reportPreflightFailure(
+                    "SECTIONVIEWSTYLE arrow BLOCK_RECORD/body closure");
+                return false;
+            }
+        }
+    }
+    if (cData->sourceFormat == dx_source_format::DWG
+        && readCompletenessPolicy
+               == dx_dwgReadCompletenessPolicy::AllowPartial
+        && !dwgReadOutcomeAllowsBoundedPartialExport(*cData)) {
+        reportPreflightFailure(
+            "partial DWG output requires a successful read and finalized, bounded frame dispositions");
+        return false;
+    }
+    if (requireCompleteDwgRead
+        && cData->sourceFormat == dx_source_format::DWG
+        && !strictDwgReadOutcomeIsComplete(*cData, v)) {
+        reportPreflightFailure(
+            "strict-complete conversion requires successful, complete DWG read disposition");
+        return false;
+    }
+    return true;
+}
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -509,722 +1237,12 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             std::cerr << "DXF export preflight failed: " << stage << '\n';
         }
     };
-    if (cData == nullptr) {
-        m_hatchGraphStats = {};
-        m_hatchGraphFailure = ExtensionGraphFailure::InvalidGraph;
-        reportPreflightFailure("HATCH graph source drawing is null");
+    DxfExportPreflightState preflightState;
+    if (!prepareDxfExportPreflight(
+            cData, v, binary, debug, requireResolvedOwners,
+            readCompletenessPolicy, requireCompleteDwgRead,
+            ac1027GuardStrict, preflightState))
         return false;
-    }
-    if (cData->m_dxfWideProjectionRequired
-        && (!cData->m_dxfWideProjection || !requireResolvedOwners || v!=DRW::AC1027
-            || (binary!=cData->m_dxfWideProjection->normalized.source.binary
-                && !cData->m_dxfWideProjection->normalized.source.crossEncodingSafe))) {
-        reportPreflightFailure("wide DXF graph requires strict, same-version output and safe text for encoding changes");
-        return false;
-    }
-    if (cData->sourceFormat == dx_source_format::DWG
-        && cData->sourceVersion == DRW::AC1021
-        && (cData->m_dwgBlockControlCaptureFailed
-            || (cData->m_dwgBlockControlPublicationSeen
-                && cData->m_dwgBlockControlGeneration == cData->importGeneration
-                && cData->m_dwgBlockControlPublication.m_numReactors != 0))) {
-        reportPreflightFailure(
-            "AC1021 BLOCK_CONTROL reactor references lack a closed DXF output route");
-        return false;
-    }
-    if (readCompletenessPolicy != dx_dwgReadCompletenessPolicy::Legacy
-        && readCompletenessPolicy
-               != dx_dwgReadCompletenessPolicy::RequireComplete
-        && readCompletenessPolicy
-               != dx_dwgReadCompletenessPolicy::AllowPartial) {
-        reportPreflightFailure("unknown DWG read completeness policy");
-        return false;
-    }
-    // Source owner/member roles and entity references are not yet all bound.
-    if (ac1027GuardStrict && cData->m_unqualifiedAc1027DwgImport) {
-        reportPreflightFailure("AC1027 DWG source references are not fully qualified");
-        return false;
-    }
-    if (requireResolvedOwners
-        || readCompletenessPolicy
-               == dx_dwgReadCompletenessPolicy::RequireComplete) {
-        std::string ucsBaseFailure;
-        if (!validateUcsBaseHeaderTargets(*cData, ucsBaseFailure)) {
-            reportPreflightFailure(ucsBaseFailure);
-            return false;
-        }
-    }
-    if (requireResolvedOwners && cData->unmodeledDxfObjectSeen) {
-        reportPreflightFailure(
-            "unmodeled OBJECTS record has no qualified owner/remap/output route");
-        return false;
-    }
-    if (cData->tableGeometryCaptureFailed
-        || (cData->standaloneTableGeometryPresent
-            && cData->tableGeometries.empty())) {
-        std::cerr << "DXF export refused: standalone TABLEGEOMETRY "
-                     "capture is incomplete; output would be incomplete\n";
-        return false;
-    }
-    if (cData->tableContentCaptureFailed
-        || (cData->standaloneTableContentPresent
-            && cData->tableContents.empty())) {
-        reportPreflightFailure(
-            "TABLECONTENT callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->standaloneObjectContextDataPresent) {
-        try {
-            std::cerr << "DXF export refused: standalone DWG "
-                         "OBJECTCONTEXTDATA has no qualified replay path; "
-                         "output would be incomplete\n";
-        } catch (...) {
-            // Diagnostics cannot authorize publication of incomplete output.
-        }
-        return false;
-    }
-    if (cData->dataLinkCaptureFailed) {
-        reportPreflightFailure(
-            "DATALINK callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->pointCloudObjectCaptureFailed) {
-        reportPreflightFailure(
-            "point-cloud definition/object capture incomplete or over budget");
-        return false;
-    }
-    if (cData->groupCaptureFailed || cData->groupNameResolutionFailed) {
-        reportPreflightFailure(
-            "GROUP callback capture or ACAD_GROUP name resolution incomplete");
-        return false;
-    }
-    if (!validateNamedObjectRootForExport(*cData, "ACAD_GROUP")) {
-        reportPreflightFailure(
-            "ACAD_GROUP root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
-        return false;
-    }
-    if (!validateNamedObjectRootForExport(*cData, "ACAD_MLEADERSTYLE")) {
-        reportPreflightFailure(
-            "ACAD_MLEADERSTYLE root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
-        return false;
-    }
-    if (!validateNamedObjectRootForExport(*cData, "ACAD_SCALELIST")) {
-        reportPreflightFailure(
-            "ACAD_SCALELIST root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
-        return false;
-    }
-    if (!validateNamedObjectRootForExport(*cData, "ACAD_MLINESTYLE")) {
-        reportPreflightFailure(
-            "ACAD_MLINESTYLE root is duplicated, aliased, or not a unique NOD-owned DICTIONARY");
-        return false;
-    }
-    // AC1012 has no serialized dictionary cloning field. Keep this selected
-    // semantic profile guarded even if opaque callback output is later
-    // qualified; that cannot establish AutoCAD's duplicate-merge default.
-    if (requireCompleteDwgRead
-        && cData->sourceFormat == dx_source_format::DWG
-        && cData->sourceVersion == DRW::AC1012
-        && cData->hasNamedObjectDictionary) {
-        const DRW_Dictionary::Entry* mlineStyleRoot = nullptr;
-        for (const auto& entry : cData->namedObjectDictionary.m_entries) {
-            if (entry.m_name != "ACAD_MLINESTYLE")
-                continue;
-            if (mlineStyleRoot != nullptr) {
-                mlineStyleRoot = nullptr;
-                break;
-            }
-            mlineStyleRoot = &entry;
-        }
-        if (mlineStyleRoot != nullptr && mlineStyleRoot->m_handle != 0u) {
-            const auto dictionary = std::find_if(
-                cData->dictionaries.begin(), cData->dictionaries.end(),
-                [mlineStyleRoot](const DRW_Dictionary& candidate) {
-                    return candidate.handle == mlineStyleRoot->m_handle;
-                });
-            const bool uniqueDictionary = dictionary != cData->dictionaries.end()
-                && std::count_if(cData->dictionaries.begin(),
-                    cData->dictionaries.end(), [mlineStyleRoot](
-                        const DRW_Dictionary& candidate) {
-                            return candidate.handle == mlineStyleRoot->m_handle;
-                        }) == 1;
-            const bool containsMlineStyle = uniqueDictionary
-                && std::any_of(cData->mLineStyles.begin(),
-                    cData->mLineStyles.end(), [&dictionary, &mlineStyleRoot](
-                        const DRW_MLineStyle& style) {
-                            return style.handle != 0u
-                                && style.parentHandle == mlineStyleRoot->m_handle
-                                && std::any_of(dictionary->m_entries.begin(),
-                                    dictionary->m_entries.end(), [&style](
-                                        const DRW_Dictionary::Entry& entry) {
-                                            // A producer may spell the dictionary key and
-                                            // style name differently. Their handle/owner
-                                            // relationship is enough to retain this guard;
-                                            // it does not establish name equivalence.
-                                            return entry.m_handle == style.handle;
-                                        });
-                        });
-            if (containsMlineStyle) {
-                reportPreflightFailure(
-                    "AC1012 ACAD_MLINESTYLE dictionary duplicate-merge semantics lack native qualification");
-                return false;
-            }
-        }
-    }
-    if (!hasUnchangedRasterDwgSources()) {
-        const bool ownerBackReference = std::any_of(
-            cData->m_rasterDwgSources.begin(), cData->m_rasterDwgSources.end(),
-            [](const auto& item) {
-                return item.second.wireObserved
-                    && item.second.wire.status
-                        == dx_raster_wire::Status::KnownSoftPointerOwnerBackReference;
-            });
-        reportPreflightFailure(ownerBackReference
-            ? "DWG IMAGEDEF owner back-reference output behavior is not qualified"
-            : "DWG IMAGEDEF/reactor source capture or immutable payload correlation failed");
-        return false;
-    }
-    if (cData->hasStandardDwgObjectCaptureFailure()) {
-        reportPreflightFailure(
-            "standard DWG object source capture incomplete, ambiguous, or over budget");
-        return false;
-    }
-    if (cData->hasStandardDwgObjectPayloadFailure()) {
-        reportPreflightFailure(
-            "standard DWG object raw/typed payload correlation failed");
-        return false;
-    }
-    if (!r13DictionaryOwnershipMarkersSafe(*cData)) {
-        reportPreflightFailure(
-            "AC1012 dictionary ownership marker output behavior is not qualified");
-        return false;
-    }
-    if (!hasUnchangedStandardDwgObjectSources()) {
-        reportPreflightFailure(
-            "standard DWG object source model changed, disappeared, or became ambiguous");
-        return false;
-    }
-    if (cData->xRecordCaptureFailed) {
-        reportPreflightFailure(
-            "XRECORD callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->materialCaptureFailed) {
-        reportPreflightFailure(
-            "MATERIAL typed callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->backgroundSunTypedCaptureFailed) {
-        reportPreflightFailure(
-            "BACKGROUND/SUN typed callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->dictionaryCaptureFailed) {
-        reportPreflightFailure(
-            "DICTIONARY typed callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->dxfClassCaptureFailed) {
-        reportPreflightFailure(
-            "CLASSES typed callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->basicTableCaptureFailed) {
-        reportPreflightFailure(
-            "APPID/BLOCK_RECORD/DIMSTYLE/LAYER/LTYPE/LAYOUT/VIEW/UCS/VPORT/STYLE typed callback capture incomplete or over budget");
-        return false;
-    }
-    if (cData->dictionaryDefaultTypedCaptureFailed) {
-        reportPreflightFailure(
-            "DICTIONARYWDFLT/PLACEHOLDER typed capture incomplete or over budget");
-        return false;
-    }
-    if (cData->mLineStyleCaptureFailed
-        || cData->namedResourceTypedCaptureFailed
-        || cData->namedResourceTypedResourceLimitExceeded
-        || cData->rawNamedResourceCaptureFailed) {
-        reportPreflightFailure(
-            "named-resource typed/raw capture incomplete or over budget");
-        return false;
-    }
-    if (cData->modelDocViewStyleTypedCaptureFailed
-        || cData->modelDocViewStyleTypedResourceLimitExceeded) {
-        reportPreflightFailure(
-            "ModelDocViewStyle typed capture incomplete or over budget");
-        return false;
-    }
-    dx_spatialFilterImportReceipt& spatialFilterReceipt =
-        cData->spatialFilterImport;
-    std::vector<std::uint32_t> spatialFilterDictionaryHandles;
-    std::vector<std::uint32_t> spatialFilterXRecordHandles;
-    std::vector<std::uint32_t> spatialFilterHandles;
-    bool hasAdmittedSpatialFilters = false;
-    if (!cData->spatialFilters.empty()
-        || !cData->rawSpatialFilterObjects.empty()
-        || spatialFilterReceipt.typedCallbacks != 0u
-        || spatialFilterReceipt.rawCallbacks != 0u
-        || spatialFilterReceipt.resourceLimitExceeded
-        || spatialFilterReceipt.captureFailed) {
-        std::string graphFailure;
-        spatialFilterReceipt.ownerGraphComplete =
-            validateSpatialFilterOwnerGraph(
-                *cData, v, graphFailure, spatialFilterDictionaryHandles,
-                spatialFilterXRecordHandles, spatialFilterHandles);
-        if (!spatialFilterReceipt.ownerGraphComplete) {
-            spatialFilterReceipt.ownerGraphFailure = graphFailure;
-            try {
-                std::cerr << "DXF export refused: "
-                          << spatialFilterReceipt.ownerGraphFailure
-                          << " generation=" << spatialFilterReceipt.generation
-                          << " typed=" << spatialFilterReceipt.typedCallbacks
-                          << " raw=" << spatialFilterReceipt.rawCallbacks << '\n';
-            } catch (...) {
-                // Diagnostic allocation cannot change the fail-closed result.
-            }
-            return false;
-        }
-        spatialFilterReceipt.ownerGraphFailure.clear();
-        hasAdmittedSpatialFilters = true;
-    }
-    m_requireCompleteDwgOutputQualification = requireCompleteDwgRead
-        && cData->sourceFormat == dx_source_format::DWG;
-    if (requireResolvedOwners
-        && cData->sourceFormat == dx_source_format::DXF) {
-        if (!prepareDxfDynamicBlockReplaySources(
-                v, debug || requireResolvedOwners)
-            || !prepareDxfAssociativeReplaySources(
-                v, debug || requireResolvedOwners)) {
-            reportPreflightFailure(
-                "same-version DXF dynamic/associative raw replay profile");
-            return false;
-        }
-        const dx_associativeDxfImportReceipt& receipt =
-            cData->associativeDxfImport;
-        const std::size_t observed = std::max(
-            receipt.typedCallbacks, receipt.rawCallbacks);
-        const std::size_t storedTyped = cData->associativeObjects.size();
-        const std::size_t storedRaw = cData->rawAssociativeObjects.size();
-        if (observed != 0u || receipt.resourceLimitExceeded
-            || receipt.captureFailed || storedTyped != 0u || storedRaw != 0u) {
-            const bool receiptMatchesImport =
-                receipt.generation == cData->importGeneration
-                && receipt.sourceFormat == dx_source_format::DXF
-                && receipt.sourceVersion == cData->sourceVersion
-                && receipt.successful && receipt.captureComplete
-                && receipt.typedRange.begin == 0u
-                && receipt.typedRange.end == storedTyped
-                && receipt.rawRange.begin == 0u
-                && receipt.rawRange.end == storedRaw
-                && storedTyped == observed && storedRaw == observed;
-            if (!receiptMatchesImport
-                || receipt.retainedRecords < observed
-                || m_dxfAssociativeReplayPreparedRecords < observed
-                || receipt.resourceLimitExceeded || receipt.captureFailed) {
-                try {
-                    std::cerr
-                        << "DXF export preflight failed: "
-                           "associative-dxf-records-not-admitted"
-                        << " generation=" << receipt.generation
-                        << " typed=" << receipt.typedCallbacks
-                        << " raw=" << receipt.rawCallbacks
-                        << " typedStored=" << storedTyped
-                        << " rawStored=" << storedRaw
-                        << " groups=" << receipt.rawGroupCount
-                        << " handleCodeGroups="
-                        << receipt.unclassifiedHandleCodeGroups
-                        << " handleCodeScanComplete="
-                        << (receipt.handleCodeScanComplete ? 1 : 0)
-                        << " rootedOwnerChains=" << receipt.rootedOwnerChains
-                        << " ownerChainScanComplete="
-                        << (receipt.ownerChainScanComplete ? 1 : 0)
-                        << " bytes=" << receipt.retainedBytes
-                        << " retained=" << receipt.retainedRecords
-                        << " qualified=" << receipt.qualifiedRecords
-                        << " captureComplete="
-                        << (receipt.captureComplete ? 1 : 0)
-                        << " limitExceeded="
-                        << (receipt.resourceLimitExceeded ? 1 : 0)
-                        << '\n';
-                } catch (...) {
-                    // Reporting cannot authorize lossy publication.
-                }
-                return false;
-            }
-        }
-    }
-    if (requireCompleteDwgRead
-        && cData->sourceFormat == dx_source_format::DWG) {
-        const dx_associativeDwgImportReceipt& receipt =
-            cData->associativeDwgImport;
-        const std::size_t stored = cData->dwgAssociativeObjects.size();
-        if (receipt.typedCallbacks != 0u || stored != 0u
-            || receipt.resourceLimitExceeded || receipt.captureFailed
-            || cData->dwgAssociativeCaptureFailed) {
-            const bool receiptMatchesImport =
-                receipt.generation == cData->importGeneration
-                && receipt.sourceVersion == cData->sourceVersion
-                && receipt.successful && receipt.captureComplete
-                && receipt.typedRange.begin == 0u
-                && receipt.typedRange.begin <= receipt.typedRange.end
-                && receipt.typedRange.end == stored
-                && stored - receipt.typedRange.begin
-                    == receipt.typedCallbacks;
-            if (!receiptMatchesImport || receipt.resourceLimitExceeded
-                || receipt.captureFailed
-                || cData->dwgAssociativeCaptureFailed) {
-            try {
-                std::cerr
-                    << "DXF export preflight failed: "
-                       "dwg-associative-capture-not-admitted"
-                    << " generation=" << receipt.generation
-                    << " callbacks=" << receipt.typedCallbacks
-                    << " stored=" << stored
-                    << " receiptMatches=" << (receiptMatchesImport ? 1 : 0)
-                    << " captureComplete="
-                    << (receipt.captureComplete ? 1 : 0)
-                    << " graphAuditAttempted="
-                    << (receipt.graphAuditAttempted ? 1 : 0)
-                    << " bodies=" << receipt.dimensionDependencyBodies
-                    << " bodyDependencyEdges="
-                    << receipt.bodyDependencyEdges
-                    << " dependencyGroupEdges="
-                    << receipt.dependencyGroupEdges
-                    << " groupNetworkEdges="
-                    << receipt.groupNetworkEdges
-                    << " constraintGroupRecords="
-                    << receipt.constraintGroupRecords
-                    << " constraintGroupActionListsParsed="
-                    << receipt.constraintGroupActionListsParsed
-                    << " constraintGroupActionReferences="
-                    << receipt.constraintGroupActionReferences
-                    << " constraintGroupActionTargetsVerified="
-                    << receipt.constraintGroupActionTargetsVerified
-                    << " constraintGroupActionLimitExceeded="
-                    << (receipt.constraintGroupActionLimitExceeded ? 1 : 0)
-                    << " constraintGroupActionClosureComplete="
-                    << (receipt.constraintGroupActionClosureComplete ? 1 : 0)
-                    << " constraintGroupNodeRecords="
-                    << receipt.constraintGroupNodeRecords
-                    << " constraintGroupNodeConnectionReferences="
-                    << receipt.constraintGroupNodeConnectionReferences
-                    << " constraintGroupNodeConnectionTargetsVerified="
-                    << receipt
-                           .constraintGroupNodeConnectionTargetsVerified
-                    << " constraintGroupNodeUndirectedEdgesVerified="
-                    << receipt
-                           .constraintGroupNodeUndirectedEdgesVerified
-                    << " constraintGroupRigidSetMemberReferences="
-                    << receipt.constraintGroupRigidSetMemberReferences
-                    << " constraintGroupRigidSetMembersVerified="
-                    << receipt.constraintGroupRigidSetMembersVerified
-                    << " constraintGroupRigidSetOwnershipEdgesVerified="
-                    << receipt
-                           .constraintGroupRigidSetOwnershipEdgesVerified
-                    << " constraintGroupNodeLimitExceeded="
-                    << (receipt.constraintGroupNodeLimitExceeded ? 1 : 0)
-                    << " constraintGroupNodeGraphClosureComplete="
-                    << (receipt.constraintGroupNodeGraphClosureComplete ? 1 : 0)
-                    << " constraintGroupGeometryDependencyReferences="
-                    << receipt.constraintGroupGeometryDependencyReferences
-                    << " constraintGroupGeometryDependencyTargetsVerified="
-                    << receipt.constraintGroupGeometryDependencyTargetsVerified
-                    << " constraintGroupGeometryDependencyActionEdgesVerified="
-                    << receipt
-                           .constraintGroupGeometryDependencyActionEdgesVerified
-                    << " constraintGroupDependentOnObjectReferences="
-                    << receipt.constraintGroupDependentOnObjectReferences
-                    << " constraintGroupDependentOnObjectTargetsVerified="
-                    << receipt.constraintGroupDependentOnObjectTargetsVerified
-                    << " constraintGroupDependentOnObjectOwnerRoutesVerified="
-                    << receipt
-                           .constraintGroupDependentOnObjectOwnerRoutesVerified
-                    << " constraintGroupDependentOnObjectReactorBacklinksVerified="
-                    << receipt
-                           .constraintGroupDependentOnObjectReactorBacklinksVerified
-                    << " constraintGroupReadDependencyReferences="
-                    << receipt.constraintGroupReadDependencyReferences
-                    << " constraintGroupNodeHandleReferences="
-                    << receipt.constraintGroupNodeHandleReferences
-                    << " constraintGroupDependencyLinkReferences="
-                    << receipt.constraintGroupDependencyLinkReferences
-                    << " constraintGroupDependencyLinkTargetsVerified="
-                    << receipt.constraintGroupDependencyLinkTargetsVerified
-                    << " constraintGroupDependencyLinkActionEdgesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkActionEdgesVerified
-                    << " constraintGroupDependencyLinkReciprocalEdgesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkReciprocalEdgesVerified
-                    << " constraintGroupDependencyLinkEntityTargetsVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityTargetsVerified
-                    << " constraintGroupDependencyLinkEntityOwnerRoutesVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityOwnerRoutesVerified
-                    << " constraintGroupDependencyLinkEntityReactorBacklinksVerified="
-                    << receipt
-                           .constraintGroupDependencyLinkEntityReactorBacklinksVerified
-                    << " constraintGroupNestedReadOwnerEdgesVerified="
-                    << receipt.constraintGroupNestedReadOwnerEdgesVerified
-                    << " constraintGroupGeometryDependencyLimitExceeded="
-                    << (receipt.constraintGroupGeometryDependencyLimitExceeded
-                            ? 1 : 0)
-                    << " constraintGroupGeometryDependencyClosureComplete="
-                    << (receipt.constraintGroupGeometryDependencyClosureComplete
-                            ? 1 : 0)
-                    << " associativeNetworkRecords="
-                    << receipt.associativeNetworkRecords
-                    << " associativeNetworkActionListsParsed="
-                    << receipt.associativeNetworkActionListsParsed
-                    << " associativeNetworkActionReferences="
-                    << receipt.associativeNetworkActionReferences
-                    << " associativeNetworkActionTargetsVerified="
-                    << receipt.associativeNetworkActionTargetsVerified
-                    << " associativeNetworkParentEdgesVerified="
-                    << receipt.associativeNetworkParentEdgesVerified
-                    << " associativeNetworkRootRecords="
-                    << receipt.associativeNetworkRootRecords
-                    << " associativeNetworkDictionaryEntryReferences="
-                    << receipt.associativeNetworkDictionaryEntryReferences
-                    << " associativeNetworkDictionaryEntriesVerified="
-                    << receipt.associativeNetworkDictionaryEntriesVerified
-                    << " associativeNetworkDictionaryOwnerChainReferences="
-                    << receipt
-                           .associativeNetworkDictionaryOwnerChainReferences
-                    << " associativeNetworkDictionaryOwnerEdgesVerified="
-                    << receipt
-                           .associativeNetworkDictionaryOwnerEdgesVerified
-                    << " associativeNetworkDictionaryNodAnchorsVerified="
-                    << receipt
-                           .associativeNetworkDictionaryNodAnchorsVerified
-                    << " associativeNetworkDictionaryBlockRecordAnchorsVerified="
-                    << receipt
-                           .associativeNetworkDictionaryBlockRecordAnchorsVerified
-                    << " associativeNetworkActionLimitExceeded="
-                    << (receipt.associativeNetworkActionLimitExceeded ? 1 : 0)
-                    << " associativeNetworkDictionaryOwnerChainLimitExceeded="
-                    << (receipt
-                            .associativeNetworkDictionaryOwnerChainLimitExceeded
-                            ? 1 : 0)
-                    << " associativeNetworkActionClosureComplete="
-                    << (receipt.associativeNetworkActionClosureComplete ? 1 : 0)
-                    << " associativeNetworkDictionaryEntryClosureComplete="
-                    << (receipt.associativeNetworkDictionaryEntryClosureComplete
-                            ? 1 : 0)
-                    << " associativeNetworkDictionaryOwnerChainsComplete="
-                    << (receipt
-                            .associativeNetworkDictionaryOwnerChainsComplete
-                            ? 1 : 0)
-                    << " associativeNetworkParentChainsComplete="
-                    << (receipt.associativeNetworkParentChainsComplete ? 1 : 0)
-                    << " associativeActionRecords="
-                    << receipt.associativeActionRecords
-                    << " associativeActionBodyReferences="
-                    << receipt.associativeActionBodyReferences
-                    << " associativeActionDependencyReferences="
-                    << receipt.associativeActionDependencyReferences
-                    << " associativeActionOwnedParamReferences="
-                    << receipt.associativeActionOwnedParamReferences
-                    << " associativeActionReferenceLimitExceeded="
-                    << (receipt.associativeActionReferenceLimitExceeded
-                            ? 1 : 0)
-                    << " associativeActionEmptyReferenceProfileComplete="
-                    << (receipt.associativeActionEmptyReferenceProfileComplete
-                            ? 1 : 0)
-                    << " associativeValueDependencyRecords="
-                    << receipt.associativeValueDependencyRecords
-                    << " associativeValueDependencyReferences="
-                    << receipt.associativeValueDependencyReferences
-                    << " associativeValueDependencyTargetsVerified="
-                    << receipt.associativeValueDependencyTargetsVerified
-                    << " associativeValueDependencyOwnerRoutesVerified="
-                    << receipt.associativeValueDependencyOwnerRoutesVerified
-                    << " associativeValueDependencyGroupActionEdgesVerified="
-                    << receipt.associativeValueDependencyGroupActionEdgesVerified
-                    << " associativeValueDependencyVariableOwnerEdgesVerified="
-                    << receipt.associativeValueDependencyVariableOwnerEdgesVerified
-                    << " associativeValueDependencyNetworkEdgesVerified="
-                    << receipt.associativeValueDependencyNetworkEdgesVerified
-                    << " associativeValueDependencyReactorBacklinksVerified="
-                    << receipt.associativeValueDependencyReactorBacklinksVerified
-                    << " associativeValueDependencyLinkReferences="
-                    << receipt.associativeValueDependencyLinkReferences
-                    << " associativeValueDependencyLinkTargetsVerified="
-                    << receipt.associativeValueDependencyLinkTargetsVerified
-                    << " associativeValueDependencyLinkReciprocalEdgesVerified="
-                    << receipt.associativeValueDependencyLinkReciprocalEdgesVerified
-                    << " associativeValueDependencyLinkSourceEdgesVerified="
-                    << receipt.associativeValueDependencyLinkSourceEdgesVerified
-                    << " associativeValueDependencyLinkNetworkEdgesVerified="
-                    << receipt.associativeValueDependencyLinkNetworkEdgesVerified
-                    << " associativeValueDependencyLimitExceeded="
-                    << (receipt.associativeValueDependencyLimitExceeded
-                            ? 1 : 0)
-                    << " associativeValueDependencyClosureComplete="
-                    << (receipt.associativeValueDependencyClosureComplete
-                            ? 1 : 0)
-                    << " associativeDependencyRecords="
-                    << receipt.associativeDependencyRecords
-                    << " associativeDependencyTargetReferences="
-                    << receipt.associativeDependencyTargetReferences
-                    << " associativeDependencyDimensionTargetsVerified="
-                    << receipt.associativeDependencyDimensionTargetsVerified
-                    << " associativeDependencyBlockParameterTargetsVerified="
-                    << receipt.associativeDependencyBlockParameterTargetsVerified
-                    << " associativeDependencyTargetOwnerRoutesVerified="
-                    << receipt.associativeDependencyTargetOwnerRoutesVerified
-                    << " associativeDependencyOwnerGroupRoutesVerified="
-                    << receipt.associativeDependencyOwnerGroupRoutesVerified
-                    << " associativeDependencyNetworkEdgesVerified="
-                    << receipt.associativeDependencyNetworkEdgesVerified
-                    << " associativeDependencyBodyReferences="
-                    << receipt.associativeDependencyBodyReferences
-                    << " associativeDependencyDimensionBodiesVerified="
-                    << receipt.associativeDependencyDimensionBodiesVerified
-                    << " associativeDependencyBlockParameterBodiesVerified="
-                    << receipt.associativeDependencyBlockParameterBodiesVerified
-                    << " associativeDependencyBodyOwnerEdgesVerified="
-                    << receipt.associativeDependencyBodyOwnerEdgesVerified
-                    << " associativeDependencyReactorBacklinksVerified="
-                    << receipt.associativeDependencyReactorBacklinksVerified
-                    << " associativeDependencyLinkReferences="
-                    << receipt.associativeDependencyLinkReferences
-                    << " associativeDependencyLinkTargetsVerified="
-                    << receipt.associativeDependencyLinkTargetsVerified
-                    << " associativeDependencyLinkReciprocalEdgesVerified="
-                    << receipt.associativeDependencyLinkReciprocalEdgesVerified
-                    << " associativeDependencyLinkTargetEdgesVerified="
-                    << receipt.associativeDependencyLinkTargetEdgesVerified
-                    << " associativeDependencyLinkOwnerRoutesVerified="
-                    << receipt.associativeDependencyLinkOwnerRoutesVerified
-                    << " associativeDependencyLimitExceeded="
-                    << (receipt.associativeDependencyLimitExceeded ? 1 : 0)
-                    << " associativeDependencyClosureComplete="
-                    << (receipt.associativeDependencyClosureComplete ? 1 : 0)
-                    << " selectedGraphEdgesComplete="
-                    << (receipt.selectedGraphEdgesComplete ? 1 : 0)
-                    << " limitExceeded="
-                    << (receipt.resourceLimitExceeded ? 1 : 0) << '\n';
-            } catch (...) {
-                // Reporting cannot authorize lossy publication.
-            }
-            return false;
-            }
-        }
-    }
-    const bool hasNamedResourceRecords =
-        !cData->scales.empty() || !cData->dictionaryVars.empty()
-        || !cData->mLineStyles.empty() || !cData->mLeaderStyles.empty()
-        || !cData->rawNamedResourceObjects.empty();
-    if (hasNamedResourceRecords
-        && !cData->hasSingleSuccessfulNamedResourceImport()) {
-        m_extensionGraphStats = {};
-        m_extensionGraphFailure = ExtensionGraphFailure::InvalidGraph;
-        m_extensionGraphFailureDetail =
-            "named-resource output requires one successful, source-matched import generation";
-        reportPreflightFailure("named-resource source generation");
-        return false;
-    }
-    const bool hasModelDocViewStyleRecords =
-        !cData->detailViewStyles.empty()
-        || !cData->sectionViewStyles.empty()
-        || !cData->rawDetailViewStyles.empty()
-        || !cData->rawSectionViewStyles.empty();
-    if (hasModelDocViewStyleRecords) {
-        if (!cData->hasSingleSuccessfulModelDocViewStyleImport()) {
-            reportPreflightFailure("ModelDocViewStyle source generation");
-            return false;
-        }
-        if (!cData->hasClosedModelDocViewStyleResourceReferences()) {
-            reportPreflightFailure(
-                "ModelDocViewStyle resource-reference closure");
-            return false;
-        }
-        if (cData->sourceFormat == dx_source_format::DXF
-            && cData->sourceVersion != v) {
-            reportPreflightFailure(
-                "ModelDocViewStyle raw replay requires the exact DXF source version");
-            return false;
-        }
-        if (cData->sourceFormat == dx_source_format::DWG
-            && cData->sourceVersion != v) {
-            reportPreflightFailure(
-                "typed DWG ModelDocViewStyle serialization requires the exact DWG source version");
-            return false;
-        }
-        if (cData->sourceFormat != dx_source_format::DXF
-            && cData->sourceFormat != dx_source_format::DWG) {
-            reportPreflightFailure(
-                "ModelDocViewStyle output requires a qualified DXF or DWG source");
-            return false;
-        }
-        if (!cData->hasNamedObjectDictionary
-            || cData->namedObjectDictionary.handle == 0
-            || cData->namedObjectDictionary.handle == DRW::NoHandle) {
-            reportPreflightFailure(
-                "ModelDocViewStyle replay requires the position-identified NOD");
-            return false;
-        }
-
-        const auto hasClosedArrowBlock = [this](std::uint32_t handle) {
-            if (handle == 0)
-                return true;
-            const DRW_Block_Record* target = nullptr;
-            std::size_t targetCount = 0;
-            for (const DRW_Block_Record& record : cData->blockRecords) {
-                if (record.handle != handle)
-                    continue;
-                target = &record;
-                ++targetCount;
-            }
-            if (targetCount != 1u || target == nullptr
-                || target->name.empty())
-                return false;
-            const dx_ifaceBlock* body = nullptr;
-            std::size_t bodyCount = 0;
-            for (const dx_ifaceBlock* candidate : cData->blocks) {
-                if (candidate == nullptr
-                    || candidate->parentHandle != handle
-                    || layoutSymbolKey(candidate->name)
-                        != layoutSymbolKey(target->name))
-                    continue;
-                body = candidate;
-                ++bodyCount;
-            }
-            return bodyCount == 1u && body != nullptr
-                && body->hasEndBlockData
-                && body->endBlockData.parentHandle == handle;
-        };
-        for (const DRW_DetailViewStyle& style : cData->detailViewStyles) {
-            if (!hasClosedArrowBlock(style.m_arrowSymbolHandle)) {
-                reportPreflightFailure(
-                    "DETAILVIEWSTYLE arrow BLOCK_RECORD/body closure");
-                return false;
-            }
-        }
-        for (const DRW_SectionViewStyle& style : cData->sectionViewStyles) {
-            if (!hasClosedArrowBlock(style.m_arrowStartSymbolHandle)
-                || !hasClosedArrowBlock(style.m_arrowEndSymbolHandle)) {
-                reportPreflightFailure(
-                    "SECTIONVIEWSTYLE arrow BLOCK_RECORD/body closure");
-                return false;
-            }
-        }
-    }
-    if (cData->sourceFormat == dx_source_format::DWG
-        && readCompletenessPolicy
-               == dx_dwgReadCompletenessPolicy::AllowPartial
-        && !dwgReadOutcomeAllowsBoundedPartialExport(*cData)) {
-        reportPreflightFailure(
-            "partial DWG output requires a successful read and finalized, bounded frame dispositions");
-        return false;
-    }
-    if (requireCompleteDwgRead
-        && cData->sourceFormat == dx_source_format::DWG
-        && !strictDwgReadOutcomeIsComplete(*cData, v)) {
-        reportPreflightFailure(
-            "strict-complete conversion requires successful, complete DWG read disposition");
-        return false;
-    }
     std::string backgroundSunPairingFailure;
     if (!validateBackgroundSunCarrierPairs(
             *cData, backgroundSunPairingFailure)) {
@@ -1842,7 +1860,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             || (block != nullptr && hasMLeaderEntities(block->ent));
     const bool validateMLeaderStyles = !cData->mLeaderStyles.empty()
         || hasMLeaderEntity;
-    const bool validateModelDocViewStyles = hasModelDocViewStyleRecords;
+    const bool validateModelDocViewStyles = preflightState.hasModelDocViewStyleRecords;
     std::uint64_t headerPlotStyleHandle = 0;
     bool hasHeaderPlotStyleHandle = false;
     if (!cData->headerC.getDxfPlotStyleIdHandle(
@@ -2357,7 +2375,7 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             "VISUALSTYLE physical source/body/output snapshot");
         return false;
     }
-    if (hasAdmittedSpatialFilters) {
+    if (preflightState.hasAdmittedSpatialFilters) {
         const auto appendUnique = [](std::vector<std::uint32_t>& target,
                                     const std::vector<std::uint32_t>& source) {
             for (const std::uint32_t handle : source) {
@@ -2367,15 +2385,15 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
             }
         };
         appendUnique(m_extensionDictionaryHandles,
-                     spatialFilterDictionaryHandles);
+                     preflightState.spatialFilterDictionaryHandles);
         appendUnique(m_extensionXRecordHandles,
-                     spatialFilterXRecordHandles);
-        m_spatialFilterHandlesToWrite = std::move(spatialFilterHandles);
+                     preflightState.spatialFilterXRecordHandles);
+        m_spatialFilterHandlesToWrite = std::move(preflightState.spatialFilterHandles);
     }
     // The validated dictionary and XRECORD closures now live in the adapter's
     // retained handle lists; these graph-collection buffers are staging only.
-    std::vector<std::uint32_t>().swap(spatialFilterDictionaryHandles);
-    std::vector<std::uint32_t>().swap(spatialFilterXRecordHandles);
+    std::vector<std::uint32_t>().swap(preflightState.spatialFilterDictionaryHandles);
+    std::vector<std::uint32_t>().swap(preflightState.spatialFilterXRecordHandles);
     if (!captureXrecordWriteSources()) {
         reportPreflightFailure("selected XRECORD immutable write-source capture failed or exceeded budget");
         return false;
