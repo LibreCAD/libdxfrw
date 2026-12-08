@@ -1004,26 +1004,30 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
     return true;
 }
 
-bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
-                                   const DRW_SectionViewStyle& style) {
-    if (raw.handle != style.handle || raw.parentHandle != style.parentHandle
-        || raw.groups.size() > DRW::kMaxDxfApplicationGroupPairs
-        || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
-        return false;
-    const std::array<int, 7> sectionColors{{
-        style.m_identifierColor, style.m_arrowSymbolColor,
-        style.m_planeLineColor, style.m_bendLineColor,
-        style.m_viewLabelTextColor, style.m_hatchColor,
-        style.m_hatchBackgroundColor}};
-    for (std::size_t index = 0; index < sectionColors.size(); ++index) {
-        if (!viewStyleCmcProjectsToDxfAci(style.m_colorCmc[index],
-                                          sectionColors[index]))
-            return false;
-    }
 
-    const auto rawIndex = [&raw](const DRW_Variant& group) {
-        return static_cast<std::size_t>(&group - raw.groups.data());
-    };
+
+enum SectionField : std::size_t {
+    DocVersion, DocDescription, DocModified, DocDisplayName, DocFlags,
+    ClassVersion, Flags, IdentifierStyle, ArrowStart, ArrowEnd,
+    PlaneLineType, BendLineType, ViewLabelTextStyle,
+    IdentifierColor, ArrowColor, PlaneLineColor, BendLineColor,
+    ViewLabelTextColor, HatchColor, HatchBackgroundColor,
+    IdentifierHeight, ArrowSize, ArrowExtension, IdentifierOffset,
+    BendLineLength, EndLineOvershoot, EndLineLength,
+    ViewLabelTextHeight, ViewLabelOffset, HatchScale, HatchAngles,
+    IdentifierPosition, ArrowPosition, PlaneLineWeight, BendLineWeight,
+    ViewLabelAttachment, ViewLabelAlignment, HatchTransparency,
+    UnknownB1, UnknownB2, IdentifierExclude, ViewLabelPattern,
+    HatchPattern, SectionFieldCount
+};
+
+bool finishSectionViewStyleGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
+        std::size_t hatchAngleCount,
+        const std::vector<std::size_t>& hatchAngleGroupIndices,
+        std::size_t hatchAngleTotalGroupIndex,
+        std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
     const auto decimalText = [](std::int64_t value) {
         std::array<char, 32> text{};
         const auto result = std::to_chars(text.data(), text.data() + text.size(),
@@ -1040,355 +1044,6 @@ bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
             ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
             : UTF8STRING();
     };
-    const auto updateRawLexeme = [&raw, &rawIndex](
-            const DRW_Variant& group, const UTF8STRING& value) {
-        if (raw.hasRawValues)
-            raw.rawValues[rawIndex(group)] = value;
-    };
-    const auto setRawDxfInteger = [&updateRawLexeme, &decimalText](
-            DRW_Variant& group, std::int64_t value) {
-        if (group.type() != DRW_Variant::INTEGER)
-            return false;
-        const bool changed = group.i_val() != value;
-        if (!assignRawDxfInteger(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, decimalText(value));
-        return true;
-    };
-    const auto setRawDxfUnsigned = [&updateRawLexeme, &decimalText](
-            DRW_Variant& group, std::uint32_t value) {
-        if (group.type() != DRW_Variant::INTEGER)
-            return false;
-        const std::int64_t signedValue =
-            value <= static_cast<std::uint32_t>(
-                         std::numeric_limits<std::int32_t>::max())
-                ? static_cast<std::int64_t>(value)
-                : static_cast<std::int64_t>(value) - 0x100000000LL;
-        const bool changed = group.i_val() != signedValue;
-        if (!assignRawDxfUnsigned(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, decimalText(signedValue));
-        return true;
-    };
-    const auto setRawDxfDouble = [&raw, &rawIndex](
-            DRW_Variant& group, double value) {
-        if (group.type() != DRW_Variant::DOUBLE)
-            return false;
-        const bool changed = group.d_val() != value;
-        if (!assignRawDxfDouble(group, value))
-            return false;
-        if (changed && raw.hasRawValues) {
-            std::array<char, 64> text{};
-            const auto encoded = std::to_chars(
-                text.data(), text.data() + text.size(), value,
-                std::chars_format::general,
-                std::numeric_limits<double>::max_digits10);
-            if (encoded.ec != std::errc{})
-                return false;
-            raw.rawValues[rawIndex(group)] = UTF8STRING(
-                text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
-        }
-        return true;
-    };
-    const auto setRawDxfString = [&updateRawLexeme](
-            DRW_Variant& group, const UTF8STRING& value) {
-        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
-            return false;
-        const bool changed = value != group.c_str();
-        if (!assignRawDxfString(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, value);
-        return true;
-    };
-    const auto setRawDxfHandle = [&updateRawLexeme](
-            DRW_Variant& group, std::uint32_t value) {
-        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
-            return false;
-        const char* begin = group.c_str();
-        const char* end = begin + std::char_traits<char>::length(begin);
-        std::uint32_t previous = 0;
-        const auto parsed = std::from_chars(begin, end, previous, 16);
-        if (parsed.ec != std::errc{} || parsed.ptr != end)
-            return false;
-        std::array<char, 9> text{};
-        const auto encoded = std::to_chars(text.data(), text.data() + text.size(),
-                                           value, 16);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING replacement(
-            text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
-        const bool changed = previous != value;
-        if (!assignRawDxfHandle(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, replacement);
-        return true;
-    };
-
-    enum SectionField : std::size_t {
-        DocVersion, DocDescription, DocModified, DocDisplayName, DocFlags,
-        ClassVersion, Flags, IdentifierStyle, ArrowStart, ArrowEnd,
-        PlaneLineType, BendLineType, ViewLabelTextStyle,
-        IdentifierColor, ArrowColor, PlaneLineColor, BendLineColor,
-        ViewLabelTextColor, HatchColor, HatchBackgroundColor,
-        IdentifierHeight, ArrowSize, ArrowExtension, IdentifierOffset,
-        BendLineLength, EndLineOvershoot, EndLineLength,
-        ViewLabelTextHeight, ViewLabelOffset, HatchScale, HatchAngles,
-        IdentifierPosition, ArrowPosition, PlaneLineWeight, BendLineWeight,
-        ViewLabelAttachment, ViewLabelAlignment, HatchTransparency,
-        UnknownB1, UnknownB2, IdentifierExclude, ViewLabelPattern,
-        HatchPattern, SectionFieldCount
-    };
-    std::array<bool, SectionFieldCount> seen{};
-    const auto mark = [&seen](SectionField field) {
-        seen[static_cast<std::size_t>(field)] = true;
-    };
-
-    std::string subclass;
-    bool sawSectionSubclass = false;
-    int currentGroup = -1;
-    std::size_t handleCount = 0;
-    std::size_t colorCount = 0;
-    std::size_t doubleCount = 0;
-    std::size_t longCount = 0;
-    std::size_t boolCount = 0;
-    std::size_t hatchAngleCount = 0;
-    std::size_t hatchAngleTotalGroupIndex = raw.groups.size();
-    std::int64_t sourceHatchAngleTotal = -1;
-    std::vector<std::size_t> hatchAngleGroupIndices;
-    hatchAngleGroupIndices.reserve(std::min(raw.groups.size(),
-        static_cast<std::size_t>(DRW_SectionViewStyle::kMaxHatchAngles)));
-    bool hasHatchAngleTotal = false;
-    for (DRW_Variant& group : raw.groups) {
-        const int code = group.code();
-        if (code == 100) {
-            if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
-                return false;
-            subclass = group.c_str();
-            sawSectionSubclass = sawSectionSubclass
-                || subclass == "AcDbSectionViewStyle";
-            currentGroup = -1;
-            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
-            continue;
-        }
-        if (subclass == "AcDbModelDocViewStyle") {
-            switch (code) {
-            case 70:
-                mark(DocVersion);
-                if (!setRawDxfInteger(group,
-                        style.m_modelDoc.m_modelDocClassVersion)) return false;
-                break;
-            case 3:
-                mark(DocDescription);
-                if (!setRawDxfString(group, style.m_modelDoc.m_description)) return false;
-                break;
-            case 290:
-                mark(DocModified);
-                if (!setRawDxfInteger(group,
-                        style.m_modelDoc.m_modifiedForRecompute ? 1 : 0)) return false;
-                break;
-            case 300:
-                mark(DocDisplayName);
-                if (!setRawDxfString(group, style.m_modelDoc.m_displayName)) return false;
-                break;
-            case 90:
-                mark(DocFlags);
-                if (!setRawDxfUnsigned(group,
-                        style.m_modelDoc.m_viewStyleFlags)) return false;
-                break;
-            default:
-                break;
-            }
-            continue;
-        }
-        if (subclass != "AcDbSectionViewStyle")
-            continue;
-        if (code == 71) {
-            if (group.type() != DRW_Variant::INTEGER)
-                return false;
-            currentGroup = group.i_val();
-            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
-            continue;
-        }
-        switch (code) {
-        case 70:
-            mark(ClassVersion);
-            if (!setRawDxfInteger(group, style.m_classVersion)) return false;
-            break;
-        case 340:
-            if (currentGroup == 1) {
-                const std::size_t occurrence = handleCount++;
-                mark(occurrence == 0 ? IdentifierStyle
-                    : occurrence == 1 ? ArrowStart : ArrowEnd);
-                const std::uint32_t value = occurrence == 0
-                    ? style.m_identifierStyleHandle
-                    : occurrence == 1 ? style.m_arrowStartSymbolHandle
-                                      : style.m_arrowEndSymbolHandle;
-                if (!setRawDxfHandle(group, value)) return false;
-            } else if (currentGroup == 2) {
-                const bool first = handleCount++ == 0;
-                mark(first ? PlaneLineType : BendLineType);
-                const std::uint32_t value = first
-                    ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
-                if (!setRawDxfHandle(group, value)) return false;
-            } else if (currentGroup == 3) {
-                mark(ViewLabelTextStyle);
-                if (!setRawDxfHandle(group, style.m_viewLabelTextStyleHandle)) return false;
-            }
-            break;
-        case 62:
-            if (currentGroup == 1) {
-                const bool first = colorCount++ == 0;
-                mark(first ? IdentifierColor : ArrowColor);
-                const std::size_t colorIndex = first ? 0u : 1u;
-                const int value = viewStyleDxfAciValue(
-                    style.m_colorCmc[colorIndex], first
-                    ? style.m_identifierColor : style.m_arrowSymbolColor);
-                if (!setRawDxfInteger(group, value)) return false;
-            } else if (currentGroup == 2) {
-                const bool first = colorCount++ == 0;
-                mark(first ? PlaneLineColor : BendLineColor);
-                const std::size_t colorIndex = first ? 2u : 3u;
-                const int value = viewStyleDxfAciValue(
-                    style.m_colorCmc[colorIndex], first
-                    ? style.m_planeLineColor : style.m_bendLineColor);
-                if (!setRawDxfInteger(group, value)) return false;
-            } else if (currentGroup == 3) {
-                mark(ViewLabelTextColor);
-                if (!setRawDxfInteger(group, viewStyleDxfAciValue(
-                        style.m_colorCmc[4], style.m_viewLabelTextColor))) return false;
-            } else if (currentGroup == 4) {
-                const bool first = colorCount++ == 0;
-                mark(first ? HatchColor : HatchBackgroundColor);
-                const std::size_t colorIndex = first ? 5u : 6u;
-                const int value = viewStyleDxfAciValue(
-                    style.m_colorCmc[colorIndex], first
-                    ? style.m_hatchColor : style.m_hatchBackgroundColor);
-                if (!setRawDxfInteger(group, value)) return false;
-            }
-            break;
-        case 40:
-            if (currentGroup == 1) {
-                const std::size_t occurrence = doubleCount++;
-                mark(occurrence == 0 ? IdentifierHeight
-                    : occurrence == 1 ? ArrowSize
-                    : occurrence == 2 ? ArrowExtension : IdentifierOffset);
-                const double value = occurrence == 0
-                    ? style.m_identifierHeight
-                    : occurrence == 1 ? style.m_arrowSymbolSize
-                    : occurrence == 2 ? style.m_arrowSymbolExtensionLength
-                                      : style.m_identifierOffset;
-                if (!setRawDxfDouble(group, value)) return false;
-            } else if (currentGroup == 2) {
-                const std::size_t occurrence = doubleCount++;
-                mark(occurrence == 0 ? BendLineLength
-                    : occurrence == 1 ? EndLineOvershoot : EndLineLength);
-                const double value = occurrence == 0
-                    ? style.m_bendLineLength
-                    : occurrence == 1 ? style.m_endLineOvershoot
-                                      : style.m_endLineLength;
-                if (!setRawDxfDouble(group, value)) return false;
-            } else if (currentGroup == 3) {
-                const bool first = doubleCount++ == 0;
-                mark(first ? ViewLabelTextHeight : ViewLabelOffset);
-                const double value = first
-                    ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
-                if (!setRawDxfDouble(group, value)) return false;
-            } else if (currentGroup == 4) {
-                const bool first = doubleCount++ == 0;
-                mark(first ? HatchScale : HatchAngles);
-                double value = style.m_hatchScale;
-                if (!first) {
-                    if (hatchAngleCount
-                        >= DRW_SectionViewStyle::kMaxHatchAngles)
-                        return false;
-                    hatchAngleGroupIndices.push_back(rawIndex(group));
-                    if (hatchAngleCount < style.m_hatchAngles.size())
-                        value = style.m_hatchAngles[hatchAngleCount];
-                    ++hatchAngleCount;
-                    if (hatchAngleCount <= style.m_hatchAngles.size()
-                        && !setRawDxfDouble(group, value))
-                        return false;
-                    break;
-                }
-                if (!setRawDxfDouble(group, value)) return false;
-            }
-            break;
-        case 90:
-            if (currentGroup == 0 || currentGroup == -1) {
-                mark(Flags);
-                if (!setRawDxfUnsigned(group, style.m_flags)) return false;
-            } else if (currentGroup == 1) {
-                const bool first = longCount++ == 0;
-                mark(first ? IdentifierPosition : ArrowPosition);
-                const std::int32_t value = first
-                    ? style.m_identifierPosition : style.m_arrowPosition;
-                if (!setRawDxfInteger(group, value)) return false;
-            } else if (currentGroup == 2) {
-                const bool first = longCount++ == 0;
-                mark(first ? PlaneLineWeight : BendLineWeight);
-                const std::int32_t value = first
-                    ? style.m_planeLineWeight : style.m_bendLineWeight;
-                if (!setRawDxfInteger(group, value)) return false;
-            } else if (currentGroup == 3) {
-                const bool first = longCount++ == 0;
-                mark(first ? ViewLabelAttachment : ViewLabelAlignment);
-                const std::uint32_t value = first
-                    ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
-                if (!setRawDxfUnsigned(group, value)) return false;
-            } else if (currentGroup == 4) {
-                if (longCount++ == 0) {
-                    mark(HatchTransparency);
-                    if (!setRawDxfInteger(group, style.m_hatchTransparency)) return false;
-                } else {
-                    mark(HatchAngles);
-                    if (hasHatchAngleTotal
-                        || style.m_hatchAngles.size()
-                            > DRW_SectionViewStyle::kMaxHatchAngles
-                        || style.m_hatchAngles.size() > static_cast<std::size_t>(
-                            std::numeric_limits<std::int32_t>::max())
-                        || group.type() != DRW_Variant::INTEGER)
-                        return false;
-                    sourceHatchAngleTotal = group.i_val();
-                    hatchAngleTotalGroupIndex = rawIndex(group);
-                    if (sourceHatchAngleTotal < 0
-                        || sourceHatchAngleTotal
-                            > DRW_SectionViewStyle::kMaxHatchAngles
-                        || !setRawDxfInteger(group,
-                            static_cast<std::int32_t>(style.m_hatchAngles.size())))
-                        return false;
-                    hasHatchAngleTotal = true;
-                }
-            }
-            break;
-        case 290:
-            if (currentGroup == 4 && boolCount < 2u) {
-                const bool first = boolCount++ == 0;
-                mark(first ? UnknownB1 : UnknownB2);
-                const bool value = first
-                    ? style.m_unknownB1 : style.m_unknownB2;
-                if (!setRawDxfInteger(group, value ? 1 : 0)) return false;
-            }
-            break;
-        case 300:
-            if (currentGroup == 1) {
-                mark(IdentifierExclude);
-                if (!setRawDxfString(group, style.m_identifierExcludeCharacters)) return false;
-            } else if (currentGroup == 3) {
-                mark(ViewLabelPattern);
-                if (!setRawDxfString(group, style.m_viewLabelPattern)) return false;
-            } else if (currentGroup == 4) {
-                mark(HatchPattern);
-                if (!setRawDxfString(group, style.m_hatchPattern)) return false;
-            }
-            break;
-        default:
-            break;
-        }
-    }
     const std::size_t desiredHatchAngleCount = style.m_hatchAngles.size();
     if (desiredHatchAngleCount != 0u && !hasHatchAngleTotal
         && hatchAngleCount == 0u) {
@@ -1471,7 +1126,7 @@ bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
         hatchAngleTotalGroupIndex = insertAt;
         sourceHatchAngleTotal = 0;
         hasHatchAngleTotal = true;
-        mark(HatchAngles);
+        seen[static_cast<std::size_t>(HatchAngles)] = true;
     }
     if (!sawSectionSubclass
         || desiredHatchAngleCount > DRW_SectionViewStyle::kMaxHatchAngles
@@ -2219,6 +1874,375 @@ bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
         }
     }
     return true;
+}
+
+bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
+                                   const DRW_SectionViewStyle& style) {
+    if (raw.handle != style.handle || raw.parentHandle != style.parentHandle
+        || raw.groups.size() > DRW::kMaxDxfApplicationGroupPairs
+        || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
+        return false;
+    const std::array<int, 7> sectionColors{{
+        style.m_identifierColor, style.m_arrowSymbolColor,
+        style.m_planeLineColor, style.m_bendLineColor,
+        style.m_viewLabelTextColor, style.m_hatchColor,
+        style.m_hatchBackgroundColor}};
+    for (std::size_t index = 0; index < sectionColors.size(); ++index) {
+        if (!viewStyleCmcProjectsToDxfAci(style.m_colorCmc[index],
+                                          sectionColors[index]))
+            return false;
+    }
+
+    const auto rawIndex = [&raw](const DRW_Variant& group) {
+        return static_cast<std::size_t>(&group - raw.groups.data());
+    };
+    const auto decimalText = [](std::int64_t value) {
+        std::array<char, 32> text{};
+        const auto result = std::to_chars(text.data(), text.data() + text.size(),
+                                          value);
+        return result.ec == std::errc{}
+            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
+            : UTF8STRING();
+    };
+    const auto updateRawLexeme = [&raw, &rawIndex](
+            const DRW_Variant& group, const UTF8STRING& value) {
+        if (raw.hasRawValues)
+            raw.rawValues[rawIndex(group)] = value;
+    };
+    const auto setRawDxfInteger = [&updateRawLexeme, &decimalText](
+            DRW_Variant& group, std::int64_t value) {
+        if (group.type() != DRW_Variant::INTEGER)
+            return false;
+        const bool changed = group.i_val() != value;
+        if (!assignRawDxfInteger(group, value))
+            return false;
+        if (changed)
+            updateRawLexeme(group, decimalText(value));
+        return true;
+    };
+    const auto setRawDxfUnsigned = [&updateRawLexeme, &decimalText](
+            DRW_Variant& group, std::uint32_t value) {
+        if (group.type() != DRW_Variant::INTEGER)
+            return false;
+        const std::int64_t signedValue =
+            value <= static_cast<std::uint32_t>(
+                         std::numeric_limits<std::int32_t>::max())
+                ? static_cast<std::int64_t>(value)
+                : static_cast<std::int64_t>(value) - 0x100000000LL;
+        const bool changed = group.i_val() != signedValue;
+        if (!assignRawDxfUnsigned(group, value))
+            return false;
+        if (changed)
+            updateRawLexeme(group, decimalText(signedValue));
+        return true;
+    };
+    const auto setRawDxfDouble = [&raw, &rawIndex](
+            DRW_Variant& group, double value) {
+        if (group.type() != DRW_Variant::DOUBLE)
+            return false;
+        const bool changed = group.d_val() != value;
+        if (!assignRawDxfDouble(group, value))
+            return false;
+        if (changed && raw.hasRawValues) {
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(), value,
+                std::chars_format::general,
+                std::numeric_limits<double>::max_digits10);
+            if (encoded.ec != std::errc{})
+                return false;
+            raw.rawValues[rawIndex(group)] = UTF8STRING(
+                text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
+        }
+        return true;
+    };
+    const auto setRawDxfString = [&updateRawLexeme](
+            DRW_Variant& group, const UTF8STRING& value) {
+        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+            return false;
+        const bool changed = value != group.c_str();
+        if (!assignRawDxfString(group, value))
+            return false;
+        if (changed)
+            updateRawLexeme(group, value);
+        return true;
+    };
+    const auto setRawDxfHandle = [&updateRawLexeme](
+            DRW_Variant& group, std::uint32_t value) {
+        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+            return false;
+        const char* begin = group.c_str();
+        const char* end = begin + std::char_traits<char>::length(begin);
+        std::uint32_t previous = 0;
+        const auto parsed = std::from_chars(begin, end, previous, 16);
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            return false;
+        std::array<char, 9> text{};
+        const auto encoded = std::to_chars(text.data(), text.data() + text.size(),
+                                           value, 16);
+        if (encoded.ec != std::errc{})
+            return false;
+        const UTF8STRING replacement(
+            text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
+        const bool changed = previous != value;
+        if (!assignRawDxfHandle(group, value))
+            return false;
+        if (changed)
+            updateRawLexeme(group, replacement);
+        return true;
+    };
+
+
+    std::array<bool, SectionFieldCount> seen{};
+    const auto mark = [&seen](SectionField field) {
+        seen[static_cast<std::size_t>(field)] = true;
+    };
+
+    std::string subclass;
+    bool sawSectionSubclass = false;
+    int currentGroup = -1;
+    std::size_t handleCount = 0;
+    std::size_t colorCount = 0;
+    std::size_t doubleCount = 0;
+    std::size_t longCount = 0;
+    std::size_t boolCount = 0;
+    std::size_t hatchAngleCount = 0;
+    std::size_t hatchAngleTotalGroupIndex = raw.groups.size();
+    std::int64_t sourceHatchAngleTotal = -1;
+    std::vector<std::size_t> hatchAngleGroupIndices;
+    hatchAngleGroupIndices.reserve(std::min(raw.groups.size(),
+        static_cast<std::size_t>(DRW_SectionViewStyle::kMaxHatchAngles)));
+    bool hasHatchAngleTotal = false;
+    for (DRW_Variant& group : raw.groups) {
+        const int code = group.code();
+        if (code == 100) {
+            if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+                return false;
+            subclass = group.c_str();
+            sawSectionSubclass = sawSectionSubclass
+                || subclass == "AcDbSectionViewStyle";
+            currentGroup = -1;
+            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
+            continue;
+        }
+        if (subclass == "AcDbModelDocViewStyle") {
+            switch (code) {
+            case 70:
+                mark(DocVersion);
+                if (!setRawDxfInteger(group,
+                        style.m_modelDoc.m_modelDocClassVersion)) return false;
+                break;
+            case 3:
+                mark(DocDescription);
+                if (!setRawDxfString(group, style.m_modelDoc.m_description)) return false;
+                break;
+            case 290:
+                mark(DocModified);
+                if (!setRawDxfInteger(group,
+                        style.m_modelDoc.m_modifiedForRecompute ? 1 : 0)) return false;
+                break;
+            case 300:
+                mark(DocDisplayName);
+                if (!setRawDxfString(group, style.m_modelDoc.m_displayName)) return false;
+                break;
+            case 90:
+                mark(DocFlags);
+                if (!setRawDxfUnsigned(group,
+                        style.m_modelDoc.m_viewStyleFlags)) return false;
+                break;
+            default:
+                break;
+            }
+            continue;
+        }
+        if (subclass != "AcDbSectionViewStyle")
+            continue;
+        if (code == 71) {
+            if (group.type() != DRW_Variant::INTEGER)
+                return false;
+            currentGroup = group.i_val();
+            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
+            continue;
+        }
+        switch (code) {
+        case 70:
+            mark(ClassVersion);
+            if (!setRawDxfInteger(group, style.m_classVersion)) return false;
+            break;
+        case 340:
+            if (currentGroup == 1) {
+                const std::size_t occurrence = handleCount++;
+                mark(occurrence == 0 ? IdentifierStyle
+                    : occurrence == 1 ? ArrowStart : ArrowEnd);
+                const std::uint32_t value = occurrence == 0
+                    ? style.m_identifierStyleHandle
+                    : occurrence == 1 ? style.m_arrowStartSymbolHandle
+                                      : style.m_arrowEndSymbolHandle;
+                if (!setRawDxfHandle(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = handleCount++ == 0;
+                mark(first ? PlaneLineType : BendLineType);
+                const std::uint32_t value = first
+                    ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
+                if (!setRawDxfHandle(group, value)) return false;
+            } else if (currentGroup == 3) {
+                mark(ViewLabelTextStyle);
+                if (!setRawDxfHandle(group, style.m_viewLabelTextStyleHandle)) return false;
+            }
+            break;
+        case 62:
+            if (currentGroup == 1) {
+                const bool first = colorCount++ == 0;
+                mark(first ? IdentifierColor : ArrowColor);
+                const std::size_t colorIndex = first ? 0u : 1u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_identifierColor : style.m_arrowSymbolColor);
+                if (!setRawDxfInteger(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = colorCount++ == 0;
+                mark(first ? PlaneLineColor : BendLineColor);
+                const std::size_t colorIndex = first ? 2u : 3u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_planeLineColor : style.m_bendLineColor);
+                if (!setRawDxfInteger(group, value)) return false;
+            } else if (currentGroup == 3) {
+                mark(ViewLabelTextColor);
+                if (!setRawDxfInteger(group, viewStyleDxfAciValue(
+                        style.m_colorCmc[4], style.m_viewLabelTextColor))) return false;
+            } else if (currentGroup == 4) {
+                const bool first = colorCount++ == 0;
+                mark(first ? HatchColor : HatchBackgroundColor);
+                const std::size_t colorIndex = first ? 5u : 6u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_hatchColor : style.m_hatchBackgroundColor);
+                if (!setRawDxfInteger(group, value)) return false;
+            }
+            break;
+        case 40:
+            if (currentGroup == 1) {
+                const std::size_t occurrence = doubleCount++;
+                mark(occurrence == 0 ? IdentifierHeight
+                    : occurrence == 1 ? ArrowSize
+                    : occurrence == 2 ? ArrowExtension : IdentifierOffset);
+                const double value = occurrence == 0
+                    ? style.m_identifierHeight
+                    : occurrence == 1 ? style.m_arrowSymbolSize
+                    : occurrence == 2 ? style.m_arrowSymbolExtensionLength
+                                      : style.m_identifierOffset;
+                if (!setRawDxfDouble(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const std::size_t occurrence = doubleCount++;
+                mark(occurrence == 0 ? BendLineLength
+                    : occurrence == 1 ? EndLineOvershoot : EndLineLength);
+                const double value = occurrence == 0
+                    ? style.m_bendLineLength
+                    : occurrence == 1 ? style.m_endLineOvershoot
+                                      : style.m_endLineLength;
+                if (!setRawDxfDouble(group, value)) return false;
+            } else if (currentGroup == 3) {
+                const bool first = doubleCount++ == 0;
+                mark(first ? ViewLabelTextHeight : ViewLabelOffset);
+                const double value = first
+                    ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
+                if (!setRawDxfDouble(group, value)) return false;
+            } else if (currentGroup == 4) {
+                const bool first = doubleCount++ == 0;
+                mark(first ? HatchScale : HatchAngles);
+                double value = style.m_hatchScale;
+                if (!first) {
+                    if (hatchAngleCount
+                        >= DRW_SectionViewStyle::kMaxHatchAngles)
+                        return false;
+                    hatchAngleGroupIndices.push_back(rawIndex(group));
+                    if (hatchAngleCount < style.m_hatchAngles.size())
+                        value = style.m_hatchAngles[hatchAngleCount];
+                    ++hatchAngleCount;
+                    if (hatchAngleCount <= style.m_hatchAngles.size()
+                        && !setRawDxfDouble(group, value))
+                        return false;
+                    break;
+                }
+                if (!setRawDxfDouble(group, value)) return false;
+            }
+            break;
+        case 90:
+            if (currentGroup == 0 || currentGroup == -1) {
+                mark(Flags);
+                if (!setRawDxfUnsigned(group, style.m_flags)) return false;
+            } else if (currentGroup == 1) {
+                const bool first = longCount++ == 0;
+                mark(first ? IdentifierPosition : ArrowPosition);
+                const std::int32_t value = first
+                    ? style.m_identifierPosition : style.m_arrowPosition;
+                if (!setRawDxfInteger(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = longCount++ == 0;
+                mark(first ? PlaneLineWeight : BendLineWeight);
+                const std::int32_t value = first
+                    ? style.m_planeLineWeight : style.m_bendLineWeight;
+                if (!setRawDxfInteger(group, value)) return false;
+            } else if (currentGroup == 3) {
+                const bool first = longCount++ == 0;
+                mark(first ? ViewLabelAttachment : ViewLabelAlignment);
+                const std::uint32_t value = first
+                    ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
+                if (!setRawDxfUnsigned(group, value)) return false;
+            } else if (currentGroup == 4) {
+                if (longCount++ == 0) {
+                    mark(HatchTransparency);
+                    if (!setRawDxfInteger(group, style.m_hatchTransparency)) return false;
+                } else {
+                    mark(HatchAngles);
+                    if (hasHatchAngleTotal
+                        || style.m_hatchAngles.size()
+                            > DRW_SectionViewStyle::kMaxHatchAngles
+                        || style.m_hatchAngles.size() > static_cast<std::size_t>(
+                            std::numeric_limits<std::int32_t>::max())
+                        || group.type() != DRW_Variant::INTEGER)
+                        return false;
+                    sourceHatchAngleTotal = group.i_val();
+                    hatchAngleTotalGroupIndex = rawIndex(group);
+                    if (sourceHatchAngleTotal < 0
+                        || sourceHatchAngleTotal
+                            > DRW_SectionViewStyle::kMaxHatchAngles
+                        || !setRawDxfInteger(group,
+                            static_cast<std::int32_t>(style.m_hatchAngles.size())))
+                        return false;
+                    hasHatchAngleTotal = true;
+                }
+            }
+            break;
+        case 290:
+            if (currentGroup == 4 && boolCount < 2u) {
+                const bool first = boolCount++ == 0;
+                mark(first ? UnknownB1 : UnknownB2);
+                const bool value = first
+                    ? style.m_unknownB1 : style.m_unknownB2;
+                if (!setRawDxfInteger(group, value ? 1 : 0)) return false;
+            }
+            break;
+        case 300:
+            if (currentGroup == 1) {
+                mark(IdentifierExclude);
+                if (!setRawDxfString(group, style.m_identifierExcludeCharacters)) return false;
+            } else if (currentGroup == 3) {
+                mark(ViewLabelPattern);
+                if (!setRawDxfString(group, style.m_viewLabelPattern)) return false;
+            } else if (currentGroup == 4) {
+                mark(HatchPattern);
+                if (!setRawDxfString(group, style.m_hatchPattern)) return false;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return finishSectionViewStyleGroups(raw, style, seen, sawSectionSubclass,
+        hatchAngleCount, hatchAngleGroupIndices, hatchAngleTotalGroupIndex,
+        sourceHatchAngleTotal, hasHatchAngleTotal);
 }
 
 constexpr std::array<const char*, 3> dxfHeaderVisualStyleReferenceNames{{

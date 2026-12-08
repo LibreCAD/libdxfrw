@@ -185,13 +185,6 @@ bool dx_iface::enableVerifiedTableModelSource(const std::vector<std::uint32_t>& 
     m_verifiedTableModelSelected=true;return true;
 }
 
-bool dx_iface::enableVerifiedTableProjectionSource(const std::vector<std::uint32_t>& xrecords,
-        std::uint32_t content,std::uint32_t table,std::uint32_t geometry,
-        std::uint32_t entity,std::uint32_t dictionary) noexcept {
-    if(!enableVerifiedTableModelSource(xrecords,content,table,geometry,entity,dictionary))return false;
-    m_verifiedTableProjectionSelected=true;return true;
-}
-
 bool dx_iface::wantsLegacyBlockRecordSource(DRW::Version version) const noexcept {
     return cData != nullptr && !cData->m_legacyBlockRecordSourceFailed
         && dx_legacy_dwg_wire::supported(version);
@@ -236,20 +229,6 @@ void dx_iface::legacyBlockRecordSource(
     } catch (...) {
         legacyBlockRecordSourceFailed();
     }
-}
-
-bool dx_iface::enableVerifiedTableCacheSourceFrames(
-        std::uint32_t blockRecordHandle, std::uint32_t blockHandle) noexcept {
-    if (!m_verifiedTableProjectionSelected || m_verifiedXRecordReadData
-        || blockRecordHandle == 0u || blockRecordHandle == DRW::NoHandle
-        || blockHandle == 0u || blockHandle == DRW::NoHandle
-        || blockRecordHandle == blockHandle
-        || m_verifiedTableCacheBlockRecordSelected != 0u
-        || m_verifiedTableCacheBlockSelected != 0u)
-        return false;
-    m_verifiedTableCacheBlockRecordSelected = blockRecordHandle;
-    m_verifiedTableCacheBlockSelected = blockHandle;
-    return true;
 }
 
 std::uint32_t dx_iface::verifiedTableCacheBlockRecordSelection()
@@ -1726,141 +1705,6 @@ bool dx_iface::hasUnchangedVerifiedTableProjectionSource(const dx_data& data,
         && hasUnchangedVerifiedTableModelSource(data,xrecords,content,table,geometry,entity,dictionary);
 }
 
-bool dx_iface::matchesVerifiedTableCacheMembershipCandidate(const dx_data& data,
-        const std::vector<std::uint32_t>& xrecords,std::uint32_t content,
-        std::uint32_t table,std::uint32_t geometry,std::uint32_t entity,
-        std::uint32_t dictionary) noexcept {
-    if (!hasUnchangedVerifiedTableProjectionSource(
-            data,xrecords,content,table,geometry,entity,dictionary))
-        return false;
-    const DRW_Table* selected = nullptr;
-    for (const auto& candidate : data.tables) {
-        if (candidate.handle != entity)
-            continue;
-        if (selected)
-            return false;
-        selected = &candidate;
-    }
-    return selected && DwgTableCacheMembershipAc1018Candidate::matches(
-        *selected,data.blockRecords,data.blocks);
-}
-
-bool dx_iface::hasUnchangedVerifiedTableCacheSourceFrames(
-        const dx_data& data, std::uint32_t blockRecordHandle,
-        std::uint32_t blockHandle) noexcept {
-    const auto& capture = data.m_verifiedTableCacheSource;
-    if (!capture || capture->failed || !capture->importToken
-        || capture->importToken != data.m_verifiedXRecordImportToken
-        || capture->generation != data.importGeneration
-        || capture->selectedBlockRecord != blockRecordHandle
-        || capture->selectedBlock != blockHandle
-        || blockRecordHandle == 0u || blockHandle == 0u
-        || blockRecordHandle == blockHandle || capture->frames.size() != 2u
-        || capture->retainedBytes > 128u * 1024u)
-        return false;
-    const dx_data::VerifiedTableCacheSourceFrame* recordFrame = nullptr;
-    const dx_data::VerifiedTableCacheSourceFrame* blockFrame = nullptr;
-    std::size_t retainedBytes = 0u;
-    for (const auto& row : capture->frames) {
-        if (row.version != DRW::AC1018
-            || row.space != DRW_DwgFrameOffsetSpace::DecodedBuffer
-            || row.body.empty() || row.body.size() > 64u * 1024u
-            || row.body.size() > 128u * 1024u - retainedBytes
-            || row.objectDataBitSize > row.body.size() * 8u
-            || row.handleStreamBitSize > row.body.size() * 8u
-            || row.offset == 0u || row.handle == 0u
-            || (row.kind == DwgVerifiedTableCacheSourceKind::BlockRecord
-                ? (row.handle != blockRecordHandle || !row.blockRecordModel
-                    || row.blockModel)
-                : row.kind == DwgVerifiedTableCacheSourceKind::BlockEntity
-                    ? (row.handle != blockHandle || !row.blockModel
-                        || row.blockRecordModel)
-                    : true))
-            return false;
-        retainedBytes += row.body.size();
-        if (row.kind == DwgVerifiedTableCacheSourceKind::BlockRecord) {
-            if (recordFrame)
-                return false;
-            recordFrame = &row;
-        } else {
-            if (blockFrame)
-                return false;
-            blockFrame = &row;
-        }
-    }
-    if (!recordFrame || !blockFrame
-        || retainedBytes != capture->retainedBytes
-        || recordFrame->ordinal == blockFrame->ordinal
-        || (recordFrame->space == blockFrame->space
-            && recordFrame->offset == blockFrame->offset))
-        return false;
-
-    const auto& sourceRecord = *recordFrame->blockRecordModel;
-    const DRW_Block_Record* liveRecord = nullptr;
-    for (const auto& candidate : data.blockRecords) {
-        if (candidate.handle != blockRecordHandle)
-            continue;
-        if (liveRecord)
-            return false;
-        liveRecord = &candidate;
-    }
-    if (!liveRecord || sourceRecord.tType != DRW::BLOCK_RECORD
-        || liveRecord->tType != DRW::BLOCK_RECORD
-        || !standardDwgCommonEqual(sourceRecord,*liveRecord,DRW::AC1018)
-        || sourceRecord.handle != liveRecord->handle
-        || sourceRecord.parentHandle != liveRecord->parentHandle
-        || sourceRecord.name != liveRecord->name
-        || sourceRecord.flags != liveRecord->flags
-        || sourceRecord.xrefUnloaded != liveRecord->xrefUnloaded
-        || sourceRecord.insUnits != liveRecord->insUnits
-        || sourceRecord.basePoint.x != liveRecord->basePoint.x
-        || sourceRecord.basePoint.y != liveRecord->basePoint.y
-        || sourceRecord.basePoint.z != liveRecord->basePoint.z
-        || sourceRecord.xrefIndex != liveRecord->xrefIndex
-        || sourceRecord.xrefPath != liveRecord->xrefPath
-        || sourceRecord.description != liveRecord->description
-        || sourceRecord.previewData != liveRecord->previewData
-        || sourceRecord.canExplode != liveRecord->canExplode
-        || sourceRecord.blockScaling != liveRecord->blockScaling
-        || sourceRecord.layoutHandle != liveRecord->layoutHandle
-        || sourceRecord.insertCount != liveRecord->insertCount
-        || sourceRecord.insertHandles != liveRecord->insertHandles
-        || sourceRecord.entityMapCount() != liveRecord->entityMapCount()
-        || sourceRecord.extensionDictionaryFlag()
-            != liveRecord->extensionDictionaryFlag()
-        || sourceRecord.xDictHandle != liveRecord->xDictHandle
-        || sourceRecord.reactorCount() != liveRecord->reactorCount()
-        || sourceRecord.reactorHandles != liveRecord->reactorHandles)
-        return false;
-
-    const auto& sourceBlock = *blockFrame->blockModel;
-    const dx_ifaceBlock* liveBlock = nullptr;
-    for (const auto* candidate : data.blocks) {
-        if (!candidate || candidate->handle != blockHandle)
-            continue;
-        if (liveBlock)
-            return false;
-        liveBlock = candidate;
-    }
-    if (!liveBlock || sourceBlock.handle != liveBlock->handle
-        || sourceBlock.name != liveBlock->name
-        || sourceBlock.parentHandle != liveBlock->parentHandle
-        || sourceBlock.basePoint.x != liveBlock->basePoint.x
-        || sourceBlock.basePoint.y != liveBlock->basePoint.y
-        || sourceBlock.basePoint.z != liveBlock->basePoint.z
-        || sourceBlock.flags != liveBlock->flags
-        || sourceBlock.xrefUnloaded != liveBlock->xrefUnloaded
-        || sourceBlock.insUnits != liveBlock->insUnits
-        || sourceBlock.xrefPath != liveBlock->xrefPath
-        || sourceBlock.description != liveBlock->description
-        || sourceBlock.previewData != liveBlock->previewData
-        || liveBlock->parentHandle != blockRecordHandle
-        || !liveBlock->hasEndBlockData
-        || liveBlock->ent.size() != liveRecord->entityMapCount())
-        return false;
-    return true;
-}
-
 bool dx_iface::hasUnchangedDwgTableProjection(const dx_data& data,const DRW_Table& source) noexcept {
     if(data.typedEntityCaptureFailed || !data.mBlock || data.blocks.size()>TypedEntityCaptureMaxRecords)return false;
     std::size_t remaining=TypedEntityCaptureMaxRecords;
@@ -1938,48 +1782,6 @@ bool dx_iface::readVerifiedTableCellStyleMapSource(const dx_data& data,
         if(row.kind==dx_data::VerifiedTableCandidateSource::Kind::CellStyleMap)
             return DwgCellStyleMapAc1018Candidate::inspect(row.raw,*model,result);
     return false;
-}
-
-bool dx_iface::readVerifiedTableCellStyleResourceSource(const dx_data& data,
-        const std::vector<std::uint32_t>& xrecords,std::uint32_t content,
-        std::uint32_t table,std::uint32_t geometry,std::uint32_t entity,
-        std::uint32_t dictionary,std::uint32_t tableStyle,
-        std::uint32_t styleDictionary,std::uint32_t styleXRecord,
-        std::uint32_t cellStyleMap,std::uint32_t styleControl,
-        std::uint32_t styleRecord,std::uint32_t ltypeControl,
-        std::uint32_t ordinaryLtype,std::uint32_t byBlockLtype,
-        std::uint32_t byLayerLtype,
-        DwgCellStyleMapAc1018Candidate::Result& result) noexcept {
-    result={};
-    DwgCellStyleMapAc1018Candidate::Result candidate;
-    if(!readVerifiedTableCellStyleMapSource(data,xrecords,content,table,geometry,
-            entity,dictionary,tableStyle,styleDictionary,styleXRecord,
-            cellStyleMap,candidate)
-        || !hasUnchangedVerifiedStyleResourceSource(data,styleControl,styleRecord)
-        || !hasUnchangedVerifiedLTypeResourceSource(data,ltypeControl,
-            ordinaryLtype,byBlockLtype,byLayerLtype))
-        return false;
-
-    const DRW_CellStyleMap* selectedMap=nullptr;
-    for(const auto& row:data.cellStyleMaps) {
-        if(row.handle!=cellStyleMap)continue;
-        if(selectedMap!=nullptr)return false;
-        selectedMap=&row;
-    }
-    if(selectedMap==nullptr
-        || selectedMap->m_cellStyles.size()!=candidate.styles.size())return false;
-    for(std::size_t i=0;i<candidate.styles.size();++i) {
-        const auto& cell=selectedMap->m_cellStyles[i];
-        if(candidate.styles[i].textStyle.target!=styleRecord
-            || cell.m_borders.size()!=candidate.styles[i].linetypes.size())
-            return false;
-        for(std::size_t j=0;j<candidate.styles[i].linetypes.size();++j)
-            if(candidate.styles[i].linetypes[j].target!=byBlockLtype
-                || cell.m_borders[j].m_lineTypeHandle!=byBlockLtype)
-                return false;
-    }
-    result=candidate;
-    return true;
 }
 
 void dx_iface::finishVerifiedXRecordSource(bool successfulRead) noexcept {

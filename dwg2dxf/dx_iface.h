@@ -162,28 +162,10 @@ public:
     bool enableVerifiedTableModelSource(const std::vector<std::uint32_t>& xrecords,
         std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
         std::uint32_t tableEntity,std::uint32_t dictionary) noexcept;
-    // Also require the uniquely retained INSERT-shaped compatibility view to
-    // match the private TABLE source. No block membership/output authority.
-    bool enableVerifiedTableProjectionSource(const std::vector<std::uint32_t>& xrecords,
-        std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
-        std::uint32_t tableEntity,std::uint32_t dictionary) noexcept;
     static bool hasUnchangedVerifiedTableProjectionSource(const dx_data&,
         const std::vector<std::uint32_t>& xrecords,
         std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
         std::uint32_t tableEntity,std::uint32_t dictionary) noexcept;
-    // Exact AC1018 *T1 cache membership observation layered on the verified
-    // TABLE projection query. This is not output authorization or geometry
-    // semantic evidence.
-    static bool matchesVerifiedTableCacheMembershipCandidate(const dx_data&,
-        const std::vector<std::uint32_t>& xrecords,
-        std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
-        std::uint32_t tableEntity,std::uint32_t dictionary) noexcept;
-    static bool hasUnchangedVerifiedTableCacheSourceFrames(
-        const dx_data&, std::uint32_t blockRecordHandle,
-        std::uint32_t blockHandle) noexcept;
-    bool enableVerifiedTableCacheSourceFrames(
-        std::uint32_t blockRecordHandle,
-        std::uint32_t blockHandle) noexcept;
     std::uint32_t verifiedTableCacheBlockRecordSelection()
         const noexcept override;
     std::uint32_t verifiedTableCacheBlockSelection()
@@ -238,15 +220,6 @@ public:
         std::uint32_t styleControl,std::uint32_t styleRecord,
         std::uint32_t ltypeControl,std::uint32_t ordinaryLtype,
         std::uint32_t byBlockLtype,std::uint32_t byLayerLtype) noexcept;
-    static bool readVerifiedTableCellStyleResourceSource(const dx_data&,
-        const std::vector<std::uint32_t>& xrecords,
-        std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
-        std::uint32_t tableEntity,std::uint32_t dictionary,std::uint32_t tableStyle,
-        std::uint32_t styleDictionary,std::uint32_t styleXRecord,std::uint32_t cellStyleMap,
-        std::uint32_t styleControl,std::uint32_t styleRecord,
-        std::uint32_t ltypeControl,std::uint32_t ordinaryLtype,
-        std::uint32_t byBlockLtype,std::uint32_t byLayerLtype,
-        DwgCellStyleMapAc1018Candidate::Result& result) noexcept;
     static bool readVerifiedTableStyleXRecordSource(const dx_data&,
         const std::vector<std::uint32_t>& xrecords,
         std::uint32_t tableContent,std::uint32_t dataTable,std::uint32_t tableGeometry,
