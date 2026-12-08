@@ -3204,6 +3204,1006 @@ bool dx_iface::prepareDxfExportHandleRemap(
     return true;
 }
 
+bool dx_iface::prepareDxfExportClassAndMaterialOutput(
+        DRW::Version v, bool debug, bool requireResolvedOwners,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        bool& appendedAcdsDataSection,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries) {
+    const auto reportPreflightFailure = [debug, requireResolvedOwners](
+            const std::string& stage) {
+        if (debug || requireResolvedOwners) {
+            std::cerr << "DXF export preflight failed: " << stage << '\n';
+        }
+    };
+    std::string associativeClassFailureDetail;
+
+
+
+    // Append only: proxy group 91 refers to an existing CLASS ordinal.
+    // Preserve a supplied LAYOUT row verbatim, including its application and
+    // proxy metadata. Only synthesize the documented default when the rooted
+    // layout graph will actually be written and no matching row exists.
+
+    std::vector<DRW_Block_Record> sourceBlockRecords;
+    sourceBlockRecords.reserve(cData->blockRecords.size());
+    for (const DRW_Block_Record& record : cData->blockRecords) {
+        const auto projection =
+            m_sortDictionaryOutputs.find(record.xDictHandle);
+        if (projection == m_sortDictionaryOutputs.end())
+            continue;
+        if (projection->second.m_entries.empty()) {
+            const bool emptyNoOpDictionary = std::any_of(
+                m_dwgOmittedSortEntsOutputSources.begin(),
+                m_dwgOmittedSortEntsOutputSources.end(),
+                [&record](const auto& item) {
+                    return item.second.ownerBlock.handle == record.handle
+                        && item.second.ownerDictionary.handle
+                            == record.xDictHandle
+                        && item.second.projectedOwnerDictionary
+                               .m_entries.empty();
+                });
+            if (emptyNoOpDictionary)
+                selectedBlockRecordXdicts[record.handle] =
+                    record.xDictHandle;
+            else
+                selectedBlockRecordXdicts.erase(record.handle);
+        } else {
+            selectedBlockRecordXdicts[record.handle] = record.xDictHandle;
+        }
+    }
+    for (const auto& selected : selectedBlockRecordXdicts) {
+        const DRW_Block_Record* sourceRecord = nullptr;
+        std::size_t matches = 0u;
+        for (const DRW_Block_Record& candidate : cData->blockRecords) {
+            if (candidate.handle != selected.first)
+                continue;
+            sourceRecord = &candidate;
+            ++matches;
+        }
+        if (matches != 1u || sourceRecord == nullptr
+            || (sourceRecord->xDictHandle != 0u
+                && sourceRecord->xDictHandle != selected.second)) {
+            reportPreflightFailure(
+                "selected BLOCK_RECORD XDICTIONARY owner identity is missing or ambiguous");
+            return false;
+        }
+    }
+    for (const DRW_Block_Record& source : cData->blockRecords) {
+        // The codec's source-identity planner reads only these four fields.
+        // Avoid deep-copying parser-only BLOCK_RECORD payloads such as the
+        // preview bitmap, DWG INSERT index, and table-entry auxiliary data.
+        DRW_Block_Record identity;
+        identity.handle = source.handle;
+        identity.name = source.name;
+        identity.layoutHandle = source.layoutHandle;
+        identity.xDictHandle = source.xDictHandle;
+        const auto selected = selectedBlockRecordXdicts.find(source.handle);
+        if (selected != selectedBlockRecordXdicts.end())
+            identity.xDictHandle = selected->second;
+        sourceBlockRecords.push_back(std::move(identity));
+    }
+    std::string blockLayoutProjectionFailure;
+    if (!projectLegacyOutputBlockLayouts(v, sourceBlockRecords,
+                                         blockLayoutProjectionFailure)) {
+        reportPreflightFailure(blockLayoutProjectionFailure);
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    for (const dx_ifaceBlock* block : cData->blocks) {
+        if (block == nullptr || block->parentHandle == DRW::NoHandle)
+            continue;
+        // DWG currently delivers the record identity on BLOCK.parentHandle.
+        // Keep that structural alias without inventing missing table metadata.
+        DRW_Block_Record identity;
+        identity.handle = block->parentHandle;
+        identity.name = block->name;
+        sourceBlockRecords.push_back(std::move(identity));
+    }
+    std::unordered_set<std::uint32_t> sortOwners(
+        m_sortOwnerHandles.begin(), m_sortOwnerHandles.end());
+    for (DRW_Block_Record& record : sourceBlockRecords) {
+        const auto selected = selectedBlockRecordXdicts.find(record.handle);
+        if (selected != selectedBlockRecordXdicts.end())
+            record.xDictHandle = selected->second;
+        else if (sortOwners.count(record.handle) == 0)
+            record.xDictHandle = 0;
+    }
+    std::unordered_set<std::uint32_t>().swap(sortOwners);
+    dxfW->setSourceBlockRecords(std::move(sourceBlockRecords),
+                                requireResolvedOwners);
+    std::vector<DRW_LType> lineTypes;
+    lineTypes.reserve(3u);
+    const auto isCanonicalLineTypeName = [](const std::string& name) {
+        const auto matches = [&name](const char* expected) {
+            std::size_t length = 0;
+            while (expected[length] != '\0')
+                ++length;
+            if (name.size() != length)
+                return false;
+            for (std::size_t index = 0; index < length; ++index) {
+                unsigned char actual = static_cast<unsigned char>(name[index]);
+                if (actual >= 'a' && actual <= 'z')
+                    actual = static_cast<unsigned char>(actual - 'a' + 'A');
+                if (actual != static_cast<unsigned char>(expected[index]))
+                    return false;
+            }
+            return true;
+        };
+        return matches("BYBLOCK") || matches("BYLAYER")
+            || matches("CONTINUOUS");
+    };
+    for (const DRW_LType& source : cData->lineTypes) {
+        if (!isCanonicalLineTypeName(source.name))
+            continue;
+        // Use the base copy contract: extData owns raw pointers and must be
+        // cloned, not assigned as a plain vector. The codec only needs the
+        // table-entry metadata and the description, not linetype pattern or
+        // parser payloads. Descriptions can then be emitted with the
+        // mandatory rows before the callback runs.
+        DRW_LType metadata;
+        static_cast<DRW_TableEntry&>(metadata) =
+            static_cast<const DRW_TableEntry&>(source);
+        metadata.desc = source.desc;
+        lineTypes.push_back(std::move(metadata));
+    }
+    dxfW->setCanonicalLineTypeMetadata(std::move(lineTypes));
+    std::vector<DRW_RawDxfSection> projectedRawDxfSections;
+    if (!appendAcdsDataSection(*cData, v, cData->rawDxfSections,
+                               projectedRawDxfSections,
+                               appendedAcdsDataSection, debug)) {
+        reportPreflightFailure("ACDS DataStorage projection");
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    std::vector<std::uint32_t> referencedMaterials;
+    if (cData->sourceFormat == dx_source_format::DXF) {
+        std::string materialGraphFailure;
+        std::map<std::uint32_t,UTF8STRING> materialNames;
+        for(const auto& source:m_dxfMaterialWriteSources)materialNames.emplace(source.raw.handle,source.outputName);
+        if (!configureDxfMaterialDictionary(
+                *cData, v, materialDictionaries, materialRootEntries,
+                m_dxfMaterialHandles, materialGraphFailure, &materialNames)) {
+            reportPreflightFailure(
+                "ACAD_MATERIAL graph closure: " + materialGraphFailure);
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    bool hasAc1021InlineSabSource = false;
+    if (cData->sourceFormat == dx_source_format::DWG
+        && cData->sourceVersion == DRW::AC1021) {
+        const auto inspectInlineSab = [&hasAc1021InlineSabSource](
+                const dx_ifaceBlock* block) {
+            if (block == nullptr)
+                return;
+            for (const DRW_Entity* entity : block->ent) {
+                if (entity != nullptr && entity->eType == DRW::E3DSOLID
+                    && !static_cast<const DRW_ModelerGeometry*>(entity)
+                            ->m_dwgAcisPayload.empty()) {
+                    hasAc1021InlineSabSource = true;
+                    return;
+                }
+            }
+        };
+        inspectInlineSab(cData->mBlock);
+        for (const dx_ifaceBlock* block : cData->blocks) {
+            if (block != cData->mBlock)
+                inspectInlineSab(block);
+        }
+    }
+    if (!cData->dataStorageSections.empty() || hasAc1021InlineSabSource) {
+        const auto failAcdsExport = [&]() {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        };
+        const bool hasTypedAcdsObjects =
+            !cData->acshHistoryObjects.empty()
+            || !cData->evaluationGraphs.empty();
+        const bool ac1024AcdsOpaqueProxyProfile =
+            cData->sourceFormat == dx_source_format::DWG
+            && cData->sourceVersion == DRW::AC1024
+            && v == DRW::AC1027
+            && !cData->acdsHistoryDwgFrames.empty();
+        if (ac1024AcdsOpaqueProxyProfile) {
+            if (!collectAc1024AcdsOpaqueProxyObjects(
+                    *cData, m_acdsHistoryObjects, referencedMaterials,
+                    debug)) {
+                reportPreflightFailure(
+                    "AC1024 ACSH opaque-proxy source/graph closure");
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+        } else if (hasTypedAcdsObjects) {
+            if (!collectAcdsTypedPrimitiveHistoryObjects(
+                    *cData, m_acdsTypedHistoryObjects,
+                    m_acdsTypedEvaluationGraphs, referencedMaterials,
+                    debug)) {
+                reportPreflightFailure("ACDS typed primitive history closure");
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+        } else if (!collectAcdsHistoryProxyObjects(
+                       *cData, m_acdsHistoryObjects, referencedMaterials,
+                       debug)) {
+            reportPreflightFailure("ACDS modeler/history proxy closure");
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        if (!configureAcdsMaterialDictionary(
+                *cData, referencedMaterials, materialDictionaries,
+                materialRootEntries, m_acdsMaterialHandles)) {
+            reportPreflightFailure("ACDS material dictionary closure");
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        // History collectors use this list only to close the material graph;
+        // the configured dictionaries/handles now own the writer plan.
+        std::vector<std::uint32_t>().swap(referencedMaterials);
+        if (!m_acdsTypedHistoryObjects.empty()) {
+            // Native custom objects use their record names directly. They do
+            // not carry the proxy-only group-91 class ordinal.
+            std::map<std::string, int> classInstanceCounts;
+            for (const DRW_RawDxfObject& object :
+                 m_acdsTypedHistoryObjects) {
+                if (object.name.empty() || object.handle == 0) {
+                    reportPreflightFailure("ACDS typed object class metadata");
+                    return failAcdsExport();
+                }
+                ++classInstanceCounts[object.name];
+            }
+            if (m_acdsTypedEvaluationGraphs.size()
+                > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+                return failAcdsExport();
+            }
+            if (!m_acdsTypedEvaluationGraphs.empty()) {
+                classInstanceCounts["ACAD_EVALUATION_GRAPH"] =
+                    static_cast<int>(m_acdsTypedEvaluationGraphs.size());
+            }
+            if (m_acdsMaterialHandles.size()
+                > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+                return failAcdsExport();
+            }
+            if (!m_acdsMaterialHandles.empty())
+                classInstanceCounts["MATERIAL"] =
+                    static_cast<int>(m_acdsMaterialHandles.size());
+
+            std::vector<DRW_Class> classes;
+            static const char* supportedTypedClasses[] = {
+                "ACSH_HISTORY_CLASS", "ACAD_EVALUATION_GRAPH",
+                "ACSH_BOX_CLASS", "ACSH_TORUS_CLASS", "MATERIAL"};
+            for (const char* name : supportedTypedClasses) {
+                const auto count = classInstanceCounts.find(name);
+                if (count == classInstanceCounts.end())
+                    continue;
+                DRW_Class cls;
+                if (!dxfRW::dxfClassForRecordName(name, cls))
+                    return failAcdsExport();
+                cls.instanceCount = count->second;
+                cls.wasaProxyFlag = 0;
+                classes.push_back(std::move(cls));
+            }
+            if (!registerDxfMeshClass(v, classes)
+                || !registerDxfMLeaderStyleClass(classes)
+                || !registerDxfNamedResourceClasses(classes)
+                || !registerDxfDictionaryDefaultClasses(classes)
+                || !registerDxfSunClass(classes)
+                || !registerDxfAssociativeClasses(classes, associativeClassFailureDetail)
+                || !registerDxfLayoutClass(v, classes))
+                return failAcdsExport();
+            dxfW->setDxfClasses(std::move(classes));
+        } else {
+        // DXF proxy group 91 indexes CLASSES from 500. Rebuild the class table
+        // in source CLASSES order and bind every rewritten proxy ordinal to
+        // the exact source class row that supplied its opaque body.
+        std::map<std::uint32_t, std::size_t> classInstanceCounts;
+        std::map<std::uint32_t, const DRW_DwgClassCoverageEntry*>
+            sourceClassRows;
+        for (DRW_RawDxfObject& object : m_acdsHistoryObjects) {
+            std::size_t classIdCount = 0;
+            std::uint32_t sourceClassId = 0;
+            for (std::size_t index = 0; index < object.groups.size(); ++index) {
+                const DRW_Variant& group = object.groups[index];
+                if (group.code() != 91)
+                    continue;
+                ++classIdCount;
+                if (group.type() != DRW_Variant::INTEGER
+                || group.i_val() < 0) {
+                    return failAcdsExport();
+                }
+                sourceClassId = static_cast<std::uint32_t>(group.i_val());
+            }
+            if (classIdCount != 1u)
+                return failAcdsExport();
+            const DRW_DwgClassCoverageEntry* classEntry = nullptr;
+            for (const DRW_DwgClassCoverageEntry& entry :
+                 cData->dwgClassCoverage.m_entries) {
+                if (entry.m_classNumber != sourceClassId)
+                    continue;
+                if (classEntry != nullptr) {
+                    classEntry = nullptr;
+                    break;
+                }
+                classEntry = &entry;
+            }
+            if (classEntry == nullptr
+                || classEntry->m_classNumber != sourceClassId) {
+                return failAcdsExport();
+            }
+            const auto inserted = sourceClassRows.emplace(
+                sourceClassId, classEntry);
+            if (!inserted.second && inserted.first->second != classEntry) {
+                return failAcdsExport();
+            }
+            ++classInstanceCounts[sourceClassId];
+        }
+
+        std::vector<DRW_Class> classes;
+        std::unordered_map<std::uint32_t, std::int32_t> outputClassIds;
+        std::set<std::string> outputClassNames;
+        for (const DRW_DwgClassCoverageEntry& sourceClass :
+             cData->dwgClassCoverage.m_entries) {
+            const auto count = classInstanceCounts.find(
+                sourceClass.m_classNumber);
+            if (count == classInstanceCounts.end())
+                continue;
+            const auto sourceRow = sourceClassRows.find(
+                sourceClass.m_classNumber);
+            const bool persistentSubentManager =
+                sourceClass.m_recordName == "ACDBASSOCPERSSUBENTMANAGER"
+                || sourceClass.m_recordName == "ACDBPERSSUBENTMANAGER";
+            const bool managerClassCountProfile =
+                persistentSubentManager && sourceClass.m_instanceCount == 1
+                && count->second == 1u;
+            if (sourceRow == sourceClassRows.end()
+                || sourceRow->second != &sourceClass
+                || (!managerClassCountProfile
+                    && count->second
+                        != static_cast<std::size_t>(sourceClass.m_instanceCount))
+                || outputClassNames.insert(sourceClass.m_recordName).second
+                    == false
+                || classes.size() >= DRW::kMaxDxfClasses
+                || classes.size() > static_cast<std::size_t>(
+                    std::numeric_limits<std::int32_t>::max() - 500))
+                return failAcdsExport();
+            DRW_Class cls;
+            if (count->second
+                > static_cast<std::size_t>(
+                    std::numeric_limits<int>::max()))
+                return failAcdsExport();
+            int outputInstanceCount = static_cast<int>(count->second);
+            if (managerClassCountProfile) {
+                // Match the measured ODA CLASS row for the two manager
+                // profiles; the source-row count remains 1.
+                outputInstanceCount = 2;
+            }
+            if (!makeAc1024OpaqueProxyDxfClass(
+                    sourceClass, outputInstanceCount, cls))
+                return failAcdsExport();
+            outputClassIds.emplace(sourceClass.m_classNumber,
+                static_cast<std::int32_t>(500u + classes.size()));
+            classes.push_back(std::move(cls));
+        }
+        if (!m_acdsMaterialHandles.empty()) {
+            DRW_Class cls;
+            if (!dxfRW::dxfClassForRecordName("MATERIAL", cls)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            cls.instanceCount = static_cast<int>(m_acdsMaterialHandles.size());
+            cls.wasaProxyFlag = 0;
+            classes.push_back(std::move(cls));
+        }
+        for (DRW_RawDxfObject& object : m_acdsHistoryObjects) {
+            std::size_t classIdGroupIndex = object.groups.size();
+            std::uint32_t sourceClassId = 0;
+            for (std::size_t index = 0; index < object.groups.size(); ++index) {
+                const DRW_Variant& group = object.groups[index];
+                if (group.code() == 91) {
+                    classIdGroupIndex = index;
+                    break;
+                }
+            }
+            if (classIdGroupIndex == object.groups.size())
+                return failAcdsExport();
+            const DRW_Variant& sourceIdGroup =
+                object.groups[classIdGroupIndex];
+            if (sourceIdGroup.type() != DRW_Variant::INTEGER
+                || sourceIdGroup.i_val() < 500)
+                return failAcdsExport();
+            sourceClassId = static_cast<std::uint32_t>(
+                sourceIdGroup.i_val());
+            const auto outputId = outputClassIds.find(sourceClassId);
+            if (outputId == outputClassIds.end())
+                return failAcdsExport();
+            object.groups[classIdGroupIndex].addInt(91, outputId->second);
+        }
+        if (!registerDxfMeshClass(v, classes)
+            || !registerDxfMLeaderStyleClass(classes)
+            || !registerDxfNamedResourceClasses(classes)
+            || !registerDxfDictionaryDefaultClasses(classes)
+            || !registerDxfAssociativeClasses(classes, associativeClassFailureDetail)
+            || !registerDxfLayoutClass(v, classes))
+            return failAcdsExport();
+        dxfW->setDxfClasses(std::move(classes));
+        }
+    } else {
+        std::vector<DRW_Class> classes = cData->dxfClasses;
+        if (!cData->evaluationGraphs.empty()) {
+            const auto isEvaluationGraphClass = [](const DRW_Class& cls) {
+                return cls.recName == "EVALUATION_GRAPH"
+                    || cls.recName == "EVALUATIONGRAPH"
+                    || cls.recName == "ACDBEVALGRAPH"
+                    || cls.recName == "ACAD_EVALUATION_GRAPH";
+            };
+            classes.erase(
+                std::remove_if(classes.begin(), classes.end(),
+                               isEvaluationGraphClass),
+                classes.end());
+            DRW_Class evaluationGraphClass;
+            if (!dxfRW::dxfClassForRecordName(
+                    "ACAD_EVALUATION_GRAPH", evaluationGraphClass)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            if (cData->evaluationGraphs.size()
+                > static_cast<std::size_t>(
+                    std::numeric_limits<int>::max())) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            evaluationGraphClass.instanceCount = static_cast<int>(
+                cData->evaluationGraphs.size());
+            classes.push_back(std::move(evaluationGraphClass));
+        }
+        if (!cData->dynamicBlockObjects.empty()) {
+            std::map<std::string,
+                     std::pair<DRW_Class, std::size_t>> instanceCounts;
+            for (const DRW_DynamicBlockObject& object :
+                 cData->dynamicBlockObjects) {
+                DRW_Class dynamicClass;
+                if (!dxfRW::dxfClassForRecordName(
+                        object.m_recordName, dynamicClass)
+                    || !sameAsciiName(dynamicClass.recName,
+                                      object.m_recordName)) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                const std::string key = layoutSymbolKey(
+                    dynamicClass.recName);
+                auto instance = instanceCounts.emplace(
+                    key, std::make_pair(dynamicClass, 0u));
+                if (!instance.second
+                    && (!sameAsciiName(instance.first->second.first.recName,
+                                       dynamicClass.recName)
+                        || !sameAsciiName(instance.first->second.first.className,
+                                          dynamicClass.className)
+                        || !sameAsciiName(instance.first->second.first.appName,
+                                          dynamicClass.appName))) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                if (instance.first->second.second
+                    == (std::numeric_limits<std::size_t>::max)()) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                ++instance.first->second.second;
+            }
+            const auto isDynamicBlockClass = [&instanceCounts](
+                    const DRW_Class& cls) {
+                return std::any_of(instanceCounts.begin(),
+                    instanceCounts.end(), [&cls](const auto& instance) {
+                        return sameAsciiName(
+                                   cls.recName,
+                                   instance.second.first.recName)
+                            || sameAsciiName(
+                                   cls.className,
+                                   instance.second.first.className);
+                    });
+            };
+            classes.erase(
+                std::remove_if(classes.begin(), classes.end(),
+                               isDynamicBlockClass),
+                classes.end());
+            for (const auto& instance : instanceCounts) {
+                if (instance.second.second > static_cast<std::size_t>(
+                        std::numeric_limits<int>::max())) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                DRW_Class dynamicClass = instance.second.first;
+                dynamicClass.instanceCount = static_cast<int>(
+                    instance.second.second);
+                dynamicClass.wasaProxyFlag = 0;
+                classes.push_back(std::move(dynamicClass));
+            }
+        }
+        if (!m_extensionBlockRepresentationDataHandles.empty()) {
+            if (m_extensionBlockRepresentationDataHandles.size()
+                > static_cast<std::size_t>(
+                    std::numeric_limits<int>::max())) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            classes.erase(
+                std::remove_if(classes.begin(), classes.end(),
+                    [](const DRW_Class& cls) {
+                        return sameAsciiName(
+                                   cls.recName,
+                                   "ACDB_BLOCKREPRESENTATION_DATA")
+                            || sameAsciiName(
+                                   cls.className,
+                                   "AcDbBlockRepresentationData");
+                    }),
+                classes.end());
+            DRW_Class blockRepresentationClass;
+            if (!dxfRW::dxfClassForRecordName(
+                    "ACDB_BLOCKREPRESENTATION_DATA",
+                    blockRepresentationClass)) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+            blockRepresentationClass.instanceCount = static_cast<int>(
+                m_extensionBlockRepresentationDataHandles.size());
+            blockRepresentationClass.wasaProxyFlag = 0;
+            classes.push_back(std::move(blockRepresentationClass));
+        }
+        const auto rejectClassRegistration = [this, &reportPreflightFailure](
+                const std::string& reason) {
+            reportPreflightFailure(reason);
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        };
+        if (!registerDxfMeshClass(v, classes))
+            return rejectClassRegistration("AcDbSubDMesh CLASS metadata");
+        if (!registerDxfMLeaderStyleClass(classes))
+            return rejectClassRegistration("AcDbMLeaderStyle CLASS metadata");
+        if (!registerDxfNamedResourceClasses(classes))
+            return rejectClassRegistration("named-resource CLASS metadata");
+        if (!registerDxfDictionaryDefaultClasses(classes))
+            return rejectClassRegistration(
+                "dictionary-default CLASS metadata");
+        if (!registerDxfSunClass(classes))
+            return rejectClassRegistration("SUN CLASS metadata");
+        if (!registerDxfAssociativeClasses(classes, associativeClassFailureDetail)) {
+            std::string reason = "associative CLASS metadata";
+            if (!associativeClassFailureDetail.empty()) {
+                reason += ": ";
+                reason += associativeClassFailureDetail;
+            }
+            return rejectClassRegistration(reason);
+        }
+        if (!registerDxfProxyEntityClasses(v, classes))
+            return rejectClassRegistration(
+                "ACAD_PROXY_ENTITY source class ordinals or instances");
+        if (!registerDxfLayoutClass(v, classes))
+            return rejectClassRegistration("LAYOUT CLASS metadata");
+        if (!appendLegacyEmptyClasses(classes))
+            return rejectClassRegistration("legacy empty CLASS source metadata");
+        if (!m_dwgIdBufferState.outputs.empty()) classes.push_back(m_dwgIdBufferState.outputClass);
+        dxfW->setDxfClasses(std::move(classes));
+    }
+    if (appendedAcdsDataSection)
+        dxfW->setRawDxfSections(std::move(projectedRawDxfSections));
+    if (debug) {
+        dxfW->setDebug(DRW::DebugLevel::Debug);
+    }
+    return true;
+}
+
+bool dx_iface::prepareDxfExportRootDictionaryOutput(
+        DRW::Version v, bool debug, bool requireResolvedOwners,
+        dx_iface::DxfExportPreflightState& preflightState,
+        const DRW_Dictionary* sourceImageDictionary,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries) {
+    std::vector<std::pair<std::string, std::string>> rootEntries =
+        std::move(materialRootEntries);
+    std::set<std::uint32_t> underlayDictionaryHandles;
+    if (!UnderlayOutputPlan::prepareGraph(*cData, *dxfW,
+            m_underlayDefinitionKeysToWrite, underlayDictionaryHandles)) {
+        if (debug || requireResolvedOwners)
+            std::cerr << "DXF export rejected incomplete UNDERLAY definition graph\n";
+        delete dxfW;
+        dxfW = nullptr;
+        return false;
+    }
+    for (auto& entry : rootEntries) {
+        if (layoutSymbolKey(entry.first) != "ACAD_MATERIAL")
+            continue;
+        if (entry.second.empty() || entry.second.size() > 8u) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        std::uint64_t sourceHandle = 0;
+        const auto parsed = std::from_chars(
+            entry.second.data(), entry.second.data() + entry.second.size(),
+            sourceHandle, 16);
+        if (parsed.ec != std::errc{}
+            || parsed.ptr != entry.second.data() + entry.second.size()
+            || sourceHandle == 0
+            || sourceHandle > std::numeric_limits<std::uint32_t>::max()) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        std::uint32_t emittedHandle = static_cast<std::uint32_t>(sourceHandle);
+        emittedHandle = dxfW->remapHandle(emittedHandle);
+        entry.second = dxfW->toHexStrHandle(emittedHandle);
+    }
+    std::unordered_set<std::string> rootEntryNames;
+    for (const auto& entry : rootEntries) {
+        if (!rootEntryNames.insert(layoutSymbolKey(entry.first)).second) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+    }
+    const bool hasBackgroundRootEntries = !backgroundRootEntries.empty();
+    for (const auto& entry : backgroundRootEntries) {
+        const std::string key = layoutSymbolKey(entry.first);
+        if (!rootEntryNames.insert(key).second) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        std::uint32_t emittedHandle = entry.second;
+        emittedHandle = dxfW->remapHandle(emittedHandle);
+        rootEntries.emplace_back(
+            entry.first, dxfW->toHexStrHandle(emittedHandle));
+    }
+    std::vector<std::pair<std::string, std::uint32_t>>().swap(
+        backgroundRootEntries);
+    const bool fieldListEmissionReady = !cData->fieldLists.empty()
+        && hasTableContentFieldOutputProfile(*cData, v);
+    if (preflightState.hasFieldCarriers && !fieldListEmissionReady
+        && (debug || requireResolvedOwners))
+        std::cerr << "DXF export FIELDLIST profile is not closed for output\n";
+    if (cData->hasNamedObjectDictionary) {
+        for (const DRW_Dictionary::Entry& sourceEntry :
+             cData->namedObjectDictionary.m_entries) {
+            const std::string key = layoutSymbolKey(sourceEntry.m_name);
+            if (hasBackgroundRootEntries
+                && key == "ACAD_BACKGROUND")
+                continue;
+            if (cData->sourceFormat == dx_source_format::DWG
+                && ((key == "ACAD_RENDER_GLOBAL" && sourceEntry.m_handle == 0x237u)
+                    || (key == "ACAD_RENDER_ACTIVE_SETTINGS" && sourceEntry.m_handle == 0x1CCu))
+                && std::find(m_extensionRenderSettingsHandles.begin(), m_extensionRenderSettingsHandles.end(),
+                             sourceEntry.m_handle) != m_extensionRenderSettingsHandles.end()) {
+                const auto emitted = dxfW->remapHandle(sourceEntry.m_handle);
+                if (emitted == 0u || emitted == DRW::NoHandle || !rootEntryNames.insert(key).second) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                rootEntries.emplace_back(sourceEntry.m_name, dxfW->toHexStrHandle(emitted));
+                continue;
+            }
+            if (key == "ACAD_LAYOUT" || key == "ACAD_GROUP"
+                || (key == "ACAD_IMAGE_DICT" && sourceImageDictionary))
+                continue;
+
+            if (key == "ACAD_MATERIAL"
+                && rootEntryNames.count(key) != 0) {
+                const auto material = std::find_if(
+                    materialDictionaries.begin(), materialDictionaries.end(),
+                    [&sourceEntry](const DRW_Dictionary& dictionary) {
+                        return dictionary.handle == sourceEntry.m_handle;
+                    });
+                if (material == materialDictionaries.end()) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                continue;
+            }
+
+            if (key.empty() || !rootEntryNames.insert(key).second
+                || cData->namedObjectDictionary.handle == 0
+                || cData->namedObjectDictionary.handle == DRW::NoHandle
+                || sourceEntry.m_handle == 0
+                || sourceEntry.m_handle == DRW::NoHandle) {
+                delete dxfW;
+                dxfW = nullptr;
+                return false;
+            }
+
+            const DRW_Dictionary* targetDictionary = nullptr;
+            const DRW_DictionaryWithDefault* targetDictionaryWithDefault = nullptr;
+            const DRW_XRecord* targetXRecord = nullptr;
+            const DRW_DictionaryVar* targetDictionaryVar = nullptr;
+            const DRW_Scale* targetScale = nullptr;
+            const DRW_MLeaderStyle* targetMLeaderStyle = nullptr;
+            const DRW_FieldList* targetFieldList = nullptr;
+            const DRW_RasterVariables* targetRasterVariables = nullptr;
+            const DRW_WipeoutVariables* targetWipeoutVariables = nullptr;
+            std::size_t targetMatches = 0;
+            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
+                if (dictionary.handle == sourceEntry.m_handle) {
+                    targetDictionary = &dictionary;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_DictionaryWithDefault& dictionary :
+                 cData->dictionaryWithDefaults) {
+                if (dictionary.handle == sourceEntry.m_handle) {
+                    targetDictionaryWithDefault = &dictionary;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_XRecord& record : cData->xRecords) {
+                if (record.handle == sourceEntry.m_handle) {
+                    targetXRecord = &record;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_DictionaryVar& value : cData->dictionaryVars) {
+                if (value.handle == sourceEntry.m_handle) {
+                    targetDictionaryVar = &value;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_Scale& value : cData->scales) {
+                if (value.handle == sourceEntry.m_handle) {
+                    targetScale = &value;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_MLeaderStyle& value : cData->mLeaderStyles) {
+                if (value.handle == sourceEntry.m_handle) {
+                    targetMLeaderStyle = &value;
+                    ++targetMatches;
+                }
+            }
+            for (const DRW_FieldList& value : cData->fieldLists) {
+                if (value.handle == sourceEntry.m_handle) {
+                    targetFieldList = &value;
+                    ++targetMatches;
+                }
+            }
+            if (cData->sourceFormat == dx_source_format::DWG) {
+                const auto firstRasterVariables =
+                    cData->dwgRasterVariables.lower_bound(
+                        {cData->importGeneration, 0u});
+                for (auto current = firstRasterVariables;
+                     current != cData->dwgRasterVariables.end()
+                         && current->first.first == cData->importGeneration;
+                     ++current) {
+                    if (current->second.handle != sourceEntry.m_handle)
+                        continue;
+                    targetRasterVariables = &current->second;
+                    ++targetMatches;
+                }
+                const auto firstWipeoutVariables =
+                    cData->dwgWipeoutVariables.lower_bound({cData->importGeneration, 0u});
+                for (auto current = firstWipeoutVariables;
+                     current != cData->dwgWipeoutVariables.end()
+                         && current->first.first == cData->importGeneration; ++current) {
+                    if (current->second.handle != sourceEntry.m_handle) continue;
+                    targetWipeoutVariables = &current->second;
+                    ++targetMatches;
+                }
+            } else if (cData->sourceFormat == dx_source_format::DXF) {
+                const auto firstRasterVariables =
+                    cData->dxfRasterVariables.lower_bound(
+                        {cData->importGeneration, 0u});
+                for (auto current = firstRasterVariables;
+                     current != cData->dxfRasterVariables.end()
+                         && current->first.first == cData->importGeneration;
+                     ++current) {
+                    if (current->second.handle != sourceEntry.m_handle)
+                        continue;
+                    targetRasterVariables = &current->second;
+                    ++targetMatches;
+                }
+            }
+            const bool dictionaryQueued = std::find(
+                m_extensionDictionaryHandles.begin(),
+                m_extensionDictionaryHandles.end(), sourceEntry.m_handle)
+                    != m_extensionDictionaryHandles.end();
+            const bool pointCloudDictionaryQueued =
+                m_pointCloudExDictionaryHandle != 0u
+                && sourceEntry.m_handle
+                    == m_pointCloudExDictionaryHandle
+                && layoutSymbolKey(sourceEntry.m_name)
+                    == "ACAD_POINTCLOUD_EX_DICT";
+            const bool classicPointCloudDictionaryQueued =
+                m_pointCloudClassicDictionaryHandle != 0u
+                && sourceEntry.m_handle
+                    == m_pointCloudClassicDictionaryHandle
+                && layoutSymbolKey(sourceEntry.m_name)
+                    == layoutSymbolKey(m_pointCloudClassicRootKey);
+            const bool underlayDictionaryQueued =
+                underlayDictionaryHandles.count(sourceEntry.m_handle) != 0u;
+            const bool xRecordQueued = std::find(
+                m_extensionXRecordHandles.begin(),
+                m_extensionXRecordHandles.end(), sourceEntry.m_handle)
+                    != m_extensionXRecordHandles.end();
+            const bool dictionaryVarQueued = std::find(
+                m_extensionDictionaryVarHandles.begin(),
+                m_extensionDictionaryVarHandles.end(), sourceEntry.m_handle)
+                    != m_extensionDictionaryVarHandles.end();
+            const bool rasterVariablesQueued = std::find(
+                m_extensionRasterVariablesHandles.begin(),
+                m_extensionRasterVariablesHandles.end(),
+                sourceEntry.m_handle)
+                    != m_extensionRasterVariablesHandles.end();
+            const bool wipeoutVariablesQueued = std::find(
+                m_extensionWipeoutVariablesHandles.begin(),
+                m_extensionWipeoutVariablesHandles.end(), sourceEntry.m_handle)
+                    != m_extensionWipeoutVariablesHandles.end();
+            const bool scaleQueued = std::find(
+                m_extensionScaleHandles.begin(),
+                m_extensionScaleHandles.end(), sourceEntry.m_handle)
+                    != m_extensionScaleHandles.end();
+            const bool mLeaderStyleQueued = std::find(
+                m_extensionMLeaderStyleHandles.begin(),
+                m_extensionMLeaderStyleHandles.end(), sourceEntry.m_handle)
+                    != m_extensionMLeaderStyleHandles.end();
+            const bool dictionaryWithDefaultQueued = std::find(
+                m_extensionDictionaryWithDefaultHandles.begin(),
+                m_extensionDictionaryWithDefaultHandles.end(),
+                sourceEntry.m_handle)
+                    != m_extensionDictionaryWithDefaultHandles.end();
+            const bool closedDictionary = targetDictionary != nullptr
+                && targetDictionary->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && (dictionaryQueued || underlayDictionaryQueued
+                    || pointCloudDictionaryQueued
+                    || classicPointCloudDictionaryQueued
+                    || (!requireResolvedOwners
+                        && targetDictionary->m_entries.empty()));
+            const bool closedDictionaryWithDefault =
+                targetDictionaryWithDefault != nullptr
+                && targetDictionaryWithDefault->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && dictionaryWithDefaultQueued;
+            const bool closedXRecord = targetXRecord != nullptr
+                && targetXRecord->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && xRecordQueued;
+            const bool closedDictionaryVar = targetDictionaryVar != nullptr
+                && targetDictionaryVar->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && dictionaryVarQueued;
+            const bool closedScale = targetScale != nullptr
+                && targetScale->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && scaleQueued;
+            const bool closedMLeaderStyle = targetMLeaderStyle != nullptr
+                && targetMLeaderStyle->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && mLeaderStyleQueued;
+            const bool closedFieldList = targetFieldList != nullptr
+                && targetFieldList->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && fieldListEmissionReady;
+            const bool closedRasterVariables =
+                targetRasterVariables != nullptr
+                && key == "ACAD_IMAGE_VARS"
+                && targetRasterVariables->parentHandle
+                    == cData->namedObjectDictionary.handle
+                && ((cData->sourceFormat == dx_source_format::DWG
+                        && (cData->sourceVersion == DRW::AC1018
+                            || cData->sourceVersion == DRW::AC1021
+                            || cData->sourceVersion == DRW::AC1024
+                            || cData->sourceVersion == DRW::AC1027
+                            || cData->sourceVersion == DRW::AC1032)
+                        && rasterVariablesQueued)
+                    || (cData->sourceFormat == dx_source_format::DXF
+                        && rasterVariablesQueued));
+            const bool closedWipeoutVariables =
+                targetWipeoutVariables != nullptr
+                && cData->sourceFormat == dx_source_format::DWG
+                && (cData->sourceVersion == DRW::AC1018
+                    || cData->sourceVersion == DRW::AC1021
+                    || cData->sourceVersion == DRW::AC1024
+                    || cData->sourceVersion == DRW::AC1027
+                    || cData->sourceVersion == DRW::AC1032)
+                && key == "ACAD_WIPEOUT_VARS"
+                && targetWipeoutVariables->parentHandle == cData->namedObjectDictionary.handle
+                && wipeoutVariablesQueued;
+            if (targetMatches != 1u
+                || (!closedDictionary && !closedDictionaryWithDefault
+                    && !closedXRecord
+                    && !closedDictionaryVar && !closedScale
+                    && !closedMLeaderStyle && !closedFieldList
+                    && !closedRasterVariables && !closedWipeoutVariables)) {
+                if (requireResolvedOwners) {
+                    delete dxfW;
+                    dxfW = nullptr;
+                    return false;
+                }
+                continue;
+            }
+
+            if (closedDictionary && !dictionaryQueued) {
+                const bool alreadyQueued = std::any_of(
+                    materialDictionaries.begin(), materialDictionaries.end(),
+                    [sourceEntry](const DRW_Dictionary& dictionary) {
+                        return dictionary.handle == sourceEntry.m_handle;
+                    });
+                if (!alreadyQueued)
+                    materialDictionaries.push_back(*targetDictionary);
+            }
+
+            std::uint32_t emittedHandle = sourceEntry.m_handle;
+            emittedHandle = dxfW->remapHandle(emittedHandle);
+            rootEntries.emplace_back(
+                sourceEntry.m_name, dxfW->toHexStrHandle(emittedHandle));
+        }
+    }
+    if (cData->sourceFormat == dx_source_format::Unknown
+        && !cData->fieldLists.empty()) {
+        if (!hasTableContentFieldOutputProfile(*cData, v)) {
+            if (debug || requireResolvedOwners)
+                std::cerr << "DXF export rejected generated FIELDLIST profile\n";
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        if (!rootEntryNames.insert(layoutSymbolKey("ACAD_FIELDLIST")).second) {
+            if (debug || requireResolvedOwners)
+                std::cerr << "DXF export rejected duplicate ACAD_FIELDLIST root\n";
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        std::uint32_t emittedHandle =
+            dxfW->remapHandle(cData->fieldLists.front().handle);
+        if (emittedHandle == 0u || emittedHandle == DRW::NoHandle) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        rootEntries.emplace_back("ACAD_FIELDLIST",
+                                 dxfW->toHexStrHandle(emittedHandle));
+    }
+    std::unordered_set<std::string>().swap(rootEntryNames);
+    if (cData->hasNamedObjectDictionary && !cData->layouts.empty()) {
+        const auto layoutEntry = std::find_if(
+            cData->namedObjectDictionary.m_entries.begin(),
+            cData->namedObjectDictionary.m_entries.end(),
+            [](const DRW_Dictionary::Entry& entry) {
+                return layoutSymbolKey(entry.m_name) == "ACAD_LAYOUT";
+            });
+        if (layoutEntry == cData->namedObjectDictionary.m_entries.end()) {
+            delete dxfW;
+            dxfW = nullptr;
+            return false;
+        }
+        std::uint32_t emittedHandle = layoutEntry->m_handle;
+        emittedHandle = dxfW->remapHandle(emittedHandle);
+        rootEntries.emplace_back("ACAD_LAYOUT",
+                                 dxfW->toHexStrHandle(emittedHandle));
+    }
+    dxfW->setNamedDictObjects(std::move(materialDictionaries));
+    dxfW->setRootDictEntries(std::move(rootEntries));
+    return true;
+}
+
 bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
                           dx_data *fData, bool debug, bool requireResolvedOwners,
                           dx_dxfSourceTextPolicy sourceTextPolicy,
@@ -4401,601 +5401,14 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
 
 
 
-
-    std::string associativeClassFailureDetail;
-
-
-
-    // Append only: proxy group 91 refers to an existing CLASS ordinal.
-    // Preserve a supplied LAYOUT row verbatim, including its application and
-    // proxy metadata. Only synthesize the documented default when the rooted
-    // layout graph will actually be written and no matching row exists.
-
-    std::vector<DRW_Block_Record> sourceBlockRecords;
-    sourceBlockRecords.reserve(cData->blockRecords.size());
-    for (const DRW_Block_Record& record : cData->blockRecords) {
-        const auto projection =
-            m_sortDictionaryOutputs.find(record.xDictHandle);
-        if (projection == m_sortDictionaryOutputs.end())
-            continue;
-        if (projection->second.m_entries.empty()) {
-            const bool emptyNoOpDictionary = std::any_of(
-                m_dwgOmittedSortEntsOutputSources.begin(),
-                m_dwgOmittedSortEntsOutputSources.end(),
-                [&record](const auto& item) {
-                    return item.second.ownerBlock.handle == record.handle
-                        && item.second.ownerDictionary.handle
-                            == record.xDictHandle
-                        && item.second.projectedOwnerDictionary
-                               .m_entries.empty();
-                });
-            if (emptyNoOpDictionary)
-                selectedBlockRecordXdicts[record.handle] =
-                    record.xDictHandle;
-            else
-                selectedBlockRecordXdicts.erase(record.handle);
-        } else {
-            selectedBlockRecordXdicts[record.handle] = record.xDictHandle;
-        }
-    }
-    for (const auto& selected : selectedBlockRecordXdicts) {
-        const DRW_Block_Record* sourceRecord = nullptr;
-        std::size_t matches = 0u;
-        for (const DRW_Block_Record& candidate : cData->blockRecords) {
-            if (candidate.handle != selected.first)
-                continue;
-            sourceRecord = &candidate;
-            ++matches;
-        }
-        if (matches != 1u || sourceRecord == nullptr
-            || (sourceRecord->xDictHandle != 0u
-                && sourceRecord->xDictHandle != selected.second)) {
-            reportPreflightFailure(
-                "selected BLOCK_RECORD XDICTIONARY owner identity is missing or ambiguous");
-            return false;
-        }
-    }
-    for (const DRW_Block_Record& source : cData->blockRecords) {
-        // The codec's source-identity planner reads only these four fields.
-        // Avoid deep-copying parser-only BLOCK_RECORD payloads such as the
-        // preview bitmap, DWG INSERT index, and table-entry auxiliary data.
-        DRW_Block_Record identity;
-        identity.handle = source.handle;
-        identity.name = source.name;
-        identity.layoutHandle = source.layoutHandle;
-        identity.xDictHandle = source.xDictHandle;
-        const auto selected = selectedBlockRecordXdicts.find(source.handle);
-        if (selected != selectedBlockRecordXdicts.end())
-            identity.xDictHandle = selected->second;
-        sourceBlockRecords.push_back(std::move(identity));
-    }
-    std::string blockLayoutProjectionFailure;
-    if (!projectLegacyOutputBlockLayouts(v, sourceBlockRecords,
-                                         blockLayoutProjectionFailure)) {
-        reportPreflightFailure(blockLayoutProjectionFailure);
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    for (const dx_ifaceBlock* block : cData->blocks) {
-        if (block == nullptr || block->parentHandle == DRW::NoHandle)
-            continue;
-        // DWG currently delivers the record identity on BLOCK.parentHandle.
-        // Keep that structural alias without inventing missing table metadata.
-        DRW_Block_Record identity;
-        identity.handle = block->parentHandle;
-        identity.name = block->name;
-        sourceBlockRecords.push_back(std::move(identity));
-    }
-    std::unordered_set<std::uint32_t> sortOwners(
-        m_sortOwnerHandles.begin(), m_sortOwnerHandles.end());
-    for (DRW_Block_Record& record : sourceBlockRecords) {
-        const auto selected = selectedBlockRecordXdicts.find(record.handle);
-        if (selected != selectedBlockRecordXdicts.end())
-            record.xDictHandle = selected->second;
-        else if (sortOwners.count(record.handle) == 0)
-            record.xDictHandle = 0;
-    }
-    std::unordered_set<std::uint32_t>().swap(sortOwners);
-    dxfW->setSourceBlockRecords(std::move(sourceBlockRecords),
-                                requireResolvedOwners);
-    std::vector<DRW_LType> lineTypes;
-    lineTypes.reserve(3u);
-    const auto isCanonicalLineTypeName = [](const std::string& name) {
-        const auto matches = [&name](const char* expected) {
-            std::size_t length = 0;
-            while (expected[length] != '\0')
-                ++length;
-            if (name.size() != length)
-                return false;
-            for (std::size_t index = 0; index < length; ++index) {
-                unsigned char actual = static_cast<unsigned char>(name[index]);
-                if (actual >= 'a' && actual <= 'z')
-                    actual = static_cast<unsigned char>(actual - 'a' + 'A');
-                if (actual != static_cast<unsigned char>(expected[index]))
-                    return false;
-            }
-            return true;
-        };
-        return matches("BYBLOCK") || matches("BYLAYER")
-            || matches("CONTINUOUS");
-    };
-    for (const DRW_LType& source : cData->lineTypes) {
-        if (!isCanonicalLineTypeName(source.name))
-            continue;
-        // Use the base copy contract: extData owns raw pointers and must be
-        // cloned, not assigned as a plain vector. The codec only needs the
-        // table-entry metadata and the description, not linetype pattern or
-        // parser payloads. Descriptions can then be emitted with the
-        // mandatory rows before the callback runs.
-        DRW_LType metadata;
-        static_cast<DRW_TableEntry&>(metadata) =
-            static_cast<const DRW_TableEntry&>(source);
-        metadata.desc = source.desc;
-        lineTypes.push_back(std::move(metadata));
-    }
-    dxfW->setCanonicalLineTypeMetadata(std::move(lineTypes));
-    std::vector<DRW_RawDxfSection> projectedRawDxfSections;
     bool appendedAcdsDataSection = false;
-    if (!appendAcdsDataSection(*cData, v, cData->rawDxfSections,
-                               projectedRawDxfSections,
-                               appendedAcdsDataSection, debug)) {
-        reportPreflightFailure("ACDS DataStorage projection");
-        delete dxfW;
-        dxfW = nullptr;
-        return false;
-    }
-    std::vector<std::uint32_t> referencedMaterials;
     std::vector<DRW_Dictionary> materialDictionaries;
     std::vector<std::pair<std::string, std::string>> materialRootEntries;
-    if (cData->sourceFormat == dx_source_format::DXF) {
-        std::string materialGraphFailure;
-        std::map<std::uint32_t,UTF8STRING> materialNames;
-        for(const auto& source:m_dxfMaterialWriteSources)materialNames.emplace(source.raw.handle,source.outputName);
-        if (!configureDxfMaterialDictionary(
-                *cData, v, materialDictionaries, materialRootEntries,
-                m_dxfMaterialHandles, materialGraphFailure, &materialNames)) {
-            reportPreflightFailure(
-                "ACAD_MATERIAL graph closure: " + materialGraphFailure);
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    bool hasAc1021InlineSabSource = false;
-    if (cData->sourceFormat == dx_source_format::DWG
-        && cData->sourceVersion == DRW::AC1021) {
-        const auto inspectInlineSab = [&hasAc1021InlineSabSource](
-                const dx_ifaceBlock* block) {
-            if (block == nullptr)
-                return;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity != nullptr && entity->eType == DRW::E3DSOLID
-                    && !static_cast<const DRW_ModelerGeometry*>(entity)
-                            ->m_dwgAcisPayload.empty()) {
-                    hasAc1021InlineSabSource = true;
-                    return;
-                }
-            }
-        };
-        inspectInlineSab(cData->mBlock);
-        for (const dx_ifaceBlock* block : cData->blocks) {
-            if (block != cData->mBlock)
-                inspectInlineSab(block);
-        }
-    }
-    if (!cData->dataStorageSections.empty() || hasAc1021InlineSabSource) {
-        const auto failAcdsExport = [&]() {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        };
-        const bool hasTypedAcdsObjects =
-            !cData->acshHistoryObjects.empty()
-            || !cData->evaluationGraphs.empty();
-        const bool ac1024AcdsOpaqueProxyProfile =
-            cData->sourceFormat == dx_source_format::DWG
-            && cData->sourceVersion == DRW::AC1024
-            && v == DRW::AC1027
-            && !cData->acdsHistoryDwgFrames.empty();
-        if (ac1024AcdsOpaqueProxyProfile) {
-            if (!collectAc1024AcdsOpaqueProxyObjects(
-                    *cData, m_acdsHistoryObjects, referencedMaterials,
-                    debug)) {
-                reportPreflightFailure(
-                    "AC1024 ACSH opaque-proxy source/graph closure");
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        } else if (hasTypedAcdsObjects) {
-            if (!collectAcdsTypedPrimitiveHistoryObjects(
-                    *cData, m_acdsTypedHistoryObjects,
-                    m_acdsTypedEvaluationGraphs, referencedMaterials,
-                    debug)) {
-                reportPreflightFailure("ACDS typed primitive history closure");
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-        } else if (!collectAcdsHistoryProxyObjects(
-                       *cData, m_acdsHistoryObjects, referencedMaterials,
-                       debug)) {
-            reportPreflightFailure("ACDS modeler/history proxy closure");
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        if (!configureAcdsMaterialDictionary(
-                *cData, referencedMaterials, materialDictionaries,
-                materialRootEntries, m_acdsMaterialHandles)) {
-            reportPreflightFailure("ACDS material dictionary closure");
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        // History collectors use this list only to close the material graph;
-        // the configured dictionaries/handles now own the writer plan.
-        std::vector<std::uint32_t>().swap(referencedMaterials);
-        if (!m_acdsTypedHistoryObjects.empty()) {
-            // Native custom objects use their record names directly. They do
-            // not carry the proxy-only group-91 class ordinal.
-            std::map<std::string, int> classInstanceCounts;
-            for (const DRW_RawDxfObject& object :
-                 m_acdsTypedHistoryObjects) {
-                if (object.name.empty() || object.handle == 0) {
-                    reportPreflightFailure("ACDS typed object class metadata");
-                    return failAcdsExport();
-                }
-                ++classInstanceCounts[object.name];
-            }
-            if (m_acdsTypedEvaluationGraphs.size()
-                > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-                return failAcdsExport();
-            }
-            if (!m_acdsTypedEvaluationGraphs.empty()) {
-                classInstanceCounts["ACAD_EVALUATION_GRAPH"] =
-                    static_cast<int>(m_acdsTypedEvaluationGraphs.size());
-            }
-            if (m_acdsMaterialHandles.size()
-                > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-                return failAcdsExport();
-            }
-            if (!m_acdsMaterialHandles.empty())
-                classInstanceCounts["MATERIAL"] =
-                    static_cast<int>(m_acdsMaterialHandles.size());
-
-            std::vector<DRW_Class> classes;
-            static const char* supportedTypedClasses[] = {
-                "ACSH_HISTORY_CLASS", "ACAD_EVALUATION_GRAPH",
-                "ACSH_BOX_CLASS", "ACSH_TORUS_CLASS", "MATERIAL"};
-            for (const char* name : supportedTypedClasses) {
-                const auto count = classInstanceCounts.find(name);
-                if (count == classInstanceCounts.end())
-                    continue;
-                DRW_Class cls;
-                if (!dxfRW::dxfClassForRecordName(name, cls))
-                    return failAcdsExport();
-                cls.instanceCount = count->second;
-                cls.wasaProxyFlag = 0;
-                classes.push_back(std::move(cls));
-            }
-            if (!registerDxfMeshClass(v, classes)
-                || !registerDxfMLeaderStyleClass(classes)
-                || !registerDxfNamedResourceClasses(classes)
-                || !registerDxfDictionaryDefaultClasses(classes)
-                || !registerDxfSunClass(classes)
-                || !registerDxfAssociativeClasses(classes, associativeClassFailureDetail)
-                || !registerDxfLayoutClass(v, classes))
-                return failAcdsExport();
-            dxfW->setDxfClasses(std::move(classes));
-        } else {
-        // DXF proxy group 91 indexes CLASSES from 500. Rebuild the class table
-        // in source CLASSES order and bind every rewritten proxy ordinal to
-        // the exact source class row that supplied its opaque body.
-        std::map<std::uint32_t, std::size_t> classInstanceCounts;
-        std::map<std::uint32_t, const DRW_DwgClassCoverageEntry*>
-            sourceClassRows;
-        for (DRW_RawDxfObject& object : m_acdsHistoryObjects) {
-            std::size_t classIdCount = 0;
-            std::uint32_t sourceClassId = 0;
-            for (std::size_t index = 0; index < object.groups.size(); ++index) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() != 91)
-                    continue;
-                ++classIdCount;
-                if (group.type() != DRW_Variant::INTEGER
-                || group.i_val() < 0) {
-                    return failAcdsExport();
-                }
-                sourceClassId = static_cast<std::uint32_t>(group.i_val());
-            }
-            if (classIdCount != 1u)
-                return failAcdsExport();
-            const DRW_DwgClassCoverageEntry* classEntry = nullptr;
-            for (const DRW_DwgClassCoverageEntry& entry :
-                 cData->dwgClassCoverage.m_entries) {
-                if (entry.m_classNumber != sourceClassId)
-                    continue;
-                if (classEntry != nullptr) {
-                    classEntry = nullptr;
-                    break;
-                }
-                classEntry = &entry;
-            }
-            if (classEntry == nullptr
-                || classEntry->m_classNumber != sourceClassId) {
-                return failAcdsExport();
-            }
-            const auto inserted = sourceClassRows.emplace(
-                sourceClassId, classEntry);
-            if (!inserted.second && inserted.first->second != classEntry) {
-                return failAcdsExport();
-            }
-            ++classInstanceCounts[sourceClassId];
-        }
-
-        std::vector<DRW_Class> classes;
-        std::unordered_map<std::uint32_t, std::int32_t> outputClassIds;
-        std::set<std::string> outputClassNames;
-        for (const DRW_DwgClassCoverageEntry& sourceClass :
-             cData->dwgClassCoverage.m_entries) {
-            const auto count = classInstanceCounts.find(
-                sourceClass.m_classNumber);
-            if (count == classInstanceCounts.end())
-                continue;
-            const auto sourceRow = sourceClassRows.find(
-                sourceClass.m_classNumber);
-            const bool persistentSubentManager =
-                sourceClass.m_recordName == "ACDBASSOCPERSSUBENTMANAGER"
-                || sourceClass.m_recordName == "ACDBPERSSUBENTMANAGER";
-            const bool managerClassCountProfile =
-                persistentSubentManager && sourceClass.m_instanceCount == 1
-                && count->second == 1u;
-            if (sourceRow == sourceClassRows.end()
-                || sourceRow->second != &sourceClass
-                || (!managerClassCountProfile
-                    && count->second
-                        != static_cast<std::size_t>(sourceClass.m_instanceCount))
-                || outputClassNames.insert(sourceClass.m_recordName).second
-                    == false
-                || classes.size() >= DRW::kMaxDxfClasses
-                || classes.size() > static_cast<std::size_t>(
-                    std::numeric_limits<std::int32_t>::max() - 500))
-                return failAcdsExport();
-            DRW_Class cls;
-            if (count->second
-                > static_cast<std::size_t>(
-                    std::numeric_limits<int>::max()))
-                return failAcdsExport();
-            int outputInstanceCount = static_cast<int>(count->second);
-            if (managerClassCountProfile) {
-                // Match the measured ODA CLASS row for the two manager
-                // profiles; the source-row count remains 1.
-                outputInstanceCount = 2;
-            }
-            if (!makeAc1024OpaqueProxyDxfClass(
-                    sourceClass, outputInstanceCount, cls))
-                return failAcdsExport();
-            outputClassIds.emplace(sourceClass.m_classNumber,
-                static_cast<std::int32_t>(500u + classes.size()));
-            classes.push_back(std::move(cls));
-        }
-        if (!m_acdsMaterialHandles.empty()) {
-            DRW_Class cls;
-            if (!dxfRW::dxfClassForRecordName("MATERIAL", cls)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            cls.instanceCount = static_cast<int>(m_acdsMaterialHandles.size());
-            cls.wasaProxyFlag = 0;
-            classes.push_back(std::move(cls));
-        }
-        for (DRW_RawDxfObject& object : m_acdsHistoryObjects) {
-            std::size_t classIdGroupIndex = object.groups.size();
-            std::uint32_t sourceClassId = 0;
-            for (std::size_t index = 0; index < object.groups.size(); ++index) {
-                const DRW_Variant& group = object.groups[index];
-                if (group.code() == 91) {
-                    classIdGroupIndex = index;
-                    break;
-                }
-            }
-            if (classIdGroupIndex == object.groups.size())
-                return failAcdsExport();
-            const DRW_Variant& sourceIdGroup =
-                object.groups[classIdGroupIndex];
-            if (sourceIdGroup.type() != DRW_Variant::INTEGER
-                || sourceIdGroup.i_val() < 500)
-                return failAcdsExport();
-            sourceClassId = static_cast<std::uint32_t>(
-                sourceIdGroup.i_val());
-            const auto outputId = outputClassIds.find(sourceClassId);
-            if (outputId == outputClassIds.end())
-                return failAcdsExport();
-            object.groups[classIdGroupIndex].addInt(91, outputId->second);
-        }
-        if (!registerDxfMeshClass(v, classes)
-            || !registerDxfMLeaderStyleClass(classes)
-            || !registerDxfNamedResourceClasses(classes)
-            || !registerDxfDictionaryDefaultClasses(classes)
-            || !registerDxfAssociativeClasses(classes, associativeClassFailureDetail)
-            || !registerDxfLayoutClass(v, classes))
-            return failAcdsExport();
-        dxfW->setDxfClasses(std::move(classes));
-        }
-    } else {
-        std::vector<DRW_Class> classes = cData->dxfClasses;
-        if (!cData->evaluationGraphs.empty()) {
-            const auto isEvaluationGraphClass = [](const DRW_Class& cls) {
-                return cls.recName == "EVALUATION_GRAPH"
-                    || cls.recName == "EVALUATIONGRAPH"
-                    || cls.recName == "ACDBEVALGRAPH"
-                    || cls.recName == "ACAD_EVALUATION_GRAPH";
-            };
-            classes.erase(
-                std::remove_if(classes.begin(), classes.end(),
-                               isEvaluationGraphClass),
-                classes.end());
-            DRW_Class evaluationGraphClass;
-            if (!dxfRW::dxfClassForRecordName(
-                    "ACAD_EVALUATION_GRAPH", evaluationGraphClass)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            if (cData->evaluationGraphs.size()
-                > static_cast<std::size_t>(
-                    std::numeric_limits<int>::max())) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            evaluationGraphClass.instanceCount = static_cast<int>(
-                cData->evaluationGraphs.size());
-            classes.push_back(std::move(evaluationGraphClass));
-        }
-        if (!cData->dynamicBlockObjects.empty()) {
-            std::map<std::string,
-                     std::pair<DRW_Class, std::size_t>> instanceCounts;
-            for (const DRW_DynamicBlockObject& object :
-                 cData->dynamicBlockObjects) {
-                DRW_Class dynamicClass;
-                if (!dxfRW::dxfClassForRecordName(
-                        object.m_recordName, dynamicClass)
-                    || !sameAsciiName(dynamicClass.recName,
-                                      object.m_recordName)) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                const std::string key = layoutSymbolKey(
-                    dynamicClass.recName);
-                auto instance = instanceCounts.emplace(
-                    key, std::make_pair(dynamicClass, 0u));
-                if (!instance.second
-                    && (!sameAsciiName(instance.first->second.first.recName,
-                                       dynamicClass.recName)
-                        || !sameAsciiName(instance.first->second.first.className,
-                                          dynamicClass.className)
-                        || !sameAsciiName(instance.first->second.first.appName,
-                                          dynamicClass.appName))) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                if (instance.first->second.second
-                    == (std::numeric_limits<std::size_t>::max)()) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                ++instance.first->second.second;
-            }
-            const auto isDynamicBlockClass = [&instanceCounts](
-                    const DRW_Class& cls) {
-                return std::any_of(instanceCounts.begin(),
-                    instanceCounts.end(), [&cls](const auto& instance) {
-                        return sameAsciiName(
-                                   cls.recName,
-                                   instance.second.first.recName)
-                            || sameAsciiName(
-                                   cls.className,
-                                   instance.second.first.className);
-                    });
-            };
-            classes.erase(
-                std::remove_if(classes.begin(), classes.end(),
-                               isDynamicBlockClass),
-                classes.end());
-            for (const auto& instance : instanceCounts) {
-                if (instance.second.second > static_cast<std::size_t>(
-                        std::numeric_limits<int>::max())) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                DRW_Class dynamicClass = instance.second.first;
-                dynamicClass.instanceCount = static_cast<int>(
-                    instance.second.second);
-                dynamicClass.wasaProxyFlag = 0;
-                classes.push_back(std::move(dynamicClass));
-            }
-        }
-        if (!m_extensionBlockRepresentationDataHandles.empty()) {
-            if (m_extensionBlockRepresentationDataHandles.size()
-                > static_cast<std::size_t>(
-                    std::numeric_limits<int>::max())) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            classes.erase(
-                std::remove_if(classes.begin(), classes.end(),
-                    [](const DRW_Class& cls) {
-                        return sameAsciiName(
-                                   cls.recName,
-                                   "ACDB_BLOCKREPRESENTATION_DATA")
-                            || sameAsciiName(
-                                   cls.className,
-                                   "AcDbBlockRepresentationData");
-                    }),
-                classes.end());
-            DRW_Class blockRepresentationClass;
-            if (!dxfRW::dxfClassForRecordName(
-                    "ACDB_BLOCKREPRESENTATION_DATA",
-                    blockRepresentationClass)) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-            blockRepresentationClass.instanceCount = static_cast<int>(
-                m_extensionBlockRepresentationDataHandles.size());
-            blockRepresentationClass.wasaProxyFlag = 0;
-            classes.push_back(std::move(blockRepresentationClass));
-        }
-        const auto rejectClassRegistration = [this, &reportPreflightFailure](
-                const std::string& reason) {
-            reportPreflightFailure(reason);
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        };
-        if (!registerDxfMeshClass(v, classes))
-            return rejectClassRegistration("AcDbSubDMesh CLASS metadata");
-        if (!registerDxfMLeaderStyleClass(classes))
-            return rejectClassRegistration("AcDbMLeaderStyle CLASS metadata");
-        if (!registerDxfNamedResourceClasses(classes))
-            return rejectClassRegistration("named-resource CLASS metadata");
-        if (!registerDxfDictionaryDefaultClasses(classes))
-            return rejectClassRegistration(
-                "dictionary-default CLASS metadata");
-        if (!registerDxfSunClass(classes))
-            return rejectClassRegistration("SUN CLASS metadata");
-        if (!registerDxfAssociativeClasses(classes, associativeClassFailureDetail)) {
-            std::string reason = "associative CLASS metadata";
-            if (!associativeClassFailureDetail.empty()) {
-                reason += ": ";
-                reason += associativeClassFailureDetail;
-            }
-            return rejectClassRegistration(reason);
-        }
-        if (!registerDxfProxyEntityClasses(v, classes))
-            return rejectClassRegistration(
-                "ACAD_PROXY_ENTITY source class ordinals or instances");
-        if (!registerDxfLayoutClass(v, classes))
-            return rejectClassRegistration("LAYOUT CLASS metadata");
-        if (!appendLegacyEmptyClasses(classes))
-            return rejectClassRegistration("legacy empty CLASS source metadata");
-        if (!m_dwgIdBufferState.outputs.empty()) classes.push_back(m_dwgIdBufferState.outputClass);
-        dxfW->setDxfClasses(std::move(classes));
-    }
-    if (appendedAcdsDataSection)
-        dxfW->setRawDxfSections(std::move(projectedRawDxfSections));
-    if (debug) {
-        dxfW->setDebug(DRW::DebugLevel::Debug);
-    }
+    if (!prepareDxfExportClassAndMaterialOutput(
+            v, debug, requireResolvedOwners, selectedBlockRecordXdicts,
+            appendedAcdsDataSection, materialDictionaries,
+            materialRootEntries))
+        return false;
     const std::vector<DRW_AssociativeObject>* associativeSourceObjects =
         nullptr;
     if (cData->sourceFormat == dx_source_format::DWG)
@@ -5772,390 +6185,11 @@ bool dx_iface::fileExport(const std::string& file, DRW::Version v, bool binary,
         delete dxfW; dxfW = nullptr; return false;
     }
     exportStage = "named-object dictionary output closure";
-    std::vector<std::pair<std::string, std::string>> rootEntries =
-        std::move(materialRootEntries);
-    std::set<std::uint32_t> underlayDictionaryHandles;
-    if (!UnderlayOutputPlan::prepareGraph(*cData, *dxfW,
-            m_underlayDefinitionKeysToWrite, underlayDictionaryHandles)) {
-        if (debug || requireResolvedOwners)
-            std::cerr << "DXF export rejected incomplete UNDERLAY definition graph\n";
-        delete dxfW;
-        dxfW = nullptr;
+    if (!prepareDxfExportRootDictionaryOutput(
+            v, debug, requireResolvedOwners, preflightState,
+            sourceImageDictionary, backgroundRootEntries,
+            materialDictionaries, materialRootEntries))
         return false;
-    }
-    for (auto& entry : rootEntries) {
-        if (layoutSymbolKey(entry.first) != "ACAD_MATERIAL")
-            continue;
-        if (entry.second.empty() || entry.second.size() > 8u) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        std::uint64_t sourceHandle = 0;
-        const auto parsed = std::from_chars(
-            entry.second.data(), entry.second.data() + entry.second.size(),
-            sourceHandle, 16);
-        if (parsed.ec != std::errc{}
-            || parsed.ptr != entry.second.data() + entry.second.size()
-            || sourceHandle == 0
-            || sourceHandle > std::numeric_limits<std::uint32_t>::max()) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        std::uint32_t emittedHandle = static_cast<std::uint32_t>(sourceHandle);
-        emittedHandle = dxfW->remapHandle(emittedHandle);
-        entry.second = dxfW->toHexStrHandle(emittedHandle);
-    }
-    std::unordered_set<std::string> rootEntryNames;
-    for (const auto& entry : rootEntries) {
-        if (!rootEntryNames.insert(layoutSymbolKey(entry.first)).second) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-    }
-    const bool hasBackgroundRootEntries = !backgroundRootEntries.empty();
-    for (const auto& entry : backgroundRootEntries) {
-        const std::string key = layoutSymbolKey(entry.first);
-        if (!rootEntryNames.insert(key).second) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        std::uint32_t emittedHandle = entry.second;
-        emittedHandle = dxfW->remapHandle(emittedHandle);
-        rootEntries.emplace_back(
-            entry.first, dxfW->toHexStrHandle(emittedHandle));
-    }
-    std::vector<std::pair<std::string, std::uint32_t>>().swap(
-        backgroundRootEntries);
-    const bool fieldListEmissionReady = !cData->fieldLists.empty()
-        && hasTableContentFieldOutputProfile(*cData, v);
-    if (preflightState.hasFieldCarriers && !fieldListEmissionReady
-        && (debug || requireResolvedOwners))
-        std::cerr << "DXF export FIELDLIST profile is not closed for output\n";
-    if (cData->hasNamedObjectDictionary) {
-        for (const DRW_Dictionary::Entry& sourceEntry :
-             cData->namedObjectDictionary.m_entries) {
-            const std::string key = layoutSymbolKey(sourceEntry.m_name);
-            if (hasBackgroundRootEntries
-                && key == "ACAD_BACKGROUND")
-                continue;
-            if (cData->sourceFormat == dx_source_format::DWG
-                && ((key == "ACAD_RENDER_GLOBAL" && sourceEntry.m_handle == 0x237u)
-                    || (key == "ACAD_RENDER_ACTIVE_SETTINGS" && sourceEntry.m_handle == 0x1CCu))
-                && std::find(m_extensionRenderSettingsHandles.begin(), m_extensionRenderSettingsHandles.end(),
-                             sourceEntry.m_handle) != m_extensionRenderSettingsHandles.end()) {
-                const auto emitted = dxfW->remapHandle(sourceEntry.m_handle);
-                if (emitted == 0u || emitted == DRW::NoHandle || !rootEntryNames.insert(key).second) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                rootEntries.emplace_back(sourceEntry.m_name, dxfW->toHexStrHandle(emitted));
-                continue;
-            }
-            if (key == "ACAD_LAYOUT" || key == "ACAD_GROUP"
-                || (key == "ACAD_IMAGE_DICT" && sourceImageDictionary))
-                continue;
-
-            if (key == "ACAD_MATERIAL"
-                && rootEntryNames.count(key) != 0) {
-                const auto material = std::find_if(
-                    materialDictionaries.begin(), materialDictionaries.end(),
-                    [&sourceEntry](const DRW_Dictionary& dictionary) {
-                        return dictionary.handle == sourceEntry.m_handle;
-                    });
-                if (material == materialDictionaries.end()) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                continue;
-            }
-
-            if (key.empty() || !rootEntryNames.insert(key).second
-                || cData->namedObjectDictionary.handle == 0
-                || cData->namedObjectDictionary.handle == DRW::NoHandle
-                || sourceEntry.m_handle == 0
-                || sourceEntry.m_handle == DRW::NoHandle) {
-                delete dxfW;
-                dxfW = nullptr;
-                return false;
-            }
-
-            const DRW_Dictionary* targetDictionary = nullptr;
-            const DRW_DictionaryWithDefault* targetDictionaryWithDefault = nullptr;
-            const DRW_XRecord* targetXRecord = nullptr;
-            const DRW_DictionaryVar* targetDictionaryVar = nullptr;
-            const DRW_Scale* targetScale = nullptr;
-            const DRW_MLeaderStyle* targetMLeaderStyle = nullptr;
-            const DRW_FieldList* targetFieldList = nullptr;
-            const DRW_RasterVariables* targetRasterVariables = nullptr;
-            const DRW_WipeoutVariables* targetWipeoutVariables = nullptr;
-            std::size_t targetMatches = 0;
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle == sourceEntry.m_handle) {
-                    targetDictionary = &dictionary;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_DictionaryWithDefault& dictionary :
-                 cData->dictionaryWithDefaults) {
-                if (dictionary.handle == sourceEntry.m_handle) {
-                    targetDictionaryWithDefault = &dictionary;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_XRecord& record : cData->xRecords) {
-                if (record.handle == sourceEntry.m_handle) {
-                    targetXRecord = &record;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_DictionaryVar& value : cData->dictionaryVars) {
-                if (value.handle == sourceEntry.m_handle) {
-                    targetDictionaryVar = &value;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_Scale& value : cData->scales) {
-                if (value.handle == sourceEntry.m_handle) {
-                    targetScale = &value;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_MLeaderStyle& value : cData->mLeaderStyles) {
-                if (value.handle == sourceEntry.m_handle) {
-                    targetMLeaderStyle = &value;
-                    ++targetMatches;
-                }
-            }
-            for (const DRW_FieldList& value : cData->fieldLists) {
-                if (value.handle == sourceEntry.m_handle) {
-                    targetFieldList = &value;
-                    ++targetMatches;
-                }
-            }
-            if (cData->sourceFormat == dx_source_format::DWG) {
-                const auto firstRasterVariables =
-                    cData->dwgRasterVariables.lower_bound(
-                        {cData->importGeneration, 0u});
-                for (auto current = firstRasterVariables;
-                     current != cData->dwgRasterVariables.end()
-                         && current->first.first == cData->importGeneration;
-                     ++current) {
-                    if (current->second.handle != sourceEntry.m_handle)
-                        continue;
-                    targetRasterVariables = &current->second;
-                    ++targetMatches;
-                }
-                const auto firstWipeoutVariables =
-                    cData->dwgWipeoutVariables.lower_bound({cData->importGeneration, 0u});
-                for (auto current = firstWipeoutVariables;
-                     current != cData->dwgWipeoutVariables.end()
-                         && current->first.first == cData->importGeneration; ++current) {
-                    if (current->second.handle != sourceEntry.m_handle) continue;
-                    targetWipeoutVariables = &current->second;
-                    ++targetMatches;
-                }
-            } else if (cData->sourceFormat == dx_source_format::DXF) {
-                const auto firstRasterVariables =
-                    cData->dxfRasterVariables.lower_bound(
-                        {cData->importGeneration, 0u});
-                for (auto current = firstRasterVariables;
-                     current != cData->dxfRasterVariables.end()
-                         && current->first.first == cData->importGeneration;
-                     ++current) {
-                    if (current->second.handle != sourceEntry.m_handle)
-                        continue;
-                    targetRasterVariables = &current->second;
-                    ++targetMatches;
-                }
-            }
-            const bool dictionaryQueued = std::find(
-                m_extensionDictionaryHandles.begin(),
-                m_extensionDictionaryHandles.end(), sourceEntry.m_handle)
-                    != m_extensionDictionaryHandles.end();
-            const bool pointCloudDictionaryQueued =
-                m_pointCloudExDictionaryHandle != 0u
-                && sourceEntry.m_handle
-                    == m_pointCloudExDictionaryHandle
-                && layoutSymbolKey(sourceEntry.m_name)
-                    == "ACAD_POINTCLOUD_EX_DICT";
-            const bool classicPointCloudDictionaryQueued =
-                m_pointCloudClassicDictionaryHandle != 0u
-                && sourceEntry.m_handle
-                    == m_pointCloudClassicDictionaryHandle
-                && layoutSymbolKey(sourceEntry.m_name)
-                    == layoutSymbolKey(m_pointCloudClassicRootKey);
-            const bool underlayDictionaryQueued =
-                underlayDictionaryHandles.count(sourceEntry.m_handle) != 0u;
-            const bool xRecordQueued = std::find(
-                m_extensionXRecordHandles.begin(),
-                m_extensionXRecordHandles.end(), sourceEntry.m_handle)
-                    != m_extensionXRecordHandles.end();
-            const bool dictionaryVarQueued = std::find(
-                m_extensionDictionaryVarHandles.begin(),
-                m_extensionDictionaryVarHandles.end(), sourceEntry.m_handle)
-                    != m_extensionDictionaryVarHandles.end();
-            const bool rasterVariablesQueued = std::find(
-                m_extensionRasterVariablesHandles.begin(),
-                m_extensionRasterVariablesHandles.end(),
-                sourceEntry.m_handle)
-                    != m_extensionRasterVariablesHandles.end();
-            const bool wipeoutVariablesQueued = std::find(
-                m_extensionWipeoutVariablesHandles.begin(),
-                m_extensionWipeoutVariablesHandles.end(), sourceEntry.m_handle)
-                    != m_extensionWipeoutVariablesHandles.end();
-            const bool scaleQueued = std::find(
-                m_extensionScaleHandles.begin(),
-                m_extensionScaleHandles.end(), sourceEntry.m_handle)
-                    != m_extensionScaleHandles.end();
-            const bool mLeaderStyleQueued = std::find(
-                m_extensionMLeaderStyleHandles.begin(),
-                m_extensionMLeaderStyleHandles.end(), sourceEntry.m_handle)
-                    != m_extensionMLeaderStyleHandles.end();
-            const bool dictionaryWithDefaultQueued = std::find(
-                m_extensionDictionaryWithDefaultHandles.begin(),
-                m_extensionDictionaryWithDefaultHandles.end(),
-                sourceEntry.m_handle)
-                    != m_extensionDictionaryWithDefaultHandles.end();
-            const bool closedDictionary = targetDictionary != nullptr
-                && targetDictionary->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && (dictionaryQueued || underlayDictionaryQueued
-                    || pointCloudDictionaryQueued
-                    || classicPointCloudDictionaryQueued
-                    || (!requireResolvedOwners
-                        && targetDictionary->m_entries.empty()));
-            const bool closedDictionaryWithDefault =
-                targetDictionaryWithDefault != nullptr
-                && targetDictionaryWithDefault->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && dictionaryWithDefaultQueued;
-            const bool closedXRecord = targetXRecord != nullptr
-                && targetXRecord->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && xRecordQueued;
-            const bool closedDictionaryVar = targetDictionaryVar != nullptr
-                && targetDictionaryVar->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && dictionaryVarQueued;
-            const bool closedScale = targetScale != nullptr
-                && targetScale->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && scaleQueued;
-            const bool closedMLeaderStyle = targetMLeaderStyle != nullptr
-                && targetMLeaderStyle->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && mLeaderStyleQueued;
-            const bool closedFieldList = targetFieldList != nullptr
-                && targetFieldList->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && fieldListEmissionReady;
-            const bool closedRasterVariables =
-                targetRasterVariables != nullptr
-                && key == "ACAD_IMAGE_VARS"
-                && targetRasterVariables->parentHandle
-                    == cData->namedObjectDictionary.handle
-                && ((cData->sourceFormat == dx_source_format::DWG
-                        && (cData->sourceVersion == DRW::AC1018
-                            || cData->sourceVersion == DRW::AC1021
-                            || cData->sourceVersion == DRW::AC1024
-                            || cData->sourceVersion == DRW::AC1027
-                            || cData->sourceVersion == DRW::AC1032)
-                        && rasterVariablesQueued)
-                    || (cData->sourceFormat == dx_source_format::DXF
-                        && rasterVariablesQueued));
-            const bool closedWipeoutVariables =
-                targetWipeoutVariables != nullptr
-                && cData->sourceFormat == dx_source_format::DWG
-                && (cData->sourceVersion == DRW::AC1018
-                    || cData->sourceVersion == DRW::AC1021
-                    || cData->sourceVersion == DRW::AC1024
-                    || cData->sourceVersion == DRW::AC1027
-                    || cData->sourceVersion == DRW::AC1032)
-                && key == "ACAD_WIPEOUT_VARS"
-                && targetWipeoutVariables->parentHandle == cData->namedObjectDictionary.handle
-                && wipeoutVariablesQueued;
-            if (targetMatches != 1u
-                || (!closedDictionary && !closedDictionaryWithDefault
-                    && !closedXRecord
-                    && !closedDictionaryVar && !closedScale
-                    && !closedMLeaderStyle && !closedFieldList
-                    && !closedRasterVariables && !closedWipeoutVariables)) {
-                if (requireResolvedOwners) {
-                    delete dxfW;
-                    dxfW = nullptr;
-                    return false;
-                }
-                continue;
-            }
-
-            if (closedDictionary && !dictionaryQueued) {
-                const bool alreadyQueued = std::any_of(
-                    materialDictionaries.begin(), materialDictionaries.end(),
-                    [sourceEntry](const DRW_Dictionary& dictionary) {
-                        return dictionary.handle == sourceEntry.m_handle;
-                    });
-                if (!alreadyQueued)
-                    materialDictionaries.push_back(*targetDictionary);
-            }
-
-            std::uint32_t emittedHandle = sourceEntry.m_handle;
-            emittedHandle = dxfW->remapHandle(emittedHandle);
-            rootEntries.emplace_back(
-                sourceEntry.m_name, dxfW->toHexStrHandle(emittedHandle));
-        }
-    }
-    if (cData->sourceFormat == dx_source_format::Unknown
-        && !cData->fieldLists.empty()) {
-        if (!hasTableContentFieldOutputProfile(*cData, v)) {
-            if (debug || requireResolvedOwners)
-                std::cerr << "DXF export rejected generated FIELDLIST profile\n";
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        if (!rootEntryNames.insert(layoutSymbolKey("ACAD_FIELDLIST")).second) {
-            if (debug || requireResolvedOwners)
-                std::cerr << "DXF export rejected duplicate ACAD_FIELDLIST root\n";
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        std::uint32_t emittedHandle =
-            dxfW->remapHandle(cData->fieldLists.front().handle);
-        if (emittedHandle == 0u || emittedHandle == DRW::NoHandle) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        rootEntries.emplace_back("ACAD_FIELDLIST",
-                                 dxfW->toHexStrHandle(emittedHandle));
-    }
-    std::unordered_set<std::string>().swap(rootEntryNames);
-    if (cData->hasNamedObjectDictionary && !cData->layouts.empty()) {
-        const auto layoutEntry = std::find_if(
-            cData->namedObjectDictionary.m_entries.begin(),
-            cData->namedObjectDictionary.m_entries.end(),
-            [](const DRW_Dictionary::Entry& entry) {
-                return layoutSymbolKey(entry.m_name) == "ACAD_LAYOUT";
-            });
-        if (layoutEntry == cData->namedObjectDictionary.m_entries.end()) {
-            delete dxfW;
-            dxfW = nullptr;
-            return false;
-        }
-        std::uint32_t emittedHandle = layoutEntry->m_handle;
-        emittedHandle = dxfW->remapHandle(emittedHandle);
-        rootEntries.emplace_back("ACAD_LAYOUT",
-                                 dxfW->toHexStrHandle(emittedHandle));
-    }
-    dxfW->setNamedDictObjects(std::move(materialDictionaries));
-    dxfW->setRootDictEntries(std::move(rootEntries));
     if (m_dxfLayerMaterialState.defaultPlotSourceActive
         && !dxfW->setDxfDefaultPlotStyleSourceHandles(
             m_dxfLayerMaterialState.defaultPlotDictionarySource,

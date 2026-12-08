@@ -2212,6 +2212,19 @@ private:
     bool prepareDxfExportHandleRemap(
         const DRW_Dictionary* sourceImageDictionary,
         const std::vector<DRW_AssociativeObject>* associativeSourceObjects);
+    bool prepareDxfExportClassAndMaterialOutput(
+        DRW::Version version, bool debug, bool requireResolvedOwners,
+        std::map<std::uint32_t, std::uint32_t>& selectedBlockRecordXdicts,
+        bool& appendedAcdsDataSection,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries);
+    bool prepareDxfExportRootDictionaryOutput(
+        DRW::Version version, bool debug, bool requireResolvedOwners,
+        DxfExportPreflightState& state,
+        const DRW_Dictionary* sourceImageDictionary,
+        std::vector<std::pair<std::string, std::uint32_t>>& backgroundRootEntries,
+        std::vector<DRW_Dictionary>& materialDictionaries,
+        std::vector<std::pair<std::string, std::string>>& materialRootEntries);
     bool writeObjectsDictionaryRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
