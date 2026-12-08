@@ -2970,6 +2970,120 @@ private:
         const std::unordered_map<std::uint32_t,
             const DRW_AcDbPlaceholder*>& placeholders,
         Reject&& reject);
+    template<typename GraphFrame, typename GraphState, typename Reject, typename ExamineEdge, typename PreflightEdgeCandidateCount, typename ExamineXRecordPayloadSlot>
+    bool processExtensionGraphEnterPhase(
+        dx_data* data,
+        GraphFrame& frame,
+        const DRW_TableEntry& entry,
+        std::vector<GraphFrame>& frames,
+        GraphState& graphState,
+        Reject&& reject,
+        ExamineEdge&& examineEdge,
+        PreflightEdgeCandidateCount&& preflightEdgeCandidateCount,
+        ExamineXRecordPayloadSlot&& examineXRecordPayloadSlot);
+    template<typename GraphFrame, typename GraphState, typename Reject,
+             typename ExamineEdge, typename QueueTarget,
+             typename FindDictionaryEntryTargetOwner>
+    bool processExtensionGraphEntriesPhase(
+        dx_data* data,
+        GraphFrame& frame,
+        GraphState& graphState,
+        Reject&& reject,
+        ExamineEdge&& examineEdge,
+        QueueTarget&& queueTarget,
+        FindDictionaryEntryTargetOwner&& findDictionaryEntryTargetOwner);
+    template<typename GraphState, typename Reject, typename ExamineEdge,
+             typename PreflightEdgeCandidateCount,
+             typename ExamineXRecordPayloadSlot>
+    bool visitExtensionGraphTarget(
+        dx_data* data, std::uint32_t handle, bool requireDictionary,
+        GraphState& graphState, Reject&& reject, ExamineEdge&& examineEdge,
+        PreflightEdgeCandidateCount&& preflightEdgeCandidateCount,
+        ExamineXRecordPayloadSlot&& examineXRecordPayloadSlot);
+    template<typename GraphState, typename Reject, typename ExamineEdge, typename CompletePrefix>
+    bool validateAssociativeNetworkProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        ExamineEdge&& examineEdge,
+        CompletePrefix&& completePrefix);
+    template<typename GraphState, typename Reject, typename ExamineEdge, typename CompletePrefix>
+    bool validateAssociativeConstraintGroupProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        ExamineEdge&& examineEdge,
+        CompletePrefix&& completePrefix);
+    template<typename GraphState, typename Reject, typename CompletePrefix>
+    bool validateAssociativeDependencyProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        CompletePrefix&& completePrefix);
+    template<typename GraphState, typename Reject>
+    bool validateAssociativeDimensionDependencyBodyProfile(
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject);
+    template<typename GraphState, typename Reject, typename CompletePrefix>
+    bool validateAssociativeGeometryDependencyProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        CompletePrefix&& completePrefix);
+    template<typename GraphState, typename Reject, typename CompletePrefix, typename ValidVariableOwnedDependencies>
+    bool validateAssociativeVariableProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        CompletePrefix&& completePrefix,
+        ValidVariableOwnedDependencies&& validVariableOwnedDependencies);
+    template<typename GraphState, typename Reject, typename CompletePrefix, typename CompleteValueDependency, typename VariableOwnsDependency>
+    bool validateAssociativeValueDependencyProfile(
+        dx_data* data,
+        const DRW_AssociativeObject& object,
+        GraphState& graphState,
+        Reject&& reject,
+        CompletePrefix&& completePrefix,
+        CompleteValueDependency&& completeValueDependency,
+        VariableOwnsDependency&& variableOwnsDependency);
+    template<typename GraphState, typename Reject, typename ExamineEdge>
+    bool validateAssociativeExtensionGraphTarget(
+        dx_data* data, const DRW_AssociativeObject& object,
+        GraphState& graphState, Reject&& reject,
+        ExamineEdge&& examineEdge);
+    template<typename SourceInventoryContext>
+    bool indexExtensionGraphRootAndOwnedRecords(SourceInventoryContext& graphContext);
+    template<typename SourceInventoryContext>
+    bool indexExtensionGraphNamedResourceRecords(SourceInventoryContext& graphContext);
+    template<typename SourceInventoryContext>
+    bool indexExtensionGraphVersionedRecordsAndOwners(SourceInventoryContext& graphContext);
+    template<typename GraphContext>
+    bool validateExtensionGraphXRecordOutputReferences(GraphContext& graphContext);
+    template<typename GraphContext>
+    bool validateExtensionGraphRemainingOutputClosure(GraphContext& graphContext);
+    template<typename GraphContext>
+    bool captureExtensionGraphOutputSources(GraphContext& graphContext);
+    template<typename GraphContext>
+    bool validateExtensionGraphSelectedObjectOwnership(
+        GraphContext& graphContext);
+    template<typename SourceContainsEntityHandle, typename Reject>
+    bool validatePreservedAseHierarchyIndexProfiles(
+        dx_data* data,
+        const std::unordered_map<std::uint32_t, const DRW_XRecord*>& xrecords,
+        const std::unordered_map<std::uint32_t, const DRW_Dictionary*>& dictionaries,
+        const std::unordered_set<std::uint32_t>& sourceHandles,
+        const std::unordered_set<std::uint32_t>& sourceEntityHandles,
+        const std::unordered_set<std::uint32_t>& groupReferenceHandles,
+        std::unordered_set<std::uint32_t>& preservedAseHierarchyIndexDanglingTargets,
+        std::unordered_set<std::uint32_t>& preservedAseHierarchyIndexEntityTargets,
+        SourceContainsEntityHandle&& sourceContainsEntityHandle,
+        Reject&& reject);
     bool prepareExtensionObjectGraph(dx_data* data,
                                      bool includeNamedObjectRoot);
     bool hasUnchangedDwgDbColorEedDependencies(const dx_data& data) const noexcept;
