@@ -37,6 +37,7 @@
 #include "intern/dxfvalue.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwg_body.h"
 #include "intern/dxftransparency.h"
 #include "intern/drw_textcodec.h"
 #include "intern/drw_dbg.h"
@@ -747,49 +748,18 @@ bool DRW_Point::encodeDwg(DRW::Version version, dwgBufferW *buf,
                           std::uint32_t bs, dwgBufferW *strBuf,
                           dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   if (buf == nullptr || !isFiniteDwgCoord(basePoint)
       || !std::isfinite(thickness) || !isFiniteDwgCoord(extPoint)
       || !std::isfinite(xAxisAngle))
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 27; // POINT class id — see dwgreader.cpp:1111 dispatch
+    body.setObjectType(27); // POINT class id — see dwgreader.cpp:1111 dispatch
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -801,16 +771,9 @@ bool DRW_Point::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
     buf->putBitDouble(xAxisAngle); // ODA §20.4.31 code 50
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -825,21 +788,14 @@ void DRW_Point::resetDwgState() {
 }
 
 bool DRW_Point::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
+    drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     DRW_Coord parsedBasePoint;
     DRW_Coord parsedExtrusion;
@@ -859,24 +815,23 @@ bool DRW_Point::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
         || !std::isfinite(parsedExtrusion.y)
         || !std::isfinite(parsedExtrusion.z)
         || !std::isfinite(parsedXAxisAngle))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = parsedBasePoint;
     thickness = parsedThickness;
     extPoint = parsedExtrusion;
     xAxisAngle = parsedXAxisAngle;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 void DRW_Line::resetDwgState() {
@@ -906,49 +861,18 @@ bool DRW_Line::encodeDwg(DRW::Version version, dwgBufferW *buf,
                          std::uint32_t bs, dwgBufferW *strBuf,
                          dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   if (buf == nullptr || !isFiniteDwgCoord(basePoint)
       || !isFiniteDwgCoord(secPoint) || !std::isfinite(thickness)
       || !isFiniteDwgCoord(extPoint))
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 19; // LINE class id — see dwgreader.cpp:1105
+    body.setObjectType(19); // LINE class id — see dwgreader.cpp:1105
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -971,17 +895,9 @@ bool DRW_Line::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putThickness(thickness, /*b_R2000_style=*/true);
     buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -1109,48 +1025,17 @@ bool DRW_Circle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                            std::uint32_t bs, dwgBufferW *strBuf,
                            dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   // Match the DXF writer's native geometry admission before staging output.
   if (buf == nullptr || !hasRepresentableDwgCircleGeometry(*this))
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 18; // CIRCLE class id — see dwgreader.cpp:1099
+    body.setObjectType(18); // CIRCLE class id — see dwgreader.cpp:1099
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -1162,17 +1047,9 @@ bool DRW_Circle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putThickness(thickness, /*b_R2000_style=*/true);
     buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -1181,50 +1058,18 @@ bool DRW_Circle::encodeDwg(DRW::Version version, dwgBufferW *buf,
 bool DRW_Ray::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                         dwgBufferW *strBuf, dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   if (buf == nullptr || !isFiniteDwgCoord(basePoint)
       || !isFiniteDwgCoord(secPoint))
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    // Ray = 40, Xline = 41 — derive from runtime type so DRW_Xline can
-    // share this encoder (it inherits from DRW_Ray).
-    oType = (eType == DRW::XLINE) ? 41 : 40;
+    // XLINE inherits this encoder; the runtime entity selects its type code.
+    body.setObjectType((eType == DRW::XLINE) ? 41 : 40);
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -1236,16 +1081,9 @@ bool DRW_Ray::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
     buf->putBitDouble(secPoint.y);
     buf->putBitDouble(secPoint.z);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -1276,45 +1114,14 @@ bool DRW_Trace::encodeDwg(DRW::Version version, dwgBufferW *buf,
   if (!drwHasDwgSingleElevation(*this) || buf == nullptr)
     return false;
   (void)bs;
-  (void)strBuf;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 32; // TRACE = 32 — see dwgreader.cpp:1317
+    body.setObjectType(32); // TRACE = 32 — see dwgreader.cpp:1317
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -1333,16 +1140,9 @@ bool DRW_Trace::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putRawDouble(fourPoint.y);
     buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }

@@ -256,6 +256,7 @@ EXTRA_DIST = \
     src/intern/dwg_ac1024_planar_line_wire.h \
     src/intern/dwg_ac1024_space_block_wire.h \
     src/intern/dwg_appdata.h \
+    src/intern/dwg_body.h \
     src/intern/dwg_default_material.h \
     src/intern/dwg_dxf_output_transaction.cpp \
     src/intern/dwg_dxf_output_transaction.h \

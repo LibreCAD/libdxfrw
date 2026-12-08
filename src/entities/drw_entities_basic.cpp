@@ -37,6 +37,7 @@
 #include "intern/dxfvalue.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
+#include "intern/dwg_body.h"
 #include "intern/dxftransparency.h"
 #include "intern/drw_textcodec.h"
 #include "intern/drw_dbg.h"
@@ -267,7 +268,7 @@ bool findUniqueDwgBytePattern(const dwgBuffer& source,
             ++matched;
         if (matched == patternSize) {
             if (matchCount == std::numeric_limits<std::size_t>::max())
-                return false;
+            return false;
             ++matchCount;
             matchStartBit = startBit
                 + (byteIndex + 1u - patternSize) * 8u;
@@ -311,7 +312,6 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
                            std::uint32_t bs, dwgBufferW *strBuf,
                            dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   if (buf == nullptr || !isFiniteDwgCoord(basePoint)
       || !isFiniteDwgCoord(secPoint) || !isFiniteDwgCoord(thirdPoint)
       || !isFiniteDwgCoord(fourPoint) || invisibleflag < NoEdge
@@ -319,43 +319,13 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
       || extPoint.x != 0.0 || extPoint.y != 0.0 || extPoint.z != 1.0)
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 28; // 3DFACE class id — see dwgreader.cpp:1237
+    body.setObjectType(28); // 3DFACE class id — see dwgreader.cpp:1237
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -382,16 +352,9 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (!hasNoFlag)
       buf->putBitShort(static_cast<std::uint16_t>(invisibleflag));
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -403,45 +366,14 @@ bool DRW_Solid::encodeDwg(DRW::Version version, dwgBufferW *buf,
   if (!drwHasDwgSingleElevation(*this) || buf == nullptr)
     return false;
   (void)bs;
-  (void)strBuf;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 31; // SOLID class id — see dwgreader.cpp:1305
+    body.setObjectType(31); // SOLID class id — see dwgreader.cpp:1305
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -460,16 +392,9 @@ bool DRW_Solid::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putRawDouble(fourPoint.y);
     buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
@@ -877,50 +802,19 @@ bool DRW_Ellipse::encodeDwg(DRW::Version version, dwgBufferW *buf,
 bool DRW_Arc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                         dwgBufferW *strBuf, dwgBufferW *handleBuf) {
   (void)bs;
-  (void)strBuf;
   // AcDbArc shares CIRCLE's center, radius, thickness and normal constraints.
   // Its two BD angular parameters must also remain finite on the wire.
   if (buf == nullptr || !hasRepresentableDwgCircleGeometry(*this)
       || !std::isfinite(staangle) || !std::isfinite(endangle))
     return false;
 
-  dwgBufferW *const bodyTarget = buf;
-  dwgBufferW *const stringTarget = strBuf != nullptr ? strBuf : bodyTarget;
-  dwgBufferW *const handleTarget =
-      handleBuf != nullptr ? handleBuf : bodyTarget;
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
   try {
-    dwgBufferW bodyStage = *bodyTarget;
-    std::optional<dwgBufferW> stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (stringTarget != bodyTarget) {
-      stringStageStorage.emplace(*stringTarget);
-      stringStage = &*stringStageStorage;
-    }
-    std::optional<dwgBufferW> handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (handleTarget == bodyTarget) {
-      handleStage = &bodyStage;
-    } else if (handleTarget == stringTarget) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*handleTarget);
-      handleStage = &*handleStageStorage;
-    }
-
-    ScopedDwgStagedLegacyEntityLinks legacyLinks(bodyTarget, handleTarget, &bodyStage, handleStage);
-    if (!legacyLinks.valid()) return false;
-    buf = &bodyStage;
-    handleBuf = handleBuf != nullptr ? handleStage : nullptr;
-    struct ObjectTypeRollback {
-      decltype(oType) &value;
-      decltype(oType) original;
-      bool committed{false};
-      ~ObjectTypeRollback() {
-        if (!committed)
-          value = original;
-      }
-    } typeRollback{oType, oType};
-    oType = 17; // ARC class id — see dwgreader.cpp:1093
+    body.setObjectType(17); // ARC class id — see dwgreader.cpp:1093
     if (!encodeDwgCommon(version, buf))
       return false;
 
@@ -934,37 +828,23 @@ bool DRW_Arc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
     buf->putBitDouble(staangle);
     buf->putBitDouble(endangle);
 
-    if (!encodeDwgEntHandle(version, buf, handleBuf) || !buf->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
-    bodyTarget->swap(bodyStage);
-    if (stringTarget != bodyTarget)
-      stringTarget->swap(*stringStageStorage);
-    if (handleTarget != bodyTarget && handleTarget != stringTarget)
-      handleTarget->swap(*handleStageStorage);
-    typeRollback.committed = true;
-    return true;
+    return body.commit();
   } catch (const std::bad_alloc &) {
     return false;
   }
 }
 
 bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
+    drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     DRW_Coord parsedBasePoint;
     DRW_Coord parsedSecPoint;
@@ -973,10 +853,10 @@ bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     if (version < DRW::AC1015) {
         if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedBasePoint)
             || !readBoundedBitCoord(bodyProbe, bodyEndBit, parsedSecPoint))
-            return fail();
+                return false;
     } else {
         if (!proxyEntityHasBits(bodyProbe, bodyEndBit, 1))
-            return fail();
+            return false;
         const bool zIsZero = bodyProbe.getBit() != 0;
         if (!bodyProbe.isGood()
             || !readBoundedRawDouble(bodyProbe, bodyEndBit,
@@ -989,7 +869,7 @@ bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
             || !readBoundedDefaultDouble(bodyProbe, bodyEndBit,
                                          parsedBasePoint.y,
                                          parsedSecPoint.y))
-            return fail();
+            return false;
         if (zIsZero) {
             parsedBasePoint.z = 0.0;
             parsedSecPoint.z = 0.0;
@@ -998,7 +878,7 @@ bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
                    || !readBoundedDefaultDouble(bodyProbe, bodyEndBit,
                                                 parsedBasePoint.z,
                                                 parsedSecPoint.z))
-            return fail();
+            return false;
     }
     if (!readBoundedThickness(bodyProbe, bodyEndBit,
                               version > DRW::AC1014, parsedThickness)
@@ -1014,42 +894,34 @@ bool DRW_Line::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !std::isfinite(parsedExtrusion.x)
         || !std::isfinite(parsedExtrusion.y)
         || !std::isfinite(parsedExtrusion.z))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = parsedBasePoint;
     secPoint = parsedSecPoint;
     thickness = parsedThickness;
     extPoint = parsedExtrusion;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 bool DRW_Ray::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
+    drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     DRW_Coord parsedBasePoint;
     DRW_Coord parsedDirection;
@@ -1061,22 +933,21 @@ bool DRW_Ray::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !std::isfinite(parsedDirection.x)
         || !std::isfinite(parsedDirection.y)
         || !std::isfinite(parsedDirection.z))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = parsedBasePoint;
     secPoint = parsedDirection;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 namespace {
@@ -1274,22 +1145,14 @@ void DRW_Circle::resetDwgState() {
 }
 
 bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    resetDwgState();
-    radious = 0.0;
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
+    drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     DRW_Coord parsedCenter;
     DRW_Coord parsedExtrusion;
@@ -1310,24 +1173,23 @@ bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !std::isfinite(parsedExtrusion.x)
         || !std::isfinite(parsedExtrusion.y)
         || !std::isfinite(parsedExtrusion.z))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = parsedCenter;
     radious = parsedRadius;
     thickness = parsedThickness;
     extPoint = parsedExtrusion;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 void DRW_Arc::applyExtrusion(){
@@ -1367,28 +1229,19 @@ bool DRW_Arc::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
 }
 
 bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Circle::resetDwgState();
-    radious = 0.0;
-    staangle = 0.0;
-    endangle = 0.0;
-    isccw = 1;
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
+    drw_detail::DwgBodyReader body(buf, [this] {
         DRW_Circle::resetDwgState();
         staangle = 0.0;
         endangle = 0.0;
         isccw = 1;
+    });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     DRW_Coord parsedCenter;
     DRW_Coord parsedExtrusion;
@@ -1415,17 +1268,17 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !std::isfinite(parsedExtrusion.z)
         || !std::isfinite(parsedStartAngle)
         || !std::isfinite(parsedEndAngle))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = parsedCenter;
     radious = parsedRadius;
@@ -1433,8 +1286,7 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     extPoint = parsedExtrusion;
     staangle = parsedStartAngle;
     endangle = parsedEndAngle;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 bool DRW_Ellipse::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
@@ -1878,21 +1730,14 @@ void DRW_Trace::resetDwgState() {
 
 bool DRW_Trace::parseDwg(DRW::Version version, dwgBuffer *buf,
                          std::uint32_t bs) {
-    resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        resetDwgState();
+    drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(version, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
 
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     double parsedThickness = 0.0;
@@ -1902,11 +1747,11 @@ bool DRW_Trace::parseDwg(DRW::Version version, dwgBuffer *buf,
     if (!readBoundedThickness(bodyProbe, bodyEndBit,
                               version > DRW::AC1014, parsedThickness)
         || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedElevation))
-        return fail();
+        return false;
     for (double& coordinate : coordinates) {
         if (!readBoundedRawDouble(bodyProbe, bodyEndBit, coordinate)
             || !std::isfinite(coordinate))
-            return fail();
+            return false;
     }
     if (!std::isfinite(parsedThickness)
         || !std::isfinite(parsedElevation)
@@ -1915,17 +1760,17 @@ bool DRW_Trace::parseDwg(DRW::Version version, dwgBuffer *buf,
         || !std::isfinite(parsedExtrusion.x)
         || !std::isfinite(parsedExtrusion.y)
         || !std::isfinite(parsedExtrusion.z))
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
                                        handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     thickness = parsedThickness;
     basePoint = DRW_Coord{coordinates[0], coordinates[1], parsedElevation};
@@ -1933,8 +1778,7 @@ bool DRW_Trace::parseDwg(DRW::Version version, dwgBuffer *buf,
     thirdPoint = DRW_Coord{coordinates[4], coordinates[5], parsedElevation};
     fourPoint = DRW_Coord{coordinates[6], coordinates[7], parsedElevation};
     extPoint = parsedExtrusion;
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 bool DRW_Solid::parseDwg(DRW::Version v, dwgBuffer *buf, std::uint32_t bs){
@@ -1958,23 +1802,17 @@ bool DRW_3Dface::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
 
 bool DRW_3Dface::parseDwg(DRW::Version v, dwgBuffer *buf,
                           std::uint32_t bs) {
-    DRW_Trace::resetDwgState();
-    invisibleflag = 0;
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
+    drw_detail::DwgBodyReader body(buf, [this] {
         DRW_Trace::resetDwgState();
         invisibleflag = 0;
+    });
+    if (!body.good())
         return false;
-    };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer& bodyProbe = body.body();
+    dwgBuffer* const sourceBuf = body.source();
     if (!DRW_Entity::parseDwgCommon(v, &bodyProbe, bs)
         || !bodyProbe.isGood())
-        return fail();
+        return false;
 
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     std::array<DRW_Coord, 4> points{};
@@ -1984,25 +1822,25 @@ bool DRW_3Dface::parseDwg(DRW::Version v, dwgBuffer *buf,
             if (!readBoundedBitDouble(bodyProbe, bodyEndBit, point.x)
                 || !readBoundedBitDouble(bodyProbe, bodyEndBit, point.y)
                 || !readBoundedBitDouble(bodyProbe, bodyEndBit, point.z))
-                return fail();
+                return false;
         }
         if (!readBoundedBitShort(bodyProbe, bodyEndBit,
                                  parsedInvisibleFlag))
-            return fail();
+            return false;
     } else {
         if (!proxyEntityHasBits(bodyProbe, bodyEndBit, 2))
-            return fail();
+            return false;
         const bool hasNoFlag = bodyProbe.getBit() != 0;
         const bool zIsZero = bodyProbe.getBit() != 0;
         if (!bodyProbe.isGood()
             || !readBoundedRawDouble(bodyProbe, bodyEndBit, points[0].x)
             || !readBoundedRawDouble(bodyProbe, bodyEndBit, points[0].y))
-            return fail();
+            return false;
         if (zIsZero) {
             points[0].z = 0.0;
         } else if (!readBoundedRawDouble(bodyProbe, bodyEndBit,
                                          points[0].z)) {
-            return fail();
+            return false;
         }
 
         if (!readBoundedDefaultDouble(bodyProbe, bodyEndBit, points[0].x,
@@ -2023,38 +1861,37 @@ bool DRW_3Dface::parseDwg(DRW::Version v, dwgBuffer *buf,
                                          points[3].y)
             || !readBoundedDefaultDouble(bodyProbe, bodyEndBit, points[2].z,
                                          points[3].z))
-            return fail();
+            return false;
         if (hasNoFlag) {
             parsedInvisibleFlag = NoEdge;
         } else if (!readBoundedBitShort(bodyProbe, bodyEndBit,
                                         parsedInvisibleFlag)) {
-            return fail();
+            return false;
         }
     }
 
     for (const DRW_Coord& point : points) {
         if (!std::isfinite(point.x) || !std::isfinite(point.y)
             || !std::isfinite(point.z))
-            return fail();
+            return false;
     }
     if (parsedInvisibleFlag > AllEdges)
-        return fail();
+        return false;
 
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, v, objSize, bs, handleEndBit))
-        return fail();
+        return false;
     dwgBuffer handleProbe = bodyProbe.forkIndependent();
     if (!DRW_Entity::parseDwgEntHandle(v, &handleProbe, true, handleEndBit)
         || !handleProbe.isGood())
-        return fail();
+        return false;
 
     basePoint = points[0];
     secPoint = points[1];
     thirdPoint = points[2];
     fourPoint = points[3];
     invisibleflag = static_cast<int>(parsedInvisibleFlag);
-    *sourceBuf = handleProbe;
-    return true;
+    return body.commit(handleProbe);
 }
 
 bool DRW_ModelerGeometry::parseDwgHistoryHandleField(
