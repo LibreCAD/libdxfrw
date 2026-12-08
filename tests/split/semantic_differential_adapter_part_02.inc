@@ -232,110 +232,11 @@ bool doubleFieldEqualsForLayer(const SemanticSink& sink,
     }
 }
 
-bool run3DConsumerProbe(bool binary) {
-    std::error_code error;
-    const std::filesystem::path temporaryRoot =
-        std::filesystem::temp_directory_path(error);
-    if (error)
-        return false;
-    std::filesystem::path directory;
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    for (unsigned attempt = 0; attempt < 32; ++attempt) {
-        directory = temporaryRoot / ("libdxfrw-semantic-3d-consumer-"
-            + std::to_string(stamp) + "-" + std::to_string(attempt));
-        error.clear();
-        if (std::filesystem::create_directory(directory, error))
-            break;
-        if (error && error != std::errc::file_exists)
-            return false;
-        directory.clear();
-    }
-    if (directory.empty())
-        return false;
-
-    struct Cleanup {
-        std::filesystem::path path;
-        ~Cleanup() {
-            std::error_code cleanupError;
-            std::filesystem::remove_all(path, cleanupError);
-        }
-    } cleanup{directory};
-
-    const std::filesystem::path output = directory
-        / (binary ? "consumer-probe-binary.dxf" : "consumer-probe-ascii.dxf");
-    const std::string outputName = output.string();
-    SemanticSink producer("dxfRW", "write");
-    producer.enable3DConsumerProbe();
-    dxfRW writer(outputName.c_str());
-    producer.configureWrite(&writer);
-    const bool writeSucceeded = writer.write(&producer, DRW::AC1027, binary);
-    if (!writeSucceeded || !producer.writeRecipeSucceeded()) {
-        std::cerr << "3D consumer probe write failed: binary=" << binary
-                  << ", writer=" << writeSucceeded
-                  << ", recipe=" << producer.writeRecipeSucceeded()
-                  << ", error=" << static_cast<int>(writer.getError()) << '\n';
-        return false;
-    }
-
-    SemanticSink consumer("dxfRW", "read");
-    consumer.enable3DConsumerProbe();
-    dxfRW reader(outputName.c_str());
-    const bool readSucceeded = reader.read(&consumer, false);
-    if (!readSucceeded || !consumer.diagnostics.empty()) {
-        std::cerr << "3D consumer probe read failed: binary=" << binary
-                  << ", reader=" << readSucceeded
-                  << ", error=" << static_cast<int>(reader.getError())
-                  << ", diagnostics=" << consumer.diagnostics.size() << '\n';
-        return false;
-    }
-
-    // Preserve the established 2D extrusion option independently of the
-    // unprojected callback values checked below. For this LWPOLYLINE,
-    // extrusion (0,1,0) gives arbitrary-axis Ax=(-1,0,0), Ay=(0,0,1);
-    // local (x,y,elevation) therefore maps to (-x,elevation,y):
-    // (2,3,5) -> (-2,5,3) and (4,5,5) -> (-4,5,5).
-    SemanticSink legacyConsumer("dxfRW", "read");
-    legacyConsumer.enable3DConsumerProbe();
-    dxfRW legacyReader(outputName.c_str());
-    const bool legacyReadSucceeded = legacyReader.read(&legacyConsumer, true);
-    if (!legacyReadSucceeded || !legacyConsumer.diagnostics.empty()) {
-        std::cerr << "3D consumer legacy read failed: binary=" << binary
-                  << ", reader=" << legacyReadSucceeded
-                  << ", error=" << static_cast<int>(legacyReader.getError())
-                  << ", diagnostics=" << legacyConsumer.diagnostics.size() << '\n';
-        return false;
-    }
-    const auto expectEntityField = [&](const SemanticSink& sink,
-                                       const std::string& entity,
-                                       const std::string& layer,
-                                       const std::string& name,
-                                       const std::string& expected) {
-        if (fieldEqualsForLayer(sink, entity, layer, name, expected))
-            return true;
-        const Field* field = findRecordField(
-            findEntityRecordByLayer(sink, entity, layer), name);
-        std::cerr << "3D consumer probe mismatch for " << entity
-                  << " layer " << layer << " field " << name << ": expected "
-                  << expected << ", got "
-                  << (field == nullptr ? "<missing>" : field->value) << '\n';
-        return false;
-    };
-    const auto expectEntityDouble = [&](const SemanticSink& sink,
-                                        const std::string& entity,
-                                        const std::string& layer,
-                                        const std::string& name,
-                                        double expected) {
-        if (doubleFieldEqualsForLayer(sink, entity, layer, name, expected))
-            return true;
-        const Field* field = findRecordField(
-            findEntityRecordByLayer(sink, entity, layer), name);
-        std::cerr << "3D consumer probe mismatch for " << entity
-                  << " layer " << layer << " field " << name << ": expected "
-                  << number(expected) << ", got "
-                  << (field == nullptr ? "<missing>" : field->value) << '\n';
-        return false;
-    };
-
+template <typename ExpectEntityField, typename ExpectEntityDouble>
+bool verify3DConsumerCoordinateProfiles(
+    const SemanticSink& consumer, const SemanticSink& legacyConsumer,
+    ExpectEntityField& expectEntityField,
+    ExpectEntityDouble& expectEntityDouble) {
     // ARC/CIRCLE store planar centers in OCS. The default normal remains a
     // no-op; an oblique normal uses the DXF arbitrary-axis basis; the legacy
     // negative-Z ARC path also mirrors/swaps angles while retaining its normal.
@@ -495,6 +396,14 @@ bool run3DConsumerProbe(bool binary) {
     if (!expect3DFace(legacyConsumer))
         return false;
 
+    return true;
+}
+
+template <typename ExpectEntityField, typename ExpectEntityDouble>
+bool verify3DConsumerAdvancedProfiles(
+    const SemanticSink& consumer, const SemanticSink& legacyConsumer,
+    ExpectEntityField& expectEntityField,
+    ExpectEntityDouble& expectEntityDouble) {
     // DXF ELLIPSE stores its center and major-axis vector in WCS. Unlike ARC
     // and CIRCLE, the oblique-normal vector must not rotate those coordinates
     // when the legacy 2D extrusion option is enabled.
@@ -1020,6 +929,14 @@ bool run3DConsumerProbe(bool binary) {
         return false;
     }
 
+    return true;
+}
+
+template <typename ExpectEntityField, typename ExpectEntityDouble>
+bool verify3DConsumerMeshAndMpolygonProfiles(
+    const SemanticSink& consumer, const SemanticSink& legacyConsumer,
+    ExpectEntityField& expectEntityField,
+    ExpectEntityDouble& expectEntityDouble) {
     const auto expectPolyface = [&](const SemanticSink& sink) {
         const std::string entity = "POLYLINE";
         const std::string layer = "probe_pface";
@@ -1298,6 +1215,123 @@ bool run3DConsumerProbe(bool binary) {
             foundBinaryReference = true;
     }
     return foundBinaryReference;
+}
+
+bool run3DConsumerProbe(bool binary) {
+    std::error_code error;
+    const std::filesystem::path temporaryRoot =
+        std::filesystem::temp_directory_path(error);
+    if (error)
+        return false;
+    std::filesystem::path directory;
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    for (unsigned attempt = 0; attempt < 32; ++attempt) {
+        directory = temporaryRoot / ("libdxfrw-semantic-3d-consumer-"
+            + std::to_string(stamp) + "-" + std::to_string(attempt));
+        error.clear();
+        if (std::filesystem::create_directory(directory, error))
+            break;
+        if (error && error != std::errc::file_exists)
+            return false;
+        directory.clear();
+    }
+    if (directory.empty())
+        return false;
+
+    struct Cleanup {
+        std::filesystem::path path;
+        ~Cleanup() {
+            std::error_code cleanupError;
+            std::filesystem::remove_all(path, cleanupError);
+        }
+    } cleanup{directory};
+
+    const std::filesystem::path output = directory
+        / (binary ? "consumer-probe-binary.dxf" : "consumer-probe-ascii.dxf");
+    const std::string outputName = output.string();
+    SemanticSink producer("dxfRW", "write");
+    producer.enable3DConsumerProbe();
+    dxfRW writer(outputName.c_str());
+    producer.configureWrite(&writer);
+    const bool writeSucceeded = writer.write(&producer, DRW::AC1027, binary);
+    if (!writeSucceeded || !producer.writeRecipeSucceeded()) {
+        std::cerr << "3D consumer probe write failed: binary=" << binary
+                  << ", writer=" << writeSucceeded
+                  << ", recipe=" << producer.writeRecipeSucceeded()
+                  << ", error=" << static_cast<int>(writer.getError()) << '\n';
+        return false;
+    }
+
+    SemanticSink consumer("dxfRW", "read");
+    consumer.enable3DConsumerProbe();
+    dxfRW reader(outputName.c_str());
+    const bool readSucceeded = reader.read(&consumer, false);
+    if (!readSucceeded || !consumer.diagnostics.empty()) {
+        std::cerr << "3D consumer probe read failed: binary=" << binary
+                  << ", reader=" << readSucceeded
+                  << ", error=" << static_cast<int>(reader.getError())
+                  << ", diagnostics=" << consumer.diagnostics.size() << '\n';
+        return false;
+    }
+
+    // Preserve the established 2D extrusion option independently of the
+    // unprojected callback values checked below. For this LWPOLYLINE,
+    // extrusion (0,1,0) gives arbitrary-axis Ax=(-1,0,0), Ay=(0,0,1);
+    // local (x,y,elevation) therefore maps to (-x,elevation,y):
+    // (2,3,5) -> (-2,5,3) and (4,5,5) -> (-4,5,5).
+    SemanticSink legacyConsumer("dxfRW", "read");
+    legacyConsumer.enable3DConsumerProbe();
+    dxfRW legacyReader(outputName.c_str());
+    const bool legacyReadSucceeded = legacyReader.read(&legacyConsumer, true);
+    if (!legacyReadSucceeded || !legacyConsumer.diagnostics.empty()) {
+        std::cerr << "3D consumer legacy read failed: binary=" << binary
+                  << ", reader=" << legacyReadSucceeded
+                  << ", error=" << static_cast<int>(legacyReader.getError())
+                  << ", diagnostics=" << legacyConsumer.diagnostics.size() << '\n';
+        return false;
+    }
+    const auto expectEntityField = [&](const SemanticSink& sink,
+                                       const std::string& entity,
+                                       const std::string& layer,
+                                       const std::string& name,
+                                       const std::string& expected) {
+        if (fieldEqualsForLayer(sink, entity, layer, name, expected))
+            return true;
+        const Field* field = findRecordField(
+            findEntityRecordByLayer(sink, entity, layer), name);
+        std::cerr << "3D consumer probe mismatch for " << entity
+                  << " layer " << layer << " field " << name << ": expected "
+                  << expected << ", got "
+                  << (field == nullptr ? "<missing>" : field->value) << '\n';
+        return false;
+    };
+    const auto expectEntityDouble = [&](const SemanticSink& sink,
+                                        const std::string& entity,
+                                        const std::string& layer,
+                                        const std::string& name,
+                                        double expected) {
+        if (doubleFieldEqualsForLayer(sink, entity, layer, name, expected))
+            return true;
+        const Field* field = findRecordField(
+            findEntityRecordByLayer(sink, entity, layer), name);
+        std::cerr << "3D consumer probe mismatch for " << entity
+                  << " layer " << layer << " field " << name << ": expected "
+                  << number(expected) << ", got "
+                  << (field == nullptr ? "<missing>" : field->value) << '\n';
+        return false;
+    };
+
+    if (!verify3DConsumerCoordinateProfiles(
+            consumer, legacyConsumer, expectEntityField,
+            expectEntityDouble))
+        return false;
+    if (!verify3DConsumerAdvancedProfiles(
+            consumer, legacyConsumer, expectEntityField,
+            expectEntityDouble))
+        return false;
+    return verify3DConsumerMeshAndMpolygonProfiles(
+        consumer, legacyConsumer, expectEntityField,
+        expectEntityDouble);
 }
 
 bool runNestedMTextAttributeProbe(bool binary) {

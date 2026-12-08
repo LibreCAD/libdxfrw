@@ -2,6 +2,10 @@ source: tests/semantic_differential_adapter.cpp
 baseline: ff825b9e34f507583d2a9788c25b9d0ff541a1eb
 prelude: 0
 limit: 2500
+refactored: verify3DConsumerMeshAndMpolygonProfiles
+refactored: verify3DConsumerAdvancedProfiles
+refactored: verify3DConsumerCoordinateProfiles
+refactored: run3DConsumerProbe
 tests/split/semantic_differential_adapter_part_00.inc: 1-2457
 tests/split/semantic_differential_adapter_part_01.inc: 2458-3526
 tests/split/semantic_differential_adapter_part_02.inc: 3527-5124
