@@ -1114,6 +1114,17 @@ EXTRA_DIST = \
     tests/split/gbk_codepage_part_01.inc \
     tests/split/gbk_codepage_part_02.inc \
     tests/split/gbk_codepage_part_03.inc \
+    tests/split/graph_preservation_part_00.inc \
+    tests/split/graph_preservation_part_01.inc \
+    tests/split/graph_preservation_part_02.inc \
+    tests/split/graph_preservation_part_03.inc \
+    tests/split/graph_preservation_part_04.inc \
+    tests/split/graph_preservation_part_05.inc \
+    tests/split/graph_preservation_part_06.inc \
+    tests/split/graph_preservation_part_07.inc \
+    tests/split/graph_preservation_part_08.inc \
+    tests/split/graph_preservation_part_09.inc \
+    tests/split/graph_preservation_part_10.inc \
     tests/split/hardening_part_00.inc \
     tests/split/hardening_part_01.inc \
     tests/split/hardening_part_02.inc \
@@ -1240,6 +1251,7 @@ EXTRA_DIST = \
     tools/split/tests/dxf_whole_source.manifest \
     tools/split/tests/dxf_write_allocation_transaction.manifest \
     tools/split/tests/gbk_codepage.manifest \
+    tools/split/tests/graph_preservation.manifest \
     tools/split/tests/hardening.manifest \
     tools/split/tests/semantic_differential_adapter.manifest \
     tools/split/tests/table_content_dxf.manifest \
