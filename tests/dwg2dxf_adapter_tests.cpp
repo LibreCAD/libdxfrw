@@ -26177,79 +26177,7 @@ bool acdsOpaqueProxyCodecReadback() {
     return true;
 }
 
-bool opaqueDwgSourceInventory(const std::string& sourcePath) {
-    struct SortEntsSpanCaptureScope {
-        SortEntsSpanCaptureScope() {
-            DRW::setSortEntsSpanDiagnostic(true);
-        }
-        ~SortEntsSpanCaptureScope() {
-            DRW::setSortEntsSpanDiagnostic(false);
-        }
-    } spanCaptureScope;
-    dx_data data;
-    dx_iface importer;
-  if (!importer.fileImport(sourcePath, &data, false) ||
-      data.sourceFormat != dx_source_format::DWG ||
-      (data.sourceVersion != DRW::AC1021 &&
-       data.sourceVersion != DRW::AC1027) ||
-      !data.hasCompleteOpaqueDwgSourceCapture()) {
-        std::cerr << "opaque DWG inventory: source import/capture incomplete\n";
-        return false;
-    }
-  const char *versionName =
-      data.sourceVersion == DRW::AC1021 ? "AC1021" : "AC1027";
-  std::cout
-      << "opaqueSourceFrameInventory schema=2 sourceVersion=" << versionName
-      << " sourceCallbacks=" << data.dwgReadOutcome.opaqueViewCallbacks
-      << " captured=" << data.dwgReadOutcome.opaqueSourceFramesCaptured
-              << " retained="
-      << DxIfaceStandardDwgCaptureTestAccess::opaqueSourceFrameCount(data)
-              << " standardCaptured="
-              << DxIfaceStandardDwgCaptureTestAccess::frames(data)
-              << " acdsHistoryCaptured=" << data.acdsHistoryDwgFrames.size()
-      << " inventoryScope=identity-common-header-and-selected-typed-models"
-      << " bodyReferenceCoverage=partial-typed-models"
-              << " sourceHashBoundByUtility=0\n";
-  // Publish the captured source identity rows before profile-specific typed
-  // checks can fail. This keeps partial diagnostics useful without changing
-  // the fail-closed result or omitting the later mismatch.
-  DxIfaceStandardDwgCaptureTestAccess::printOpaqueSourceFrames(
-      data, data.importGeneration);
-  DxIfaceStandardDwgCaptureTestAccess::printStandardSourceFrames(
-      data, data.importGeneration);
-  DxIfaceStandardDwgCaptureTestAccess::printAcDsHistorySourceFrames(data);
-  DxIfaceStandardDwgCaptureTestAccess::printUnrepresentedSourceFrameIdentities(
-      data, data.importGeneration);
-  std::size_t sortEntsEntryCount = 0u;
-  for (const DRW_DwgSortEntsMembership& membership :
-       data.dwgSortEntsMemberships)
-    sortEntsEntryCount += membership.m_entries.size();
-  std::cout << "opaqueSortEntsMembershipInventory tables="
-            << data.dwgSortEntsMemberships.size()
-            << " entries=" << sortEntsEntryCount << '\n';
-  for (const DRW_DwgSortEntsMembership& membership :
-       data.dwgSortEntsMemberships) {
-    std::cout << " sortentsSource table=" << membership.m_tableHandle
-              << " version=" << versionName
-              << " encodedType=" << membership.m_encodedType
-              << " owner=" << membership.m_blockOwnerHandle
-              << " complete=" << membership.m_complete
-              << " entries=" << membership.m_entries.size() << '\n';
-    for (const DRW_DwgSortEntsMembership::Entry& entry : membership.m_entries)
-      std::cout << " sortentsEntry table=" << membership.m_tableHandle
-                << " ordinal=" << entry.m_ordinal
-                << " entity=" << entry.m_entityHandle
-                << " sort=" << entry.m_sortHandle
-                << " fallback=" << entry.m_sortFallsBackToEntity << '\n';
-  }
-  std::cout << " opaqueTypedBodyModels"
-            << " dictionaryWithDefault=" << data.dictionaryWithDefaults.size()
-            << " layouts=" << data.layouts.size()
-            << " tableStyles=" << data.tableStyles.size()
-            << " mLeaderStyles=" << data.mLeaderStyles.size()
-            << " layers=" << data.layers.size()
-            << " dimStyles=" << data.dimStyles.size()
-            << " vports=" << data.VPorts.size() << '\n';
+bool reportOpaqueScaleAndDictionaryInventory(dx_data& data) {
   const DRW_Dictionary* scaleList = nullptr;
   std::size_t scaleListRoots = 0u;
   for (const DRW_Dictionary::Entry& entry :
@@ -26522,6 +26450,10 @@ bool opaqueDwgSourceInventory(const std::string& sourcePath) {
                 << " role=default-entry target="
                 << dictionary.m_defaultEntryHandle << '\n';
   }
+  return true;
+}
+
+bool reportOpaqueLayoutRasterAndMlineInventory(dx_data& data) {
   std::set<std::uint32_t> layoutHandles;
   for (const DRW_Layout &layout : data.layouts) {
     const DRW_UnsupportedObject* rawFrame =
@@ -26718,6 +26650,85 @@ bool opaqueDwgSourceInventory(const std::string& sourcePath) {
       return false;
     }
   }
+  return true;
+}
+
+bool opaqueDwgSourceInventory(const std::string& sourcePath) {
+    struct SortEntsSpanCaptureScope {
+        SortEntsSpanCaptureScope() {
+            DRW::setSortEntsSpanDiagnostic(true);
+        }
+        ~SortEntsSpanCaptureScope() {
+            DRW::setSortEntsSpanDiagnostic(false);
+        }
+    } spanCaptureScope;
+    dx_data data;
+    dx_iface importer;
+  if (!importer.fileImport(sourcePath, &data, false) ||
+      data.sourceFormat != dx_source_format::DWG ||
+      (data.sourceVersion != DRW::AC1021 &&
+       data.sourceVersion != DRW::AC1027) ||
+      !data.hasCompleteOpaqueDwgSourceCapture()) {
+        std::cerr << "opaque DWG inventory: source import/capture incomplete\n";
+        return false;
+    }
+  const char *versionName =
+      data.sourceVersion == DRW::AC1021 ? "AC1021" : "AC1027";
+  std::cout
+      << "opaqueSourceFrameInventory schema=2 sourceVersion=" << versionName
+      << " sourceCallbacks=" << data.dwgReadOutcome.opaqueViewCallbacks
+      << " captured=" << data.dwgReadOutcome.opaqueSourceFramesCaptured
+              << " retained="
+      << DxIfaceStandardDwgCaptureTestAccess::opaqueSourceFrameCount(data)
+              << " standardCaptured="
+              << DxIfaceStandardDwgCaptureTestAccess::frames(data)
+              << " acdsHistoryCaptured=" << data.acdsHistoryDwgFrames.size()
+      << " inventoryScope=identity-common-header-and-selected-typed-models"
+      << " bodyReferenceCoverage=partial-typed-models"
+              << " sourceHashBoundByUtility=0\n";
+  // Publish the captured source identity rows before profile-specific typed
+  // checks can fail. This keeps partial diagnostics useful without changing
+  // the fail-closed result or omitting the later mismatch.
+  DxIfaceStandardDwgCaptureTestAccess::printOpaqueSourceFrames(
+      data, data.importGeneration);
+  DxIfaceStandardDwgCaptureTestAccess::printStandardSourceFrames(
+      data, data.importGeneration);
+  DxIfaceStandardDwgCaptureTestAccess::printAcDsHistorySourceFrames(data);
+  DxIfaceStandardDwgCaptureTestAccess::printUnrepresentedSourceFrameIdentities(
+      data, data.importGeneration);
+  std::size_t sortEntsEntryCount = 0u;
+  for (const DRW_DwgSortEntsMembership& membership :
+       data.dwgSortEntsMemberships)
+    sortEntsEntryCount += membership.m_entries.size();
+  std::cout << "opaqueSortEntsMembershipInventory tables="
+            << data.dwgSortEntsMemberships.size()
+            << " entries=" << sortEntsEntryCount << '\n';
+  for (const DRW_DwgSortEntsMembership& membership :
+       data.dwgSortEntsMemberships) {
+    std::cout << " sortentsSource table=" << membership.m_tableHandle
+              << " version=" << versionName
+              << " encodedType=" << membership.m_encodedType
+              << " owner=" << membership.m_blockOwnerHandle
+              << " complete=" << membership.m_complete
+              << " entries=" << membership.m_entries.size() << '\n';
+    for (const DRW_DwgSortEntsMembership::Entry& entry : membership.m_entries)
+      std::cout << " sortentsEntry table=" << membership.m_tableHandle
+                << " ordinal=" << entry.m_ordinal
+                << " entity=" << entry.m_entityHandle
+                << " sort=" << entry.m_sortHandle
+                << " fallback=" << entry.m_sortFallsBackToEntity << '\n';
+  }
+  std::cout << " opaqueTypedBodyModels"
+            << " dictionaryWithDefault=" << data.dictionaryWithDefaults.size()
+            << " layouts=" << data.layouts.size()
+            << " tableStyles=" << data.tableStyles.size()
+            << " mLeaderStyles=" << data.mLeaderStyles.size()
+            << " layers=" << data.layers.size()
+            << " dimStyles=" << data.dimStyles.size()
+            << " vports=" << data.VPorts.size() << '\n';
+  if (!reportOpaqueScaleAndDictionaryInventory(data)
+      || !reportOpaqueLayoutRasterAndMlineInventory(data))
+    return false;
   for (const DRW_AcDbPlaceholder& placeholder : data.placeholders) {
     const DRW_UnsupportedObject* rawFrame =
         DxIfaceStandardDwgCaptureTestAccess::opaqueSourceFrame(
@@ -28999,47 +29010,27 @@ bool geoMapImageCallbackCaptureLimitsFailClosed() {
     return true;
 }
 
-bool typedEntityCallbackCaptureLimitsFailClosed() {
-    const auto sameClipPath = [](const std::vector<DRW_Coord>& lhs,
-                                 const std::vector<DRW_Coord>& rhs) {
-        if (lhs.size() != rhs.size())
-            return false;
-        for (std::size_t index = 0; index < lhs.size(); ++index) {
-            if (lhs[index].x != rhs[index].x
-                || lhs[index].y != rhs[index].y
-                || lhs[index].z != rhs[index].z)
-                return false;
-        }
-        return true;
-    };
+std::size_t commonEntityStringBytes(const DRW_Entity& entity) {
+    return entity.layer.size() + 1u
+        + entity.lineType.size() + 1u
+        + entity.proxyGraphics.size() + 1u
+        + entity.colorName.size() + 1u
+        + entity.dataStorageHandleKey.size() + 1u
+        + entity.dataStoragePayloadMarkerSection.size() + 1u
+        + entity.proxyGraphicsProvenance().sourceCodePage.size() + 1u;
+}
 
-    DRW_Line line;
-    line.handle = 0xE7710u;
-    line.basePoint = DRW_Coord(1.0, 2.0, 3.0);
-    DRW_Line secondLine;
-    secondLine.handle = 0xE7711u;
+bool commonEntityCollectionsEmpty(const DRW_Entity& entity) {
+    return entity.reactorHandles.empty()
+        && entity.pendingAppIdResolutions.empty()
+        && entity.pendingLayerRefResolutions.empty()
+        && entity.dataStorageData.empty()
+        && entity.extData.empty() && entity.appData.empty();
+}
 
-    dx_data exact;
-    exact.typedEntityRetainedRecords =
-        dx_iface::TypedEntityCaptureMaxRecords - 1u;
-    dx_iface exactIface;
-    dx_ifaceBlock exactBlock;
-    exactIface.cData = &exact;
-    exactIface.currentBlock = &exactBlock;
-    exactIface.addLine(line);
-    if (exact.typedEntityCaptureFailed
-        || exact.typedEntityRetainedRecords
-            != dx_iface::TypedEntityCaptureMaxRecords
-        || exactBlock.ent.size() != 1u
-        || exactBlock.ent.front()->handle != line.handle)
-        return fail("typed entity callback did not admit the exact record limit");
-    exactIface.addLine(secondLine);
-    if (!exact.typedEntityCaptureFailed
-        || exact.typedEntityRetainedRecords
-            != dx_iface::TypedEntityCaptureMaxRecords
-        || exactBlock.ent.size() != 1u)
-        return fail("typed entity callback exceeded its sticky record limit");
-
+template<class SameClipPath>
+bool typedEntityCommonAndClipByteControls(
+    DRW_Line& line, const SameClipPath& sameClipPath) {
     dx_data entityBytes;
     dx_iface entityBytesIface;
     dx_ifaceBlock entityBytesBlock;
@@ -29060,22 +29051,6 @@ bool typedEntityCallbackCaptureLimitsFailClosed() {
     emptyImageIface.cData = &emptyImageBytes;
     emptyImageIface.currentBlock = &emptyImageBlock;
     emptyImageIface.addImage(&emptyImage);
-    const auto commonEntityStringBytes = [](const DRW_Entity& entity) {
-        return entity.layer.size() + 1u
-            + entity.lineType.size() + 1u
-            + entity.proxyGraphics.size() + 1u
-            + entity.colorName.size() + 1u
-            + entity.dataStorageHandleKey.size() + 1u
-            + entity.dataStoragePayloadMarkerSection.size() + 1u
-            + entity.proxyGraphicsProvenance().sourceCodePage.size() + 1u;
-    };
-    const auto commonEntityCollectionsEmpty = [](const DRW_Entity& entity) {
-        return entity.reactorHandles.empty()
-            && entity.pendingAppIdResolutions.empty()
-            && entity.pendingLayerRefResolutions.empty()
-            && entity.dataStorageData.empty()
-            && entity.extData.empty() && entity.appData.empty();
-    };
     constexpr std::size_t imageIndexNodeBytes =
         sizeof(dx_ifaceImg*) + 2u * sizeof(void*);
     constexpr std::size_t typedEntityListNodeBytes =
@@ -29515,6 +29490,10 @@ bool typedEntityCallbackCaptureLimitsFailClosed() {
                 - arcTextBaseBytes.typedEntityRetainedBytes - 1u)
         return fail("ARCALIGNEDTEXT extra strings bypassed the aggregate byte limit");
 
+    return true;
+}
+
+bool typedEntityModelerAndBlockByteControls() {
     dx_data modelerBytes;
     dx_iface modelerBytesIface;
     dx_ifaceBlock modelerBytesBlock;
@@ -30043,6 +30022,10 @@ bool typedEntityCallbackCaptureLimitsFailClosed() {
                 - expectedBlockEndDynamicBytes + 1u)
         return fail("typed ENDBLK callback exceeded its aggregate byte limit");
 
+    return true;
+}
+
+bool typedEntityTableByteControls() {
     dx_data tableLimited;
     tableLimited.typedTableRetainedRecords =
         dx_iface::TypedEntityCaptureMaxRecords;
@@ -30161,6 +30144,55 @@ bool typedEntityCallbackCaptureLimitsFailClosed() {
         || tableByteLimited.typedEntityRetainedBytes
             != dx_iface::TypedEntityCaptureMaxRetainedBytes - 1u)
         return fail("typed TABLE callback exceeded the shared aggregate byte limit");
+
+    return true;
+}
+
+bool typedEntityCallbackCaptureLimitsFailClosed() {
+    const auto sameClipPath = [](const std::vector<DRW_Coord>& lhs,
+                                 const std::vector<DRW_Coord>& rhs) {
+        if (lhs.size() != rhs.size())
+            return false;
+        for (std::size_t index = 0; index < lhs.size(); ++index) {
+            if (lhs[index].x != rhs[index].x
+                || lhs[index].y != rhs[index].y
+                || lhs[index].z != rhs[index].z)
+                return false;
+        }
+        return true;
+    };
+
+    DRW_Line line;
+    line.handle = 0xE7710u;
+    line.basePoint = DRW_Coord(1.0, 2.0, 3.0);
+    DRW_Line secondLine;
+    secondLine.handle = 0xE7711u;
+
+    dx_data exact;
+    exact.typedEntityRetainedRecords =
+        dx_iface::TypedEntityCaptureMaxRecords - 1u;
+    dx_iface exactIface;
+    dx_ifaceBlock exactBlock;
+    exactIface.cData = &exact;
+    exactIface.currentBlock = &exactBlock;
+    exactIface.addLine(line);
+    if (exact.typedEntityCaptureFailed
+        || exact.typedEntityRetainedRecords
+            != dx_iface::TypedEntityCaptureMaxRecords
+        || exactBlock.ent.size() != 1u
+        || exactBlock.ent.front()->handle != line.handle)
+        return fail("typed entity callback did not admit the exact record limit");
+    exactIface.addLine(secondLine);
+    if (!exact.typedEntityCaptureFailed
+        || exact.typedEntityRetainedRecords
+            != dx_iface::TypedEntityCaptureMaxRecords
+        || exactBlock.ent.size() != 1u)
+        return fail("typed entity callback exceeded its sticky record limit");
+
+    if (!typedEntityCommonAndClipByteControls(line, sameClipPath)
+        || !typedEntityModelerAndBlockByteControls()
+        || !typedEntityTableByteControls())
+        return false;
 
     const auto nonce = std::chrono::steady_clock::now()
                            .time_since_epoch()

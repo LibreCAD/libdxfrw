@@ -475,6 +475,123 @@ bool exactEllipseEndParameter(const std::filesystem::path& path,bool binary,
     return matches==1u;
 }
 
+template<class FieldValue, class RealValue, class IntegerValuesMatch, class TextValuesMatch>
+bool validateGeometryEntityProviderSourceLinks(
+    const std::vector<mlineStyleAuthorityControls::Row>& rows,
+    const mlineStyleAuthorityControls::Row* referencedBlockRecord,
+    const mlineStyleAuthorityControls::Row* textStyleTable,
+    const mlineStyleAuthorityControls::Row* textStyleRecord,
+    const mlineStyleAuthorityControls::Row* app,
+    const mlineStyleAuthorityControls::Row* appTable,
+    const mlineStyleAuthorityControls::Row* style,
+    const mlineStyleAuthorityControls::Row* curve,
+    std::string_view insertBlockName, std::string_view targetSection,
+    std::string_view sourceCurveHandle, bool requireRemap,
+    bool isInsert, bool isText, bool isPolyline,
+    const std::string& appName, const std::string& payload,
+    const FieldValue& fieldValue, const RealValue& realValue,
+    const IntegerValuesMatch& integerValuesMatch,
+    const TextValuesMatch& textValuesMatch) {
+    if(isInsert) {
+        unsigned begins=0u,ends=0u;
+        const mlineStyleAuthorityControls::Row* begin=nullptr;
+        const mlineStyleAuthorityControls::Row* end=nullptr;
+        if(referencedBlockRecord==nullptr||referencedBlockRecord->id.empty())
+            return false;
+        for(const auto& row:rows) {
+            if(row.section!="BLOCKS")continue;
+            if(row.type=="BLOCK"&&fieldValue(row,2)==insertBlockName
+                &&row.owner==referencedBlockRecord->id) {
+                ++begins;begin=&row;
+            }
+            if(row.type=="ENDBLK"
+                &&row.owner==referencedBlockRecord->id) {
+                ++ends;end=&row;
+            }
+        }
+        if(begins!=1u||ends!=1u||begin==nullptr||end==nullptr
+            ||begin->id.empty()||end->id.empty())return false;
+    }
+    if(isText) {
+        if(textStyleTable==nullptr||textStyleRecord==nullptr
+            ||textStyleTable->id.empty()||textStyleRecord->id.empty()
+            ||textStyleRecord->owner!=textStyleTable->id
+            ||fieldValue(*curve,7)!="XDATA_TARGET_STYLE"
+            ||fieldValue(*textStyleRecord,3)!="txt"
+            ||fieldValue(*textStyleRecord,4)!=""
+            ||!realValue(*textStyleRecord,40,0.0)
+            ||!realValue(*textStyleRecord,41,0.8)
+            ||!realValue(*textStyleRecord,50,3.0)
+            ||!integerValuesMatch(*textStyleRecord,70,{0})
+            ||!integerValuesMatch(*textStyleRecord,71,{0})
+            ||!realValue(*textStyleRecord,42,2.5))
+            return false;
+    }
+    std::int64_t appFlags=1;
+    if(!dx_raster_output::integer(fieldValue(*app,70),appFlags)
+        ||appFlags!=0||app->owner!=appTable->id)return false;
+    std::vector<std::pair<int,std::string>> physicalXdata;
+    for(const auto& field:style->fields)
+        if(field.first>=1000)physicalXdata.push_back(field);
+    if(physicalXdata!=std::vector<std::pair<int,std::string>>{
+            {1001,appName},{1000,payload},{1005,curve->id}})
+        return false;
+    if(isPolyline) {
+        const std::array<std::string_view,3> sourceVertexHandles{{
+            "A901","A902","A903"}};
+        const std::array<double,3> xs{{1.0,5.0,3.0}};
+        const std::array<double,3> ys{{2.0,2.0,7.0}};
+        const std::array<double,3> starts{{0.5,0.25,0.75}};
+        const std::array<double,3> ends{{0.75,0.5,0.25}};
+        const std::array<double,3> bulges{{0.25,-0.375,0.5}};
+        const std::array<std::int64_t,3> identifiers{{3,5,7}};
+        std::vector<const mlineStyleAuthorityControls::Row*> vertices;
+        const mlineStyleAuthorityControls::Row* footer=nullptr;
+        for(const auto& row:rows) {
+            if(row.section!=targetSection||row.owner!=curve->id)continue;
+            if(row.type=="VERTEX")vertices.push_back(&row);
+            if(row.type=="SEQEND") {
+                if(footer!=nullptr)return false;
+                footer=&row;
+            }
+        }
+        if(vertices.size()!=3u||footer==nullptr||footer->id.empty()
+            ||fieldValue(*footer,8)!="SEQ_FOOTER"
+            ||!integerValuesMatch(*footer,62,{4})
+            ||(requireRemap?footer->id=="A904":footer->id!="A904"))
+            return false;
+        std::set<std::string> childIds;
+        for(std::size_t i=0u;i<vertices.size();++i) {
+            const auto& row=*vertices[i];
+            std::int64_t identifier=0;
+            const auto flagsCount=std::count_if(row.fields.begin(),row.fields.end(),
+                [](const auto& field){return field.first==70;});
+            // Group 70 value 0 is the VERTEX default; the canonical writer
+            // omits it. Typed readback below verifies that omission preserves
+            // the source meaning.
+            const bool defaultFlags=flagsCount==0u
+                ||(flagsCount==1u&&integerValuesMatch(row,70,{0}));
+            if(row.id.empty()||!childIds.insert(row.id).second
+                ||(requireRemap?row.id==sourceVertexHandles[i]
+                               :row.id!=sourceVertexHandles[i])
+                ||!textValuesMatch(row,100,
+                    {"AcDbEntity","AcDbVertex","AcDb2dVertex"})
+                ||!realValue(row,10,xs[i])||!realValue(row,20,ys[i])
+                ||!realValue(row,30,0.0)
+                ||!realValue(row,40,starts[i])
+                ||!realValue(row,41,ends[i])
+                ||!realValue(row,42,bulges[i])
+                ||!dx_raster_output::integer(fieldValue(row,91),identifier)
+                ||identifier!=identifiers[i]
+                ||!defaultFlags)
+                return false;
+        }
+        if(!childIds.insert(footer->id).second)return false;
+    }
+
+    return true;
+}
+
 bool singleGeometryEntityProviderProof(const std::filesystem::path& path,
                                     bool binary,bool requireRemap,
                                     std::string_view targetBlock="*Model_Space",
@@ -931,102 +1048,13 @@ bool singleGeometryEntityProviderProof(const std::filesystem::path& path,
                        :curve->id!=sourceCurveHandle)) {
         return false;
     }
-    if(isInsert) {
-        unsigned begins=0u,ends=0u;
-        const mlineStyleAuthorityControls::Row* begin=nullptr;
-        const mlineStyleAuthorityControls::Row* end=nullptr;
-        if(referencedBlockRecord==nullptr||referencedBlockRecord->id.empty())
-            return false;
-        for(const auto& row:rows) {
-            if(row.section!="BLOCKS")continue;
-            if(row.type=="BLOCK"&&fieldValue(row,2)==insertBlockName
-                &&row.owner==referencedBlockRecord->id) {
-                ++begins;begin=&row;
-            }
-            if(row.type=="ENDBLK"
-                &&row.owner==referencedBlockRecord->id) {
-                ++ends;end=&row;
-            }
-        }
-        if(begins!=1u||ends!=1u||begin==nullptr||end==nullptr
-            ||begin->id.empty()||end->id.empty())return false;
-    }
-    if(isText) {
-        if(textStyleTable==nullptr||textStyleRecord==nullptr
-            ||textStyleTable->id.empty()||textStyleRecord->id.empty()
-            ||textStyleRecord->owner!=textStyleTable->id
-            ||fieldValue(*curve,7)!="XDATA_TARGET_STYLE"
-            ||fieldValue(*textStyleRecord,3)!="txt"
-            ||fieldValue(*textStyleRecord,4)!=""
-            ||!realValue(*textStyleRecord,40,0.0)
-            ||!realValue(*textStyleRecord,41,0.8)
-            ||!realValue(*textStyleRecord,50,3.0)
-            ||!integerValuesMatch(*textStyleRecord,70,{0})
-            ||!integerValuesMatch(*textStyleRecord,71,{0})
-            ||!realValue(*textStyleRecord,42,2.5))
-            return false;
-    }
-    std::int64_t appFlags=1;
-    if(!dx_raster_output::integer(fieldValue(*app,70),appFlags)
-        ||appFlags!=0||app->owner!=appTable->id)return false;
-    std::vector<std::pair<int,std::string>> physicalXdata;
-    for(const auto& field:style->fields)
-        if(field.first>=1000)physicalXdata.push_back(field);
-    if(physicalXdata!=std::vector<std::pair<int,std::string>>{
-            {1001,appName},{1000,payload},{1005,curve->id}})
+    if(!validateGeometryEntityProviderSourceLinks(
+            rows, referencedBlockRecord, textStyleTable, textStyleRecord,
+            app, appTable, style, curve, insertBlockName, targetSection,
+            sourceCurveHandle, requireRemap, isInsert, isText, isPolyline,
+            appName, payload, fieldValue, realValue,
+            integerValuesMatch, textValuesMatch))
         return false;
-    if(isPolyline) {
-        const std::array<std::string_view,3> sourceVertexHandles{{
-            "A901","A902","A903"}};
-        const std::array<double,3> xs{{1.0,5.0,3.0}};
-        const std::array<double,3> ys{{2.0,2.0,7.0}};
-        const std::array<double,3> starts{{0.5,0.25,0.75}};
-        const std::array<double,3> ends{{0.75,0.5,0.25}};
-        const std::array<double,3> bulges{{0.25,-0.375,0.5}};
-        const std::array<std::int64_t,3> identifiers{{3,5,7}};
-        std::vector<const mlineStyleAuthorityControls::Row*> vertices;
-        const mlineStyleAuthorityControls::Row* footer=nullptr;
-        for(const auto& row:rows) {
-            if(row.section!=targetSection||row.owner!=curve->id)continue;
-            if(row.type=="VERTEX")vertices.push_back(&row);
-            if(row.type=="SEQEND") {
-                if(footer!=nullptr)return false;
-                footer=&row;
-            }
-        }
-        if(vertices.size()!=3u||footer==nullptr||footer->id.empty()
-            ||fieldValue(*footer,8)!="SEQ_FOOTER"
-            ||!integerValuesMatch(*footer,62,{4})
-            ||(requireRemap?footer->id=="A904":footer->id!="A904"))
-            return false;
-        std::set<std::string> childIds;
-        for(std::size_t i=0u;i<vertices.size();++i) {
-            const auto& row=*vertices[i];
-            std::int64_t identifier=0;
-            const auto flagsCount=std::count_if(row.fields.begin(),row.fields.end(),
-                [](const auto& field){return field.first==70;});
-            // Group 70 value 0 is the VERTEX default; the canonical writer
-            // omits it. Typed readback below verifies that omission preserves
-            // the source meaning.
-            const bool defaultFlags=flagsCount==0u
-                ||(flagsCount==1u&&integerValuesMatch(row,70,{0}));
-            if(row.id.empty()||!childIds.insert(row.id).second
-                ||(requireRemap?row.id==sourceVertexHandles[i]
-                               :row.id!=sourceVertexHandles[i])
-                ||!textValuesMatch(row,100,
-                    {"AcDbEntity","AcDbVertex","AcDb2dVertex"})
-                ||!realValue(row,10,xs[i])||!realValue(row,20,ys[i])
-                ||!realValue(row,30,0.0)
-                ||!realValue(row,40,starts[i])
-                ||!realValue(row,41,ends[i])
-                ||!realValue(row,42,bulges[i])
-                ||!dx_raster_output::integer(fieldValue(row,91),identifier)
-                ||identifier!=identifiers[i]
-                ||!defaultFlags)
-                return false;
-        }
-        if(!childIds.insert(footer->id).second)return false;
-    }
 
     dx_iface reader;dx_data actual;
     if(!reader.fileImport(path.string(),&actual,false)
