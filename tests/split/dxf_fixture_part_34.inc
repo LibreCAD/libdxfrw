@@ -1605,6 +1605,14 @@ int main(int argc, char** argv) {
     const int secondCommand = dispatchDxfFixtureCommandGroupB(argc, argv);
     if (secondCommand >= 0)
         return secondCommand;
+    if (argc == 2
+        && std::string(argv[1]) == "--block-xref-path-roundtrip") {
+        TestContext context;
+        testBlockXrefPathRoundTrip(context);
+        std::cout << "BLOCK XREF path round-trip: "
+                  << (context.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return context.failures == 0 ? 0 : 1;
+    }
     if (argc != 1)
         return 2;
     TestContext context;

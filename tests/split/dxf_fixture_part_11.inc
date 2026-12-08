@@ -1,30 +1,16 @@
 namespace {
-void testBlockXrefPathRoundTrip(TestContext& t) {
-    constexpr const char* xrefPath = "../external/references/plant.dwg";
-    constexpr const char* description = "Locally authored XREF description";
-    constexpr const char* appDataText = "BLOCK common-scope app data";
-    const std::vector<std::pair<int, std::string>> expectedAppData{
-        {102, "LIBDXFRW_BLOCK_TEST"},
-        {1000, appDataText},
-        {102, "}"}};
-    const std::vector<std::pair<int, std::string>> expectedRawAppData{
-        {102, "{LIBDXFRW_BLOCK_TEST"},
-        {1000, appDataText},
-        {102, "}"}};
-    const std::vector<std::pair<int, std::string>> expectedXdata{
-        {1001, "BLOCK_XDATA_TEST"},
-        {1000, "block xdata text"},
-        {1002, "{"},
-        {1070, "42"},
-        {1002, "}"}};
+bool prepareBlockXrefSource(TestContext& t, std::string& source,
+                            const char* xrefPath,
+                            const char* description,
+                            const char* appDataText) {
     std::ifstream fixture(fixturePath("block_record_preview_r2007.dxf"),
                           std::ios::binary);
-    std::string source((std::istreambuf_iterator<char>(fixture)),
-                       std::istreambuf_iterator<char>());
+    source.assign(std::istreambuf_iterator<char>(fixture),
+                  std::istreambuf_iterator<char>());
     t.expect(fixture.good() || fixture.eof(),
              "BLOCK XREF path source fixture is readable");
     if (!fixture.good() && !fixture.eof())
-        return;
+        return false;
 
     const std::string blockRecordTable =
         "0\nTABLE\n2\nBLOCK_RECORD\n70\n1\n0\nBLOCK_RECORD\n";
@@ -44,7 +30,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(fixedRecordsAuthored,
              "source control has one BLOCK_RECORD table for fixed spaces");
     if (!fixedRecordsAuthored)
-        return;
+        return false;
     source.replace(blockRecordTablePosition, blockRecordTable.size(),
         "0\nTABLE\n2\nBLOCK_RECORD\n70\n3\n0\nBLOCK_RECORD\n");
     const std::string blockRecordEnd = "310\nDE\n0\nENDTAB\n";
@@ -54,7 +40,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
                        blockRecordEndPosition + blockRecordEnd.size())
             != std::string::npos) {
         t.expect(false, "source control finds one BLOCK_RECORD table end");
-        return;
+        return false;
     }
     source.replace(blockRecordEndPosition, blockRecordEnd.size(),
                    "310\nDE\n" + fixedSpaceBlockRecords + "0\nENDTAB\n");
@@ -87,7 +73,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(sourceAuthored,
              "source control authors one XREF block and a literal relative path slot");
     if (!sourceAuthored)
-        return;
+        return false;
     source.replace(pathPosition, emptyPath.size(),
                    std::string("1\n") + xrefPath + "\n4\n"
                        + description + "\n1001\nBLOCK_XDATA_TEST\n"
@@ -119,7 +105,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(appIdInserted,
              "source control adds a matching APPID table entry for BLOCK XDATA");
     if (!appIdInserted)
-        return;
+        return false;
     source.replace(appIdBoundaryPosition, appIdBoundary.size(),
                    "0\nENDTAB\n" + appIdTable
                        + "0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n");
@@ -142,7 +128,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(layerTableInserted,
              "source control adds explicit default and XREF definition layers");
     if (!layerTableInserted)
-        return;
+        return false;
     source.replace(tablesHeaderPosition, tablesHeader.size(),
                    tablesHeader + layerTable);
 
@@ -163,7 +149,7 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(footerAuthored,
              "source control authors one ENDBLK with common references");
     if (!footerAuthored)
-        return;
+        return false;
     source.replace(footerPosition, footerRecord.size(),
                    footerWithCommonReferences);
 
@@ -199,9 +185,34 @@ void testBlockXrefPathRoundTrip(TestContext& t) {
     t.expect(fixedBlocksAuthored,
              "source control authors model/paper fixed blocks with footers");
     if (!fixedBlocksAuthored)
-        return;
+        return false;
     source.replace(blocksEndPosition, blocksEnd.size(),
                    fixedSpaceBlocks + blocksEnd);
+    return true;
+}
+
+void testBlockXrefPathRoundTrip(TestContext& t) {
+    constexpr const char* xrefPath = "../external/references/plant.dwg";
+    constexpr const char* description = "Locally authored XREF description";
+    constexpr const char* appDataText = "BLOCK common-scope app data";
+    const std::vector<std::pair<int, std::string>> expectedAppData{
+        {102, "LIBDXFRW_BLOCK_TEST"},
+        {1000, appDataText},
+        {102, "}"}};
+    const std::vector<std::pair<int, std::string>> expectedRawAppData{
+        {102, "{LIBDXFRW_BLOCK_TEST"},
+        {1000, appDataText},
+        {102, "}"}};
+    const std::vector<std::pair<int, std::string>> expectedXdata{
+        {1001, "BLOCK_XDATA_TEST"},
+        {1000, "block xdata text"},
+        {1002, "{"},
+        {1070, "42"},
+        {1002, "}"}};
+    std::string source;
+    if (!prepareBlockXrefSource(t, source, xrefPath, description, appDataText))
+        return;
+
 
     const std::string suffix = std::to_string(
         std::chrono::steady_clock::now().time_since_epoch().count());
