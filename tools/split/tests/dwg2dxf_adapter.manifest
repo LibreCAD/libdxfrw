@@ -1,5 +1,13 @@
 source: tests/dwg2dxf_adapter_tests.cpp
 baseline: f88b65b9b
+refactored: tableStyleNestedRawNetPath
+refactored: sameTableStyleGroups
+refactored: tableStyleRawGroupIndex
+refactored: validateTableStyleNestedRawNetEmission
+refactored: editTableStyleNestedRawNetCore
+refactored: editTableStyleNestedRawNetDescription
+refactored: editTableStyleNestedRawNetSparseSlots
+refactored: tableStyleNestedRawNetRoundTrip
 prelude: 52
 limit: 2500
 tests/split/dwg2dxf_adapter_tests_part_00.inc: 53-2209

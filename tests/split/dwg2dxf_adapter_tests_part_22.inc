@@ -51,7 +51,761 @@
 #include <utility>
 #include <vector>
 namespace {
+struct TableStyleNestedRawNetState {
+    bool binary = false;
+    std::uint64_t nonce = 0;
+    std::filesystem::path output;
+    std::filesystem::path rejectedOutput;
+    std::filesystem::path divergentOutput;
+    std::filesystem::path coreEditOutput;
+    std::filesystem::path absentCoreSlotOutput;
+    std::filesystem::path sparseBorderOutput;
+    std::filesystem::path absentBorderSlotOutput;
+    std::filesystem::path absentValueTypeSlotOutput;
+    std::filesystem::path descriptionEditOutput;
+    std::filesystem::path invalidDescriptionOutput;
+    dx_data* readback = nullptr;
+    std::vector<std::pair<std::string, std::string>>* order = nullptr;
+    std::vector<UTF8STRING> expectedRawValues;
+    std::vector<DRW_Variant> expectedEmittedGroups;
+    std::vector<UTF8STRING> expectedEmittedRawValues;
+    std::uint32_t nestedStyleOutputHandle = 0;
+    std::uint32_t followingStyleOutputHandle = 0;
+    dx_data coreEditedReadback;
+    std::error_code ignored;
+};
+
+std::filesystem::path tableStyleNestedRawNetPath(
+        bool binary, std::uint64_t nonce, const char* suffix) {
+    return std::filesystem::temp_directory_path()
+        / (std::string("libdxfrw-tablestyle-raw-net-")
+           + std::to_string(nonce) + suffix
+           + (binary ? "-binary.dxf" : "-ascii.dxf"));
+}
+
+bool sameTableStyleGroups(const std::vector<DRW_Variant>& expected,
+                          const std::vector<DRW_Variant>& actual) {
+    if (expected.size() != actual.size())
+        return false;
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        const DRW_Variant& left = expected[index];
+        const DRW_Variant& right = actual[index];
+        if (left.code() != right.code() || left.type() != right.type())
+            return false;
+        switch (left.type()) {
+        case DRW_Variant::STRING:
+            if (left.c_str() == nullptr || right.c_str() == nullptr
+                || std::string(left.c_str()) != right.c_str())
+                return false;
+            break;
+        case DRW_Variant::INTEGER:
+            if (left.i_val() != right.i_val())
+                return false;
+            break;
+        case DRW_Variant::INTEGER64:
+            if (left.i64_val() != right.i64_val())
+                return false;
+            break;
+        case DRW_Variant::DOUBLE:
+            if (left.d_val() != right.d_val())
+                return false;
+            break;
+        default:
+            return false;
+        }
+    }
+    return true;
+}
+
+std::size_t tableStyleRawGroupIndex(
+        const std::vector<DRW_Variant>& groups, int code,
+        std::size_t occurrence) {
+    for (std::size_t index = 0; index < groups.size(); ++index) {
+        if (groups[index].code() != code)
+            continue;
+        if (occurrence == 0u)
+            return index;
+        --occurrence;
+    }
+    return groups.size();
+}
+
+bool validateTableStyleNestedRawNetEmission(
+        TableStyleNestedRawNetState& state,
+        const std::vector<DRW_Variant>& expectedGroups,
+        const std::vector<UTF8STRING>& expectedRawValues) {
+    const bool binary = state.binary;
+    dx_data& readback = *state.readback;
+    std::vector<std::pair<std::string, std::string>>& order = *state.order;
+    const DRW_RawDxfObject& captured = readback.rawTableStyles.front();
+    state.nestedStyleOutputHandle = captured.handle;
+    state.followingStyleOutputHandle = readback.rawTableStyles.back().handle;
+    state.expectedRawValues = expectedRawValues;
+    state.expectedEmittedGroups = expectedGroups;
+    state.expectedEmittedRawValues = expectedRawValues;
+    if (!state.expectedEmittedGroups.empty()
+        && state.expectedEmittedGroups.front().code() == 5) {
+        state.expectedEmittedGroups.front() = DRW_Variant(
+            5, DRW::toHexStr(state.nestedStyleOutputHandle));
+        state.expectedEmittedRawValues.front() =
+            DRW::toHexStr(state.nestedStyleOutputHandle);
+    }
+    if (state.nestedStyleOutputHandle == 0u
+        || state.nestedStyleOutputHandle == DRW::NoHandle
+        || state.nestedStyleOutputHandle != readback.tables.front().m_tableStyleHandle
+        || !sameTableStyleGroups(state.expectedEmittedGroups, captured.groups)
+        || (binary
+            ? captured.hasRawValues
+            : (!captured.hasRawValues
+               || captured.rawValues != state.expectedEmittedRawValues)))
+        return fail("nested TABLESTYLE payload changed or emitted identity was not rebound");
+
+    const auto indexOf = [&order](std::uint32_t handle) {
+        const std::string text = std::to_string(handle);
+        const auto found = std::find_if(order.begin(), order.end(),
+            [&text](const auto& item) {
+                return item.first == "TABLESTYLE" && item.second == text;
+            });
+        return found == order.end() ? order.size()
+            : static_cast<std::size_t>(std::distance(order.begin(), found));
+    };
+    const std::size_t nestedStyleIndex = indexOf(state.nestedStyleOutputHandle);
+    const std::size_t followingObjectIndex =
+        indexOf(state.followingStyleOutputHandle);
+    if (nestedStyleIndex == order.size()
+        || followingObjectIndex == order.size()
+        || followingObjectIndex <= nestedStyleIndex
+        || state.followingStyleOutputHandle == 0u
+        || state.followingStyleOutputHandle == DRW::NoHandle
+        || state.followingStyleOutputHandle == state.nestedStyleOutputHandle)
+        return fail("following TABLESTYLE OBJECT sentinel lost ordering or identity");
+    return true;
+}
+
+bool editTableStyleNestedRawNetCore(TableStyleNestedRawNetState& state) {
+    const bool binary = state.binary;
+    const std::filesystem::path& coreEditOutput = state.coreEditOutput;
+    const std::filesystem::path& absentCoreSlotOutput = state.absentCoreSlotOutput;
+    dx_data& readback = *state.readback;
+    std::error_code& ignored = state.ignored;
+    const std::vector<DRW_Variant>& expectedEmittedGroups =
+        state.expectedEmittedGroups;
+    const std::vector<UTF8STRING>& expectedEmittedRawValues =
+        state.expectedEmittedRawValues;
+    const std::uint32_t nestedStyleOutputHandle =
+        state.nestedStyleOutputHandle;
+    dx_data& coreEditedReadback = state.coreEditedReadback;
+    const std::vector<UTF8STRING>& expectedRawValues = state.expectedRawValues;
+    if (std::filesystem::exists(coreEditOutput)
+        || std::filesystem::exists(absentCoreSlotOutput))
+        return fail("TABLESTYLE core-edit scratch path already exists");
+    DRW_TableStyle& editedSourceStyle = readback.tableStyles.front();
+    editedSourceStyle.m_flowDirection = 1;
+    editedSourceStyle.m_flags = 5;
+    editedSourceStyle.m_horizontalCellMargin = 0.07;
+    editedSourceStyle.m_verticalCellMargin = 0.09;
+    editedSourceStyle.m_titleSuppressed = true;
+    editedSourceStyle.m_headerSuppressed = true;
+    editedSourceStyle.m_rowStyles[0].m_textHeight = 1.75;
+    editedSourceStyle.m_rowStyles[0].m_textAlignment = 4;
+    editedSourceStyle.m_rowStyles[0].m_textColor = 18;
+    editedSourceStyle.m_rowStyles[0].m_fillColor = 23;
+    editedSourceStyle.m_rowStyles[0].m_hasBackgroundColor = true;
+    editedSourceStyle.m_rowStyles[0].m_valueDataType = 2;
+    editedSourceStyle.m_rowStyles[0].m_valueUnitType = 8;
+    for (std::size_t borderIndex = 0; borderIndex < 6u; ++borderIndex) {
+        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_lineWeight =
+            18 + static_cast<int>(borderIndex);
+        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_visible =
+            static_cast<int>(borderIndex % 2u);
+        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_color =
+            9 + static_cast<int>(borderIndex);
+    }
+    dx_iface coreEditWriter;
+    coreEditWriter.cData = &readback;
+    coreEditWriter.currentBlock = readback.mBlock;
+    const bool coreEditExported = coreEditWriter.fileExport(
+        coreEditOutput.string(), DRW::AC1027, binary, &readback, false);
+    dx_iface coreEditReader;
+    const bool coreEditImported = coreEditExported
+        && coreEditReader.fileImport(coreEditOutput.string(),
+                                     &coreEditedReadback, false);
+    std::filesystem::remove(coreEditOutput, ignored);
+
+    std::vector<DRW_Variant> expectedEditedGroups = expectedEmittedGroups;
+    const std::size_t flowIndex = tableStyleRawGroupIndex(expectedEditedGroups, 70, 0u);
+    const std::size_t flagsIndex = tableStyleRawGroupIndex(expectedEditedGroups, 71, 0u);
+    const std::size_t horizontalMarginIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 40, 0u);
+    const std::size_t verticalMarginIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 41, 0u);
+    const std::size_t titleSuppressedIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 280, 1u);
+    const std::size_t headerSuppressedIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 281, 0u);
+    const std::size_t firstRowTextHeightIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 140, 0u);
+    const std::size_t firstRowAlignmentIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 170, 0u);
+    const std::size_t firstRowTextColorIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 62, 0u);
+    const std::size_t firstRowFillColorIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 63, 0u);
+    const std::size_t firstRowBackgroundIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 283, 0u);
+    const std::size_t firstRowDataTypeIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 90, 0u);
+    const std::size_t firstRowUnitTypeIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 91, 0u);
+    const std::size_t firstRowBorderLineWeightIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 274, 0u);
+    const std::size_t firstRowBorderVisibilityIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 284, 0u);
+    const std::size_t firstRowBorderColorIndex =
+        tableStyleRawGroupIndex(expectedEditedGroups, 64, 0u);
+    const std::array<std::size_t, 16> baseEditedFieldIndices{{
+        flowIndex, flagsIndex, horizontalMarginIndex, verticalMarginIndex,
+        titleSuppressedIndex, headerSuppressedIndex, firstRowTextHeightIndex,
+        firstRowAlignmentIndex, firstRowTextColorIndex, firstRowFillColorIndex,
+        firstRowBackgroundIndex, firstRowDataTypeIndex, firstRowUnitTypeIndex,
+        firstRowBorderLineWeightIndex, firstRowBorderVisibilityIndex,
+        firstRowBorderColorIndex}};
+    std::vector<std::size_t> editedFieldIndices(
+        baseEditedFieldIndices.begin(), baseEditedFieldIndices.end());
+    for (int borderIndex = 1; borderIndex < 6; ++borderIndex) {
+        editedFieldIndices.push_back(tableStyleRawGroupIndex(
+            expectedEditedGroups, 274 + borderIndex, 0u));
+        editedFieldIndices.push_back(tableStyleRawGroupIndex(
+            expectedEditedGroups, 284 + borderIndex, 0u));
+        editedFieldIndices.push_back(tableStyleRawGroupIndex(
+            expectedEditedGroups, 64 + borderIndex, 0u));
+    }
+    const bool coreSlotsPresent = std::all_of(
+        editedFieldIndices.begin(), editedFieldIndices.end(),
+        [&expectedEditedGroups](std::size_t index) {
+            return index < expectedEditedGroups.size();
+        });
+    if (!coreEditImported || !coreSlotsPresent
+        || coreEditedReadback.tableStyles.size() != 2u
+        || coreEditedReadback.rawTableStyles.size() != 2u)
+        return fail("TABLESTYLE supported core-field edit did not round-trip");
+    expectedEditedGroups[flowIndex] = DRW_Variant(70, std::int32_t(1));
+    expectedEditedGroups[flagsIndex] = DRW_Variant(71, std::int32_t(5));
+    expectedEditedGroups[horizontalMarginIndex] = DRW_Variant(40, 0.07);
+    expectedEditedGroups[verticalMarginIndex] = DRW_Variant(41, 0.09);
+    expectedEditedGroups[titleSuppressedIndex] =
+        DRW_Variant(280, std::int32_t(1));
+    expectedEditedGroups[headerSuppressedIndex] =
+        DRW_Variant(281, std::int32_t(1));
+    expectedEditedGroups[firstRowTextHeightIndex] =
+        DRW_Variant(140, 1.75);
+    expectedEditedGroups[firstRowAlignmentIndex] =
+        DRW_Variant(170, std::int32_t(4));
+    expectedEditedGroups[firstRowTextColorIndex] =
+        DRW_Variant(62, std::int32_t(18));
+    expectedEditedGroups[firstRowFillColorIndex] =
+        DRW_Variant(63, std::int32_t(23));
+    expectedEditedGroups[firstRowBackgroundIndex] =
+        DRW_Variant(283, std::int32_t(1));
+    expectedEditedGroups[firstRowDataTypeIndex] =
+        DRW_Variant(90, std::int32_t(2));
+    expectedEditedGroups[firstRowUnitTypeIndex] =
+        DRW_Variant(91, std::int32_t(8));
+    for (int borderIndex = 0; borderIndex < 6; ++borderIndex) {
+        const std::int32_t lineWeight = 18 + borderIndex;
+        const std::int32_t visible = borderIndex % 2;
+        const std::int32_t color = 9 + borderIndex;
+        const std::size_t lineWeightIndex = tableStyleRawGroupIndex(
+            expectedEditedGroups, 274 + borderIndex, 0u);
+        const std::size_t visibilityIndex = tableStyleRawGroupIndex(
+            expectedEditedGroups, 284 + borderIndex, 0u);
+        const std::size_t colorIndex = tableStyleRawGroupIndex(
+            expectedEditedGroups, 64 + borderIndex, 0u);
+        expectedEditedGroups[lineWeightIndex] = DRW_Variant(
+            274 + borderIndex, lineWeight);
+        expectedEditedGroups[visibilityIndex] = DRW_Variant(
+            284 + borderIndex, visible);
+        expectedEditedGroups[colorIndex] = DRW_Variant(
+            64 + borderIndex, color);
+    }
+    const DRW_TableStyle& editedReadbackStyle =
+        coreEditedReadback.tableStyles.front();
+    const DRW_RawDxfObject& editedReadbackRaw =
+        coreEditedReadback.rawTableStyles.front();
+    bool unchangedRawLexemesPreserved = binary
+        || (editedReadbackRaw.hasRawValues
+            && editedReadbackRaw.rawValues.size() == expectedRawValues.size());
+    if (unchangedRawLexemesPreserved && !binary) {
+        for (std::size_t index = 0; index < expectedRawValues.size(); ++index) {
+            const bool isEdited = std::find(
+                editedFieldIndices.begin(), editedFieldIndices.end(), index)
+                != editedFieldIndices.end();
+            if (!isEdited
+                && editedReadbackRaw.rawValues[index]
+                != expectedEmittedRawValues[index]) {
+                unchangedRawLexemesPreserved = false;
+                break;
+            }
+        }
+    }
+    bool changedIntegerLexemesSynchronized = binary
+        || (editedReadbackRaw.hasRawValues
+            && editedReadbackRaw.rawValues.size()
+                == expectedEditedGroups.size());
+    if (changedIntegerLexemesSynchronized && !binary) {
+        for (const std::size_t index : editedFieldIndices) {
+            if (expectedEditedGroups[index].type() != DRW_Variant::INTEGER)
+                continue;
+            if (editedReadbackRaw.rawValues[index]
+                != std::to_string(expectedEditedGroups[index].i_val())) {
+                changedIntegerLexemesSynchronized = false;
+                break;
+            }
+        }
+    }
+    const bool changedRowLexemesSynchronized = binary
+        || ((editedReadbackRaw.rawValues.size()
+                == expectedRawValues.size()
+            && editedReadbackRaw.rawValues[firstRowTextHeightIndex] == "1.75"
+            && editedReadbackRaw.rawValues[firstRowAlignmentIndex] == "4"
+            && editedReadbackRaw.rawValues[firstRowTextColorIndex] == "18"
+            && editedReadbackRaw.rawValues[firstRowFillColorIndex] == "23"
+            && editedReadbackRaw.rawValues[firstRowBackgroundIndex] == "1"
+            && editedReadbackRaw.rawValues[firstRowBorderLineWeightIndex]
+                == "18"
+            && editedReadbackRaw.rawValues[firstRowBorderVisibilityIndex]
+                == "0"
+            && editedReadbackRaw.rawValues[firstRowBorderColorIndex] == "9")
+            && changedIntegerLexemesSynchronized);
+    bool editedBorderProjectionMatches =
+        editedReadbackStyle.m_rowStyles.size() == 3u;
+    if (editedBorderProjectionMatches) {
+        for (std::size_t borderIndex = 0; borderIndex < 6u; ++borderIndex) {
+            const DRW_TableStyleBorder& border =
+                editedReadbackStyle.m_rowStyles[0].m_borders[borderIndex];
+            if (border.m_lineWeight != 18 + static_cast<int>(borderIndex)
+                || border.m_visible != static_cast<int>(borderIndex % 2u)
+                || border.m_color != 9 + static_cast<int>(borderIndex)) {
+                editedBorderProjectionMatches = false;
+                break;
+            }
+        }
+    }
+    if (editedReadbackStyle.handle != nestedStyleOutputHandle
+        || editedReadbackStyle.m_flowDirection != 1
+        || editedReadbackStyle.m_flags != 5
+        || editedReadbackStyle.m_horizontalCellMargin != 0.07
+        || editedReadbackStyle.m_verticalCellMargin != 0.09
+        || !editedReadbackStyle.m_titleSuppressed
+        || !editedReadbackStyle.m_headerSuppressed
+        || editedReadbackStyle.m_rowStyles.size() != 3u
+        || editedReadbackStyle.m_rowStyles[0].m_textHeight != 1.75
+        || editedReadbackStyle.m_rowStyles[0].m_textAlignment != 4
+        || editedReadbackStyle.m_rowStyles[0].m_textColor != 18
+        || editedReadbackStyle.m_rowStyles[0].m_fillColor != 23
+        || !editedReadbackStyle.m_rowStyles[0].m_hasBackgroundColor
+        || editedReadbackStyle.m_rowStyles[0].m_valueDataType != 2
+        || editedReadbackStyle.m_rowStyles[0].m_valueUnitType != 8
+        || !editedBorderProjectionMatches
+        || editedReadbackStyle.m_rowStyles[1].m_textColorCmc.m_name
+            != "Header ink"
+        || editedReadbackStyle.m_rowStyles[2].m_borders[5].m_color != 24
+        || !sameTableStyleGroups(expectedEditedGroups, editedReadbackRaw.groups)
+        || !unchangedRawLexemesPreserved || !changedRowLexemesSynchronized)
+        return fail("TABLESTYLE core/row edit changed nested/raw groups or values");
+    return true;
+}
+
+bool editTableStyleNestedRawNetDescription(
+        TableStyleNestedRawNetState& state) {
+    const bool binary = state.binary;
+    const std::filesystem::path& descriptionEditOutput =
+        state.descriptionEditOutput;
+    const std::filesystem::path& invalidDescriptionOutput =
+        state.invalidDescriptionOutput;
+    const std::filesystem::path& absentCoreSlotOutput =
+        state.absentCoreSlotOutput;
+    dx_data& coreEditedReadback = state.coreEditedReadback;
+    const auto pathFor = [&state](const char* suffix) {
+        return tableStyleNestedRawNetPath(state.binary, state.nonce, suffix);
+    };
+    std::error_code& ignored = state.ignored;
+    // The typed description is semantic UTF-8, but the retained raw group-3
+    // value is the source encoding. Edited text must therefore go through the
+    // DXF writer's code-page-aware string path while untouched groups keep
+    // their original spelling and order.
+    constexpr const char* editedDescription = "Résumé 表格";
+    if (std::filesystem::exists(descriptionEditOutput)
+        || std::filesystem::exists(invalidDescriptionOutput))
+        return fail("TABLESTYLE description-edit scratch path already exists");
+    DRW_TableStyle& descriptionStyle =
+        coreEditedReadback.tableStyles.front();
+    const DRW_TableStyle descriptionStyleBefore = descriptionStyle;
+    DRW_RawDxfObject expectedDescriptionRaw =
+        coreEditedReadback.rawTableStyles.front();
+    const std::size_t descriptionIndex = tableStyleRawGroupIndex(
+        expectedDescriptionRaw.groups, 3, 0u);
+    if (descriptionIndex >= expectedDescriptionRaw.groups.size()
+        || descriptionStyle.dxfOriginalDescription().empty())
+        return fail("TABLESTYLE description baseline is unavailable");
+    expectedDescriptionRaw.groups[descriptionIndex] =
+        DRW_Variant(3, std::string(editedDescription));
+    descriptionStyle.m_name = editedDescription;
+    dx_iface descriptionWriter;
+    descriptionWriter.cData = &coreEditedReadback;
+    descriptionWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool descriptionExported = descriptionWriter.fileExport(
+        descriptionEditOutput.string(), DRW::AC1027, binary,
+        &coreEditedReadback, false);
+    dx_data descriptionReadback;
+    dx_iface descriptionReader;
+    const bool descriptionImported = descriptionExported
+        && descriptionReader.fileImport(descriptionEditOutput.string(),
+                                        &descriptionReadback, false);
+    std::filesystem::remove(descriptionEditOutput, ignored);
+    bool otherDescriptionLexemesPreserved = binary;
+    if (!binary && descriptionImported
+        && !descriptionReadback.rawTableStyles.empty()) {
+        const DRW_RawDxfObject& actualRaw =
+            descriptionReadback.rawTableStyles.front();
+        otherDescriptionLexemesPreserved = actualRaw.hasRawValues
+            && actualRaw.rawValues.size()
+                == expectedDescriptionRaw.rawValues.size();
+        for (std::size_t index = 0;
+             otherDescriptionLexemesPreserved
+                && index < actualRaw.rawValues.size(); ++index) {
+            if (index != descriptionIndex
+                && actualRaw.rawValues[index]
+                    != expectedDescriptionRaw.rawValues[index])
+                otherDescriptionLexemesPreserved = false;
+        }
+        if (otherDescriptionLexemesPreserved
+            && actualRaw.rawValues[descriptionIndex]
+                == expectedDescriptionRaw.rawValues[descriptionIndex])
+            otherDescriptionLexemesPreserved = false;
+    }
+    if (!descriptionImported || descriptionReadback.tableStyles.size() != 2u
+        || descriptionReadback.rawTableStyles.size() != 2u
+        || descriptionReadback.tableStyles.front().m_name != editedDescription
+        || !sameTableStyleGroups(expectedDescriptionRaw.groups,
+                       descriptionReadback.rawTableStyles.front().groups)
+        || !otherDescriptionLexemesPreserved) {
+        descriptionStyle = descriptionStyleBefore;
+        return fail("TABLESTYLE edited UTF-8 description did not round-trip losslessly");
+    }
+    {
+        std::ofstream existing(invalidDescriptionOutput,
+                               std::ios::binary | std::ios::trunc);
+        existing << "existing TABLESTYLE description destination\n";
+    }
+    descriptionStyle.m_name.assign("invalid\0description", 19u);
+    dx_iface invalidDescriptionWriter;
+    invalidDescriptionWriter.cData = &coreEditedReadback;
+    invalidDescriptionWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool invalidDescriptionExported =
+        invalidDescriptionWriter.fileExport(
+            invalidDescriptionOutput.string(), DRW::AC1027, binary,
+            &coreEditedReadback, false);
+    std::ifstream invalidDescriptionInput(invalidDescriptionOutput,
+                                          std::ios::binary);
+    const std::string invalidDescriptionContents(
+        (std::istreambuf_iterator<char>(invalidDescriptionInput)),
+        std::istreambuf_iterator<char>());
+    std::filesystem::remove(invalidDescriptionOutput, ignored);
+    descriptionStyle = descriptionStyleBefore;
+    if (invalidDescriptionExported
+        || invalidDescriptionContents
+            != "existing TABLESTYLE description destination\n")
+        return fail("invalid TABLESTYLE description replaced its destination");
+
+    coreEditedReadback.tableStyles.back().m_flowDirection = 1;
+    {
+        std::ofstream existing(absentCoreSlotOutput,
+                               std::ios::binary | std::ios::trunc);
+        existing << "existing TABLESTYLE absent-slot destination\n";
+    }
+    dx_iface absentCoreSlotWriter;
+    absentCoreSlotWriter.cData = &coreEditedReadback;
+    absentCoreSlotWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool absentCoreSlotExported = absentCoreSlotWriter.fileExport(
+        absentCoreSlotOutput.string(), DRW::AC1027, binary,
+        &coreEditedReadback, false);
+    std::ifstream absentCoreSlotInput(absentCoreSlotOutput, std::ios::binary);
+    const std::string absentCoreSlotContents(
+        (std::istreambuf_iterator<char>(absentCoreSlotInput)),
+        std::istreambuf_iterator<char>());
+    std::filesystem::remove(absentCoreSlotOutput, ignored);
+    const bool absentCoreSlotRejected = !absentCoreSlotExported
+        && absentCoreSlotContents
+            == "existing TABLESTYLE absent-slot destination\n";
+    coreEditedReadback.tableStyles.back().m_flowDirection = 0;
+    if (!absentCoreSlotRejected)
+        return fail("TABLESTYLE core edit synthesized an absent raw field");
+
+    const auto invalidRowEditPreservesDestination = [&] (
+            const char* suffix, auto edit) {
+        const std::filesystem::path invalidOutput = pathFor(suffix);
+        if (std::filesystem::exists(invalidOutput))
+            return false;
+        DRW_TableStyleRowStyle& row =
+            coreEditedReadback.tableStyles.front().m_rowStyles[0];
+        DRW_TableStyleRowStyle originalRow = row;
+        edit(row);
+        {
+            std::ofstream existing(invalidOutput,
+                                   std::ios::binary | std::ios::trunc);
+            existing << "existing TABLESTYLE invalid-row destination\n";
+        }
+        dx_iface invalidWriter;
+        invalidWriter.cData = &coreEditedReadback;
+        invalidWriter.currentBlock = coreEditedReadback.mBlock;
+        const bool exported = invalidWriter.fileExport(
+            invalidOutput.string(), DRW::AC1027, binary,
+            &coreEditedReadback, false);
+        std::ifstream invalidInput(invalidOutput, std::ios::binary);
+        const std::string contents(
+            (std::istreambuf_iterator<char>(invalidInput)),
+            std::istreambuf_iterator<char>());
+        std::filesystem::remove(invalidOutput, ignored);
+        row = std::move(originalRow);
+        return !exported
+            && contents == "existing TABLESTYLE invalid-row destination\n";
+    };
+    if (!invalidRowEditPreservesDestination("-invalid-height",
+            [](DRW_TableStyleRowStyle& row) { row.m_textHeight = -1.0; })
+        || !invalidRowEditPreservesDestination("-invalid-alignment",
+            [](DRW_TableStyleRowStyle& row) {
+                row.m_textAlignment = 65536;
+            })
+        || !invalidRowEditPreservesDestination("-invalid-color",
+            [](DRW_TableStyleRowStyle& row) { row.m_textColor = 256; })
+        || !invalidRowEditPreservesDestination("-invalid-lineweight",
+            [](DRW_TableStyleRowStyle& row) {
+                row.m_borders[0].m_lineWeight = 32768;
+            })
+        || !invalidRowEditPreservesDestination("-invalid-visibility",
+            [](DRW_TableStyleRowStyle& row) {
+                row.m_borders[0].m_visible = 2;
+            })
+        || !invalidRowEditPreservesDestination("-invalid-value-data-type",
+            [](DRW_TableStyleRowStyle& row) {
+                row.m_valueDataType = 3;
+            })
+        || !invalidRowEditPreservesDestination("-invalid-value-unit-type",
+            [](DRW_TableStyleRowStyle& row) {
+                row.m_valueUnitType = 3;
+            }))
+        return fail("TABLESTYLE invalid row edit replaced its destination");
+    return true;
+}
+
+bool editTableStyleNestedRawNetSparseSlots(
+        TableStyleNestedRawNetState& state) {
+    const bool binary = state.binary;
+    const std::filesystem::path& sparseBorderOutput = state.sparseBorderOutput;
+    const std::filesystem::path& absentValueTypeSlotOutput =
+        state.absentValueTypeSlotOutput;
+    const std::filesystem::path& absentBorderSlotOutput =
+        state.absentBorderSlotOutput;
+    const std::filesystem::path& divergentOutput = state.divergentOutput;
+    const std::filesystem::path& rejectedOutput = state.rejectedOutput;
+    dx_data& readback = *state.readback;
+    dx_data& coreEditedReadback = state.coreEditedReadback;
+    std::error_code& ignored = state.ignored;
+    const auto pathFor = [&state](const char* suffix) {
+        return tableStyleNestedRawNetPath(state.binary, state.nonce, suffix);
+    };
+    // Border-family values are optional in the row grammar. Editing another
+    // present row field must preserve a sparse border representation, while
+    // changing an omitted border slot must refuse instead of silently losing
+    // the typed edit.
+    DRW_TableStyle& sparseStyle = coreEditedReadback.tableStyles.front();
+    DRW_RawDxfObject& sparseRaw =
+        coreEditedReadback.rawTableStyles.front();
+    const DRW_TableStyle savedSparseStyle = sparseStyle;
+    const DRW_RawDxfObject savedSparseRaw = sparseRaw;
+    const auto eraseRawGroupOccurrence = [](
+            DRW_RawDxfObject& object, int code, std::size_t occurrence,
+            std::size_t& erasedIndex) {
+        const bool rawValuesAligned =
+            object.rawValues.size() == object.groups.size();
+        if (object.hasRawValues && !rawValuesAligned)
+            return false;
+        for (std::size_t index = 0; index < object.groups.size(); ++index) {
+            if (object.groups[index].code() != code)
+                continue;
+            if (occurrence != 0u) {
+                --occurrence;
+                continue;
+            }
+            object.groups.erase(object.groups.begin()
+                                + static_cast<std::ptrdiff_t>(index));
+            if (rawValuesAligned)
+                object.rawValues.erase(object.rawValues.begin()
+                                       + static_cast<std::ptrdiff_t>(index));
+            erasedIndex = index;
+            return true;
+        }
+        return false;
+    };
+    std::size_t erasedLineWeightIndex = 0u;
+    if (!eraseRawGroupOccurrence(sparseRaw, 279, 0u,
+                                 erasedLineWeightIndex))
+        return fail("TABLESTYLE sparse border control could not remove a slot");
+    std::size_t erasedDataTypeIndex = 0u;
+    std::size_t erasedUnitTypeIndex = 0u;
+    if (!eraseRawGroupOccurrence(sparseRaw, 90, 0u, erasedDataTypeIndex)
+        || !eraseRawGroupOccurrence(sparseRaw, 91, 0u, erasedUnitTypeIndex))
+        return fail("TABLESTYLE sparse value-type control could not remove a slot");
+    sparseStyle.m_rowStyles[0].m_borders[5].m_lineWeight = 0;
+    sparseStyle.m_rowStyles[0].m_valueDataType = 0;
+    sparseStyle.m_rowStyles[0].m_valueUnitType = 0;
+    sparseStyle.m_rowStyles[0].m_textHeight = 1.875;
+    DRW_RawDxfObject expectedSparseRaw = savedSparseRaw;
+    std::size_t expectedErasedIndex = 0u;
+    std::size_t expectedErasedDataTypeIndex = 0u;
+    std::size_t expectedErasedUnitTypeIndex = 0u;
+    if (!eraseRawGroupOccurrence(expectedSparseRaw, 279, 0u,
+                                 expectedErasedIndex)
+        || expectedErasedIndex != erasedLineWeightIndex
+        || !eraseRawGroupOccurrence(expectedSparseRaw, 90, 0u,
+                                    expectedErasedDataTypeIndex)
+        || expectedErasedDataTypeIndex != erasedDataTypeIndex
+        || !eraseRawGroupOccurrence(expectedSparseRaw, 91, 0u,
+                                    expectedErasedUnitTypeIndex)
+        || expectedErasedUnitTypeIndex != erasedUnitTypeIndex)
+        return fail("TABLESTYLE sparse border expected projection changed");
+    std::size_t sparseTextHeightIndex = 0u;
+    for (; sparseTextHeightIndex < expectedSparseRaw.groups.size();
+         ++sparseTextHeightIndex) {
+        if (expectedSparseRaw.groups[sparseTextHeightIndex].code() == 140)
+            break;
+    }
+    if (sparseTextHeightIndex == expectedSparseRaw.groups.size())
+        return fail("TABLESTYLE sparse row lost its text-height slot");
+    expectedSparseRaw.groups[sparseTextHeightIndex] =
+        DRW_Variant(140, 1.875);
+    if (expectedSparseRaw.hasRawValues)
+        expectedSparseRaw.rawValues[sparseTextHeightIndex] = "1.875";
+    dx_iface sparseWriter;
+    sparseWriter.cData = &coreEditedReadback;
+    sparseWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool sparseExported = sparseWriter.fileExport(
+        sparseBorderOutput.string(), DRW::AC1027, binary,
+        &coreEditedReadback, false);
+    dx_data sparseReadback;
+    dx_iface sparseReader;
+    const bool sparseImported = sparseExported
+        && sparseReader.fileImport(sparseBorderOutput.string(),
+                                   &sparseReadback, false);
+    std::filesystem::remove(sparseBorderOutput, ignored);
+    const std::size_t sparseLineWeightCount = sparseImported
+            && !sparseReadback.rawTableStyles.empty()
+        ? static_cast<std::size_t>(std::count_if(
+            sparseReadback.rawTableStyles.front().groups.begin(),
+            sparseReadback.rawTableStyles.front().groups.end(),
+            [](const DRW_Variant& group) { return group.code() == 279; }))
+        : 0u;
+    const bool sparseModelsPresent = sparseImported
+        && !sparseReadback.tableStyles.empty()
+        && !sparseReadback.rawTableStyles.empty()
+        && sparseReadback.tableStyles.front().m_rowStyles.size() == 3u;
+    const bool sparseGroupsMatch = sparseModelsPresent
+        && sameTableStyleGroups(expectedSparseRaw.groups,
+                      sparseReadback.rawTableStyles.front().groups);
+    const bool sparseLexemesMatch = binary || (sparseModelsPresent
+        && sparseReadback.rawTableStyles.front().hasRawValues
+        && sparseReadback.rawTableStyles.front().rawValues
+            == expectedSparseRaw.rawValues);
+    const bool sparseProjectionMatches = sparseModelsPresent
+        && sparseReadback.tableStyles.front().m_rowStyles[0].m_textHeight
+            == 1.875
+        && sparseReadback.tableStyles.front().m_rowStyles[0].m_valueDataType
+            == 0
+        && sparseReadback.tableStyles.front().m_rowStyles[0].m_valueUnitType
+            == 0
+        && sparseReadback.tableStyles.front().m_rowStyles[0].m_borders[5]
+               .m_lineWeight == 0;
+    if (!sparseModelsPresent || sparseLineWeightCount != 2u
+        || !sparseProjectionMatches || !sparseGroupsMatch
+        || !sparseLexemesMatch) {
+        sparseStyle = savedSparseStyle;
+        sparseRaw = savedSparseRaw;
+        return fail("TABLESTYLE sparse border edit changed presence or order: binary="
+            + std::to_string(binary) + " imported="
+            + std::to_string(sparseImported) + " models="
+            + std::to_string(sparseModelsPresent) + " count="
+            + std::to_string(sparseLineWeightCount) + " projection="
+            + std::to_string(sparseProjectionMatches) + " groups="
+            + std::to_string(sparseGroupsMatch) + " lexemes="
+            + std::to_string(sparseLexemesMatch));
+    }
+
+    sparseStyle.m_rowStyles[0].m_valueDataType = 1;
+    sparseStyle.m_rowStyles[0].m_valueUnitType = 1;
+    {
+        std::ofstream existing(absentValueTypeSlotOutput,
+                               std::ios::binary | std::ios::trunc);
+        existing << "existing TABLESTYLE absent value-type destination\n";
+    }
+    dx_iface absentValueTypeWriter;
+    absentValueTypeWriter.cData = &coreEditedReadback;
+    absentValueTypeWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool absentValueTypeExported = absentValueTypeWriter.fileExport(
+        absentValueTypeSlotOutput.string(), DRW::AC1027, binary,
+        &coreEditedReadback, false);
+    std::ifstream absentValueTypeInput(absentValueTypeSlotOutput,
+                                      std::ios::binary);
+    const std::string absentValueTypeContents(
+        (std::istreambuf_iterator<char>(absentValueTypeInput)),
+        std::istreambuf_iterator<char>());
+    std::filesystem::remove(absentValueTypeSlotOutput, ignored);
+    sparseStyle.m_rowStyles[0].m_valueDataType = 0;
+    sparseStyle.m_rowStyles[0].m_valueUnitType = 0;
+    if (absentValueTypeExported
+        || absentValueTypeContents
+            != "existing TABLESTYLE absent value-type destination\n") {
+        sparseStyle = savedSparseStyle;
+        sparseRaw = savedSparseRaw;
+        return fail("TABLESTYLE edit synthesized absent value-type slots");
+    }
+
+    sparseStyle.m_rowStyles[0].m_borders[5].m_lineWeight = 18;
+    {
+        std::ofstream existing(absentBorderSlotOutput,
+                               std::ios::binary | std::ios::trunc);
+        existing << "existing TABLESTYLE absent-border destination\n";
+    }
+    dx_iface absentBorderWriter;
+    absentBorderWriter.cData = &coreEditedReadback;
+    absentBorderWriter.currentBlock = coreEditedReadback.mBlock;
+    const bool absentBorderExported = absentBorderWriter.fileExport(
+        absentBorderSlotOutput.string(), DRW::AC1027, binary,
+        &coreEditedReadback, false);
+    std::ifstream absentBorderInput(absentBorderSlotOutput,
+                                   std::ios::binary);
+    const std::string absentBorderContents(
+        (std::istreambuf_iterator<char>(absentBorderInput)),
+        std::istreambuf_iterator<char>());
+    std::filesystem::remove(absentBorderSlotOutput, ignored);
+    sparseStyle = savedSparseStyle;
+    sparseRaw = savedSparseRaw;
+    if (absentBorderExported
+        || absentBorderContents
+            != "existing TABLESTYLE absent-border destination\n")
+        return fail("TABLESTYLE edit synthesized an absent border slot");
+
+    const std::filesystem::path malformedOutput = pathFor("-malformed-row");
+    if (!tableStyleMalformedRawAndDivergentControls(
+            binary, malformedOutput, divergentOutput,
+            rejectedOutput, readback))
+        return false;
+    return true;
+}
+
 bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce) {
+    TableStyleNestedRawNetState state;
+
     const auto pathFor = [binary, nonce](const char* suffix) {
         return std::filesystem::temp_directory_path()
             / (std::string("libdxfrw-tablestyle-raw-net-")
@@ -74,6 +828,19 @@ bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce) {
         pathFor("-description-edit");
     const std::filesystem::path invalidDescriptionOutput =
         pathFor("-description-invalid");
+
+    state.binary = binary;
+    state.nonce = nonce;
+    state.output = output;
+    state.rejectedOutput = rejectedOutput;
+    state.divergentOutput = divergentOutput;
+    state.coreEditOutput = coreEditOutput;
+    state.absentCoreSlotOutput = absentCoreSlotOutput;
+    state.sparseBorderOutput = sparseBorderOutput;
+    state.absentBorderSlotOutput = absentBorderSlotOutput;
+    state.absentValueTypeSlotOutput = absentValueTypeSlotOutput;
+    state.descriptionEditOutput = descriptionEditOutput;
+    state.invalidDescriptionOutput = invalidDescriptionOutput;
 
     dx_data source;
     populateTableStyleGraph(source);
@@ -367,662 +1134,14 @@ bool tableStyleNestedRawNetRoundTrip(bool binary, std::uint64_t nonce) {
                 + " underUsed=" + std::to_string(underUsed));
     }
 
-    const auto sameGroups = [](const std::vector<DRW_Variant>& expected,
-                               const std::vector<DRW_Variant>& actual) {
-        if (expected.size() != actual.size())
-            return false;
-        for (std::size_t index = 0; index < expected.size(); ++index) {
-            const DRW_Variant& left = expected[index];
-            const DRW_Variant& right = actual[index];
-            if (left.code() != right.code() || left.type() != right.type())
-                return false;
-            switch (left.type()) {
-            case DRW_Variant::STRING:
-                if (left.c_str() == nullptr || right.c_str() == nullptr
-                    || std::string(left.c_str()) != right.c_str())
-                    return false;
-                break;
-            case DRW_Variant::INTEGER:
-                if (left.i_val() != right.i_val())
-                    return false;
-                break;
-            case DRW_Variant::INTEGER64:
-                if (left.i64_val() != right.i64_val())
-                    return false;
-                break;
-            case DRW_Variant::DOUBLE:
-                if (left.d_val() != right.d_val())
-                    return false;
-                break;
-            default:
-                return false;
-            }
-        }
-        return true;
-    };
-    const DRW_RawDxfObject& captured = readback.rawTableStyles.front();
-    const std::uint32_t nestedStyleOutputHandle = captured.handle;
-    const std::uint32_t followingStyleOutputHandle =
-        readback.rawTableStyles.back().handle;
-    std::vector<DRW_Variant> expectedEmittedGroups = expectedGroups;
-    std::vector<UTF8STRING> expectedEmittedRawValues = expectedRawValues;
-    if (!expectedEmittedGroups.empty()
-        && expectedEmittedGroups.front().code() == 5) {
-        expectedEmittedGroups.front() = DRW_Variant(
-            5, DRW::toHexStr(nestedStyleOutputHandle));
-        expectedEmittedRawValues.front() =
-            DRW::toHexStr(nestedStyleOutputHandle);
-    }
-    if (nestedStyleOutputHandle == 0u
-        || nestedStyleOutputHandle == DRW::NoHandle
-        || nestedStyleOutputHandle != readback.tables.front().m_tableStyleHandle
-        || !sameGroups(expectedEmittedGroups, captured.groups)
-        || (binary
-            ? captured.hasRawValues
-            : (!captured.hasRawValues
-               || captured.rawValues != expectedEmittedRawValues)))
-        return fail("nested TABLESTYLE payload changed or emitted identity was not rebound");
 
-    const auto indexOf = [&order](std::uint32_t handle) {
-        const std::string text = std::to_string(handle);
-        const auto found = std::find_if(order.begin(), order.end(),
-            [&text](const auto& item) {
-                return item.first == "TABLESTYLE" && item.second == text;
-            });
-        return found == order.end() ? order.size()
-            : static_cast<std::size_t>(std::distance(order.begin(), found));
-    };
-    const std::size_t nestedStyleIndex = indexOf(nestedStyleOutputHandle);
-    const std::size_t followingObjectIndex = indexOf(followingStyleOutputHandle);
-    if (nestedStyleIndex == order.size()
-        || followingObjectIndex == order.size()
-        || followingObjectIndex <= nestedStyleIndex
-        || followingStyleOutputHandle == 0u
-        || followingStyleOutputHandle == DRW::NoHandle
-        || followingStyleOutputHandle == nestedStyleOutputHandle)
-        return fail("following TABLESTYLE OBJECT sentinel lost ordering or identity");
-
-    if (std::filesystem::exists(coreEditOutput)
-        || std::filesystem::exists(absentCoreSlotOutput))
-        return fail("TABLESTYLE core-edit scratch path already exists");
-    DRW_TableStyle& editedSourceStyle = readback.tableStyles.front();
-    editedSourceStyle.m_flowDirection = 1;
-    editedSourceStyle.m_flags = 5;
-    editedSourceStyle.m_horizontalCellMargin = 0.07;
-    editedSourceStyle.m_verticalCellMargin = 0.09;
-    editedSourceStyle.m_titleSuppressed = true;
-    editedSourceStyle.m_headerSuppressed = true;
-    editedSourceStyle.m_rowStyles[0].m_textHeight = 1.75;
-    editedSourceStyle.m_rowStyles[0].m_textAlignment = 4;
-    editedSourceStyle.m_rowStyles[0].m_textColor = 18;
-    editedSourceStyle.m_rowStyles[0].m_fillColor = 23;
-    editedSourceStyle.m_rowStyles[0].m_hasBackgroundColor = true;
-    editedSourceStyle.m_rowStyles[0].m_valueDataType = 2;
-    editedSourceStyle.m_rowStyles[0].m_valueUnitType = 8;
-    for (std::size_t borderIndex = 0; borderIndex < 6u; ++borderIndex) {
-        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_lineWeight =
-            18 + static_cast<int>(borderIndex);
-        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_visible =
-            static_cast<int>(borderIndex % 2u);
-        editedSourceStyle.m_rowStyles[0].m_borders[borderIndex].m_color =
-            9 + static_cast<int>(borderIndex);
-    }
-    dx_iface coreEditWriter;
-    coreEditWriter.cData = &readback;
-    coreEditWriter.currentBlock = readback.mBlock;
-    const bool coreEditExported = coreEditWriter.fileExport(
-        coreEditOutput.string(), DRW::AC1027, binary, &readback, false);
-    dx_data coreEditedReadback;
-    dx_iface coreEditReader;
-    const bool coreEditImported = coreEditExported
-        && coreEditReader.fileImport(coreEditOutput.string(),
-                                     &coreEditedReadback, false);
-    std::filesystem::remove(coreEditOutput, ignored);
-
-    const auto findGroupIndex = [](const std::vector<DRW_Variant>& groups,
-                                   int code, std::size_t occurrence) {
-        for (std::size_t index = 0; index < groups.size(); ++index) {
-            if (groups[index].code() != code)
-                continue;
-            if (occurrence == 0u)
-                return index;
-            --occurrence;
-        }
-        return groups.size();
-    };
-    std::vector<DRW_Variant> expectedEditedGroups = expectedEmittedGroups;
-    const std::size_t flowIndex = findGroupIndex(expectedEditedGroups, 70, 0u);
-    const std::size_t flagsIndex = findGroupIndex(expectedEditedGroups, 71, 0u);
-    const std::size_t horizontalMarginIndex =
-        findGroupIndex(expectedEditedGroups, 40, 0u);
-    const std::size_t verticalMarginIndex =
-        findGroupIndex(expectedEditedGroups, 41, 0u);
-    const std::size_t titleSuppressedIndex =
-        findGroupIndex(expectedEditedGroups, 280, 1u);
-    const std::size_t headerSuppressedIndex =
-        findGroupIndex(expectedEditedGroups, 281, 0u);
-    const std::size_t firstRowTextHeightIndex =
-        findGroupIndex(expectedEditedGroups, 140, 0u);
-    const std::size_t firstRowAlignmentIndex =
-        findGroupIndex(expectedEditedGroups, 170, 0u);
-    const std::size_t firstRowTextColorIndex =
-        findGroupIndex(expectedEditedGroups, 62, 0u);
-    const std::size_t firstRowFillColorIndex =
-        findGroupIndex(expectedEditedGroups, 63, 0u);
-    const std::size_t firstRowBackgroundIndex =
-        findGroupIndex(expectedEditedGroups, 283, 0u);
-    const std::size_t firstRowDataTypeIndex =
-        findGroupIndex(expectedEditedGroups, 90, 0u);
-    const std::size_t firstRowUnitTypeIndex =
-        findGroupIndex(expectedEditedGroups, 91, 0u);
-    const std::size_t firstRowBorderLineWeightIndex =
-        findGroupIndex(expectedEditedGroups, 274, 0u);
-    const std::size_t firstRowBorderVisibilityIndex =
-        findGroupIndex(expectedEditedGroups, 284, 0u);
-    const std::size_t firstRowBorderColorIndex =
-        findGroupIndex(expectedEditedGroups, 64, 0u);
-    const std::array<std::size_t, 16> baseEditedFieldIndices{{
-        flowIndex, flagsIndex, horizontalMarginIndex, verticalMarginIndex,
-        titleSuppressedIndex, headerSuppressedIndex, firstRowTextHeightIndex,
-        firstRowAlignmentIndex, firstRowTextColorIndex, firstRowFillColorIndex,
-        firstRowBackgroundIndex, firstRowDataTypeIndex, firstRowUnitTypeIndex,
-        firstRowBorderLineWeightIndex, firstRowBorderVisibilityIndex,
-        firstRowBorderColorIndex}};
-    std::vector<std::size_t> editedFieldIndices(
-        baseEditedFieldIndices.begin(), baseEditedFieldIndices.end());
-    for (int borderIndex = 1; borderIndex < 6; ++borderIndex) {
-        editedFieldIndices.push_back(findGroupIndex(
-            expectedEditedGroups, 274 + borderIndex, 0u));
-        editedFieldIndices.push_back(findGroupIndex(
-            expectedEditedGroups, 284 + borderIndex, 0u));
-        editedFieldIndices.push_back(findGroupIndex(
-            expectedEditedGroups, 64 + borderIndex, 0u));
-    }
-    const bool coreSlotsPresent = std::all_of(
-        editedFieldIndices.begin(), editedFieldIndices.end(),
-        [&expectedEditedGroups](std::size_t index) {
-            return index < expectedEditedGroups.size();
-        });
-    if (!coreEditImported || !coreSlotsPresent
-        || coreEditedReadback.tableStyles.size() != 2u
-        || coreEditedReadback.rawTableStyles.size() != 2u)
-        return fail("TABLESTYLE supported core-field edit did not round-trip");
-    expectedEditedGroups[flowIndex] = DRW_Variant(70, std::int32_t(1));
-    expectedEditedGroups[flagsIndex] = DRW_Variant(71, std::int32_t(5));
-    expectedEditedGroups[horizontalMarginIndex] = DRW_Variant(40, 0.07);
-    expectedEditedGroups[verticalMarginIndex] = DRW_Variant(41, 0.09);
-    expectedEditedGroups[titleSuppressedIndex] =
-        DRW_Variant(280, std::int32_t(1));
-    expectedEditedGroups[headerSuppressedIndex] =
-        DRW_Variant(281, std::int32_t(1));
-    expectedEditedGroups[firstRowTextHeightIndex] =
-        DRW_Variant(140, 1.75);
-    expectedEditedGroups[firstRowAlignmentIndex] =
-        DRW_Variant(170, std::int32_t(4));
-    expectedEditedGroups[firstRowTextColorIndex] =
-        DRW_Variant(62, std::int32_t(18));
-    expectedEditedGroups[firstRowFillColorIndex] =
-        DRW_Variant(63, std::int32_t(23));
-    expectedEditedGroups[firstRowBackgroundIndex] =
-        DRW_Variant(283, std::int32_t(1));
-    expectedEditedGroups[firstRowDataTypeIndex] =
-        DRW_Variant(90, std::int32_t(2));
-    expectedEditedGroups[firstRowUnitTypeIndex] =
-        DRW_Variant(91, std::int32_t(8));
-    for (int borderIndex = 0; borderIndex < 6; ++borderIndex) {
-        const std::int32_t lineWeight = 18 + borderIndex;
-        const std::int32_t visible = borderIndex % 2;
-        const std::int32_t color = 9 + borderIndex;
-        const std::size_t lineWeightIndex = findGroupIndex(
-            expectedEditedGroups, 274 + borderIndex, 0u);
-        const std::size_t visibilityIndex = findGroupIndex(
-            expectedEditedGroups, 284 + borderIndex, 0u);
-        const std::size_t colorIndex = findGroupIndex(
-            expectedEditedGroups, 64 + borderIndex, 0u);
-        expectedEditedGroups[lineWeightIndex] = DRW_Variant(
-            274 + borderIndex, lineWeight);
-        expectedEditedGroups[visibilityIndex] = DRW_Variant(
-            284 + borderIndex, visible);
-        expectedEditedGroups[colorIndex] = DRW_Variant(
-            64 + borderIndex, color);
-    }
-    const DRW_TableStyle& editedReadbackStyle =
-        coreEditedReadback.tableStyles.front();
-    const DRW_RawDxfObject& editedReadbackRaw =
-        coreEditedReadback.rawTableStyles.front();
-    bool unchangedRawLexemesPreserved = binary
-        || (editedReadbackRaw.hasRawValues
-            && editedReadbackRaw.rawValues.size() == expectedRawValues.size());
-    if (unchangedRawLexemesPreserved && !binary) {
-        for (std::size_t index = 0; index < expectedRawValues.size(); ++index) {
-            const bool isEdited = std::find(
-                editedFieldIndices.begin(), editedFieldIndices.end(), index)
-                != editedFieldIndices.end();
-            if (!isEdited
-                && editedReadbackRaw.rawValues[index]
-                != expectedEmittedRawValues[index]) {
-                unchangedRawLexemesPreserved = false;
-                break;
-            }
-        }
-    }
-    bool changedIntegerLexemesSynchronized = binary
-        || (editedReadbackRaw.hasRawValues
-            && editedReadbackRaw.rawValues.size()
-                == expectedEditedGroups.size());
-    if (changedIntegerLexemesSynchronized && !binary) {
-        for (const std::size_t index : editedFieldIndices) {
-            if (expectedEditedGroups[index].type() != DRW_Variant::INTEGER)
-                continue;
-            if (editedReadbackRaw.rawValues[index]
-                != std::to_string(expectedEditedGroups[index].i_val())) {
-                changedIntegerLexemesSynchronized = false;
-                break;
-            }
-        }
-    }
-    const bool changedRowLexemesSynchronized = binary
-        || ((editedReadbackRaw.rawValues.size()
-                == expectedRawValues.size()
-            && editedReadbackRaw.rawValues[firstRowTextHeightIndex] == "1.75"
-            && editedReadbackRaw.rawValues[firstRowAlignmentIndex] == "4"
-            && editedReadbackRaw.rawValues[firstRowTextColorIndex] == "18"
-            && editedReadbackRaw.rawValues[firstRowFillColorIndex] == "23"
-            && editedReadbackRaw.rawValues[firstRowBackgroundIndex] == "1"
-            && editedReadbackRaw.rawValues[firstRowBorderLineWeightIndex]
-                == "18"
-            && editedReadbackRaw.rawValues[firstRowBorderVisibilityIndex]
-                == "0"
-            && editedReadbackRaw.rawValues[firstRowBorderColorIndex] == "9")
-            && changedIntegerLexemesSynchronized);
-    bool editedBorderProjectionMatches =
-        editedReadbackStyle.m_rowStyles.size() == 3u;
-    if (editedBorderProjectionMatches) {
-        for (std::size_t borderIndex = 0; borderIndex < 6u; ++borderIndex) {
-            const DRW_TableStyleBorder& border =
-                editedReadbackStyle.m_rowStyles[0].m_borders[borderIndex];
-            if (border.m_lineWeight != 18 + static_cast<int>(borderIndex)
-                || border.m_visible != static_cast<int>(borderIndex % 2u)
-                || border.m_color != 9 + static_cast<int>(borderIndex)) {
-                editedBorderProjectionMatches = false;
-                break;
-            }
-        }
-    }
-    if (editedReadbackStyle.handle != nestedStyleOutputHandle
-        || editedReadbackStyle.m_flowDirection != 1
-        || editedReadbackStyle.m_flags != 5
-        || editedReadbackStyle.m_horizontalCellMargin != 0.07
-        || editedReadbackStyle.m_verticalCellMargin != 0.09
-        || !editedReadbackStyle.m_titleSuppressed
-        || !editedReadbackStyle.m_headerSuppressed
-        || editedReadbackStyle.m_rowStyles.size() != 3u
-        || editedReadbackStyle.m_rowStyles[0].m_textHeight != 1.75
-        || editedReadbackStyle.m_rowStyles[0].m_textAlignment != 4
-        || editedReadbackStyle.m_rowStyles[0].m_textColor != 18
-        || editedReadbackStyle.m_rowStyles[0].m_fillColor != 23
-        || !editedReadbackStyle.m_rowStyles[0].m_hasBackgroundColor
-        || editedReadbackStyle.m_rowStyles[0].m_valueDataType != 2
-        || editedReadbackStyle.m_rowStyles[0].m_valueUnitType != 8
-        || !editedBorderProjectionMatches
-        || editedReadbackStyle.m_rowStyles[1].m_textColorCmc.m_name
-            != "Header ink"
-        || editedReadbackStyle.m_rowStyles[2].m_borders[5].m_color != 24
-        || !sameGroups(expectedEditedGroups, editedReadbackRaw.groups)
-        || !unchangedRawLexemesPreserved || !changedRowLexemesSynchronized)
-        return fail("TABLESTYLE core/row edit changed nested/raw groups or values");
-
-    // The typed description is semantic UTF-8, but the retained raw group-3
-    // value is the source encoding. Edited text must therefore go through the
-    // DXF writer's code-page-aware string path while untouched groups keep
-    // their original spelling and order.
-    constexpr const char* editedDescription = "Résumé 表格";
-    if (std::filesystem::exists(descriptionEditOutput)
-        || std::filesystem::exists(invalidDescriptionOutput))
-        return fail("TABLESTYLE description-edit scratch path already exists");
-    DRW_TableStyle& descriptionStyle =
-        coreEditedReadback.tableStyles.front();
-    const DRW_TableStyle descriptionStyleBefore = descriptionStyle;
-    DRW_RawDxfObject expectedDescriptionRaw =
-        coreEditedReadback.rawTableStyles.front();
-    const std::size_t descriptionIndex = findGroupIndex(
-        expectedDescriptionRaw.groups, 3, 0u);
-    if (descriptionIndex >= expectedDescriptionRaw.groups.size()
-        || descriptionStyle.dxfOriginalDescription().empty())
-        return fail("TABLESTYLE description baseline is unavailable");
-    expectedDescriptionRaw.groups[descriptionIndex] =
-        DRW_Variant(3, std::string(editedDescription));
-    descriptionStyle.m_name = editedDescription;
-    dx_iface descriptionWriter;
-    descriptionWriter.cData = &coreEditedReadback;
-    descriptionWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool descriptionExported = descriptionWriter.fileExport(
-        descriptionEditOutput.string(), DRW::AC1027, binary,
-        &coreEditedReadback, false);
-    dx_data descriptionReadback;
-    dx_iface descriptionReader;
-    const bool descriptionImported = descriptionExported
-        && descriptionReader.fileImport(descriptionEditOutput.string(),
-                                        &descriptionReadback, false);
-    std::filesystem::remove(descriptionEditOutput, ignored);
-    bool otherDescriptionLexemesPreserved = binary;
-    if (!binary && descriptionImported
-        && !descriptionReadback.rawTableStyles.empty()) {
-        const DRW_RawDxfObject& actualRaw =
-            descriptionReadback.rawTableStyles.front();
-        otherDescriptionLexemesPreserved = actualRaw.hasRawValues
-            && actualRaw.rawValues.size()
-                == expectedDescriptionRaw.rawValues.size();
-        for (std::size_t index = 0;
-             otherDescriptionLexemesPreserved
-                && index < actualRaw.rawValues.size(); ++index) {
-            if (index != descriptionIndex
-                && actualRaw.rawValues[index]
-                    != expectedDescriptionRaw.rawValues[index])
-                otherDescriptionLexemesPreserved = false;
-        }
-        if (otherDescriptionLexemesPreserved
-            && actualRaw.rawValues[descriptionIndex]
-                == expectedDescriptionRaw.rawValues[descriptionIndex])
-            otherDescriptionLexemesPreserved = false;
-    }
-    if (!descriptionImported || descriptionReadback.tableStyles.size() != 2u
-        || descriptionReadback.rawTableStyles.size() != 2u
-        || descriptionReadback.tableStyles.front().m_name != editedDescription
-        || !sameGroups(expectedDescriptionRaw.groups,
-                       descriptionReadback.rawTableStyles.front().groups)
-        || !otherDescriptionLexemesPreserved) {
-        descriptionStyle = descriptionStyleBefore;
-        return fail("TABLESTYLE edited UTF-8 description did not round-trip losslessly");
-    }
-    {
-        std::ofstream existing(invalidDescriptionOutput,
-                               std::ios::binary | std::ios::trunc);
-        existing << "existing TABLESTYLE description destination\n";
-    }
-    descriptionStyle.m_name.assign("invalid\0description", 19u);
-    dx_iface invalidDescriptionWriter;
-    invalidDescriptionWriter.cData = &coreEditedReadback;
-    invalidDescriptionWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool invalidDescriptionExported =
-        invalidDescriptionWriter.fileExport(
-            invalidDescriptionOutput.string(), DRW::AC1027, binary,
-            &coreEditedReadback, false);
-    std::ifstream invalidDescriptionInput(invalidDescriptionOutput,
-                                          std::ios::binary);
-    const std::string invalidDescriptionContents(
-        (std::istreambuf_iterator<char>(invalidDescriptionInput)),
-        std::istreambuf_iterator<char>());
-    std::filesystem::remove(invalidDescriptionOutput, ignored);
-    descriptionStyle = descriptionStyleBefore;
-    if (invalidDescriptionExported
-        || invalidDescriptionContents
-            != "existing TABLESTYLE description destination\n")
-        return fail("invalid TABLESTYLE description replaced its destination");
-
-    coreEditedReadback.tableStyles.back().m_flowDirection = 1;
-    {
-        std::ofstream existing(absentCoreSlotOutput,
-                               std::ios::binary | std::ios::trunc);
-        existing << "existing TABLESTYLE absent-slot destination\n";
-    }
-    dx_iface absentCoreSlotWriter;
-    absentCoreSlotWriter.cData = &coreEditedReadback;
-    absentCoreSlotWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool absentCoreSlotExported = absentCoreSlotWriter.fileExport(
-        absentCoreSlotOutput.string(), DRW::AC1027, binary,
-        &coreEditedReadback, false);
-    std::ifstream absentCoreSlotInput(absentCoreSlotOutput, std::ios::binary);
-    const std::string absentCoreSlotContents(
-        (std::istreambuf_iterator<char>(absentCoreSlotInput)),
-        std::istreambuf_iterator<char>());
-    std::filesystem::remove(absentCoreSlotOutput, ignored);
-    const bool absentCoreSlotRejected = !absentCoreSlotExported
-        && absentCoreSlotContents
-            == "existing TABLESTYLE absent-slot destination\n";
-    coreEditedReadback.tableStyles.back().m_flowDirection = 0;
-    if (!absentCoreSlotRejected)
-        return fail("TABLESTYLE core edit synthesized an absent raw field");
-
-    const auto invalidRowEditPreservesDestination = [&] (
-            const char* suffix, auto edit) {
-        const std::filesystem::path invalidOutput = pathFor(suffix);
-        if (std::filesystem::exists(invalidOutput))
-            return false;
-        DRW_TableStyleRowStyle& row =
-            coreEditedReadback.tableStyles.front().m_rowStyles[0];
-        DRW_TableStyleRowStyle originalRow = row;
-        edit(row);
-        {
-            std::ofstream existing(invalidOutput,
-                                   std::ios::binary | std::ios::trunc);
-            existing << "existing TABLESTYLE invalid-row destination\n";
-        }
-        dx_iface invalidWriter;
-        invalidWriter.cData = &coreEditedReadback;
-        invalidWriter.currentBlock = coreEditedReadback.mBlock;
-        const bool exported = invalidWriter.fileExport(
-            invalidOutput.string(), DRW::AC1027, binary,
-            &coreEditedReadback, false);
-        std::ifstream invalidInput(invalidOutput, std::ios::binary);
-        const std::string contents(
-            (std::istreambuf_iterator<char>(invalidInput)),
-            std::istreambuf_iterator<char>());
-        std::filesystem::remove(invalidOutput, ignored);
-        row = std::move(originalRow);
-        return !exported
-            && contents == "existing TABLESTYLE invalid-row destination\n";
-    };
-    if (!invalidRowEditPreservesDestination("-invalid-height",
-            [](DRW_TableStyleRowStyle& row) { row.m_textHeight = -1.0; })
-        || !invalidRowEditPreservesDestination("-invalid-alignment",
-            [](DRW_TableStyleRowStyle& row) {
-                row.m_textAlignment = 65536;
-            })
-        || !invalidRowEditPreservesDestination("-invalid-color",
-            [](DRW_TableStyleRowStyle& row) { row.m_textColor = 256; })
-        || !invalidRowEditPreservesDestination("-invalid-lineweight",
-            [](DRW_TableStyleRowStyle& row) {
-                row.m_borders[0].m_lineWeight = 32768;
-            })
-        || !invalidRowEditPreservesDestination("-invalid-visibility",
-            [](DRW_TableStyleRowStyle& row) {
-                row.m_borders[0].m_visible = 2;
-            })
-        || !invalidRowEditPreservesDestination("-invalid-value-data-type",
-            [](DRW_TableStyleRowStyle& row) {
-                row.m_valueDataType = 3;
-            })
-        || !invalidRowEditPreservesDestination("-invalid-value-unit-type",
-            [](DRW_TableStyleRowStyle& row) {
-                row.m_valueUnitType = 3;
-            }))
-        return fail("TABLESTYLE invalid row edit replaced its destination");
-
-    // Border-family values are optional in the row grammar. Editing another
-    // present row field must preserve a sparse border representation, while
-    // changing an omitted border slot must refuse instead of silently losing
-    // the typed edit.
-    DRW_TableStyle& sparseStyle = coreEditedReadback.tableStyles.front();
-    DRW_RawDxfObject& sparseRaw =
-        coreEditedReadback.rawTableStyles.front();
-    const DRW_TableStyle savedSparseStyle = sparseStyle;
-    const DRW_RawDxfObject savedSparseRaw = sparseRaw;
-    const auto eraseRawGroupOccurrence = [](
-            DRW_RawDxfObject& object, int code, std::size_t occurrence,
-            std::size_t& erasedIndex) {
-        const bool rawValuesAligned =
-            object.rawValues.size() == object.groups.size();
-        if (object.hasRawValues && !rawValuesAligned)
-            return false;
-        for (std::size_t index = 0; index < object.groups.size(); ++index) {
-            if (object.groups[index].code() != code)
-                continue;
-            if (occurrence != 0u) {
-                --occurrence;
-                continue;
-            }
-            object.groups.erase(object.groups.begin()
-                                + static_cast<std::ptrdiff_t>(index));
-            if (rawValuesAligned)
-                object.rawValues.erase(object.rawValues.begin()
-                                       + static_cast<std::ptrdiff_t>(index));
-            erasedIndex = index;
-            return true;
-        }
-        return false;
-    };
-    std::size_t erasedLineWeightIndex = 0u;
-    if (!eraseRawGroupOccurrence(sparseRaw, 279, 0u,
-                                 erasedLineWeightIndex))
-        return fail("TABLESTYLE sparse border control could not remove a slot");
-    std::size_t erasedDataTypeIndex = 0u;
-    std::size_t erasedUnitTypeIndex = 0u;
-    if (!eraseRawGroupOccurrence(sparseRaw, 90, 0u, erasedDataTypeIndex)
-        || !eraseRawGroupOccurrence(sparseRaw, 91, 0u, erasedUnitTypeIndex))
-        return fail("TABLESTYLE sparse value-type control could not remove a slot");
-    sparseStyle.m_rowStyles[0].m_borders[5].m_lineWeight = 0;
-    sparseStyle.m_rowStyles[0].m_valueDataType = 0;
-    sparseStyle.m_rowStyles[0].m_valueUnitType = 0;
-    sparseStyle.m_rowStyles[0].m_textHeight = 1.875;
-    DRW_RawDxfObject expectedSparseRaw = savedSparseRaw;
-    std::size_t expectedErasedIndex = 0u;
-    std::size_t expectedErasedDataTypeIndex = 0u;
-    std::size_t expectedErasedUnitTypeIndex = 0u;
-    if (!eraseRawGroupOccurrence(expectedSparseRaw, 279, 0u,
-                                 expectedErasedIndex)
-        || expectedErasedIndex != erasedLineWeightIndex
-        || !eraseRawGroupOccurrence(expectedSparseRaw, 90, 0u,
-                                    expectedErasedDataTypeIndex)
-        || expectedErasedDataTypeIndex != erasedDataTypeIndex
-        || !eraseRawGroupOccurrence(expectedSparseRaw, 91, 0u,
-                                    expectedErasedUnitTypeIndex)
-        || expectedErasedUnitTypeIndex != erasedUnitTypeIndex)
-        return fail("TABLESTYLE sparse border expected projection changed");
-    std::size_t sparseTextHeightIndex = 0u;
-    for (; sparseTextHeightIndex < expectedSparseRaw.groups.size();
-         ++sparseTextHeightIndex) {
-        if (expectedSparseRaw.groups[sparseTextHeightIndex].code() == 140)
-            break;
-    }
-    if (sparseTextHeightIndex == expectedSparseRaw.groups.size())
-        return fail("TABLESTYLE sparse row lost its text-height slot");
-    expectedSparseRaw.groups[sparseTextHeightIndex] =
-        DRW_Variant(140, 1.875);
-    if (expectedSparseRaw.hasRawValues)
-        expectedSparseRaw.rawValues[sparseTextHeightIndex] = "1.875";
-    dx_iface sparseWriter;
-    sparseWriter.cData = &coreEditedReadback;
-    sparseWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool sparseExported = sparseWriter.fileExport(
-        sparseBorderOutput.string(), DRW::AC1027, binary,
-        &coreEditedReadback, false);
-    dx_data sparseReadback;
-    dx_iface sparseReader;
-    const bool sparseImported = sparseExported
-        && sparseReader.fileImport(sparseBorderOutput.string(),
-                                   &sparseReadback, false);
-    std::filesystem::remove(sparseBorderOutput, ignored);
-    const std::size_t sparseLineWeightCount = sparseImported
-            && !sparseReadback.rawTableStyles.empty()
-        ? static_cast<std::size_t>(std::count_if(
-            sparseReadback.rawTableStyles.front().groups.begin(),
-            sparseReadback.rawTableStyles.front().groups.end(),
-            [](const DRW_Variant& group) { return group.code() == 279; }))
-        : 0u;
-    const bool sparseModelsPresent = sparseImported
-        && !sparseReadback.tableStyles.empty()
-        && !sparseReadback.rawTableStyles.empty()
-        && sparseReadback.tableStyles.front().m_rowStyles.size() == 3u;
-    const bool sparseGroupsMatch = sparseModelsPresent
-        && sameGroups(expectedSparseRaw.groups,
-                      sparseReadback.rawTableStyles.front().groups);
-    const bool sparseLexemesMatch = binary || (sparseModelsPresent
-        && sparseReadback.rawTableStyles.front().hasRawValues
-        && sparseReadback.rawTableStyles.front().rawValues
-            == expectedSparseRaw.rawValues);
-    const bool sparseProjectionMatches = sparseModelsPresent
-        && sparseReadback.tableStyles.front().m_rowStyles[0].m_textHeight
-            == 1.875
-        && sparseReadback.tableStyles.front().m_rowStyles[0].m_valueDataType
-            == 0
-        && sparseReadback.tableStyles.front().m_rowStyles[0].m_valueUnitType
-            == 0
-        && sparseReadback.tableStyles.front().m_rowStyles[0].m_borders[5]
-               .m_lineWeight == 0;
-    if (!sparseModelsPresent || sparseLineWeightCount != 2u
-        || !sparseProjectionMatches || !sparseGroupsMatch
-        || !sparseLexemesMatch) {
-        sparseStyle = savedSparseStyle;
-        sparseRaw = savedSparseRaw;
-        return fail("TABLESTYLE sparse border edit changed presence or order: binary="
-            + std::to_string(binary) + " imported="
-            + std::to_string(sparseImported) + " models="
-            + std::to_string(sparseModelsPresent) + " count="
-            + std::to_string(sparseLineWeightCount) + " projection="
-            + std::to_string(sparseProjectionMatches) + " groups="
-            + std::to_string(sparseGroupsMatch) + " lexemes="
-            + std::to_string(sparseLexemesMatch));
-    }
-
-    sparseStyle.m_rowStyles[0].m_valueDataType = 1;
-    sparseStyle.m_rowStyles[0].m_valueUnitType = 1;
-    {
-        std::ofstream existing(absentValueTypeSlotOutput,
-                               std::ios::binary | std::ios::trunc);
-        existing << "existing TABLESTYLE absent value-type destination\n";
-    }
-    dx_iface absentValueTypeWriter;
-    absentValueTypeWriter.cData = &coreEditedReadback;
-    absentValueTypeWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool absentValueTypeExported = absentValueTypeWriter.fileExport(
-        absentValueTypeSlotOutput.string(), DRW::AC1027, binary,
-        &coreEditedReadback, false);
-    std::ifstream absentValueTypeInput(absentValueTypeSlotOutput,
-                                      std::ios::binary);
-    const std::string absentValueTypeContents(
-        (std::istreambuf_iterator<char>(absentValueTypeInput)),
-        std::istreambuf_iterator<char>());
-    std::filesystem::remove(absentValueTypeSlotOutput, ignored);
-    sparseStyle.m_rowStyles[0].m_valueDataType = 0;
-    sparseStyle.m_rowStyles[0].m_valueUnitType = 0;
-    if (absentValueTypeExported
-        || absentValueTypeContents
-            != "existing TABLESTYLE absent value-type destination\n") {
-        sparseStyle = savedSparseStyle;
-        sparseRaw = savedSparseRaw;
-        return fail("TABLESTYLE edit synthesized absent value-type slots");
-    }
-
-    sparseStyle.m_rowStyles[0].m_borders[5].m_lineWeight = 18;
-    {
-        std::ofstream existing(absentBorderSlotOutput,
-                               std::ios::binary | std::ios::trunc);
-        existing << "existing TABLESTYLE absent-border destination\n";
-    }
-    dx_iface absentBorderWriter;
-    absentBorderWriter.cData = &coreEditedReadback;
-    absentBorderWriter.currentBlock = coreEditedReadback.mBlock;
-    const bool absentBorderExported = absentBorderWriter.fileExport(
-        absentBorderSlotOutput.string(), DRW::AC1027, binary,
-        &coreEditedReadback, false);
-    std::ifstream absentBorderInput(absentBorderSlotOutput,
-                                   std::ios::binary);
-    const std::string absentBorderContents(
-        (std::istreambuf_iterator<char>(absentBorderInput)),
-        std::istreambuf_iterator<char>());
-    std::filesystem::remove(absentBorderSlotOutput, ignored);
-    sparseStyle = savedSparseStyle;
-    sparseRaw = savedSparseRaw;
-    if (absentBorderExported
-        || absentBorderContents
-            != "existing TABLESTYLE absent-border destination\n")
-        return fail("TABLESTYLE edit synthesized an absent border slot");
-
-    const std::filesystem::path malformedOutput = pathFor("-malformed-row");
-    if (!tableStyleMalformedRawAndDivergentControls(
-            binary, malformedOutput, divergentOutput,
-            rejectedOutput, readback))
+    state.readback = &readback;
+    state.order = &order;
+    if (!validateTableStyleNestedRawNetEmission(
+            state, expectedGroups, expectedRawValues)
+        || !editTableStyleNestedRawNetCore(state)
+        || !editTableStyleNestedRawNetDescription(state)
+        || !editTableStyleNestedRawNetSparseSlots(state))
         return false;
     return true;
 }
