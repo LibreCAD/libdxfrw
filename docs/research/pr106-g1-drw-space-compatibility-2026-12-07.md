@@ -1,11 +1,10 @@
 # PR #106 G1 follow-up: `DRW::Space` compatibility
 
-Status: **compatibility decision pending** (reopened by the user on
-2026-12-07). Commit `aeacf5c1b` restores the unfixed enum and moves validation
-to raw integers, which is the recommended baseline-preserving option, but the
-choice between that contract and fixed `int` has not been approved. This note
-records the evidence and decision criteria; do not describe the G1 follow-up
-as closed until that choice is explicit.
+Status: **resolved 2026-12-08 — Option A selected**. Preserve the original
+unfixed public enum and validate external integer values before conversion.
+This matches the reconciled pre-carve/P1 contract and the current
+implementation. The selection closes G1 without changing the published type
+contract or promising construction of invalid enum values.
 
 ## Finding
 
@@ -71,7 +70,7 @@ preservation on proxy delivery.
 as in the pre-carve and P1 headers. Treat external group 67 values as integers
 until range validation succeeds, then construct `DRW::Space`. The public
 writer accepts valid enum values; it does not promise to accept a manufactured
-out-of-range enum. The current branch implements this option provisionally.
+out-of-range enum. The current branch already implements this option.
 
 **Option B — make `int` representable.** Keep `enum Space : int` so callers can
 form any `int` value and the writer can reject invalid values. This is an
@@ -80,12 +79,12 @@ same four-byte size and unchanged field offsets/symbols. Qualify old/new
 consumer use under Linux GCC 13, Apple Clang, and Windows MSVC before treating
 it as ABI-compatible; otherwise version it as a compatibility break.
 
-Option A is recommended because D6 says to preserve the reconciled 3.0 public
-API and invalid DXF/DWG values arrive as raw integers that can be validated
-before constructing the enum. The raw parser controls now cover typed rejection
-and proxy preservation. The user has reopened G1, so this recommendation does
-not close the gate; keep the compatibility decision pending until the contract
-is explicit.
+**Resolution — Option A selected.** D6 preserves the reconciled 3.0 public
+API, and invalid DXF/DWG inputs arrive as raw integers that can be validated
+before enum construction. Current controls cover typed rejection and proxy raw
+preservation. The writer does not promise acceptance of manually manufactured
+out-of-range enum values; a future integer-taking API can validate them
+without widening `DRW::Space`.
 
 ## Additional standards and compiler evidence
 
